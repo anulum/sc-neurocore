@@ -31,6 +31,14 @@ def test_select_uses_the_measured_order_for_the_measuring_host(fixture_table: No
     )
 
 
+def test_the_measured_order_is_given_as_it_was_measured(fixture_table: None) -> None:
+    """The lanes come without a static order, and nothing comes where nothing was measured."""
+    measured = bs.measured_backend_order(_DCLS, cpu=_HOST, isa_level="x86-64-v3")
+    assert measured == ("rust", "julia", "mojo", "go")
+    assert bs.measured_backend_order(_DCLS, cpu="Imaginary CPU 1", isa_level="x86-64-v3") == ()
+    assert bs.measured_backend_order("no_such_kernel", cpu=_HOST) == ()
+
+
 def test_the_measured_winner_differs_per_kernel(fixture_table: None) -> None:
     """The fastest lane is kernel-specific, not a fixed first choice."""
     assert bs.select_backend_order(_ADC, cpu=_HOST, isa_level="x86-64-v3")[0] == "mojo"

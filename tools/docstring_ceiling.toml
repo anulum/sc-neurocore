@@ -15,7 +15,6 @@
 "scripts/validate_configs.py" = { DOC105 = 2, DOC109 = 2, DOC110 = 2 }
 "src/sc_neurocore/_host_identity.py" = { DOC105 = 1 }
 "src/sc_neurocore/accel/backend.py" = { DOC105 = 1, DOC203 = 1 }
-"src/sc_neurocore/accel/backend_selection.py" = { DOC105 = 1, DOC203 = 2, DOC605 = 1 }
 "src/sc_neurocore/accel/dvs_native.py" = { DOC105 = 1, DOC203 = 1, DOC503 = 1 }
 "src/sc_neurocore/accel/dvs_recordings.py" = { DOC105 = 1, DOC203 = 1 }
 "src/sc_neurocore/accel/event_recordings.py" = { DOC105 = 1, DOC203 = 1 }

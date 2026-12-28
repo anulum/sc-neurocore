@@ -874,7 +874,7 @@ cpu_model : str
     The measuring host's CPU model string.
 isa_level : str
     The measuring host's psABI level, or ``"unrecorded"``.
-order : tuple of str
+order : tuple&#91;str, ...&#93;
     The lanes that ran, fastest first.
 
 
@@ -895,8 +895,28 @@ keep the table present and current.
 
 Returns
 -------
-tuple of MeasuredOrder
+tuple&#91;MeasuredOrder, ...&#93;
     The well-formed entries, in the table's order.
+
+### Function `measured_backend_order(kernel, *, cpu, isa_level)`
+Return the lanes of ``kernel`` as they were measured on this kind of host, fastest first.
+
+Among applicable entries one with a recorded level is preferred to an unrecorded one, and a
+higher recorded level to a lower one.
+
+Parameters
+----------
+kernel : str
+    The kernel identifier, as the benchmark records name it.
+cpu : str | None, default=None
+    The host CPU model; the running host's when omitted.
+isa_level : str | None, default=None
+    The host's psABI level or ``"unknown"``; the running host's when omitted.
+
+Returns
+-------
+tuple&#91;str, ...&#93;
+    The lanes that the entry names; empty without an applicable entry.
 
 ### Function `select_backend_order(kernel, *, static, cpu, isa_level)`
 Return the dispatch order for ``kernel``, reordered from current measurements of this host.
@@ -910,16 +930,16 @@ Parameters
 ----------
 kernel : str
     The kernel identifier, as the benchmark records name it.
-static : tuple of str
+static : tuple&#91;str, ...&#93;, default=FASTEST_FIRST_BACKENDS
     The static order, floor last.
-cpu : str, optional
+cpu : str | None, default=None
     The host CPU model; the running host's when omitted.
-isa_level : str, optional
+isa_level : str | None, default=None
     The host's psABI level or ``"unknown"``; the running host's when omitted.
 
 Returns
 -------
-tuple of str
+tuple&#91;str, ...&#93;
     The dispatch order.
 
 ---
@@ -1187,6 +1207,8 @@ Run the complete configured Compte contract on one real backend.
 ### Function `backend_available(backend)`
 Return whether one execution lane is ready on this host.
 
+An error of the Julia lane that does not say that Julia or its source is missing is passed on.
+
 Parameters
 ----------
 backend : str
@@ -1196,11 +1218,6 @@ Returns
 -------
 bool
     ``True`` when the lane's runtime and its source or library load.
-
-Raises
-------
-Exception
-    Any error of the Julia lane that does not say that Julia or its source is missing.
 
 ### Function `auto_backend()`
 Return the first available lane in this host's measured order.

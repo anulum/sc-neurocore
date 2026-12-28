@@ -43,7 +43,7 @@ from typing import Literal
 import numpy as np
 import numpy.typing as npt
 
-from sc_neurocore.accel.backend_selection import select_backend_order
+from sc_neurocore.accel.backend_selection import measured_backend_order
 from sc_neurocore.contrastive.ssl import (
     CSDPRule,
     SpikeContrastiveLoss,
@@ -56,7 +56,6 @@ Backend = Literal["auto", "python", "julia", "mojo"]
 
 KERNEL = "contrastive_ssl"
 BACKENDS: tuple[str, ...] = ("python", "julia", "mojo")
-_STATIC_ORDER: tuple[str, ...] = ("python",)
 LOSS_RTOL: dict[str, float] = {"julia": 1e-9, "mojo": 1e-9}
 CSDP_TERM_EPS: dict[str, float] = {"julia": 0.0, "mojo": 4.0}
 GOODNESS_RTOL: dict[str, float] = {"julia": 1e-12, "mojo": 1e-12}
@@ -74,6 +73,8 @@ def _lane(backend: str) -> ModuleType:
 def backend_available(backend: str) -> bool:
     """Return whether one execution lane is ready on this host.
 
+    An error of the Julia lane that does not say that Julia or its source is missing is passed on.
+
     Parameters
     ----------
     backend : str
@@ -83,11 +84,6 @@ def backend_available(backend: str) -> bool:
     -------
     bool
         ``True`` when the lane's runtime and its source or library load.
-
-    Raises
-    ------
-    Exception
-        Any error of the Julia lane that does not say that Julia or its source is missing.
     """
     if backend == "python":
         return True
@@ -114,8 +110,8 @@ def auto_backend() -> str:
     str
         A lane name; ``python`` without a committed measurement for this host.
     """
-    order = select_backend_order(KERNEL, static=_STATIC_ORDER)
-    return next((backend for backend in order if backend_available(backend)), "python")
+    measured = [lane for lane in measured_backend_order(KERNEL) if lane in BACKENDS]
+    return next((lane for lane in measured if backend_available(lane)), "python")
 
 
 def _resolve(backend: Backend) -> str:

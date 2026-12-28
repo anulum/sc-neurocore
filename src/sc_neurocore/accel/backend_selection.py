@@ -52,7 +52,7 @@ class MeasuredOrder(NamedTuple):
         The measuring host's CPU model string.
     isa_level : str
         The measuring host's psABI level, or ``"unrecorded"``.
-    order : tuple of str
+    order : tuple[str, ...]
         The lanes that ran, fastest first.
     """
 
@@ -104,7 +104,7 @@ def measured_orders() -> tuple[MeasuredOrder, ...]:
 
     Returns
     -------
-    tuple of MeasuredOrder
+    tuple[MeasuredOrder, ...]
         The well-formed entries, in the table's order.
     """
     try:
@@ -130,6 +130,39 @@ def _applies(entry: MeasuredOrder, kernel: str, cpu: str, level: str) -> bool:
     return entry.isa_level == UNRECORDED or at_least(level, entry.isa_level)
 
 
+def measured_backend_order(
+    kernel: str, *, cpu: str | None = None, isa_level: str | None = None
+) -> tuple[str, ...]:
+    """Return the lanes of ``kernel`` as they were measured on this kind of host, fastest first.
+
+    Among applicable entries one with a recorded level is preferred to an unrecorded one, and a
+    higher recorded level to a lower one.
+
+    Parameters
+    ----------
+    kernel : str
+        The kernel identifier, as the benchmark records name it.
+    cpu : str | None, default=None
+        The host CPU model; the running host's when omitted.
+    isa_level : str | None, default=None
+        The host's psABI level or ``"unknown"``; the running host's when omitted.
+
+    Returns
+    -------
+    tuple[str, ...]
+        The lanes that the entry names; empty without an applicable entry.
+    """
+    host = cpu if cpu is not None else current_cpu()
+    level = isa_level if isa_level is not None else _running_level()
+    applicable = [entry for entry in measured_orders() if _applies(entry, kernel, host, level)]
+    if not applicable:
+        return ()
+    return max(
+        applicable,
+        key=lambda entry: -1 if entry.isa_level == UNRECORDED else LEVELS.index(entry.isa_level),
+    ).order
+
+
 def select_backend_order(
     kernel: str,
     *,
@@ -148,31 +181,24 @@ def select_backend_order(
     ----------
     kernel : str
         The kernel identifier, as the benchmark records name it.
-    static : tuple of str
+    static : tuple[str, ...], default=FASTEST_FIRST_BACKENDS
         The static order, floor last.
-    cpu : str, optional
+    cpu : str | None, default=None
         The host CPU model; the running host's when omitted.
-    isa_level : str, optional
+    isa_level : str | None, default=None
         The host's psABI level or ``"unknown"``; the running host's when omitted.
 
     Returns
     -------
-    tuple of str
+    tuple[str, ...]
         The dispatch order.
     """
     if not static:
         return static
     floor = static[-1]
-    host = cpu if cpu is not None else current_cpu()
-    level = isa_level if isa_level is not None else _running_level()
-    applicable = [entry for entry in measured_orders() if _applies(entry, kernel, host, level)]
-    if not applicable:
+    measured = measured_backend_order(kernel, cpu=cpu, isa_level=isa_level)
+    if not measured:
         return static
-    applicable.sort(
-        key=lambda entry: -1 if entry.isa_level == UNRECORDED else LEVELS.index(entry.isa_level),
-        reverse=True,
-    )
-    measured = applicable[0].order
     compiled_fast = [name for name in measured if name != floor and name in static]
     rest = [name for name in static if name != floor and name not in compiled_fast]
     return (*compiled_fast, *rest, floor)
@@ -182,6 +208,7 @@ __all__ = [
     "MeasuredOrder",
     "TABLE_RESOURCE",
     "current_cpu",
+    "measured_backend_order",
     "measured_orders",
     "select_backend_order",
 ]

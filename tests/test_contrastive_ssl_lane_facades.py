@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import _ctypes
 import ctypes
+import json
 import shutil
 from collections.abc import Callable
 from pathlib import Path
@@ -20,6 +21,7 @@ import numpy as np
 import pytest
 
 from sc_neurocore.accel import contrastive_ssl as dispatch
+from sc_neurocore.accel.backend_selection import TABLE_RESOURCE, UNRECORDED, current_cpu
 from sc_neurocore.accel.finite_vector import C_INT_MAX
 from sc_neurocore.accel.mojo import contrastive_ssl as mojo_ssl
 from sc_neurocore.accel.mojo.native_library import load_mojo_library, refusal_for_host
@@ -125,10 +127,26 @@ def test_a_library_that_does_not_fit_is_an_absent_lane(host: BareHost) -> None:
 
 
 def test_the_named_command_builds_the_lane(host: BareHost, absent: dict[str, Any]) -> None:
-    """After the command of the refusal the lane answers as Python does."""
+    """After the command of the refusal the lane answers as Python does and can be chosen."""
+    table = host.source / "sc_neurocore/accel" / TABLE_RESOURCE
+    shipped = table.read_bytes()
+    chosen = {}
     with without_library_afterwards(host, "mojo"):
         host.build("mojo", _command(absent))
         report = _report(host)
+        for order in (("julia", "mojo", "python"), ("python", "mojo"), ("other", "mojo")):
+            entry = {
+                "kernel": dispatch.KERNEL,
+                "cpu_model": current_cpu(),
+                "isa_level": UNRECORDED,
+                "order": list(order),
+            }
+            table.unlink()
+            table.write_text(json.dumps({"entries": [entry]}), encoding="utf-8")
+            chosen[order] = _report(host)["chosen"]
+        table.write_bytes(shipped)
+    # The first lane of the measured order that this host has; Python without an order.
+    assert (report["chosen"], *chosen.values()) == ("python", "mojo", "python", "mojo")
     assert report["available"] == ["python", "mojo"]
     (loss, weights, goodness), expected = report["results"]["mojo"], report["results"]["python"]
     assert loss == pytest.approx(expected[0], rel=dispatch.LOSS_RTOL["mojo"], abs=0.0)

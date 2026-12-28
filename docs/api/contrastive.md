@@ -77,8 +77,9 @@ the floor), `"julia"` (`accel/julia/contrastive/ssl.jl`) or `"mojo"`
 own checks before any lane runs, so all lanes refuse the same inputs. The
 contrastive signal is computed there too: a lane gets the activities `post`
 already weighted with it.
-`backend="auto"` follows the measured order for kernel `contrastive_ssl` on the
-host; without a committed measurement it is Python alone.
+`backend="auto"` takes the first available lane of the measured order for kernel
+`contrastive_ssl` on this kind of host, and Python where none is recorded. The
+package records no order for this kernel yet, so `"auto"` runs Python today.
 
 ```python
 from sc_neurocore.accel import contrastive_ssl
