@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6641
+expected_file_count = 6644
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -26623,3 +26623,15 @@ rationale = "The native cell table must identify the measured design and account
 [[file]]
 path = "tools/yosys_synth_targets.py"
 rationale = "The Xilinx source lists, hardware parameters and scheduling estimates define which circuits the hosted synthesis measures."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/training_checkpoint.py"
+rationale = "Validate portable training checkpoints before restoring a session."
+
+[[file]]
+path = "studio/frontend/e2e/event_training_state.py"
+rationale = "Compare saved model, optimiser and random number generator states across training runs."
+
+[[file]]
+path = "tests/test_studio_event_training_startup.py"
+rationale = "Exercise event training from a fresh process, a warm start and an exact resume."

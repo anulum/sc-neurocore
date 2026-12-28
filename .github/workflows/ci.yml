@@ -3023,6 +3023,13 @@ jobs:
             --branch-source "$platform/storage_recording_endpoint.py" \
             --branch-source "$platform/storage_recording_seed.py"
 
+          export STUDIO_BRANCH_SOURCES="$platform/training_checkpoint.py"
+          measure_studio_tests checkpoint tests/test_studio_training_checkpoint.py
+          python -m coverage combine "$namespace/checkpoint"
+          python -m coverage json -o "$namespace/checkpoint.json"
+          python tools/coverage_exception_gate.py --coverage-json "$namespace/checkpoint.json" \
+            --branch-source "$platform/training_checkpoint.py"
+
       - name: Studio pipeline process raw branch coverage
         if: matrix.coverage && matrix.shard-index == 6
         shell: bash

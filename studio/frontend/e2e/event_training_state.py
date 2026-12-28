@@ -21,8 +21,10 @@ def same_state(left: object, right: object) -> bool:
 
     Parameters
     ----------
-    left, right:
-        Saved states loaded with Torch's restricted weights-only reader.
+    left : object
+        Saved state or nested value from resumed training.
+    right : object
+        Corresponding value from uninterrupted training.
 
     Returns
     -------
@@ -32,7 +34,8 @@ def same_state(left: object, right: object) -> bool:
     if type(left) is not type(right):
         return False
     if isinstance(left, torch.Tensor) and isinstance(right, torch.Tensor):
-        return torch.equal(left, right)
+        # Equal values alone can conceal a change of precision after loading.
+        return left.dtype == right.dtype and torch.equal(left, right)
     if isinstance(left, dict) and isinstance(right, dict):
         return left.keys() == right.keys() and all(
             same_state(left[key], right[key]) for key in left

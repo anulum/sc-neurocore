@@ -33,6 +33,7 @@ from sc_neurocore.studio.event_training_contract import EventTrainingContract
 from sc_neurocore.studio.event_training_data import DATASET_ROOT_ENV
 from sc_neurocore.studio.platform import StudioRuntimeSettings
 from tests.event_dataset_support import write_shd
+from tools.host_limits import time_limit
 
 
 @pytest.fixture
@@ -52,7 +53,7 @@ def experiment(tmp_path: Path) -> Iterator[tuple[TestClient, EventTrainingContra
     os.environ[DATASET_ROOT_ENV] = str(root)
     app = create_app(
         StudioRuntimeSettings(
-            job_root_path=str(tmp_path / "jobs"), job_default_timeout_seconds=60.0
+            job_root_path=str(tmp_path / "jobs"), job_default_timeout_seconds=time_limit(60.0)
         )
     )
     try:
@@ -86,15 +87,7 @@ def test_http_event_training_exports_replayable_input_digests(
     )
     assert response.status_code == 200, response.text
     job_id = response.json()["job_id"]
-    deadline = time.monotonic() + 60.0
-    status: dict[str, Any] = {}
-    while time.monotonic() < deadline:
-        response = client.get(f"/api/training/status/{job_id}")
-        assert response.status_code == 200, response.text
-        status = response.json()
-        if status["status"] in {"completed", "failed", "stopped"}:
-            break
-        time.sleep(0.1)
+    status = _wait_terminal(client, job_id)
     assert status["status"] == "completed", status
     assert status["final_metrics"]["train_loss"] > 0
     assert status["final_metrics"]["val_loss"] > 0
@@ -157,12 +150,13 @@ def test_http_oversized_event_window_is_refused_before_job_allocation(
 
 def _wait_terminal(client: TestClient, job_id: str) -> dict[str, Any]:
     """Wait for this specific HTTP job to reach its declared terminal state."""
-    deadline = time.monotonic() + 60.0
+    deadline = time.monotonic() + time_limit(60.0)
     status: dict[str, Any] = {}
     while time.monotonic() < deadline:
         response = client.get(f"/api/training/status/{job_id}")
         assert response.status_code == 200, response.text
         status = response.json()
+        assert isinstance(status, dict), response.text
         if status["status"] in {"completed", "failed", "stopped"}:
             return status
         time.sleep(0.1)
@@ -174,6 +168,7 @@ def _assert_same_saved_state(left: object, right: object) -> None:
     assert type(left) is type(right)
     if isinstance(left, torch.Tensor):
         assert isinstance(right, torch.Tensor)
+        assert left.dtype == right.dtype
         assert torch.equal(left, right)
     elif isinstance(left, dict):
         assert isinstance(right, dict)

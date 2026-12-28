@@ -227,6 +227,10 @@ Keep the downloaded JSON unchanged. Even a formatter that rewrites a decimal
 such as `0.0` as `0` can invalidate its digest. Studio downloads the server
 document directly and submits the original text after validation.
 
+The imported `source_status` describes the training run at export time.
+For example, a task that finished by recording a stopped trainer exports
+`stopped`. Importing its file into another Studio does not create a job.
+
 Import restores settings for a later run. It clears the previously observed
 run's metrics, verdict, conversion and weight evidence. To export a retained
 run again, select it in **Retained run**. A failed import leaves the current
@@ -252,8 +256,25 @@ artifact sizes, SHA-256 digests, and config digest before returning it as
 source metadata. When weight metadata is present, import also returns a
 `studio.training.weight-restore-plan.v1` object with the owning job ID, source
 status, artifact route template, loader policy, and exact artifact hashes that
-clients must verify before materializing the PyTorch state dictionary. The
-Training panel surfaces that restore-plan metadata after checkpoint import so
+clients must verify before materializing the PyTorch state dictionary.
+Studio requires nonnegative integers for parameter and loaded-key counts and
+positive integers for artifact byte sizes. Boolean values are invalid.
+Before writing either checkpoint file, Studio checks the architecture label
+and the size of each file against the job's per-file limit. If either file
+exceeds the limit, Studio leaves previously written results untouched.
+The two checkpoint paths must be unused. Studio lists the files for download
+only after both writes succeed. If a write fails, Studio attempts to remove
+only files created by that attempt. A process crash or a failure during
+cleanup can still leave files on disk.
+Before loading tensors, it compares the source architecture and parameter
+count in the plan with the saved metadata. The target model has its own count.
+
+When importing restore or attach evidence, Studio checks that the outer record
+and the loaded model summary name the same source job. The summary must
+identify the architecture and the supported PyTorch state dictionary format.
+To retrieve the original files, use the retained source job ID.
+
+The Training panel surfaces that restore-plan metadata after checkpoint import so
 operators can inspect the source job, loader policy, route template, and
 artifact hashes before any later weight materialization step. The panel can
 also fetch the declared weight artifact through the authenticated job-artifact

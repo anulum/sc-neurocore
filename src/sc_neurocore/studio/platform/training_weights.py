@@ -272,7 +272,7 @@ def write_training_weight_checkpoint(
     """
     if not weights_payload:
         raise TrainingRefusal("Training weight checkpoint payload is empty.")
-    if parameter_count < 0:
+    if not _valid_count(parameter_count):
         raise TrainingRefusal("Training weight checkpoint parameter count is invalid.")
     config_payload = _json_object(config, "Training weight checkpoint config must be JSON.")
     metrics_payload = (
@@ -280,23 +280,29 @@ def write_training_weight_checkpoint(
         if final_metrics is None
         else _json_object(final_metrics, "Training weight checkpoint metrics must be JSON.")
     )
-    weights_artifact = context.write_artifact(
-        TRAINING_WEIGHT_ARTIFACT_PATH,
-        weights_payload,
-    )
+    architecture = _required_non_empty_string(architecture, "architecture")
     metadata_payload: dict[str, JsonValue] = {
-        "architecture": _required_non_empty_string(architecture, "architecture"),
+        "architecture": architecture,
         "config_sha256": _sha256_json(config_payload),
         "final_metrics": metrics_payload,
         "format": "torch_state_dict",
         "framework": "pytorch",
         "parameter_count": parameter_count,
         "schema_version": STUDIO_TRAINING_WEIGHT_CHECKPOINT_SCHEMA_VERSION,
-        "weights_artifact": _artifact_public_dict(weights_artifact),
     }
-    metadata_artifact = context.write_artifact(
-        TRAINING_WEIGHT_METADATA_ARTIFACT_PATH,
-        json.dumps(metadata_payload, sort_keys=True),
+
+    def encode_metadata(artifact: StudioJobArtifact) -> str:
+        """Bind the checked weights to the same portable metadata as the public summary."""
+        return json.dumps(
+            {**metadata_payload, "weights_artifact": _artifact_public_dict(artifact)},
+            sort_keys=True,
+        )
+
+    weights_artifact, metadata_artifact = context.write_artifact_with_metadata(
+        TRAINING_WEIGHT_ARTIFACT_PATH,
+        weights_payload,
+        metadata_path=TRAINING_WEIGHT_METADATA_ARTIFACT_PATH,
+        encode_metadata=encode_metadata,
     )
     return StudioTrainingWeightCheckpoint(
         framework=cast(str, metadata_payload["framework"]),
@@ -416,6 +422,11 @@ def materialize_training_weight_payload(
     if _required_artifact_dict(metadata, "weights_artifact") != weights_artifact:
         raise TrainingRefusal("Training weight artifact does not match restore plan.")
 
+    if metadata["architecture"] != plan["architecture"]:
+        raise TrainingRefusal("Training weight architecture does not match restore plan.")
+    if metadata["parameter_count"] != plan["parameter_count"]:
+        raise TrainingRefusal("Training weight parameter count does not match restore plan.")
+
     state_dict = _loaded_state_dict(trusted_loader(weights_payload))
     return StudioTrainingWeightMaterialization(
         source_job_id=cast(str, plan["source_job_id"]),
@@ -503,9 +514,9 @@ def validate_training_weight_restore_evidence(
         raise TrainingRefusal("Training weight restore evidence classification is invalid.")
     if evidence.get("status") != "completed":
         raise TrainingRefusal("Training weight restore evidence must be completed.")
-    _required_json_string(evidence, "source_job_id")
+    source_job_id = _required_json_string(evidence, "source_job_id")
     _required_json_string(evidence, "source_status")
-    _validate_materialization_summary(evidence.get("materialization"))
+    _validate_materialization_summary(evidence.get("materialization"), source_job_id)
     return evidence
 
 
@@ -603,7 +614,7 @@ def build_training_weight_restore_attach_evidence(
     """
     if mode not in STUDIO_TRAINING_WEIGHT_RESTORE_ATTACH_MODES:
         raise TrainingRefusal("Training weight restore attach mode is unsupported.")
-    if target_parameter_count < 0:
+    if not _valid_count(target_parameter_count):
         raise TrainingRefusal("Training weight restore attach parameter count is invalid.")
     if not _SHA256_HEX_PATTERN.fullmatch(architecture_fingerprint):
         raise TrainingRefusal("Training weight restore attach fingerprint is invalid.")
@@ -656,20 +667,22 @@ def validate_training_weight_restore_attach_evidence(
         raise TrainingRefusal("Training weight restore attach evidence must be completed.")
     if evidence.get("mode") not in STUDIO_TRAINING_WEIGHT_RESTORE_ATTACH_MODES:
         raise TrainingRefusal("Training weight restore attach evidence mode is unsupported.")
-    _required_json_string(evidence, "source_job_id")
+    source_job_id = _required_json_string(evidence, "source_job_id")
     _required_json_string(evidence, "target_job_id")
     _required_json_string(evidence, "target_architecture")
     fingerprint = evidence.get("architecture_fingerprint")
     if not isinstance(fingerprint, str) or not _SHA256_HEX_PATTERN.fullmatch(fingerprint):
         raise TrainingRefusal("Training weight restore attach fingerprint is invalid.")
     target_parameter_count = evidence.get("target_parameter_count")
-    if not isinstance(target_parameter_count, int) or target_parameter_count < 0:
+    if not _valid_count(target_parameter_count):
         raise TrainingRefusal("Training weight restore attach parameter count is invalid.")
-    _validate_materialization_summary(evidence.get("materialization"))
+    _validate_materialization_summary(evidence.get("materialization"), source_job_id)
     return evidence
 
 
-def _validate_materialization_summary(materialization: object) -> dict[str, JsonValue]:
+def _validate_materialization_summary(
+    materialization: object, source_job_id: str
+) -> dict[str, JsonValue]:
     """Validate an embedded path-free weight materialization summary."""
     if not isinstance(materialization, Mapping):
         raise TrainingRefusal("Training weight restore evidence requires materialization.")
@@ -679,6 +692,9 @@ def _validate_materialization_summary(materialization: object) -> dict[str, Json
     )
     if summary.get("schema_version") != "studio.training.weight-materialization.v1":
         raise TrainingRefusal("Training weight restore materialization schema is unsupported.")
+    if summary.get("source_job_id") != source_job_id:
+        raise TrainingRefusal("Training weight materialization source job does not match evidence.")
+    _validate_materialized_model(summary)
     config_sha256 = summary.get("config_sha256")
     if not isinstance(config_sha256, str) or not _SHA256_HEX_PATTERN.fullmatch(config_sha256):
         raise TrainingRefusal("Training weight restore materialization config digest is invalid.")
@@ -688,10 +704,23 @@ def _validate_materialization_summary(materialization: object) -> dict[str, Json
             raise TrainingRefusal(
                 f"Training weight restore materialization {digest_field} is invalid."
             )
+    if not _valid_count(summary.get("parameter_count")):
+        raise TrainingRefusal("Training weight restore materialization parameter count is invalid.")
     loaded_key_count = summary.get("loaded_key_count")
-    if not isinstance(loaded_key_count, int) or loaded_key_count < 0:
+    if not _valid_count(loaded_key_count):
         raise TrainingRefusal("Training weight restore materialization key count is invalid.")
     return summary
+
+
+def _validate_materialized_model(summary: Mapping[str, JsonValue]) -> None:
+    """Check the model fields emitted by the supported state dictionary reader."""
+    architecture = summary.get("architecture")
+    if not isinstance(architecture, str) or not architecture:
+        raise TrainingRefusal("Training weight materialization requires architecture.")
+    if summary.get("framework") != "pytorch":
+        raise TrainingRefusal("Training weight materialization framework is unsupported.")
+    if summary.get("format") != "torch_state_dict":
+        raise TrainingRefusal("Training weight materialization format is unsupported.")
 
 
 def validate_training_weight_checkpoint_metadata(
@@ -735,7 +764,7 @@ def validate_training_weight_checkpoint_metadata(
     if not isinstance(architecture, str) or not architecture:
         raise TrainingRefusal("Training weight checkpoint requires architecture.")
     parameter_count = metadata.get("parameter_count")
-    if not isinstance(parameter_count, int) or parameter_count < 0:
+    if not _valid_count(parameter_count):
         raise TrainingRefusal("Training weight checkpoint parameter count is invalid.")
     config_sha256 = metadata.get("config_sha256")
     if not isinstance(config_sha256, str) or not _SHA256_HEX_PATTERN.fullmatch(config_sha256):
@@ -779,7 +808,7 @@ def _validate_restore_plan(payload: Mapping[str, object]) -> dict[str, JsonValue
     if not _SHA256_HEX_PATTERN.fullmatch(_required_json_string(plan, "config_sha256")):
         raise TrainingRefusal("Training weight restore plan config digest is invalid.")
     parameter_count = plan.get("parameter_count")
-    if not isinstance(parameter_count, int) or parameter_count < 0:
+    if not _valid_count(parameter_count):
         raise TrainingRefusal("Training weight restore plan parameter count is invalid.")
     if plan.get("framework") != "pytorch":
         raise TrainingRefusal("Training weight restore plan framework is unsupported.")
@@ -867,6 +896,11 @@ def _required_artifact_dict(
     return cast(dict[str, JsonValue], dict(value))
 
 
+def _valid_count(value: object, *, minimum: int = 0) -> bool:
+    """Accept integral counts within range while keeping JSON booleans distinct."""
+    return isinstance(value, int) and not isinstance(value, bool) and value >= minimum
+
+
 def _validate_artifact_metadata(
     value: object,
     *,
@@ -880,7 +914,7 @@ def _validate_artifact_metadata(
     if artifact.get("relative_path") != expected_path:
         raise TrainingRefusal(f"Training weight checkpoint {field_name} path is invalid.")
     size_bytes = artifact.get("size_bytes")
-    if not isinstance(size_bytes, int) or size_bytes <= 0:
+    if not _valid_count(size_bytes, minimum=1):
         raise TrainingRefusal(f"Training weight checkpoint {field_name} size is invalid.")
     sha256 = artifact.get("sha256")
     if not isinstance(sha256, str) or not _SHA256_HEX_PATTERN.fullmatch(sha256):
@@ -928,9 +962,9 @@ def _required_json_string(payload: Mapping[str, JsonValue], field_name: str) -> 
     return value
 
 
-def _required_non_empty_string(value: str, field_name: str) -> str:
+def _required_non_empty_string(value: object, field_name: str) -> str:
     """Return a required non-empty string value."""
-    if not value:
+    if not isinstance(value, str) or not value:
         raise TrainingRefusal(f"Training weight checkpoint requires {field_name}.")
     return value
 

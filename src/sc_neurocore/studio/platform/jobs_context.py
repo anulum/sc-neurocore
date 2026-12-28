@@ -13,7 +13,8 @@ from __future__ import annotations
 import hashlib
 import json
 import threading
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
+from contextlib import ExitStack
 from pathlib import Path
 from typing import cast
 
@@ -73,17 +74,81 @@ class StudioJobContext:
         """Write one size-bounded artifact below the job directory."""
         target_path = self._artifact_path(relative_path)
         data = payload.encode("utf-8") if isinstance(payload, str) else payload
+        artifact = self._describe_artifact(relative_path, data)
+        self._publish_artifact(target_path, data, artifact)
+        return artifact
+
+    def write_artifact_with_metadata(
+        self,
+        relative_path: str,
+        payload: bytes,
+        *,
+        metadata_path: str,
+        encode_metadata: Callable[[StudioJobArtifact], str],
+    ) -> tuple[StudioJobArtifact, StudioJobArtifact]:
+        """Check both artifact sizes before writing a payload and its metadata.
+
+        The encoder receives the payload manifest entry. Both destinations
+        must be new. Register the pair only after both files close successfully
+        and remove files created by this call if either write fails.
+
+        Parameters
+        ----------
+        relative_path : str
+            Job-relative path of the binary payload.
+        payload : bytes
+            Bytes to publish without re-encoding.
+        metadata_path : str
+            Distinct job-relative path for the encoded metadata.
+        encode_metadata : Callable[[StudioJobArtifact], str]
+            Build the metadata text from the payload manifest entry.
+
+        Returns
+        -------
+        tuple[StudioJobArtifact, StudioJobArtifact]
+            Registered payload and metadata entries, in write order.
+
+        Raises
+        ------
+        StudioJobRefused
+            Both paths resolve to one file or either artifact exceeds the limit.
+        OSError
+            A destination exists or the filesystem cannot publish the pair.
+        """
+        target = self._artifact_path(relative_path)
+        companion = self._artifact_path(metadata_path)
+        if target == companion:
+            raise StudioJobRefused("Studio job artifact and metadata require distinct paths.")
+        artifact = self._describe_artifact(relative_path, payload)
+        encoded = encode_metadata(artifact).encode("utf-8")
+        metadata = self._describe_artifact(metadata_path, encoded)
+        with ExitStack() as rollback:
+            for path, data in ((target, payload), (companion, encoded)):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                with path.open("xb") as stream:
+                    rollback.callback(path.unlink, missing_ok=True)
+                    stream.write(data)
+            rollback.pop_all()
+        self._artifacts.extend((artifact, metadata))
+        return artifact, metadata
+
+    def _describe_artifact(self, relative_path: str, data: bytes) -> StudioJobArtifact:
+        """Validate the byte ceiling and hash the payload once before publication."""
         if len(data) > self._max_artifact_bytes:
             raise StudioJobRefused("Studio job artifact exceeds configured size limit.")
-        target_path.parent.mkdir(parents=True, exist_ok=True)
-        target_path.write_bytes(data)
-        artifact = StudioJobArtifact(
+        return StudioJobArtifact(
             relative_path=relative_path,
             size_bytes=len(data),
             sha256=hashlib.sha256(data).hexdigest(),
         )
+
+    def _publish_artifact(
+        self, target_path: Path, data: bytes, artifact: StudioJobArtifact
+    ) -> None:
+        """Register a checked artifact after its bytes have been written."""
+        target_path.parent.mkdir(parents=True, exist_ok=True)
+        target_path.write_bytes(data)
         self._artifacts.append(artifact)
-        return artifact
 
     def append_artifact_event(
         self,

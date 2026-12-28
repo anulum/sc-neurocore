@@ -21,6 +21,8 @@ from __future__ import annotations
 import io
 import json
 import os
+import threading
+import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -30,23 +32,24 @@ import pytest
 from sc_neurocore.datasets.encoders import EventBinning
 from sc_neurocore.datasets.manifest import build_manifest
 from sc_neurocore.datasets.splits import group_split
-from sc_neurocore.studio._training_job import TrainingJob
 from sc_neurocore.studio.event_training_contract import EventTrainingContract
 from sc_neurocore.studio.event_training_data import DATASET_ROOT_ENV
 from sc_neurocore.studio.platform.training_process import run_training_process_task
 from sc_neurocore.studio.platform.training_weight_loader import load_training_resume_block
-from sc_neurocore.studio.training import TRAINING_EVENT_LOG_ARTIFACT_PATH
+from sc_neurocore.studio.platform.jobs import StudioJobContext
+from sc_neurocore.studio.training import TRAINING_EVENT_LOG_ARTIFACT_PATH, TrainingJob
 from sc_neurocore.studio.platform.training_weights import TRAINING_WEIGHT_ARTIFACT_PATH
 from sc_neurocore.studio.training_resume import (
     TRAINING_RESUME_SCHEMA_VERSION,
     apply_resume_state,
+    capture_resume_state,
     TrainingResumeMismatch,
     TrainingResumeState,
     dataset_fingerprint,
     resume_state_from_payload,
 )
 from tests.event_dataset_support import write_shd
-from tests.test_studio_training_job import _context
+from tools.host_limits import time_limit
 
 pytest.importorskip("torch")
 
@@ -60,6 +63,18 @@ _CONFIG: dict[str, Any] = {
     "timesteps": 2,
     "seed": 11,
 }
+
+
+def _context(tmp_path: Path, job_id: str) -> StudioJobContext:
+    """Use the same bounded job directory for training and its saved artefacts."""
+    root = tmp_path / job_id
+    root.mkdir()
+    return StudioJobContext(
+        job_id=job_id,
+        work_dir=root,
+        cancel_event=threading.Event(),
+        max_artifact_bytes=50_000_000,
+    )
 
 
 def _saved_checkpoint(tmp_path: Path, job_id: str, config: dict[str, Any]) -> dict[str, Any]:
@@ -143,6 +158,52 @@ class TestExactResume:
         assert resume.epochs_completed == 1
         assert resumed["final_metrics"] == uninterrupted["result"]["final_metrics"]
 
+    def test_two_resumes_can_reuse_one_saved_position(self, tmp_path: Path) -> None:
+        """Both continuations must match the full run and leave the source untouched."""
+        import torch
+
+        from studio.frontend.e2e.event_training_state import same_state
+
+        whole = _saved_checkpoint(tmp_path, "sj_reference", _CONFIG)
+        first = _saved_checkpoint(tmp_path, "sj_source", {**_CONFIG, "epochs": 1})
+        position = resume_state_from_payload(first["checkpoint"]["resume_state"])
+        original = load_training_resume_block(first["blob"])
+        for name in ("sj_branch_one", "sj_branch_two"):
+            _resumed(tmp_path, name, _CONFIG, first, position)
+            result = torch.load(
+                tmp_path / name / TRAINING_WEIGHT_ARTIFACT_PATH,
+                weights_only=True,
+                map_location="cpu",
+            )
+            assert same_state(result, whole["checkpoint"]), name
+            assert same_state(position.optimiser_state, original["optimiser_state"]), name
+
+    def test_captured_adam_moments_survive_the_next_step(self) -> None:
+        """A running optimiser may keep training after a checkpoint is captured."""
+        import torch
+
+        parameter = torch.nn.Parameter(torch.tensor([1.0]))
+        optimiser = torch.optim.Adam([parameter], lr=0.01)
+        torch.autograd.backward(parameter.square().sum())
+        optimiser.step()
+        saved = capture_resume_state(
+            epochs_completed=1,
+            architecture="1->1",
+            config=_CONFIG,
+            optimiser=optimiser,
+            dataset_fingerprint="single-parameter",
+        )
+        reference = optimiser.state[parameter]["exp_avg"].clone()
+        optimiser.zero_grad()
+        torch.autograd.backward(parameter.square().sum())
+        optimiser.step()
+        assert not torch.equal(optimiser.state[parameter]["exp_avg"], reference)
+        restored = torch.optim.Adam([torch.nn.Parameter(torch.tensor([1.0]))])
+        apply_resume_state(saved, optimiser=restored, architecture="1->1", config=_CONFIG)
+        state = restored.state_dict()["state"][0]
+        assert state["step"].item() == 1
+        assert torch.equal(state["exp_avg"], reference)
+
     def test_a_concurrent_in_process_run_does_not_disturb_an_exact_resume(
         self, tmp_path: Path
     ) -> None:
@@ -154,17 +215,28 @@ class TestExactResume:
         first epoch has been reported) when the runs below start.
         """
         background = TrainingJob({**_CONFIG, "epochs": 50, "seed": 3})
+
+        def wait_for_event(expected: str, seconds: float) -> None:
+            """Require the public event or fail at the first unexpected terminal state."""
+            deadline = time.monotonic() + time_limit(seconds)
+            while True:
+                remaining = deadline - time.monotonic()
+                assert remaining > 0, f"training did not report {expected}"
+                event = background.metrics.get(timeout=remaining)
+                if event["event"] == expected:
+                    return
+                assert event["event"] not in ("stopped", "error", "completed"), event
+
         background.start()
-        while background.metrics.get(timeout=120)["event"] != "epoch":
-            pass
         try:
+            wait_for_event("epoch", 120.0)
             uninterrupted = _saved_checkpoint(tmp_path, "sj_whole_busy", _CONFIG)
             first = _saved_checkpoint(tmp_path, "sj_first_busy", {**_CONFIG, "epochs": 1})
             resume = resume_state_from_payload(first["checkpoint"]["resume_state"])
             resumed = _resumed(tmp_path, "sj_resumed_busy", _CONFIG, first, resume)
+            wait_for_event("completed", 300.0)
         finally:
-            assert background._thread is not None
-            background._thread.join(timeout=300)
+            background.stop()
 
         assert background.status == "completed"
         assert resumed["final_metrics"] == uninterrupted["result"]["final_metrics"]
@@ -472,28 +544,20 @@ class TestSavedPositionSurface:
 class TestPartialState:
     """Capturing without a position, or restoring part of a generator state, touches only what is given."""
 
-    def test_capturing_without_a_position_writes_weights_alone(self) -> None:
-        """A caller that wants only a warm-startable artefact gets one."""
-        import io
+    def test_capturing_without_a_position_writes_weights_alone(self, tmp_path: Path) -> None:
+        """A conversion run writes loadable weights without a continuation."""
+        from sc_neurocore.conversion.checkpoint_network import build_qcfs_classifier
+        from sc_neurocore.conversion.loss_report import source_sha256
 
-        import torch
-
-        from sc_neurocore.studio._training_weight_capture import capture_weight_checkpoint
-        from sc_neurocore.training import SpikingNet
-
-        model = SpikingNet(n_input=4, n_hidden=[2], n_output=3)
-
-        captured = capture_weight_checkpoint(
-            model=model,
-            architecture="4->2->3",
-            model_info={},
-            config={},
-            final_metrics=None,
-        )
-
-        loaded = torch.load(io.BytesIO(captured.payload), map_location="cpu", weights_only=True)
+        config = {**_CONFIG, "model_kind": "qcfs_conversion", "timesteps": 4}
+        saved = _saved_checkpoint(tmp_path, "sj_conversion", config)
+        loaded = saved["checkpoint"]
         assert "resume_state" not in loaded
-        assert captured.architecture == "4->2->3"
+        assert saved["result"]["weight_checkpoint"]["architecture"] == "64->8->10"
+        network = build_qcfs_classifier(64, (8,), 10, 4)
+        network.load_state_dict(loaded["model_state_dict"], strict=True)
+        report = tmp_path / "sj_conversion" / "training" / "conversion_report.json"
+        assert source_sha256(network) == json.loads(report.read_bytes())["source_sha256"]
 
     def test_restoring_a_partial_generator_state_leaves_the_rest_alone(self) -> None:
         """A state naming only one generator moves only that one."""
@@ -502,31 +566,49 @@ class TestPartialState:
         import numpy as np
         import torch
 
-        from sc_neurocore.studio.training_resume import (
-            _generator_states,
-            _restore_generator_states,
-        )
+        from dataclasses import replace
 
-        random.seed(5)
-        np.random.seed(5)
-        torch.manual_seed(5)
-        saved = _generator_states()
-        expected_python = random.random()
-        random.seed(99)
-        np.random.seed(99)
-        torch.manual_seed(99)
-        expected_numpy = float(np.random.rand())
-        expected_torch = float(torch.rand(1))
-        np.random.seed(99)
-        torch.manual_seed(99)
+        optimiser = torch.optim.Adam([torch.zeros(1, requires_grad=True)])
 
-        _restore_generator_states({"python": saved["python"]})
-        # And a state naming none of them moves nothing.
-        _restore_generator_states({})
+        def capture() -> TrainingResumeState:
+            """Capture the three generators at the current optimiser position."""
+            return capture_resume_state(
+                epochs_completed=1,
+                architecture="1->1",
+                config=_CONFIG,
+                optimiser=optimiser,
+                dataset_fingerprint="single-parameter",
+            )
 
-        assert random.random() == expected_python
-        assert float(np.random.rand()) == expected_numpy
-        assert float(torch.rand(1)) == expected_torch
+        def restore(state: TrainingResumeState) -> None:
+            """Pass the stored position through the same operation as a continuation."""
+            assert (
+                apply_resume_state(state, optimiser=optimiser, architecture="1->1", config=_CONFIG)
+                == 1
+            )
+
+        original = capture()
+        try:
+            random.seed(5)
+            np.random.seed(5)
+            torch.manual_seed(5)
+            saved = capture()
+            expected_python = random.random()
+            random.seed(99)
+            np.random.seed(99)
+            torch.manual_seed(99)
+            expected_numpy = float(np.random.rand())
+            expected_torch = float(torch.rand(1))
+            np.random.seed(99)
+            torch.manual_seed(99)
+
+            restore(replace(saved, rng_state={"python": saved.rng_state["python"]}))
+            restore(replace(saved, rng_state={}))
+            assert random.random() == expected_python
+            assert float(np.random.rand()) == expected_numpy
+            assert float(torch.rand(1)) == expected_torch
+        finally:
+            restore(original)
 
 
 class TestDatasetFingerprint:

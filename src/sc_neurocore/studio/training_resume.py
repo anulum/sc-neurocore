@@ -29,6 +29,7 @@ state being restored belongs to a run that no longer exists.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from copy import deepcopy
 from dataclasses import dataclass
 import hashlib
 from typing import Any
@@ -46,7 +47,7 @@ TRAINING_RESUME_SCHEMA_VERSION = "studio.training-resume.v1"
 class TrainingResumeMismatch(ValueError):
     """Raised when saved run state does not belong to the run being started.
 
-    Attributes
+    Parameters
     ----------
     field : str
         What differs — the configuration, the architecture or the schema.
@@ -89,12 +90,12 @@ class TrainingResumeState:
         at this index, so it neither repeats nor skips one.
     architecture : str
         Layer sizes of the network the state belongs to.
-    config : mapping
+    config : Mapping[str, object]
         The resolved configuration of the run being continued.
-    optimiser_state : mapping
+    optimiser_state : Mapping[str, object]
         The optimiser's ``state_dict``. Dropping it is what makes a warm start
         a different run: Adam's moment estimates are part of where the run is.
-    rng_state : mapping
+    rng_state : Mapping[str, object]
         Python, NumPy and Torch generator states at the epoch boundary, so the
         shuffle order and any stochastic layer continue rather than restart.
     dataset_fingerprint : str
@@ -145,10 +146,10 @@ def capture_resume_state(
         Epochs finished at the moment of capture.
     architecture : str
         Layer sizes of the network being trained.
-    config : mapping
+    config : Mapping[str, object]
         The resolved configuration of the run.
-    optimiser : torch.optim.Optimizer
-        The live optimiser; its ``state_dict`` is copied.
+    optimiser : Any
+        The live Torch optimiser. Its next step must leave the saved moments intact.
     dataset_fingerprint : str
         Digest of the data the run is training on.
 
@@ -163,7 +164,8 @@ def capture_resume_state(
         epochs_completed=epochs_completed,
         architecture=architecture,
         config=dict(config),
-        optimiser_state=optimiser.state_dict(),
+        # Adam updates the tensors returned by state_dict in place.
+        optimiser_state=deepcopy(optimiser.state_dict()),
         rng_state=_generator_states(),
         dataset_fingerprint=dataset_fingerprint,
     )
@@ -182,11 +184,11 @@ def apply_resume_state(
     ----------
     state : TrainingResumeState
         The saved position.
-    optimiser : torch.optim.Optimizer
-        The optimiser to load the saved state into.
+    optimiser : Any
+        The Torch optimiser to load. Each continuation owns its moment tensors.
     architecture : str
         Layer sizes of the network this run built.
-    config : mapping
+    config : Mapping[str, object]
         The resolved configuration of this run.
 
     Returns
@@ -211,7 +213,8 @@ def apply_resume_state(
     current = _comparable_config(config)
     if saved != current:
         raise TrainingResumeMismatch("configuration", _describe(saved), _describe(current))
-    optimiser.load_state_dict(dict(state.optimiser_state))
+    # A same-device load can retain references to the saved tensors.
+    optimiser.load_state_dict(deepcopy(dict(state.optimiser_state)))
     _restore_generator_states(state.rng_state)
     return state.epochs_completed
 
@@ -241,7 +244,7 @@ def resume_state_from_payload(payload: Mapping[str, object]) -> TrainingResumeSt
 
     Parameters
     ----------
-    payload : mapping
+    payload : Mapping[str, object]
         A loaded weight checkpoint's ``resume_state`` block.
 
     Returns
@@ -277,7 +280,7 @@ def dataset_fingerprint(loader: Any) -> str:
 
     Parameters
     ----------
-    loader : torch.utils.data.DataLoader
+    loader : Any
         The training loader.
 
     Returns

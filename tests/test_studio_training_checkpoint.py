@@ -24,6 +24,8 @@ fastapi = pytest.importorskip("fastapi")
 
 from starlette.testclient import TestClient
 
+from tools.host_limits import time_limit
+
 # timezone.utc is Python 3.11+; alias the timezone so the module imports on 3.10.
 UTC = timezone.utc
 
@@ -348,42 +350,41 @@ def test_training_checkpoint_import_rejects_tampered_weight_metadata(
 def test_training_checkpoint_endpoints_round_trip(tmp_path: Path) -> None:
     """Training checkpoint export and import are wired through FastAPI."""
     settings = StudioRuntimeSettings(
-        job_default_timeout_seconds=10.0,
+        job_default_timeout_seconds=time_limit(60.0),
         job_root_path=str(tmp_path / "jobs"),
     )
     app = create_app(settings)
-    client = TestClient(app, base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"})
+    with TestClient(app, base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"}) as client:
+        started = client.post(
+            "/api/training/start",
+            json={
+                "batch_size": 32,
+                "dataset": "synthetic",
+                "epochs": 1,
+                "surrogate": "atan_surrogate",
+                "timesteps": 25,
+            },
+        )
+        assert started.status_code == 200
+        job_id = started.json()["job_id"]
 
-    started = client.post(
-        "/api/training/start",
-        json={
-            "batch_size": 32,
-            "dataset": "synthetic",
-            "epochs": 1,
-            "surrogate": "atan_surrogate",
-            "timesteps": 25,
-        },
-    )
-    assert started.status_code == 200
-    job_id = started.json()["job_id"]
+        exported = client.get(f"/api/training/checkpoint/{job_id}")
+        assert exported.status_code == 200
+        checkpoint = exported.json()
+        assert checkpoint["schema_version"] == STUDIO_TRAINING_CHECKPOINT_SCHEMA_VERSION
+        assert checkpoint["job_id"] == job_id
+        assert checkpoint["config"]["dataset"] == "synthetic"
+        assert checkpoint["config"]["epochs"] == 1
+        assert "checkpoint_sha256" in checkpoint
+        assert "weight_checkpoint" in checkpoint
 
-    exported = client.get(f"/api/training/checkpoint/{job_id}")
-    assert exported.status_code == 200
-    checkpoint = exported.json()
-    assert checkpoint["schema_version"] == STUDIO_TRAINING_CHECKPOINT_SCHEMA_VERSION
-    assert checkpoint["job_id"] == job_id
-    assert checkpoint["config"]["dataset"] == "synthetic"
-    assert checkpoint["config"]["epochs"] == 1
-    assert "checkpoint_sha256" in checkpoint
-    assert "weight_checkpoint" in checkpoint
-
-    imported = client.post("/api/training/checkpoint/import", json=checkpoint)
-    assert imported.status_code == 200
-    import_payload = imported.json()
-    assert import_payload["source_job_id"] == job_id
-    assert import_payload["config"] == checkpoint["config"]
-    assert import_payload["source_weight_checkpoint"] == checkpoint["weight_checkpoint"]
-    assert import_payload["weight_restore_plan"] is None
+        imported = client.post("/api/training/checkpoint/import", json=checkpoint)
+        assert imported.status_code == 200
+        import_payload = imported.json()
+        assert import_payload["source_job_id"] == job_id
+        assert import_payload["config"] == checkpoint["config"]
+        assert import_payload["source_weight_checkpoint"] == checkpoint["weight_checkpoint"]
+        assert import_payload["weight_restore_plan"] is None
 
 
 def test_restarted_training_checkpoint_uses_retained_configuration(tmp_path: Path) -> None:
@@ -417,30 +418,93 @@ def test_restarted_training_checkpoint_uses_retained_configuration(tmp_path: Pat
     ).record
     ledger.transition(legacy.job_id, "interrupted", reason="supervisor exited")
     ledger.close()
-    client = TestClient(
+    with TestClient(
         create_app(StudioRuntimeSettings(job_root_path=str(root))),
         base_url="http://127.0.0.1",
         headers={"sec-fetch-site": "none"},
-    )
+    ) as client:
+        exported = client.get(f"/api/training/checkpoint/{retained.job_id}")
 
-    exported = client.get(f"/api/training/checkpoint/{retained.job_id}")
-
-    assert exported.status_code == 200
-    checkpoint = exported.json()
-    assert checkpoint["job_id"] == retained.job_id
-    assert checkpoint["status"] == "interrupted"
-    assert checkpoint["config"] == config
-    assert client.post("/api/training/checkpoint/import", json=checkpoint).status_code == 200
-    unavailable = client.get(f"/api/training/checkpoint/{legacy.job_id}")
-    assert unavailable.status_code == 404
-    assert "no retained training configuration" in unavailable.json()["detail"]
+        assert exported.status_code == 200
+        checkpoint = exported.json()
+        assert checkpoint["job_id"] == retained.job_id
+        assert checkpoint["status"] == "interrupted"
+        assert checkpoint["config"] == config
+        assert client.post("/api/training/checkpoint/import", json=checkpoint).status_code == 200
+        unavailable = client.get(f"/api/training/checkpoint/{legacy.job_id}")
+        assert unavailable.status_code == 404
+        assert "no retained training configuration" in unavailable.json()["detail"]
 
 
 def test_training_checkpoint_export_rejects_unknown_job(tmp_path: Path) -> None:
     """Checkpoint export returns not found for unknown Training Monitor jobs."""
     app = create_app(StudioRuntimeSettings(job_root_path=str(tmp_path / "jobs")))
-    client = TestClient(app, base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"})
+    with TestClient(app, base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"}) as client:
+        response = client.get("/api/training/checkpoint/missing")
 
-    response = client.get("/api/training/checkpoint/missing")
+        assert response.status_code == 404
 
-    assert response.status_code == 404
+
+@pytest.mark.parametrize("outcome", ["stopped", "completed"])
+def test_retained_checkpoint_file_imports_into_a_fresh_studio(tmp_path: Path, outcome: str) -> None:
+    """Recover the monitor outcome and exact configuration from the downloaded file alone."""
+    source = tmp_path / "source"
+    ledger = StudioJobLedger(root=source)
+    config = resolve_training_config(
+        {"seed": 73, "hidden": [16, 8], "max_grad_norm": 1.0, "epochs": 3}
+    ).to_public_dict()
+    try:
+        run = ledger.create(
+            job_id="sj_0000000000000049",
+            kind="training",
+            actor="studio-training",
+            workspace="default",
+            request_id=None,
+            idempotency_key=None,
+            experiment_sha256=None,
+            admission=None,
+            execution_model="process",
+            training_config=config,
+        ).record
+        ledger.transition(run.job_id, "running")
+        ledger.transition(
+            run.job_id,
+            "completed",
+            result={"training_status": outcome, "final_metrics": {"train_accuracy": 1.0}},
+        )
+    finally:
+        ledger.close()
+
+    path = tmp_path / "training.json"
+    with TestClient(
+        create_app(StudioRuntimeSettings(job_root_path=str(source))),
+        base_url="http://127.0.0.1",
+        headers={"sec-fetch-site": "none"},
+    ) as client:
+        status = client.get(f"/api/training/status/{run.job_id}")
+        exported = client.get(f"/api/training/checkpoint/{run.job_id}")
+        assert status.status_code == exported.status_code == 200
+        path.write_bytes(exported.content)
+        checkpoint = exported.json()
+        assert checkpoint["status"] == status.json()["status"] == outcome
+        assert checkpoint["final_metrics"] == {"train_accuracy": 1.0}
+        assert checkpoint["config"] == config
+
+    with TestClient(
+        create_app(StudioRuntimeSettings(job_root_path=str(tmp_path / "destination"))),
+        base_url="http://127.0.0.1",
+        headers={"sec-fetch-site": "none"},
+    ) as client:
+        imported = client.post(
+            "/api/training/checkpoint/import",
+            content=path.read_bytes(),
+            headers={"content-type": "application/json"},
+        )
+        assert imported.status_code == 200, imported.text
+        restored = imported.json()
+        assert restored["source_job_id"] == run.job_id
+        assert restored["source_status"] == outcome
+        assert restored["config"] == config
+        assert restored["config_sha256"] == checkpoint["config_sha256"]
+        assert restored["weight_restore_plan"] is None
+        assert client.get("/api/training/jobs").json() == []

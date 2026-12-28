@@ -34,27 +34,29 @@ TrainingCheckpointConfig: TypeAlias = dict[str, JsonValue]
 class StudioTrainingCheckpoint:
     """Path-free manifest for restoring a Studio Training Monitor run.
 
-    Parameters
+    Attributes
     ----------
-    job_id:
+    job_id : str
         Source Training Monitor job ID.
-    config:
+    config : TrainingCheckpointConfig
         JSON-serializable training configuration that can seed another Studio
         training run.
-    status:
-        Source job status at export time.
-    final_metrics:
+    status : str
+        Training Monitor status at export time, including a stop reported by a completed task.
+    final_metrics : dict[str, JsonValue] | None
         Terminal metric map, when the source job reached a terminal state.
-    evidence_summary:
+    evidence_summary : dict[str, JsonValue] | None
         Optional path-free terminal evidence summary from the source job.
-    weight_checkpoint:
+    weight_checkpoint : dict[str, JsonValue] | None
         Optional path-free metadata for a job-managed binary weight artifact.
-    generated_at_utc:
+    generated_at_utc : str
         UTC timestamp for the export operation.
-    config_sha256:
+    config_sha256 : str
         SHA-256 digest of the canonical configuration payload.
-    checkpoint_sha256:
+    checkpoint_sha256 : str
         SHA-256 digest of the checkpoint payload excluding this digest field.
+    schema_version : str, default=STUDIO_TRAINING_CHECKPOINT_SCHEMA_VERSION
+        Version of the portable manifest format.
     """
 
     job_id: str
@@ -70,7 +72,6 @@ class StudioTrainingCheckpoint:
 
     def to_public_dict(self) -> dict[str, JsonValue]:
         """Return the JSON-serializable checkpoint payload."""
-
         payload: dict[str, JsonValue] = {
             "checkpoint_sha256": self.checkpoint_sha256,
             "config": self.config,
@@ -100,19 +101,19 @@ def build_training_checkpoint(
 
     Parameters
     ----------
-    job_id:
+    job_id : str
         Source Training Monitor job ID.
-    config:
+    config : Mapping[str, object]
         Training configuration to preserve.
-    status:
-        Source job status at export time.
-    final_metrics:
+    status : str
+        Training Monitor status at export time, including a stop reported by a completed task.
+    final_metrics : Mapping[str, object] | None, default=None
         Optional terminal metrics from the training status response.
-    evidence_summary:
+    evidence_summary : Mapping[str, object] | None, default=None
         Optional path-free terminal evidence summary.
-    weight_checkpoint:
+    weight_checkpoint : Mapping[str, object] | None, default=None
         Optional path-free metadata for a job-managed binary weight artifact.
-    clock:
+    clock : datetime | None, default=None
         Optional UTC timestamp override for deterministic tests.
 
     Returns
@@ -125,7 +126,6 @@ def build_training_checkpoint(
     ValueError
         If any supplied payload cannot be represented as portable JSON.
     """
-
     checkpoint_config = _json_object(config, "Training checkpoint config must be JSON.")
     metrics_payload = (
         None
@@ -179,7 +179,7 @@ def import_training_checkpoint_payload(
 
     Parameters
     ----------
-    payload:
+    payload : Mapping[str, object]
         JSON object supplied to ``POST /api/training/checkpoint/import``.
 
     Returns
@@ -193,7 +193,6 @@ def import_training_checkpoint_payload(
     ValueError
         If the checkpoint schema, hashes, or config payload are invalid.
     """
-
     checkpoint = _json_object(payload, "Training checkpoint import must be JSON.")
     if checkpoint.get("schema_version") != STUDIO_TRAINING_CHECKPOINT_SCHEMA_VERSION:
         raise ValueError("Training checkpoint schema is unsupported.")
@@ -246,13 +245,11 @@ def import_training_checkpoint_payload(
 
 def _json_object(payload: Mapping[str, object], error_message: str) -> dict[str, JsonValue]:
     """Return a JSON object after recursively validating portable values."""
-
     return cast(dict[str, JsonValue], _json_value(dict(payload), error_message))
 
 
 def _json_value(value: object, error_message: str) -> JsonValue:
     """Return a portable JSON value or raise ``ValueError``."""
-
     if value is None or isinstance(value, str | bool):
         return value
     if isinstance(value, int):
@@ -275,14 +272,12 @@ def _json_value(value: object, error_message: str) -> JsonValue:
 
 def _sha256_json(payload: Mapping[str, JsonValue]) -> str:
     """Return the SHA-256 digest of a canonical JSON object."""
-
     encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
 
 
 def _required_non_empty_string(value: str, field_name: str) -> str:
     """Return a required non-empty string value."""
-
     if not value:
         raise ValueError(f"Training checkpoint requires {field_name}.")
     return value
@@ -290,7 +285,6 @@ def _required_non_empty_string(value: str, field_name: str) -> str:
 
 def _required_string_field(payload: Mapping[str, JsonValue], field_name: str) -> str:
     """Return a required string field from a checkpoint payload."""
-
     value = payload.get(field_name)
     if not isinstance(value, str) or not value:
         raise ValueError(f"Training checkpoint requires {field_name}.")
@@ -303,7 +297,6 @@ def _weight_checkpoint_payload(
     expected_config_sha256: str,
 ) -> dict[str, JsonValue]:
     """Validate and return path-free weight checkpoint metadata."""
-
     if not isinstance(value, dict):
         raise ValueError("Training checkpoint weight metadata must be an object.")
     return validate_training_weight_checkpoint_metadata(

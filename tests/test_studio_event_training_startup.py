@@ -30,6 +30,7 @@ from sc_neurocore.studio.platform.training_weights import (
     training_architecture_fingerprint,
 )
 from tests.event_dataset_support import write_nmnist
+from tools.host_limits import time_limit
 
 _CHILD = """
 import resource
@@ -96,7 +97,7 @@ def _run(work: Path, payload: dict[str, Any], env: dict[str, str]) -> dict[str, 
         env=env,
         capture_output=True,
         text=True,
-        timeout=90,
+        timeout=time_limit(90.0),
         check=False,
     )
     assert completed.returncode == 0, completed.stdout + completed.stderr
@@ -106,6 +107,51 @@ def _run(work: Path, payload: dict[str, Any], env: dict[str, str]) -> dict[str, 
     training_result = result["result"]
     assert isinstance(training_result, dict)
     return training_result
+
+
+def _check_saved_states(root: Path, env: dict[str, str]) -> None:
+    """Reject type changes in the epoch count and precision changes in saved weights."""
+    import torch
+
+    from studio.frontend.e2e.event_training_state import same_state
+
+    comparator = Path(__file__).resolve().parents[1] / "studio/frontend/e2e/event_training_state.py"
+    resumed = root / "exact_resume/training/model_state.pt"
+    whole = root / "whole/training/model_state.pt"
+    subprocess.run(
+        [sys.executable, str(comparator), str(resumed), str(whole)],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=time_limit(30.0),
+        check=True,
+    )
+    state = torch.load(resumed, weights_only=True, map_location="cpu")
+    resume = state["resume_state"]
+    epochs = resume["epochs_completed"]
+    assert type(epochs) is int and epochs == 2
+    changed_resume = {**resume, "epochs_completed": float(epochs)}
+    assert not same_state(state, {**state, "resume_state": changed_resume})
+
+    weights = state["model_state_dict"]
+    name = next(
+        key for key, tensor in weights.items() if tensor.dtype == torch.float32 and tensor.numel()
+    )
+    original = weights[name]
+    weights[name] = original.double()
+    assert torch.equal(original, weights[name].float())
+    altered = root / "changed-precision.pt"
+    torch.save(state, altered)
+    refused = subprocess.run(
+        [sys.executable, str(comparator), str(altered), str(whole)],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=time_limit(30.0),
+        check=False,
+    )
+    assert refused.returncode == 1, refused.stdout
+    assert "resumed model, optimiser or RNG state differs" in refused.stderr
 
 
 @pytest.mark.parametrize("backend", ["numpy", "julia"])
@@ -145,20 +191,7 @@ def test_fresh_training_warm_start_and_exact_resume_preserve_complete_state(
             env,
         )
         assert result["weight_restore_attach"]["mode"] == mode
-    comparator = Path(__file__).resolve().parents[1] / "studio/frontend/e2e/event_training_state.py"
-    subprocess.run(
-        [
-            sys.executable,
-            str(comparator),
-            str(tmp_path / "exact_resume/training/model_state.pt"),
-            str(tmp_path / "whole/training/model_state.pt"),
-        ],
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=30,
-        check=True,
-    )
+    _check_saved_states(tmp_path, env)
 
 
 def test_admission_refuses_changed_manifest_without_importing_compute_runtimes(
@@ -186,7 +219,7 @@ assert 'torch' not in sys.modules and 'juliacall' not in sys.modules
         env={**os.environ, "SC_NEUROCORE_STUDIO_DATASET_ROOT": str(tmp_path / "recordings")},
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(30.0),
         check=True,
     )
 
@@ -230,6 +263,6 @@ assert 'torch' not in sys.modules and 'juliacall' not in sys.modules
         env={**os.environ, "SC_NEUROCORE_STUDIO_DATASET_ROOT": str(root)},
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(30.0),
         check=True,
     )

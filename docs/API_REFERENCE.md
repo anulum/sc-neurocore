@@ -69983,6 +69983,8 @@ Execution context passed to one local Studio job task.
   - Raise when the manager requested cooperative cancellation.
 - **write_artifact**(relative_path, payload)
   - Write one size-bounded artifact below the job directory.
+- **write_artifact_with_metadata**(relative_path, payload, \*, metadata_path, encode_metadata)
+  - Check both artifact sizes before writing a payload and its metadata.
 - **append_artifact_event**(relative_path, payload)
   - Append one size-bounded JSON event to a confined live log.
 - **publish_existing_artifact**(relative_path)
@@ -75370,27 +75372,29 @@ Run digest-bound selected-model synthesis and PnR in one isolated job.
 ### Class `StudioTrainingCheckpoint`
 Path-free manifest for restoring a Studio Training Monitor run.
 
-Parameters
+Attributes
 ----------
-job_id:
+job_id : str
     Source Training Monitor job ID.
-config:
+config : TrainingCheckpointConfig
     JSON-serializable training configuration that can seed another Studio
     training run.
-status:
-    Source job status at export time.
-final_metrics:
+status : str
+    Training Monitor status at export time, including a stop reported by a completed task.
+final_metrics : dict&#91;str, JsonValue&#93; | None
     Terminal metric map, when the source job reached a terminal state.
-evidence_summary:
+evidence_summary : dict&#91;str, JsonValue&#93; | None
     Optional path-free terminal evidence summary from the source job.
-weight_checkpoint:
+weight_checkpoint : dict&#91;str, JsonValue&#93; | None
     Optional path-free metadata for a job-managed binary weight artifact.
-generated_at_utc:
+generated_at_utc : str
     UTC timestamp for the export operation.
-config_sha256:
+config_sha256 : str
     SHA-256 digest of the canonical configuration payload.
-checkpoint_sha256:
+checkpoint_sha256 : str
     SHA-256 digest of the checkpoint payload excluding this digest field.
+schema_version : str, default=STUDIO_TRAINING_CHECKPOINT_SCHEMA_VERSION
+    Version of the portable manifest format.
 
 - **to_public_dict**()
   - Return the JSON-serializable checkpoint payload.
@@ -75400,19 +75404,19 @@ Build a portable Training Monitor checkpoint manifest.
 
 Parameters
 ----------
-job_id:
+job_id : str
     Source Training Monitor job ID.
-config:
+config : Mapping&#91;str, object&#93;
     Training configuration to preserve.
-status:
-    Source job status at export time.
-final_metrics:
+status : str
+    Training Monitor status at export time, including a stop reported by a completed task.
+final_metrics : Mapping&#91;str, object&#93; | None, default=None
     Optional terminal metrics from the training status response.
-evidence_summary:
+evidence_summary : Mapping&#91;str, object&#93; | None, default=None
     Optional path-free terminal evidence summary.
-weight_checkpoint:
+weight_checkpoint : Mapping&#91;str, object&#93; | None, default=None
     Optional path-free metadata for a job-managed binary weight artifact.
-clock:
+clock : datetime | None, default=None
     Optional UTC timestamp override for deterministic tests.
 
 Returns
@@ -75430,7 +75434,7 @@ Validate a Training Monitor checkpoint import payload.
 
 Parameters
 ----------
-payload:
+payload : Mapping&#91;str, object&#93;
     JSON object supplied to ``POST /api/training/checkpoint/import``.
 
 Returns
@@ -78889,7 +78893,7 @@ TrainingRefusal
 ### Class `TrainingResumeMismatch`
 Raised when saved run state does not belong to the run being started.
 
-Attributes
+Parameters
 ----------
 field : str
     What differs — the configuration, the architecture or the schema.
@@ -78914,12 +78918,12 @@ epochs_completed : int
     at this index, so it neither repeats nor skips one.
 architecture : str
     Layer sizes of the network the state belongs to.
-config : mapping
+config : Mapping&#91;str, object&#93;
     The resolved configuration of the run being continued.
-optimiser_state : mapping
+optimiser_state : Mapping&#91;str, object&#93;
     The optimiser's ``state_dict``. Dropping it is what makes a warm start
     a different run: Adam's moment estimates are part of where the run is.
-rng_state : mapping
+rng_state : Mapping&#91;str, object&#93;
     Python, NumPy and Torch generator states at the epoch boundary, so the
     shuffle order and any stochastic layer continue rather than restart.
 dataset_fingerprint : str
@@ -78940,10 +78944,10 @@ epochs_completed : int
     Epochs finished at the moment of capture.
 architecture : str
     Layer sizes of the network being trained.
-config : mapping
+config : Mapping&#91;str, object&#93;
     The resolved configuration of the run.
-optimiser : torch.optim.Optimizer
-    The live optimiser; its ``state_dict`` is copied.
+optimiser : Any
+    The live Torch optimiser. Its next step must leave the saved moments intact.
 dataset_fingerprint : str
     Digest of the data the run is training on.
 
@@ -78960,11 +78964,11 @@ Parameters
 ----------
 state : TrainingResumeState
     The saved position.
-optimiser : torch.optim.Optimizer
-    The optimiser to load the saved state into.
+optimiser : Any
+    The Torch optimiser to load. Each continuation owns its moment tensors.
 architecture : str
     Layer sizes of the network this run built.
-config : mapping
+config : Mapping&#91;str, object&#93;
     The resolved configuration of this run.
 
 Returns
@@ -78984,7 +78988,7 @@ Rebuild a saved position from a weight checkpoint payload.
 
 Parameters
 ----------
-payload : mapping
+payload : Mapping&#91;str, object&#93;
     A loaded weight checkpoint's ``resume_state`` block.
 
 Returns
@@ -79004,7 +79008,7 @@ Return a digest of the data a loader will serve.
 
 Parameters
 ----------
-loader : torch.utils.data.DataLoader
+loader : Any
     The training loader.
 
 Returns
