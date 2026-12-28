@@ -383,11 +383,15 @@ Each sample lowers the graph 25 times and compiles it five times. These
 shared-workstation medians describe local regression context rather than
 production throughput.
 The recording of that day is `benchmarks/results/bench_nir_graph.json` in
-commit `5cd07528b6`. The committed recording compares the published parent
-`f3dda6576` with a later commit that counts the weights of a network before it
-builds their matrices and refuses numbers that no network can compute with. The
-two circuits differ in two comments only, which begin with a word of their own
-in the later commit: 23,011 bytes against 22,995. The recording
+commit `5cd07528b6`. The recording in commit `71843eb675` compares the published
+parent `f3dda6576` with a later commit that counts the weights of a network
+before it builds their matrices and refuses numbers that no network can compute
+with. The two circuits differ in two comments only, which begin with a word of
+their own in the later commit: 23,011 bytes against 22,995. The committed
+recording compares the commit `208ecc3b0f`, which was published on 27 December
+2026, with a later one. The later circuit computes the steps of the graph and
+keeps its state while its enable is low, so the two differ in more than comments:
+23,692 bytes against 23,011. The recording
 fingerprints the parser and node factories as well as the graph modules.
 
 ## Runnable Demos

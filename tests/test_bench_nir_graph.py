@@ -146,10 +146,10 @@ def test_benchmark_evidence_is_source_bound_and_names_both_outputs() -> None:
     assert payload["results"]["candidate"]["sample_count"] == 30
     expected_comparison = {
         "generated_output_byte_identical": False,
-        "generated_sha256": "8f8372ca30025762047dabce68fff4736457673e0583195f59efcd6f8339442d",
-        "generated_bytes": 23011,
-        "baseline_generated_sha256": "b7da35191a39480380905d3d6da38f59f7cab896d0840e527b3c2f836020edc2",
-        "baseline_generated_bytes": 22995,
+        "generated_sha256": "5fc5e7f6c792f1b2ef87bbfb7a21e4d297cf7b6a5a1f58d998aa0e6f83461f6d",
+        "generated_bytes": 23692,
+        "baseline_generated_sha256": "8f8372ca30025762047dabce68fff4736457673e0583195f59efcd6f8339442d",
+        "baseline_generated_bytes": 23011,
         "population_count": 2,
         "connection_count": 2,
         "total_neurons": 8,
