@@ -18,7 +18,7 @@ import { failureText } from "./failureText";
 import { jobWithoutResultText } from "./jobWithoutResult";
 import { useStudioStore } from "./stores/studio";
 import {
-  canStartStudioAnalysisJob, isAnalysisJobTerminalPhase, runStudioAnalysisJob,
+  isAnalysisJobTerminalPhase, runStudioAnalysisJob,
   type StudioAnalysisJobRunnerInput, type StudioAnalysisJobRunnerOptions,
 } from "./studioAnalysisJobRunner";
 import { studioAnalysisFailureState, studioAnalysisStartState } from "./studioAnalysisState";
@@ -247,15 +247,12 @@ describe("runStudioAnalysisJob", () => {
   });
 });
 
-it.each<[AnalysisJobPhase, boolean, boolean]>([
-  ["idle", false, true], ["submitting", false, false], ["pending", false, false], ["running", false, false],
+it.each<[AnalysisJobPhase, boolean]>([
+  ["idle", false], ["submitting", false], ["pending", false], ["running", false],
   // The service cannot tell yet what became of the job, so it is asked again.
-  ["unknown", false, false],
-  ["completed", true, true], ["failed", true, true], ["cancelled", true, true], ["timed_out", true, true],
-  ["interrupted", true, true], ["malformed", true, true],
-])("a job that is %s: stopped %s, another may start %s", (phase, stopped, free) => {
+  ["unknown", false],
+  ["completed", true], ["failed", true], ["cancelled", true], ["timed_out", true],
+  ["interrupted", true], ["malformed", true],
+])("a job that is %s: stopped %s", (phase, stopped) => {
   expect(isAnalysisJobTerminalPhase(phase)).toBe(stopped);
-  expect(canStartStudioAnalysisJob({ ...initialAnalysisJobState(), phase })).toBe(free);
 });
-
-it("lets the first job of a page start", () => { expect(canStartStudioAnalysisJob()).toBe(true); });

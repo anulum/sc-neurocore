@@ -35,7 +35,6 @@ import {
   type AnalysisJobRequestBuildResult,
   type AnalysisJobSelection,
 } from "./analysisJobRequest";
-import type { AnalysisJobWorkbenchProps } from "./components/AnalysisJobWorkbench";
 import {
   studioAnalysisFailureState,
   type StudioAnalysisFailureStatePatch,
@@ -92,7 +91,6 @@ export interface StudioAnalysisJobIntegrationResolved {
   selectedAnalysisLabel: string | null;
   request: AnalysisJobRequestBuildResult;
   disabled: boolean;
-  workbenchProps: AnalysisJobWorkbenchProps | null;
 }
 
 /**
@@ -102,9 +100,8 @@ export interface StudioAnalysisJobIntegrationResolved {
  *   names as typed.
  * @param options - Whether the panel is disabled, and whether the capability
  *   governing it is enabled. An omitted capability counts as enabled.
- * @returns The resolved selection, the built request, whether submit is
- *   disabled, and the workbench's props -- `null` when the selection did not
- *   resolve, so the workbench is not rendered against a selection that failed.
+ * @returns The selection, `null` with its reason when it did not resolve, the
+ *   built request, and whether submit is disabled.
  */
 export function resolveStudioAnalysisJobIntegration(
   input: StudioAnalysisJobIntegrationInput,
@@ -130,7 +127,6 @@ export function resolveStudioAnalysisJobIntegration(
       selectedAnalysisLabel: null,
       request: { ok: false, error: selectionResult.error },
       disabled: true,
-      workbenchProps: null,
     };
   }
   const request = buildAnalysisJobRequest(
@@ -146,11 +142,6 @@ export function resolveStudioAnalysisJobIntegration(
     selectedAnalysisLabel: selectionResult.label,
     request,
     disabled,
-    workbenchProps: {
-      simulationInput: input.simulation,
-      selection: selectionResult.selection,
-      selectedAnalysisLabel: selectionResult.label,
-    },
   };
 }
 
@@ -212,7 +203,6 @@ export interface UseStudioAnalysisJobIntegrationResult {
   canSubmit: boolean;
   state: AnalysisJobViewState;
   startJob: (request: AnalysisJobRequestBody) => void;
-  workbenchProps: AnalysisJobWorkbenchProps | null;
   session: UseAnalysisJobResult;
 }
 
@@ -247,11 +237,6 @@ export function useStudioAnalysisJobIntegration(
       options.capabilityEnabled,
     ],
   );
-
-  const workbenchProps = useMemo((): AnalysisJobWorkbenchProps | null => {
-    if (resolved.workbenchProps === null) return null;
-    return { ...resolved.workbenchProps, hookOptions: options.hookOptions };
-  }, [resolved.workbenchProps, options.hookOptions]);
 
   const session = useAnalysisJob(options.hookOptions ?? {});
   const appliedKeyRef = useRef<string | null>(null);
@@ -326,7 +311,6 @@ export function useStudioAnalysisJobIntegration(
         applyPatch?.(studioAnalysisFailureState(error));
       }
     },
-    workbenchProps,
     session,
   };
 }

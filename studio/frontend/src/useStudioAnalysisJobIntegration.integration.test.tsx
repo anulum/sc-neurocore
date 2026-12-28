@@ -15,13 +15,16 @@ import { act, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 
+import { initialAnalysisJobState } from "./analysisJob";
 import type { AnalysisJobKind } from "./api/client";
 import { startCandidateTestServer, type CandidateTestServer } from "./candidateTestServer";
 import { useStudioStore } from "./stores/studio";
 import { studioAnalysisKey } from "./studioExperimentKey";
 import { applyStudioPanelAnalysisPatch } from "./studioPanelAnalysisPatch";
 import { studioSimulationConfigInput } from "./studioSimulationConfigInput";
-import { useStudioAnalysisJobIntegration, type UseStudioAnalysisJobIntegrationResult } from "./useStudioAnalysisJobIntegration";
+import {
+  applyCompletedAnalysisJobResult, useStudioAnalysisJobIntegration, type UseStudioAnalysisJobIntegrationResult,
+} from "./useStudioAnalysisJobIntegration";
 import { hostTime } from "./hostTime";
 
 const dom = window as unknown as Window;
@@ -178,6 +181,55 @@ it("does not put a sweep on the page once another parameter is chosen for it", a
   act(() => { useStudioStore.setState({ sweepParam: "gain", sweepParamY: "tau" }); });
   await reaches("completed");
   expect(get()).toMatchObject({ bifResult: null, analysisExperimentKey: null });
+});
+
+it("says which parameter a sweep still needs, and puts its result on the page once it is chosen", async () => {
+  act(() => { useStudioStore.setState({ sweepParamY: "" }); });
+  show("heatmap");
+  expect(panel).toMatchObject({ selection: null, selectedAnalysisLabel: null, disabled: true, canSubmit: false });
+  expect(panel.request).toEqual({ ok: false, error: panel.selectionError });
+  expect(panel.selectionError).toBeTruthy();
+  act(() => { useStudioStore.setState({ sweepParamY: "gain" }); });
+  expect(panel.selectionError).toBeNull();
+  start();
+  await reaches("completed");
+  const key = studioAnalysisKey(studioSimulationConfigInput(get()), "heatmap", get());
+  expect(get()).toMatchObject({ heatmapResult: { param_x: "tau", param_y: "gain" }, analysisExperimentKey: key, heatmapExperimentKey: key });
+});
+
+it("starts nothing for equations that have no identity, and shows no result once they have none", async () => {
+  const [equation = ""] = get().equations;
+  start();
+  // One half of a surrogate pair can be typed, but not sealed.
+  act(() => { useStudioStore.setState({ equations: [`${equation} # \ud83e`] }); });
+  await reaches("completed");
+  expect(get()).toMatchObject({ fiResult: null, analysisExperimentKey: null });
+  start();
+  expect([submitted(), panel.state.phase]).toEqual([1, "completed"]);
+  expect(get().stageFailure).toMatchObject({ stage: "analyse" });
+
+  // The page takes the next one as before.
+  act(() => { useStudioStore.setState({ equations: [equation] }); });
+  start();
+  await expect.poll(async () => {
+    await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 50); }); });
+    return get().fiResult?.analysis_metadata.status;
+  }, { interval: 20 }).toBe("completed");
+  expect(submitted()).toBe(2);
+});
+
+it("takes a job's result only when it has ended and is of the analysis that was asked for", async () => {
+  const patches: unknown[] = [];
+  const applyPatch = (patch: unknown) => { patches.push(patch); };
+  expect(applyCompletedAnalysisJobResult({ kind: "fi_curve", state: initialAnalysisJobState(), applyPatch })).toEqual({ applied: false, error: null });
+  expect(patches).toEqual([]);
+  start();
+  await reaches("completed");
+  const refused = applyCompletedAnalysisJobResult({ kind: "heatmap", state: panel.state, applyPatch });
+  expect(refused.applied).toBe(false);
+  expect(refused.error).toBeTruthy();
+  expect(patches).toMatchObject([{ error: expect.stringContaining(refused.error ?? "") as string, isSimulating: false }]);
+  expect(applyCompletedAnalysisJobResult({ kind: "fi_curve", state: panel.state })).toEqual({ applied: true, error: null });
 });
 
 it("puts a result under its own name while the panel shows another analysis, whose parameters it does not have", async () => {

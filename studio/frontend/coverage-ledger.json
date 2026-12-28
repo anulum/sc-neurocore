@@ -277,10 +277,6 @@
       "statements": 100,
       "branches": 100
     },
-    "src/components/AnalysisJobWorkbench.tsx": {
-      "statements": 100,
-      "branches": 100
-    },
     "src/components/AuthControl.tsx": {
       "statements": 100,
       "branches": 100

@@ -30,8 +30,6 @@ import {
   type AnalysisJobSelection,
 } from "./analysisJobRequest";
 import {
-  initialAnalysisJobState,
-  isAnalysisJobBusy,
   type AnalysisJobApi,
   type AnalysisJobPhase,
   type AnalysisJobSession,
@@ -259,19 +257,4 @@ export async function runStudioAnalysisJob(
     live = false;
     binding.dispose();
   }
-}
-
-/**
- * Whether a new job may be started from this state.
- *
- * The same policy as `canSubmitAnalysisJob`, exposed here so a store delegate
- * can ask the runner rather than reach into the session module.
- *
- * @param state - The current state; an absent one counts as idle.
- * @returns Whether a start is allowed.
- */
-export function canStartStudioAnalysisJob(
-  state: AnalysisJobViewState = initialAnalysisJobState(),
-): boolean {
-  return !isAnalysisJobBusy(state.phase) && state.phase !== "submitting";
 }
