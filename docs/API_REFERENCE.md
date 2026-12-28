@@ -19990,7 +19990,8 @@ Raises
 ------
 ValueError
     If the regulator cannot make the system stable: the input does not reach
-    a state that grows or stays by itself, or the cost does not weigh it.
+    a state that grows or stays by itself, or the cost does not weigh it. Also
+    if the cost has no least value, because R rewards an input.
 
 - **__init__**(A, B, Q, R)
 - **control**(x)

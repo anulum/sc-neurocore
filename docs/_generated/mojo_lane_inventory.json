@@ -2646,7 +2646,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/datasets/loaders.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "114/164",
+      "verbatim_line_share": "111/164",
       "transcription_candidates": []
     },
     {
@@ -4240,7 +4240,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/adapters/spikeinterface.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "21/35",
+      "verbatim_line_share": "6/35",
       "transcription_candidates": []
     },
     {

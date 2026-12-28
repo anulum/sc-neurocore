@@ -139,7 +139,8 @@ print(f"Converged: {abs(trajectory[-1][0]) < 0.001}")
 The gain is computed once, when the regulator is made, from the solution of
 the discrete Riccati equation. A system that no gain of the regulator makes
 stable is refused with a `ValueError`, for example a mass without the torque
-input.
+input. So is a cost `R` that rewards an input: such a cost has no least value,
+and no gain is the best one.
 
 ## Hardware
 

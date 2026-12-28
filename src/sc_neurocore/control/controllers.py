@@ -25,7 +25,7 @@ from __future__ import annotations
 from typing import Any
 
 import numpy as np
-from scipy.linalg import solve_discrete_are
+from scipy.linalg import cho_factor, cho_solve, solve_discrete_are
 
 
 class SpikingPID:
@@ -171,9 +171,34 @@ class SpikingKalmanFilter:
         return estimate
 
     def update(self, z: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
-        """Update step with measurement z."""
+        """Update step with measurement z.
+
+        Parameters
+        ----------
+        z : np.ndarray[Any, Any]
+            Measurement, one value for each row of ``H``.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            Estimate of the state after the measurement.
+
+        Raises
+        ------
+        np.linalg.LinAlgError
+            If the covariance of the measurement, H @ P @ H^T + R, is not positive
+            definite: R is negative, or measurements without noise repeat each other.
+            The estimate stays as it was.
+        """
         S = self.H @ self.P @ self.H.T + self.R
-        K = self.P @ self.H.T @ np.linalg.inv(S)
+        try:
+            factor = cho_factor(S)
+        except np.linalg.LinAlgError as error:
+            raise np.linalg.LinAlgError(
+                "the covariance of the measurement has to be positive definite: R must not be "
+                "negative, and measurements that repeat each other need noise"
+            ) from error
+        K: np.ndarray[Any, Any] = cho_solve(factor, self.H @ self.P.T).T
         innovation = z - self.H @ self.x
         self.x = self.x + K @ innovation
         self.P = (np.eye(self.n_states) - K @ self.H) @ self.P
@@ -214,7 +239,8 @@ class SpikingLQR:
     ------
     ValueError
         If the regulator cannot make the system stable: the input does not reach
-        a state that grows or stays by itself, or the cost does not weigh it.
+        a state that grows or stays by itself, or the cost does not weigh it. Also
+        if the cost has no least value, because R rewards an input.
     """
 
     def __init__(
@@ -234,12 +260,19 @@ class SpikingLQR:
         )
         try:
             P = solve_discrete_are(A, B, self.Q, self.R)
-            K = np.linalg.solve(self.R + B.T @ P @ B, B.T @ P @ A)
         except np.linalg.LinAlgError as error:
             raise ValueError(refusal) from error
+        try:
+            factor = cho_factor(self.R + B.T @ P @ B)
+        except np.linalg.LinAlgError as error:
+            raise ValueError(
+                "the cost has no least value: R + B^T @ P @ B has to be positive definite, "
+                "so R must not reward an input"
+            ) from error
+        K: np.ndarray[Any, Any] = cho_solve(factor, B.T @ P @ A)
         if not np.abs(np.linalg.eigvals(A - B @ K)).max() < 1:
             raise ValueError(refusal)
-        self.K: np.ndarray[Any, Any] = K
+        self.K = K
 
     def control(self, x: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
         """Compute optimal control: u = -K @ x."""

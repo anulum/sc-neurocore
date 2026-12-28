@@ -104,3 +104,18 @@ def test_a_system_that_no_gain_settles_is_refused(
     """Refuse where the input does not reach a state, or its cost is zero."""
     with pytest.raises(ValueError, match="cannot make this system stable"):
         SpikingLQR(A, B, Q)
+
+
+@pytest.mark.parametrize(
+    ("A", "B", "R"),
+    [
+        pytest.param(0.5 * ONE, ONE, -3 * ONE, id="one-input"),
+        pytest.param(np.diag([0.9, 0.8]), np.eye(2), np.diag([1.0, -10.0]), id="one-of-two-inputs"),
+    ],
+)
+def test_a_cost_without_a_least_value_is_refused(
+    A: np.ndarray[Any, Any], B: np.ndarray[Any, Any], R: np.ndarray[Any, Any]
+) -> None:
+    """Refuse a cost that falls without end as an input grows: no gain is the best one."""
+    with pytest.raises(ValueError, match="the cost has no least value"):
+        SpikingLQR(A, B, R=R)
