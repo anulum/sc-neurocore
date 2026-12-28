@@ -80,7 +80,7 @@ export default function ProjectEvidenceStrip({
           </span>
         )}
         {exportError !== null && (
-          <span style={{ color: "#ff5252", fontSize: "var(--fs-meta)" }}>{exportError}</span>
+          <span role="alert" style={{ color: "#ff5252", fontSize: "var(--fs-meta)" }}>{exportError}</span>
         )}
       </div>
       <EvidenceBundleArtifactList

@@ -530,6 +530,7 @@ it("exports no evidence of another project that has the name of the saved one", 
     await expect.poll(() => store().projectEvidenceBundleError).toMatch(/no longer holds the project/);
   });
   expect(store().projectEvidenceBundle).toBeNull();
+  expect(container.querySelector('#project-evidence [role="alert"]')?.textContent).toBe(store().projectEvidenceBundleError);
 });
 
 it("retries guided synthesis after selecting a routable target without repeating co-simulation", async () => {

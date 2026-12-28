@@ -52,5 +52,29 @@ describe("ProjectEvidenceStrip", () => {
     expect(html).toContain("Download project evidence artefact evidence/projects/saved-network.json");
     expect(html).toContain("seb_project");
     expect(html).toContain("sj_project");
+    expect(html).not.toContain("alert");
+  });
+
+  it("holds its export back while one runs, and announces why one failed", () => {
+    const strip = (loading: boolean, exportError: string | null) => renderToStaticMarkup(
+      <ProjectEvidenceStrip
+        artifacts={[]}
+        evidence={{
+          classification: "project_workspace", name: "saved-network", projectDigest: "aaaaaaaaaaaa",
+          schemaVersion: "studio.project-save.v1", stateDigest: "bbbbbbbbbbbb",
+        }}
+        exportBundleId={null}
+        exportError={exportError}
+        exportJobId={null}
+        loading={loading}
+        onDownloadArtifact={() => undefined}
+        onExportBundle={() => undefined}
+      />,
+    );
+    expect(strip(true, null)).toMatch(/<button aria-label="Export saved-network project evidence bundle" disabled=""[^>]*cursor:wait/);
+    const failed = strip(false, "The service no longer holds the project.");
+    expect(failed).toMatch(/<button aria-label="Export saved-network project evidence bundle" style="[^"]*cursor:pointer/);
+    expect(failed).toMatch(/<span role="alert"[^>]*>The service no longer holds the project\.<\/span>/);
+    expect(failed).not.toContain("artefacts");
   });
 });

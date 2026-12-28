@@ -117,6 +117,8 @@ function exporter(): HTMLButtonElement {
 
 /** Whether the export can be pressed, and what the pointer says of it. */
 const offers = () => [!exporter().disabled, exporter().style.cursor];
+/** What a screen reader announces of the evidence row by itself. */
+const announced = () => Array.from(exporter().parentElement?.querySelectorAll('[role="alert"]') ?? [], ({ textContent }) => textContent);
 /** What the evidence row of the run says. */
 const row = () => exporter().parentElement?.textContent ?? "";
 const list = () => panel.querySelector('[aria-label="Synthesis evidence bundle artefacts"]');
@@ -175,17 +177,20 @@ it("gathers the run's evidence once, names the bundle, and hands over each of it
 
 it("says why the evidence could not be gathered, until it can", async () => {
   await synthesise();
+  expect(announced()).toEqual([]);
   settings.requestHeaders = [];
   await act(async () => { exporter().click(); });
   await shows(() => !get().synthesisEvidenceBundleLoading);
   const reason = get().synthesisEvidenceBundleError;
   if (reason === null) throw new Error("The service did not refuse.");
   expect([row().endsWith(`Export${reason}`), list(), offers()]).toEqual([true, null, [true, "pointer"]]);
+  expect(announced()).toEqual([reason]);
 
   settings.requestHeaders = OWN;
   await act(async () => { exporter().click(); });
   await shows(() => !get().synthesisEvidenceBundleLoading);
   expect([get().synthesisEvidenceBundleError, row().includes(reason), list() === null]).toEqual([null, false, false]);
+  expect(announced()).toEqual([]);
 });
 
 it("offers nothing to gather for a result whose job is not known, and no list for a bundle without files", async () => {

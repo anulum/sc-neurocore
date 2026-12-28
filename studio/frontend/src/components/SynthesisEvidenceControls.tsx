@@ -67,7 +67,7 @@ export default function SynthesisEvidenceControls({
         Export
       </button>
       {bundle && <span>bundle {bundle.bundle_id}</span>}
-      {error && <span style={{ color: "#ff5252" }}>{error}</span>}
+      {error && <span role="alert" style={{ color: "#ff5252" }}>{error}</span>}
       {bundle && (
         <EvidenceBundleArtifactList
           ariaLabel="Synthesis evidence bundle artefacts"
