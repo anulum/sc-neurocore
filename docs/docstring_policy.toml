@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6832
+expected_file_count = 6833
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -12403,10 +12403,6 @@ rationale = "Exercise the hierarchical partitioner graph: correlation aware grap
 [[file]]
 path = "tests/test_chiplet/test_hierarchical_partitioner_graph_edge_cache_correctness.py"
 rationale = "Exercise the hierarchical partitioner graph: edge cache correctness."
-
-[[file]]
-path = "tests/test_chiplet/test_hierarchical_partitioner_graph_edge_cache_lifecycle.py"
-rationale = "Exercise the hierarchical partitioner graph: edge cache lifecycle."
 
 [[file]]
 path = "tests/test_chiplet/test_hierarchical_partitioner_graph_hierarchical_partitioner.py"
@@ -27387,3 +27383,11 @@ rationale = "The partitioner returns as many parts as were requested."
 [[file]]
 path = "src/sc_neurocore/chiplet/hierarchical_bisection.py"
 rationale = "Bisection of the hierarchical partitioner: merging, cutting and the number of parts."
+
+[[file]]
+path = "tests/test_chiplet/test_hierarchical_partitioner_graph_edge_lookup.py"
+rationale = "Edge weights after a change of the graph, and what a question costs."
+
+[[file]]
+path = "src/sc_neurocore/chiplet/hierarchical_graph.py"
+rationale = "Graph of the hierarchical partitioner: edges, lookups, sparse form and seeds."

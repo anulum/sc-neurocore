@@ -8,7 +8,7 @@
   "kl_iterations": 3,
   "n_repeats": 5,
   "source_manifest": {
-    "combined_source_sha256": "b4e9e77fc2e25d5a8e2154c772a6648b0d485ba1c8d21abb32a2a5c8189ad7f8",
+    "combined_source_sha256": "4af0ce27706e3fa678929a86e9cec8bec588a505096a0612e3ef627c0d0f8fe6",
     "files": {
       "src/sc_neurocore/chiplet/hierarchical_backend_runtime.py": "d8381a927de0dba677bf2938fbfe16870a84818486ea1900820f4702dd08fa8f",
       "src/sc_neurocore/chiplet/hierarchical_backends.py": "162ab20fd4bee5b25a56c0088ca0b8a9186729433c25524d1258d88f7100823d",
@@ -16,7 +16,7 @@
       "src/sc_neurocore/chiplet/hierarchical_bisection.py": "4b6b36233825e3307cd5e2283a2267945ffbc46bcabef34650a2dd2c67ca5c22",
       "src/sc_neurocore/chiplet/hierarchical_boundary.py": "c1f6fa11925ed4d2a506e1888b14cef6fd6ba00feda1fcc5301418933da0d26b",
       "src/sc_neurocore/chiplet/hierarchical_core.py": "a29cf3afdc41b6691d78fdd9424171cfdf847f51419eb751b5ec1cdab30dd81c",
-      "src/sc_neurocore/chiplet/hierarchical_graph.py": "c68200d5eda63efbeb42baaa5152ffeac5bacd79f4c144198acb3ebf9f9fd391",
+      "src/sc_neurocore/chiplet/hierarchical_graph.py": "9c3ca36fc47f7cac5ca874fb42ffb45beafd6f7e8ab52cffba1b04da794ac741",
       "src/sc_neurocore/chiplet/hierarchical_metrics.py": "58d853d5fad65ae6ad20061b0dd8d8d532795d1c8ab419d1203223fc97aab8b1",
       "src/sc_neurocore/chiplet/hierarchical_partitioner.py": "042931099911c3a223fee2308902755d34961973c20374663cd43468651df13d",
       "src/sc_neurocore/chiplet/hierarchical_refinement.py": "4e40e99ce66fdb24261761456c1407fed1e69259ba72e125f1cb8e5cecb88fb9",
@@ -41,7 +41,7 @@
     "src__sc_neurocore__chiplet__hierarchical_bisection_py": "4b6b36233825e3307cd5e2283a2267945ffbc46bcabef34650a2dd2c67ca5c22",
     "src__sc_neurocore__chiplet__hierarchical_boundary_py": "c1f6fa11925ed4d2a506e1888b14cef6fd6ba00feda1fcc5301418933da0d26b",
     "src__sc_neurocore__chiplet__hierarchical_core_py": "a29cf3afdc41b6691d78fdd9424171cfdf847f51419eb751b5ec1cdab30dd81c",
-    "src__sc_neurocore__chiplet__hierarchical_graph_py": "c68200d5eda63efbeb42baaa5152ffeac5bacd79f4c144198acb3ebf9f9fd391",
+    "src__sc_neurocore__chiplet__hierarchical_graph_py": "9c3ca36fc47f7cac5ca874fb42ffb45beafd6f7e8ab52cffba1b04da794ac741",
     "src__sc_neurocore__chiplet__hierarchical_metrics_py": "58d853d5fad65ae6ad20061b0dd8d8d532795d1c8ab419d1203223fc97aab8b1",
     "src__sc_neurocore__chiplet__hierarchical_partitioner_py": "042931099911c3a223fee2308902755d34961973c20374663cd43468651df13d",
     "src__sc_neurocore__chiplet__hierarchical_refinement_py": "4e40e99ce66fdb24261761456c1407fed1e69259ba72e125f1cb8e5cecb88fb9",
@@ -67,9 +67,9 @@
       11
     ],
     "load_average": [
-      21.4658203125,
-      22.41748046875,
-      21.95458984375
+      16.72998046875,
+      20.59228515625,
+      21.36767578125
     ],
     "cpu_governor": "powersave",
     "isolated_cpu_claim": false,
@@ -102,69 +102,69 @@
   "rows": [
     {
       "V": 100,
-      "python_ms": 5.070977844297886,
-      "rust_ms": 0.027660047635436058,
-      "julia_ms": 0.1129070296883583,
-      "go_ms": 0.060938065871596336,
-      "mojo_ms": 0.03322702832520008,
+      "python_ms": 5.06448489613831,
+      "rust_ms": 0.029294053092598915,
+      "julia_ms": 0.21782610565423965,
+      "go_ms": 0.07253000512719154,
+      "mojo_ms": 0.0428520143032074,
       "parity_ok": true
     },
     {
       "V": 200,
-      "python_ms": 5.939170019701123,
-      "rust_ms": 0.03602798096835613,
-      "julia_ms": 0.0634482130408287,
-      "go_ms": 0.11417479254305363,
-      "mojo_ms": 0.05824398249387741,
+      "python_ms": 11.619180906563997,
+      "rust_ms": 0.08218595758080482,
+      "julia_ms": 0.10215188376605511,
+      "go_ms": 0.2319898921996355,
+      "mojo_ms": 0.06426312029361725,
       "parity_ok": true
     },
     {
       "V": 500,
-      "python_ms": 20.413052989169955,
-      "rust_ms": 0.11221785098314285,
-      "julia_ms": 0.15153991989791393,
-      "go_ms": 0.17061014659702778,
-      "mojo_ms": 0.14973804354667664,
+      "python_ms": 36.4326408598572,
+      "rust_ms": 0.17160503193736076,
+      "julia_ms": 0.19040703773498535,
+      "go_ms": 0.2307649701833725,
+      "mojo_ms": 0.14106696471571922,
       "parity_ok": true
     },
     {
       "V": 1000,
-      "python_ms": 37.02299203723669,
-      "rust_ms": 0.20831800065934658,
-      "julia_ms": 0.2374439500272274,
-      "go_ms": 0.2885330468416214,
-      "mojo_ms": 0.18554204143583775,
+      "python_ms": 74.77155583910644,
+      "rust_ms": 0.3044980112463236,
+      "julia_ms": 0.3540308680385351,
+      "go_ms": 0.48031401820480824,
+      "mojo_ms": 0.2751590218394995,
       "parity_ok": true
     }
   ],
   "timings_ms": {
     "v100": {
-      "python": 5.070977844297886,
-      "rust": 0.027660047635436058,
-      "julia": 0.1129070296883583,
-      "go": 0.060938065871596336,
-      "mojo": 0.03322702832520008
+      "python": 5.06448489613831,
+      "rust": 0.029294053092598915,
+      "julia": 0.21782610565423965,
+      "go": 0.07253000512719154,
+      "mojo": 0.0428520143032074
     },
     "v200": {
-      "python": 5.939170019701123,
-      "rust": 0.03602798096835613,
-      "julia": 0.0634482130408287,
-      "go": 0.11417479254305363,
-      "mojo": 0.05824398249387741
+      "python": 11.619180906563997,
+      "rust": 0.08218595758080482,
+      "julia": 0.10215188376605511,
+      "go": 0.2319898921996355,
+      "mojo": 0.06426312029361725
     },
     "v500": {
-      "python": 20.413052989169955,
-      "rust": 0.11221785098314285,
-      "julia": 0.15153991989791393,
-      "go": 0.17061014659702778,
-      "mojo": 0.14973804354667664
+      "python": 36.4326408598572,
+      "rust": 0.17160503193736076,
+      "julia": 0.19040703773498535,
+      "go": 0.2307649701833725,
+      "mojo": 0.14106696471571922
     },
     "v1000": {
-      "python": 37.02299203723669,
-      "rust": 0.20831800065934658,
-      "julia": 0.2374439500272274,
-      "go": 0.2885330468416214,
-      "mojo": 0.18554204143583775
+      "python": 74.77155583910644,
+      "rust": 0.3044980112463236,
+      "julia": 0.3540308680385351,
+      "go": 0.48031401820480824,
+      "mojo": 0.2751590218394995
     }
   }
 }

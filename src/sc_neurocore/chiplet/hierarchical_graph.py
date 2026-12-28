@@ -112,24 +112,49 @@ class CSRGraph:
 
 @dataclass
 class CorrelationAwareGraph:
-    """Adjacency graph with cached constant-time correlation-edge lookups."""
+    """Adjacency graph that finds the edge between two vertices in constant time.
+
+    Edges may be added, removed and exchanged at any time, and the weights of an edge may be
+    changed in place; the next question is answered from the present list. Only the two
+    vertices of an edge that is in the list stay as they are. For a pair that is listed more
+    than once one of its edges answers.
+    """
 
     num_vertices: int
     edges: list[CorrelationEdge] = field(default_factory=list)
     vertex_weights: dict[int, float] = field(default_factory=dict)
-    _edge_cache: dict[tuple[int, int], CorrelationEdge] | None = field(
+    # The edges as they were listed, and the place of each pair among them.
+    _edge_cache: tuple[list[CorrelationEdge], dict[tuple[int, int], int]] | None = field(
         default=None,
         repr=False,
         compare=False,
     )
 
-    def _ensure_edge_cache(self) -> dict[tuple[int, int], CorrelationEdge]:
-        """Build or refresh the lookup cache after an edge-list mutation."""
-        cache = self._edge_cache
-        if cache is None or len(cache) != len(self.edges):
-            cache = {(min(edge.u, edge.v), max(edge.u, edge.v)): edge for edge in self.edges}
-            self._edge_cache = cache
-        return cache
+    def _ensure_edge_cache(self) -> dict[tuple[int, int], int]:
+        """Return the place of each pair in the list, found anew after a change of the list."""
+        if self._edge_cache is None or self._edge_cache[0] != self.edges:
+            places: dict[tuple[int, int], int] = {}
+            for place, edge in enumerate(self.edges):
+                places[edge.u, edge.v] = places[edge.v, edge.u] = place
+            self._edge_cache = (list(self.edges), places)
+        return self._edge_cache[1]
+
+    def _edge_between(self, u: int, v: int) -> CorrelationEdge | None:
+        """Return an edge of two vertices, or nothing.
+
+        An edge that is still at its place answers at once. Otherwise the list is compared
+        with the one from which the places were taken.
+        """
+        edges = self.edges
+        if self._edge_cache is not None:
+            listed, places = self._edge_cache
+            place = places.get((u, v))
+            if place is not None:
+                if len(listed) == len(edges) and edges[place] is listed[place]:
+                    return edges[place]
+                self._edge_cache = None
+        place = self._ensure_edge_cache().get((u, v))
+        return None if place is None else edges[place]
 
     def adjacency(self) -> dict[int, list[int]]:
         """Return a symmetric adjacency mapping."""
@@ -141,12 +166,12 @@ class CorrelationAwareGraph:
 
     def edge_weight(self, u: int, v: int) -> float:
         """Return the connection weight for an edge, or zero if absent."""
-        edge = self._ensure_edge_cache().get((min(u, v), max(u, v)))
+        edge = self._edge_between(u, v)
         return edge.conn_weight if edge is not None else 0.0
 
     def edge_scc(self, u: int, v: int) -> float:
         """Return the SCC weight for an edge, or zero if absent."""
-        edge = self._ensure_edge_cache().get((min(u, v), max(u, v)))
+        edge = self._edge_between(u, v)
         return edge.scc_weight if edge is not None else 0.0
 
     @property

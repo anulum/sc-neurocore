@@ -261,30 +261,30 @@ PYTHONPATH=src taskset -c 10 .venv/bin/python benchmarks/bench_chiplet.py \
 
 The committed run of 28 December 2026 used Python 3.14.11, NumPy 2.5.5,
 Linux 7.0.0-44, 30 repeats per cell, and scheduler affinity `[10]`. One-minute
-load was 21.47, so the numbers are diagnostic and are not isolated-core
+load was 16.73, so the numbers are diagnostic and are not isolated-core
 throughput claims. The JSON includes the runner hash and every imported chiplet
 source hash.
 
 | Operation | Size | Median (ms) | Minimum (ms) |
 |---|---:|---:|---:|
-| `make_torus` | 2×2 | 0.017 | 0.012 |
-| `make_torus` | 4×4 | 0.048 | 0.046 |
-| `make_torus` | 8×8 | 0.211 | 0.187 |
-| `compute_decorrelation_seeds` | 16 links | 0.006 | 0.005 |
-| `compute_decorrelation_seeds` | 64 links | 0.021 | 0.018 |
-| `compute_decorrelation_seeds` | 256 links | 0.051 | 0.043 |
-| `estimate_package_energy` | 4 dies | 0.002 | 0.002 |
-| `estimate_package_energy` | 16 dies | 0.007 | 0.005 |
-| `estimate_package_energy` | 64 dies | 0.018 | 0.017 |
-| `simulate_thermal` | 4 dies | 0.046 | 0.029 |
-| `simulate_thermal` | 16 dies | 0.073 | 0.058 |
-| `simulate_thermal` | 64 dies | 0.300 | 0.200 |
-| `ChipletGenerator.generate` | 2 dies | 0.236 | 0.167 |
-| `ChipletGenerator.generate` | 8 dies | 1.317 | 1.047 |
-| `ChipletGenerator.generate` | 32 dies | 25.592 | 19.431 |
-| `HierarchicalPartitioner.partition` | V=50, P=2 | 0.708 | 0.587 |
-| `HierarchicalPartitioner.partition` | V=100, P=4 | 1.340 | 1.279 |
-| `HierarchicalPartitioner.partition` | V=200, P=4 | 2.701 | 2.413 |
+| `make_torus` | 2×2 | 0.014 | 0.012 |
+| `make_torus` | 4×4 | 0.058 | 0.048 |
+| `make_torus` | 8×8 | 0.304 | 0.189 |
+| `compute_decorrelation_seeds` | 16 links | 0.003 | 0.003 |
+| `compute_decorrelation_seeds` | 64 links | 0.015 | 0.011 |
+| `compute_decorrelation_seeds` | 256 links | 0.053 | 0.044 |
+| `estimate_package_energy` | 4 dies | 0.001 | 0.001 |
+| `estimate_package_energy` | 16 dies | 0.005 | 0.004 |
+| `estimate_package_energy` | 64 dies | 0.017 | 0.016 |
+| `simulate_thermal` | 4 dies | 0.037 | 0.028 |
+| `simulate_thermal` | 16 dies | 0.072 | 0.061 |
+| `simulate_thermal` | 64 dies | 0.249 | 0.199 |
+| `ChipletGenerator.generate` | 2 dies | 0.204 | 0.155 |
+| `ChipletGenerator.generate` | 8 dies | 1.093 | 0.965 |
+| `ChipletGenerator.generate` | 32 dies | 25.360 | 22.159 |
+| `HierarchicalPartitioner.partition` | V=50, P=2 | 0.750 | 0.617 |
+| `HierarchicalPartitioner.partition` | V=100, P=4 | 2.067 | 1.512 |
+| `HierarchicalPartitioner.partition` | V=200, P=4 | 4.377 | 3.317 |
 
 A same-process, alternating-order comparison against the pre-refactor source
 showed topology construction 26–33% faster, seed and energy operations within
@@ -310,11 +310,11 @@ busier host, and is not part of that comparison:
 
 | Backend | Parent (ms) | Candidate (ms) | Committed run (ms) | Exact membership parity |
 |---|---:|---:|---:|:---:|
-| Python | 287.309 | 113.720 | 37.023 | yes |
-| Rust | 0.275 | 0.180 | 0.208 | yes |
-| Julia | 0.473 | 0.260 | 0.237 | yes |
-| Go | 0.767 | 0.360 | 0.289 | yes |
-| Mojo | 0.495 | 0.240 | 0.186 | yes |
+| Python | 287.309 | 113.720 | 74.772 | yes |
+| Rust | 0.275 | 0.180 | 0.304 | yes |
+| Julia | 0.473 | 0.260 | 0.354 | yes |
+| Go | 0.767 | 0.360 | 0.480 | yes |
+| Mojo | 0.495 | 0.240 | 0.275 | yes |
 
 The committed result hashes the benchmark runner, all eleven Python
 partitioner modules, every maintained kernel source, and the available compiled
@@ -324,11 +324,11 @@ throughput claim.
 
 ## Verification
 
-The partitioner-owning exact cohort contains 112 tests and covers all 662
-statements and 186 branches across the eleven `hierarchical*.py` modules, with
+The partitioner-owning exact cohort contains 121 tests and covers all 674
+statements and 194 branches across the eleven `hierarchical*.py` modules, with
 no misses or partial branches. The broader public-API, architecture, and
 benchmark cohort held 134 passing tests when the partitioner was split in July
-2026. The complete chiplet package contains 271 tests (including Icarus Verilog
+2026. The complete chiplet package contains 280 tests (including Icarus Verilog
 multi-die AER delivery, contention/backpressure, heterogeneous-die routing-table,
 and end-to-end link scrambling/descrambling co-simulations).
 Architecture tests enforce the

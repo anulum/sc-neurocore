@@ -12956,7 +12956,12 @@ Compressed sparse-row graph with constant-time adjacency slices.
   - Return the undirected edge count.
 
 ### Class `CorrelationAwareGraph`
-Adjacency graph with cached constant-time correlation-edge lookups.
+Adjacency graph that finds the edge between two vertices in constant time.
+
+Edges may be added, removed and exchanged at any time, and the weights of an edge may be
+changed in place; the next question is answered from the present list. Only the two
+vertices of an edge that is in the list stay as they are. For a pair that is listed more
+than once one of its edges answers.
 
 - **adjacency**()
   - Return a symmetric adjacency mapping.

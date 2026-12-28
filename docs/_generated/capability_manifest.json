@@ -4559,7 +4559,7 @@
       "tests/test_chiplet/test_hierarchical_partitioner_dispatch_absent_kernels.py",
       "tests/test_chiplet/test_hierarchical_partitioner_graph_correlation_aware_graph.py",
       "tests/test_chiplet/test_hierarchical_partitioner_graph_edge_cache_correctness.py",
-      "tests/test_chiplet/test_hierarchical_partitioner_graph_edge_cache_lifecycle.py",
+      "tests/test_chiplet/test_hierarchical_partitioner_graph_edge_lookup.py",
       "tests/test_chiplet/test_hierarchical_partitioner_graph_hierarchical_partitioner.py",
       "tests/test_chiplet/test_hierarchical_partitioner_graph_lfsr_seed_allocator.py",
       "tests/test_chiplet/test_hierarchical_partitioner_graph_partition_deterministic_output.py",
