@@ -24,6 +24,7 @@ from starlette.testclient import TestClient
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.platform import StudioRuntimeSettings
 from tests.test_studio_analysis_jobs import _poll_job_completed
+from tools.host_limits import time_limit
 
 
 @pytest.fixture
@@ -328,7 +329,7 @@ def test_fresh_simulation_job_only_draws_its_seed_in_the_worker(
     accepted = _submit(client, transport, operation, fresh_body)
     assert accepted.status_code == 200, accepted.text
     record = _poll_job_completed(
-        client, f"/api/studio/jobs/{accepted.json()['job_id']}", timeout_s=40
+        client, f"/api/studio/jobs/{accepted.json()['job_id']}", timeout_s=time_limit(40)
     )
     assert record["execution_model"] == "process"
     result = record["result"]
@@ -385,7 +386,7 @@ def test_seed_axis_supplies_the_required_constructor_seed_for_a_real_job(
         )
     ordinary = _submit(client, "job", operation, body)
     assert ordinary.status_code == 200, ordinary.text
-    record = _poll_job_completed(client, ordinary.json()["status_route"], timeout_s=40)
+    record = _poll_job_completed(client, ordinary.json()["status_route"], timeout_s=time_limit(40))
     result = record["result"]
     assert result[measured_axis] == expected
     assert result["randomness"]["seed_source"] == "sweep-axis"

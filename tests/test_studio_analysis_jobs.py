@@ -29,12 +29,18 @@ from sc_neurocore.studio.platform.jobs_admission import StudioJobQueueFull
 from sc_neurocore.studio.platform.policy_routes import (
     build_default_studio_route_policy_registry,
 )
+from tools.host_limits import time_limit
 
 
 def _poll_job_completed(
-    client: TestClient, status_route: str, *, timeout_s: float = 10.0
+    client: TestClient, status_route: str, *, timeout_s: float | None = None
 ) -> dict[str, Any]:
-    """Poll production job status until terminal completed (or fail)."""
+    """Poll until completion, scaling only the default when the wait starts.
+
+    Callers supplying a timeout pass the final wall-clock budget in seconds.
+    """
+    if timeout_s is None:
+        timeout_s = time_limit(10.0)
     deadline = time.monotonic() + timeout_s
     last: dict[str, Any] = {}
     while time.monotonic() < deadline:
@@ -61,7 +67,9 @@ def test_analysis_and_model_scan_job_routes_are_registered_in_route_policy() -> 
 def test_a_manager_that_runs_no_analyses_refuses_one_by_its_public_code(tmp_path: Path) -> None:
     """Every refusal other than a full queue keeps the one stable code of the analysis route."""
     manager = StudioJobManager(
-        root=tmp_path, allowed_kinds=frozenset({"compiler"}), default_timeout_seconds=30.0
+        root=tmp_path,
+        allowed_kinds=frozenset({"compiler"}),
+        default_timeout_seconds=time_limit(30.0),
     )
     request = AnalysisJobRequest(
         analysis="simulate",
@@ -78,7 +86,7 @@ def test_full_analysis_queue_refuses_submission_and_can_accept_retry(tmp_path: P
     manager = StudioJobManager(
         root=tmp_path,
         allowed_kinds=frozenset({"analysis"}),
-        default_timeout_seconds=30.0,
+        default_timeout_seconds=time_limit(30.0),
         max_concurrent_jobs=1,
         max_queued_jobs=0,
     )
@@ -86,7 +94,7 @@ def test_full_analysis_queue_refuses_submission_and_can_accept_retry(tmp_path: P
 
     def hold_slot(_: StudioJobContext) -> dict[str, object]:
         """Hold an admitted worker slot while another request arrives."""
-        return {"released": release.wait(20.0)}
+        return {"released": release.wait(time_limit(20.0))}
 
     request = AnalysisJobRequest(
         analysis="simulate",
@@ -99,10 +107,12 @@ def test_full_analysis_queue_refuses_submission_and_can_accept_retry(tmp_path: P
         assert (refused.value.running, refused.value.queued, refused.value.limit) == (1, 0, 0)
         assert [record.job_id for record in manager.list_records()] == [running.job_id]
         release.set()
-        assert manager.wait(running.job_id, timeout_seconds=20.0).result == {"released": True}
+        assert manager.wait(running.job_id, timeout_seconds=time_limit(20.0)).result == {
+            "released": True
+        }
 
         retry = submit_analysis_job(manager, request)
-        completed = manager.wait(retry["job_id"], timeout_seconds=20.0)
+        completed = manager.wait(retry["job_id"], timeout_seconds=time_limit(20.0))
         assert completed.status == "completed", completed.error
         assert completed.result is not None and completed.result["n_steps"] == 8
     finally:
@@ -120,7 +130,9 @@ def test_process_analysis_refuses_inconsistent_durable_envelope(
 ) -> None:
     """Fail the actual process job before publishing a result for inconsistent custody."""
     manager = StudioJobManager(
-        root=tmp_path, allowed_kinds=frozenset({"analysis"}), default_timeout_seconds=30.0
+        root=tmp_path,
+        allowed_kinds=frozenset({"analysis"}),
+        default_timeout_seconds=time_limit(30.0),
     )
     payload = {
         "analysis": "simulate",
@@ -135,7 +147,7 @@ def test_process_analysis_refuses_inconsistent_durable_envelope(
             task_path="sc_neurocore.studio.api.analysis_jobs:execute_analysis_process_task",
             payload=payload,
         )
-        refused = manager.wait(submitted.job_id, timeout_seconds=20.0)
+        refused = manager.wait(submitted.job_id, timeout_seconds=time_limit(20.0))
         assert refused.status == "failed"
         assert refused.error == "invalid_analysis_payload"
         assert refused.result is None
@@ -275,7 +287,9 @@ def test_macro_step_job_refuses_adjacent_clock_and_runs_exact_profile(tmp_path: 
             "/api/analysis/jobs", json={"analysis": "simulate", "payload": {**body, "dt": 0.01}}
         )
         assert admitted.status_code == 200, admitted.text
-        complete = _poll_job_completed(client, admitted.json()["status_route"], timeout_s=30.0)
+        complete = _poll_job_completed(
+            client, admitted.json()["status_route"], timeout_s=time_limit(30.0)
+        )
         assert complete["execution_model"] == "process"
         result = complete["result"]
         assert result["time"] == [0.5, 1.0, 1.5, 2.0]
@@ -364,7 +378,9 @@ def test_a_job_runs_the_sweep_that_the_direct_route_sends_to_it(
         )
         assert admitted.status_code == 200, admitted.text
         assert admitted.json()["projected_simulations"] == RUNS[analysis]
-        record = _poll_job_completed(client, admitted.json()["status_route"], timeout_s=120.0)
+        record = _poll_job_completed(
+            client, admitted.json()["status_route"], timeout_s=time_limit(120.0)
+        )
     result = record["result"]
     slow, fast = (_rate(payload, drive) for drive in (0.01, 0.02))
     if analysis == "fi_curve":
@@ -403,7 +419,9 @@ def test_a_job_runs_the_long_sweep_of_a_catalogue_model(tmp_path: Path, analysis
             "/api/analysis/jobs", json={"analysis": analysis, "payload": payload}
         )
         assert admitted.status_code == 200, admitted.text
-        record = _poll_job_completed(client, admitted.json()["status_route"], timeout_s=120.0)
+        record = _poll_job_completed(
+            client, admitted.json()["status_route"], timeout_s=time_limit(120.0)
+        )
     assert record["result"]["analysis_metadata"]["analysis_type"] == analysis
 
 
@@ -467,7 +485,9 @@ def test_a_sweep_of_the_time_step_is_not_shortened(tmp_path: Path, first: float)
             "/api/analysis/jobs", json={"analysis": "heatmap", "payload": payload}
         )
         assert admitted.status_code == 200, admitted.text
-        record = _poll_job_completed(client, admitted.json()["status_route"], timeout_s=120.0)
+        record = _poll_job_completed(
+            client, admitted.json()["status_route"], timeout_s=time_limit(120.0)
+        )
     assert record["result"]["x_values"] == [first, 0.375, 0.75 - first]
 
 
@@ -548,7 +568,9 @@ def test_process_job_executes_every_complete_decimal_step(tmp_path: Path) -> Non
             },
         )
         assert response.status_code == 200, response.text
-        record = _poll_job_completed(client, response.json()["status_route"], timeout_s=30.0)
+        record = _poll_job_completed(
+            client, response.json()["status_route"], timeout_s=time_limit(30.0)
+        )
         assert record["execution_model"] == "process"
         result = record["result"]
         assert result["n_steps"] == result["experiment"]["steps"]["n_steps"] == 3
