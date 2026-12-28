@@ -15,7 +15,15 @@ The Studio supports three data export formats:
 | **CSV** | CSV | Full-resolution time, scalar state and drive columns, when available | External tools (MATLAB, R, pandas) |
 | **JSON** | JSON | Complete response, including raw availability and display projection metadata | Reproducibility, archival |
 
-CSV writes every raw sample without fixed decimal rounding. A large run may exceed the server's raw-data limit
+The note beside **CSV** and **JSON** tells you when some state went
+unrecorded. A table with only `time` and `current` contains no voltage
+measurements. If the model records vectors, save **JSON** and read
+`raw.vector_states` to recover the samples at each site. Names in
+`raw.vector_snapshots_only` identify vectors with just an initial and a
+final snapshot. A shorter simulation can bring the series within budget.
+
+CSV writes each recorded scalar sample without fixed decimal rounding.
+A large run may exceed the server's raw-data limit
 while still returning a reduced trace for display. In that case, **CSV** and
 **Compute STA** show the server's explanation and refuse the operation. They
 do not substitute display samples for the full trace. Shorten the simulation

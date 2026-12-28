@@ -91,6 +91,16 @@ const auditExport: StudioAuditExport = {
   truncated: true,
 };
 
+/** The source rows the export and the separate restore file have in common. */
+const archivedRows = {
+  event_count: 3,
+  quarantine_reason: "multiple_quarantine_reasons",
+  reason_counts: { chain_break_rows: 1, legacy_or_unverifiable_rows: 2 },
+  retained_event_count: 8,
+  source_schema_version: "studio.audit.quarantine.export.v1",
+  truncated: false,
+};
+
 const auditArchive: StudioAuditQuarantineArchiveResult = {
   archive_id: "saqa_sj_archive",
   artifact_paths: [
@@ -108,13 +118,8 @@ const auditArchive: StudioAuditQuarantineArchiveResult = {
   manifest: { schema_version: "studio.audit-quarantine-archive.v1" },
   schema_version: "studio.audit-quarantine-archive.v1",
   summary: {
+    ...archivedRows,
     archive_artifact_count: 2,
-    event_count: 3,
-    quarantine_reason: "legacy_or_corrupt_retained_rows",
-    reason_counts: { chain_broken: 1, legacy_row: 2 },
-    retained_event_count: 8,
-    source_schema_version: "studio.audit.quarantine.export.v1",
-    truncated: false,
   },
 };
 
@@ -193,7 +198,8 @@ const auditArchiveRestore: StudioAuditQuarantineArchiveRestoreResult = {
   manifest: { schema_version: "studio.audit-quarantine-archive.restore.v1" },
   schema_version: "studio.audit-quarantine-archive.restore.v1",
   summary: {
-    ...auditArchive.summary,
+    ...archivedRows,
+    archive_id: auditArchive.archive_id,
     restore_artifact_count: 2,
     restored_at_utc: "2026-06-21T11:00:00Z",
   },
@@ -474,7 +480,7 @@ describe("admin shell model", () => {
       pruneCandidateCount: 1,
       purgeJobIds: ["sj_old"],
       purgedArchiveCount: 1,
-      reasonCounts: "chain_broken:1, legacy_row:2",
+      reasonCounts: "chain_break_rows:1, legacy_or_unverifiable_rows:2",
       retainedArchiveCount: 1,
       retainCount: 1,
       retainLatest: 1,

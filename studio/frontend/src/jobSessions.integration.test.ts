@@ -317,11 +317,16 @@ it("goes on asking while the service cannot read the record of a job, and takes 
 it("follows the address of a receipt however it is written, and asks nothing for an empty one", async () => {
   const { job: { job_id } } = await submitAnalysisJob(CURVE);
   requests.length = 0;
-  const forms = [`/api/studio/jobs/${job_id}`, `/studio/jobs/${job_id}`, `studio/jobs/${job_id}`, ` /api/studio/jobs/${job_id}\n`];
+  const forms = [
+    `/api/studio/jobs/${job_id}`, `api/studio/jobs/${job_id}`,
+    `/studio/jobs/${job_id}`, `studio/jobs/${job_id}`, ` /api/studio/jobs/${job_id}\n`,
+  ];
   for (const form of forms) expect(await fetchStudioJobAtStatusRoute(form)).toMatchObject({ job_id });
   expect(requests).toEqual(forms.map(() => `GET /api/studio/jobs/${job_id}`));
-  await expect(fetchStudioJobAtStatusRoute("  ")).rejects.toThrow("empty_status_route");
-  expect(requests).toHaveLength(forms.length);
+  for (const address of ["  ", "/", "api", "api/", "/api", "/api/"]) {
+    await expect(fetchStudioJobAtStatusRoute(address)).rejects.toThrow(/^The job receipt has no status address\.$/);
+    expect(requests).toHaveLength(forms.length);
+  }
   await jobReaches(() => fetchStudioJobAtStatusRoute(at(forms, 0)), "completed");
 });
 

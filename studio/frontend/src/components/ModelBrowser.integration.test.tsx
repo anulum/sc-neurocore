@@ -13,17 +13,22 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { fetchModels, type ModelSummary } from "../api/client";
+import { fetchModels, queryModels, type ModelSummary } from "../api/client";
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
+import { hostTime } from "../hostTime";
 import { jobWithoutResultText } from "../jobWithoutResult";
 import { shortModelLabels } from "../modelShortName";
+import { simulationCsvExport, simulationJsonExport } from "../simulationExports";
 import { useStudioStore } from "../stores/studio";
+import { parseStudioJson } from "../studioJson";
 import ModelBrowser, { CatalogueResults } from "./ModelBrowser";
 
 const dom = window as unknown as Window;
 const network = dom.happyDOM.settings.fetch;
 const original = network.requestHeaders;
 const initial = useStudioStore.getState();
+const originalUrl = window.location.href;
+const actFlag = Object.getOwnPropertyDescriptor(globalThis, "IS_REACT_ACT_ENVIRONMENT");
 let server: CandidateTestServer | null = null;
 let catalogue: ModelSummary[] = [];
 let host: HTMLElement;
@@ -57,9 +62,12 @@ const referred = (element: Element, attribute: string): (string | undefined)[] =
  * @returns What it has to say in the end.
  */
 const told = (read: () => unknown) => expect.poll(async () => {
-  await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
+  await act(async () => {
+    await new Promise((resolve) => { setTimeout(resolve, 20); });
+    await dom.happyDOM.waitUntilComplete();
+  });
   return read();
-});
+}, { interval: 0 });
 
 beforeAll(async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -85,11 +93,17 @@ afterEach(async () => {
 
 afterAll(async () => {
   network.requestHeaders = original;
+  dom.happyDOM.setURL(originalUrl);
+  if (actFlag) Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", actFlag);
+  else Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
   await server?.stop();
 });
 
 it("lists every model of the service with its contract, its source and a button that says its name", () => {
   const labels = shortModelLabels(catalogue.map(({ name }) => name));
+  const displayed = rows().map((button) => referred(button, "aria-labelledby")[0]);
+  expect(new Set(displayed).size).toBe(catalogue.length);
+  expect(displayed).toEqual(expect.arrayContaining(["AdEx", "AstrocyteModel", "AstrocyteNeuron"]));
   for (const model of catalogue) {
     const contract = part(`model-contract-${model.name}`), row = contract?.closest('[role="listitem"]');
     const [button, link] = [row?.querySelector("button"), row?.querySelector("a")];
@@ -216,6 +230,52 @@ it("says how many models a search leaves, and which one is chosen", async () => 
   expect(rows().filter((row) => row.hasAttribute("aria-current"))).toEqual(current);
 });
 
+it.each([
+  ["AdEx", "AdExNeuron"],
+  ["AstrocyteModel", "AstrocyteModel"],
+  ["AstrocyteNeuron", "AstrocyteNeuron"],
+] as const)("opens %s by its visible label and keeps %s on the exported run", async (label, name) => {
+  const search = host.querySelector<HTMLInputElement>("#model-search");
+  if (!search) throw new Error("Missing model search.");
+  // Replace the prefix before the first answer can arrive.
+  for (const text of [name.slice(0, 2), name]) {
+    act(() => {
+      Reflect.set(HTMLInputElement.prototype, "value", text, search);
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
+  await act(async () => { await dom.happyDOM.waitUntilComplete(); });
+  const matches = await queryModels({ text: name });
+  expect(rows().map((row) => row.title.split(":")[0]).sort()).toEqual([...matches.models].sort());
+  const visible = rows().map((row) => referred(row, "aria-labelledby")[0]);
+  expect(visible.length).toBeLessThan(catalogue.length);
+  if (label === "AdEx") expect(visible).toContain("BrainScaleSAdEx");
+  else expect(visible).not.toContain("Astrocyte");
+  const choices = rows().filter((row) => referred(row, "aria-labelledby")[0] === label);
+  expect(choices).toHaveLength(1);
+  const [button] = choices;
+  if (!button) throw new Error(`No button for ${label}.`);
+  await act(async () => {
+    button.click();
+    await expect.poll(() => useStudioStore.getState().result?.model_name, {
+      timeout: hostTime(60_000), interval: 20,
+    }).toBe(name);
+  });
+  const { selectedModelName, modelDetail, error, result } = useStudioStore.getState();
+  expect([selectedModelName, modelDetail?.name, error]).toEqual([name, name, null]);
+  expect(button.getAttribute("aria-current")).toBe("true");
+  if (!result) throw new Error(`No run for ${name}.`);
+  expect(result.n_steps).toBeGreaterThan(0);
+  const json = simulationJsonExport(result);
+  expect(json.filename).toBe(`simulation_${name}.json`);
+  expect(parseStudioJson(await json.blob.text())).toMatchObject({ model_name: name, n_steps: result.n_steps });
+  const csv = simulationCsvExport(result);
+  expect(csv.filename).toBe(`simulation_${name}.csv`);
+  const lines = (await csv.blob.text()).split("\n");
+  expect(lines[0]).toMatch(/^time,.*current$/);
+  expect(lines).toHaveLength(result.n_steps + 1);
+});
+
 it("follows a scan of the service by its number and says how it ended", async () => {
   const button = host.querySelector<HTMLButtonElement>('[data-testid="model-scan-job-button"]');
   if (button === null) throw new Error("No scan button.");
@@ -228,8 +288,12 @@ it("follows a scan of the service by its number and says how it ended", async ()
   expect([button.textContent, button.disabled]).toEqual(["running", true]);
 
   const job = /sj_\w+$/.exec(part("model-scan-job-status")?.textContent ?? "")?.[0] ?? "";
-  const cancelled = await fetch(`${server?.origin ?? ""}/api/studio/jobs/${job}/cancel`, { method: "POST" });
-  expect(cancelled.status).toBe(200);
+  // A poll can finish while the server is acknowledging the cancellation.
+  await act(async () => {
+    const cancelled = await fetch(`${server?.origin ?? ""}/api/studio/jobs/${job}/cancel`, { method: "POST" });
+    expect(cancelled.status).toBe(200);
+    await dom.happyDOM.waitUntilComplete();
+  });
   await told(() => part("model-scan-job-error")?.textContent).toBe(jobWithoutResultText("The scan", "cancelled"));
   expect(part("model-scan-job-error")?.getAttribute("role")).toBe("alert");
   expect([button.textContent, button.disabled, part("model-scan-job-status")]).toEqual(["cancelled", false, null]);

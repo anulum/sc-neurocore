@@ -25,7 +25,10 @@ const NOT_READ = "The Studio has not read yet what the service offers, so this v
 
 const dom = window as unknown as Window;
 const settings = dom.happyDOM.settings.fetch;
-const original = { headers: settings.requestHeaders, interceptor: settings.interceptor };
+const original = {
+  headers: settings.requestHeaders, interceptor: settings.interceptor, url: window.location.href,
+  actFlag: Object.getOwnPropertyDescriptor(globalThis, "IS_REACT_ACT_ENVIRONMENT"),
+};
 const initial = useStudioStore.getState();
 const get = useStudioStore.getState;
 let server: CandidateTestServer | undefined;
@@ -78,7 +81,9 @@ afterEach(async () => {
 afterAll(async () => {
   settings.requestHeaders = original.headers;
   settings.interceptor = original.interceptor;
-  Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
+  dom.happyDOM.setURL(original.url);
+  if (original.actFlag) Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", original.actFlag);
+  else Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
   await server?.stop();
 });
 
@@ -143,7 +148,7 @@ describe("a view whose capability is not there", () => {
 
   it("names what the service lacks for it, and links its documentation", async () => {
     // The page opens in the view: its tab cannot be chosen.
-    useStudioStore.setState({ activeTab: "synth" });
+    get().setActiveTab("synth");
     act(() => { root.render(<App />); });
     await until(() => get().capabilities.length > 0);
     expect(closed()).toEqual([

@@ -6,6 +6,9 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Workbench navigation with the live Studio service
 // @vitest-environment happy-dom
+// Identify the DOM engine. Its default AppleWebKit token makes Monaco expect
+// the browser to consume pending clipboard writes on every click.
+// @vitest-environment-options {"settings":{"navigator":{"userAgent":"HappyDOM"}}}
 
 import { resolveObjectURL } from "node:buffer";
 import { createHash } from "node:crypto";
@@ -13,21 +16,40 @@ import { createHash } from "node:crypto";
 import type { Window } from "happy-dom";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 import App from "../src/App";
 import { startCandidateTestServer } from "../src/candidateTestServer";
 import { firingPatternText } from "../src/firingPatternText";
+import { hostTime } from "../src/hostTime";
+import { drawPageCanvases } from "../src/plots/plotTestSupport";
 import { useStudioStore } from "../src/stores/studio";
 
-it("navigates the saved design, chooses hardware without launching tools and runs the threshold preset", async () => {
+const dom = window as unknown as Window;
+const original = {
+  url: dom.location.href, canvas: dom.happyDOM.settings.canvasAdapter,
+  actFlag: Object.getOwnPropertyDescriptor(globalThis, "IS_REACT_ACT_ENVIRONMENT"),
+};
+
+beforeAll(async () => {
   const { loader } = await import("@monaco-editor/react");
-  const monaco = await import("monaco-editor");
-  const lanes = monaco.editor.EditorOptions.overviewRulerLanes;
-  const originalLanes = lanes.defaultValue;
-  const clipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+  loader.config({ monaco: await import("monaco-editor") });
+});
+
+beforeEach(() => {
+  Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
+  // The installed editor can draw its overview ruler on the same Skia canvases as the plots.
+  drawPageCanvases(dom);
+});
+
+afterEach(() => {
+  dom.happyDOM.settings.canvasAdapter = original.canvas;
+  dom.happyDOM.setURL(original.url);
+  if (original.actFlag) Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", original.actFlag);
+  else Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
+});
+
+it("navigates the saved design, chooses hardware without launching tools and runs the threshold preset", async () => {
   const server = await startCandidateTestServer(undefined, undefined, "yosys-only");
-  const dom = window as unknown as Window;
-  const previousURL = dom.location.href;
   const settings = dom.happyDOM.settings.fetch;
   const { interceptor, requestHeaders } = settings;
   const get = useStudioStore.getState;
@@ -36,12 +58,7 @@ it("navigates the saved design, chooses hardware without launching tools and run
   document.body.append(host);
   const root = createRoot(host);
   const responses: string[] = [];
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   try {
-    // Load the installed editor without the raster overview in happy-dom.
-    lanes.defaultValue = 0;
-    Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
-    loader.config({ monaco });
     dom.happyDOM.setURL(server.origin);
     settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
       headers: { "sec-fetch-site": "same-origin" } }];
@@ -148,34 +165,26 @@ it("navigates the saved design, chooses hardware without launching tools and run
     expect(steady.pattern).toBe(found?.pattern);
     expect(steady.text).toBe(`${firingPatternText(found?.pattern ?? "")} · ${String(steady.run?.stats.rate_hz)} Hz`);
     const between = ((time[spikes[1] ?? 0] ?? 0) + (time[spikes[2] ?? 0] ?? 0)) / 2;
-    await rerun(() => { get().setDuration(Math.round(between)); });
+    const duration = Math.round(between);
+    await rerun(() => { get().setDuration(duration); });
     const short = header();
     expect(short.run?.spike_count).toBe(2);
-    expect(short).toMatchObject({ pattern: "single_spike", text: `2 spikes · ${String(short.run?.stats.rate_hz)} Hz` });
+    // The trace keeps full precision. The header shows four significant figures.
+    expect(short.run?.stats.rate_hz).toBeCloseTo(2_000 / duration, 10);
+    expect(short).toMatchObject({ pattern: "single_spike", text: "2 spikes · 57.14 Hz" });
   } finally {
     await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
-    lanes.defaultValue = originalLanes;
-    if (clipboard) Object.defineProperty(navigator, "clipboard", clipboard);
-    else Reflect.deleteProperty(navigator, "clipboard");
-    dom.happyDOM.setURL(previousURL);
     settings.interceptor = interceptor;
     settings.requestHeaders = requestHeaders;
     localStorage.removeItem("sc-studio-onboarding-dismissed");
     host.remove();
     useStudioStore.setState(initial, true);
-    vi.unstubAllGlobals();
     await server.stop();
   }
 });
 
 it("stays on screen while an equation cannot be identified and runs again once it is corrected", async () => {
-  const { loader } = await import("@monaco-editor/react");
-  const monaco = await import("monaco-editor");
-  const lanes = monaco.editor.EditorOptions.overviewRulerLanes;
-  const originalLanes = lanes.defaultValue;
-  const clipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
   const server = await startCandidateTestServer();
-  const dom = window as unknown as Window;
   const get = useStudioStore.getState;
   const initial = get();
   const settings = dom.happyDOM.settings.fetch;
@@ -183,13 +192,7 @@ it("stays on screen while an equation cannot be identified and runs again once i
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
-  // React's documented test-environment flag, so act() flushes the page's updates.
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   try {
-    // Load the installed editor without the raster overview in happy-dom.
-    lanes.defaultValue = 0;
-    Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
-    loader.config({ monaco });
     dom.happyDOM.setURL(server.origin);
     settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
       headers: { "sec-fetch-site": "same-origin" } }];
@@ -210,8 +213,12 @@ it("stays on screen while an equation cannot be identified and runs again once i
     await settle();
     expect(host.querySelector("#studio-title")).not.toBeNull();
     // The edit schedules a simulation, whose refusal is what the reader is told.
-    await expect.poll(async () => { await settle(); return host.textContent; }, { interval: 100 })
-      .toContain("A sealable string must not contain an unpaired surrogate.");
+    const notice = "A sealable string must not contain an unpaired surrogate.";
+    const deadline = Date.now() + hostTime(20_000);
+    while (!host.textContent.includes(notice) && Date.now() < deadline) {
+      await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
+    }
+    expect(host.textContent).toContain(notice);
     expect(host.querySelector("#studio-title")).not.toBeNull();
 
     act(() => { get().setEquations(written); });
@@ -221,27 +228,16 @@ it("stays on screen while an equation cannot be identified and runs again once i
     expect(host.textContent).not.toContain("unpaired surrogate");
   } finally {
     await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
-    lanes.defaultValue = originalLanes;
-    if (clipboard) Object.defineProperty(navigator, "clipboard", clipboard);
-    else Reflect.deleteProperty(navigator, "clipboard");
     settings.requestHeaders = originalHeaders;
     localStorage.removeItem("sc-studio-onboarding-dismissed");
     host.remove();
     useStudioStore.setState(initial, true);
-    vi.unstubAllGlobals();
     await server.stop();
   }
 });
 
 it("dismisses the notice of a link, opens the synthesis of a compiled design and hands out the evidence of its project", async () => {
-  const { loader } = await import("@monaco-editor/react");
-  const monaco = await import("monaco-editor");
-  const lanes = monaco.editor.EditorOptions.overviewRulerLanes;
-  const originalLanes = lanes.defaultValue;
-  const clipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
   const server = await startCandidateTestServer();
-  const dom = window as unknown as Window;
-  const previousURL = dom.location.href;
   const get = useStudioStore.getState;
   const initial = get();
   const { fetch: settings, navigation } = dom.happyDOM.settings;
@@ -258,12 +254,7 @@ it("dismisses the notice of a link, opens the synthesis of a compiled design and
     if (payload === undefined) throw new Error("The saved file has no content.");
     saved.push({ name: anchor.download, bytes: payload.arrayBuffer() });
   };
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   try {
-    // Load the installed editor without the raster overview in happy-dom.
-    lanes.defaultValue = 0;
-    Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
-    loader.config({ monaco });
     // A download link saves a file and leaves the page where it is; this DOM would otherwise follow it.
     navigation.disableMainFrameNavigation = true;
     navigation.disableFallbackToSetURL = true;
@@ -334,15 +325,10 @@ it("dismisses the notice of a link, opens the synthesis of a compiled design and
     await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
     document.removeEventListener("click", watch, true);
     Object.assign(navigation, follows);
-    lanes.defaultValue = originalLanes;
-    if (clipboard) Object.defineProperty(navigator, "clipboard", clipboard);
-    else Reflect.deleteProperty(navigator, "clipboard");
-    dom.happyDOM.setURL(previousURL);
     settings.requestHeaders = originalHeaders;
     localStorage.removeItem("sc-studio-onboarding-dismissed");
     host.remove();
     useStudioStore.setState(initial, true);
-    vi.unstubAllGlobals();
     await server.stop();
   }
 });

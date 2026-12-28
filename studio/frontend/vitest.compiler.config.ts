@@ -29,6 +29,9 @@ export default defineConfig({
     environmentOptions: {
       happyDOM: {
         settings: {
+          // Keep the loopback origin and download settings together. Happy DOM's
+          // default WebKit token tells Monaco to rely on deferred clipboard writes.
+          navigator: { userAgent: "HappyDOM" },
           navigation: { disableMainFrameNavigation: true, disableFallbackToSetURL: true },
           fetch: { requestHeaders: [{
           url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,

@@ -21,7 +21,10 @@ import SimulationPlot from "./SimulationPlot";
 
 const dom = window as unknown as Window;
 const settings = dom.happyDOM.settings.fetch;
-const original = { headers: settings.requestHeaders, url: dom.location.href };
+const original = {
+  headers: settings.requestHeaders, url: dom.location.href,
+  actFlag: Object.getOwnPropertyDescriptor(globalThis, "IS_REACT_ACT_ENVIRONMENT"),
+};
 const initial = useStudioStore.getState();
 const get = useStudioStore.getState;
 let server: CandidateTestServer | undefined;
@@ -41,17 +44,21 @@ beforeEach(() => {
   act(() => { root.render(<SimulationPlot />); });
 });
 
-/** Wait until nothing runs any more, and nothing is about to: an edit starts its run after a short delay. */
-async function idle(): Promise<void> {
+/**
+ * Wait through the edit delay and the simulation it starts.
+ *
+ * @param delay - Also allow the notice's one-second grace period when it is in view.
+ */
+async function idle(delay = STUDIO_AUTO_SIMULATE_DELAY_MS): Promise<void> {
   await act(async () => {
-    await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS + 50); });
+    await new Promise((resolve) => { setTimeout(resolve, delay + 50); });
     await expect.poll(() => get().isSimulating || get().simulationQueued, { interval: 25 }).toBe(false);
   });
 }
 
 afterEach(async () => {
   await idle();
-  act(() => { root.unmount(); });
+  await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
   host.remove();
   useStudioStore.setState(initial, true);
 });
@@ -59,6 +66,8 @@ afterEach(async () => {
 afterAll(async () => {
   settings.requestHeaders = original.headers;
   dom.happyDOM.setURL(original.url);
+  if (original.actFlag) Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", original.actFlag);
+  else Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
   await server?.stop();
 });
 
@@ -84,12 +93,9 @@ it("says so in its name, above its table and, a moment later, above the plot, un
   // It stands beside the panel of the plot, not in it: there it hid the lower part of the curves.
   expect(notice()?.nextElementSibling?.contains(host.querySelector("canvas"))).toBe(true);
   expect(notice()?.textContent).toBe("");
-  // What a timer sets is drawn when the act around it ends.
-  await expect.poll(async () => {
-    await act(() => new Promise<void>((resolve) => { setTimeout(resolve, 50); }));
-    return notice()?.textContent;
-  }).toBe(OUTDATED_RESULT);
-  await idle();
+  // The notice timer and the new simulation start together. Wait for both on the real clock.
+  await idle(1_000);
+  expect(notice()?.textContent).toBe(OUTDATED_RESULT);
   expect(plotName()).toBe(`${former.name} ${OUTDATED_RESULT}`);
 
   // The trace followed the edit by itself.
@@ -132,10 +138,9 @@ it("takes the files of a result off the workbench until the result fits the sett
   localStorage.setItem("sc-studio-onboarding-dismissed", "true");
   try {
     act(() => { root.render(<App />); });
-    await expect.poll(async () => {
-      await act(() => new Promise<void>((resolve) => { setTimeout(resolve, 50); }));
-      return get().result;
-    }).not.toBeNull();
+    await act(async () => {
+      await expect.poll(() => get().result !== null).toBe(true);
+    });
     await idle();
     /** The three files on offer: which of them can be saved, and what each says of itself. */
     const files = () => Array.from(host.querySelectorAll<HTMLButtonElement>('[aria-label="Import and export"] button'))

@@ -40,9 +40,12 @@ afterEach(() => { window.removeEventListener("click", keep, true); });
  *
  * @param label - Visible button text.
  * @param busy - Public loading flag owned by the operation.
+ * @param scope - Where to find the action when the toolbar shares its name with the Inspector.
  */
-async function click(label: string, busy: "isSimulating" | "compileEvidenceBundleLoading" = "isSimulating"): Promise<void> {
-  const button = [...container.querySelectorAll("button")].find((item) => item.textContent === label);
+async function click(
+  label: string, busy: "isSimulating" | "compileEvidenceBundleLoading" = "isSimulating", scope: Element = container,
+): Promise<void> {
+  const button = [...scope.querySelectorAll("button")].find((item) => item.textContent === label);
   if (button === undefined || button.disabled) throw new Error(`Unavailable Inspector action: ${label}`);
   await act(async () => {
     button.click();
@@ -93,6 +96,36 @@ it("compiles partial initial and held state through the visible Inspector contro
   await click("Emit SV");
   expect(useStudioStore.getState().svSource).toContain("w_out");
   expect(useStudioStore.getState().irResult?.source_graph_sha256).toBe(built?.source_graph_sha256);
+});
+
+it("downloads the graph and SystemVerilog built from the same equations on the main toolbar", async () => {
+  await openWorkbench();
+  const get = useStudioStore.getState;
+  await act(async () => {
+    await expect.poll(() => get().capabilities.length).toBeGreaterThan(0);
+    await expect.poll(() => get().isSimulating).toBe(false);
+  });
+  const toolbar = container.querySelector('[role="group"][aria-label="Code and hardware"]');
+  if (!toolbar) throw new Error("No compiler controls on the toolbar.");
+  await click("Build IR", "isSimulating", toolbar);
+  const graph = get().irResult;
+  if (!graph) throw new Error("No native graph from the toolbar.");
+  expect(get().activeTab).toBe("ir");
+  expect(graph).toMatchObject({ operation: "build", valid: true, systemverilog: null });
+  expect(graph.source_graph_sha256).toMatch(/^[0-9a-f]{64}$/);
+  await click("Download IR");
+  expect(await saved[0]?.text()).toBe(graph.ir_text);
+
+  await click("Emit SystemVerilog", "isSimulating", toolbar);
+  const emitted = get().irResult;
+  expect(emitted).toMatchObject({
+    operation: "emit-sv", source_replay: "passed", source_graph_sha256: graph.source_graph_sha256,
+  });
+  expect(emitted?.studio_job_receipt.job_id).not.toBe(graph.studio_job_receipt.job_id);
+  expect(emitted?.systemverilog).toContain("module sc_equation_neuron");
+  await click("Download SystemVerilog");
+  expect(saved).toHaveLength(2);
+  expect(await saved[1]?.text()).toBe(emitted?.systemverilog);
 });
 
 it("compiles, checks, replays and exports the authored source through Inspector controls", async () => {

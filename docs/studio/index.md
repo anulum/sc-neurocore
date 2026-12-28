@@ -1129,8 +1129,17 @@ on complete decimal timesteps, up to 50,000 per run.
 | Format | Contents | Use Case |
 |--------|----------|----------|
 | SVG | Time trace or characterisation curve with measurement metadata | Paper figures, LaTeX, Inkscape |
-| CSV | Time column + state variables | External analysis (MATLAB, R, pandas) |
-| JSON | Full simulation result (time, states, spikes, params) | Reproducibility, archival |
+| CSV | Sample times, recorded scalar states and input current when full-resolution samples are available | External analysis (MATLAB, R, pandas) |
+| JSON | Simulation response, including state coverage, available raw traces and display samples | Reproducibility, archival |
+
+Check the note beside **CSV** and **JSON** before you save a trace. A model
+can produce a table with only time and current. **Import trace** needs a
+voltage column. In **A/B compare**, both downloads still refer to the run on
+the **Trace** tab. When the state record is incomplete, JSON lists the
+reasons in `state_layout.incomplete_reasons`.
+Use JSON to keep any recorded vector traces. Studio also tells you when
+a vector has only its initial and final snapshots. If the service omits
+full-resolution scalar samples, choosing **CSV** shows why and saves no file.
 
 The SVG export produces a dark-themed 800x400 plot with grid lines,
 axis labels, colour-coded state variables, spike markers, and a legend.

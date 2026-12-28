@@ -11,17 +11,22 @@ import type { Window } from "happy-dom";
 import { act } from "react";
 import { get as httpGet } from "node:http";
 import { createRoot, type Root } from "react-dom/client";
-import { afterAll, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, expect, it } from "vitest";
 import App from "../src/App";
 import { createAnalysisJobSession } from "../src/analysisJob";
 import { fetchStudioJobAtStatusRoute, submitAnalysisJob, type AnalysisJobRequestBody } from "../src/api/client";
 import { startCandidateTestServer, type CandidateTestServer } from "../src/candidateTestServer";
+import { hostTime } from "../src/hostTime";
 import { useStudioStore } from "../src/stores/studio";
 
 // Monaco installs document-level handlers for the lifetime of this DOM.
 // Restore clipboard access only after all workbench interactions have ended.
 const clipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+const actFlag = Object.getOwnPropertyDescriptor(globalThis, "IS_REACT_ACT_ENVIRONMENT");
+beforeAll(() => { Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true); });
 afterAll(() => {
+  if (actFlag) Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", actFlag);
+  else Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
   if (clipboard) Object.defineProperty(navigator, "clipboard", clipboard);
   else Reflect.deleteProperty(navigator, "clipboard");
 });
@@ -89,9 +94,8 @@ async function openWorkbench(): Promise<Workbench> {
   const stopService = async () => {
     if (!serviceRunning) return;
     serviceRunning = false;
-    await server.stop();
+    await act(async () => { await server.stop(); });
   };
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   dom.happyDOM.setURL(server.origin);
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
     headers: { "sec-fetch-site": "same-origin" } }];
@@ -115,26 +119,8 @@ async function openWorkbench(): Promise<Workbench> {
       }
     },
   };
-  localStorage.setItem("sc-studio-onboarding-dismissed", "true");
-  act(() => { root.render(<App />); });
   const settle = async () => { await act(async () => { await dom.happyDOM.waitUntilComplete(); }); };
-  await settle();
-  // Choose the model from the catalogue, as a reader does.
-  const browse = Array.from(host.querySelectorAll("button")).find(button => button.textContent.trim() === "Browse models");
-  if (!browse) throw new Error("The catalogue control is missing.");
-  act(() => { browse.click(); });
-  await settle();
-  const row = Array.from(host.querySelectorAll<HTMLButtonElement>("button.model-row-select"))
-    .find(item => (item.getAttribute("title") ?? "").startsWith("AdExNeuron:"));
-  if (!row) throw new Error("The AdExNeuron row is missing.");
-  act(() => { row.click(); });
-  await expect.poll(async () => { await settle(); return get().result?.model_name ?? null; }, { interval: 100 })
-    .toBe("AdExNeuron");
-  const heading = host.querySelector<HTMLElement>("#studio-title");
-  if (heading === null) throw new Error("The workbench heading is missing.");
-  act(() => { heading.dispatchEvent(new KeyboardEvent("keydown", { key: "3", bubbles: true, cancelable: true })); });
-  expect(host.querySelector('[role="tab"][aria-selected="true"]')?.id).toBe("studio-view-tab-fi-curve");
-  return {
+  const bench: Workbench = {
     server, root, host, requests, asked, settle, stopService,
     hold: (method, path, nth) => {
       const reached = signal();
@@ -157,20 +143,82 @@ async function openWorkbench(): Promise<Workbench> {
     close: async () => {
       // Let every held response through, so a failed case cannot leave a
       // request pending in the shared page for the cases after it.
-      for (const held of holds) held.release();
-      if (mounted) {
-        mounted = false;
-        await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
+      try {
+        await act(async () => {
+          for (const held of holds) held.release();
+          if (mounted) root.unmount();
+          mounted = false;
+          await dom.happyDOM.waitUntilComplete();
+        });
+      } finally {
+        settings.interceptor = original.interceptor;
+        settings.requestHeaders = original.headers;
+        localStorage.removeItem("sc-studio-onboarding-dismissed");
+        host.remove();
+        useStudioStore.setState(initial, true);
+        await stopService();
       }
-      settings.interceptor = original.interceptor;
-      settings.requestHeaders = original.headers;
-      localStorage.removeItem("sc-studio-onboarding-dismissed");
-      host.remove();
-      useStudioStore.setState(initial, true);
-      vi.unstubAllGlobals();
-      await stopService();
     },
   };
+  try {
+    await openCurveView(bench);
+    return bench;
+  } catch (error) {
+    await bench.close();
+    throw error;
+  }
+}
+
+/**
+ * Select a model and open its frequency curve using the mounted controls.
+ *
+ * @param bench - The running service and its workbench.
+ */
+async function openCurveView({ root, host, settle }: Workbench): Promise<void> {
+  localStorage.setItem("sc-studio-onboarding-dismissed", "true");
+  act(() => { root.render(<App />); });
+  await settle();
+  // Choose the model from the catalogue, as a reader does.
+  const browse = Array.from(host.querySelectorAll("button")).find(button => button.textContent.trim() === "Browse models");
+  if (!browse) throw new Error("The catalogue control is missing.");
+  act(() => { browse.click(); });
+  await settle();
+  const row = Array.from(host.querySelectorAll<HTMLButtonElement>("button.model-row-select"))
+    .find(item => (item.getAttribute("title") ?? "").startsWith("AdExNeuron:"));
+  if (!row) throw new Error("The AdExNeuron row is missing.");
+  act(() => { row.click(); });
+  await settle();
+  await waitForUpdate(() => get().result?.model_name === "AdExNeuron", 120_000);
+  expect(get().result?.model_name).toBe("AdExNeuron");
+  const heading = host.querySelector<HTMLElement>("#studio-title");
+  if (heading === null) throw new Error("The workbench heading is missing.");
+  act(() => { heading.dispatchEvent(new KeyboardEvent("keydown", { key: "3", bubbles: true, cancelable: true })); });
+  expect(host.querySelector('[role="tab"][aria-selected="true"]')?.id).toBe("studio-view-tab-fi-curve");
+}
+
+/**
+ * Flush the workbench after each real timer tick until a condition can be
+ * checked. A job that lost the service can keep polling indefinitely.
+ *
+ * @param ready - The page or request condition the caller will assert.
+ * @param reference - Milliseconds on a host with a free processor.
+ */
+async function waitForUpdate(ready: () => boolean, reference: number): Promise<void> {
+  const deadline = Date.now() + hostTime(reference);
+  while (!ready() && Date.now() < deadline) {
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 100)); });
+  }
+}
+
+/**
+ * Let the mounted toolbar receive the final job response and show it.
+ *
+ * @param bench - The running service and the page that submitted the job.
+ */
+async function expectCompletedPhase(bench: Workbench): Promise<void> {
+  const phase = () => bench.host.querySelector('[data-testid="analysis-job-control-phase"]')?.getAttribute("data-phase");
+  await waitForUpdate(() => phase() === "completed", 120_000);
+  expect(phase()).toBe("completed");
 }
 
 /** The status reads the page made. */
@@ -186,12 +234,11 @@ function polls(requests: readonly string[]): string[] {
 async function expectStillWatched(bench: Workbench): Promise<void> {
   const strip = (part: string) => bench.host.querySelector(`[data-testid="analysis-job-control-${part}"]`);
   // The page keeps a timer for its next question, so it never comes to rest here.
-  const wait = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 100)); });
-  await expect.poll(async () => { await wait(); return strip("phase")?.getAttribute("data-phase"); }, { interval: 100 })
-    .toBe("unknown");
+  await waitForUpdate(() => strip("phase")?.getAttribute("data-phase") === "unknown", 15_000);
+  expect(strip("phase")?.getAttribute("data-phase")).toBe("unknown");
   const before = polls(bench.asked).length;
-  await expect.poll(async () => { await wait(); return polls(bench.asked).length; }, { interval: 100 })
-    .toBeGreaterThanOrEqual(before + 2);
+  await waitForUpdate(() => polls(bench.asked).length >= before + 2, 30_000);
+  expect(polls(bench.asked).length).toBeGreaterThanOrEqual(before + 2);
   expect(strip("phase")?.getAttribute("data-phase")).toBe("unknown");
   expect(strip("error")?.textContent)
     .toMatch(/^The service did not answer \(.+\)\. The job goes on there, and its state is asked for again\.$/);
@@ -243,7 +290,7 @@ it("leaves a job alone once the workbench closes while its submission is answere
   try {
     const submission = bench.hold("POST", /^\/api\/analysis\/jobs$/, 1);
     act(() => { bench.submit().click(); });
-    await submission.reached;
+    await act(async () => { await submission.reached; });
     bench.unmount();
     submission.release();
     await idle(1_500);
@@ -262,7 +309,7 @@ it("stops reading a job's status once the workbench closes during the first read
   try {
     const firstRead = bench.hold("GET", pollPath, 1);
     act(() => { bench.submit().click(); });
-    await firstRead.reached;
+    await act(async () => { await firstRead.reached; });
     bench.unmount();
     firstRead.release();
     await idle(1_500);
@@ -278,7 +325,7 @@ it("stops reading a job's status once the workbench closes during a later read",
   try {
     const secondRead = bench.hold("GET", pollPath, 2);
     act(() => { bench.submit().click(); });
-    await secondRead.reached;
+    await act(async () => { await secondRead.reached; });
     bench.unmount();
     secondRead.release();
     await idle(1_500);
@@ -296,7 +343,7 @@ it("keeps asking about a job whose service goes away between two reads, and says
     // service stops; the next scheduled read then has nothing to reach.
     const firstRead = bench.hold("GET", pollPath, 1);
     act(() => { bench.submit().click(); });
-    await firstRead.reached;
+    await act(async () => { await firstRead.reached; });
     await bench.stopService();
     firstRead.release();
     await expectStillWatched(bench);
@@ -317,11 +364,15 @@ it("submits once when the run control is pressed twice before the page redraws",
       button.click();
       button.click();
     });
-    await expect.poll(async () => {
-      await bench.settle();
-      return get().fiResult?.analysis_metadata.status ?? null;
-    }, { interval: 100 }).toBe("completed");
-    expect(bench.requests.filter((row) => row.startsWith("POST /api/analysis/jobs "))).toHaveLength(1);
+    await waitForUpdate(() => get().fiResult?.analysis_metadata.status === "completed", 60_000);
+    expect(get().fiResult?.analysis_metadata.status).toBe("completed");
+    expect(bench.asked.filter(row => row.startsWith("POST /api/analysis/jobs"))).toEqual(["POST /api/analysis/jobs"]);
+    expect(bench.requests.filter(row => row.startsWith("POST /api/analysis/jobs "))).toEqual(["POST /api/analysis/jobs 200"]);
+    const jobs = await serviceJobs(bench.server.origin);
+    expect(jobs.map(job => job.status)).toEqual(["completed"]);
+    const reads = polls(bench.asked);
+    expect(new Set(reads)).toEqual(new Set(jobs.map(job => `GET /api/studio/jobs/${job.job_id}`)));
+    expect(polls(bench.requests)).toEqual(reads.map(request => `${request} 200`));
   } finally {
     await bench.close();
   }
@@ -339,11 +390,12 @@ it("starts no second analysis from the guided flow while one from the toolbar ru
     expect(step()).toBe("current");
     const firstRead = bench.hold("GET", pollPath, 1);
     act(() => { bench.submit().click(); });
-    await firstRead.reached;
+    await act(async () => { await firstRead.reached; });
     act(() => { next().click(); });
     const offered = [next().disabled, next().textContent];
-    firstRead.release();
-    await expect.poll(async () => { await bench.settle(); return step(); }, { interval: 100 }).toBe("completed");
+    await act(async () => { firstRead.release(); });
+    await waitForUpdate(() => step() === "completed", 120_000);
+    expect(step()).toBe("completed");
     await idle(1_500);
     expect((await serviceJobs(bench.server.origin)).map((job) => job.status)).toEqual(["completed"]);
     expect(offered).toEqual([true, "Run next step: Wait for the analysis"]);
@@ -361,21 +413,21 @@ it("keeps the guided flow waiting for the analysis of what is on the page, and n
       return [button?.disabled, button?.textContent];
     };
     // An answer is held back, so the page does not come to rest here.
-    const reaches = (offer: ReturnType<typeof next>) => expect.poll(async () => {
-      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
-      return next();
-    }, { interval: 50 }).toEqual(offer);
+    const reaches = async (offer: ReturnType<typeof next>) => {
+      await waitForUpdate(() => next().every((part, index) => part === offer[index]), 120_000);
+      expect(next()).toEqual(offer);
+    };
     const waits = [true, "Run next step: Wait for the analysis"];
     const firstRead = bench.hold("GET", pollPath, 1);
     act(() => { bench.submit().click(); });
-    await firstRead.reached;
+    await act(async () => { await firstRead.reached; });
     expect(next()).toEqual(waits);
     const { duration } = get();
     act(() => { get().setDuration(duration + 20); });
     await reaches([false, "Run next step: Run f-I analysis"]);
     act(() => { get().setDuration(duration); });
     await reaches(waits);
-    firstRead.release();
+    await act(async () => { firstRead.release(); });
     await reaches([false, "Run next step: Skip training"]);
     expect((await serviceJobs(bench.server.origin)).map((job) => job.status)).toEqual(["completed"]);
     expect(get().fiResult).not.toBeNull();
@@ -389,18 +441,19 @@ it("starts no second curve when an example is opened again while the toolbar com
   try {
     const open = async () => {
       await act(async () => { await get().loadPreset("type1_vs_type2"); });
-      await expect.poll(async () => { await bench.settle(); return get().isSimulating; }, { interval: 100 }).toBe(false);
+      await bench.settle();
+      await waitForUpdate(() => !get().isSimulating, 120_000);
+      expect(get().isSimulating).toBe(false);
     };
     await open();
     expect((await serviceJobs(bench.server.origin)).map((job) => job.status)).toEqual(["completed"]);
     const firstRead = bench.hold("GET", pollPath, 1);
     act(() => { bench.submit().click(); });
-    await firstRead.reached;
+    await act(async () => { await firstRead.reached; });
     await act(async () => { await get().loadPreset("type1_vs_type2"); });
     const said = get().error;
-    firstRead.release();
-    await expect.poll(async () => { await bench.settle(); return bench.host.querySelector('[data-testid="analysis-job-control-phase"]')?.getAttribute("data-phase"); },
-      { interval: 100 }).toBe("completed");
+    await act(async () => { firstRead.release(); });
+    await expectCompletedPhase(bench);
     await idle(1_500);
     expect((await serviceJobs(bench.server.origin)).map((job) => job.status)).toEqual(["completed", "completed"]);
     expect(said).toBe("This analysis is already running; its result comes to this page when it has finished.");
@@ -416,10 +469,8 @@ it("reports a submission that the stopped service never answers and reads no sta
     await bench.stopService();
     act(() => { bench.submit().click(); });
     const error = () => bench.host.querySelector('[data-testid="analysis-job-control-error"]');
-    await expect.poll(async () => {
-      await bench.settle();
-      return error()?.getAttribute("data-error-code") ?? null;
-    }, { interval: 100 }).not.toBeNull();
+    await waitForUpdate(() => error()?.hasAttribute("data-error-code") === true, 15_000);
+    expect(error()?.getAttribute("data-error-code") ?? null).not.toBeNull();
     await idle(1_500);
     expect(bench.requests.filter((row) => row.startsWith("POST /api/analysis/jobs "))).toEqual([]);
     expect(polls(bench.requests)).toEqual([]);
@@ -436,7 +487,7 @@ it("keeps asking about a job whose service goes away before the first read, and 
     // The receipt arrives, then the service goes away before the first read.
     const submission = bench.hold("POST", /^\/api\/analysis\/jobs$/, 1);
     act(() => { bench.submit().click(); });
-    await submission.reached;
+    await act(async () => { await submission.reached; });
     await bench.stopService();
     submission.release();
     await expectStillWatched(bench);
@@ -460,17 +511,16 @@ it.each([["others", false], ["others and then the same again", true]] as const)(
     choose(1, y);
     const submission = bench.hold("POST", /^\/api\/analysis\/jobs$/, 1);
     act(() => { bench.submit().click(); });
-    await submission.reached;
+    await act(async () => { await submission.reached; });
     choose(1, other);
     if (same) choose(1, y);
-    submission.release();
-    await expect.poll(async () => { await bench.settle(); return (await serviceJobs(bench.server.origin)).map(job => job.status); },
-      { interval: 200 }).toEqual(["completed"]);
+    await act(async () => {
+      submission.release();
+      await expect.poll(async () => (await serviceJobs(bench.server.origin)).map(job => job.status),
+        { interval: 200 }).toEqual(["completed"]);
+    });
     // The page learns of the end with its next question.
-    await expect.poll(async () => {
-      await bench.settle();
-      return bench.host.querySelector('[data-testid="analysis-job-control-phase"]')?.getAttribute("data-phase");
-    }, { interval: 100 }).toBe("completed");
+    await expectCompletedPhase(bench);
     await idle(1_500);
     await bench.settle();
     expect([get().heatmapResult !== null, get().analysisExperimentKey !== null, get().heatmapExperimentKey !== null]).toEqual([same, same, same]);
@@ -485,17 +535,15 @@ it("shows a job that finished before its first status read and reads it only onc
   try {
     const submission = bench.hold("POST", /^\/api\/analysis\/jobs$/, 1);
     act(() => { bench.submit().click(); });
-    await submission.reached;
+    await act(async () => { await submission.reached; });
     // Ask the service itself, not the page, until the one job has finished.
     await expect.poll(async () => (await serviceJobs(bench.server.origin)).map(job => job.status),
       { interval: 100 }).toEqual(["completed"]);
     const [job] = await serviceJobs(bench.server.origin);
     if (!job) throw new Error("The service lists no job.");
     submission.release();
-    await expect.poll(async () => {
-      await bench.settle();
-      return get().fiResult?.analysis_metadata.status ?? null;
-    }, { interval: 100 }).toBe("completed");
+    await waitForUpdate(() => get().fiResult?.analysis_metadata.status === "completed", 15_000);
+    expect(get().fiResult?.analysis_metadata.status).toBe("completed");
     await idle(1_500);
     expect(polls(bench.requests)).toEqual([`GET /api/studio/jobs/${job.job_id} 200`]);
   } finally {
@@ -686,7 +734,7 @@ it("ignores a failed status read after the workbench closes", async () => {
   };
   try {
     act(() => { bench.submit().click(); });
-    await entered.promise;
+    await act(async () => { await entered.promise; });
     bench.unmount();
     await bench.stopService();
     release.settle();

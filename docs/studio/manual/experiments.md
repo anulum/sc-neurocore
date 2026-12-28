@@ -349,10 +349,13 @@ For models that emit one flag per unit, Studio records a spike step when any
 unit fires. Continuous outputs such as population rates remain state values
 and do not create spike events.
 
-Inspect `state_layout.complete`, `incomplete_reasons`, `undeclared_mutable` and
-raw-data omission fields in the JSON export. A complete-looking voltage plot
-can coexist with unrecorded state. Keep these limitations with any result you
-share. The [technical guide](../../guides/studio.md#complete-state-and-raw-result-custody)
+A voltage plot can look complete even when some model state went unrecorded.
+The toolbar flags an incomplete state record beside **JSON** and **CSV**.
+In JSON, check `state_layout.complete`, `state_layout.incomplete_reasons` and
+`state_layout.undeclared_mutable`. Check `raw.included` for full-resolution scalar
+data. Even when it is true, a vector listed in `raw.vector_snapshots_only`
+has just its initial and final values. Keep these limitations with any
+result you share. The [technical guide](../../guides/studio.md#complete-state-and-raw-result-custody)
 defines the full response contract.
 
 Next: [Networks and training](networks-and-training.md), or

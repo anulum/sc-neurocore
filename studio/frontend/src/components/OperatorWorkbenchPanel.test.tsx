@@ -8,6 +8,9 @@
 
 // @vitest-environment happy-dom
 
+import { resolveObjectURL } from "node:buffer";
+import { createHash } from "node:crypto";
+
 import { loader } from "@monaco-editor/react";
 import type { Window } from "happy-dom";
 import type * as Monaco from "monaco-editor";
@@ -15,21 +18,28 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { loadProject } from "../api/client";
 import App from "../App";
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
+import { sealSha256 } from "../evidenceSeal";
+import { hostTime } from "../hostTime";
+import { drawPageCanvases } from "../plots/plotTestSupport";
 import { useStudioStore } from "../stores/studio";
+import { parseStudioJson } from "../studioJson";
 
 const dom = window as unknown as Window;
 const settings = dom.happyDOM.settings.fetch;
-const original = { headers: settings.requestHeaders, interceptor: settings.interceptor };
+const original = {
+  url: window.location.href, headers: settings.requestHeaders, interceptor: settings.interceptor,
+  canvas: dom.happyDOM.settings.canvasAdapter,
+  actFlag: Object.getOwnPropertyDescriptor(globalThis, "IS_REACT_ACT_ENVIRONMENT"),
+};
 /** The mark of a request from the page's own origin, without which the service refuses to run anything. */
 const OWN = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
 const initial = useStudioStore.getState();
 const get = useStudioStore.getState;
 let server: CandidateTestServer | undefined;
 let monaco: typeof Monaco;
-/** The overview ruler as Monaco sets it by itself. */
-let lanes = 0;
 let host: HTMLElement;
 let root: Root;
 /** Holds the service's next answer from a path until it is let go; nothing in it is read or changed. */
@@ -37,12 +47,7 @@ let held: { path: string; until: Promise<void> } | null = null;
 let letGo: () => void = () => undefined;
 
 beforeAll(async () => {
-  // The compiler's view has an editor. It asks the browser's clipboard for leave when it is loaded, which this DOM does
-  // not have, and draws its overview ruler on a canvas, of which this DOM has none.
-  Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
   monaco = await import("monaco-editor");
-  lanes = monaco.editor.EditorOptions.overviewRulerLanes.defaultValue;
-  monaco.editor.EditorOptions.overviewRulerLanes.defaultValue = 0;
   // The page loads the installed editor from its own address; here it comes from the same package.
   loader.config({ monaco });
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -69,8 +74,12 @@ beforeEach(() => {
 
 afterEach(async () => {
   held = null;
-  letGo();
-  await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
+  await act(async () => {
+    letGo();
+    root.unmount();
+    await dom.happyDOM.waitUntilComplete();
+  });
+  dom.happyDOM.settings.canvasAdapter = original.canvas;
   host.remove();
   useStudioStore.setState(initial, true);
 });
@@ -78,9 +87,9 @@ afterEach(async () => {
 afterAll(async () => {
   settings.requestHeaders = original.headers;
   settings.interceptor = original.interceptor;
-  Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
-  monaco.editor.EditorOptions.overviewRulerLanes.defaultValue = lanes;
-  Reflect.deleteProperty(navigator, "clipboard");
+  dom.happyDOM.setURL(original.url);
+  if (original.actFlag) Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", original.actFlag);
+  else Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
   await server?.stop();
 });
 
@@ -100,10 +109,12 @@ async function open(): Promise<void> {
  * @param state - Whether it has.
  */
 async function shows(state: () => boolean): Promise<void> {
-  await expect.poll(async () => {
+  const deadline = Date.now() + hostTime(60_000);
+  // A reply can update the cards on any turn. Flush the effects of each turn before reading them.
+  while (!state() && Date.now() < deadline) {
     await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
-    return state();
-  }, { interval: 30 }).toBe(true);
+  }
+  expect(state()).toBe(true);
 }
 
 /**
@@ -151,6 +162,42 @@ async function press(key: string): Promise<void> {
   await act(async () => { action(key).click(); });
 }
 
+/**
+ * Collect the bytes offered by the project panel while the download link is still live.
+ *
+ * @param button - The button for the project in the exported evidence.
+ * @returns The contents of project.json.
+ */
+async function downloadProject(button: HTMLButtonElement): Promise<Buffer> {
+  const files: { name: string; bytes: Promise<ArrayBuffer> }[] = [];
+  const capture = (event: Event) => {
+    const link = event.target;
+    if (!(link instanceof HTMLAnchorElement) || !link.download) return;
+    const file = resolveObjectURL(link.href);
+    if (!file) throw new Error("The project link has no file.");
+    files.push({ name: link.download, bytes: file.arrayBuffer() });
+  };
+  // Only this DOM would navigate away when the download starts.
+  const { navigation } = dom.happyDOM.settings;
+  const { disableMainFrameNavigation, disableFallbackToSetURL } = navigation;
+  document.addEventListener("click", capture, true);
+  try {
+    navigation.disableMainFrameNavigation = true;
+    navigation.disableFallbackToSetURL = true;
+    await act(async () => { button.click(); });
+    await shows(() => files.length > 0 || get().projectEvidenceBundleError !== null);
+    expect(get().projectEvidenceBundleError).toBeNull();
+    expect(files.map((file) => file.name)).toEqual(["project.json"]);
+    const [project] = files;
+    if (!project) throw new Error("Missing project download.");
+    return Buffer.from(await project.bytes);
+  } finally {
+    document.removeEventListener("click", capture, true);
+    navigation.disableMainFrameNavigation = disableMainFrameNavigation;
+    navigation.disableFallbackToSetURL = disableFallbackToSetURL;
+  }
+}
+
 describe("a card of the operator workbench", () => {
   it("tells what the page holds, and offers no export before there is something to export", async () => {
     await open();
@@ -181,6 +228,9 @@ describe("a card of the operator workbench", () => {
     });
     await act(async () => { prompt.querySelector<HTMLButtonElement>('button[type="submit"]')?.click(); });
     await shows(() => get().projectSaveResult !== null);
+    const saved = get().projectSaveResult;
+    if (!saved) throw new Error("Missing project receipt.");
+    expect([saved.name, saved.revision]).toEqual(["from the card", 1]);
     expect(told("workspace")).toEqual(["Workspace", "ready", "from the card", "Open projects"]);
     await press("workspace");
     expect(document.activeElement?.id).toBe("projects-heading");
@@ -197,6 +247,28 @@ describe("a card of the operator workbench", () => {
     expect([shown?.getAttribute("aria-label"), shown?.textContent.includes(String(bundle)), get().activeTab]).toEqual(["Project evidence", true, view]);
     expect(Array.from(shown?.querySelectorAll("button") ?? [], (button) => button.getAttribute("aria-label")))
       .toContain("Download project evidence artefact evidence/project.json");
+    const download = shown?.querySelector<HTMLButtonElement>('button[aria-label="Download project evidence artefact evidence/project.json"]');
+    const entry = get().projectEvidenceBundle?.artifacts.find((item) => item.relative_path === "evidence/project.json");
+    if (!download || !entry) throw new Error("Missing project in the exported bundle.");
+    const bytes = await downloadProject(download);
+    expect(bytes.length).toBe(entry.size_bytes);
+    expect(createHash("sha256").update(bytes).digest("hex")).toBe(entry.sha256);
+    const restored = await loadProject(saved.name, saved.revision);
+    expect(restored).toMatchObject({ name: saved.name, revision: saved.revision, project_id: saved.project_id });
+    const exported = parseStudioJson(bytes.toString("utf8"));
+    if (!exported || typeof exported !== "object" || !("evidence_receipt" in exported)) {
+      throw new Error("The exported project has no receipt.");
+    }
+    // The service adds the receipt on export. Its seal covers the entire saved revision.
+    const { evidence_receipt: receipt, ...project } = exported;
+    expect(project).toStrictEqual(restored);
+    const seal = await sealSha256(restored);
+    expect(receipt).toMatchObject({
+      schema_version: "studio.evidence-receipt.v1", receipt_id: `project_workspace.${seal.slice(0, 32)}`,
+      binding: "exported", lane: "project_workspace", status: "completed",
+      scope: { project_name: saved.name, project_version: restored.version },
+      seal_algorithm: "sha256", seal_sha256: seal,
+    });
     expect(get().projectEvidenceBundle?.bundle_id).toBe(bundle);
   });
 
@@ -242,10 +314,26 @@ describe("a card of the operator workbench", () => {
     await act(async () => { await get().selectModel("LapicqueNeuron"); });
     await press("compile");
     expect(get().activeTab).toBe("verilog");
-    await act(async () => { await get().runCompile(); });
+    // Let the installed editor draw its overview ruler on Skia.
+    drawPageCanvases(dom);
+    const buttons = host.querySelectorAll<HTMLButtonElement>('[aria-label="Code and hardware"] button');
+    const compile = Array.from(buttons).find((button) => button.textContent === "Generate RTL");
+    if (!compile) throw new Error("No Generate RTL action on the toolbar.");
+    expect(compile.disabled).toBe(false);
+    expect(get().verilogSrc).toBe("");
+    await act(async () => { compile.click(); });
+    await shows(() => get().verilogSrc !== "" || get().error !== null);
     expect(get().error).toBeNull();
+    const rtl = get().verilogSrc;
+    expect(rtl).toMatch(/\bmodule\b/);
+    expect(createHash("sha256").update(rtl).digest("hex")).toBe(get().compileTraceability?.output.rtl_sha256);
+    await shows(() => monaco.editor.getEditors().length === 1);
+    const [viewer] = monaco.editor.getEditors();
+    expect(viewer?.getModel()?.getLanguageId()).toBe("systemverilog");
+    expect(viewer?.getValue()).toBe(get().verilogSrc);
     expect([told("compile")[2], told("compile")[3], told("export").at(-1)]).toEqual(["Compiled", "Open synthesis", "Export compile bundle"]);
     await press("compile");
     expect(get().activeTab).toBe("synth");
+    await shows(() => monaco.editor.getEditors().length === 0);
   });
 });

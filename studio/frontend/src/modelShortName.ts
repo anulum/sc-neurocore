@@ -24,18 +24,31 @@ const SUFFIX = /(?:Neuron|Model)$/;
  * @param names - Every class name the list can show, so a label is unique
  *   across the whole catalogue rather than within one filtered view.
  * @returns The label for each name: the name without a trailing `Neuron` or
- *   `Model`, or the full name when that short form is empty or shared.
+ *   `Model`, or the full name if shortening would leave an empty label,
+ *   repeat a short label or match a name another model must keep in full.
  */
 export function shortModelLabels(names: readonly string[]): Map<string, string> {
-  const owners = new Map<string, number>();
-  for (const name of new Set(names)) {
-    const short = name.replace(SUFFIX, "");
-    owners.set(short, (owners.get(short) ?? 0) + 1);
-  }
   const labels = new Map<string, string>();
-  for (const name of names) {
-    const short = name.replace(SUFFIX, "");
-    labels.set(name, short === "" || (owners.get(short) ?? 0) > 1 ? name : short);
+  const firstOwner = new Map<string, string>();
+  const keepFull = new Set<string>();
+  for (const name of new Set(names)) {
+    const proposed = name.replace(SUFFIX, "") || name;
+    labels.set(name, proposed);
+    const owner = firstOwner.get(proposed);
+    if (owner === undefined) {
+      firstOwner.set(proposed, name);
+    } else {
+      keepFull.add(owner);
+      keepFull.add(name);
+    }
+  }
+
+  // A full name can itself be another model's proposed label. The set also
+  // visits names added during the walk, once each, even for long chains.
+  for (const name of keepFull) {
+    labels.set(name, name);
+    const owner = firstOwner.get(name);
+    if (owner !== undefined) keepFull.add(owner);
   }
   return labels;
 }

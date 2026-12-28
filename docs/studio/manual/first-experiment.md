@@ -91,7 +91,10 @@ read [Projects and evidence](projects-and-evidence.md).
 After the successful baseline run, use the toolbar:
 
 1. **JSON** saves the returned run, including metadata and raw-data availability.
-2. **CSV** saves full-resolution trace samples when raw export is available.
+2. **CSV** saves the recorded scalar traces. Read any message beside the
+   buttons before using the file. If the run lacks full-resolution samples,
+   choosing **CSV** shows the reason without saving a file. You can still
+   save **JSON**.
 3. **Replay pack** saves the sealed request and expected outcome.
 4. Confirm each file exists in your browser's download destination.
 

@@ -729,11 +729,19 @@ simulation accepts a nonzero `bias` only with the `sine` protocol.
   current, duration, protocol or seed that you change while an example is
   loading stands. If you change the equations or parameters meanwhile, the
   example is not opened, and the page says so
-- **CSV export**: download the full-resolution raw traces at their post-step
-  sample times as comma-separated values
-- **JSON export**: download the complete simulation response (raw traces,
-  snapshots and the display projection) with path-free
-  `studio.simulation-run.v2` reproducibility metadata
+- **CSV export** saves the recorded scalar traces at their post-step sample
+  times, together with the input current. The toolbar warns when the state
+  record is incomplete. A file headed `time,current` has no voltage column
+  for **Import trace**. On **A/B compare**, both **CSV** and **JSON** save
+  the run on the **Trace** tab. If the service omits full-resolution samples,
+  choose **CSV** to see why. Studio saves no CSV in that case.
+- **JSON export** saves the response with path-free
+  `studio.simulation-run.v2` reproducibility metadata. It includes the
+  display projection, available snapshots and any raw scalar and vector
+  traces the service returned. Check `state_layout.incomplete_reasons` for
+  gaps in the state record and `raw.reason` for omitted scalar samples.
+  A vector named in `raw.vector_snapshots_only` has only its initial and
+  final values, even when `raw.included` is true.
 - **Evidence labels**: trace and analysis plots surface evidence
   classification, source, input digest, and result digest labels
 - **PNG export**: screenshot the current plot

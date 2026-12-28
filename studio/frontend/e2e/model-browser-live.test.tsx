@@ -11,18 +11,23 @@ import type { Window } from "happy-dom";
 import { get as httpGet } from "node:http";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { afterAll, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, expect, it } from "vitest";
 import App from "../src/App";
 import { fetchModels, submitModelScanJob, fetchStudioJobAtStatusRoute } from "../src/api/client";
 import { validateModelScanJobResult } from "../src/modelScanJobValidation";
 import ModelBrowser, { CatalogueResults, filterAndGroupModels, retainedFamilyLabel } from "../src/components/ModelBrowser";
-import { startCandidateTestServer } from "../src/candidateTestServer";
+import { jobReaches, startCandidateTestServer } from "../src/candidateTestServer";
+import { hostTime } from "../src/hostTime";
 import { useStudioStore } from "../src/stores/studio";
 
 // Monaco installs document-level handlers for the lifetime of this DOM.
 // Restore clipboard access only after all workbench interactions have ended.
 const clipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+const actFlag = Object.getOwnPropertyDescriptor(globalThis, "IS_REACT_ACT_ENVIRONMENT");
+beforeAll(() => { Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true); });
 afterAll(() => {
+  if (actFlag) Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", actFlag);
+  else Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
   if (clipboard) Object.defineProperty(navigator, "clipboard", clipboard);
   else Reflect.deleteProperty(navigator, "clipboard");
 });
@@ -65,7 +70,6 @@ it("narrows the catalogue exactly as the service answers and opens the chosen mo
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   try {
     dom.happyDOM.setURL(server.origin);
     settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
@@ -232,7 +236,6 @@ it("narrows the catalogue exactly as the service answers and opens the chosen mo
     localStorage.removeItem("sc-studio-onboarding-dismissed");
     host.remove();
     useStudioStore.setState(initial, true);
-    vi.unstubAllGlobals();
     if (!stopped) await server.stop();
   }
 });
@@ -266,7 +269,6 @@ it("disables the scan control while a scan is submitted and frees it when the su
   let open: () => void = () => undefined;
   const released = new Promise<void>((resolve) => { open = resolve; });
   // React's documented test-environment flag, so act() flushes the panel's updates.
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   try {
     dom.happyDOM.setURL(server.origin);
     settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
@@ -304,13 +306,14 @@ it("disables the scan control while a scan is submitted and frees it when the su
     settings.interceptor = original.interceptor;
     host.remove();
     useStudioStore.setState(initial, true);
-    vi.unstubAllGlobals();
     if (!stopped) await server.stop();
   }
 });
 
 it("keeps unreadable catalogue entries visible and an unfamiliar scan pattern filterable", async () => {
-  const server = await startCandidateTestServer();
+  // A complete scan can wait for CPU on the test host. Keep the service's
+  // five-minute budget at idle and use the same load factor as the UI wait.
+  const server = await startCandidateTestServer(undefined, undefined, "host", undefined, hostTime(300_000) / 1000);
   const dom = window as unknown as Window;
   const settings = dom.happyDOM.settings.fetch;
   const headers = settings.requestHeaders;
@@ -318,7 +321,6 @@ it("keeps unreadable catalogue entries visible and an unfamiliar scan pattern fi
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   try {
     dom.happyDOM.setURL(server.origin);
     settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
@@ -326,9 +328,18 @@ it("keeps unreadable catalogue entries visible and an unfamiliar scan pattern fi
     const catalogue = await fetchModels();
     const receipt = await submitModelScanJob();
     const read = () => fetchStudioJobAtStatusRoute(receipt.status_route);
-    await expect.poll(async () => (await read()).status, { interval: 250 }).toBe("completed");
-    const scan = validateModelScanJobResult((await read()).result);
+    const deadline = Date.now() + hostTime(110_000);
+    await jobReaches(async () => {
+      const current = await read();
+      expect(Date.now(), `Scan status at deadline: ${current.status}`).toBeLessThanOrEqual(deadline);
+      return current;
+    }, "completed");
+    const record = await read();
+    expect(record).toMatchObject({ status: "completed", job_id: receipt.job_id, execution_model: "process" });
+    const scan = validateModelScanJobResult(record.result);
     if (!scan.ok) throw new Error(scan.error);
+    expect(scan.value.scan_metadata).toMatchObject({ current: 10, duration: 100, model_count: catalogue.length });
+    expect(scan.value.models.map(item => item.name).sort()).toEqual(catalogue.map(item => item.name).sort());
     const entry = catalogue.find(item => item.name === "AdExNeuron");
     const measurement = scan.value.models.find(item => item.name === "AdExNeuron");
     const other = catalogue.find(item => item.name !== "AdExNeuron");
@@ -364,7 +375,6 @@ it("keeps unreadable catalogue entries visible and an unfamiliar scan pattern fi
     act(() => { root.unmount(); });
     host.remove();
     settings.requestHeaders = headers;
-    vi.unstubAllGlobals();
     await server.stop();
   }
 });
@@ -379,11 +389,11 @@ it("keeps the newest search when older requests finish late or lose the service"
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   let stopped = false;
   let release!: () => void;
   const gate = new Promise<void>(resolve => { release = resolve; });
   const held = new Set<string>();
+  let newestStatus: number | undefined;
   try {
     dom.happyDOM.setURL(server.origin);
     settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
@@ -396,9 +406,11 @@ it("keeps the newest search when older requests finish late or lose the service"
           await gate;
         }
       },
-      afterAsyncResponse: async ({ request }) => {
+      afterAsyncResponse: async ({ request, response }) => {
         const url = new URL(request.url);
-        if (url.pathname === "/api/models/query" && !url.search) {
+        if (url.pathname !== "/api/models/query") return;
+        if (url.searchParams.get("text") === "AdEx") newestStatus = response.status;
+        if (!url.search) {
           held.add("initial reply");
           await gate;
         }
@@ -407,26 +419,46 @@ it("keeps the newest search when older requests finish late or lose the service"
     const expected = await serviceMatches(server.origin, { text: "AdEx" });
     expect(expected.length).toBeGreaterThan(0);
     act(() => { root.render(<ModelBrowser />); });
-    await expect.poll(() => held.has("initial reply")).toBe(true);
+    await act(async () => {
+      await expect.poll(() => held.has("initial reply")).toBe(true);
+    });
     act(() => { initial.setModelFilter("Izhikevich"); });
-    await expect.poll(() => held.size).toBe(3);
+    await act(async () => {
+      await expect.poll(() => held.size).toBe(3);
+    });
     act(() => { initial.setModelFilter("AdEx"); });
+    await act(async () => {
+      await expect.poll(() => newestStatus).toBe(200);
+    });
     const names = () => Array.from(host.querySelectorAll("button.model-row-select"))
       .map(button => button.getAttribute("title")?.split(": ")[0]).sort();
-    await expect.poll(names).toEqual(expected);
-    await server.stop();
+    // The first reply, facet request and older search are held. Let the current
+    // answer reach the DOM before taking the service offline.
+    const deadline = Date.now() + hostTime(20_000);
+    const matches = () => {
+      const shown = names();
+      return shown.length === expected.length && shown.every((name, index) => name === expected[index]);
+    };
+    while (!matches() && Date.now() < deadline) {
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)); });
+    }
+    expect(names()).toEqual(expected);
+    await act(async () => {
+      await server.stop();
+    });
     stopped = true;
-    await act(async () => { release(); await dom.happyDOM.waitUntilComplete(); });
+    await act(async () => {
+      release();
+      await dom.happyDOM.waitUntilComplete();
+    });
     expect(names()).toEqual(expected);
     expect(host.textContent).not.toContain("Catalogue query failed");
   } finally {
-    release();
-    await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
+    await act(async () => { release(); root.unmount(); await dom.happyDOM.waitUntilComplete(); });
     settings.interceptor = interceptor;
     settings.requestHeaders = headers;
     host.remove();
     useStudioStore.setState(initial, true);
-    vi.unstubAllGlobals();
     if (!stopped) await server.stop();
   }
 });

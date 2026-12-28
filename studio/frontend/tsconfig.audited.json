@@ -70,6 +70,7 @@
     "e2e/workbench-keyboard-live.test.tsx",
     "e2e/workbench-navigation-live.test.tsx",
     "e2e/trace-data-custody-live.spec.ts",
+    "e2e/trace-downloads-live.spec.ts",
     "playwright.export.config.ts",
     "playwright.installed.config.ts",
     "playwright.federation.config.ts",

@@ -57,17 +57,16 @@ export const fetchStudioAuditStatus = () =>
 /**
  * Export the most recent audit records.
  *
- * @param limit - How many records to take, newest first.
+ * @param limit - How many of the newest records to return in log order.
  * @returns The records and the export's own provenance.
  */
 export const fetchStudioAuditExport = (limit = 100) =>
   get<StudioAuditExport>(`/studio/audit/export?limit=${encodeURIComponent(limit)}`);
 
 /**
- * Archive quarantined audit records into a signed document.
+ * Copy quarantined records into a job archive with a companion manifest.
  *
- * Quarantined records are ones the audit log could not accept as they stood;
- * archiving takes them out of the live log without discarding them.
+ * The source rows stay in the audit log.
  *
  * @param limit - How many records to archive.
  * @returns The archive and the manifest that validates it.
@@ -109,11 +108,13 @@ export const fetchStudioAuditQuarantineArchiveRetention = (retainLatest = 10) =>
   );
 
 /**
- * Put an archive's records back into the live audit log.
+ * Write a validated archive's records to a separate JSONL file.
+ *
+ * The restore job leaves the live audit chain intact.
  *
  * @param archive - The archive document.
  * @param manifest - Its manifest, or `null` if there is none.
- * @returns What was restored and what was refused.
+ * @returns The restore job, its summary and its downloadable artefacts.
  */
 export const restoreStudioAuditQuarantineArchive = (
   archive: Record<string, unknown>,
@@ -168,29 +169,22 @@ export const fetchStudioJobRecord = (jobId: string) =>
   get<StudioJobRecord>(`/studio/jobs/${encodeURIComponent(jobId)}`);
 
 /**
- * Follow a status route a receipt handed back, whatever prefix it carries.
+ * Read the job at the status address on its receipt.
  *
- * A receipt states where to look rather than how to build the URL, so the
- * route arrives with or without the `/api` prefix and with or without a
- * leading slash. Normalising here means a receipt's own answer is followed
- * instead of a path reassembled from assumptions. An empty route is rejected
- * rather than turned into a request for the job list.
+ * Accept paths with or without a leading slash and with or without the API
+ * prefix. The transport adds that prefix once. A blank address or the API
+ * root alone rejects the promise before any request leaves the page.
  *
  * @param statusRoute - The route from the receipt.
  * @returns The job record it points at.
  */
 export function fetchStudioJobAtStatusRoute(statusRoute: string): Promise<StudioJobRecord> {
   const trimmed = statusRoute.trim();
-  if (trimmed.length === 0) {
-    return Promise.reject(new Error("empty_status_route"));
+  const address = trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
+  const path = address.startsWith("/api/") ? address.slice("/api".length) : address;
+  if (path === "/" || path === "/api") {
+    return Promise.reject(new Error("The job receipt has no status address."));
   }
-  const path = trimmed.startsWith("/api/")
-    ? trimmed.slice("/api".length)
-    : trimmed.startsWith("/api")
-      ? trimmed.slice("/api".length) || "/"
-      : trimmed.startsWith("/")
-        ? trimmed
-        : `/${trimmed}`;
   return get<StudioJobRecord>(path);
 }
 

@@ -20,7 +20,9 @@ import { useStudioStore } from "../src/stores/studio";
 import { hostTime } from "../src/hostTime";
 
 it("shows the worker's catalogue evidence, filters by its firing patterns, and refuses a truncated copy of the same run", async () => {
-  const server = await startCandidateTestServer();
+  // A complete scan can wait for CPU on the test host. Keep the service's
+  // five-minute budget at idle and use the same load factor as the UI wait.
+  const server = await startCandidateTestServer(undefined, undefined, "host", undefined, hostTime(300_000) / 1000);
   const dom = window as unknown as Window;
   const settings = dom.happyDOM.settings.fetch;
   const headers = settings.requestHeaders;
@@ -29,7 +31,8 @@ it("shows the worker's catalogue evidence, filters by its firing patterns, and r
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const actFlag = Object.getOwnPropertyDescriptor(globalThis, "IS_REACT_ACT_ENVIRONMENT");
+  Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
   const polls = new Set<string>();
   try {
     dom.happyDOM.setURL(server.origin);
@@ -57,11 +60,14 @@ it("shows the worker's catalogue evidence, filters by its firing patterns, and r
     if (!route) throw new Error("Missing job poll");
     const record = await fetchStudioJobAtStatusRoute(route);
     expect(record.execution_model).toBe("process");
+    expect(record.status).toBe("completed");
+    expect(route).toBe(`/api/studio/jobs/${record.job_id}`);
     const result = validateModelScanJobResult(record.result);
     if (!result.ok) throw new Error(result.error);
     const { models, scan_metadata: metadata } = result.value;
     expect(models.length).toBeGreaterThan(1);
     expect(metadata.model_count).toBe(models.length);
+    expect(metadata).toMatchObject({ current: 10, duration: 100 });
     expect(metadata.error_count).toBe(models.filter(model => model.pattern === "error").length);
     expect(host.textContent).toContain(metadata.input_sha256.slice(0, 10));
     expect(host.textContent).toContain(metadata.result_sha256.slice(0, 10));
@@ -115,9 +121,11 @@ it("shows the worker's catalogue evidence, filters by its firing patterns, and r
     expect(host.textContent).not.toContain(metadata.result_sha256.slice(0, 10));
     await act(async () => {
       await vi.waitFor(() => { expect(polls.size).toBe(2); }, { timeout: hostTime(120_000) });
-      const next = [...polls].find(path => path !== route);
-      if (!next) throw new Error("No replacement scan to cancel");
-      const cancelled = await fetch(next + "/cancel", { method: "POST" });
+    });
+    const replacement = [...polls].find(path => path !== route);
+    if (!replacement) throw new Error("No replacement scan to cancel");
+    await act(async () => {
+      const cancelled = await fetch(replacement + "/cancel", { method: "POST" });
       expect(cancelled.status).toBe(200);
       await cancelled.json();
     });
@@ -126,6 +134,10 @@ it("shows the worker's catalogue evidence, filters by its firing patterns, and r
       await act(async () => { await new Promise(resolve => setTimeout(resolve, 100)); });
     }
     expect(button.textContent).toBe("cancelled");
+    const stopped = await fetchStudioJobAtStatusRoute(replacement);
+    expect(stopped.status).toBe("cancelled");
+    expect(stopped.job_id).not.toBe(record.job_id);
+    expect((await fetchStudioJobAtStatusRoute(route)).result).toEqual(record.result);
     expect(button.disabled).toBe(false);
     expect(host.querySelector('[data-testid="model-scan-job-error"]')?.textContent)
       .toBe("The scan was cancelled.");
@@ -136,7 +148,8 @@ it("shows the worker's catalogue evidence, filters by its firing patterns, and r
     settings.requestHeaders = headers;
     host.remove();
     useStudioStore.setState(initial, true);
-    vi.unstubAllGlobals();
+    if (actFlag) Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", actFlag);
+    else Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
     await server.stop();
   }
 });

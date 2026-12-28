@@ -23,6 +23,30 @@ describe("shortModelLabels", () => {
     expect(labels.get("AstrocyteLIFNeuron")).toBe("AstrocyteLIF");
   });
 
+  it("keeps a longer name when shortening it would hide a model with its own full label", () => {
+    const chain = ["AstrocyteModel", "AstrocyteNeuron", "AstrocyteNeuronModel", "AstrocyteNeuronModelModel"];
+    for (const names of [chain, [...chain].reverse()]) {
+      const labels = shortModelLabels(names);
+      expect([...labels.keys()]).toEqual(names);
+      expect([...labels.values()]).toEqual(names);
+    }
+  });
+
+  it("reserves the label of a model whose entire name is a suffix", () => {
+    const names = ["NeuronNeuron", "Neuron", "Model", "ModelNeuron"];
+    expect([...shortModelLabels(names).values()]).toEqual(names);
+  });
+
+  it("lets another model use a full name that the first one no longer displays", () => {
+    const labels = shortModelLabels(["AdExNeuronModel", "AdExNeuron", "AdExNeuron"]);
+    expect([...labels]).toEqual([["AdExNeuronModel", "AdExNeuron"], ["AdExNeuron", "AdEx"]]);
+  });
+
+  it("keeps an unsuffixed name alongside both suffixed forms", () => {
+    const names = ["AdExNeuron", "AdEx", "AdExModel"];
+    expect([...shortModelLabels(names).values()]).toEqual(names);
+  });
+
   it("only removes the suffix, never a word inside the name", () => {
     expect(shortModelLabels(["NeuronModelBridge"]).get("NeuronModelBridge")).toBe("NeuronModelBridge");
     expect(shortModelLabels(["ModelNeuron"]).get("ModelNeuron")).toBe("Model");

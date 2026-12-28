@@ -22,6 +22,7 @@ import StandaloneStudioPanel from "../src/StandaloneStudioPanel";
 import CompilerInspector from "../src/components/CompilerInspector";
 import { defaultEquationIrConfiguration } from "../src/equationIrConfig";
 import { hostTime, serviceJobSeconds } from "../src/hostTime";
+import { drawPageCanvases } from "../src/plots/plotTestSupport";
 import { useStudioStore } from "../src/stores/studio";
 
 const initial = useStudioStore.getState();
@@ -34,7 +35,12 @@ let stopping = false;
 let root: Root;
 /** Current test mount, replaced on every case. */
 export let container: HTMLDivElement;
-Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+const dom = window as unknown as Window;
+const original = {
+  canvas: dom.happyDOM.settings.canvasAdapter,
+  onboarding: localStorage.getItem("sc-studio-onboarding-dismissed"),
+  actFlag: Object.getOwnPropertyDescriptor(globalThis, "IS_REACT_ACT_ENVIRONMENT"),
+};
 
 beforeAll(async () => {
   const log = createWriteStream(join(namespace, "server.log"));
@@ -118,6 +124,7 @@ afterAll(async () => {
 });
 
 beforeEach(() => {
+  Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
   container = document.createElement("div"); document.body.append(container);
   act(() => {
     useStudioStore.setState({ ...initial, sourceMode: "ode", equations: ["dv/dt = I"],
@@ -131,22 +138,25 @@ afterEach(async () => {
   try {
     await act(async () => {
       root.unmount();
-      await (window as unknown as Window).happyDOM.waitUntilComplete();
+      await dom.happyDOM.waitUntilComplete();
     });
   } finally {
     useStudioStore.setState(initial, true);
     container.remove();
-    vi.restoreAllMocks();
+    dom.happyDOM.settings.canvasAdapter = original.canvas;
+    if (original.onboarding === null) localStorage.removeItem("sc-studio-onboarding-dismissed");
+    else localStorage.setItem("sc-studio-onboarding-dismissed", original.onboarding);
+    if (original.actFlag) Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", original.actFlag);
+    else Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
   }
 });
 
 /** Mount the actual standalone workbench in the supported DOM environment. */
 export async function openWorkbench(): Promise<void> {
   localStorage.setItem("sc-studio-onboarding-dismissed", "true");
-  // The DOM harness has neither a canvas renderer nor browser clipboard permissions.
-  monaco.editor.EditorOptions.overviewRulerLanes.defaultValue = 0;
-  Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
+  // Let the installed editor draw its full overview on the same Skia canvases as the plots.
+  drawPageCanvases(dom);
   loader.config({ monaco });
   act(() => { root.render(<StandaloneStudioPanel />); });
-  await act(async () => { await (window as unknown as Window).happyDOM.waitUntilComplete(); });
+  await act(async () => { await dom.happyDOM.waitUntilComplete(); });
 }

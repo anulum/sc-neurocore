@@ -40,6 +40,7 @@ export default function ModelComparison() {
     () => selection.map((n) => models.find((m) => m.name === n)).filter((m) => m !== undefined),
     [selection, models],
   );
+  const unavailable = selection.filter((name) => !labels.has(name));
   const rows = useMemo(() => buildComparisonRows(chosen), [chosen]);
 
   /**
@@ -48,13 +49,23 @@ export default function ModelComparison() {
    * @param name - The model to toggle.
    */
   function toggle(name: string) {
-    setPicked((held) => toggledComparison(held ?? followed, name, SIDE_BY_SIDE_LIMIT));
+    // Keep a restored name while the catalogue loads. Once the reader chooses,
+    // only models with a column can occupy a place in the next comparison.
+    setPicked((held) => {
+      const available = (held ?? followed).filter((item) => labels.has(item));
+      return toggledComparison(available, name, SIDE_BY_SIDE_LIMIT);
+    });
   }
 
-  const full = selection.length >= SIDE_BY_SIDE_LIMIT;
+  const full = chosen.length >= SIDE_BY_SIDE_LIMIT;
   return (
     <div className="panel-section">
       <h2 className="panel-header">Side-by-side ({chosen.length} of {SIDE_BY_SIDE_LIMIT})</h2>
+      {models.length > 0 && unavailable.length > 0 && (
+        <p role="status" style={{ overflowWrap: "anywhere" }}>
+          The catalogue does not include {unavailable.map(SHORT).join(", ")}.
+        </p>
+      )}
       <div role="group" aria-label="Models to compare side by side"
         style={{ maxHeight: 110, overflowY: "auto", marginBottom: 4 }}>
         {models.map((m) => {

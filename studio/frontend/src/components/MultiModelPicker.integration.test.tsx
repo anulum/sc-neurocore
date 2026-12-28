@@ -14,6 +14,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
+import { hostTime } from "../hostTime";
 import { STUDIO_AUTO_SIMULATE_DELAY_MS } from "../studioAutoSimulation";
 import { useStudioStore } from "../stores/studio";
 import MultiModelPicker, { MULTI_MODEL_LIMIT } from "./MultiModelPicker";
@@ -21,6 +22,8 @@ import MultiModelPicker, { MULTI_MODEL_LIMIT } from "./MultiModelPicker";
 const dom = window as unknown as Window;
 const settings = dom.happyDOM.settings.fetch;
 const originalHeaders = settings.requestHeaders;
+const originalURL = dom.location.href;
+const originalFlag = Object.getOwnPropertyDescriptor(globalThis, "IS_REACT_ACT_ENVIRONMENT");
 const initial = useStudioStore.getState();
 const get = useStudioStore.getState;
 let server: CandidateTestServer | undefined;
@@ -66,7 +69,9 @@ async function loadCatalogue(): Promise<void> {
 async function idle(): Promise<void> {
   const settle = (ms: number) => act(() => new Promise<void>((resolve) => { setTimeout(resolve, ms); }));
   await settle(STUDIO_AUTO_SIMULATE_DELAY_MS + 50);
-  await expect.poll(async () => { await settle(25); return get().isSimulating || get().simulationQueued; }, { interval: 25 }).toBe(false);
+  const deadline = Date.now() + hostTime(60_000);
+  while ((get().isSimulating || get().simulationQueued) && Date.now() < deadline) await settle(25);
+  expect(get().isSimulating || get().simulationQueued).toBe(false);
 }
 
 beforeAll(async () => {
@@ -83,14 +88,20 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  await idle();
-  act(() => { root.unmount(); });
-  host.remove();
-  useStudioStore.setState(initial, true);
+  try {
+    await idle();
+  } finally {
+    await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
+    host.remove();
+    useStudioStore.setState(initial, true);
+  }
 });
 
 afterAll(async () => {
   settings.requestHeaders = originalHeaders;
+  dom.happyDOM.setURL(originalURL);
+  if (originalFlag) Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", originalFlag);
+  else Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
   await server?.stop();
 });
 

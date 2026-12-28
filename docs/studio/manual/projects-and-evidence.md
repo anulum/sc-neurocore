@@ -139,8 +139,27 @@ JSON result. Numeric fields round-trip as binary64 values through readers
 configured for that precision. A state named `time` or `current` has a
 `state:` prefix in the header to distinguish it from the clock or drive.
 
-Paste a downloaded file into **Import trace**. For a named table, use one
-voltage column such as `v`, `vm`, `voltage`, or `voltage_mv`. Use
+Read the note beside **JSON** and **CSV** before using a simulation trace.
+For example, a run of `AstrocyteNeuron` can give a CSV with just `time` and
+`current`. Neither column measures voltage. A run of `SRM0Neuron` can include
+voltage even when its state record is incomplete. Check
+`state_layout.incomplete_reasons` in JSON before relying on that state.
+
+CSV has no vector columns. For a neural field, use `raw.vector_states` in
+JSON to read the samples at each site. A long run can retain the current at
+every step while recording a field only at the start and end. Look up each
+name from `raw.vector_snapshots_only` in `initial_state` and `final_state`.
+Try a shorter run to record the full series.
+
+If the service also omits full-resolution scalar samples, choosing **CSV**
+shows the reason without saving a file. JSON preserves it in `raw.reason`.
+On **A/B compare**, **CSV** and **JSON** still save the run on the **Trace**
+tab. The frequency response view offers its own data files.
+
+Use **Import trace** to paste a voltage recording. Studio refuses a table
+headed `time,current` because it contains no voltage. The original run stays
+available to download. A named table must have one voltage column such as
+`v`, `vm`, `voltage`, or `voltage_mv`. Use
 `time_ms` or `time` for explicit timestamps, which must be strictly
 increasing. The original timestamps are used even when their spacing is
 irregular. A headerless two-column trace is interpreted as time in milliseconds

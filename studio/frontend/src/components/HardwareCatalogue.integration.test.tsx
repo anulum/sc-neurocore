@@ -25,7 +25,7 @@ import SynthesisDashboard from "./SynthesisDashboard";
 
 const dom = window as unknown as Window;
 const settings = dom.happyDOM.settings.fetch;
-const original = { headers: settings.requestHeaders, interceptor: settings.interceptor };
+const original = { url: window.location.href, headers: settings.requestHeaders, interceptor: settings.interceptor };
 const initial = useStudioStore.getState();
 const CATALOGUE = "/api/hardware/catalogue";
 let server: CandidateTestServer | undefined;
@@ -89,7 +89,8 @@ afterEach(async () => {
   held = waiting = null;
   release();
   root.unmount();
-  await dom.happyDOM.abort();
+  // Let requests made by the workbench finish before the next page inherits its store.
+  await dom.happyDOM.waitUntilComplete();
   host.remove();
   localStorage.clear();
   useStudioStore.setState(initial, true);
@@ -99,6 +100,7 @@ afterEach(async () => {
 afterAll(async () => {
   settings.requestHeaders = original.headers;
   settings.interceptor = original.interceptor;
+  dom.happyDOM.setURL(original.url);
   await server?.stop();
 });
 

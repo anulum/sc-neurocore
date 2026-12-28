@@ -6,27 +6,56 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Mounted workbench shortcuts with the real simulation API
 // @vitest-environment happy-dom
+// Identify the engine so Monaco can use its clipboard without the WebKit
+// workaround that assumes a browser handles deferred writes on every click.
+// @vitest-environment-options {"settings":{"navigator":{"userAgent":"HappyDOM"}}}
 
 import type { Window } from "happy-dom";
 import { resolveObjectURL } from "node:buffer";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { afterAll, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, it } from "vitest";
+import { loadProject } from "../src/api/client";
 import type { ReplayPack } from "../src/api/types";
 import App from "../src/App";
 import { verifyEvidenceCartExportRoundTrip, type EvidenceCartExportBundle } from "../src/evidenceCart";
 import SimulationPlot from "../src/components/SimulationPlot";
-import { drawPlotPanel, type Drawing } from "../src/plots/plotTestSupport";
+import { drawPageCanvases, drawPlotPanel, type Drawing } from "../src/plots/plotTestSupport";
 import { startCandidateTestServer } from "../src/candidateTestServer";
 import { PLOT_BG, PLOT_COLORS, PLOT_GRID } from "../src/simulationPlotCanvas";
 import { useStudioStore } from "../src/stores/studio";
 
-// Monaco installs document-level handlers for the lifetime of this DOM.
-// Restore clipboard access only after all workbench interactions have ended.
-const clipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
-afterAll(() => {
-  if (clipboard) Object.defineProperty(navigator, "clipboard", clipboard);
-  else Reflect.deleteProperty(navigator, "clipboard");
+const dom = window as unknown as Window;
+const onboardingKey = "sc-studio-onboarding-dismissed";
+const settings = dom.happyDOM.settings.fetch;
+const initialPage = {
+  interceptor: settings.interceptor, requestHeaders: settings.requestHeaders,
+  url: dom.location.href, canvas: dom.happyDOM.settings.canvasAdapter,
+  onboarding: localStorage.getItem(onboardingKey),
+  actFlag: Object.getOwnPropertyDescriptor(globalThis, "IS_REACT_ACT_ENVIRONMENT"),
+};
+
+beforeAll(async () => {
+  const { loader } = await import("@monaco-editor/react");
+  loader.config({ monaco: await import("monaco-editor") });
+});
+
+beforeEach(() => {
+  Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
+  drawPageCanvases(dom);
+  settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
+    headers: { "sec-fetch-site": "same-origin" } }];
+});
+
+afterEach(() => {
+  settings.interceptor = initialPage.interceptor;
+  settings.requestHeaders = initialPage.requestHeaders;
+  dom.happyDOM.settings.canvasAdapter = initialPage.canvas;
+  if (initialPage.onboarding === null) localStorage.removeItem(onboardingKey);
+  else localStorage.setItem(onboardingKey, initialPage.onboarding);
+  dom.happyDOM.setURL(initialPage.url);
+  if (initialPage.actFlag) Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", initialPage.actFlag);
+  else Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
 });
 
 /** The colour of each line that is no part of a grid, in the order they were drawn. */
@@ -37,22 +66,15 @@ const marks = ({ rects }: Drawing, width: number) => rects.filter((rect) => !rec
 
 it("keeps shortcuts, visible results and recordings in sync from startup through a model change", async () => {
   const server = await startCandidateTestServer();
-  const dom = window as unknown as Window;
   const initial = useStudioStore.getState();
-  const settings = dom.happyDOM.settings.fetch;
-  const originalInterceptor = settings.interceptor;
-  const originalHeaders = settings.requestHeaders;
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const submitted: number[] = [];
 
   try {
     dom.happyDOM.setURL(server.origin);
-    settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
-      headers: { "sec-fetch-site": "same-origin" } }];
-    localStorage.setItem("sc-studio-onboarding-dismissed", "true");
+    localStorage.setItem(onboardingKey, "true");
     await useStudioStore.getState().loadModels();
     await expect.poll(() => useStudioStore.getState().isSimulating).toBe(false);
     await useStudioStore.getState().selectModel("PerfectIntegratorNeuron");
@@ -145,29 +167,21 @@ it("keeps shortcuts, visible results and recordings in sync from startup through
     expect(submitted).toEqual([200, 200]);
   } finally {
     await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
-    settings.interceptor = originalInterceptor;
-    settings.requestHeaders = originalHeaders;
     container.remove();
     useStudioStore.setState(initial, true);
-    vi.unstubAllGlobals();
     await server.stop();
   }
 });
 
 it("draws a standalone network, then follows the selected cell into phase and interval views", async () => {
   const server = await startCandidateTestServer();
-  const dom = window as unknown as Window;
-  const headers = dom.happyDOM.settings.fetch.requestHeaders;
   const get = useStudioStore.getState;
   const initial = get();
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   try {
     dom.happyDOM.setURL(server.origin);
-    dom.happyDOM.settings.fetch.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
-      headers: { "sec-fetch-site": "same-origin" } }];
     act(() => { root.render(<SimulationPlot />); });
     const canvas = host.querySelector("canvas");
     if (!canvas) throw new Error("Plot did not mount");
@@ -258,27 +272,20 @@ it("draws a standalone network, then follows the selected cell into phase and in
       dom.happyDOM.settings.canvasAdapter = null;
     }
   } finally {
-    act(() => { root.unmount(); });
+    await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
     host.remove();
     useStudioStore.setState(initial, true);
-    dom.happyDOM.settings.fetch.requestHeaders = headers;
-    vi.unstubAllGlobals();
     await server.stop();
   }
 });
 
 it("inspects the original run without resubmission and exports its trace with the guided f-I curve", async () => {
   const server = await startCandidateTestServer();
-  const dom = window as unknown as Window;
-  const settings = dom.happyDOM.settings.fetch;
-  const headers = settings.requestHeaders;
-  const previous = settings.interceptor;
   const get = useStudioStore.getState;
   const initial = get();
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   // The files that the page hands to the browser, taken while their addresses still hold.
   const saved: NonNullable<ReturnType<typeof resolveObjectURL>>[] = [];
   const keep = ({ target }: Event) => {
@@ -289,9 +296,7 @@ it("inspects the original run without resubmission and exports its trace with th
   const responses: number[] = [];
   try {
     dom.happyDOM.setURL(server.origin);
-    settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
-      headers: { "sec-fetch-site": "same-origin" } }];
-    localStorage.setItem("sc-studio-onboarding-dismissed", "true");
+    localStorage.setItem(onboardingKey, "true");
     await get().selectModel("PerfectIntegratorNeuron");
     await expect.poll(() => get().result?.model_name).toBe("PerfectIntegratorNeuron");
     // Start with a selected model and no trace, as before the first manual run.
@@ -386,33 +391,23 @@ it("inspects the original run without resubmission and exports its trace with th
   } finally {
     window.removeEventListener("click", keep, true);
     await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
-    settings.interceptor = previous;
-    settings.requestHeaders = headers;
     host.remove();
     useStudioStore.setState(initial, true);
-    vi.unstubAllGlobals();
     await server.stop();
   }
 });
 
 it("shows why a silent baseline has undefined elasticity after a real sensitivity job", async () => {
   const server = await startCandidateTestServer();
-  const dom = window as unknown as Window;
   const initial = useStudioStore.getState();
-  const settings = dom.happyDOM.settings.fetch;
-  const originalInterceptor = settings.interceptor;
-  const originalHeaders = settings.requestHeaders;
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const submitted: number[] = [];
 
   try {
     dom.happyDOM.setURL(server.origin);
-    settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
-      headers: { "sec-fetch-site": "same-origin" } }];
-    localStorage.setItem("sc-studio-onboarding-dismissed", "true");
+    localStorage.setItem(onboardingKey, "true");
     await useStudioStore.getState().loadModels();
     await expect.poll(() => useStudioStore.getState().isSimulating).toBe(false);
     await useStudioStore.getState().selectModel("PerfectIntegratorNeuron");
@@ -464,41 +459,22 @@ it("shows why a silent baseline has undefined elasticity after a real sensitivit
     expect(ranking?.textContent).toContain(reason);
   } finally {
     await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
-    settings.interceptor = originalInterceptor;
-    settings.requestHeaders = originalHeaders;
     container.remove();
     useStudioStore.setState(initial, true);
-    vi.unstubAllGlobals();
     await server.stop();
   }
 });
 
 it("identifies the requested word format from both precision controls through the measured trace", async () => {
   const server = await startCandidateTestServer();
-  const dom = window as unknown as Window;
   const initial = useStudioStore.getState();
-  const settings = dom.happyDOM.settings.fetch;
-  const originalInterceptor = settings.interceptor;
-  const originalHeaders = settings.requestHeaders;
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const get = useStudioStore.getState;
-
-  const { loader } = await import("@monaco-editor/react");
-  const monaco = await import("monaco-editor");
-  const lanes = monaco.editor.EditorOptions.overviewRulerLanes;
-  const originalLanes = lanes.defaultValue;
   try {
     dom.happyDOM.setURL(server.origin);
-    settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
-      headers: { "sec-fetch-site": "same-origin" } }];
-    localStorage.setItem("sc-studio-onboarding-dismissed", "true");
-    // Use the installed editor without its raster-only overview in happy-dom.
-    lanes.defaultValue = 0;
-    Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
-    loader.config({ monaco });
+    localStorage.setItem(onboardingKey, "true");
     useStudioStore.setState({ sourceMode: "ode", modelQFormat: "Q16.16" });
     await act(async () => { root.render(<App />); });
     await act(async () => {
@@ -551,29 +527,21 @@ it("identifies the requested word format from both precision controls through th
     }
   } finally {
     await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
-    lanes.defaultValue = originalLanes;
-    settings.interceptor = originalInterceptor;
-    settings.requestHeaders = originalHeaders;
     container.remove();
     useStudioStore.setState(initial, true);
-    vi.unstubAllGlobals();
     await server.stop();
   }
 });
+
 it("keeps the plotted measurements and table aligned through sweeps and direct analyses", async () => {
   const server = await startCandidateTestServer();
-  const dom = window as unknown as Window;
-  const headers = dom.happyDOM.settings.fetch.requestHeaders;
   const get = useStudioStore.getState;
   const initial = get();
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   try {
     dom.happyDOM.setURL(server.origin);
-    dom.happyDOM.settings.fetch.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
-      headers: { "sec-fetch-site": "same-origin" } }];
     act(() => { root.render(<SimulationPlot />); });
     const canvas = host.querySelector("canvas");
     if (!canvas) throw new Error("Plot did not mount");
@@ -655,35 +623,28 @@ it("keeps the plotted measurements and table aligned through sweeps and direct a
       dom.happyDOM.settings.canvasAdapter = null;
     }
   } finally {
-    act(() => { root.unmount(); });
+    await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
     host.remove();
     useStudioStore.setState(initial, true);
-    dom.happyDOM.settings.fetch.requestHeaders = headers;
-    vi.unstubAllGlobals();
     await server.stop();
   }
 });
 
 it("keeps the latest trace import when older results and refusals arrive late", async () => {
   const server = await startCandidateTestServer();
-  const dom = window as unknown as Window;
-  const settings = dom.happyDOM.settings.fetch;
-  const headers = settings.requestHeaders;
-  const previous = settings.interceptor;
   const get = useStudioStore.getState;
   const initial = get();
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   let release!: () => void;
   const hold = new Promise<void>(resolve => { release = resolve; });
   const responses: number[] = [];
+  let early: Promise<void> | undefined;
+  let refused: Promise<void> | undefined;
   try {
     dom.happyDOM.setURL(server.origin);
-    settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
-      headers: { "sec-fetch-site": "same-origin" } }];
-    localStorage.setItem("sc-studio-onboarding-dismissed", "true");
+    localStorage.setItem(onboardingKey, "true");
     act(() => { root.render(<App />); });
     await act(async () => { await dom.happyDOM.waitUntilComplete(); });
     settings.interceptor = {
@@ -696,8 +657,6 @@ it("keeps the latest trace import when older results and refusals arrive late", 
     const samples = Array.from({ length: 12 }, (_, i) => i - 60);
     const times = samples.map((_, i) => i * i / 10);
     const original = get().result;
-    let early!: Promise<void>;
-    let refused!: Promise<void>;
     await act(async () => {
       early = get().importCSV(samples.join("\n"));
       await expect.poll(() => responses).toEqual([200]);
@@ -738,42 +697,28 @@ it("keeps the latest trace import when older results and refusals arrive late", 
     expect(get().error).toContain("Nullclines need");
     expect(get().importedTrace?.voltage).toEqual(samples);
   } finally {
-    release();
-    await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
-    settings.interceptor = previous;
-    settings.requestHeaders = headers;
+    await act(async () => {
+      release();
+      await Promise.all([early, refused]);
+      root.unmount();
+      await dom.happyDOM.waitUntilComplete();
+    });
     host.remove();
     useStudioStore.setState(initial, true);
-    vi.unstubAllGlobals();
     await server.stop();
   }
 });
 
 it("only overlays nullclines on the phase portrait for their own experiment", async () => {
   const server = await startCandidateTestServer();
-  const dom = window as unknown as Window;
-  const settings = dom.happyDOM.settings.fetch;
-  const headers = settings.requestHeaders;
   const get = useStudioStore.getState;
   const initial = get();
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  const { loader } = await import("@monaco-editor/react");
-  const monaco = await import("monaco-editor");
-  const lanes = monaco.editor.EditorOptions.overviewRulerLanes;
-  const originalLanes = lanes.defaultValue;
   try {
-    // Use the installed editor without its raster-only overview in happy-dom.
-    lanes.defaultValue = 0;
-    Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
-    loader.config({ monaco });
-
     dom.happyDOM.setURL(server.origin);
-    settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
-      headers: { "sec-fetch-site": "same-origin" } }];
-    localStorage.setItem("sc-studio-onboarding-dismissed", "true");
+    localStorage.setItem(onboardingKey, "true");
     act(() => { root.render(<App />); });
     await act(async () => { await dom.happyDOM.waitUntilComplete(); });
     const press = (label: string): void => {
@@ -817,35 +762,29 @@ it("only overlays nullclines on the phase portrait for their own experiment", as
     expect(get().sourceMode).toBe("model");
   } finally {
     await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
-    lanes.defaultValue = originalLanes;
-    settings.requestHeaders = headers;
     host.remove();
     useStudioStore.setState(initial, true);
-    vi.unstubAllGlobals();
     await server.stop();
   }
 });
 
 it("keeps a restored project visible when earlier project lists arrive late", async () => {
   const server = await startCandidateTestServer();
-  const dom = window as unknown as Window;
-  const settings = dom.happyDOM.settings.fetch;
-  const headers = settings.requestHeaders;
-  const previous = settings.interceptor;
   const get = useStudioStore.getState;
   const initial = get();
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   let release!: () => void;
   const hold = new Promise<void>(resolve => { release = resolve; });
   const responses: number[] = [];
+  const snapshots: string[] = [];
+  const writes: [string, string, number][] = [];
+  let delayLists = false;
+  let old: Promise<unknown[]> | undefined;
   try {
     dom.happyDOM.setURL(server.origin);
-    settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
-      headers: { "sec-fetch-site": "same-origin" } }];
-    localStorage.setItem("sc-studio-onboarding-dismissed", "true");
+    localStorage.setItem(onboardingKey, "true");
     act(() => { root.render(<App />); });
     await act(async () => { await dom.happyDOM.waitUntilComplete(); });
     const name = "restoration-order";
@@ -864,23 +803,40 @@ it("keeps a restored project visible when earlier project lists arrive late", as
     press("Show deleted projects");
     await act(async () => { await dom.happyDOM.waitUntilComplete(); });
     expect(button(restore)).toBeUndefined();
-    press("Delete project " + name);
-    await act(async () => {
-      await expect.poll(() => get().deletedProjects.some(item => item.name === name)).toBe(true);
-      await expect.poll(() => get().serverProjects.some(item => item.name === name)).toBe(false);
-    });
-    expect(button(open)).toBeUndefined();
-    // Delay only delivery. Both snapshots were read from disk before the restore.
+    const receipt = get().projectSaveResult;
+    if (!receipt?.project_id) throw new Error("Saved project has no identity");
+    const id = receipt.project_id;
+    const saved = await loadProject(name, 1);
+    expect(saved).toMatchObject({ project_id: id, state_sha256: receipt.state_sha256 });
     settings.interceptor = {
       afterAsyncResponse: async ({ request, response }) => {
-        const path = new URL(request.url).pathname;
-        if (path !== "/api/project/list" && path !== "/api/project/deleted") return;
+        const { pathname, search } = new URL(request.url);
+        if (request.method === "DELETE" || request.method === "POST") {
+          writes.push([request.method, pathname + search, response.status]);
+        }
+        if (!delayLists || (pathname !== "/api/project/list" && pathname !== "/api/project/deleted")) return;
+        snapshots.push(pathname);
         responses.push(response.status);
         if (responses.length <= 2) await hold;
       },
     };
-    const old = Promise.all([get().listServerProjects(), get().listDeletedServerProjects()]);
-    await expect.poll(() => responses.length).toBe(2);
+    press("Delete project " + name);
+    await act(async () => {
+      await dom.happyDOM.waitUntilComplete();
+      await expect.poll(() => get().deletedProjects.some(item => item.name === name)).toBe(true);
+      await expect.poll(() => get().serverProjects.some(item => item.name === name)).toBe(false);
+    });
+    const deletion = ["DELETE", "/api/project/" + name + "?project_id=" + encodeURIComponent(id), 200];
+    expect(writes).toEqual([deletion]);
+    expect(get().deletedProjects.find(item => item.name === name)?.token).toMatch(/\S/);
+    expect(button(open)).toBeUndefined();
+    // Delay only delivery. Both snapshots were read from disk before the restore.
+    delayLists = true;
+    await act(async () => {
+      old = Promise.all([get().listServerProjects(), get().listDeletedServerProjects()]);
+      await expect.poll(() => responses.length).toBe(2);
+    });
+    // Wait for the two new lists while both earlier responses are still pending.
     press(restore);
     await act(async () => {
       await expect.poll(() => get().deletedProjects.some(item => item.name === name)).toBe(false);
@@ -890,17 +846,24 @@ it("keeps a restored project visible when earlier project lists arrive late", as
     expect(button(restore)).toBeUndefined();
     await act(async () => { release(); await old; });
     expect(responses).toEqual([200, 200, 200, 200]);
+    const lists = ["/api/project/deleted", "/api/project/list"];
+    expect(snapshots.slice(0, 2)).toEqual(expect.arrayContaining(lists));
+    expect(snapshots.slice(2)).toEqual(expect.arrayContaining(lists));
+    expect(writes).toEqual([deletion, ["POST", "/api/project/restore", 200]]);
+    expect(get().serverProjects.find(item => item.name === name)).toMatchObject({ project_id: id, revision: 1 });
+    expect(await loadProject(name, 1)).toEqual(saved);
     expect.soft(button(restore)).toBeUndefined();
     expect(button(open)).toBeDefined();
     expect(get()).toMatchObject({ error: null, serverProjectsError: null, deletedProjectsError: null });
   } finally {
-    release();
-    await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
-    settings.interceptor = previous;
-    settings.requestHeaders = headers;
+    await act(async () => {
+      release();
+      await old;
+      root.unmount();
+      await dom.happyDOM.waitUntilComplete();
+    });
     host.remove();
     useStudioStore.setState(initial, true);
-    vi.unstubAllGlobals();
     await server.stop();
   }
 });

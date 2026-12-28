@@ -32,6 +32,7 @@ import { hostTime } from "./hostTime";
 const dom = window as unknown as Window;
 const settings = dom.happyDOM.settings.fetch;
 const original = { headers: settings.requestHeaders, interceptor: settings.interceptor };
+const actFlag = Object.getOwnPropertyDescriptor(globalThis, "IS_REACT_ACT_ENVIRONMENT");
 const initial = useStudioStore.getState();
 const get = useStudioStore.getState;
 /** What a page of the service itself says; the service takes no request that changes something without it. */
@@ -114,7 +115,12 @@ afterEach(async () => {
 afterAll(async () => {
   settings.requestHeaders = original.headers;
   settings.interceptor = original.interceptor;
-  await server?.stop();
+  try {
+    await server?.stop();
+  } finally {
+    if (actFlag) Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", actFlag);
+    else Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
+  }
 });
 
 /** Start what the panel shows, as often as asked before it is drawn again. */
@@ -124,12 +130,31 @@ function start(times = 1): void {
   act(() => { for (let n = 0; n < times; n++) startJob(request.value); });
 }
 
+/**
+ * Flush each update from the service before reading the panel. A separate
+ * polling timer would let responses update React between two calls to act.
+ *
+ * @param ready - Condition the caller will assert after rendering.
+ * @param reference - Maximum wait in milliseconds on a free processor.
+ * @param tick - How frequently to inspect the rendered result, in milliseconds.
+ */
+async function waitForPanel(ready: () => boolean, reference: number, tick = 50): Promise<void> {
+  const deadline = Date.now() + hostTime(reference);
+  do {
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, tick)); });
+  } while (!ready() && Date.now() < deadline);
+}
+
 /** Wait until the job of the panel is in a phase. */
 async function reaches(phase: string): Promise<void> {
-  await expect.poll(async () => {
-    await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 50); }); });
-    return panel.state.phase;
-  }, { timeout: hostTime(150_000), interval: 20 }).toBe(phase);
+  await waitForPanel(() => panel.state.phase === phase, 150_000);
+  expect(panel.state.phase).toBe(phase);
+}
+
+/** Read the job number as soon as the page receives its submission receipt. */
+async function waitForReceipt(): Promise<void> {
+  await waitForPanel(() => panel.state.jobId !== null, 120_000, 5);
+  expect(panel.state.jobId).not.toBeNull();
 }
 
 /** How many jobs the page has asked for. */
@@ -214,10 +239,7 @@ it("holds nothing back while its state is not known, and does again once it is",
   act(() => { useStudioStore.setState({ dt: 0.01, duration: 20_000 }); });
   const running = { experiment: keyOf("fi_curve"), kind: "fi_curve" };
   start();
-  await expect.poll(async () => {
-    await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 5); }); });
-    return panel.state.jobId;
-  }, { interval: 5 }).not.toBeNull();
+  await waitForReceipt();
   dom.happyDOM.setURL(gone);
   await reaches("unknown");
   expect(get().panelAnalysis).toBeNull();
@@ -292,10 +314,8 @@ it("starts nothing for equations that have no identity, and shows no result once
   // The page takes the next one as before.
   act(() => { useStudioStore.setState({ equations: [equation] }); });
   start();
-  await expect.poll(async () => {
-    await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 50); }); });
-    return get().fiResult?.analysis_metadata.status;
-  }, { interval: 20 }).toBe("completed");
+  await waitForPanel(() => get().fiResult?.analysis_metadata.status === "completed", 120_000);
+  expect(get().fiResult?.analysis_metadata.status).toBe("completed");
   expect(submitted()).toBe(2);
 });
 
@@ -354,11 +374,10 @@ it("leaves the reason on the page why a run was refused, and gives its own besid
   // One that somebody ends is no result either, and the panel is free for the next.
   dom.happyDOM.setURL(origin);
   start();
-  await expect.poll(async () => {
-    await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 5); }); });
-    return panel.state.jobId;
-  }, { interval: 5 }).not.toBeNull();
-  expect((await fetch(`/api/studio/jobs/${String(panel.state.jobId)}/cancel`, { method: "POST" })).ok).toBe(true);
+  await waitForReceipt();
+  await act(async () => {
+    expect((await fetch(`/api/studio/jobs/${String(panel.state.jobId)}/cancel`, { method: "POST" })).ok).toBe(true);
+  });
   await reaches("cancelled");
   expect([get().error, panel.canSubmit, panel.state.error === null]).toEqual([reason, true, false]);
   start();

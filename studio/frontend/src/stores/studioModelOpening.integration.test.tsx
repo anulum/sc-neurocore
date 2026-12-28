@@ -21,7 +21,10 @@ import { useStudioStore } from "./studio";
 
 const dom = window as unknown as Window;
 const settings = dom.happyDOM.settings.fetch;
-const original = { headers: settings.requestHeaders, interceptor: settings.interceptor };
+const original = {
+  url: window.location.href, headers: settings.requestHeaders, interceptor: settings.interceptor,
+  actFlag: Object.getOwnPropertyDescriptor(globalThis, "IS_REACT_ACT_ENVIRONMENT"),
+};
 const initial = useStudioStore.getState();
 const get = useStudioStore.getState;
 let server: CandidateTestServer | undefined;
@@ -32,7 +35,7 @@ let root: Root | undefined;
 /** Every request the page starts, with the body of each POST; recorded as it leaves. */
 const requests: { path: string; body: unknown }[] = [];
 /** The answers that a case holds back, by the model whose details they are; a held answer is never changed. */
-const holds = new Map<string, { arrived: () => void; gate: Promise<void> }>();
+const holds = new Map<string, { arrived: () => void; gate: Promise<void>; release: () => void }>();
 
 /**
  * Hold back the details of a model.
@@ -45,7 +48,7 @@ function holdDetails(name: string): { reached: Promise<void>; release: () => voi
   let release!: () => void;
   const reached = new Promise<void>((resolve) => { arrived = resolve; });
   const gate = new Promise<void>((resolve) => { release = resolve; });
-  holds.set(`/api/models/${name}`, { arrived, gate });
+  holds.set(`/api/models/${name}`, { arrived, gate, release });
   return { reached, release };
 }
 
@@ -84,17 +87,28 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  await idle();
-  act(() => { root?.unmount(); });
-  root = undefined;
-  document.body.replaceChildren();
+  // An assertion can fail while a response is on hold. Release it even then.
+  for (const held of holds.values()) held.release();
   holds.clear();
-  useStudioStore.setState(initial, true);
+  try {
+    await idle();
+  } finally {
+    await act(async () => {
+      root?.unmount();
+      await dom.happyDOM.waitUntilComplete();
+    });
+    root = undefined;
+    document.body.replaceChildren();
+    useStudioStore.setState(initial, true);
+  }
 });
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
   settings.interceptor = original.interceptor;
+  dom.happyDOM.setURL(original.url);
+  if (original.actFlag) Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", original.actFlag);
+  else Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
   await server?.stop();
 });
 

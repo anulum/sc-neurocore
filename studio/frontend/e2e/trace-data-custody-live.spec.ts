@@ -191,7 +191,12 @@ test("omitted raw samples refuse CSV and STA, retain display documents, and reco
 
   const downloads: string[] = [];
   page.on("download", (file) => { downloads.push(file.suggestedFilename()); });
-  await page.getByRole("button", { name: "CSV", exact: true }).click();
+  const csv = page.getByRole("button", { name: "CSV", exact: true });
+  const note = page.getByRole("status").filter({ hasText: "CSV needs full-resolution samples" });
+  await expect(note).toBeVisible();
+  await expect(csv).toHaveAccessibleDescription(/CSV needs full-resolution samples/);
+  await expect(csv).toBeEnabled();
+  await csv.click();
   await expect(page.getByRole("alert").filter({ hasText: "CSV export requires full-resolution traces." })).toBeVisible();
   const reason = result.raw?.reason;
   if (reason === undefined) throw new Error("The public raw omission must explain how to reduce the run");
@@ -243,6 +248,8 @@ test("omitted raw samples refuse CSV and STA, retain display documents, and reco
   expect(complete.n_steps).toBe(10_000);
   expect(complete.raw?.included).toBe(true);
   await expect(plot).toHaveAccessibleName(/10000 steps/);
+  await expect(note).toHaveCount(0);
+  await expect(csv).not.toHaveAccessibleDescription(/full-resolution samples/);
   await expect(page.getByRole("alert").filter({ hasText: "requires full-resolution traces." })).toHaveCount(0);
   const [header, ...rows] = (await downloadText(page, "CSV")).split("\n");
   expect(header).toBe(["time", ...Object.keys(complete.raw?.states ?? {}), "current"].join(","));

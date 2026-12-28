@@ -33,7 +33,7 @@ const get = useStudioStore.getState;
 /** The requests the page sent, as method and path. */
 const requests: string[] = [];
 /** Answers under this path wait for the promise beside it. */
-let held: { path: string; until: Promise<void> } | null = null;
+let held: { path: string; until: Promise<void>; release: () => void } | null = null;
 let server: CandidateTestServer | undefined;
 let host: HTMLElement;
 let root: Root;
@@ -70,12 +70,26 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  held?.release();
   held = null;
   root.unmount();
-  await dom.happyDOM.abort();
-  host.remove();
-  useStudioStore.setState(initial, true);
+  try {
+    // Let outstanding validation finish against this network before restoring the store.
+    await dom.happyDOM.waitUntilComplete();
+  } finally {
+    host.remove();
+    useStudioStore.setState(initial, true);
+    requests.length = 0;
+  }
 });
+
+/** Delay a real model response until the assertion finishes or the case ends. */
+function holdModel(model: string): () => void {
+  let release!: () => void;
+  const until = new Promise<void>((resolve) => { release = resolve; });
+  held = { path: `/api/graph/models/${model}`, until, release };
+  return release;
+}
 
 /** Wait until the page or its store has something. */
 async function shows(seen: () => boolean): Promise<void> {
@@ -197,23 +211,22 @@ describe("the editor of a population", () => {
   });
 
   it("offers no parameters before the service has stated them, and none of the model before", async () => {
-    let release = () => { /* replaced below */ };
-    held = { path: "/api/graph/models/SCLapicqueLIFNeuron", until: new Promise((resolve) => { release = resolve; }) };
+    const releaseFirst = holdModel("SCLapicqueLIFNeuron");
     pressNamed("Edit population Exc 0");
     await shows(() => requests.at(-1) === "GET /api/graph/models/SCLapicqueLIFNeuron");
     await drawn();
     expect(host.textContent).toContain("Waiting for the model contract");
     expect([shown("population-count"), fields().filter((field) => field?.includes("-params-"))]).toEqual(["80", []]);
-    release();
+    releaseFirst();
     await shows(() => host.querySelector("#population-params-tau") !== null);
 
-    held = { path: "/api/graph/models/AdExNeuron", until: new Promise((resolve) => { release = resolve; }) };
+    const releaseNext = holdModel("AdExNeuron");
     await type("population-params-tau", "12");
     await choose("#population-model", "AdExNeuron");
     expect(population()).toMatchObject({ model: "AdExNeuron", params: {} });
     expect([host.textContent.includes("Waiting for the model contract"), host.textContent.includes("capacitance:"),
       fields().filter((field) => field?.includes("-params-"))]).toEqual([true, false, []]);
-    release();
+    releaseNext();
     await shows(() => host.querySelector("#population-params-tau_w") !== null);
     // The former model's time constant is not this one's.
     expect(shown("population-params-tau")).toBe("20");

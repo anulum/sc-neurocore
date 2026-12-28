@@ -29,6 +29,7 @@ import { hostTime } from "../hostTime";
 const dom = window as unknown as Window;
 const settings = dom.happyDOM.settings.fetch;
 const original = { headers: settings.requestHeaders, interceptor: settings.interceptor };
+const actFlag = Object.getOwnPropertyDescriptor(globalThis, "IS_REACT_ACT_ENVIRONMENT");
 const initial = useStudioStore.getState();
 const get = useStudioStore.getState;
 let server: CandidateTestServer | undefined;
@@ -109,8 +110,12 @@ afterEach(async () => {
 afterAll(async () => {
   settings.requestHeaders = original.headers;
   settings.interceptor = original.interceptor;
-  Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
-  await server?.stop();
+  try {
+    await server?.stop();
+  } finally {
+    if (actFlag) Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", actFlag);
+    else Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
+  }
 });
 
 /**
@@ -138,15 +143,16 @@ const phase = () => [part("control-phase")?.getAttribute("data-phase"), part("co
 const press = () => { act(() => { button().click(); }); };
 
 /**
- * Wait until the job is in a phase; what arrives is drawn between two looks.
+ * Flush responses inside act before inspecting the phase drawn by the control.
  *
  * @param name - The phase.
  */
 async function reaches(name: AnalysisJobPhase): Promise<void> {
-  await expect.poll(async () => {
-    await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
-    return phase()[0];
-  }, { timeout: hostTime(150_000), interval: 5 }).toBe(name);
+  const deadline = Date.now() + hostTime(150_000);
+  do {
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
+  } while (phase()[0] !== name && Date.now() < deadline);
+  expect(phase()[0]).toBe(name);
 }
 
 it("starts the job that the panel asks for, and tells how it goes until its end", async () => {
@@ -181,11 +187,16 @@ it("starts nothing that the service would refuse, and says why", () => {
 
 it("starts nothing while the page or a job is busy", async () => {
   held = new Promise((resolve) => { letGo = resolve; });
-  act(() => { void get().runSimulation(); });
+  let run: Promise<void> = Promise.resolve();
+  act(() => { run = get().runSimulation(); });
   expect([get().isSimulating, offers()]).toEqual([true, ["Run async analysis", false, "false"]]);
   expect(decideAnalysisJobControlStart(panel)).toBe("blocked_busy");
-  letGo();
-  await expect.poll(async () => { await act(async () => { await dom.happyDOM.waitUntilComplete(); }); return get().isSimulating; }).toBe(false);
+  await act(async () => {
+    letGo();
+    await run;
+    await dom.happyDOM.waitUntilComplete();
+  });
+  expect(get().isSimulating).toBe(false);
   expect([submitted, offers()[1]]).toEqual([0, true]);
 
   // Asked twice before it is drawn again, the control hands the second start to nobody.

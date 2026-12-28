@@ -4,179 +4,92 @@
 // © Code 2020–2026 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
-// SC-NeuroCore — Tests for the store patches of the audit archives
+// SC-NeuroCore — State of the administration panel after each live archive operation
+// @vitest-environment happy-dom
 
-import { describe, expect, it } from "vitest";
+import { randomUUID } from "node:crypto";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 
-import type {
-  StudioAuditQuarantineArchivePurgeResult,
-  StudioAuditQuarantineArchiveResult,
-  StudioAuditQuarantineArchiveRestoreResult,
-  StudioAuditQuarantineArchiveRetentionEntry,
-  StudioAuditQuarantineArchiveRetentionPlan,
-  StudioAuditQuarantineArchiveSummary,
-  StudioAuditQuarantineArchiveValidation,
+import type { Window } from "happy-dom";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import {
+  createStudioAuditQuarantineArchive, fetchStudioAuditExport, fetchStudioAuditQuarantineArchiveRetention,
+  fetchStudioJobArtifact, fetchStudioJobs, fetchStudioOperatorStatus, loginStudioBrowserUser,
+  purgeStudioAuditQuarantineArchiveRetention, restoreStudioAuditQuarantineArchive, setStudioAuthToken,
+  validateStudioAuditQuarantineArchive,
 } from "./api/client";
 import {
-  auditArchiveCreatedState,
-  auditArchivePurgedState,
-  auditArchiveRestoredState,
-  auditArchiveRetentionLoadedState,
-  auditArchiveValidationLoadedState,
+  auditExportLoadedState, auditArchiveCreatedState, auditArchivePurgedState, auditArchiveRestoredState,
+  auditArchiveRetentionLoadedState, auditArchiveValidationLoadedState,
 } from "./auditShell";
+import { startCandidateTestServer, type CandidateTestServer } from "./candidateTestServer";
 
-/**
- * Build the summary of one archive, overridden field by field.
- *
- * @param overrides - The fields to change.
- * @returns It.
- */
-function archiveSummary(
-  overrides: Partial<StudioAuditQuarantineArchiveSummary> = {},
-): StudioAuditQuarantineArchiveSummary {
-  return {
-    archive_artifact_count: overrides.archive_artifact_count ?? 2,
-    event_count: overrides.event_count ?? 6,
-    quarantine_reason: overrides.quarantine_reason ?? "retention",
-    reason_counts: overrides.reason_counts ?? { retention: 6 },
-    retained_event_count: overrides.retained_event_count ?? 6,
-    source_schema_version: overrides.source_schema_version ?? "studio.audit.export.v1",
-    truncated: overrides.truncated ?? false,
-  };
+const dom = window as unknown as Window;
+const originalAddress = window.location.href;
+const originalHeaders = dom.happyDOM.settings.fetch.requestHeaders;
+let server: CandidateTestServer | undefined;
+let log: string;
+
+beforeEach(async () => {
+  const password = randomUUID();
+  server = await startCandidateTestServer(password, ["studio.admin"]);
+  log = join(server.root, "audit.jsonl");
+  dom.happyDOM.setURL(server.origin);
+  dom.happyDOM.settings.fetch.requestHeaders = [
+    { url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api\//, headers: { "sec-fetch-site": "same-origin" } },
+  ];
+  setStudioAuthToken((await loginStudioBrowserUser("alice", password)).access_token);
+});
+
+afterEach(async () => {
+  setStudioAuthToken(null);
+  dom.happyDOM.settings.fetch.requestHeaders = originalHeaders;
+  dom.happyDOM.setURL(originalAddress);
+  await server?.stop();
+  server = undefined;
+});
+
+/** Put six unsigned historical records before the current service's first entry. */
+async function retainOlderLog(): Promise<void> {
+  const rows = Array.from({ length: 6 }, (_, index) => JSON.stringify({
+    action: "studio.legacy", decision: "allow", principal_id: "operator", reason: "legacy row",
+    route: "/api/legacy", request_id: `older-${String(index)}`, schema_version: "studio.audit.v1",
+    timestamp_utc: `2026-06-20T00:00:0${String(index)}Z`,
+  }));
+  await writeFile(log, rows.join("\n") + "\n" + await readFile(log, "utf8"));
 }
 
 /**
- * Build the result of writing an archive, overridden field by field.
+ * Read the archive written by the worker for validation and restoration.
  *
- * @param overrides - The fields to change.
- * @returns It.
+ * @param jobId - Identifier on the archive receipt.
+ * @returns The downloaded archive.
  */
-function archiveResult(
-  overrides: Partial<StudioAuditQuarantineArchiveResult> = {},
-): StudioAuditQuarantineArchiveResult {
-  return {
-    archive_id: overrides.archive_id ?? "archive-1",
-    artifact_paths: overrides.artifact_paths ?? ["audit/archive.json"],
-    artifacts: overrides.artifacts ?? [],
-    job_id: overrides.job_id ?? "job-archive",
-    manifest: overrides.manifest ?? { archive_id: "archive-1" },
-    schema_version: overrides.schema_version ?? "studio.audit.quarantine-archive.v1",
-    summary: overrides.summary ?? archiveSummary(),
-  };
-}
-
-/**
- * Build one archive in a retention plan, overridden field by field.
- *
- * @param overrides - The fields to change.
- * @returns It.
- */
-function archiveRetentionEntry(
-  overrides: Partial<StudioAuditQuarantineArchiveRetentionEntry> = {},
-): StudioAuditQuarantineArchiveRetentionEntry {
-  return {
-    archive_id: overrides.archive_id ?? "archive-1",
-    artifact_paths: overrides.artifact_paths ?? ["audit/archive.json"],
-    created_at_utc: overrides.created_at_utc ?? "2026-06-21T12:00:00Z",
-    disposition: overrides.disposition ?? "retain",
-    event_count: overrides.event_count ?? 6,
-    finished_at_utc: overrides.finished_at_utc ?? "2026-06-21T12:00:10Z",
-    job_id: overrides.job_id ?? "job-archive",
-    retained_event_count: overrides.retained_event_count ?? 6,
-    summary: overrides.summary ?? archiveSummary(),
-  };
-}
-
-/**
- * Build a retention plan, overridden field by field.
- *
- * @param overrides - The fields to change.
- * @returns It.
- */
-function retentionPlan(
-  overrides: Partial<StudioAuditQuarantineArchiveRetentionPlan> = {},
-): StudioAuditQuarantineArchiveRetentionPlan {
-  return {
-    archive_count: overrides.archive_count ?? 1,
-    entries: overrides.entries ?? [archiveRetentionEntry()],
-    prune_candidate_count: overrides.prune_candidate_count ?? 0,
-    retain_count: overrides.retain_count ?? 1,
-    retain_latest: overrides.retain_latest ?? 10,
-    schema_version: overrides.schema_version ?? "studio.audit.quarantine-retention.v1",
-    skipped_record_count: overrides.skipped_record_count ?? 0,
-  };
-}
-
-/**
- * Build the result of validating an archive, overridden field by field.
- *
- * @param overrides - The fields to change.
- * @returns It.
- */
-function archiveValidation(
-  overrides: Partial<StudioAuditQuarantineArchiveValidation> = {},
-): StudioAuditQuarantineArchiveValidation {
-  return {
-    archive_id: overrides.archive_id ?? "archive-1",
-    errors: overrides.errors ?? [],
-    schema_version: overrides.schema_version ?? "studio.audit.quarantine-validation.v1",
-    summary: overrides.summary ?? archiveSummary(),
-    valid: overrides.valid ?? true,
-    warnings: overrides.warnings ?? [],
-  };
-}
-
-/**
- * Build the result of purging archives, overridden field by field.
- *
- * @param overrides - The fields to change.
- * @returns It.
- */
-function archivePurge(
-  overrides: Partial<StudioAuditQuarantineArchivePurgeResult> = {},
-): StudioAuditQuarantineArchivePurgeResult {
-  return {
-    not_purged: overrides.not_purged ?? [],
-    purged_archive_count: overrides.purged_archive_count ?? 1,
-    purged_entries: overrides.purged_entries ?? [
-      archiveRetentionEntry({ archive_id: "archive-old", disposition: "prune_candidate" }),
-    ],
-    retained_archive_count: overrides.retained_archive_count ?? 1,
-    retained_entries: overrides.retained_entries ?? [archiveRetentionEntry()],
-    retain_latest: overrides.retain_latest ?? 10,
-    schema_version: overrides.schema_version ?? "studio.audit.quarantine-purge.v1",
-    skipped_record_count: overrides.skipped_record_count ?? 0,
-  };
-}
-
-/**
- * Build the result of restoring an archive, overridden field by field.
- *
- * @param overrides - The fields to change.
- * @returns It.
- */
-function archiveRestore(
-  overrides: Partial<StudioAuditQuarantineArchiveRestoreResult> = {},
-): StudioAuditQuarantineArchiveRestoreResult {
-  return {
-    archive_id: overrides.archive_id ?? "archive-restore",
-    artifact_paths: overrides.artifact_paths ?? ["audit/restore.json"],
-    artifacts: overrides.artifacts ?? [],
-    job_id: overrides.job_id ?? "job-restore",
-    manifest: overrides.manifest ?? { archive_id: "archive-restore" },
-    schema_version: overrides.schema_version ?? "studio.audit.quarantine-restore.v1",
-    summary: overrides.summary ?? {
-      ...archiveSummary(),
-      restore_artifact_count: 2,
-      restored_at_utc: "2026-06-21T12:10:00Z",
-    },
-  };
+async function download(jobId: string): Promise<Record<string, unknown>> {
+  const file = await fetchStudioJobArtifact(jobId, "evidence/audit-quarantine/archive.json");
+  return JSON.parse(await file.text()) as Record<string, unknown>;
 }
 
 describe("audit archive shell state contract", () => {
-  it("builds the patch of an archive that was written", () => {
-    const archive = archiveResult();
+  it("reports an archive and the export separately after the worker finishes", async () => {
+    await retainOlderLog();
+    await createStudioAuditQuarantineArchive(1);
+    await createStudioAuditQuarantineArchive(3);
+    const archive = await createStudioAuditQuarantineArchive(6);
+    const exported = await fetchStudioAuditExport();
+    const operator = await fetchStudioOperatorStatus();
+    const jobs = await fetchStudioJobs();
+    expect(archive.summary).toMatchObject({
+      event_count: 6, reason_counts: { legacy_or_unverifiable_rows: 6 },
+      source_schema_version: "studio.audit.quarantine.export.v1", truncated: false,
+    });
+    expect(operator.audit).toMatchObject({ healthy: false, last_error: "AuditIntegrityMissingHash" });
+    expect(operator.jobs.completed_count).toBe(3);
+    expect(jobs.jobs).toContainEqual(expect.objectContaining({ job_id: archive.job_id, status: "completed" }));
 
+    expect(auditExportLoadedState(exported)).toEqual({ auditError: null, auditExport: exported, auditLoading: false });
     expect(auditArchiveCreatedState(archive)).toEqual({
       auditArchive: archive,
       auditError: null,
@@ -184,26 +97,62 @@ describe("audit archive shell state contract", () => {
     });
   });
 
-  it("builds archive retention and validation patches", () => {
-    const plan = retentionPlan();
-    const validation = archiveValidation({ warnings: ["extra manifest key ignored"] });
+  it("builds archive retention and validation patches", async () => {
+    await retainOlderLog();
+    const first = await createStudioAuditQuarantineArchive(1);
+    const second = await createStudioAuditQuarantineArchive(6);
+    const contents = await download(first.job_id);
+    const plan = await fetchStudioAuditQuarantineArchiveRetention(1);
+    const validation = await validateStudioAuditQuarantineArchive(contents, first.manifest);
+    const other = await validateStudioAuditQuarantineArchive(contents, second.manifest);
+    expect(plan).toMatchObject({ retain_count: 1, prune_candidate_count: 1 });
+    expect(validation).toMatchObject({ valid: true, archive_id: first.archive_id, warnings: [], errors: [] });
+    expect(other.valid).toBe(false);
+    expect(other.errors).toEqual(["manifest_archive_id_mismatch", "manifest_summary_mismatch"]);
 
     expect(auditArchiveRetentionLoadedState(plan)).toEqual({
       auditArchiveRetention: plan,
       auditError: null,
       auditLoading: false,
     });
-    expect(auditArchiveValidationLoadedState(validation)).toEqual({
-      auditArchiveValidation: validation,
-      auditError: null,
-      auditLoading: false,
-    });
+    for (const report of [validation, other]) {
+      expect(auditArchiveValidationLoadedState(report)).toEqual({
+        auditArchiveValidation: report,
+        auditError: null,
+        auditLoading: false,
+      });
+    }
+    // The public state contract also accepts a warning. This service currently emits none.
+    const annotated = { ...validation, warnings: ["extra manifest key ignored"] };
+    expect(auditArchiveValidationLoadedState(annotated).auditArchiveValidation).toEqual(annotated);
   });
 
-  it("builds archive restore and purge patches", () => {
-    const restored = archiveRestore();
-    const purged = archivePurge();
-
+  it("reports a restore and a purge alongside the remaining jobs", async () => {
+    await retainOlderLog();
+    const archive = await createStudioAuditQuarantineArchive(6);
+    const contents = await download(archive.job_id);
+    await createStudioAuditQuarantineArchive(2);
+    await createStudioAuditQuarantineArchive(3);
+    await createStudioAuditQuarantineArchive(4);
+    const restored = await restoreStudioAuditQuarantineArchive(contents, archive.manifest);
+    expect(restored.summary).toMatchObject({
+      archive_id: archive.archive_id, event_count: 6, restore_artifact_count: 2,
+      source_schema_version: "studio.audit.quarantine.export.v1",
+    });
+    expect(restored.summary).not.toHaveProperty("archive_artifact_count");
+    const before = await fetchStudioAuditQuarantineArchiveRetention(2);
+    const target = before.entries.find(entry => entry.disposition === "prune_candidate");
+    if (!target) throw new Error("No archive was offered for removal.");
+    const purged = await purgeStudioAuditQuarantineArchiveRetention(2, [target.job_id]);
+    const plan = await fetchStudioAuditQuarantineArchiveRetention(2);
+    expect(purged.purged_entries.map(entry => entry.job_id)).toEqual([target.job_id]);
+    expect(plan).toMatchObject({ retain_count: 2, prune_candidate_count: 1 });
+    const operator = await fetchStudioOperatorStatus();
+    const jobs = await fetchStudioJobs();
+    expect(operator.jobs.completed_count).toBe(4);
+    const ids = jobs.jobs.map(job => job.job_id);
+    expect(ids).not.toContain(target.job_id);
+    expect(ids).toContain(restored.job_id);
     expect(auditArchiveRestoredState(restored)).toEqual({
       auditArchiveRestore: restored,
       auditArchiveValidation: null,
@@ -215,5 +164,19 @@ describe("audit archive shell state contract", () => {
       auditError: null,
       auditLoading: false,
     });
+  });
+
+  it("carries an empty quarantine through validation and restore without inventing a reason", async () => {
+    const archive = await createStudioAuditQuarantineArchive();
+    const contents = await download(archive.job_id);
+    const validation = await validateStudioAuditQuarantineArchive(contents, archive.manifest);
+    const restored = await restoreStudioAuditQuarantineArchive(contents, archive.manifest);
+    expect(validation.valid).toBe(true);
+    for (const summary of [archive.summary, validation.summary, restored.summary]) {
+      expect(summary).toMatchObject({ event_count: 0, reason_counts: {}, quarantine_reason: null });
+    }
+    const rows = await fetchStudioJobArtifact(restored.job_id, "evidence/audit-quarantine/restore.jsonl");
+    expect(await rows.text()).toBe("");
+    expect((await fetchStudioOperatorStatus()).audit.healthy).toBe(true);
   });
 });

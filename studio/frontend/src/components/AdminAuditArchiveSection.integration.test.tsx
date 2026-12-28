@@ -604,21 +604,33 @@ describe("an archive to check or restore", () => {
 it("every control is locked while a request is on its way, and a form a script submits then sends the numbers it stood for", async () => {
   await archive(1);
   await review("5");
+  const earlier = new Set((await kept()).map((entry) => entry.job_id));
   requests.length = 0;
   let release: () => void = () => undefined;
   held = { path: ARCHIVE, until: new Promise((resolve) => { release = resolve; }) };
-  button(CREATE).click();
-  await shows(() => held === null && button(CREATE).disabled);
-  const controls = [...section().querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLButtonElement>("input, textarea, button")];
-  expect(controls).toHaveLength(9);
-  expect(controls.filter((control) => !control.disabled)).toEqual([]);
-  requests.length = 0;
-  submitPast(LIMIT);
-  submitPast(RETAIN);
-  await shows(() => requests.length >= 2);
-  release();
+  try {
+    button(CREATE).click();
+    await shows(() => held === null && button(CREATE).disabled);
+    const controls = [...section().querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLButtonElement>("input, textarea, button")];
+    expect(controls).toHaveLength(9);
+    expect(controls.filter((control) => !control.disabled)).toEqual([]);
+    requests.length = 0;
+    submitPast(LIMIT);
+    submitPast(RETAIN);
+    await shows(() => requests.length >= 2);
+  } finally {
+    release();
+  }
   expect(requests.map((request) => [request.call, request.body])).toEqual(expect.arrayContaining([
     [`POST ${ARCHIVE}`, { limit: 100 }], [`GET ${ARCHIVE}/retention?retain_latest=10`, null],
   ]));
+  // A retention read can unlock the form before either archive has finished its own refresh.
+  await shows(() => requests.filter(({ call }) => call === "GET /api/studio/jobs").length === 2);
+  await dom.happyDOM.waitUntilComplete();
   await settled();
+  const created = (await kept()).filter((entry) => !earlier.has(entry.job_id));
+  expect(created).toHaveLength(2);
+  const completed = get().jobRecords.filter((job) => job.status === "completed").map((job) => job.job_id);
+  expect(completed).toEqual(expect.arrayContaining(created.map((entry) => entry.job_id)));
+  expect(warnings()).toEqual([]);
 });

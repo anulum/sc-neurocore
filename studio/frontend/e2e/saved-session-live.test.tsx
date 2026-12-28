@@ -10,7 +10,7 @@
 import type { Window } from "happy-dom";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import App from "../src/App";
 import { startCandidateTestServer } from "../src/candidateTestServer";
 import { useStudioStore } from "../src/stores/studio";
@@ -26,7 +26,10 @@ it("opens a browser session without inheriting an unrelated server revision or l
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const originalFlag = Object.getOwnPropertyDescriptor(globalThis, "IS_REACT_ACT_ENVIRONMENT");
+  const previousURL = dom.location.href;
+  Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
+  let pending: Promise<unknown[]> | undefined;
   let release!: () => void;
   const hold = new Promise<void>(resolve => { release = resolve; });
   const responses: number[] = [];
@@ -89,8 +92,11 @@ it("opens a browser session without inheriting an unrelated server revision or l
     const beforeRestore = get().result;
     expect(beforeRestore?.states.v?.some(value => value > 0)).toBe(true);
     expect(beforeRestore?.states).not.toEqual(samples);
-    const pending = Promise.all([get().loadProjectFromServer(project), get().saveProjectToServer("other")]);
-    await expect.poll(() => responses.length).toBe(2);
+    // Both actions update the live toolbar immediately. Let the page show that state before reopening.
+    await act(async () => {
+      pending = Promise.all([get().loadProjectFromServer(project), get().saveProjectToServer("other")]);
+      await expect.poll(() => responses.length).toBe(2);
+    });
     expect(responses).toEqual([200, 200]);
     press(open);
     expect(get().current).toBe(original);
@@ -110,13 +116,23 @@ it("opens a browser session without inheriting an unrelated server revision or l
     press("Delete session " + session);
     expect(button(open)).toBeUndefined();
   } finally {
-    release();
-    await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
-    settings.interceptor = previous;
-    settings.requestHeaders = headers;
-    host.remove();
-    useStudioStore.setState(initial, true);
-    vi.unstubAllGlobals();
-    await server.stop();
+    try {
+      await act(async () => {
+        release();
+        root.unmount();
+        await pending;
+        await dom.happyDOM.waitUntilComplete();
+      });
+    } finally {
+      localStorage.removeItem("sc-studio-onboarding-dismissed");
+      dom.happyDOM.setURL(previousURL);
+      settings.interceptor = previous;
+      settings.requestHeaders = headers;
+      host.remove();
+      useStudioStore.setState(initial, true);
+      if (originalFlag) Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", originalFlag);
+      else Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
+      await server.stop();
+    }
   }
 });

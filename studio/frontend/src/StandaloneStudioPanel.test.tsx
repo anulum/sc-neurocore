@@ -258,8 +258,12 @@ describe("a save the service refuses", () => {
     act(() => { keep.click(); });
     expect(keep.disabled).toBe(true);
     act(() => { keep.click(); form.requestSubmit(); });
-    await expect.poll(() => held === null, { interval: 5 }).toBe(true);
-    await act(async () => { release(); await dom.happyDOM.waitUntilComplete(); });
+    // The plot can announce the newer settings while the first save is still in flight.
+    await act(async () => {
+      await expect.poll(() => held === null, { interval: 5 }).toBe(true);
+      release();
+      await dom.happyDOM.waitUntilComplete();
+    });
     expect(branches).toHaveLength(1);
     expect(host.textContent).toContain("That branch name is already in use.");
     expect(keep.disabled).toBe(false);
@@ -271,7 +275,9 @@ describe("a save the service refuses", () => {
       { branch_name: "recovered", base_revision: 1, state: { duration: 220 } },
     ]);
     expect(host.contains(form)).toBe(false);
-    expect(await loadProject("recovered")).toMatchObject({ state: { duration: 220 } });
+    await act(async () => {
+      expect(await loadProject("recovered")).toMatchObject({ state: { duration: 220 } });
+    });
     const told = () => Array.from(host.querySelectorAll('[role="status"]')).filter(({ textContent }) => textContent.includes('Kept as "recovered".'));
     expect(told()).toHaveLength(1);
     await press(find(HTMLButtonElement, "button", told()[0]));

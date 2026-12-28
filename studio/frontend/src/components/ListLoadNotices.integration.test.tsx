@@ -22,7 +22,10 @@ import ListLoadNotices from "./ListLoadNotices";
 
 const dom = window as unknown as Window;
 const settings = dom.happyDOM.settings.fetch;
-const original = { headers: settings.requestHeaders, interceptor: settings.interceptor };
+const original = {
+  url: window.location.href, headers: settings.requestHeaders, interceptor: settings.interceptor,
+  actFlag: Object.getOwnPropertyDescriptor(globalThis, "IS_REACT_ACT_ENVIRONMENT"),
+};
 const initial = useStudioStore.getState();
 const get = useStudioStore.getState;
 let server: CandidateTestServer | undefined;
@@ -81,7 +84,9 @@ afterEach(async () => {
 afterAll(async () => {
   settings.requestHeaders = original.headers;
   settings.interceptor = original.interceptor;
-  Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
+  dom.happyDOM.setURL(original.url);
+  if (original.actFlag) Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", original.actFlag);
+  else Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
   await server?.stop();
 });
 
@@ -146,7 +151,7 @@ describe.each(lists)("the notice of the $label", ({ label, action, field, error,
     expect(notices()).toEqual([]);
 
     dom.happyDOM.setURL(gone);
-    useStudioStore.setState({ error: "The failure of another action." });
+    act(() => { useStudioStore.setState({ error: "The failure of another action." }); });
     await act(() => get()[action]());
     const [notice, ...others] = notices();
     expect(notice).toContain(`${label} could not be loaded (${await refusal(path)}).`);
@@ -157,7 +162,7 @@ describe.each(lists)("the notice of the $label", ({ label, action, field, error,
     expect(notices()).toEqual([notice]);
 
     dom.happyDOM.setURL(origin);
-    useStudioStore.setState({ [field]: initial[field] });
+    act(() => { useStudioStore.setState({ [field]: initial[field] }); });
     await press(`Retry ${name}`);
     expect(notices()).toEqual([]);
     expect(get()[field]).toEqual(entries);

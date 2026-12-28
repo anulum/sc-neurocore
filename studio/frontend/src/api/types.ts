@@ -1014,7 +1014,8 @@ export interface StudioAuditExport {
 export interface StudioAuditQuarantineArchiveSummary {
   archive_artifact_count: number;
   event_count: number;
-  quarantine_reason: string;
+  /** The service records no reason when the quarantine is empty. */
+  quarantine_reason: string | null;
   reason_counts: Record<string, number>;
   retained_event_count: number;
   source_schema_version: string;
@@ -1048,9 +1049,14 @@ export interface StudioAuditQuarantineArchiveValidation {
   warnings: string[];
 }
 
-/** An archive's summary, plus what the restore itself did and when. */
-export interface StudioAuditQuarantineArchiveRestoreSummary extends StudioAuditQuarantineArchiveSummary {
+/** A restore describes the source rows and counts the files the restore job wrote. */
+export interface StudioAuditQuarantineArchiveRestoreSummary
+  extends Omit<StudioAuditQuarantineArchiveSummary, "archive_artifact_count"> {
+  /** The archive the operator restored. */
+  archive_id: string;
+  /** Files produced by this restore, including its manifest. */
   restore_artifact_count: number;
+  /** When the job materialised the rows in its own JSONL file. */
   restored_at_utc: string;
 }
 

@@ -78,7 +78,7 @@ import {
   studioGuidedFlowInputs,
   studioSynthesisComplete,
 } from "./studioGuidedFlowInputs";
-import { Btn, CapabilityUnavailable } from "./appChrome";
+import { Btn, CapabilityUnavailable, DataDownloads } from "./appChrome";
 import ViewTabs from "./components/ViewTabs";
 import PythonOneLiner from "./components/PythonOneLiner";
 import TextPromptDialog from "./components/TextPromptDialog";
@@ -124,6 +124,7 @@ export default function App() {
   const canExportSvg = !outdatedSvg && !frequencyView && (characterisationView
     ? s.charResult !== null && !s.isSimulating
     : s.result !== null);
+  const csvRemark = studioExportRemark("csv", s.activeTab);
   const canExportData = !outdatedData && (frequencyView ? s.freqResult !== null : s.result !== null);
   const { loadCapabilities, loadAuditStatus, loadAuthSession, loadOperatorStatus, loadPresets } = s;
   const { applyShareLink } = s;
@@ -552,12 +553,12 @@ export default function App() {
             <Btn label="Share link" onClick={s.shareURL} ghost />
             <Btn label="Reset" onClick={s.resetDefaults} ghost
               title="Restore the model's default parameters and protocol" />
-            <Btn label="JSON" onClick={s.exportData} disabled={!canExportData} ghost
-              title={outdatedData ? OUTDATED_EXPORT
-                : frequencyView ? "Download the frequency response as JSON" : `Download the current run as JSON${studioExportRemark("json", s.activeTab)}`} />
-            <Btn label="CSV" onClick={s.exportCSV} disabled={!canExportData} ghost
-              title={outdatedData ? OUTDATED_EXPORT
-                : frequencyView ? "Download the frequency response as CSV" : `Download the current trace as CSV${studioExportRemark("csv", s.activeTab)}`} />
+            <DataDownloads run={frequencyView || outdatedData ? null : s.result} disabled={!canExportData}
+              saveJson={s.exportData} saveCsv={s.exportCSV} showTraceSource={csvRemark !== ""}
+              jsonTitle={outdatedData ? OUTDATED_EXPORT
+                : frequencyView ? "Download the frequency response as JSON" : `Download the current run as JSON${studioExportRemark("json", s.activeTab)}`}
+              csvTitle={outdatedData ? OUTDATED_EXPORT
+                : frequencyView ? "Download the frequency response as CSV" : `Download the current trace as CSV${csvRemark}`} />
             <Btn label="SVG" onClick={s.exportSVG} disabled={!canExportSvg} ghost
               title={outdatedSvg ? OUTDATED_EXPORT
                 : frequencyView ? "Download the frequency response as JSON or CSV"
