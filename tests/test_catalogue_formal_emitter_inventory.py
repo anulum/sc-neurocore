@@ -67,8 +67,27 @@ def checkout(tmp_path: Path) -> Path:
     for tool in (EMITTER, ROOT / "tools/header_year.py"):
         shutil.copyfile(tool, tmp_path / "tools" / tool.name)
     (tmp_path / "src").symlink_to(ROOT / "src", target_is_directory=True)
-    shutil.copytree(CATALOGUE, tmp_path / CATALOGUE.relative_to(ROOT))
+    catalogue = tmp_path / CATALOGUE.relative_to(ROOT)
+    catalogue.mkdir(parents=True)
+    for name, content in _files(CATALOGUE).items():
+        (catalogue / name).write_bytes(content)
     return tmp_path
+
+
+def _files(catalogue: Path) -> dict[str, bytes]:
+    """Read the files of a catalogue, without the working folders of formal jobs.
+
+    Parameters
+    ----------
+    catalogue : Path
+        The folder of the catalogue.
+
+    Returns
+    -------
+    dict[str, bytes]
+        The content of every file by its name.
+    """
+    return {path.name: path.read_bytes() for path in catalogue.iterdir() if path.is_file()}
 
 
 def _emit(checkout: Path) -> dict[str, bytes]:
@@ -92,7 +111,7 @@ def _emit(checkout: Path) -> dict[str, bytes]:
         capture_output=True,
         timeout=time_limit(300),
     )
-    return {p.name: p.read_bytes() for p in (checkout / CATALOGUE.relative_to(ROOT)).iterdir()}
+    return _files(checkout / CATALOGUE.relative_to(ROOT))
 
 
 def test_emitter_lists_every_perfect_model(emitter: ModuleType) -> None:
@@ -147,7 +166,7 @@ def test_catalogue_formal_rtl_is_equation_compiler_output(emitter: ModuleType) -
 
 def test_a_second_emission_changes_no_file(checkout: Path) -> None:
     """The committed sources, solvers, inventory and header years are what the emitter writes."""
-    committed = {p.name: p.read_bytes() for p in CATALOGUE.iterdir()}
+    committed = _files(CATALOGUE)
     emitted = _emit(checkout)
     different = sorted(n for n in emitted.keys() | committed if emitted.get(n) != committed.get(n))
     assert not different, f"the catalogue differs from its emitter: {different}"

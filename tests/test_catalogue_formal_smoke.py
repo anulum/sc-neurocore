@@ -10,12 +10,14 @@
 
 from __future__ import annotations
 
-import pytest
+from pathlib import Path
 import shutil
 import subprocess
-from tests.catalogue_formal_support import (
-    CATALOGUE,
-)
+
+import pytest
+
+from tests.catalogue_formal_support import CATALOGUE
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize(
@@ -32,8 +34,11 @@ from tests.catalogue_formal_support import (
         "sc_poissonneuron.sby",
     ],
 )
-def test_catalogue_formal_smoke_pass(sby_name: str) -> None:
-    """Run a compact subset of catalogue SymbiYosys jobs end-to-end."""
+def test_catalogue_formal_smoke_pass(sby_name: str, tmp_path: Path) -> None:
+    """Run a compact subset of catalogue SymbiYosys jobs end-to-end, beside the catalogue.
+
+    Other tests read the folder of the catalogue, so no job writes there.
+    """
     if shutil.which("sby") is None:
         pytest.skip("sby not on PATH")
     sby_path = CATALOGUE / sby_name
@@ -45,14 +50,16 @@ def test_catalogue_formal_smoke_pass(sby_name: str) -> None:
     # The DPI job's wider saturating datapath needs about 8 minutes of cvc5
     # time and 5 GB (933 s wall measured on a loaded workstation), so it gets
     # twice that; the other jobs finish in seconds.
-    timeout_seconds = 1800 if sby_name == "sc_dpineuron.sby" else 120
+    limit = time_limit(1800 if sby_name == "sc_dpineuron.sby" else 120)
+    work = tmp_path / "job"
     proc = subprocess.run(
-        ["sby", "-f", sby_name],
+        ["sby", "-d", str(work), sby_name],
         cwd=CATALOGUE,
         capture_output=True,
         text=True,
-        timeout=timeout_seconds,
+        timeout=limit,
         check=False,
     )
     combined = (proc.stdout or "") + (proc.stderr or "")
     assert "DONE (PASS" in combined, combined[-2000:]
+    assert (work / "PASS").is_file()
