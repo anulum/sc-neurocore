@@ -8,7 +8,8 @@ Contact: www.anulum.li | protoscience@anulum.li
 SC-NeuroCore — changelog fragment
 -->
 
-The members of 24 protocols are abstract, among them those of the closed-loop
-decoder and feedback, the quiescence check and the Studio job service. A class
+The members of 25 protocols are abstract, among them those of the closed-loop
+decoder and feedback, the quiescence check, the metrics of a folded circuit and
+the Studio job service. A class
 that names such a protocol as its base and leaves a member out can no longer be
 created; it answered `None` before.

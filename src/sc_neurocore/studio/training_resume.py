@@ -525,7 +525,7 @@ def _require_group_settings(state: TrainingResumeState, optimiser: Any) -> None:
 
 def _require_moments(state: TrainingResumeState, optimiser: Any, steps_per_epoch: int) -> None:
     """Refuse moments that Adam cannot hold for these parameters after the saved epochs."""
-    moments: Mapping[Any, object] = _saved_table(state.optimiser_state, "state")
+    moments = dict[Any, object](_saved_table(state.optimiser_state, "state"))
     parameters = [parameter for group in optimiser.param_groups for parameter in group["params"]]
     if surplus := set(moments) - set(range(len(parameters))):
         raise TrainingResumeMismatch(

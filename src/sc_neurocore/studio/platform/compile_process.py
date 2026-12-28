@@ -143,7 +143,7 @@ class EquationCompileRequest:
         self.params = params
         self.init = init
         self.module_name = module_name
-        self.detection = detection
+        self.detection: EventDetection = detection
 
 
 def _compile_request_from_payload(payload: Mapping[str, object]) -> EquationCompileRequest:

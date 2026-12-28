@@ -55,6 +55,11 @@ def test_the_protocol_names_exactly_what_the_estimator_reads() -> None:
     assert _protocol_members() == _attributes_read_from_metrics()
 
 
+def test_a_class_that_names_the_protocol_has_to_give_every_count() -> None:
+    """No count of a class that takes the protocol as its base is silently None."""
+    assert FoldedMetrics.__abstractmethods__ == _protocol_members()
+
+
 def test_the_compiler_dataclass_provides_every_protocol_member_as_an_int() -> None:
     """``FoldedResourceMetrics`` has an ``int`` field for each protocol member."""
     fields = {field.name: field.type for field in dataclasses.fields(FoldedResourceMetrics)}

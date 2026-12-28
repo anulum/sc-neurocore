@@ -38,6 +38,7 @@ costs that were fitted to syntheses of folded networks, see :mod:`sc_neurocore.e
 from __future__ import annotations
 
 import math
+from abc import abstractmethod
 from dataclasses import dataclass, field
 from typing import Protocol
 
@@ -54,42 +55,52 @@ class FoldedMetrics(Protocol):
     """
 
     @property
+    @abstractmethod
     def neurons(self) -> int:
         """Total neurons sharing the datapath across all folded populations."""
 
     @property
+    @abstractmethod
     def state_vars_per_neuron(self) -> int:
         """State variables of a neuron; of the widest type when there are several."""
 
     @property
+    @abstractmethod
     def pe_instances(self) -> int:
         """Physical processing elements instantiated, one per distinct neuron type."""
 
     @property
+    @abstractmethod
     def shared_multipliers(self) -> int:
         """Multipliers in the shared weighted fan-in, summed over source columns."""
 
     @property
+    @abstractmethod
     def state_ram_bits(self) -> int:
         """Total neuron-state storage, in bits."""
 
     @property
+    @abstractmethod
     def cycles_per_tick(self) -> int:
         """Clock cycles to advance the whole network by one timestep."""
 
     @property
+    @abstractmethod
     def populations(self) -> int:
         """Number of folded populations sharing the sequencer and the spike bus."""
 
     @property
+    @abstractmethod
     def param_rom_bits(self) -> int:
         """Total per-neuron parameter-ROM storage, in bits."""
 
     @property
+    @abstractmethod
     def fan_in_columns(self) -> int:
         """Source columns of the shared fan-in, those with a multiplier included."""
 
     @property
+    @abstractmethod
     def weight_rom_bits(self) -> int:
         """Total weight storage of the shared fan-in, in bits."""
 
