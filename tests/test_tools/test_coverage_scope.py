@@ -183,7 +183,7 @@ def test_the_committed_validation_document_states_the_current_scope() -> None:
     for pattern in (
         "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/hindmarsh_rose.py",
         "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/safety_cert/_vivado_runner.py",
-        "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/conversion/qcfs_native.py",
+        "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/integrations/lava_bridge.py",
     ):
         assert f"| `{pattern}` |" in block
     for stale in (
