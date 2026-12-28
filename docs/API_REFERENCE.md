@@ -29271,6 +29271,8 @@ temperature : float
 ## Module `doctor.diagnose`
 
 ### Class `Severity`
+How much a finding matters, from nothing to do to a network that cannot be built.
+
 
 ### Class `Diagnosis`
 Single diagnostic finding.
@@ -29280,28 +29282,33 @@ Single diagnostic finding.
 Full diagnostic report for an SNN architecture.
 
 - **summary**()
+  - Return the findings as text, without those that found nothing wrong.
 - **has_critical**()
+  - Whether at least one finding is critical.
 - **score**()
-  - Health score 0-100. 100 = no issues.
+  - 100 less ten for a critical finding, five for a warning and one for a note; at least 0.
 
 ### Function `diagnose(layer_sizes, weights, spike_rates, target, bitstream_length)`
-Run architecture diagnostics.
+Judge a network by its layer sizes and by what else is known about it.
 
 Parameters
 ----------
-layer_sizes : list of (n_inputs, n_neurons)
-weights : list of ndarray, optional
-    Weight matrices per layer.
-spike_rates : list of ndarray, optional
-    Per-neuron firing rates per layer (from profiling).
-target : str
-    FPGA target for hardware checks.
-bitstream_length : int
-    SC bitstream length.
+layer_sizes : list&#91;tuple&#91;int, int&#93;&#93;
+    Inputs and neurons of each layer.
+weights : list&#91;np.ndarray&#91;Any, Any&#93;&#93; | None, default=None
+    Weights of each layer. Without them the weights are not judged.
+spike_rates : list&#91;np.ndarray&#91;Any, Any&#93;&#93; | None, default=None
+    Measured rate of each neuron, one array for each layer. Without them the rates are not
+    judged.
+target : str, default="ice40"
+    FPGA whose resources count, a key of ``sc_neurocore.energy.fpga_models.TARGETS``.
+bitstream_length : int, default=256
+    Bits of one stochastic number.
 
 Returns
 -------
 DiagnosticReport
+    The findings in the order hardware, weights, rates, widths, bitstream length.
 
 ---
 
@@ -39892,7 +39899,7 @@ total_evaluations : int
 - **summary**()
   - Return the numbers of the search and one line for each architecture of the front.
 
-### Function `nas(space, target, population_size, generations, max_luts, accuracy_fn, seed)`
+### Function `nas(space, target, population_size, generations, max_luts, accuracy_fn, seed, max_multipliers)`
 Search a space for the best trade-offs of accuracy and energy.
 
 Every architecture is evaluated once. An architecture over the budget can be a parent, because
@@ -39916,6 +39923,8 @@ accuracy_fn : AccuracyFn | None, default=None
     it a formula stands in that grows with the weights and the lengths and knows no task.
 seed : int, default=42
     Seed of the random numbers. The same seed gives the same result.
+max_multipliers : int | None, default=None
+    Budget of hardware multipliers. None stands for all multipliers of the target.
 
 Returns
 -------
@@ -39955,6 +39964,8 @@ fitness_energy_nj : float, default=0.0
     Estimated energy of an inference in nanojoules, written by the search.
 dominates_count : int, default=0
     Not written by the search; kept for programs that set it.
+fitness_multipliers : int, default=0
+    Estimated hardware multipliers, written by the search.
 
 - **n_layers**()
   - Return the number of layers, the output layer included.

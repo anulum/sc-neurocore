@@ -1,17 +1,18 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestFitToTarget from former test_optimizer_resource.py
+# SC-NeuroCore — Judging a network by the estimate of its layer sizes
 
-"""Focused suite: TestFitToTarget from former test_optimizer_resource.py."""
+"""A network without a compiled design is judged by its layer sizes and left as it is."""
 
 from __future__ import annotations
 
 import numpy as np
 import pytest
+
 from sc_neurocore.optimizer import (
     fit_to_target,
     OptimizationResult,
@@ -94,3 +95,12 @@ class TestFitToTarget:
             np.testing.assert_array_equal(supplied, original)
             np.testing.assert_array_equal(returned, original)
             assert not np.shares_memory(supplied, returned)
+
+    def test_a_refusal_names_the_exceeded_budget(self) -> None:
+        """Fifty neurons have look-up tables enough on an ECP5 and too few multipliers."""
+        result = fit_to_target([(2, 50)], [np.zeros((50, 2))], target="ecp5")
+        assert not result.fits
+        assert result.final_luts is not None and result.final_luts < result.target_luts
+        assert result.reason == (
+            "The layer-size estimate exceeds the multiplier budget. Design left unchanged."
+        )

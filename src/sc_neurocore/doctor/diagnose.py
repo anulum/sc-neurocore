@@ -6,14 +6,11 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SNN Architecture Doctor
 
-"""Run holistic diagnostics on an SNN architecture.
+"""Look for weak points of a network before it is synthesised.
 
-Takes layer sizes, weights, spike data, and a target FPGA. Produces a
-diagnostic report covering: hardware utilization, coding efficiency,
-weight health, spike statistics, and overprovisioning. Each finding
-includes severity, metric, and a specific fix recommendation.
-
-No SNN framework provides automated architecture-level diagnostics.
+The doctor takes the layer sizes and, where there are any, the weights and the measured spike
+rates. It judges the use of the FPGA, the weights, the rates, the widths of the layers and the
+bitstream length, and gives every finding a severity, a number and an advice.
 """
 
 from __future__ import annotations
@@ -26,6 +23,8 @@ import numpy as np
 
 
 class Severity(Enum):
+    """How much a finding matters, from nothing to do to a network that cannot be built."""
+
     OK = "ok"
     INFO = "info"
     WARNING = "warning"
@@ -51,6 +50,13 @@ class DiagnosticReport:
     findings: list[Diagnosis] = field(default_factory=list)
 
     def summary(self) -> str:
+        """Return the findings as text, without those that found nothing wrong.
+
+        Returns
+        -------
+        str
+            The target, the number of findings of each severity, and two lines for each finding.
+        """
         lines = [f"SNN Architecture Doctor — target: {self.target}", ""]
         counts = {s: 0 for s in Severity}
         for f in self.findings:
@@ -71,11 +77,12 @@ class DiagnosticReport:
 
     @property
     def has_critical(self) -> bool:
+        """Whether at least one finding is critical."""
         return any(f.severity == Severity.CRITICAL for f in self.findings)
 
     @property
     def score(self) -> int:
-        """Health score 0-100. 100 = no issues."""
+        """100 less ten for a critical finding, five for a warning and one for a note; at least 0."""
         penalty = sum(
             10 if f.severity == Severity.CRITICAL else 5 if f.severity == Severity.WARNING else 1
             for f in self.findings
@@ -91,23 +98,26 @@ def diagnose(
     target: str = "ice40",
     bitstream_length: int = 256,
 ) -> DiagnosticReport:
-    """Run architecture diagnostics.
+    """Judge a network by its layer sizes and by what else is known about it.
 
     Parameters
     ----------
-    layer_sizes : list of (n_inputs, n_neurons)
-    weights : list of ndarray, optional
-        Weight matrices per layer.
-    spike_rates : list of ndarray, optional
-        Per-neuron firing rates per layer (from profiling).
-    target : str
-        FPGA target for hardware checks.
-    bitstream_length : int
-        SC bitstream length.
+    layer_sizes : list[tuple[int, int]]
+        Inputs and neurons of each layer.
+    weights : list[np.ndarray[Any, Any]] | None, default=None
+        Weights of each layer. Without them the weights are not judged.
+    spike_rates : list[np.ndarray[Any, Any]] | None, default=None
+        Measured rate of each neuron, one array for each layer. Without them the rates are not
+        judged.
+    target : str, default="ice40"
+        FPGA whose resources count, a key of ``sc_neurocore.energy.fpga_models.TARGETS``.
+    bitstream_length : int, default=256
+        Bits of one stochastic number.
 
     Returns
     -------
     DiagnosticReport
+        The findings in the order hardware, weights, rates, widths, bitstream length.
     """
     report = DiagnosticReport(target=target)
 
@@ -138,48 +148,52 @@ def _check_hardware(
     bitstream_length: int,
 ) -> None:
     from sc_neurocore.energy.estimator import estimate
+    from sc_neurocore.energy.fpga_models import TARGETS
 
     est = estimate(layer_sizes, target=target, bitstream_length=bitstream_length)
+    # A network can use up the multipliers long before the look-up tables.
+    multipliers = 100 * est.total_multipliers / max(TARGETS[target].total_dsp, 1)
+    used, resource = max((est.utilization_pct, "LUTs"), (multipliers, "multipliers"))
 
     if not est.fits_on_target:
         report.findings.append(
             Diagnosis(
                 category="hardware_fit",
                 severity=Severity.CRITICAL,
-                message=f"Network exceeds {target} capacity: {est.utilization_pct:.0f}% utilization",
-                suggestion=f"Reduce layer widths, lower bitstream length, or use a larger FPGA. "
-                f"Current: {est.total_luts} LUTs",
-                metric=est.utilization_pct,
+                message=f"Network {est.overrun()} of {target}: {used:.0f}% of its {resource}",
+                suggestion=f"Reduce layer widths or use a larger FPGA. Current: {est.total_luts} LUTs, "
+                f"{est.total_multipliers} multipliers",
+                metric=used,
             )
         )
-    elif est.utilization_pct > 80:
+    elif used > 80:
         report.findings.append(
             Diagnosis(
                 category="hardware_fit",
                 severity=Severity.WARNING,
-                message=f"High utilization: {est.utilization_pct:.0f}%",
-                suggestion="Consider pruning or reducing bitstream length for routing margin",
-                metric=est.utilization_pct,
+                message=f"High utilization: {used:.0f}% of the {resource}",
+                suggestion="Consider narrower layers for routing margin",
+                metric=used,
             )
         )
-    elif est.utilization_pct < 20:
+    elif used < 20:
         report.findings.append(
             Diagnosis(
                 category="hardware_overprovisioned",
                 severity=Severity.INFO,
-                message=f"Only {est.utilization_pct:.0f}% of {target} used",
+                message=f"Only {used:.0f}% of the {resource} of {target} used",
                 suggestion="Network could be larger or use a smaller FPGA to save cost/power",
-                metric=est.utilization_pct,
+                metric=used,
             )
         )
-    else:  # pragma: no cover
+    else:
         report.findings.append(
             Diagnosis(
                 category="hardware_fit",
                 severity=Severity.OK,
-                message=f"Fits on {target}: {est.utilization_pct:.0f}% utilization",
+                message=f"Fits on {target}: {used:.0f}% of the {resource}",
                 suggestion="",
-                metric=est.utilization_pct,
+                metric=used,
             )
         )
 
@@ -309,7 +323,7 @@ def _check_coding_efficiency(
                 category="coding_overprovisioned",
                 severity=Severity.INFO,
                 message=f"L={bitstream_length} with only {total_neurons} neurons — precision may be wasted",
-                suggestion=f"Try L={bitstream_length // 2} for 2x throughput with minimal accuracy loss",
+                suggestion=f"Try L={bitstream_length // 2} for twice the throughput and measure the accuracy again",
                 metric=float(bitstream_length),
             )
         )
@@ -320,7 +334,7 @@ def _check_coding_efficiency(
                 category="coding_underprovisioned",
                 severity=Severity.WARNING,
                 message=f"L={bitstream_length} with {total_neurons} neurons — precision may be too low",
-                suggestion="Increase bitstream length to 128+ for better accuracy",
+                suggestion="Increase the bitstream length to 128 or more for finer rates",
                 metric=float(bitstream_length),
             )
         )

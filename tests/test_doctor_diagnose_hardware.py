@@ -1,14 +1,16 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestDiagnoseHardware from former test_doctor.py
+# SC-NeuroCore — What the architecture doctor says about the device
 
-"""Focused suite: TestDiagnoseHardware from former test_doctor.py."""
+"""The doctor judges a network by the resource of its device that is used up first."""
 
 from __future__ import annotations
+
+import pytest
 
 from sc_neurocore.doctor import (
     diagnose,
@@ -16,6 +18,8 @@ from sc_neurocore.doctor import (
 from sc_neurocore.doctor.diagnose import (
     Severity,
 )
+from sc_neurocore.energy import estimate
+from sc_neurocore.energy.fpga_models import TARGETS
 
 
 class TestDiagnoseHardware:
@@ -38,3 +42,23 @@ class TestDiagnoseHardware:
         r = diagnose([(256, 128), (128, 64)], target="ice40", bitstream_length=512)
         hw = [f for f in r.findings if f.category == "hardware_fit"]
         assert any(f.severity == Severity.CRITICAL for f in hw)
+
+    @pytest.mark.parametrize(
+        ("neurons", "severity", "message"),
+        [
+            (11, Severity.INFO, "Only 18% of the multipliers of artix7 used"),
+            (30, Severity.OK, "Fits on artix7: 50% of the multipliers"),
+            (50, Severity.WARNING, "High utilization: 83% of the multipliers"),
+            (61, Severity.CRITICAL, "Network exceeds the multiplier budget of artix7: 102% of its"),
+        ],
+    )
+    def test_the_scarcest_resource_decides(
+        self, neurons: int, severity: Severity, message: str
+    ) -> None:
+        """A narrow layer uses up the multipliers while most look-up tables are free."""
+        network = [(2, neurons)]
+        assert estimate(network, target="artix7").utilization_pct < 20
+        finding = diagnose(network, target="artix7").findings[0]
+        assert finding.severity is severity
+        assert finding.message.startswith(message)
+        assert finding.metric == pytest.approx(100 * 4 * neurons / TARGETS["artix7"].total_dsp)

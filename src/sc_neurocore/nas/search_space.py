@@ -39,6 +39,8 @@ class Architecture:
         Estimated energy of an inference in nanojoules, written by the search.
     dominates_count : int, default=0
         Not written by the search; kept for programs that set it.
+    fitness_multipliers : int, default=0
+        Estimated hardware multipliers, written by the search.
     """
 
     n_inputs: int
@@ -50,6 +52,7 @@ class Architecture:
     fitness_luts: int = 0
     fitness_energy_nj: float = 0.0
     dominates_count: int = 0
+    fitness_multipliers: int = 0
 
     @property
     def n_layers(self) -> int:

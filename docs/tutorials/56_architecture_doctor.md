@@ -24,18 +24,28 @@ The doctor catches these before you waste hours training or synthesising.
 from sc_neurocore.doctor import diagnose
 
 report = diagnose(
-    layer_sizes=[(784, 256), (256, 10)],
-    target="ice40",
-    bitstream_length=128,
+    layer_sizes=[(16, 40), (40, 8)],
+    target="ecp5",
+    bitstream_length=512,
 )
 
 print(report.summary())
 print(f"\nHealth score: {report.score}/100")
-# Health score: 72/100
-# [WARNING] hardware_fit: 87% LUT utilization — close to limit
-# [WARNING] architecture_bottleneck: 784→256 is 3x reduction (ok),
-#   but 256→10 is 25x reduction (severe bottleneck)
-# [INFO] coding_overprovisioned: L=128 for 10 output neurons is wasteful
+```
+
+```text
+SNN Architecture Doctor — target: ecp5
+
+  1 critical, 1 warning, 1 info, 0 ok
+
+  [critical] hardware_fit: Network exceeds the multiplier budget of ecp5: 123% of its multipliers
+    Fix: Reduce layer widths or use a larger FPGA. Current: 34983 LUTs, 192 multipliers
+  [warning] architecture_bottleneck: Layer 0→1: 5.0x width reduction (40→8)
+    Fix: Add intermediate layer or increase bottleneck width
+  [info] coding_overprovisioned: L=512 with only 48 neurons — precision may be wasted
+    Fix: Try L=256 for twice the throughput and measure the accuracy again
+
+Health score: 84/100
 ```
 
 ## Full Diagnosis with Weights + Spike Rates
@@ -73,8 +83,8 @@ for f in report.findings:
 
 | Category | What | Severity |
 |----------|------|----------|
-| `hardware_fit` | LUT utilisation vs FPGA capacity | CRITICAL if >100% |
-| `hardware_overprovisioned` | Network uses <10% of FPGA | INFO |
+| `hardware_fit` | Estimate against the device: LUTs, multipliers, block RAM | CRITICAL if it does not fit, WARNING if >80% |
+| `hardware_overprovisioned` | Network uses <20% of the LUTs and of the multipliers | INFO |
 | `weight_sparsity` | >90% near-zero weights | WARNING |
 | `weight_outliers` | Max/mean ratio > 10× | WARNING |
 | `weight_sc_range` | Weights outside [0, 1] | INFO |
@@ -94,21 +104,16 @@ for f in report.findings:
 
 | Score | Meaning |
 |-------|---------|
-| 90-100 | Healthy — deploy with confidence |
+| 90-100 | No serious finding |
 | 70-89 | Minor issues — review warnings |
 | 50-69 | Significant issues — fix before deployment |
 | <50 | Critical issues — architecture needs redesign |
 
-## Integration with Studio
+## What it is not
 
-The doctor runs automatically when you click **Pipeline** on the
-Network Canvas. Validation errors include doctor findings alongside
-graph structure checks.
-
-## Comparison
-
-The doctor combines graph checks and resource estimates in the Studio
-workflow. Target-specific Yosys reports remain separate evidence.
+The findings follow from fixed rules and from the [resource estimate](../api/energy.md). They replace
+neither a training run nor a synthesis. The doctor is a call of yours; no other part of the package,
+the Studio included, runs it for you.
 
 ## References
 

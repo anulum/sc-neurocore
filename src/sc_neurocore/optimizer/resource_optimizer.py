@@ -323,7 +323,7 @@ def fit_to_target(
     reason = (
         "Fit judged by the layer-size estimate."
         if report.fits_on_target
-        else "The layer-size estimate exceeds the target budget. Design left unchanged."
+        else f"The layer-size estimate {report.overrun()}. Design left unchanged."
     )
     return OptimizationResult(
         fits=report.fits_on_target,

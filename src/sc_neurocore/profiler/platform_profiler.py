@@ -166,7 +166,8 @@ def _profile_fpga(
     latency_ms = report.total_latency_cycles / (report.clock_freq_mhz * 1e3)
     throughput = 1.0 / max(latency_ms / 1000, 1e-9)
 
-    notes = f"{'fits' if report.fits_on_target else 'EXCEEDS'} {report.utilization_pct:.0f}%"
+    fit = "fits" if report.fits_on_target else report.overrun()
+    notes = f"{fit}, {report.utilization_pct:.0f}% of the LUTs, at {report.clock_text()}"
 
     return PlatformResult(
         platform=f"fpga_{target}",

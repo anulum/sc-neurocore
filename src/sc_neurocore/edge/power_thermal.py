@@ -360,9 +360,11 @@ def _resource_payload(report: EnergyReport) -> dict[str, Any]:
     return {
         "total_luts": report.total_luts,
         "total_ffs": report.total_ffs,
+        "total_multipliers": report.total_multipliers,
         "total_bram_kb": report.total_bram_kb,
         "infra_luts": report.infra_luts,
         "total_latency_cycles": report.total_latency_cycles,
+        "routed_clock_mhz": report.routed_clock_mhz,
         "fits_on_target": report.fits_on_target,
         "utilisation_pct": report.utilization_pct,
         "layers": [
@@ -374,6 +376,7 @@ def _resource_payload(report: EnergyReport) -> dict[str, Any]:
                 "bitstream_length": layer.bitstream_length,
                 "luts": layer.luts,
                 "ffs": layer.ffs,
+                "multipliers": layer.multipliers,
                 "bram_bits": layer.bram_bits,
                 "dynamic_power_mw": layer.dynamic_power_mw,
                 "latency_cycles": layer.latency_cycles,

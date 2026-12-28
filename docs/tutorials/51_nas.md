@@ -73,34 +73,37 @@ bitstreams. It knows nothing about your task and only lets you try the search ou
 from sc_neurocore.nas import nas
 
 result = nas(
-    space, target="ice40", population_size=20, generations=10, accuracy_fn=accuracy, seed=1,
+    space, target="artix7", population_size=20, generations=10, accuracy_fn=accuracy, seed=1,
 )
 print(result.total_evaluations, "evaluations")
 
 for candidate in result.pareto_front:
     widths, lengths = str(candidate.layer_widths), str(candidate.bitstream_lengths)
     print(f"widths {widths:8} lengths {lengths:10} accuracy {candidate.fitness_accuracy:.2f}, "
-          f"{candidate.fitness_luts:5} LUTs, {candidate.fitness_energy_nj:.1f} nJ")
+          f"{candidate.fitness_luts:5} LUTs, {candidate.fitness_multipliers:3} multipliers, "
+          f"{candidate.fitness_energy_nj:.2f} nJ")
 ```
 
 ```text
 220 evaluations
-widths [32, 2]  lengths [256, 32]  accuracy 0.95,  5810 LUTs, 6.1 nJ
-widths [32, 2]  lengths [64, 32]   accuracy 0.95,  5810 LUTs, 2.1 nJ
-widths [32, 2]  lengths [32, 32]   accuracy 0.92,  5810 LUTs, 1.4 nJ
-widths [16, 2]  lengths [64, 32]   accuracy 0.88,  3168 LUTs, 1.1 nJ
-widths [8, 2]   lengths [128, 32]  accuracy 0.85,  1846 LUTs, 1.1 nJ
-widths [16, 2]  lengths [32, 32]   accuracy 0.85,  3168 LUTs, 0.8 nJ
-widths [8, 2]   lengths [64, 32]   accuracy 0.83,  1846 LUTs, 0.7 nJ
-widths [8, 2]   lengths [32, 32]   accuracy 0.82,  1846 LUTs, 0.5 nJ
-widths [2]      lengths [32]       accuracy 0.48,   526 LUTs, 0.1 nJ
+widths [32, 2]  lengths [256, 32]  accuracy 0.95,  6378 LUTs, 136 multipliers, 3.26 nJ
+widths [32, 2]  lengths [64, 32]   accuracy 0.95,  6378 LUTs, 136 multipliers, 1.12 nJ
+widths [32, 2]  lengths [32, 32]   accuracy 0.92,  6378 LUTs, 136 multipliers, 0.76 nJ
+widths [16, 2]  lengths [64, 32]   accuracy 0.88,  3489 LUTs,  72 multipliers, 0.61 nJ
+widths [8, 2]   lengths [128, 32]  accuracy 0.85,  2044 LUTs,  40 multipliers, 0.59 nJ
+widths [16, 2]  lengths [32, 32]   accuracy 0.85,  3489 LUTs,  72 multipliers, 0.42 nJ
+widths [8, 2]   lengths [64, 32]   accuracy 0.83,  2044 LUTs,  40 multipliers, 0.36 nJ
+widths [8, 2]   lengths [32, 32]   accuracy 0.82,  2044 LUTs,  40 multipliers, 0.24 nJ
+widths [2]      lengths [32]       accuracy 0.48,   616 LUTs,   8 multipliers, 0.04 nJ
 ```
 
 Every candidate is evaluated once: 20 in the first generation, which is drawn at random, and 20 new ones in each of the
 ten that follow. When several candidates have the same accuracy and the same energy, the front holds one of them.
 
-A candidate that needs more LUTs than the target has, or than `max_luts`, never stands in the front. The search
-still uses it as a parent, because a smaller one may come from it. The front is empty when nothing fits.
+A candidate that needs more LUTs or multipliers than the target has, or than `max_luts` and `max_multipliers`, never
+stands in the front. The search still uses it as a parent, because a smaller one may come from it. The front is empty
+when nothing fits. Every neuron takes four multipliers and an Artix-7 100T has 240, so no network with 64 hidden
+neurons is in the front here, although its look-up tables would fit.
 
 ## 4. Choose
 
@@ -115,14 +118,14 @@ chosen = min(good, key=lambda candidate: candidate.fitness_energy_nj)
 print("widths:", chosen.layer_widths, "lengths:", chosen.bitstream_lengths)
 
 report = estimate(
-    chosen.layer_sizes, target="ice40", bitstream_length=int(np.mean(chosen.bitstream_lengths)),
+    chosen.layer_sizes, target="artix7", bitstream_length=int(np.mean(chosen.bitstream_lengths)),
 )
-print(f"{report.total_luts} LUTs, {report.utilization_pct:.0f} % of the target")
+print(f"{report.total_luts} LUTs, {report.total_multipliers} multipliers, fits: {report.fits_on_target}")
 ```
 
 ```text
 widths: [32, 2] lengths: [32, 32]
-5810 LUTs, 76 % of the target
+6378 LUTs, 136 multipliers, fits: True
 ```
 
 The estimate takes one length for the whole network, the mean of the layers, as the search does.

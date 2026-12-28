@@ -2,8 +2,8 @@
 
 `nas` searches the widths of the layers, the lengths of their bitstreams, their neuron models and their delays for
 networks that no other one beats in both accuracy and energy. It is the evolutionary search NSGA-II (K. Deb et al.,
-IEEE Transactions on Evolutionary Computation 6, 182–197, 2002) with a budget of LUTs. The accuracy comes from a
-function of yours, LUTs and energy from the [energy model](energy.md).
+IEEE Transactions on Evolutionary Computation 6, 182–197, 2002) with a budget of LUTs and multipliers. The accuracy
+comes from a function of yours, LUTs, multipliers and energy from the [energy model](energy.md).
 [Tutorial 51](../tutorials/51_nas.md) goes through a search.
 
 ## Search Space

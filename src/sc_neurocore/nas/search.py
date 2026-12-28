@@ -81,8 +81,11 @@ class NASResult:
                 f"E={a.fitness_energy_nj:.1f}nJ"
             )
         if self.all_evaluated and not self.pareto_front:
-            smallest = min(a.fitness_luts for a in self.all_evaluated)
-            lines.append(f"  none fits into the budget; the smallest needs {smallest} LUTs")
+            smallest = min(self.all_evaluated, key=lambda a: a.fitness_luts)
+            lines.append(
+                f"  none fits into the budget; the smallest needs {smallest.fitness_luts} LUTs "
+                f"and {smallest.fitness_multipliers} multipliers"
+            )
         return "\n".join(lines)
 
 
@@ -91,6 +94,7 @@ def _evaluate(arch: Architecture, target: str, accuracy_fn: AccuracyFn | None) -
     mean_length = int(np.mean(arch.bitstream_lengths))
     report = estimate(arch.layer_sizes, target=target, bitstream_length=mean_length)
     arch.fitness_luts = report.total_luts
+    arch.fitness_multipliers = report.total_multipliers
     arch.fitness_energy_nj = report.energy_per_inference_nj
 
     if accuracy_fn is None:
@@ -104,18 +108,26 @@ def _evaluate(arch: Architecture, target: str, accuracy_fn: AccuracyFn | None) -
 
 
 def _points(
-    archs: Sequence[Architecture], max_luts: int
+    archs: Sequence[Architecture], budget: tuple[int, int]
 ) -> tuple[list[tuple[float, ...]], list[int]]:
-    """Return accuracy and energy, better the smaller, and the LUTs above the budget."""
+    """Return accuracy and energy, better the smaller, and what lies above the budget.
+
+    The budget holds LUTs and multipliers; those above it are added up.
+    """
+    max_luts, max_multipliers = budget
     return (
         [(-arch.fitness_accuracy, arch.fitness_energy_nj) for arch in archs],
-        [max(arch.fitness_luts - max_luts, 0) for arch in archs],
+        [
+            max(arch.fitness_luts - max_luts, 0)
+            + max(arch.fitness_multipliers - max_multipliers, 0)
+            for arch in archs
+        ],
     )
 
 
-def _ranked(population: Sequence[Architecture], max_luts: int) -> list[Architecture]:
+def _ranked(population: Sequence[Architecture], budget: tuple[int, int]) -> list[Architecture]:
     """Return the population from best to worst."""
-    return [population[i] for i in ranked(*_points(population, max_luts))]
+    return [population[i] for i in ranked(*_points(population, budget))]
 
 
 def nas(
@@ -126,6 +138,7 @@ def nas(
     max_luts: int | None = None,
     accuracy_fn: AccuracyFn | None = None,
     seed: int = 42,
+    max_multipliers: int | None = None,
 ) -> NASResult:
     """Search a space for the best trade-offs of accuracy and energy.
 
@@ -150,6 +163,8 @@ def nas(
         it a formula stands in that grows with the weights and the lengths and knows no task.
     seed : int, default=42
         Seed of the random numbers. The same seed gives the same result.
+    max_multipliers : int | None, default=None
+        Budget of hardware multipliers. None stands for all multipliers of the target.
 
     Returns
     -------
@@ -167,7 +182,10 @@ def nas(
         raise ValueError(problem)
     if population_size < 1 or generations < 0:
         raise ValueError("population_size must be at least 1 and generations at least 0")
-    budget = TARGETS[target].total_luts if max_luts is None else max_luts
+    budget = (
+        TARGETS[target].total_luts if max_luts is None else max_luts,
+        TARGETS[target].total_dsp if max_multipliers is None else max_multipliers,
+    )
     rng = np.random.RandomState(seed)
     known: dict[object, Architecture] = {}
 

@@ -392,7 +392,6 @@
 "src/sc_neurocore/digital_twin/twinsync.py" = { DOC101 = 4, DOC103 = 4, DOC105 = 15, DOC203 = 16, DOC601 = 3, DOC602 = 2, DOC603 = 5, DOC605 = 6 }
 "src/sc_neurocore/distillation/distill.py" = { DOC105 = 3, DOC203 = 2, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/doctor/__init__.py" = { D205 = 1, D209 = 1 }
-"src/sc_neurocore/doctor/diagnose.py" = { D101 = 1, D102 = 2, DOC105 = 1 }
 "src/sc_neurocore/drivers/physical_twin.py" = { D100 = 1 }
 "src/sc_neurocore/drivers/verify_hardware_link.py" = { DOC105 = 1 }
 "src/sc_neurocore/edge/__init__.py" = { D205 = 1 }

@@ -23,8 +23,8 @@ print(format_table(compare(network, bitstream_length=256)))
 Platform            Latency   Throughput      Power     Energy Notes
                        (ms)      (inf/s)       (mW)       (nJ)
 ---------------------------------------------------------------------------
-fpga_artix7            0.01     193798.4       2.05      10.56 fits 18%
-fpga_ice40             0.01     193798.4       4.21      21.72 EXCEEDS 152%
+fpga_artix7            0.01     193798.4       7.63      39.39 fits, 69% of the LUTs, at 100 MHz
+fpga_ice40             0.01     193798.4      48.96     252.63 exceeds the LUT budget, 1771% of the LUTs, at 100 MHz (no routed layer reached more than 36 MHz)
 rust                   0.42       2381.0   10000.00 4200000.00 assumes 0.1 µs per neuron and step
 python                 4.20        238.1   10000.00 42000000.00 assumes 1 µs per neuron and step
 ```
@@ -35,14 +35,19 @@ estimate has one:
 
 ```python
 for r in compare(network, platforms=["fpga_ice40", "fpga_ecp5", "fpga_artix7", "fpga_zynq"]):
-    print(f"{r.platform:12} {r.latency_ms * 1000:5.2f} µs  {r.energy_per_inf_nj:5.1f} nJ  {r.notes}")
+    print(f"{r.platform:12} {r.latency_ms * 1000:5.2f} µs  {r.energy_per_inf_nj:5.1f} nJ")
+    print("            ", r.notes)
 ```
 
 ```text
-fpga_artix7   5.16 µs   10.6 nJ  fits 18%
-fpga_zynq     5.16 µs   10.6 nJ  fits 22%
-fpga_ecp5     5.16 µs   14.6 nJ  fits 14%
-fpga_ice40    5.16 µs   21.7 nJ  EXCEEDS 152%
+fpga_artix7   5.16 µs   39.4 nJ
+             fits, 69% of the LUTs, at 100 MHz
+fpga_zynq     5.16 µs   39.4 nJ
+             fits, 82% of the LUTs, at 100 MHz
+fpga_ecp5     5.16 µs   87.4 nJ
+             exceeds the multiplier budget, 84% of the LUTs, at 100 MHz (no routed layer reached more than 38 MHz)
+fpga_ice40    5.16 µs  252.6 nJ
+             exceeds the LUT budget, 1771% of the LUTs, at 100 MHz (no routed layer reached more than 36 MHz)
 ```
 
 A name that is not known gives a row that says so, and no error:
@@ -71,8 +76,8 @@ Three things follow from that:
 - **The rows do different work.** The processor rows run `duration / dt` time steps, 100 by default.
   The FPGA rows run one bitstream through each layer. The factor between them is therefore no
   advantage of the FPGA.
-- **The FPGA rows are as rough as the estimate.** Its clock and its look-up tables are optimistic, as
-  Tutorial 41 shows with a synthesis.
+- **The FPGA rows are as rough as the estimate.** Its look-up tables follow from syntheses, but no
+  routed layer reached the clock of 100 MHz, as the notes say.
 
 ```python
 few, many = (compare([(inputs, 32)], platforms=["python"])[0] for inputs in (10, 10_000))

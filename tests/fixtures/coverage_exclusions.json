@@ -356,11 +356,6 @@
    "code_sha256": "40ddfdbf39a4954897eda7a83f25d44c80a7380771ed770d85fa5904ff103599"
   },
   {
-   "path": "src/sc_neurocore/doctor/diagnose.py",
-   "function": "_check_hardware",
-   "code_sha256": "675c27cf4847cf5fe49a5f482bda542d78000419b6e9638d968a5435457c5b93"
-  },
-  {
    "path": "src/sc_neurocore/hub/bundle.py",
    "function": "build_model_zoo_index",
    "code_sha256": "e256ee8e7aff6957a781d8328f0f68e26996564c81fa458da59fbca2305138ad"

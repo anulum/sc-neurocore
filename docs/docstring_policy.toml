@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6762
+expected_file_count = 6763
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -439,6 +439,10 @@ rationale = "Runtime dynamic SC adaptation with Hamming(7,4) ECC."
 [[file]]
 path = "src/sc_neurocore/digital_twin/mismatch.py"
 rationale = "FPGA imperfections that are applied to a network while it is trained."
+
+[[file]]
+path = "src/sc_neurocore/doctor/diagnose.py"
+rationale = "Architecture checks whose advice a user follows: each rule states its condition and its limit."
 
 [[file]]
 path = "src/sc_neurocore/edge/lfsr.py"

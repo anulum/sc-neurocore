@@ -2767,7 +2767,7 @@
         "numeric": [
           "numpy calls"
         ],
-        "operators": 3,
+        "operators": 5,
         "basis": "a"
       },
       "stubs": [
@@ -2775,7 +2775,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/diagnose.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "171/209",
+          "verbatim_line_share": "161/209",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"

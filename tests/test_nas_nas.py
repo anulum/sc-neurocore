@@ -19,6 +19,7 @@ import numpy as np
 import pytest
 
 from sc_neurocore.energy import estimate
+from sc_neurocore.energy.fpga_models import TARGETS
 from sc_neurocore.nas import Architecture, NASResult, SearchSpace, nas
 
 
@@ -34,6 +35,10 @@ def _small_space(**choices: list[int]) -> SearchSpace:
         L_choices=choices.get("lengths", [32, 64, 128, 256]),
         delay_choices=choices.get("delays", [0]),
     )
+
+
+#: Budgets that every network of the small space keeps.
+UNLIMITED = {"max_luts": 10**9, "max_multipliers": 10**9}
 
 
 def _score(arch: Architecture) -> float:
@@ -84,7 +89,7 @@ def _values(front: list[Architecture]) -> list[tuple[float, float]]:
 def test_the_search_finds_the_front_of_a_space_that_can_be_counted(seed: int) -> None:
     """The front equals the one of a comparison of every network with every other."""
     space = _small_space()
-    result = nas(space, "artix7", population_size=20, generations=15, accuracy_fn=_score, seed=seed)
+    result = nas(space, "artix7", 20, 15, **UNLIMITED, accuracy_fn=_score, seed=seed)
     assert _values(result.pareto_front) == _best(_every_network(space))
 
 
@@ -95,8 +100,8 @@ def test_the_search_finds_more_than_drawing_at_random() -> None:
     whole = set(_best(_every_network(space)))
     chosen = drawn = 0
     for seed in range(8):
-        search = nas(space, "artix7", 20, 9, max_luts=10**9, accuracy_fn=_score, seed=seed)
-        chance = nas(space, "artix7", 200, 0, max_luts=10**9, accuracy_fn=_score, seed=seed)
+        search = nas(space, "artix7", 20, 9, **UNLIMITED, accuracy_fn=_score, seed=seed)
+        chance = nas(space, "artix7", 200, 0, **UNLIMITED, accuracy_fn=_score, seed=seed)
         assert search.total_evaluations <= chance.total_evaluations == 200
         chosen += len(whole & set(_values(search.pareto_front)))
         drawn += len(whole & set(_values(chance.pareto_front)))
@@ -133,7 +138,7 @@ def test_the_search_ends_when_a_space_is_used_up() -> None:
 def test_the_front_belongs_to_everything_that_was_evaluated() -> None:
     """Each network of the front is a trade-off of its own, the most accurate one first."""
     space = SearchSpace(8, 3)
-    result = nas(space, "artix7", 20, 8, max_luts=10**9, accuracy_fn=_score, seed=3)
+    result = nas(space, "artix7", 20, 8, **UNLIMITED, accuracy_fn=_score, seed=3)
     front = _values(result.pareto_front)
     assert front == _best(_values(result.all_evaluated))
     assert result.best_accuracy() is result.pareto_front[0]
@@ -158,15 +163,30 @@ def test_a_network_over_the_budget_keeps_its_accuracy_and_leaves_the_front() -> 
     assert max(arch.fitness_luts for arch in result.pareto_front) <= 3000
 
 
+def test_the_multipliers_have_a_budget_of_their_own() -> None:
+    """A network that has the look-up tables but not the multipliers leaves the front."""
+    space = _small_space()
+    all_of_the_device = nas(space, "artix7", 10, 8, accuracy_fn=_score, seed=2)
+    over = [arch for arch in all_of_the_device.all_evaluated if arch.fitness_multipliers > 240]
+    assert over
+    assert all(arch.fitness_luts <= 63_400 for arch in over)
+    assert max(arch.fitness_multipliers for arch in all_of_the_device.pareto_front) <= 240
+
+    narrow = nas(space, "artix7", 10, 8, max_multipliers=100, accuracy_fn=_score, seed=2)
+    assert narrow.pareto_front
+    assert max(arch.fitness_multipliers for arch in narrow.pareto_front) <= 100
+
+
 def test_the_search_finds_its_way_into_a_narrow_budget() -> None:
     """The first networks are all too large; smaller ones come from the smallest of them."""
     space = SearchSpace(16, 4, min_layers=4, max_layers=4)
     fits = 9000
     start = nas(space, "artix7", 10, 0, max_luts=fits, seed=0)
     assert start.pareto_front == []
-    smallest = min(arch.fitness_luts for arch in start.all_evaluated)
+    smallest = min(start.all_evaluated, key=lambda arch: arch.fitness_luts)
     assert start.summary().endswith(
-        f"none fits into the budget; the smallest needs {smallest} LUTs"
+        f"none fits into the budget; the smallest needs {smallest.fitness_luts} LUTs "
+        f"and {smallest.fitness_multipliers} multipliers"
     )
     assert start.total_evaluations == 10
     result = nas(space, "artix7", 10, 30, max_luts=fits, seed=0)
@@ -175,11 +195,15 @@ def test_the_search_finds_its_way_into_a_narrow_budget() -> None:
 
 
 def test_the_budget_is_that_of_the_target_when_none_is_given() -> None:
-    """The largest networks do not fit into an iCE40 and are left out of its front."""
-    space = SearchSpace(64, 10, width_choices=[8, 256])
-    small = nas(space, "ice40", 20, 5)
-    assert max(arch.fitness_luts for arch in small.all_evaluated) > 7680
-    assert all(arch.fitness_luts <= 7680 for arch in small.pareto_front)
+    """The largest networks do not fit into an ECP5 and are left out of its front."""
+    device = TARGETS["ecp5"]
+    result = nas(SearchSpace(64, 10, width_choices=[8, 256]), "ecp5", 20, 5)
+    assert max(arch.fitness_luts for arch in result.all_evaluated) > device.total_luts
+    assert max(arch.fitness_multipliers for arch in result.all_evaluated) > device.total_dsp
+    assert result.pareto_front
+    for arch in result.pareto_front:
+        assert arch.fitness_luts <= device.total_luts
+        assert arch.fitness_multipliers <= device.total_dsp
 
 
 def test_the_same_seed_gives_the_same_result() -> None:

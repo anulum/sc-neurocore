@@ -15,7 +15,7 @@ space = SearchSpace(
     min_layers=1,
     max_layers=3,       # the output layer included
 )
-result = nas(space, target="ice40", population_size=50, generations=20)
+result = nas(space, target="artix7", population_size=50, generations=20)
 
 best = result.best_accuracy()
 print("most accurate:", best.layer_widths, best.bitstream_lengths, best.fitness_luts, "LUTs")
@@ -24,13 +24,13 @@ print("least energy: ", cheapest.layer_widths, cheapest.bitstream_lengths, cheap
 ```
 
 ```text
-most accurate: [8, 8, 10] [128, 512, 128] 7278 LUTs
-least energy:  [10] [32] 4660 LUTs
+most accurate: [32, 16, 10] [256, 512, 32] 51109 LUTs
+least energy:  [10] [32] 12517 LUTs
 ```
 
 `result.pareto_front` holds every network that no other one beats in both accuracy and energy, and `result.summary()`
 prints it. It is empty when nothing fits into the budget. That happens soon: 784 inputs, an image of 28 by 28 pixels,
-need more than 40,000 LUTs even without a hidden layer. `best_accuracy()` and `best_efficiency()` return `None` then.
+need more than 130,000 LUTs even without a hidden layer. `best_accuracy()` and `best_efficiency()` return `None` then.
 
 ## Your own accuracy
 
@@ -68,15 +68,15 @@ only when your accuracy function uses them.
 
 ## Budgets
 
-| Target | LUTs |
-|--------|-----:|
-| `ice40` | 7,680 |
-| `ecp5` | 83,640 |
-| `artix7` | 63,400 |
-| `zynq` | 53,200 |
+| Target | LUTs | Multipliers |
+|--------|-----:|------------:|
+| `ice40` | 7,680 | none, products take LUTs |
+| `ecp5` | 83,640 | 156 |
+| `artix7` | 63,400 | 240 |
+| `zynq` | 53,200 | 220 |
 
-`max_luts` sets a budget of your own. A network over the budget never stands in the front, but the search may still
-derive smaller ones from it.
+`max_luts` and `max_multipliers` set budgets of your own. A network over one of them never stands in the front, but
+the search may still derive smaller ones from it. A neuron takes four multipliers, so they are often used up first.
 
 ## After the search
 
