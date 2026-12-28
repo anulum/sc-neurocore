@@ -58,11 +58,26 @@ def test_studio_extra_installs_what_the_canvas_nir_export_imports() -> None:
     nir_pins = [
         pin for pin in optional_dependencies["nir"] if re.split(r"[<>=!~\[; ]", pin)[0] == "nir"
     ]
-    assert nir_pins == ["nir>=1.0,<1.0.9"]
+    assert nir_pins == ["nir>=1.0.4,<1.0.9"]
     for extra in ("studio", "full"):
         assert "nir>=1.0.7,<1.0.9" in optional_dependencies[extra]
     hub = (REPO_ROOT / "requirements" / "hub.in").read_text(encoding="utf-8")
     assert "nir>=1.0.7" in hub.splitlines()
+
+
+def test_the_lowest_nir_of_the_bridge_is_one_that_a_hosted_job_runs() -> None:
+    """The range of the bridge begins with the NIR of the Sinabs profile.
+
+    That job is the only one with an older NIR, so a lower bound would promise versions
+    that nothing tests.
+    """
+    optional_dependencies = _optional_dependencies()
+    (oldest,) = (
+        pin.partition("==")[2]
+        for pin in optional_dependencies["interop-sinabs"]
+        if pin.startswith("nir==")
+    )
+    assert any(pin.startswith(f"nir>={oldest},") for pin in optional_dependencies["nir"])
 
 
 def test_studio_extra_installs_what_candidate_packages_import() -> None:

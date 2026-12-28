@@ -9,7 +9,7 @@
 name: NIR Spec Canary
 
 # Early-warning canary for upstream NIR drift. Installs the absolute latest `nir`
-# release (deliberately bypassing the `nir>=1.0,<2.0` cap in pyproject) and runs
+# release (deliberately bypassing the upper bound of the `nir` extra in pyproject) and runs
 # the NIR spec-conformance drift detector. It goes red when a new nir release adds
 # a primitive SC-NeuroCore does not cover or breaks the NIRNode API, so we learn
 # about it from a scheduled run instead of from a user. Not a merge gate; the

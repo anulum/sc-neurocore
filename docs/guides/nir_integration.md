@@ -241,6 +241,8 @@ Sinabs 3.1.3 requires NIR at most 1.0.4; NIRTorch 2.0.3 and later require
 NIR at least 1.0.6. The separate legacy profile resolves this conflict.
 It has no CubaLI primitive or reset-voltage field: nonzero reset voltages and
 CubaLI export are refused where that schema cannot represent them.
+NIR 1.0.4 is therefore the oldest version the `nir` extra accepts; the `studio`
+and `full` extras need 1.0.7.
 
 ### snnTorch and PyTorch inference
 
