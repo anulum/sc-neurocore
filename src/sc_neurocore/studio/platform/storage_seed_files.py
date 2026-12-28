@@ -18,7 +18,7 @@ import os
 import socket
 import stat
 from tempfile import TemporaryFile
-from typing import BinaryIO
+from typing import IO
 
 from sc_neurocore.studio.platform.storage_peer import read_verified_frame, require_storage_peer
 from sc_neurocore.studio.platform.storage_seed_ingress import validate_storage_seed_manifest
@@ -29,7 +29,7 @@ class ReceivedStorageSeedFile:
     """One logical seed and the digest of bytes actually received from the wire."""
 
     name: str
-    stream: BinaryIO
+    stream: IO[bytes]
     size: int
     sha256: str
 

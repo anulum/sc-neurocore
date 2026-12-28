@@ -13,7 +13,7 @@ from __future__ import annotations
 from abc import abstractmethod
 import re
 from dataclasses import dataclass
-from typing import BinaryIO, Protocol
+from typing import IO, Protocol
 
 from sc_neurocore.studio.platform.recording_limits import RECORDING_KINDS, RecordingKind
 
@@ -61,7 +61,7 @@ class StagedRecording:
 
     actor: str
     declaration: RecordingDeclaration
-    stream: BinaryIO
+    stream: IO[bytes]
     expires_at: float
     offset: int = 0
     sealed: bool = False

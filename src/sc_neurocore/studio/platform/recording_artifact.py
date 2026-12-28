@@ -15,7 +15,7 @@ from collections.abc import Iterator
 from contextlib import ExitStack
 from dataclasses import dataclass
 from tempfile import TemporaryFile
-from typing import BinaryIO
+from typing import IO
 
 from sc_neurocore.studio.platform.jobs_models import (
     StudioJobArtifact,
@@ -95,7 +95,7 @@ class RecordingArtifact:
     """An unlinked, immutable snapshot of one verified download."""
 
     artifact: StudioJobArtifact
-    stream: BinaryIO
+    stream: IO[bytes]
 
     def chunks(self, chunk_bytes: int = RECORDING_CHUNK_BYTES) -> Iterator[bytes]:
         """Stream bounded chunks and release the snapshot on completion."""
