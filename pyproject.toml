@@ -625,7 +625,7 @@ omit = [
     # NIR bridge: all of its modules are measured; the interoperability job adds what needs
     # NIR 1.0.4 or snnTorch.
     # JAX: the hosted leg of the jax extra measures the backend and the dense layer.
-    # --- Neuron model files below 100 % in the measured union (114 of 177) ---
+    # --- Neuron model files below 100 % in the measured union ---
     # Listed one by one; every other neurons/models/ file is measured and must stay at 100 %.
     # Measurement and reasons: tests/fixtures/neuron_models_coverage_ml350_0babf4e1c.json,
     # pinned both ways by tests/test_neuron_models_coverage_omit.py. A file that the hosted
