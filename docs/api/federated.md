@@ -54,8 +54,11 @@ interrupt from the keyboard until the round is charged to the budget.
   ε covers that: the status then reports `range_disclosed`, and the certificate is never compliant.
 - Give each client its own unpredictable `rng`. Without one it draws from a generator made from its
   number, which repeats a simulation exactly and protects nothing.
-- A `sampling_rate` below 1 saves work, but no ε. Anybody who knows the number of a round can repeat its
-  draw, so do not lower the cost with `amplified_epsilon`.
+- A `sampling_rate` below 1 saves work, but no ε: the aggregator sees which clients send, so do not lower
+  the cost with `amplified_epsilon`. Without `rng` the draw follows from the number of the round, so that a
+  simulation repeats exactly. Give `FederatedRound` an unpredictable `rng` when others must not be able to
+  repeat the draw.
+- A draw can be empty. Such a round counts, costs nothing and returns zeros.
 - The aggregator checks each update against the client's commitment. This shows that the update was not
   changed after the commitment, not that the client computed it honestly.
 

@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import math
 import secrets
+from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -685,20 +686,15 @@ def poisson_subsample(
     Returns
     -------
     List[FederatedClient]
-        The drawn clients in their order, or the first client alone if the draw is empty.
+        The drawn clients in their order. The draw can be empty.
 
     Notes
     -----
-    A draw makes a round more private only while nobody can tell who was drawn, and only if an
-    empty draw stays empty. :class:`FederatedRound` draws with a generator made from the number of
-    the round, so anybody who knows the number knows the clients: do not use
+    A draw makes a round more private only for those who cannot tell who was drawn. The aggregator
+    of a :class:`FederatedRound` can, because every drawn client sends it bitstreams: do not use
     :func:`amplified_epsilon` for its rounds.
     """
-    selected = []
-    for c in clients:
-        if rng.random() < sampling_rate:
-            selected.append(c)
-    return selected if selected else [clients[0]]  # at least one
+    return [client for client in clients if rng.random() < sampling_rate]
 
 
 # ── Convergence Tracker ──────────────────────────────────────────────
@@ -774,10 +770,19 @@ class FederatedRound:
     convergence: ConvergenceTracker = field(default_factory=ConvergenceTracker)
     #: Largest L2 norm of an update; 0 switches clipping off, and the true range is then disclosed.
     clip_norm: float = 0.0
-    #: Probability with which a client takes part in a round. The draw follows from the number of the
-    #: round and hides nobody.
+    #: Probability with which a client takes part in a round.
     sampling_rate: float = 1.0
     audit_log: Any = None
+    #: The generator that draws the clients. Without one the draw follows from the number of the
+    #: round: a simulation repeats it exactly, and so can anybody who knows the number.
+    rng: Optional[np.random.Generator] = None
+
+    def __post_init__(self) -> None:
+        """Refuse a sampling rate that is no probability of taking part."""
+        if not 0.0 < self.sampling_rate <= 1.0:
+            raise ValueError(
+                f"sampling_rate must be above 0 and at most 1, got {self.sampling_rate}"
+            )
 
     def run(
         self,
@@ -800,40 +805,44 @@ class FederatedRound:
         -------
         Optional[np.ndarray[Any, Any]]
             The aggregated gradient, or None for a round that would pass the target of the
-            accountant. Such a round does not start: no client trains and nothing is sent.
+            accountant. Such a round does not start: no client trains and nothing is sent. A round
+            for which no client was drawn gives zeros. It counts, but it costs nothing, because
+            nobody sends anything.
 
         Raises
         ------
         ValueError
             If the bitstreams of a client do not match its commitment. The round then aggregates
             nothing, but its privacy budget is spent, because the bitstreams have left the clients.
+            If two clients have one ``client_id``: the budget holds for each participant, and one
+            that stands twice would release twice what is charged.
 
         Notes
         -----
         A gradient that is not finite ends the round with a ``ValueError`` too, and any other error
         or an interrupt may end it before its budget is charged. Nothing has left the clients then,
-        so the round does not count and costs nothing, and every client is as it was before.
+        so the round does not count and costs nothing, and every client is as it was before. The
+        next round then draws the same clients again.
         """
-        # Client subsampling
-        if self.sampling_rate < 1.0:
-            rng = np.random.default_rng(self.round_number + 1)
-            active = poisson_subsample(self.clients, self.sampling_rate, rng)
-            active_indices = [self.clients.index(c) for c in active]
-        else:
-            active = self.clients
-            active_indices = list(range(len(self.clients)))
-
-        # A client sends one stream for each column of its data.
-        plan = [
-            (client.encoder.dp, data_per_client[idx].shape[1] * client.encoder.bitstream_length)
-            for idx, client in zip(active_indices, active)
-        ]
-        if not self.accountant.allows(*self._costliest(plan)):
-            return None
-
-        before = [_ClientState.of(client) for client in active]
-        charged = self.accountant.rounds_consumed
+        self._refuse_double_clients()
+        draw = None if self.rng is None else self.rng.bit_generator.state
+        before: List[Tuple[FederatedClient, _ClientState]] = []
+        number, charged = self.round_number, self.accountant.rounds_consumed
         try:
+            active_indices = self._draw()
+            active = [self.clients[idx] for idx in active_indices]
+            if not active:
+                return self._without_clients(data_per_client[0].shape[1])
+
+            # A client sends one stream for each column of its data.
+            plan = [
+                (client.encoder.dp, data_per_client[idx].shape[1] * client.encoder.bitstream_length)
+                for idx, client in zip(active_indices, active)
+            ]
+            if not self.accountant.allows(*self._costliest(plan)):
+                return None
+
+            before = [(client, _ClientState.of(client)) for client in active]
             low, high, all_bitstreams, all_commitments, all_nonces = self._prepare(
                 active,
                 [data_per_client[idx] for idx in active_indices],
@@ -847,28 +856,10 @@ class FederatedRound:
             ]
             self.accountant.consume_round(*self._costliest(sent))
         finally:
-            # The charge decides whether there was a round, also when an error or the keyboard
-            # ends it: before it nothing has left the clients.
-            if self.accountant.rounds_consumed > charged:
-                self.round_number += 1
-                if not self.clip_norm > 0:
-                    self.accountant.range_disclosed = True
-            else:
-                for client, state in zip(active, before):
-                    state.give_back(client)
+            self._settle(number, charged, before, draw)
 
         verified = self.aggregator.verify_commitments(all_bitstreams, all_commitments, all_nonces)
-        altered = [client.client_id for client, matches in zip(active, verified) if not matches]
-        if altered:
-            if self.audit_log is not None:
-                self.audit_log.log_round(
-                    round_number=self.round_number,
-                    num_active=len(active),
-                    epsilon_consumed=self.accountant.current_epsilon(),
-                    grad_norm=None,
-                    refused_clients=altered,
-                )
-            raise ValueError(f"the bitstreams of clients {altered} do not match their commitments")
+        self._refuse_altered(active, verified)
 
         # Select weights for active clients
         if client_weights is not None:
@@ -894,6 +885,79 @@ class FederatedRound:
             )
 
         return aggregated_grads
+
+    def _refuse_double_clients(self) -> None:
+        """Refuse two clients of one ``client_id``."""
+        named = Counter(client.client_id for client in self.clients)
+        twice = sorted(name for name, count in named.items() if count > 1)
+        if twice:
+            raise ValueError(f"more than one client has the client_id {twice[0]}")
+
+    def _refuse_altered(self, active: List[FederatedClient], verified: List[bool]) -> None:
+        """Log and refuse a round in which bitstreams do not match their commitment."""
+        altered = [client.client_id for client, matches in zip(active, verified) if not matches]
+        if not altered:
+            return
+        if self.audit_log is not None:
+            self.audit_log.log_round(
+                round_number=self.round_number,
+                num_active=len(active),
+                epsilon_consumed=self.accountant.current_epsilon(),
+                grad_norm=None,
+                refused_clients=altered,
+            )
+        raise ValueError(f"the bitstreams of clients {altered} do not match their commitments")
+
+    def _draw(self) -> List[int]:
+        """Return the places of the clients that take part in the coming round."""
+        if self.sampling_rate >= 1.0:
+            return list(range(len(self.clients)))
+        rng = np.random.default_rng(self.round_number + 1) if self.rng is None else self.rng
+        drawn = {
+            client.client_id for client in poisson_subsample(self.clients, self.sampling_rate, rng)
+        }
+        return [idx for idx, client in enumerate(self.clients) if client.client_id in drawn]
+
+    def _take_back(self, draw: Any) -> None:
+        """Put the generator of the caller where it was before the draw of a round that did not count."""
+        if self.rng is not None:
+            self.rng.bit_generator.state = draw
+
+    def _settle(
+        self,
+        number: int,
+        charged: int,
+        before: List[Tuple[FederatedClient, _ClientState]],
+        draw: Any,
+    ) -> None:
+        """Count the round if its budget was charged, else give the clients and the draw back.
+
+        The charge decides whether there was a round, also when an error or the keyboard ends it:
+        before it nothing has left the clients. A round without clients has none and is the only
+        one that has its number by now.
+        """
+        if self.accountant.rounds_consumed > charged:
+            self.round_number += 1
+            if not self.clip_norm > 0:
+                self.accountant.range_disclosed = True
+        elif self.round_number == number:
+            # A generator that the clients share with the round stands behind the draw in their
+            # states, so the draw is taken back after them.
+            for client, state in before:
+                state.give_back(client)
+            self._take_back(draw)
+
+    def _without_clients(self, features: int) -> np.ndarray[Any, Any]:
+        """Count a round for which nobody was drawn, and return its gradient of zeros."""
+        self.round_number += 1
+        if self.audit_log is not None:
+            self.audit_log.log_round(
+                round_number=self.round_number,
+                num_active=0,
+                epsilon_consumed=self.accountant.current_epsilon(),
+                grad_norm=None,
+            )
+        return np.zeros(features)
 
     def _prepare(
         self,
@@ -1179,8 +1243,9 @@ def amplified_epsilon(
 
     Notes
     -----
-    The bound needs a sample that stays secret and may be empty. The draw of
-    :class:`FederatedRound` is neither, so its rounds cost what their accountant says.
+    The bound needs a sample that stays secret. The aggregator of a :class:`FederatedRound`
+    receives the bitstreams of each drawn client and so knows the sample. Its rounds therefore cost
+    what their accountant says.
     """
     if sampling_rate >= 1.0:
         return base_epsilon

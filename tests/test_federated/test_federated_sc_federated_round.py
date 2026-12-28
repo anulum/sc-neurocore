@@ -56,6 +56,7 @@ class TestFederatedRound:
         clip_norm: float = 0.0,
         sampling_rate: float = 1.0,
         audit_log: AuditLog | None = None,
+        rng: np.random.Generator | None = None,
     ) -> FederatedRound:
         enc = SCGradientEncoder(bitstream_length=128, dp=DPMechanism(epsilon=epsilon))
         clients = [FederatedClient(client_id=i, encoder=enc) for i in range(num_clients)]
@@ -68,6 +69,7 @@ class TestFederatedRound:
             clip_norm=clip_norm,
             sampling_rate=sampling_rate,
             audit_log=audit_log,
+            rng=rng,
         )
 
     def _assert_same_clients(self, first: FederatedRound, second: FederatedRound) -> None:
@@ -194,6 +196,127 @@ class TestFederatedRound:
         )
         assert expected is not None
         np.testing.assert_array_equal(fr.run(data, labels, client_weights=weights), expected)
+
+    @pytest.mark.parametrize("own_generator", [False, True])
+    def test_a_round_for_which_nobody_was_drawn_changes_only_its_number(
+        self, own_generator: bool
+    ) -> None:
+        """It gives zeros, costs nothing and stands in the audit log without a gradient."""
+        rng = np.random.default_rng(42)
+        log = AuditLog()
+        draw = np.random.default_rng(1) if own_generator else None
+        fr = self._make_round(sampling_rate=1e-9, clip_norm=1.0, audit_log=log, rng=draw)
+        data = [rng.standard_normal((10, 4)) for _ in range(3)]
+        labels = [rng.standard_normal(10) for _ in range(3)]
+        for number in (1, 2):
+            result = fr.run(data, labels)
+            assert result is not None
+            np.testing.assert_array_equal(result, np.zeros(4))
+            assert fr.round_number == number
+        if draw is not None:
+            # The round counts, so the next one takes the next draw and not the same one for ever.
+            twice = np.random.default_rng(1)
+            for _ in range(2):
+                poisson_subsample(fr.clients, 1e-9, twice)
+            assert draw.bit_generator.state == twice.bit_generator.state
+        assert (fr.accountant.rounds_consumed, fr.accountant.current_epsilon()) == (0, 0.0)
+        assert fr.convergence.grad_norms == []
+        assert [(entry.num_active_clients, entry.grad_norm) for entry in log.entries] == [
+            (0, None),
+            (0, None),
+        ]
+        self._assert_same_clients(fr, self._make_round(clip_norm=1.0))
+
+    def test_an_empty_round_without_an_audit_log(self) -> None:
+        """The log is optional here as in every other round."""
+        fr = self._make_round(sampling_rate=1e-9)
+        result = fr.run([np.ones((2, 5))] * 3, [np.ones(2)] * 3)
+        assert result is not None and result.shape == (5,)
+
+    def test_the_generator_of_the_caller_draws_the_clients(self) -> None:
+        """Each round takes the next draw of that generator, whatever the number of the round."""
+        rng = np.random.default_rng(42)
+        data = [rng.standard_normal((10, 3)) for _ in range(10)]
+        labels = [rng.standard_normal(10) for _ in range(10)]
+        log = AuditLog()
+        fr = self._make_round(
+            num_clients=10, sampling_rate=0.5, audit_log=log, rng=np.random.default_rng(77)
+        )
+        same = np.random.default_rng(77)
+        expected = [len(poisson_subsample(fr.clients, 0.5, same)) for _ in range(6)]
+        for _ in range(6):
+            assert fr.run(data, labels) is not None
+        assert [entry.num_active_clients for entry in log.entries] == expected
+        numbered = [
+            len(poisson_subsample(fr.clients, 0.5, np.random.default_rng(number + 1)))
+            for number in range(6)
+        ]
+        assert expected != numbered
+
+    @pytest.mark.parametrize("reason", ["data", "budget"])
+    def test_a_round_that_does_not_count_gives_its_draw_back(self, reason: str) -> None:
+        """The next round has the clients of the refused one, as without a generator of one's own."""
+        rng = np.random.default_rng(42)
+        data = [rng.standard_normal((10, 3)) for _ in range(10)]
+        labels = [rng.standard_normal(10) for _ in range(10)]
+        draw = np.random.default_rng(77)
+        target = 1e6 if reason == "data" else 1e-3
+        fr = self._make_round(num_clients=10, sampling_rate=0.5, target_eps=target, rng=draw)
+        before = draw.bit_generator.state
+        if reason == "data":
+            with pytest.raises(ValueError, match="is not finite"):
+                fr.run([np.full((10, 3), np.nan)] * 10, labels)
+        else:
+            assert fr.run(data, labels) is None
+        assert draw.bit_generator.state == before
+        assert fr.round_number == 0
+
+    @pytest.mark.parametrize(
+        ("rate", "data", "error"),
+        [
+            (0.99, [np.ones((10, 3))], IndexError),
+            (0.99, [np.ones(10)] * 10, IndexError),
+            (1e-9, [], IndexError),
+        ],
+        ids=["too-few-clients", "no-columns", "nobody-drawn"],
+    )
+    def test_data_that_no_round_can_take_gives_the_draw_back(
+        self, rate: float, data: list[np.ndarray], error: type[Exception]
+    ) -> None:
+        """An error right after the draw leaves the round and its generator where they were."""
+        draw = np.random.default_rng(77)
+        before = draw.bit_generator.state
+        fr = self._make_round(num_clients=10, sampling_rate=rate, rng=draw)
+        with pytest.raises(error):
+            fr.run(data, [np.ones(10)] * 10)
+        assert draw.bit_generator.state == before
+        assert (fr.round_number, fr.accountant.rounds_consumed) == (0, 0)
+
+    def test_a_generator_shared_with_the_clients_goes_back_before_the_draw(self) -> None:
+        """The states of the clients lie behind the draw, so the draw is taken back last."""
+        draw = np.random.default_rng(77)
+        before = draw.bit_generator.state
+        fr = self._make_round(num_clients=10, sampling_rate=0.5, rng=draw)
+        for client in fr.clients:
+            client.rng = draw
+        with pytest.raises(ValueError, match="is not finite"):
+            fr.run([np.full((10, 3), np.nan)] * 10, [np.ones(10)] * 10)
+        assert draw.bit_generator.state == before
+
+    @pytest.mark.parametrize("sampling_rate", [0.5, 1.0])
+    def test_a_client_that_stands_twice_is_refused(self, sampling_rate: float) -> None:
+        """It would release two updates, and the budget would charge one."""
+        fr = self._make_round(num_clients=4, sampling_rate=sampling_rate)
+        fr.clients[3] = fr.clients[1]
+        with pytest.raises(ValueError, match="^more than one client has the client_id 1$"):
+            fr.run([np.ones((10, 3))] * 4, [np.ones(10)] * 4)
+        assert (fr.round_number, fr.accountant.rounds_consumed) == (0, 0)
+
+    @pytest.mark.parametrize("rate", [0.0, -0.5, 1.5, float("nan")])
+    def test_a_rate_that_is_no_probability_of_taking_part_is_refused(self, rate: float) -> None:
+        """A rate of 0 would never have a client, and one above 1 means nothing."""
+        with pytest.raises(ValueError, match="sampling_rate must be above 0 and at most 1"):
+            self._make_round(sampling_rate=rate)
 
     def test_a_client_without_a_finite_gradient_is_named_before_anything_is_sent(self) -> None:
         """The round does not count, costs nothing and runs when the client repairs its data."""

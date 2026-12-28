@@ -33495,6 +33495,8 @@ Tracks loss/gradient-norm across federated rounds.
 ### Class `FederatedRound`
 Orchestrates one complete round of federated SC learning.
 
+- **__post_init__**()
+  - Refuse a sampling rate that is no probability of taking part.
 - **run**(data_per_client, labels_per_client, client_weights)
   - Execute one federated round.
 - **status**()
@@ -33587,13 +33589,12 @@ rng : np.random.Generator
 Returns
 -------
 List&#91;FederatedClient&#93;
-    The drawn clients in their order, or the first client alone if the draw is empty.
+    The drawn clients in their order. The draw can be empty.
 
 Notes
 -----
-A draw makes a round more private only while nobody can tell who was drawn, and only if an
-empty draw stays empty. :class:`FederatedRound` draws with a generator made from the number of
-the round, so anybody who knows the number knows the clients: do not use
+A draw makes a round more private only for those who cannot tell who was drawn. The aggregator
+of a :class:`FederatedRound` can, because every drawn client sends it bitstreams: do not use
 :func:`amplified_epsilon` for its rounds.
 
 ### Function `stochastic_quantize(gradients, levels, rng)`
@@ -33636,8 +33637,9 @@ float
 
 Notes
 -----
-The bound needs a sample that stays secret and may be empty. The draw of
-:class:`FederatedRound` is neither, so its rounds cost what their accountant says.
+The bound needs a sample that stays secret. The aggregator of a :class:`FederatedRound`
+receives the bitstreams of each drawn client and so knows the sample. Its rounds therefore cost
+what their accountant says.
 
 ---
 
