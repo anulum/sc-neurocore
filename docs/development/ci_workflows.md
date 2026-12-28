@@ -60,10 +60,8 @@ job. pyright runs in the job of its name, with the packages of the `lint` job an
 CPU build of PyTorch. Its settings are in `pyrightconfig.json`: the basic mode, with one
 change: a missing import is a warning, because many dependencies are optional.
 
-`ignore` in that file names four files with open findings: the JAX backend and its layer, the
-tracer of the PyTorch conversion, and the export of the NIR bridge. The coverage gate does
-not measure these files yet, and its ratchet refuses new lines in them. A file leaves the
-list when it enters the gate. `tests/test_tools/test_pyright_gate.py` refuses an addition.
+No file of the package is left out: `tests/test_tools/test_pyright_gate.py` refuses an
+`ignore` or `exclude` entry in the settings.
 
 ## Rust runtime checks
 

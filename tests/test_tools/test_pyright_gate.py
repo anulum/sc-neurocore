@@ -10,24 +10,13 @@
 
 from __future__ import annotations
 
-from fnmatch import fnmatch
 import json
 from pathlib import Path
-import tomllib
 from typing import Any
 
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-OPEN_FILES = {
-    f"src/sc_neurocore/{name}"
-    for name in (
-        "accel/jax_backend.py",
-        "layers/jax_dense_layer.py",
-        "nir_bridge/export.py",
-    )
-}
-"""Files whose findings are open: the coverage ratchet admits no new line in them yet."""
 
 
 def _jobs() -> dict[str, Any]:
@@ -79,17 +68,9 @@ def test_the_configuration_reports_every_error_of_the_basic_mode() -> None:
     assert {key: value for key, value in settings.items() if key.startswith("report")} == {
         "reportMissingImports": "warning"
     }
-    assert "exclude" not in settings
 
 
-def test_only_named_files_outside_the_coverage_gate_are_left_out() -> None:
-    """The list shrinks as files enter the gate; a measured file is always checked."""
-    ignored = json.loads((ROOT / "pyrightconfig.json").read_text("utf-8"))["ignore"]
-    omitted = tomllib.loads((ROOT / "pyproject.toml").read_text("utf-8"))["tool"]["coverage"]["run"]
-    assert set(ignored) <= OPEN_FILES
-    for path in ignored:
-        assert (ROOT / path).is_file()
-        assert any(
-            fnmatch(f"/{path}", pattern.replace("${SC_NEUROCORE_SOURCE_ROOT-*}", ""))
-            for pattern in omitted["omit"]
-        )
+def test_no_file_of_the_package_is_left_out() -> None:
+    """Every file under ``src`` is checked; an entry that leaves one out is refused."""
+    settings = json.loads((ROOT / "pyrightconfig.json").read_text("utf-8"))
+    assert {"ignore", "exclude"}.isdisjoint(settings)

@@ -25,11 +25,14 @@ from __future__ import annotations
 
 import math
 import types
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
 from sc_neurocore.exceptions import SCDependencyError, SCEncodingError
+
+if TYPE_CHECKING:
+    from jax import Array
 
 _WHY_NO_JAX: Exception | None
 
@@ -123,7 +126,7 @@ if HAS_JAX:
         if not isinstance(value, int | float) or not math.isfinite(float(value)):
             raise ValueError(f"{name} must be finite")
 
-    def _validate_floating_array(name: str, value: Any) -> jax.Array:
+    def _validate_floating_array(name: str, value: Any) -> Array:
         arr = jnp.asarray(value)
         if not np.issubdtype(np.dtype(arr.dtype), np.floating):
             raise ValueError(f"{name} must be a floating-point array")
@@ -131,7 +134,7 @@ if HAS_JAX:
 
     def _validate_lif_array(
         name: str, value: Any, expected_shape: tuple[int, ...] | None = None
-    ) -> jax.Array:
+    ) -> Array:
         arr = _validate_floating_array(name, value)
         if arr.size == 0 or 0 in arr.shape:
             raise ValueError(f"{name} must be a non-empty floating-point array")
@@ -140,7 +143,7 @@ if HAS_JAX:
         _validate_concrete_finite_array(name, arr)
         return arr
 
-    def _validate_uint64_array(name: str, value: Any) -> jax.Array:
+    def _validate_uint64_array(name: str, value: Any) -> Array:
         arr = jnp.asarray(value)
         if arr.dtype != jnp.uint64:
             raise ValueError(f"{name} must be a non-empty uint64 array")
@@ -155,7 +158,7 @@ if HAS_JAX:
         if not np.isfinite(arr).all():
             raise ValueError(f"{name} must contain only finite values")
 
-    def _validate_layers(weights: list[jax.Array], x: Any) -> tuple[list[jax.Array], jax.Array]:
+    def _validate_layers(weights: list[Array], x: Any) -> tuple[list[Array], Array]:
         """Return the matrices and the input when each one fits the one before."""
         if len(weights) == 0:
             raise ValueError("weights must contain at least one layer")
@@ -186,14 +189,14 @@ if HAS_JAX:
         return validated_weights, x_arr
 
     def _validate_surrogate_inputs(
-        weights: list[jax.Array],
-        x: jax.Array,
-        targets: jax.Array,
+        weights: list[Array],
+        x: Array,
+        targets: Array,
         n_steps: int,
         beta: float,
         threshold: float,
         surrogate_path: str,
-    ) -> tuple[list[jax.Array], jax.Array, jax.Array]:
+    ) -> tuple[list[Array], Array, Array]:
         _validate_positive_int("n_steps", n_steps)
         _validate_positive_finite_scalar("beta", beta)
         _validate_finite_scalar("threshold", threshold)
@@ -222,14 +225,14 @@ if HAS_JAX:
         return validated_weights, x_arr, targets_arr
 
     def _validate_forward_inputs(
-        weights: list[jax.Array],
+        weights: list[Array],
         x: Any,
         n_steps: int,
         v_rest: float,
         v_reset: float,
         v_threshold: float,
         alpha: float,
-    ) -> tuple[list[jax.Array], jax.Array]:
+    ) -> tuple[list[Array], Array]:
         _validate_positive_int("n_steps", n_steps)
         _validate_finite_scalar("v_rest", v_rest)
         _validate_finite_scalar("v_reset", v_reset)
@@ -237,22 +240,22 @@ if HAS_JAX:
         _validate_positive_finite_scalar("alpha", alpha)
         return _validate_layers(weights, x)
 
-    def _fast_sigmoid_grad(v: jax.Array, beta: jax.Array, threshold: jax.Array) -> jax.Array:
+    def _fast_sigmoid_grad(v: Array, beta: Array, threshold: Array) -> Array:
         centered = v - threshold
         return 1.0 / (1.0 + jnp.abs(beta * centered)) ** 2
 
     @jax.custom_vjp
-    def _custom_vjp_superspike(v: jax.Array, beta: jax.Array, threshold: jax.Array) -> jax.Array:
+    def _custom_vjp_superspike(v: Array, beta: Array, threshold: Array) -> Array:
         return (v >= threshold).astype(v.dtype)
 
     def _custom_vjp_superspike_fwd(
-        v: jax.Array, beta: jax.Array, threshold: jax.Array
-    ) -> tuple[jax.Array, tuple[jax.Array, jax.Array, jax.Array]]:
+        v: Array, beta: Array, threshold: Array
+    ) -> tuple[Array, tuple[Array, Array, Array]]:
         return _custom_vjp_superspike(v, beta, threshold), (v, beta, threshold)
 
     def _custom_vjp_superspike_bwd(
-        res: tuple[jax.Array, jax.Array, jax.Array], g: jax.Array
-    ) -> tuple[jax.Array, jax.Array, jax.Array]:
+        res: tuple[Array, Array, Array], g: Array
+    ) -> tuple[Array, Array, Array]:
         v, beta, threshold = res
         grad = _fast_sigmoid_grad(v, beta, threshold)
         return g * grad, jnp.zeros_like(beta), jnp.zeros_like(threshold)
@@ -262,9 +265,7 @@ if HAS_JAX:
         _custom_vjp_superspike_bwd,
     )
 
-    def _legacy_stop_gradient_spike(
-        v: jax.Array, beta: jax.Array, threshold: jax.Array
-    ) -> tuple[jax.Array, jax.Array]:
+    def _legacy_stop_gradient_spike(v: Array, beta: Array, threshold: Array) -> tuple[Array, Array]:
         centered = v - threshold
         surrogate_rate = 1.0 / (1.0 + jnp.abs(beta * centered))
         spike_hard = (v >= threshold).astype(v.dtype)
@@ -272,13 +273,13 @@ if HAS_JAX:
         return surrogate_rate, spike_reset
 
     def _jax_loss_with_custom_vjp_surrogate(
-        weights: list[jax.Array],
-        x: jax.Array,
-        targets: jax.Array,
+        weights: list[Array],
+        x: Array,
+        targets: Array,
         n_steps: int,
         beta: float,
         threshold: float,
-    ) -> jax.Array:
+    ) -> Array:
         batch = x.shape[0]
         spikes_in = x
         beta_arr = jnp.asarray(beta, dtype=x.dtype)
@@ -302,13 +303,13 @@ if HAS_JAX:
         return ce
 
     def _jax_loss_with_legacy_stop_gradient_surrogate(
-        weights: list[jax.Array],
-        x: jax.Array,
-        targets: jax.Array,
+        weights: list[Array],
+        x: Array,
+        targets: Array,
         n_steps: int,
         beta: float,
         threshold: float,
-    ) -> jax.Array:
+    ) -> Array:
         batch = x.shape[0]
         spikes_in = x
         beta_arr = jnp.asarray(beta, dtype=x.dtype)
@@ -334,7 +335,7 @@ if HAS_JAX:
         return ce
 
     @jax.jit
-    def _jax_pack_1d(bits: jax.Array) -> jax.Array:
+    def _jax_pack_1d(bits: Array) -> Array:
         length = bits.size
         pad = (64 - length % 64) % 64
         if pad:
@@ -344,7 +345,7 @@ if HAS_JAX:
         return jnp.sum(chunks.astype(jnp.uint64) * powers, axis=1)
 
     @jax.jit
-    def _jax_pack_2d(bits: jax.Array) -> jax.Array:
+    def _jax_pack_2d(bits: Array) -> Array:
         B, length = bits.shape
         pad = (64 - length % 64) % 64
         if pad:
@@ -394,21 +395,21 @@ def jax_pack_bitstream(bits: Any) -> Any:
 if HAS_JAX:
 
     @jax.jit
-    def _jax_vec_and_impl(a: jax.Array, b: jax.Array) -> jax.Array:
+    def _jax_vec_and_impl(a: Array, b: Array) -> Array:
         """Bitwise AND on packed uint64 arrays (SC multiplication)."""
         return jnp.bitwise_and(a, b)
 
-    def jax_vec_and(a: Any, b: Any) -> jax.Array:
+    def jax_vec_and(a: Any, b: Any) -> Array:
         """Bitwise AND on matching non-empty uint64 packed arrays."""
         a_arr = _validate_uint64_array("a", a)
         b_arr = _validate_uint64_array("b", b)
         if a_arr.shape != b_arr.shape:
             raise ValueError(f"a shape {a_arr.shape} must match b shape {b_arr.shape}")
-        result: jax.Array = _jax_vec_and_impl(a_arr, b_arr)
+        result: Array = _jax_vec_and_impl(a_arr, b_arr)
         return result
 
     @jax.jit
-    def _jax_popcount_impl(packed: jax.Array) -> jax.Array:
+    def _jax_popcount_impl(packed: Array) -> Array:
         """Count the ones of each word by adding neighbouring groups of bits."""
         x = packed.astype(jnp.uint64)
         m1 = jnp.uint64(0x5555555555555555)
@@ -419,24 +420,24 @@ if HAS_JAX:
         x = x - ((x >> jnp.uint64(1)) & m1)
         x = (x & m2) + ((x >> jnp.uint64(2)) & m2)
         x = (x + (x >> jnp.uint64(4))) & m4
-        res: jax.Array = (x * h01) >> jnp.uint64(56)
+        res: Array = (x * h01) >> jnp.uint64(56)
         return res
 
-    def jax_popcount(packed: Any) -> jax.Array:
+    def jax_popcount(packed: Any) -> Array:
         """Count the ones in each word of a non-empty uint64 array."""
         packed_arr = _validate_uint64_array("packed", packed)
-        result: jax.Array = _jax_popcount_impl(packed_arr)
+        result: Array = _jax_popcount_impl(packed_arr)
         return result
 
     @jax.jit
-    def _jax_vec_mac_impl(packed_weights: jax.Array, packed_inputs: jax.Array) -> jax.Array:
+    def _jax_vec_mac_impl(packed_weights: Array, packed_inputs: Array) -> Array:
         """Add up the ones of the products of each row of weights with all inputs."""
         products = jnp.bitwise_and(packed_weights, packed_inputs[None, :, :])
         counts = _jax_popcount_impl(products)
-        res: jax.Array = jnp.sum(counts, axis=(1, 2))
+        res: Array = jnp.sum(counts, axis=(1, 2))
         return res
 
-    def jax_vec_mac(packed_weights: Any, packed_inputs: Any) -> jax.Array:
+    def jax_vec_mac(packed_weights: Any, packed_inputs: Any) -> Array:
         """Multiply packed streams with AND and count the ones of each output.
 
         Parameters
@@ -448,7 +449,7 @@ if HAS_JAX:
 
         Returns
         -------
-        jax.Array
+        Array
             Number of ones of each output.
 
         Raises
@@ -472,20 +473,20 @@ if HAS_JAX:
                 f"packed_weights word dimension {weight_arr.shape[2]} does not match "
                 f"packed_inputs word dimension {input_arr.shape[1]}"
             )
-        result: jax.Array = _jax_vec_mac_impl(weight_arr, input_arr)
+        result: Array = _jax_vec_mac_impl(weight_arr, input_arr)
         return result
 
     @jax.jit
     def _jax_lif_step_impl(
-        v: jax.Array,
-        I_t: jax.Array,
+        v: Array,
+        I_t: Array,
         v_rest: float,
         v_reset: float,
         v_threshold: float,
         alpha: float,
         resistance: float,
-        noise: jax.Array,
-    ) -> tuple[jax.Array, jax.Array]:
+        noise: Array,
+    ) -> tuple[Array, Array]:
         """Advance the voltages of :func:`jax_lif_step` without its checks."""
         v_next = v + (v_rest - v) * alpha + I_t * resistance + noise
         spikes = v_next >= v_threshold
@@ -501,7 +502,7 @@ if HAS_JAX:
         alpha: float,
         resistance: float,
         noise: Any,
-    ) -> tuple[jax.Array, jax.Array]:
+    ) -> tuple[Array, Array]:
         """Advance a vector of leaky integrate-and-fire neurons by one step.
 
         ``dv = (v_rest - v) * alpha + I_t * resistance + noise``. The step has no time
@@ -528,7 +529,7 @@ if HAS_JAX:
 
         Returns
         -------
-        tuple[jax.Array, jax.Array]
+        tuple[Array, Array]
             The new voltages and the spikes as uint8. A :class:`ValueError` says which
             argument is not finite, has another shape or is out of its range.
         """
@@ -540,7 +541,7 @@ if HAS_JAX:
         v_arr = _validate_lif_array("v", v)
         current_arr = _validate_lif_array("I_t", I_t, expected_shape=v_arr.shape)
         noise_arr = _validate_lif_array("noise", noise, expected_shape=v_arr.shape)
-        result: tuple[jax.Array, jax.Array] = _jax_lif_step_impl(
+        result: tuple[Array, Array] = _jax_lif_step_impl(
             v_arr,
             current_arr,
             v_rest,
@@ -553,14 +554,14 @@ if HAS_JAX:
         return result
 
     def jax_forward_pass(
-        weights: list[jax.Array],
+        weights: list[Array],
         x: Any,
         n_steps: int,
         v_rest: float = 0.0,
         v_reset: float = 0.0,
         v_threshold: float = 1.0,
         alpha: float = 0.9,
-    ) -> tuple[list[jax.Array], jax.Array]:
+    ) -> tuple[list[Array], Array]:
         """Run a stack of layers of leaky integrate-and-fire neurons.
 
         A step of a layer: ``v = v_rest + alpha * (v - v_rest) + W @ s_prev``, then a spike
@@ -569,7 +570,7 @@ if HAS_JAX:
 
         Parameters
         ----------
-        weights : list[jax.Array]
+        weights : list[Array]
             One matrix of shape (outputs, inputs) for each layer.
         x : Any
             Input of shape (batch, inputs), the same in every step.
@@ -586,7 +587,7 @@ if HAS_JAX:
 
         Returns
         -------
-        tuple[list[jax.Array], jax.Array]
+        tuple[list[Array], Array]
             The spikes of each layer, of shape (steps, batch, outputs), and the last
             voltages of the last layer. A :class:`ValueError` says which argument is not
             finite or does not fit the others.
@@ -623,14 +624,14 @@ if HAS_JAX:
         return all_spikes, v
 
     def jax_surrogate_loss(
-        weights: list[jax.Array],
-        x: jax.Array,
-        targets: jax.Array,
+        weights: list[Array],
+        x: Array,
+        targets: Array,
         n_steps: int = 25,
         beta: float = 10.0,
         threshold: float = 1.0,
         surrogate_path: str = "custom_vjp",
-    ) -> jax.Array:
+    ) -> Array:
         """Return the cross-entropy loss of a spiking network with a surrogate gradient.
 
         ``custom_vjp`` has hard spikes in the forward pass and the gradient of a fast
@@ -639,11 +640,11 @@ if HAS_JAX:
 
         Parameters
         ----------
-        weights : list[jax.Array]
+        weights : list[Array]
             One matrix of shape (outputs, inputs) for each layer.
-        x : jax.Array
+        x : Array
             Input of shape (batch, inputs), the same in every step.
-        targets : jax.Array
+        targets : Array
             Target distribution of shape (batch, outputs of the last layer).
         n_steps : int, default=25
             Number of steps of each layer.
@@ -656,7 +657,7 @@ if HAS_JAX:
 
         Returns
         -------
-        jax.Array
+        Array
             Mean loss of the batch. A :class:`ValueError` says which argument is not
             finite or does not fit the others.
         """
@@ -689,24 +690,24 @@ if HAS_JAX:
         )
 
     def jax_surrogate_gradient_step(
-        weights: list[jax.Array],
-        x: jax.Array,
-        targets: jax.Array,
+        weights: list[Array],
+        x: Array,
+        targets: Array,
         n_steps: int = 25,
         lr: float = 1e-3,
         beta: float = 10.0,
         threshold: float = 1.0,
         surrogate_path: str = "custom_vjp",
-    ) -> tuple[list[jax.Array], float]:
+    ) -> tuple[list[Array], float]:
         """Take one step of gradient descent on :func:`jax_surrogate_loss`.
 
         Parameters
         ----------
-        weights : list[jax.Array]
+        weights : list[Array]
             One matrix of shape (outputs, inputs) for each layer.
-        x : jax.Array
+        x : Array
             Input of shape (batch, inputs), the same in every step.
-        targets : jax.Array
+        targets : Array
             Target distribution of shape (batch, outputs of the last layer).
         n_steps : int, default=25
             Number of steps of each layer.
@@ -721,7 +722,7 @@ if HAS_JAX:
 
         Returns
         -------
-        tuple[list[jax.Array], float]
+        tuple[list[Array], float]
             The new weights and the loss before the step. A :class:`ValueError` says
             which argument is not finite or does not fit the others.
         """
@@ -736,7 +737,7 @@ if HAS_JAX:
             surrogate_path=surrogate_path,
         )
 
-        def loss_fn(ws: list[jax.Array]) -> jax.Array:
+        def loss_fn(ws: list[Array]) -> Array:
             return jax_surrogate_loss(
                 weights=ws,
                 x=x,

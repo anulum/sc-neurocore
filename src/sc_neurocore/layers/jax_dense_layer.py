@@ -16,7 +16,7 @@ installed JAX finds.
 from __future__ import annotations
 from dataclasses import dataclass
 import math
-from typing import Any, Literal, Optional
+from typing import TYPE_CHECKING, Any, Literal, Optional
 
 import numpy as np
 
@@ -31,6 +31,9 @@ from sc_neurocore.constants import (
     LIF_RESISTANCE,
     LIF_LAYER_NOISE_STD,
 )
+
+if TYPE_CHECKING:
+    from jax import Array
 
 _ALLOWED_NEURON_PARAMS = frozenset(
     {
@@ -209,9 +212,7 @@ class JaxSCDenseLayer:
             raise ValueError(f"{name} must contain only finite values")
         return arr, project
 
-    def step(
-        self, I_t: jax.Array, values: Literal["inputs", "currents"] | None = None
-    ) -> jax.Array:
+    def step(self, I_t: Array, values: Literal["inputs", "currents"] | None = None) -> Array:
         """Advance the entire layer by one time step.
 
         One Euler step of ``dt_ms`` for the neuron of
@@ -220,7 +221,7 @@ class JaxSCDenseLayer:
 
         Parameters
         ----------
-        I_t : jax.Array
+        I_t : Array
             One value for each input, which goes through the weights, or one current for
             each neuron.
         values : Literal["inputs", "currents"] | None, default=None
@@ -229,7 +230,7 @@ class JaxSCDenseLayer:
 
         Returns
         -------
-        jax.Array
+        Array
             The spike of each neuron as uint8. A :class:`ValueError` says what is wrong
             with the values.
         """
@@ -252,24 +253,22 @@ class JaxSCDenseLayer:
             self.resistance,
             noise,
         )
-        res: jax.Array = spikes
+        res: Array = spikes
         return res
 
-    def run(
-        self, currents: jax.Array, values: Literal["inputs", "currents"] | None = None
-    ) -> jax.Array:
+    def run(self, currents: Array, values: Literal["inputs", "currents"] | None = None) -> Array:
         """Run for multiple steps.
 
         Parameters
         ----------
-        currents : jax.Array
+        currents : Array
             One row for each step, as :meth:`step` takes it.
         values : Literal["inputs", "currents"] | None, default=None
             What the rows hold, as in :meth:`step`.
 
         Returns
         -------
-        jax.Array
+        Array
             One row of spikes for each step. A :class:`ValueError` says what is wrong
             with the values.
         """
