@@ -54,7 +54,7 @@ def module_file(source: Path, module: str) -> Path | None:
     return None
 
 
-def module_names(source: Path, module: str) -> set[str]:
+def module_names(source: Path, module: str, known: dict[str, set[str]] | None = None) -> set[str]:
     """Return every name a module can offer, read from its source.
 
     Parameters
@@ -63,6 +63,9 @@ def module_names(source: Path, module: str) -> set[str]:
         Directory that holds the package.
     module : str
         Dotted name of an existing module.
+    known : dict[str, set[str]] | None, default=None
+        Names of the modules read so far. A module in it is not read again, and each module read
+        is added.
 
     Returns
     -------
@@ -70,6 +73,9 @@ def module_names(source: Path, module: str) -> set[str]:
         Names bound outside functions and classes, in any branch, with the names of a star import. A
         module with its own ``__getattr__`` may offer each of its string constants.
     """
+    known = {} if known is None else known
+    if module in known:
+        return known[module]
     path = module_file(source, module)
     if path is None:
         return set()
@@ -83,7 +89,7 @@ def module_names(source: Path, module: str) -> set[str]:
             names.add(node.name)
         elif isinstance(node, ast.ImportFrom) and any(item.name == "*" for item in node.names):
             parent = package.rsplit(".", node.level - 1)[0] if node.level else ""
-            names |= module_names(source, ".".join(filter(None, (parent, node.module))))
+            names |= module_names(source, ".".join(filter(None, (parent, node.module))), known)
         elif isinstance(node, (ast.Import, ast.ImportFrom)):
             names |= {(item.asname or item.name).partition(".")[0] for item in node.names}
         else:
@@ -96,6 +102,7 @@ def module_names(source: Path, module: str) -> set[str]:
             for node in ast.walk(tree)
             if isinstance(node, ast.Constant) and isinstance(node.value, str)
         }
+    known[module] = names
     return names
 
 
@@ -123,7 +130,9 @@ def package_imports(tree: ast.Module) -> Iterator[tuple[int, str, str | None]]:
                     yield node.lineno, item.name, None
 
 
-def missing_imports(text: str, source: Path) -> tuple[list[tuple[int, str]], int]:
+def missing_imports(
+    text: str, source: Path, known: dict[str, set[str]] | None = None
+) -> tuple[list[tuple[int, str]], int]:
     """Return the imports of one page that do not exist, and the number of unchecked examples.
 
     Parameters
@@ -132,6 +141,8 @@ def missing_imports(text: str, source: Path) -> tuple[list[tuple[int, str]], int
         The Markdown page.
     source : Path
         Directory that holds the package.
+    known : dict[str, set[str]] | None, default=None
+        Names of the modules read for earlier pages, so that each module is read once.
 
     Returns
     -------
@@ -139,6 +150,7 @@ def missing_imports(text: str, source: Path) -> tuple[list[tuple[int, str]], int
         Line on the page and dotted name of each missing import, then how many examples Python could
         not parse.
     """
+    known = {} if known is None else known
     missing: list[tuple[int, str]] = []
     unparsed = 0
     for example in EXAMPLE.finditer(text):
@@ -152,7 +164,8 @@ def missing_imports(text: str, source: Path) -> tuple[list[tuple[int, str]], int
             if module_file(source, module) is None:
                 missing.append((first + line, module))
             elif name not in (None, "*") and not (
-                name in module_names(source, module) or module_file(source, f"{module}.{name}")
+                name in module_names(source, module, known)
+                or module_file(source, f"{module}.{name}")
             ):
                 missing.append((first + line, f"{module}.{name}"))
     return missing, unparsed
@@ -186,8 +199,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         print("No Markdown page is tracked: nothing to check.")
         return 1
     found = skipped = 0
+    known: dict[str, set[str]] = {}
     for page in pages:
-        missing, unparsed = missing_imports((root / page).read_text(encoding="utf-8"), root / "src")
+        text = (root / page).read_text(encoding="utf-8")
+        missing, unparsed = missing_imports(text, root / "src", known)
         skipped += unparsed
         found += len(missing)
         for line, name in missing:

@@ -92,6 +92,20 @@ def test_a_missing_name_is_reported_with_its_line(fence: str, indent: str, sourc
     assert missing_imports(example(code, fence, indent), source) == (found, 0)
 
 
+def test_a_module_is_read_once_for_all_pages(source: Path) -> None:
+    """The names found for one page serve the next, also those behind a star import."""
+    known: dict[str, set[str]] = {}
+    assert missing_imports(example("from sc_neurocore import Cell"), source, known) == ([], 0)
+    assert known == {
+        "sc_neurocore.core": {"text", "LIMIT", "Cell", "build"},
+        "sc_neurocore": {"text", "LIMIT", "Cell", "build", "lazy", "VERSION"},
+    }
+    (source / "sc_neurocore/core.py").unlink()
+    gone = example("from sc_neurocore.core import build")
+    assert module_names(source, "sc_neurocore.core", known) == known["sc_neurocore.core"]
+    assert missing_imports(gone, source, known) == ([(3, "sc_neurocore.core")], 0)
+
+
 def test_only_python_that_can_be_read_is_checked(source: Path) -> None:
     """Another language is passed over, and a text Python cannot parse is counted."""
     assert missing_imports(example("import sc_neurocore.absent", "bash"), source) == ([], 0)
