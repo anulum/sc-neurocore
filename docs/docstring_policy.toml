@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7071
+expected_file_count = 7072
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -1036,6 +1036,10 @@ rationale = "Behaviour of an installation that has lost a Verilog primitive"
 [[file]]
 path = "tests/test_layers/test_sc_learning_layer.py"
 rationale = "Drift, seeds and bounds of the learning layer"
+
+[[file]]
+path = "tests/test_neurons_package.py"
+rationale = "The lazy neuron package: one load for each name, and an unknown name."
 
 [[file]]
 path = "tests/test_qec_surface.py"
