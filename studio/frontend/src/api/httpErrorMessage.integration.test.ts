@@ -11,8 +11,11 @@
 import type { Window } from "happy-dom";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
+import { candidateWorkers, startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
+import { hostTime } from "../hostTime";
+import { createStudioEvidenceBundle, fetchStudioJobs } from "./adminApi";
 import { submitAnalysisJob } from "./analysisApi";
+import { compileVerilog } from "./compilerApi";
 import { StudioRequestError, compileModelVerilog, simulateModel, simulateODE } from "./client";
 
 const dom = window as unknown as Window;
@@ -79,5 +82,37 @@ describe("a request the service refuses for a value", () => {
   it("does not say the field twice when the reason names it", async () => {
     const refusal = await refusalOf(simulateODE({ ...equations, threshold: "v > 1", reset: "v -= 15" }));
     expect(refusal.message).toMatch(/^Cannot parse reset: 'v -= 15'/);
+  });
+
+  it("says which record of a list cannot go into a bundle of evidence", async () => {
+    const run: Record<string, unknown> = { ...await simulateODE(equations) };
+    const refusal = await refusalOf(createStudioEvidenceBundle({
+      audit_limit: 1, analysis_results: [], command_replay: null, default_flow_attestations: [], default_flow_runs: [], include_audit: false,
+      job_ids: [], model_scan_results: [], project_name: null, simulation_results: [run, { states: run.states }],
+      weight_restore_results: [], weight_restore_attach_results: [],
+    }));
+    const { reason } = refusal.detail as { reason: string };
+    expect(refusal.detail).toMatchObject({ field: "simulation_results", index: 1 });
+    expect(refusal.message).toBe(`simulation results, record 2: ${reason}`);
+  });
+});
+
+describe("work that fails on the service", () => {
+  it("is said with the number of its job", async () => {
+    const before = await candidateWorkers(server);
+    const failure = refusalOf(compileVerilog({ equations: ["dv/dt = I"] }));
+    // The system ends the process that compiles, as it does when it runs out of memory.
+    let own: number[] = [];
+    await expect.poll(async () => {
+      own = (await candidateWorkers(server)).filter((id) => !before.includes(id));
+      return own.length;
+    }, { interval: 5, timeout: hostTime(60_000) }).toBeGreaterThan(0);
+    own.forEach((id) => process.kill(id, "SIGKILL"));
+    const { message, status, detail } = await failure;
+
+    const failed = (await fetchStudioJobs()).jobs.filter((job) => job.status === "failed");
+    expect(failed).toHaveLength(1);
+    expect(status).toBe(500);
+    expect(message).toBe(`${(detail as { message: string }).message} Job ${String(failed[0]?.job_id)}.`);
   });
 });

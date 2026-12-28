@@ -66,8 +66,21 @@ describe("server error sentences", () => {
     // An unknown model is known by its name, not by the field that held it.
     expect(refused("unknown model", "name", "NoSuchNeuron")).toBe("NoSuchNeuron: unknown model");
     expect(refused("unknown model", "name", null)).toBe("name: unknown model");
+    // The entry of a list is said even where the reason names the list.
+    const entry = (index: unknown) => errorMessage({ error: "evidence_record_refused", field: "job_ids", index, reason: "job_ids must differ" }, 422);
+    expect([entry(0), entry(11), entry(null)]).toEqual([
+      "job ids, record 1: job_ids must differ", "job ids, record 12: job_ids must differ", "job_ids must differ",
+    ]);
     // A refusal without a place has its reason alone.
     for (const none of [undefined, null, "", 7]) expect(refused("the records contradict each other", none)).toBe("the records contradict each other");
+  });
+
+  it("says the number of a job that failed, after a whole sentence", () => {
+    const failed = (message: string, job_id: unknown, error = "studio_job_failed") => errorMessage({ error, message, job_id }, 500);
+    expect(failed("Studio job failed.", "sj_1")).toBe("Studio job failed. Job sj_1.");
+    expect(failed("The worker ended", "sj_1")).toBe("The worker ended. Job sj_1.");
+    expect(failed("Studio job failed.", null)).toBe("Studio job failed.");
+    expect(failed("The host is too busy.", "sj_1", "studio_host_too_busy")).toBe("The host is too busy.");
   });
 
   it("says every reason of a refusal that lists several, and the status when none can be read", () => {

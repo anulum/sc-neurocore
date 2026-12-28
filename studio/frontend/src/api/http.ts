@@ -104,15 +104,18 @@ function shapeFault(fault: unknown): string {
  * Say why one value was refused, with the place that it stands in.
  *
  * A reason such as "unknown parameter" means nothing without its place. One that names the place itself stands alone, and
- * a model that the service does not know is named by its name.
+ * a model that the service does not know is named by its name. Where the `field` is a list, the `index` says which of its
+ * records is refused, and the reason seldom does: it is always said, counted from one.
  *
  * @param reason - What the service says of the value.
- * @param detail - The refusal it stands in, which may have the `field` and the `model`.
+ * @param detail - The refusal it stands in, which may have the `field`, the `index` in it and the `model`.
  * @returns The sentence.
  */
-function placedReason(reason: string, { field, model }: Record<string, unknown>): string {
+function placedReason(reason: string, { field, index, model }: Record<string, unknown>): string {
   const place = field === "name" && typeof model === "string" ? model : field;
-  return typeof place !== "string" || place === "" || reason.split(/[^\w.]+|\.(?!\w)/).includes(place) ? reason : `${place}: ${reason}`;
+  if (typeof place !== "string" || place === "") return reason;
+  if (typeof index === "number") return `${place.replaceAll("_", " ")}, record ${String(index + 1)}: ${reason}`;
+  return reason.split(/[^\w.]+|\.(?!\w)/).includes(place) ? reason : `${place}: ${reason}`;
 }
 
 /**
@@ -124,7 +127,9 @@ function placedReason(reason: string, { field, model }: Record<string, unknown>)
  * several reasons lists them under `errors`, and all of them are said. A
  * request of a refused shape arrives as a list with the place (`loc`) and the
  * rule (`msg`) of every fault, and each is said with the field it is about, as
- * is a `reason` beside a `field`. A code that stands alone is said in words.
+ * is a `reason` beside a `field`. Work that failed is said with the number of
+ * its job, by which the record of it is found. A code that stands alone is said
+ * in words.
  *
  * @param detail - The `detail` field, of any shape.
  * @returns A sentence to show, or `null` when the detail says nothing usable.
@@ -151,7 +156,8 @@ export function detailText(detail: unknown): string | null {
     for (const key of ["message", "reason", "error"]) {
       const value = record[key];
       if (typeof value === "string" && value.length > 0) {
-        return key === "reason" ? placedReason(refusalText(value), record) : refusalText(value);
+        const sentence = key === "reason" ? placedReason(refusalText(value), record) : refusalText(value);
+        return record.error === "studio_job_failed" && typeof record.job_id === "string" ? `${sentence.replace(/[^.]$/, "$&.")} Job ${record.job_id}.` : sentence;
       }
     }
     if (Array.isArray(record.errors)) {
