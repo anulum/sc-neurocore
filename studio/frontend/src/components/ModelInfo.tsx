@@ -155,6 +155,13 @@ export default function ModelInfo() {
               <span className="info-value">{modelDetail.source_dt}</span>
             </div>
           )}
+          {modelDetail.params.filter((p) => p.source_default !== undefined && p.source_default !== p.default).map((p) => (
+            <div key={p.name} className="info-item"
+              title={`The value in the description of the model; a run starts with ${p.name} = ${String(p.default)}`}>
+              <span className="info-label">declared {p.name}:</span>
+              <span className="info-value">{p.source_default}</span>
+            </div>
+          ))}
           <div className="info-item" data-testid="model-validation-metric">
             <span className="info-label">validation:</span>
             <span className="info-value">{modelDetail.validation_metric}</span>

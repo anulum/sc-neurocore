@@ -434,7 +434,12 @@ export interface ModelSummary {
  * allowed and worth flagging, which is why they are separate.
  */
 export interface ModelParameter {
-  name: string; default: number; unit: string;
+  name: string;
+  /** The value a run of the model starts with here. */
+  default: number;
+  /** The value the model's descriptor declares; it need not be `default`. A model without a descriptor has none. */
+  source_default?: number;
+  unit: string;
   range: [number, number] | null; biological_range: [number, number] | null;
   meaning: string;
 }

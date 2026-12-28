@@ -78,12 +78,13 @@ record when a UI default and a model default might differ.
   fixed or display). A macro step can contain several fixed sub-steps.
   Models with a fixed clock use their declared step. Where a run starts with
   another step than the model's descriptor declares, the panel of the model
-  shows both, the second one as **declared dt**. For a discrete model
-  without a constructor timestep or a fixed clock, Studio schedules one
-  iteration per 0.1 ms. This interval sets the displayed time axis. The
-  model still advances by one discrete update per call. Compilation and
-  co-simulation use the schema clock for that selection. Studio sends
-  edited timesteps to the compiler for validation.
+  shows both, the second one as **declared dt**. The declared value of a
+  parameter is shown in the same way where a run starts with another value.
+  For a discrete model without a constructor timestep or a fixed clock,
+  Studio schedules one iteration per 0.1 ms. This interval sets the
+  displayed time axis. The model still advances by one discrete update per
+  call. Compilation and co-simulation use the schema clock for that
+  selection. Studio sends edited timesteps to the compiler for validation.
   Jansen–Rit, Wong–Wang, AstrocyteModel and AstrocyteNeuron take `dt` in
   seconds. A native step of 0.0001 s advances the Studio clock by 0.1 ms.
   The result reports the sample interval in milliseconds. Check

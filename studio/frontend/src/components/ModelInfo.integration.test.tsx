@@ -117,6 +117,31 @@ describe("the contract of the open model", () => {
     expect([lines()["dt:"], lines()["declared dt:"]]).toEqual(["0.1", undefined]);
   });
 
+  it("names the declared value of each parameter that a run starts with another value of", async () => {
+    // The declared step has a case of its own.
+    const declared = () => Object.fromEntries(Object.entries(lines()).filter(([label]) => label.startsWith("declared ") && label !== "declared dt:"));
+    const { params } = await open("QuadraticIFNeuron");
+    const other = params.filter((param) => param.source_default !== param.default);
+    expect(other.map(({ name, default: run, source_default }) => [name, run, source_default])).toEqual([
+      ["v_reset", -1, -3], ["v_peak", 1, 31 / 3],
+    ]);
+    expect(declared()).toEqual({ "declared v_reset:": "-3", "declared v_peak:": String(31 / 3) });
+    expect([...host.querySelectorAll('.info-item[title*=" = "]')].map((item) => item.getAttribute("title"))).toEqual([
+      "The value in the description of the model; a run starts with v_reset = -1",
+      "The value in the description of the model; a run starts with v_peak = 1",
+    ]);
+
+    // The service sends no declared value for a model that has no descriptor.
+    act(() => {
+      useStudioStore.setState(({ modelDetail }) => ({ modelDetail: modelDetail && { ...modelDetail,
+        params: modelDetail.params.map(({ name, default: run, unit, range, biological_range, meaning }) =>
+          ({ name, default: run, unit, range, biological_range, meaning })) } }));
+    });
+    expect(declared()).toEqual({});
+    await open("AdExNeuron");
+    expect(declared()).toEqual({});
+  });
+
   it("calls a perfection that no receipt verifies a declared one", async () => {
     const { readiness } = await open("AdExNeuron");
     expect([readiness?.is_perfect, readiness?.is_perfect_verified]).toEqual([true, false]);
