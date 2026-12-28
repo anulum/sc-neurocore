@@ -181,17 +181,21 @@ def test_the_staging_file_is_a_blocking_regular_file_that_stores_each_write(
 
     The upload's write-progress guard keeps an owner-licensed pragma under the named
     invariant that its blocking local staging file accepts at least one byte of a
-    non-empty write or raises. The file a borrowed upload lends is that staging file: it
-    is regular and blocking, and writes from one byte to a whole recording chunk report
-    their full length.
+    non-empty write or raises. Check the blocking flag on POSIX. Windows exposes
+    that flag only for pipes. On both systems, read the bytes back from the same
+    regular file after writes ranging from one byte to a full recording chunk.
     """
     upload_id = _sealed(uploads)
     with uploads.borrow_seed(ACTOR, upload_id, _declaration()) as seed:
         descriptor = seed.stream.fileno()
         assert stat.S_ISREG(os.fstat(descriptor).st_mode)
-        assert os.get_blocking(descriptor)
-        for length in (1, 4097, RECORDING_CHUNK_BYTES):
-            assert seed.stream.write(memoryview(bytes(length))) == length
+        if os.name == "posix":
+            assert os.get_blocking(descriptor)
+        chunks = (b"\xff", b"\x81" * 4097, b"\xa5" * RECORDING_CHUNK_BYTES)
+        for chunk in chunks:
+            assert seed.stream.write(memoryview(chunk)) == len(chunk)
+        seed.stream.seek(0)
+        assert seed.stream.read() == b"".join(chunks)
 
 
 def test_an_upload_needs_an_actor(uploads: RecordingUploads) -> None:
