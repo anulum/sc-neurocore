@@ -31,9 +31,10 @@ the membrane voltages, so a model that evolves any other state (AdEx's ``w``,
 Rulkov's ``x`` and ``y``, a refractory counter, a generator) would leave that
 state at its initial value in every Python neuron after a native run: such a
 model is found by stepping a default neuron and seeing what besides ``v``
-moves. And one name builds a different model on each side: ``LapicqueNeuron``
+moves. And a few names build a different model on each side: ``LapicqueNeuron``
 is the SC LIF compatibility profile in Python but the 1907 source profile in
-the engine. Neither is dispatched.
+the engine (:data:`NATIVE_IDENTITY_DIFFERS` lists them all). Neither is
+dispatched.
 
 :func:`projection_divergences` names what the runner would drop from a
 projection: it receives the CSR arrays and one uniform delay, so per-synapse
@@ -50,6 +51,7 @@ from __future__ import annotations
 
 import random
 from collections.abc import Iterable
+from contextlib import suppress
 from functools import cache
 from typing import Any, Final
 
@@ -74,10 +76,27 @@ NATIVE_IDENTITY_DIFFERS: Final = {
         "the engine builds the 1907 source profile under this name while Python's "
         "default is the SC LIF compatibility profile; use SCLapicqueLIFNeuron"
     ),
+    "PerfectIntegratorNeuron": (
+        "the engine builds the Naud-Gerstner profile under this name, which fires above the "
+        "threshold, while Python's default fires at it; use SCInclusivePerfectIntegratorNeuron"
+    ),
+    "QuadraticIFNeuron": (
+        "the engine builds the Latham 2000 profile under this name, with steps of 0.05, while "
+        "Python's default is the symmetric SC profile with steps of 0.01; use "
+        "SCSymmetricQuadraticIFNeuron"
+    ),
+    "TrueNorthNeuron": (
+        "the engine builds a neuron with a threshold of 256 and whole-number inputs under this "
+        "name, while Python's default threshold is 100"
+    ),
 }
 
 #: Constant drives the state probe steps a default neuron through.
 _PROBE_DRIVE: Final = (0.0,) * 4 + (1.0,) * 16 + (20.0,) * 16 + (0.0,) * 8
+
+#: Weak drives that follow them. A neuron that the drives above fire in every step resets each
+#: time, and a memory of its voltages then holds only the reset value.
+_WEAK_PROBE_DRIVE: Final = (0.25,) * 4
 
 
 class _Missing:
@@ -270,6 +289,10 @@ def _probe_model(model_name: str, model: object) -> tuple[tuple[str, ...] | None
                 step(drive)
         except Exception:
             return None, False
+        # A model of whole counts refuses a fraction, which tells nothing about its state.
+        with suppress(Exception):
+            for drive in _WEAK_PROBE_DRIVE:
+                step(drive)
         drew = _numpy_global_state() != numpy_before or random.getstate() != stdlib_before
     moved = [name for name in _differing_attributes(stepped, fresh) if name != "v"]
     return declared + tuple(name for name in moved if name not in declared), drew
@@ -310,9 +333,10 @@ def evolving_state(model_name: str) -> tuple[str, ...] | None:
     tuple of str or None
         The state variables the model's descriptor declares besides ``v``,
         together with the attribute names that differ from a fresh default
-        neuron after stepping one through a fixed drive (0, 1, 20 and 0
-        again): a drive that never fires leaves an adaptation variable still,
-        so the declaration is read as well as the behaviour. ``None`` when the
+        neuron after stepping one through a fixed drive (0, 1, 20, 0 again
+        and, where the model takes it, 0.25): a drive that never fires leaves
+        an adaptation variable still, so the declaration is read as well as
+        the behaviour. ``None`` when the
         model has no descriptor or cannot be built or stepped with a float
         drive, which counts as a difference. The probe leaves the caller's
         process-wide generators exactly as it found them.

@@ -76,10 +76,10 @@ def _get_rust_engine() -> Any:
     return get_network_rust_engine()
 
 
-def _rust_supports_model(model_name: str) -> bool:
+def _rust_supports_model(engine: Any, model_name: str) -> bool:
     from .network import _rust_supports_model as network_rust_supports_model
 
-    return network_rust_supports_model(model_name)
+    return network_rust_supports_model(engine, model_name)
 
 
 class MPIRunner:
@@ -160,7 +160,7 @@ class MPIRunner:
         if (
             not local
             or not hasattr(engine, "step_population")
-            or not all(_rust_supports_model(population.model_name) for population in local)
+            or not all(_rust_supports_model(engine, population.model_name) for population in local)
             or network_divergences(local)
         ):
             return

@@ -175,9 +175,8 @@ is empty and the engine can run every model:
    generators exactly where they were. Its answer is remembered for the model
    name together with the class the name resolves to, so a class later put
    under the same name is probed in its own right.
-7. The model name means the same model on both sides: `LapicqueNeuron` is the
-   SC LIF compatibility profile in Python but the 1907 source profile in the
-   engine, so it is refused; `SCLapicqueLIFNeuron` is the same on both.
+7. The model name means the same model on both sides
+   (`rust_dispatch.NATIVE_IDENTITY_DIFFERS`); the four names below do not.
 8. No projection has per-synapse delays, a non-zero `weight_threshold` or
    plasticity (`rust_dispatch.projection_divergences`): the runner takes the
    CSR arrays and one uniform delay.
@@ -188,6 +187,16 @@ When any of these fails and `backend="auto"`, the network falls back to
 Python without warning; a forced `backend="rust"` raises
 `NotImplementedError` naming every reason. Pass `backend="python"` explicitly
 when you need deterministic dispatch.
+
+Names that mean another model in the engine, and the name that means Python's
+model on both sides:
+
+| Name | In Python | In the engine | Same on both sides |
+|------|-----------|---------------|--------------------|
+| `LapicqueNeuron` | SC LIF compatibility profile | 1907 source profile | `SCLapicqueLIFNeuron` |
+| `PerfectIntegratorNeuron` | fires at the threshold | Naud-Gerstner profile, fires above it | `SCInclusivePerfectIntegratorNeuron` |
+| `QuadraticIFNeuron` | symmetric SC profile, steps of 0.01 | Latham 2000 profile, steps of 0.05 | `SCSymmetricQuadraticIFNeuron` |
+| `TrueNorthNeuron` | threshold 100 | threshold 256, whole-number inputs | none |
 
 ### 3.4 Backend matrix
 
@@ -433,7 +442,8 @@ from where the previous run stopped, and the spikes of its last step reach
 their targets through the projections on the next step, as in one longer run.
 Continuing at another `dt` is refused. A network with spikes or delayed
 current still in flight is not dispatched to the native runner, which starts
-empty.
+empty. After a native run the spikes that its projections have not delivered
+yet are back in their delays, so a following Python run delivers them.
 
 `elapsed_steps`, `clock_dt` and `last_spikes(population)` say where a network
 stands. A new network of the same populations takes that over with
@@ -610,6 +620,9 @@ topology generators, and `add_projection` takes the CSR arrays built in Python.
 ```bash
 PYTHONPATH=src python3 -m pytest \
     tests/test_network_basic_*.py \
+    tests/test_network_execution_paths_*.py \
+    tests/test_network_rust_dispatch_*.py \
+    tests/test_network_native_run_results.py \
     tests/test_network_monitors_stimulus_*.py \
     tests/test_network/ \
     tests/test_torch_bridge_fidelity.py \
@@ -625,6 +638,10 @@ What the existing tests cover:
 
 - `test_network_basic_*.py` — Network construction, add(), run() with each
   backend dispatch path, all monitor types, stimuli, plasticity flag
+- `test_network_execution_paths_*.py`, `test_network_rust_dispatch_*.py`,
+  `test_network_native_run_results.py` — which loop computes a network, the
+  refusals of the Rust loop, and its spikes and voltages compared with the
+  Python loop; the cases that need the engine skip without it
 - `test_network/test_to_torch_bridge_*.py`, `test_torch_bridge_fidelity.py` —
   Network-to-Torch projection contracts, malformed connectivity rejection, and
   spike trains, resets and weights compared with the Python neurons

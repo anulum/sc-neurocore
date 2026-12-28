@@ -19,10 +19,15 @@ Every case here fails on that former behaviour. The central one is the
 equivalence test — a parameterised network run under ``'auto'`` must land on the
 same state as the same network run under ``'python'`` — because that is the
 guarantee a caller actually depends on, and it is the one that was broken.
+
+Models that the catalogue does not have (one without a step, one with slots, one
+that needs arguments) are in ``test_network_rust_dispatch_probe_edges``, and runs
+in which the engine computes spikes in ``test_network_native_run_results``.
 """
 
 from __future__ import annotations
 
+import importlib
 import math
 from typing import Any
 
@@ -40,12 +45,13 @@ from sc_neurocore.network import (
 )
 from sc_neurocore.network.rust_dispatch import (
     BRIDGE_CONSTRUCTOR_ARGUMENTS,
-    evolving_state,
     network_divergences,
     population_divergence,
     projection_divergences,
 )
 from sc_neurocore.neurons import models as model_registry
+from tests.engine_requirement import require_engine
+from tests.network_loop_choice import loop_of_a_run
 
 # A model whose whole state is v: the runner returns voltages only, so a model
 # with any other state (AdEx's w) is refused (see TestStateAndIdentity).
@@ -53,6 +59,8 @@ MODEL = "SCLapicqueLIFNeuron"
 STOCHASTIC_MODEL = "PoissonNeuron"
 VECTOR_MODEL = "GLMNeuron"
 OVERRIDES = {"v_threshold": 1.5, "v_rest": 0.1}
+#: Models whose state is an array, which a population cannot hold.
+WITHOUT_A_POPULATION = {"LeakyCompeteFireNeuron", "RallCableNeuron"}
 
 
 def _network(params: dict[str, Any] | None) -> tuple[Network, Population, Population]:
@@ -67,39 +75,6 @@ def _network(params: dict[str, Any] | None) -> tuple[Network, Population, Popula
 def _final_voltages(population: Population) -> np.ndarray[Any, Any]:
     """Return every neuron's membrane voltage after a run."""
     return np.array([neuron.v for neuron in population.neurons], dtype=np.float64)
-
-
-def _stub_population(
-    monkeypatch: pytest.MonkeyPatch, model: type[Any], count: int = 1
-) -> Population:
-    """Return a population of *model* that the registry resolves under ``MODEL``.
-
-    Some attribute kinds — a string, a flag, an object whose comparison does
-    not answer — no catalogue model exposes on the path this check walks. The
-    registry entry the bridge would resolve is replaced by *model*, and the
-    population's neurons with instances of it, so both sides of every
-    comparison are that kind rather than a number.
-    """
-    population = Population(MODEL, count)
-    monkeypatch.setattr(model_registry, MODEL, model, raising=False)
-    population.neurons = [model() for _ in range(count)]
-    return population
-
-
-class _StillStepper:
-    """The ``step`` of a stub whose population should match: it moves nothing.
-
-    The state probe steps the model the name resolves to, so a stub without a
-    ``step`` reads as "cannot be stepped" and its population diverges before
-    any attribute is compared. ``__slots__`` stays empty so a slotted stub keeps
-    no instance dictionary.
-    """
-
-    __slots__ = ()
-
-    def step(self, _current: float) -> int:
-        """Consume one drive sample, move nothing and never spike."""
-        return 0
 
 
 class TestPopulationDivergence:
@@ -148,40 +123,48 @@ class TestPopulationDivergence:
         reason = population_divergence(Population(LocalOnlyNeuron, 2))
         assert "cannot build from its name alone" in reason
 
-    def test_a_registry_entry_that_is_not_callable_is_refused(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A name that resolves to something uncallable answers no question."""
-        population = Population(MODEL, 2)
-        monkeypatch.setattr(model_registry, MODEL, "not a model", raising=False)
-        assert "cannot build from its name alone" in population_divergence(population)
+    def test_a_name_that_is_a_file_of_the_catalogue_is_refused(self) -> None:
+        """A name that resolves to something uncallable answers no question.
 
-    def test_a_model_that_needs_arguments_is_refused(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """A model the bridge cannot default-construct is not one it can stand in for."""
-        population = Population(MODEL, 2)
+        The catalogue keeps each model in a file with a lower-case name. A class of the
+        caller with such a name resolves to the file, which builds no neuron.
+        """
+        importlib.import_module("sc_neurocore.neurons.models.adex")
 
-        class NeedsArguments:
-            """A model that refuses to be built with no arguments."""
-
-            def __init__(self, required: float) -> None:
-                self.required = required
-
-        monkeypatch.setattr(model_registry, MODEL, NeedsArguments, raising=False)
-        assert "cannot build from its name alone" in population_divergence(population)
-
-    def test_a_different_constructor_behind_the_same_name_is_refused(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A name that now builds another type cannot describe the neurons held."""
-        population = Population(MODEL, 2)
-
-        class OtherModel:
-            """A model of a different type carrying the same attribute."""
+        class adex:
+            """A model of the caller, named as the file of AdExNeuron."""
 
             def __init__(self) -> None:
                 self.v = 0.0
 
-        monkeypatch.setattr(model_registry, MODEL, OtherModel, raising=False)
+            def step(self, _current: float) -> int:
+                """Never spike."""
+                return 0
+
+        assert not callable(model_registry.adex)
+        assert "cannot build from its name alone" in population_divergence(Population(adex, 2))
+
+    def test_a_different_constructor_behind_the_same_name_is_refused(self) -> None:
+        """A class of the caller with the name of a catalogue model is not that model.
+
+        The constructor is checked before any attribute, so a class without an instance
+        dictionary, which has none to compare, is refused as well.
+        """
+
+        class SCLapicqueLIFNeuron:
+            """A model of another type carrying one of the same attributes."""
+
+            __slots__ = ("v",)
+
+            def __init__(self) -> None:
+                self.v = 0.0
+
+            def step(self, _current: float) -> int:
+                """Never spike."""
+                return 0
+
+        population = Population(SCLapicqueLIFNeuron, 2)
+        assert population.model_name == MODEL
         assert "different constructor" in population_divergence(population)
 
     def test_many_differing_attributes_are_summarised(self) -> None:
@@ -198,9 +181,7 @@ class TestPopulationDivergence:
         population.neurons[0].extra_register = 1.0
         assert "extra_register" in population_divergence(population)
 
-    def test_a_comparison_that_raises_counts_as_a_divergence(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_a_comparison_that_raises_counts_as_a_divergence(self) -> None:
         """A value whose equality raises is treated as different, not as an error."""
 
         class Unequal:
@@ -209,16 +190,9 @@ class TestPopulationDivergence:
             def __eq__(self, other: object) -> bool:
                 raise RuntimeError("comparison refused")
 
-            __hash__ = None  # type: ignore[assignment] # deliberately unhashable
-
-        class RefusingNeuron:
-            """A model holding a value that refuses to be compared."""
-
-            def __init__(self) -> None:
-                self.register = Unequal()
-
-        population = _stub_population(monkeypatch, RefusingNeuron)
-        assert "register" in population_divergence(population)
+        population = Population(MODEL, 2)
+        population.neurons[1].profile = Unequal()
+        assert "carries profile," in population_divergence(population)
 
     def test_a_nan_parameter_is_a_divergence(self) -> None:
         """A non-finite value never equals itself, so it is never the default."""
@@ -260,9 +234,7 @@ class TestPopulationDivergence:
         population.neurons[0].v = np.zeros(3, dtype=np.float64)
         assert "v" in population_divergence(population)
 
-    def test_a_comparison_that_answers_with_a_non_bool_is_a_divergence(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_a_comparison_that_answers_with_a_non_bool_is_a_divergence(self) -> None:
         """Only a plain True settles a comparison; anything else is a difference."""
 
         class Undecided:
@@ -271,136 +243,49 @@ class TestPopulationDivergence:
             def __eq__(self, other: object) -> Any:
                 return "maybe"
 
-            __hash__ = None  # type: ignore[assignment] # deliberately unhashable
+        population = Population(MODEL, 2)
+        population.neurons[1].profile = Undecided()
+        assert "carries profile," in population_divergence(population)
 
-        class UndecidedNeuron:
-            """A model holding a value whose comparison never answers True."""
-
-            def __init__(self) -> None:
-                self.register = Undecided()
-
-        population = _stub_population(monkeypatch, UndecidedNeuron)
-        assert "register" in population_divergence(population)
-
-    def test_an_object_that_compares_equal_is_not_a_divergence(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_an_object_that_compares_equal_is_not_a_divergence(self) -> None:
         """An object that answers a plain True settles as a match."""
 
-        class Settled:
-            """A value that compares equal to any other of its kind."""
+        class ProfileName:
+            """A value that compares equal to the text it stands for."""
+
+            def __init__(self, text: str) -> None:
+                self.text = text
 
             def __eq__(self, other: object) -> bool:
-                return isinstance(other, Settled)
+                return other == self.text
 
-            __hash__ = None  # type: ignore[assignment] # deliberately unhashable
-
-        class SettledNeuron(_StillStepper):
-            """A model holding a value that compares equal across instances."""
-
-            def __init__(self) -> None:
-                self.register = Settled()
-
-        population = _stub_population(monkeypatch, SettledNeuron)
+        population = Population(MODEL, 2)
+        population.neurons[1].profile = ProfileName(population.neurons[0].profile)
         assert population_divergence(population) == ""
+        population.neurons[1].profile = ProfileName("another")
+        assert "carries profile," in population_divergence(population)
 
+    @pytest.mark.parametrize(
+        ("name", "changed"), [("excited", True), ("excited", 0), ("profile", "extended")]
+    )
     def test_flags_and_names_are_compared_by_kind_and_value(
-        self, monkeypatch: pytest.MonkeyPatch
+        self, name: str, changed: object
     ) -> None:
-        """A string or a boolean is not a number, and is compared as itself."""
+        """A string or a boolean is not a number, however it compares, and is compared as itself.
 
-        class FlaggedNeuron(_StillStepper):
-            """A model whose configuration is a profile name and a flag."""
-
-            def __init__(self) -> None:
-                self.profile = "source"
-                self.excited = False
-
-        population = _stub_population(monkeypatch, FlaggedNeuron)
-        assert population_divergence(population) == ""
-
-        population.neurons[0].excited = True
-        assert "excited" in population_divergence(population)
-
-        population.neurons[0].excited = False
-        population.neurons[0].profile = "extended"
-        assert "profile" in population_divergence(population)
-
-    def test_a_flag_replaced_by_a_number_is_a_divergence(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A boolean is not the number one, however it compares."""
-
-        class FlagNeuron:
-            """A model whose only register is a flag."""
-
-            def __init__(self) -> None:
-                self.excited = False
-
-        population = _stub_population(monkeypatch, FlagNeuron)
-        population.neurons[0].excited = 0
-        assert "excited" in population_divergence(population)
-
-    def test_a_model_without_an_instance_dictionary_is_compared_by_its_slots(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A slotted model carries no ``__dict__``, and must not read as carrying nothing.
-
-        Reading only ``vars`` would make every slotted population compare empty
-        against empty and dispatch — a wrong "yes", the one direction this
-        check may never take.
+        Parameters
+        ----------
+        name : str
+            An attribute of the model: a flag that is False, or a name.
+        changed : object
+            Another value for it; 0 equals False but is no flag.
         """
-
-        class SlottedNeuron(_StillStepper):
-            """A model whose attributes live in slots rather than a dictionary."""
-
-            __slots__ = ("v", "v_rest")
-
-            def __init__(self) -> None:
-                self.v = 0.0
-                self.v_rest = -65.0
-
-        population = _stub_population(monkeypatch, SlottedNeuron)
+        population = Population(MODEL, 2)
+        kept = getattr(population.neurons[1], name)
+        setattr(population.neurons[1], name, changed)
+        assert f"carries {name}," in population_divergence(population)
+        setattr(population.neurons[1], name, kept)
         assert population_divergence(population) == ""
-
-        population.neurons[0].v = 1.0
-        assert "v" in population_divergence(population)
-
-    def test_an_unassigned_slot_is_absent_on_both_sides(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A declared slot that was never assigned is absent, exactly as for a key."""
-
-        class PartiallyAssignedNeuron(_StillStepper):
-            """A model that declares a slot it does not always fill."""
-
-            __slots__ = ("v", "optional_register")
-
-            def __init__(self) -> None:
-                self.v = 0.0
-
-        population = _stub_population(monkeypatch, PartiallyAssignedNeuron)
-        assert population_divergence(population) == ""
-
-        population.neurons[0].optional_register = 2.0
-        assert "optional_register" in population_divergence(population)
-
-    def test_a_model_whose_type_changed_is_still_refused_before_comparison(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """The constructor check runs first, so a mismatched type never reaches equality."""
-
-        class SlottedNeuron:
-            """A model whose attributes live in slots rather than a dictionary."""
-
-            __slots__ = ("v",)
-
-            def __init__(self) -> None:
-                self.v = 0.0
-
-        population = Population(MODEL, 1)
-        monkeypatch.setattr(model_registry, MODEL, SlottedNeuron, raising=False)
-        assert "different constructor" in population_divergence(population)
 
 
 class TestNetworkDivergences:
@@ -428,13 +313,15 @@ class TestNetworkDispatch:
 
     def test_a_default_network_still_dispatches_to_rust(self) -> None:
         """The gate must not cost the dispatch it was added to protect."""
+        require_engine()
         network, _, _ = _network(None)
-        assert network._can_use_rust() is True
+        assert loop_of_a_run(network) == "native"
 
     def test_a_parameterised_network_does_not_dispatch_to_rust(self) -> None:
         """A network the bridge cannot build is not eligible for it."""
+        require_engine()
         network, _, _ = _network(dict(OVERRIDES))
-        assert network._can_use_rust() is False
+        assert loop_of_a_run(network) == "python"
 
     def test_auto_reproduces_the_python_run_for_a_parameterised_network(self) -> None:
         """The guarantee that was broken: 'auto' must not change the model."""
@@ -463,13 +350,18 @@ class TestNetworkDispatch:
     def test_a_second_run_does_not_discard_the_state_of_the_first(self) -> None:
         """After a run the neurons have moved, so the bridge can no longer stand in.
 
-        A quadratic integrate-and-fire neuron drifts from its default voltage
-        without input, so its first run (dispatched) leaves it off the default.
+        The symmetric quadratic neuron drifts from -1 towards 0 without input:
+        ``v = -1 / (1 + 0.01 * steps)``. The second run is refused, and Python continues.
         """
-        network = Network(Population("QuadraticIFNeuron", 3))
-        assert network._can_use_rust() is True
-        network.run(0.02, dt=0.001, backend="auto")
-        assert network._can_use_rust() is False
+        require_engine()
+        population = Population("SCSymmetricQuadraticIFNeuron", 3)
+        network = Network(population)
+        assert loop_of_a_run(network, 20, backend="rust") == "native"
+        np.testing.assert_allclose(population.voltages, -1.0 / 1.2, rtol=1e-12)
+        with pytest.raises(NotImplementedError, match="carries v,"):
+            network.run(0.02, dt=0.001, backend="rust")
+        assert loop_of_a_run(network, 20) == "python"
+        np.testing.assert_allclose(population.voltages, -1.0 / 1.4, rtol=1e-12)
 
     def test_forced_rust_raises_and_names_the_population(self) -> None:
         """A caller who forces the backend is told which population and which values."""
@@ -511,38 +403,79 @@ class TestStateAndIdentity:
         assert "1907" in reason and "SCLapicqueLIFNeuron" in reason
         assert population_divergence(Population("SCLapicqueLIFNeuron", 2)) == ""
 
-    def test_the_state_probe_answers_for_the_model_the_name_resolves_to_now(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A remembered answer belongs to the model that gave it, not only to its name.
+    @pytest.mark.parametrize("backend", ["auto", "python"])
+    def test_the_quadratic_neuron_is_the_one_that_python_builds(self, backend: str) -> None:
+        """The engine's QuadraticIFNeuron takes steps of 0.05, Python's default steps of 0.01.
 
-        The probe steps whatever the registry resolves a name to. Remembered by
-        the name alone, the first model asked about answered for every later
-        one: a test that put another class under the name, as these tests do,
-        left that class's answer behind on its worker, and every later default
-        population there read "cannot be stepped".
+        Without input ``v = -1 / (1 + dt * steps)``.
+
+        Parameters
+        ----------
+        backend : str
+            Backend of the run.
         """
-        real = evolving_state(MODEL)
-        assert real is not None
+        population = Population("QuadraticIFNeuron", 2)
+        Network(population).run(3.0, dt=0.001, backend=backend)
+        np.testing.assert_allclose(population.voltages, -1.0 / 31.0, rtol=1e-9)
 
-        class Drifting:
-            """A model under the same name that moves one more attribute as it steps."""
+    @pytest.mark.parametrize(
+        ("model", "difference", "same"),
+        [
+            ("QuadraticIFNeuron", "Latham", "SCSymmetricQuadraticIFNeuron"),
+            ("PerfectIntegratorNeuron", "Naud", "SCInclusivePerfectIntegratorNeuron"),
+            ("TrueNorthNeuron", "threshold of 256", None),
+        ],
+    )
+    def test_a_name_for_two_models_is_refused(
+        self, model: str, difference: str, same: str | None
+    ) -> None:
+        """The refusal says what the engine builds, and which name means Python's model there.
 
-            def __init__(self) -> None:
-                self.v = 0.0
-                self.drift = 0.0
+        Parameters
+        ----------
+        model : str
+            A name for one model in Python and another in the engine.
+        difference : str
+            Part of the refusal.
+        same : str | None
+            The name for Python's model in the engine, if there is one.
+        """
+        with pytest.raises(NotImplementedError, match=difference) as refusal:
+            Network(Population(model, 2)).run(0.01, dt=0.001, backend="rust")
+        if same is not None:
+            assert f"use {same}" in str(refusal.value)
+            assert population_divergence(Population(same, 2)) == ""
 
-            def step(self, _current: float) -> int:
-                """Move ``drift`` whatever the drive, and never spike."""
-                self.drift += 1.0
-                return 0
+    def test_the_engine_steps_every_accepted_model_as_python_does(self) -> None:
+        """Side by side under one drive, both neurons give the same events and voltages.
 
-        with monkeypatch.context() as patch:
-            patch.setattr(model_registry, MODEL, Drifting, raising=False)
-            stepped = evolving_state(MODEL)
-            assert stepped is not None and "drift" in stepped
-        assert evolving_state(MODEL) == real
-        assert population_divergence(Population(MODEL, 2)) == ""
+        The drive has whole numbers, which reach thresholds exactly, and fractions of both signs,
+        which do not reach them. The McCulloch-Pitts neuron takes whole counts only.
+        """
+        runner_class = require_engine().NetworkRunner
+        rng = np.random.default_rng(5)
+        counts = rng.integers(0, 30, 300).astype(np.float64)
+        drive = np.concatenate([counts, rng.normal(0.4, 1.0, 300)])
+        compared = set()
+        for model in sorted(set(model_registry.__all__) - WITHOUT_A_POPULATION):
+            population = Population(model, 1)
+            if population_divergence(population):
+                continue
+            runner = runner_class()
+            try:
+                index = runner.add_population(model, 1)
+            except ValueError:
+                continue  # The engine does not know the name.
+            compared.add(model)
+            for current in counts if model == "McCullochPittsNeuron" else drive:
+                spikes = population.step_all(np.array([current]))
+                native = runner.step_population(index, np.array([current]))
+                assert native["spikes"].tolist() == spikes.tolist(), model
+                # Python and Rust may round an exponential differently in the last place.
+                np.testing.assert_allclose(
+                    native["voltages"], population.voltages, rtol=0.0, atol=1e-12, err_msg=model
+                )
+        assert compared >= {MODEL, "SCSymmetricQuadraticIFNeuron", "McCullochPittsNeuron"}
 
 
 def _edge(**options: Any) -> tuple[Network, Population]:
@@ -567,8 +500,9 @@ class TestWhatTheRunnerCannotCarry:
     )
     def test_embedded_stimuli_are_refused(self, stimulus: Any) -> None:
         """NEURO-STIM-FORCED-RUST-01: forced Rust ran as if there were no input."""
+        require_engine()
         network = Network(Population(MODEL, 2), stimulus())
-        assert network._can_use_rust() is False
+        assert loop_of_a_run(network) == "python"
         with pytest.raises(NotImplementedError, match="embedded stimuli"):
             network.run(0.01, dt=0.001, backend="rust")
 
@@ -584,17 +518,19 @@ class TestWhatTheRunnerCannotCarry:
         self, options: dict[str, Any], named: str
     ) -> None:
         """NEURO-PROJ-RUST-DELAY/THRESHOLD/FORCED-STDP-01: each was silently dropped."""
+        require_engine()
         network, _ = _edge(**options)
         assert any(named in reason for reason in projection_divergences(network.projections))
-        assert network._can_use_rust() is False
+        assert loop_of_a_run(network) == "python"
         with pytest.raises(NotImplementedError, match=named):
             network.run(0.01, dt=0.001, backend="rust")
 
     def test_a_uniform_delay_still_dispatches(self) -> None:
         """The runner takes one uniform delay, so that projection is not refused."""
+        require_engine()
         network, _ = _edge(delay=2.0)
         assert projection_divergences(network.projections) == []
-        assert network._can_use_rust() is True
+        assert loop_of_a_run(network) == "native"
 
 
 def test_the_threshold_prunes_per_synapse_delays_in_python() -> None:

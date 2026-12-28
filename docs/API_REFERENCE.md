@@ -35693,9 +35693,10 @@ Returns
 tuple of str or None
     The state variables the model's descriptor declares besides ``v``,
     together with the attribute names that differ from a fresh default
-    neuron after stepping one through a fixed drive (0, 1, 20 and 0
-    again): a drive that never fires leaves an adaptation variable still,
-    so the declaration is read as well as the behaviour. ``None`` when the
+    neuron after stepping one through a fixed drive (0, 1, 20, 0 again
+    and, where the model takes it, 0.25): a drive that never fires leaves
+    an adaptation variable still, so the declaration is read as well as
+    the behaviour. ``None`` when the
     model has no descriptor or cannot be built or stepped with a float
     drive, which counts as a difference. The probe leaves the caller's
     process-wide generators exactly as it found them.

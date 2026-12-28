@@ -48,14 +48,11 @@ def _get_rust_engine() -> Any:
     return _RUST_ENGINE
 
 
-def _rust_supports_model(model_name: str) -> bool:
-    engine = _get_rust_engine()
-    if engine is False:
-        return False
+def _rust_supports_model(engine: Any, model_name: str) -> bool:
+    """Return whether the runner class of the engine builds a model, also without the suffix of its Python name."""
     supported = engine.supported_models()
     if model_name in supported:
         return True
-    # Try without "Neuron" suffix
     return model_name.endswith("Neuron") and model_name[:-6] in supported
 
 
@@ -178,9 +175,10 @@ class Network:
         """Return whether this network can preserve semantics on the Rust backend."""
         if self._rust_incompatibilities():
             return False
-        if _get_rust_engine() is False:
+        engine = _get_rust_engine()
+        if engine is False:
             return False
-        return all(_rust_supports_model(pop.model_name) for pop in self.populations)
+        return all(_rust_supports_model(engine, pop.model_name) for pop in self.populations)
 
     def _rust_incompatibilities(self) -> list[str]:
         """List what the Rust backend would silently skip or silently replace.
@@ -266,8 +264,9 @@ class Network:
         ``'rust'`` raises, naming the population and the attributes, rather
         than returning a run of the defaults under the caller's parameters.
         It returns only voltages, so a model with state besides ``v`` (AdEx's
-        ``w``) is refused, as is ``LapicqueNeuron``, which names the 1907
-        source profile in the engine; it has no stimulus input, and takes a
+        ``w``) is refused, as are names that mean another model in the engine:
+        ``LapicqueNeuron``, ``PerfectIntegratorNeuron``, ``QuadraticIFNeuron``
+        and ``TrueNorthNeuron``. It has no stimulus input, and takes a
         projection's CSR arrays with one uniform delay, so embedded stimuli,
         per-synapse delays, ``weight_threshold`` and plasticity are refused too.
         """
@@ -439,11 +438,44 @@ class Network:
                         t = int(packed & 0xFFFFFFFF)
                         mon.record_event(nid, self._elapsed_steps + t)
             # The last step's spikes, for a later run's first projection step.
-            last = np.zeros(pop.n, dtype=np.int8)
-            for packed in spike_arr:
-                if int(packed & 0xFFFFFFFF) == n_steps - 1:
-                    last[int(packed >> 32)] = 1
-            self._last_spikes[id(pop)] = last
+            self._last_spikes[id(pop)] = self._spikes_of_steps(pop, spike_arr, n_steps - 1, 1)[0]
+
+        # The engine keeps the spikes it has not delivered yet. A later run finds them in the
+        # delay of the projection, so the last steps go through it once more.
+        for proj in self.projections:
+            spike_arr = results["spike_data"][pop_indices[id(proj.source)]]
+            under_way = min(proj.max_delay, n_steps)
+            first = n_steps - under_way - 1
+            for spikes in self._spikes_of_steps(proj.source, spike_arr, first, under_way):
+                proj.propagate(spikes)
+
+    @staticmethod
+    def _spikes_of_steps(
+        pop: Population, packed: np.ndarray[Any, Any], first: int, steps: int
+    ) -> np.ndarray[Any, Any]:
+        """Return the spikes of consecutive steps out of a population's packed events.
+
+        Parameters
+        ----------
+        pop : Population
+            The population that spiked.
+        packed : np.ndarray[Any, Any]
+            Its events, each ``neuron << 32 | step``.
+        first : int
+            First step wanted; -1 is the step before the run, which has no spikes.
+        steps : int
+            How many steps are wanted.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            One row of 0 and 1 per step.
+        """
+        spikes = np.zeros((steps, pop.n), dtype=np.int8)
+        rows = (packed & 0xFFFFFFFF).astype(np.int64) - first
+        wanted = (rows >= 0) & (rows < steps)
+        spikes[rows[wanted], (packed[wanted] >> 32).astype(np.int64)] = 1
+        return spikes
 
     def _run_python(self, duration: float, dt: float, progress: bool = False) -> None:
         self._rng = np.random.default_rng(self.seed)
