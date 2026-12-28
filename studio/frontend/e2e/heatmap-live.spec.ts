@@ -211,7 +211,8 @@ test("a heatmap goes on without the page's connection, and is drawn from the sam
   // The service comes to its end meanwhile. This question does not pass through the page.
   interface Reading { status: string; result: HeatmapResponse | null }
   const read = async () => await (await request.get(new URL(statusRoute, origin).toString())).json() as Reading;
-  await expect.poll(async () => (await read()).status).toBe("completed");
+  // A heatmap is many simulations: the wait is there for one that hangs, not for a busy host.
+  await expect.poll(async () => (await read()).status, { timeout: hostTime(600_000) }).toBe("completed");
   const { result } = await read();
   if (result === null) throw new Error("The completed heatmap has no result.");
   const canvas = page.getByRole("img", { name: /Firing rate over a × b/ });

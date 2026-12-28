@@ -21,10 +21,32 @@ interface Example {
   title: string;
 }
 
+/**
+ * Tell whether a request asks for one run of the experiment, as against an analysis of it.
+ *
+ * @param request - The request.
+ * @returns Whether it does.
+ */
+function isRun(request: Request): boolean {
+  return request.method() === "POST" && ["/api/simulate", "/api/models/simulate"].includes(new URL(request.url()).pathname);
+}
+
+/**
+ * Open the page and wait until it has run the model that it opens with; else a case could take that run for its own next one.
+ *
+ * @param page - The page.
+ * @param load - What loads it.
+ */
+async function opened(page: Page, load: () => Promise<unknown>): Promise<void> {
+  const answered = page.waitForResponse((response) => isRun(response.request()));
+  await load();
+  expect((await answered).ok()).toBe(true);
+  await expect(page.getByRole("button", { name: "Run", exact: true })).toBeEnabled();
+}
+
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => { window.localStorage.setItem("sc-studio-onboarding-dismissed", "true"); });
-  await page.goto("./");
-  await expect(page.getByRole("button", { name: "Run", exact: true })).toBeEnabled();
+  await opened(page, () => page.goto("./"));
 });
 
 /**
@@ -38,16 +60,6 @@ async function example(page: Page, id: string): Promise<Example> {
   const answer = await page.request.get(`/api/presets/${id}`, { headers: { "Sec-Fetch-Site": "none" } });
   expect(answer.ok()).toBe(true);
   return await answer.json() as Example;
-}
-
-/**
- * Tell whether a request asks for one run of the experiment, as against an analysis of it.
- *
- * @param request - The request.
- * @returns Whether it does.
- */
-function isRun(request: Request): boolean {
-  return request.method() === "POST" && ["/api/simulate", "/api/models/simulate"].includes(new URL(request.url()).pathname);
 }
 
 /**
@@ -210,8 +222,7 @@ test("an example of a model is stored as on a fresh page after any work, and pas
     return [asked.equations, asked.threshold, asked.reset, asked.params, asked.init];
   };
   const freshEquations = await behind();
-  await page.reload();
-  await expect(page.getByRole("button", { name: "Run", exact: true })).toBeEnabled();
+  await opened(page, () => page.reload());
   await ran(page, () => page.getByRole("button", { name: `Load experiment ${title}`, exact: true }).click());
   const fresh = await save(page, `${name}-fresh`);
 
@@ -222,7 +233,7 @@ test("an example of a model is stored as on a fresh page after any work, and pas
   expect(await save(page, `${name}-after`)).toEqual({ ...fresh, graphWorkspaceId: expect.any(String) });
 
   // Whoever opens the stored example and turns to the equations finds those of a fresh page.
-  await page.reload();
+  await opened(page, () => page.reload());
   await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
   await ran(page, () => page.getByRole("button", { name: `Open project ${name}-after r1`, exact: true }).click());
   expect(await behind()).toEqual(freshEquations);

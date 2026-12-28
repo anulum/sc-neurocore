@@ -11,7 +11,7 @@ import { once } from "node:events";
 import { createServer } from "node:net";
 
 import type { Window } from "happy-dom";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 
@@ -263,6 +263,8 @@ it("says why there is no catalogue, and reads it on request", async () => {
 function Panel({ open, reading = 0 }: { open: boolean; reading?: number }) {
   const [targets, setTargets] = useState<string[]>([]);
   const learn = useCallback((found: string[]) => { setTargets(reading === 0 ? found : [String(reading), ...found]); }, [reading]);
+  // This runs after the clean-up of a catalogue that has been closed, which React does some time after it took it off the page.
+  useEffect(() => { host.dataset.open = String(open); }, [open]);
   return (
     <>
       {open && <HardwareCatalogue selectedTarget="ice40" modelMode={false} onSelectTarget={() => undefined} onTargetsLoaded={learn} />}
@@ -276,7 +278,8 @@ it("tells a panel nothing once it has left the page", async () => {
   root.render(<Panel open />);
   await answered;
   root.render(<Panel open={false} />);
-  await shows(() => host.querySelector("section") === null);
+  await shows(() => host.dataset.open === "false");
+  expect(host.querySelector("section")).toBeNull();
   release();
   await dom.happyDOM.waitUntilComplete();
   await new Promise((resolve) => { setTimeout(resolve, 100); });
