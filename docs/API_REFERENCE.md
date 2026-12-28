@@ -14989,6 +14989,10 @@ Compile a dense matrix into block-floating weights with Q-format inputs.
 ### Function `quantize_block_floating(weights, fmt, *, block_size, clip)`
 Quantize float weights into shared-exponent block-floating blocks.
 
+A weight beyond the largest exponent takes the largest mantissa of its sign.
+With ``clip=False`` its mantissa may leave the range of the format, up to the
+limits of ``int64``.
+
 ### Function `dequantize_block_floating(quantized, exponents, fmt)`
 Reconstruct floats from block-floating mantissas and exponents.
 

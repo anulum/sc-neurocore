@@ -36,19 +36,19 @@ def test_compile_reconstructs_and_runs_forward_paths() -> None:
 
 
 def test_compile_rejects_non_positive_block_size() -> None:
-    """compile rejects a non-positive explicit block size."""
+    """Compiling rejects a non-positive explicit block size."""
     with pytest.raises(ValueError, match="block_size must be positive"):
         compile_dense_block_floating(_W, block_size=0)
 
 
 def test_compile_rebuilds_mode_for_custom_block_size() -> None:
-    """compile rebuilds the block-floating mode when a different block size is requested."""
+    """Compiling rebuilds the block-floating mode when a different block size is requested."""
     compiled = compile_dense_block_floating(_W, fmt="BFP16E3X32", block_size=64)
     assert compiled.mode.block_size == 64
 
 
 def test_forward_rejects_non_1d_inputs() -> None:
-    """forward rejects a non-1-D input vector."""
+    """The forward pass rejects a non-1-D input vector."""
     compiled = compile_dense_block_floating(_W)
     with pytest.raises(ValueError, match="1-D vector"):
         compiled.forward_float(np.zeros((2, 4)))
@@ -68,19 +68,19 @@ def test_quantize_all_zero_block_uses_bias_exponent() -> None:
 
 
 def test_quantize_rejects_non_positive_block_size() -> None:
-    """quantize rejects a non-positive block size."""
+    """Quantising rejects a non-positive block size."""
     with pytest.raises(ValueError, match="block_size must be positive"):
         quantize_block_floating(_W, fmt="BFP16E3", block_size=0)
 
 
 def test_quantize_rebuilds_mode_without_explicit_block() -> None:
-    """quantize rebuilds the mode from the block_size argument when fmt omits it."""
+    """Quantising rebuilds the mode from the block_size argument when fmt omits it."""
     mantissas, _ = quantize_block_floating(_W, fmt="BFP16E3", block_size=4)
     assert mantissas.shape == _W.shape
 
 
 def test_dequantize_rejects_exponent_count_mismatch() -> None:
-    """dequantize rejects a wrong number of exponents."""
+    """Dequantising rejects a wrong number of exponents."""
     mantissas, _ = quantize_block_floating(_W, fmt="BFP16E3X32")
     with pytest.raises(ValueError, match="Exponent count mismatch"):
         dequantize_block_floating(mantissas, np.array([1, 2, 3], dtype=np.int64), fmt="BFP16E3X32")
@@ -93,6 +93,10 @@ def test_dequantize_rejects_exponent_count_mismatch() -> None:
         {"input_fmt": "not a qformat"},
         {"mantissas": np.zeros(4)},
         {"mantissas": np.full((2, 4), 10**9, dtype=np.int64)},
+        {"mantissas": np.full((2, 4), 1.9)},
+        {"mantissas": np.full((2, 4), np.iinfo(np.int64).min)},
+        {"mantissas": np.full((2, 4), np.iinfo(np.uint64).max)},
+        {"exponents": np.array([1.9])},
     ],
 )
 def test_compiled_dense_rejects_invalid_fields(override: dict[str, Any]) -> None:
@@ -100,3 +104,63 @@ def test_compiled_dense_rejects_invalid_fields(override: dict[str, Any]) -> None
     compiled = compile_dense_block_floating(_W)
     with pytest.raises((TypeError, ValueError)):
         dataclasses.replace(compiled, **override)
+
+
+@pytest.mark.parametrize("weight", [1e15, 1e25, 1e300])
+@pytest.mark.parametrize("sign", [1.0, -1.0])
+def test_a_weight_beyond_the_format_keeps_its_sign(weight: float, sign: float) -> None:
+    """It takes the largest mantissa; without clipping it stays on its side as well."""
+    weights = np.array([sign * weight, 0.0])
+    clipped, exponents = quantize_block_floating(weights, fmt="BFP8E3")
+    assert clipped.tolist() == [sign * 127, 0]
+    assert exponents.tolist() == [7]
+    unclipped, _ = quantize_block_floating(weights, fmt="BFP8E3", clip=False)
+    assert np.sign(unclipped).tolist() == [sign, 0]
+    assert abs(int(unclipped[0])) > 127
+
+
+@pytest.mark.parametrize("weight", [np.nan, np.inf])
+def test_a_weight_that_is_not_finite_is_refused(weight: float) -> None:
+    """There is no code for it."""
+    with pytest.raises(ValueError, match="weights must contain only finite values"):
+        quantize_block_floating(np.array([1.0, weight]), fmt="BFP8E3")
+
+
+@pytest.mark.parametrize("input_fmt", ["Q16.16", "Q32.32"])
+@pytest.mark.parametrize("sign", [1.0, -1.0])
+def test_an_output_beyond_the_accumulator_keeps_its_sign(input_fmt: str, sign: float) -> None:
+    """It saturates on its side and is flagged, also far above what 64 bits hold."""
+    compiled = compile_dense_block_floating(
+        np.array([[sign * 1e30], [0.5], [0.0]]), fmt="BFP16E8X1", input_fmt=input_fmt
+    )
+    codes, overflow = compiled.forward_with_overflow(np.array([1.0]))
+    bits = compiled.input_fmt.total_bits
+    largest = 2 ** (bits - 1) - 1 if sign > 0 else -(2 ** (bits - 1))
+    assert codes.tolist() == [largest, compiled.input_fmt.scale // 2, 0]
+    assert overflow.tolist() == [True, False, False]
+
+
+@pytest.mark.parametrize(
+    ("weight", "code", "flagged"),
+    [(1.0, 32767, True), (32767 / 32768, 32767, False), (-1.0, -32768, False)],
+)
+def test_the_first_code_beyond_the_accumulator_is_flagged(
+    weight: float, code: int, flagged: bool
+) -> None:
+    """The last code of each side is an output like any other."""
+    compiled = compile_dense_block_floating(
+        np.array([[128.0 * weight]]), fmt="BFP24E5X1", input_fmt="Q8.8"
+    )
+    codes, overflow = compiled.forward_with_overflow(np.array([1.0]))
+    assert codes.tolist() == [code]
+    assert overflow.tolist() == [flagged]
+
+
+def test_the_first_code_beyond_64_bits_is_flagged() -> None:
+    """The limit holds where a float cannot tell the last code from the one behind it."""
+    compiled = compile_dense_block_floating(
+        np.array([[2.0**31], [-(2.0**31)]]), fmt="BFP24E8X1", input_fmt="Q32.32"
+    )
+    codes, overflow = compiled.forward_with_overflow(np.array([1.0]))
+    assert codes.tolist() == [2**63 - 1, -(2**63)]
+    assert overflow.tolist() == [True, False]

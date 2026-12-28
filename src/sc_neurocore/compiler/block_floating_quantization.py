@@ -21,6 +21,7 @@ from .fixed_point_quantization import (
     _coerce_q_format,
     _finite_float_array,
     _quantize_fixed_array,
+    _round_scaled,
 )
 from .q_format import Q16_16, QFormat
 from .quantization_reports import (
@@ -49,16 +50,19 @@ class CompiledBlockFloatingDense:
         if not isinstance(self.input_fmt, QFormat):
             raise TypeError("input_fmt must be a QFormat")
 
-        mantissas = np.asarray(self.mantissas, dtype=np.int64)
-        exponents = np.asarray(self.exponents, dtype=np.int64).reshape(-1)
+        mantissas = np.asarray(self.mantissas)
+        if not np.issubdtype(mantissas.dtype, np.integer):
+            raise TypeError("mantissas must contain integer codes")
         if mantissas.ndim != 2:
             raise ValueError("mantissas must be a 2-D dense weight matrix")
 
         layout = self.mode.block_exponent_layout(int(mantissas.size))
-        exponents = layout.validate_exponents(exponents, exponent_bits=self.mode.exponent_bits)
+        exponents = layout.validate_exponents(self.exponents, exponent_bits=self.mode.exponent_bits)
 
-        if np.any(np.abs(mantissas) > self.mode.mantissa_range):
+        limit = self.mode.mantissa_range
+        if np.any(mantissas < -limit) or np.any(mantissas > limit):
             raise ValueError("mantissas exceed the configured block-floating range")
+        mantissas = mantissas.astype(np.int64, copy=False)
 
         object.__setattr__(self, "mantissas", mantissas)
         object.__setattr__(self, "exponents", exponents)
@@ -140,11 +144,12 @@ class CompiledBlockFloatingDense:
         self, inputs: np.ndarray[Any, Any]
     ) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any], np.ndarray[Any, Any]]:
         outputs = self.forward_float(inputs)
-        codes = np.rint(outputs * self.input_fmt.scale).astype(np.int64)
+        rounded = np.rint(outputs * self.input_fmt.scale)
         min_accum, max_accum = _fixed_integer_bounds(self.input_fmt)
-        overflow = (codes < min_accum) | (codes > max_accum)
-        underflow = (outputs != 0.0) & (codes == 0)
-        clipped = np.clip(codes, min_accum, max_accum).astype(np.int64)
+        # Judged as floats, which hold every output; -min_accum is exact where max_accum is not.
+        overflow = (rounded < min_accum) | (rounded >= -min_accum)
+        underflow = (outputs != 0.0) & (rounded == 0)
+        clipped = np.clip(_round_scaled(rounded, "nearest"), min_accum, max_accum)
         return clipped, overflow.astype(bool), (underflow & ~overflow).astype(bool)
 
     def forward_with_overflow(
@@ -239,7 +244,7 @@ def _encode_bfp_block(
 
     exp_unbiased = exponent - mode.exponent_bias
     scale = 2.0**exp_unbiased
-    encoded = np.rint(values / scale).astype(np.int64)
+    encoded = _round_scaled(values / scale, "nearest")
 
     if clip:
         encoded = np.clip(encoded, -mode.mantissa_range, mode.mantissa_range)
@@ -253,7 +258,12 @@ def quantize_block_floating(
     block_size: int = 32,
     clip: bool = True,
 ) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
-    """Quantize float weights into shared-exponent block-floating blocks."""
+    """Quantize float weights into shared-exponent block-floating blocks.
+
+    A weight beyond the largest exponent takes the largest mantissa of its sign.
+    With ``clip=False`` its mantissa may leave the range of the format, up to the
+    limits of ``int64``.
+    """
     if block_size <= 0:
         raise ValueError(f"block_size must be positive, got {block_size}")
 
@@ -271,7 +281,7 @@ def quantize_block_floating(
             block_size=block_size,
         )
 
-    flat = np.asarray(weights, dtype=np.float64).reshape(-1)
+    flat = _finite_float_array(weights, label="weights").reshape(-1)
 
     exponents = []
     quantized = np.empty_like(flat, dtype=np.int64)
