@@ -28,9 +28,9 @@ from __future__ import annotations
 
 import ctypes as _ctypes
 import importlib as _importlib
-import importlib.util as _importlib_util
 import math
 import os as _os
+from pathlib import Path as _Path
 from typing import Any
 
 import numpy as np
@@ -123,17 +123,15 @@ _mojo_phi_lib: Any | None = None
 
 def _ensure_julia_phi() -> bool:
     """Lazy-load the Julia Phi module, returning ``True`` when available."""
+    from sc_neurocore.accel.julia.kernel import JuliaKernel
+
     global _julia_phi
-    if _julia_phi is not None:
-        return True
-    if _importlib_util.find_spec("juliacall") is None:
-        return False
-    jl_path = _accel_path("julia", "analysis", "phi_estimation.jl")
-    if not _os.path.isfile(jl_path):
-        return False
-    jl = _importlib.import_module("juliacall").Main
-    jl.include(jl_path)
-    _julia_phi = jl.PhiAccel
+    if _julia_phi is None:
+        source = _Path(_accel_path("julia", "analysis", "phi_estimation.jl"))
+        try:
+            _julia_phi = JuliaKernel(source, "PhiAccel").require()
+        except (ImportError, FileNotFoundError):
+            return False
     return True
 
 

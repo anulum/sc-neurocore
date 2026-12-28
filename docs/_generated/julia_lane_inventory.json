@@ -9418,25 +9418,25 @@
     },
     {
       "python": "src/sc_neurocore/analysis/phi_estimation.py",
-      "line": 131,
+      "line": 130,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/analysis/phi_estimation.jl"
     },
     {
       "python": "src/sc_neurocore/analysis/spike_stats/dimensionality.py",
-      "line": 203,
+      "line": 202,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/analysis/dimensionality.jl"
     },
     {
       "python": "src/sc_neurocore/analysis/spike_stats/gpfa.py",
-      "line": 81,
+      "line": 80,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/analysis/gpfa.jl"
     },
     {
       "python": "src/sc_neurocore/analysis/spike_stats/sorting_quality.py",
-      "line": 107,
+      "line": 106,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/analysis/sorting_quality.jl"
     },
@@ -9460,7 +9460,7 @@
     },
     {
       "python": "src/sc_neurocore/math/topology.py",
-      "line": 83,
+      "line": 76,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/math/topology.jl"
     },

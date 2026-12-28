@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6097
+    "test_files": 6096
   },
   "documentation": {
     "public_pages": [
@@ -4026,6 +4026,7 @@
       "tests/test_analog_bridge/test_analog_bridge_extended_substrate_profiles.py",
       "tests/test_analog_bridge/test_analog_bridge_quantization.py",
       "tests/test_analysis_causality_contracts.py",
+      "tests/test_analysis_julia_lanes.py",
       "tests/test_arcane_neuron_rust_python_parity.py",
       "tests/test_arcane_zenith/__init__.py",
       "tests/test_arcane_zenith/test_arcane_zenith_bio_pathway_resilience.py",
@@ -7336,7 +7337,6 @@
       "tests/test_phi_estimation_gaussian_mi.py",
       "tests/test_phi_estimation_go.py",
       "tests/test_phi_estimation_go_parity.py",
-      "tests/test_phi_estimation_julia.py",
       "tests/test_phi_estimation_julia_parity.py",
       "tests/test_phi_estimation_logdet_spd.py",
       "tests/test_phi_estimation_mojo.py",
@@ -8087,7 +8087,6 @@
       "tests/test_spike_stats_dimensionality_factor_analysis.py",
       "tests/test_spike_stats_dimensionality_go.py",
       "tests/test_spike_stats_dimensionality_go_parity.py",
-      "tests/test_spike_stats_dimensionality_julia.py",
       "tests/test_spike_stats_dimensionality_julia_parity.py",
       "tests/test_spike_stats_dimensionality_mojo.py",
       "tests/test_spike_stats_dimensionality_mojo_parity.py",

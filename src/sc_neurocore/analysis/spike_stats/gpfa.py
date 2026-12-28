@@ -22,8 +22,8 @@ from __future__ import annotations
 
 import ctypes as _ctypes
 import importlib as _importlib
-import importlib.util as _importlib_util
 import os as _os
+from pathlib import Path as _Path
 from typing import Any
 
 import numpy as np
@@ -73,17 +73,15 @@ _mojo_gpfa_lib: Any | None = None
 
 def _ensure_julia_gpfa() -> bool:
     """Lazy-load the Julia GPFA module, returning ``True`` when available."""
+    from sc_neurocore.accel.julia.kernel import JuliaKernel
+
     global _julia_gpfa
-    if _julia_gpfa is not None:
-        return True
-    if _importlib_util.find_spec("juliacall") is None:
-        return False
-    jl_path = _accel_path("julia", "analysis", "gpfa.jl")
-    if not _os.path.isfile(jl_path):
-        return False
-    jl = _importlib.import_module("juliacall").Main
-    jl.include(jl_path)
-    _julia_gpfa = jl.GpfaAccel
+    if _julia_gpfa is None:
+        source = _Path(_accel_path("julia", "analysis", "gpfa.jl"))
+        try:
+            _julia_gpfa = JuliaKernel(source, "GpfaAccel").require()
+        except (ImportError, FileNotFoundError):
+            return False
     return True
 
 

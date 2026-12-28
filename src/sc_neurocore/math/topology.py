@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import importlib as _importlib
 import os as _os
+from pathlib import Path as _Path
 from typing import Any, Callable, Optional
 
 import numpy as np
@@ -52,7 +53,7 @@ except (ImportError, AttributeError):
     _HAS_RUST_TOPOLOGY = False
 
 # Lazy accelerator handles (loaded on first explicit request).
-_julia_module = None
+_julia_module: Any | None = None
 _HAS_JULIA_TOPOLOGY = False
 _go_lib = None
 _HAS_GO_TOPOLOGY = False
@@ -64,30 +65,20 @@ def _ensure_julia_loaded() -> bool:
     """Lazy-load the Julia `TopologyAccel` module on first request.
 
     Julia startup latency is ~5 s — never paid unless ``backend='julia'``
-    is requested or selected by ``auto``. A bridge imported with
-    initialisation disabled (``PYTHON_JULIACALL_INIT=no``) has no Julia
-    runtime, so the backend is reported unavailable.
+    is requested. Where Julia does not start, also because
+    ``PYTHON_JULIACALL_INIT=no`` forbids it, the backend is reported
+    unavailable.
     """
-    global _julia_module, _HAS_JULIA_TOPOLOGY
-    if _julia_module is not None:
-        return True
-    import importlib.util as importlib_util
+    from sc_neurocore.accel.julia.kernel import JuliaKernel
 
-    if importlib_util.find_spec("juliacall") is None:
-        return False
-    juliacall = _importlib.import_module("juliacall")
-    if getattr(juliacall, "CONFIG", {}).get("init") is False:
-        return False
-    jl = juliacall.Main
-    jl_path = _os.path.join(
-        _os.path.dirname(__file__), "..", "accel", "julia", "math", "topology.jl"
-    )
-    jl_path = _os.path.abspath(jl_path)
-    if not _os.path.isfile(jl_path):
-        return False
-    jl.include(jl_path)
-    _julia_module = jl.TopologyAccel
-    _HAS_JULIA_TOPOLOGY = True
+    global _julia_module, _HAS_JULIA_TOPOLOGY
+    if _julia_module is None:
+        source = _Path(__file__).resolve().parents[1] / "accel" / "julia" / "math" / "topology.jl"
+        try:
+            _julia_module = JuliaKernel(source, "TopologyAccel").require()
+        except (ImportError, FileNotFoundError):
+            return False
+        _HAS_JULIA_TOPOLOGY = True
     return True
 
 

@@ -22,8 +22,8 @@ from __future__ import annotations
 
 import ctypes as _ctypes
 import importlib as _importlib
-import importlib.util as _importlib_util
 import os as _os
+from pathlib import Path as _Path
 from typing import Any
 
 import numpy as np
@@ -195,17 +195,15 @@ _mojo_dim_lib: Any | None = None
 
 def _ensure_julia_dim() -> bool:
     """Lazy-load the Julia dimensionality module, ``True`` when available."""
+    from sc_neurocore.accel.julia.kernel import JuliaKernel
+
     global _julia_dim
-    if _julia_dim is not None:
-        return True
-    if _importlib_util.find_spec("juliacall") is None:
-        return False
-    jl_path = _accel_path("julia", "analysis", "dimensionality.jl")
-    if not _os.path.isfile(jl_path):
-        return False
-    jl = _importlib.import_module("juliacall").Main
-    jl.include(jl_path)
-    _julia_dim = jl.DimensionalityAccel
+    if _julia_dim is None:
+        source = _Path(_accel_path("julia", "analysis", "dimensionality.jl"))
+        try:
+            _julia_dim = JuliaKernel(source, "DimensionalityAccel").require()
+        except (ImportError, FileNotFoundError):
+            return False
     return True
 
 

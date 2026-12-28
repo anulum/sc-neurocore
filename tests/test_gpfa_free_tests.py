@@ -36,29 +36,6 @@ def test_dispatch_python_matches_reference() -> None:
     npt.assert_array_equal(direct[0], routed[0])
 
 
-def test_ensure_julia_false_without_juliacall(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Without juliacall the Julia lane is off."""
-    monkeypatch.setattr(_GPFA_MODULE, "_julia_gpfa", None)
-    monkeypatch.setattr(_GPFA_MODULE._importlib_util, "find_spec", lambda _name: None)
-    assert _GPFA_MODULE._ensure_julia_gpfa() is False
-
-
-def test_ensure_julia_false_when_module_file_missing(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Without its module file the Julia lane is off."""
-    monkeypatch.setattr(_GPFA_MODULE, "_julia_gpfa", None)
-    monkeypatch.setattr(_GPFA_MODULE._importlib_util, "find_spec", lambda _name: object())
-    monkeypatch.setattr(_GPFA_MODULE._os.path, "isfile", lambda _path: False)
-    assert _GPFA_MODULE._ensure_julia_gpfa() is False
-
-
-def test_julia_backend_raises_when_unavailable(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Requesting the missing Julia lane raises."""
-    monkeypatch.setattr(_GPFA_MODULE, "_ensure_julia_gpfa", lambda: False)
-    trains = _synthetic_trains(n_neurons=3, n_samples=120)
-    with pytest.raises(RuntimeError, match="Julia GPFA backend is not available"):
-        gpfa(trains, n_latents=2, bin_ms=20.0, max_iter=3, backend="julia")
-
-
 def test_ensure_go_false_when_missing(monkeypatch: pytest.MonkeyPatch) -> None:
     """Without its library the Go lane is off."""
     monkeypatch.setattr(_GPFA_MODULE, "_go_gpfa_lib", None)

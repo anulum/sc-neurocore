@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6766
+expected_file_count = 6765
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -15629,10 +15629,6 @@ path = "tests/test_phi_estimation_go_parity.py"
 rationale = "Exercise SC-NeuroCore: phi estimation go parity."
 
 [[file]]
-path = "tests/test_phi_estimation_julia.py"
-rationale = "Exercise SC-NeuroCore: phi estimation julia."
-
-[[file]]
 path = "tests/test_phi_estimation_julia_parity.py"
 rationale = "Exercise SC-NeuroCore: phi estimation julia parity."
 
@@ -20111,10 +20107,6 @@ rationale = "Exercise SC-NeuroCore: spike stats dimensionality go."
 [[file]]
 path = "tests/test_spike_stats_dimensionality_go_parity.py"
 rationale = "Exercise SC-NeuroCore: spike stats dimensionality go parity."
-
-[[file]]
-path = "tests/test_spike_stats_dimensionality_julia.py"
-rationale = "Exercise SC-NeuroCore: spike stats dimensionality julia."
 
 [[file]]
 path = "tests/test_spike_stats_dimensionality_julia_parity.py"
@@ -27123,3 +27115,7 @@ rationale = "The Julia DVS reader of an installed wheel returns the values NumPy
 [[file]]
 path = "tests/test_accel_mojo_dvs_distribution.py"
 rationale = "The Mojo DVS reader of an installed wheel returns the values NumPy reads from the same recording."
+
+[[file]]
+path = "tests/test_analysis_julia_lanes.py"
+rationale = "The tests of the Julia lanes on hosts without a usable Julia are fully documented."

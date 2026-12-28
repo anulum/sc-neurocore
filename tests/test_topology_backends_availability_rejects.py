@@ -88,13 +88,6 @@ def test_rust_backend_requested_but_unavailable_raises(monkeypatch: pytest.Monke
         ollivier_ricci_curvature(_complete(3), 0, 1, backend="rust")
 
 
-def test_julia_backend_requested_but_unavailable_raises(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Requesting Julia when it is unavailable is reported."""
-    monkeypatch.setattr(topology, "_ensure_julia_loaded", lambda: False)
-    with pytest.raises(RuntimeError, match="Julia topology backend requested"):
-        ollivier_ricci_curvature(_complete(3), 0, 1, backend="julia")
-
-
 def test_go_backend_requested_but_unavailable_raises(monkeypatch: pytest.MonkeyPatch) -> None:
     """Requesting Go when it is unavailable is reported."""
     monkeypatch.setattr(topology, "_ensure_go_loaded", lambda: False)

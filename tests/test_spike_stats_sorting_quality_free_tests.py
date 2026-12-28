@@ -51,29 +51,6 @@ def test_rust_backend_raises_when_unavailable(monkeypatch: pytest.MonkeyPatch) -
     assert np.isfinite(isolation_distance(cluster, noise, backend="auto"))
 
 
-def test_ensure_julia_false_without_juliacall(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The Julia backend probe returns False when juliacall is not installed."""
-    monkeypatch.setattr(_SQ, "_julia_sq", None)
-    monkeypatch.setattr(_SQ._importlib_util, "find_spec", lambda _name: None)
-    assert _SQ._ensure_julia_sq() is False
-
-
-def test_ensure_julia_false_when_module_file_missing(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The Julia backend probe returns False when its Julia module file is missing."""
-    monkeypatch.setattr(_SQ, "_julia_sq", None)
-    monkeypatch.setattr(_SQ._importlib_util, "find_spec", lambda _name: object())
-    monkeypatch.setattr(_SQ._os.path, "isfile", lambda _path: False)
-    assert _SQ._ensure_julia_sq() is False
-
-
-def test_julia_backend_raises_when_unavailable(monkeypatch: pytest.MonkeyPatch) -> None:
-    """With the Julia backend unavailable, isolation distance raises RuntimeError."""
-    monkeypatch.setattr(_SQ, "_ensure_julia_sq", lambda: False)
-    cluster, noise = _cluster_noise(10, 20, 2)
-    with pytest.raises(RuntimeError, match="Julia sorting-quality backend is not available"):
-        isolation_distance(cluster, noise, backend="julia")
-
-
 def test_ensure_go_false_when_missing(monkeypatch: pytest.MonkeyPatch) -> None:
     """The Go backend probe returns False when its shared library is missing."""
     monkeypatch.setattr(_SQ, "_go_sq_lib", None)
