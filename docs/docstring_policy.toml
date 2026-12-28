@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6714
+expected_file_count = 6715
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -1063,6 +1063,10 @@ rationale = "Models have steps of different lengths, so the file says which step
 [[file]]
 path = "tests/test_network_step_observers.py"
 rationale = "A network hands the spikes of every step to its observers, and only on a backend that can."
+
+[[file]]
+path = "tests/test_nir_bridge/test_export.py"
+rationale = "Export networks to NIR graphs and files and read them again."
 
 [[file]]
 path = "tests/test_nir_bridge/test_file_admission.py"

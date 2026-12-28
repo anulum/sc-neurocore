@@ -21,7 +21,10 @@ from tests.test_nir_bridge.support import make_lif_affine_graph
 
 
 class TestExport:
+    """Export networks to NIR graphs and files and read them again."""
+
     def test_roundtrip_lif_affine(self) -> None:
+        """A network of one affine layer and one LIF layer keeps its nodes and edges."""
         from sc_neurocore.nir_bridge import to_nir
 
         graph = make_lif_affine_graph(n_in=3, n_out=2)
@@ -34,6 +37,7 @@ class TestExport:
         assert isinstance(exported.nodes["affine"], nir.Affine)
 
     def test_roundtrip_file_io(self, tmp_path: Path) -> None:
+        """The graph written to a file is read back with its four nodes."""
         from sc_neurocore.nir_bridge import to_nir
 
         graph = make_lif_affine_graph()
@@ -45,12 +49,14 @@ class TestExport:
         assert len(reloaded.nodes) == 4
 
     def test_export_type_error(self) -> None:
+        """What is no network is refused by its type."""
         from sc_neurocore.nir_bridge import to_nir
 
         with pytest.raises(TypeError, match="Expected SCNetwork"):
             to_nir("not a network")
 
     def test_export_linear_chain(self) -> None:
+        """The linear and the scale layer of a chain become the NIR nodes of these names."""
         from sc_neurocore.nir_bridge import to_nir
 
         nodes = {
@@ -265,6 +271,62 @@ class TestExport:
         network4 = from_nir(graph4)
         exported4 = to_nir(network4)
         assert isinstance(exported4.nodes["apool"], nir.AvgPool2d)
+
+    @pytest.mark.parametrize("primitive", [nir.SumPool2d, nir.AvgPool2d])
+    def test_a_pool_changed_after_the_import_keeps_array_geometry(
+        self, primitive: type, tmp_path: Path
+    ) -> None:
+        """NIR declares arrays for the window, also where the source definition no longer holds."""
+        from sc_neurocore.nir_bridge import to_nir
+
+        pair = np.array([2, 2])
+        nodes = {
+            "input": nir.Input(input_type={"input": np.array([1, 4, 4])}),
+            "pool": primitive(kernel_size=pair, stride=pair, padding=np.array([0, 0])),
+            "output": nir.Output(output_type={"output": np.array([1, 2, 2])}),
+        }
+        network = from_nir(nir.NIRGraph(nodes=nodes, edges=[("input", "pool"), ("pool", "output")]))
+        network.nodes["pool"].kernel_size = (3, 4)
+        network.nodes["pool"].stride = (1, 2)
+        network.nodes["pool"].padding = (0, 1)
+
+        exported = to_nir(network, tmp_path / "pool.nir").nodes["pool"]
+        written = nir.read(str(tmp_path / "pool.nir")).nodes["pool"]
+
+        for field, expected in {"kernel_size": [3, 4], "stride": [1, 2], "padding": [0, 1]}.items():
+            assert isinstance(getattr(exported, field), np.ndarray)
+            np.testing.assert_array_equal(getattr(exported, field), expected)
+            np.testing.assert_array_equal(getattr(written, field), expected)
+
+    @pytest.mark.parametrize(
+        ("primitive", "shape"), [(nir.Conv1d, (2, 1, 3)), (nir.Conv2d, (2, 1, 3, 3))]
+    )
+    def test_a_convolution_without_a_bias_is_exported_with_zeros(
+        self, primitive: type, shape: tuple[int, ...]
+    ) -> None:
+        """NIR has no convolution without a bias; its array of zeros says the same."""
+        from sc_neurocore.nir_bridge import to_nir
+
+        layer = primitive(
+            input_shape=4 if len(shape) == 3 else (4, 4),
+            weight=np.ones(shape),
+            stride=1,
+            padding=0,
+            dilation=1,
+            groups=1,
+            bias=np.ones(2),
+        )
+        nodes = {
+            "input": nir.Input(input_type=layer.input_type),
+            "layer": layer,
+            "output": nir.Output(output_type=layer.output_type),
+        }
+        network = from_nir(
+            nir.NIRGraph(nodes=nodes, edges=[("input", "layer"), ("layer", "output")])
+        )
+        network.nodes["layer"].bias = None
+
+        np.testing.assert_array_equal(to_nir(network).nodes["layer"].bias, np.zeros(2))
 
 
 # --- Sinabs interop tests ---

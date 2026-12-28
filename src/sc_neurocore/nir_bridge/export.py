@@ -141,7 +141,7 @@ def _node_to_nir(name: str, node) -> nir.NIRNode | None:  # type: ignore[no-unty
             padding=node.padding,
             dilation=node.dilation,
             groups=node.groups,
-            bias=node.bias.copy() if node.bias is not None else None,
+            bias=node.bias.copy() if node.bias is not None else np.zeros(node.weight.shape[0]),
         )
     if isinstance(node, SCConv2dNode):
         return nir.Conv2d(
@@ -151,19 +151,19 @@ def _node_to_nir(name: str, node) -> nir.NIRNode | None:  # type: ignore[no-unty
             padding=node.padding,
             dilation=node.dilation,
             groups=node.groups,
-            bias=node.bias.copy() if node.bias is not None else None,
+            bias=node.bias.copy() if node.bias is not None else np.zeros(node.weight.shape[0]),
         )
     if isinstance(node, SCSumPool2dNode):
         return nir.SumPool2d(
-            kernel_size=node.kernel_size,
-            stride=node.stride,
-            padding=node.padding,
+            kernel_size=np.array(node.kernel_size),
+            stride=np.array(node.stride),
+            padding=np.array(node.padding),
         )
     if isinstance(node, SCAvgPool2dNode):
         return nir.AvgPool2d(
-            kernel_size=node.kernel_size,
-            stride=node.stride,
-            padding=node.padding,
+            kernel_size=np.array(node.kernel_size),
+            stride=np.array(node.stride),
+            padding=np.array(node.padding),
         )
     return None
 
