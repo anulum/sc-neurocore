@@ -96,7 +96,7 @@
 - [Neuromorphic Control](https://anulum.github.io/sc-neurocore/tutorials/79_control/): A PID controller that can give its output as spikes, a Kalman filter and a linear-quadratic regulator.
 - [Contrastive SSL](https://anulum.github.io/sc-neurocore/tutorials/80_contrastive/): Train SNN representations without labelled data.
 - [Transfer Learning](https://anulum.github.io/sc-neurocore/tutorials/81_transfer/): Pretrain, save, load, freeze, and fine-tune an SNN checkpoint.
-- [Spiking Neural ODEs](https://anulum.github.io/sc-neurocore/tutorials/82_spike_ode/): Continuous-depth SNN layers with adaptive ODE solvers.
+- [Spiking Neural ODEs](https://anulum.github.io/sc-neurocore/tutorials/82_spike_ode/): A clock-driven simulation moves every spike to the next tick of its clock.
 - [Topology Analysis](https://anulum.github.io/sc-neurocore/tutorials/83_topology/): Analyse the graph structure of your SNN: small-world coefficient, modularity, centrality, clustering, path lengths.
 - [Few-Shot Learning](https://anulum.github.io/sc-neurocore/tutorials/84_few_shot/): Learn from 1-5 examples using spike-timing plasticity, not gradient descent.
 
@@ -211,7 +211,7 @@
 - [Residual Blocks](https://anulum.github.io/sc-neurocore/api/residual/): SNN residual blocks for building 400+ layer deep spiking networks.
 - [Contrastive SSL](https://anulum.github.io/sc-neurocore/api/contrastive/): Self-supervised learning for SNNs without labelled data.
 - [Transfer Learning](https://anulum.github.io/sc-neurocore/api/transfer/): The transfer package provides validated checkpoint serialisation plus layer freezing helpers for SNN transfer-learning workflows.
-- [Spiking Neural ODEs](https://anulum.github.io/sc-neurocore/api/spike_ode/): Continuous-depth SNN layer combining adaptive ODE solvers with event-driven spike detection.
+- [Spiking Neural ODEs](https://anulum.github.io/sc-neurocore/api/spike_ode/): A layer of spiking neurons whose membrane equation is integrated with adaptive steps.
 - [Graph Topology](https://anulum.github.io/sc-neurocore/api/graph_topology/): This module is not sc_neurocore.network.topology, the connectivity generators documented in api/network.md §6.
 - [Meta-Learning](https://anulum.github.io/sc-neurocore/api/few_shot/): Learn from 1-5 examples using spike-timing plasticity instead of gradient descent.
 - [Neuromorphic Control](https://anulum.github.io/sc-neurocore/api/control/): PID control, state estimation and linear-quadratic regulation.

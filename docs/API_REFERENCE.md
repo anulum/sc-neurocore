@@ -4451,9 +4451,30 @@ Returns 2D array C3(tau1, tau2) for lag pairs up to max_lag.
 ## Module `analysis.spike_stats.point_process`
 
 ### Function `conditional_intensity(binary_train, dt, window_ms)`
-Conditional intensity function estimate (Hz). Brown et al. 2004.
+Estimate the conditional intensity in a moving window. Brown et al. 2004.
 
-Moving-window MLE of the Poisson rate at each time step.
+The value at a step is the maximum-likelihood rate of a Poisson process: the spikes
+in the window around the step over the time that the window covers. At the ends only
+the part of the window that lies in the train counts.
+
+Parameters
+----------
+binary_train : np.ndarray&#91;Any, Any&#93;
+    Binary spike train. It can be shorter than the window.
+dt : float, default=0.001
+    Length of one step in seconds.
+window_ms : float, default=50.0
+    Width of the window in milliseconds. The whole steps in it count, at least one.
+
+Returns
+-------
+np.ndarray&#91;Any, Any&#93;
+    Intensity in Hz, one value for each step of the train.
+
+Raises
+------
+ValueError
+    ``window_ms`` or ``dt`` is no usable length of time.
 
 ### Function `isi_hazard_function(binary_train, dt, bins)`
 ISI hazard function h(t) = f(t) / S(t). Tuckwell 1988.
@@ -4474,10 +4495,50 @@ Returns (density, bin_centers). Density normalized by mean rate.
 
 ## Module `analysis.spike_stats.rate`
 
-### Function `instantaneous_rate(binary_train, dt, kernel, sigma_ms)`
-Instantaneous firing rate via kernel convolution (Hz).
+### Function `smoothed(train, kernel, origin)`
+Convolve a train with a kernel and keep one value for each step of the train.
 
-Kernels: 'gaussian', 'exponential', 'rectangular'.
+Parameters
+----------
+train : np.ndarray&#91;Any, Any&#93;
+    Spike train, one sample per step. It can be shorter than the kernel.
+kernel : np.ndarray&#91;Any, Any&#93;
+    Answer to one spike, one sample per step.
+origin : int
+    Index of the kernel's sample at the time of the spike.
+
+Returns
+-------
+np.ndarray&#91;Any, Any&#93;
+    Smoothed train of the same length.
+
+### Function `instantaneous_rate(binary_train, dt, kernel, sigma_ms)`
+Estimate the firing rate at each step by smoothing the train.
+
+Parameters
+----------
+binary_train : np.ndarray&#91;Any, Any&#93;
+    Binary spike train.
+dt : float, default=0.001
+    Length of one step in seconds.
+kernel : str, default='gaussian'
+    ``'gaussian'`` and ``'rectangular'`` lie symmetrically around a spike.
+    ``'exponential'`` begins at the spike and decays after it, so its rate depends
+    on past spikes only.
+sigma_ms : float, default=10.0
+    Standard deviation, half width or time constant of the kernel in milliseconds.
+    The whole steps in it count, at least one.
+
+Returns
+-------
+np.ndarray&#91;Any, Any&#93;
+    Rate in Hz, one value for each step of the train. The area of each spike is one.
+    Near the ends a part of it lies outside the train.
+
+Raises
+------
+ValueError
+    The kernel is unknown, or ``sigma_ms`` or ``dt`` is no usable length of time.
 
 ### Function `population_rate(trains, dt, sigma_ms)`
 Population-level instantaneous firing rate (Hz).
@@ -4485,9 +4546,30 @@ Population-level instantaneous firing rate (Hz).
 Sums all trains then applies Gaussian kernel smoothing.
 
 ### Function `psth(trials, bin_ms, dt)`
-Peri-stimulus time histogram across trials.
+Average the firing rate over trials in time bins (peri-stimulus time histogram).
 
-Returns (rates_hz, bin_centers_ms).
+Parameters
+----------
+trials : list&#91;np.ndarray&#91;Any, Any&#93;&#93;
+    Binary spike trains that start at the same event. They can differ in length.
+bin_ms : float, default=10.0
+    Width of a bin in milliseconds. The whole steps in it make the bin, at least one:
+    2.5 ms at steps of 1 ms make bins of 2 ms.
+dt : float, default=0.001
+    Length of one step in seconds.
+
+Returns
+-------
+rates : np.ndarray&#91;Any, Any&#93;
+    Mean rate in Hz in each bin, over the trials that last to the end of that bin.
+centers : np.ndarray&#91;Any, Any&#93;
+    Centre of each bin in milliseconds. Both the rates and the centres follow the
+    width that the bins really have.
+
+Raises
+------
+ValueError
+    ``bin_ms`` or ``dt`` is no usable length of time.
 
 ---
 
@@ -5718,22 +5800,23 @@ Fit and rank valid neuron responses using bounded deterministic search.
 
 Parameters
 ----------
-voltage : ndarray
+voltage : np.ndarray&#91;Any, Any&#93;
     Nonempty finite real one-dimensional target voltage trace.
-current : ndarray
+current : np.ndarray&#91;Any, Any&#93;
     Finite real current trace with exactly the same shape.
-dt : float, default 0.1
+dt : float, default=0.1
     Positive finite timestep in milliseconds, retained in replay parameters.
-threshold : float, default 0.0
+threshold : float, default=0.0
     Finite spike-detection threshold.
-candidates : list of str, optional
-    Registry model names. Unknown or unsimulatable models are omitted.
-top_k : int, default 5
+candidates : list&#91;str&#93; | None, default=None
+    Names of neuron models. Default: ten models with a membrane voltage. A name that no model
+    has, a model without a voltage ``v`` and one that cannot follow the current are left out.
+top_k : int, default=5
     Positive non-boolean number of best results to return.
 
 Returns
 -------
-list of FittedModel
+list&#91;FittedModel&#93;
     Results ranked by combined voltage/feature score. Parameters include
     fixed timestep and seed where supported. Search retains the valid
     baseline and never returns a worse score merely because a trial failed.
@@ -5742,6 +5825,10 @@ Raises
 ------
 ValueError
     If recordings, timestep, threshold or discrete controls are invalid.
+
+Notes
+-----
+Every candidate that is left out gives a ``RuntimeWarning`` with the reason.
 
 ---
 
@@ -5872,12 +5959,37 @@ End-to-end BCI closed-loop orchestrator.
 ### Class `BenchmarkResult`
 NeuroBench-compatible benchmark result.
 
-- **to_neurobench_json**()
-  - Export as NeuroBench-compatible JSON.
-- **summary**()
-  - Return the metrics as text, one in a line; energy only when it is known.
+Attributes
+----------
+task : str
+    Name of the task.
+model : str
+    Name of the model.
+accuracy : float
+    Share of right predictions, 0 to 1.
+total_parameters : int
+    Number of weights that were given.
+synaptic_operations : float | None
+    Synaptic operations per sample; None when they are not known.
+activation_sparsity : float | None
+    Share of silent neurons, 0 to 1; None when it is not known.
+total_spikes : int
+    Spikes of all samples together.
+timesteps : int
+    Time steps of one sample.
+latency_ms : float
+    Measured latency in milliseconds, 0 when nothing was measured.
+energy_nj : float, default=0.0
+    Measured energy in nanojoules, 0 when nothing was measured.
+extra : dict&#91;str, Any&#93;, default=field(default_factory=dict)
+    Further groups of the report; one with the name of a standard group replaces it.
 
-### Function `compute_metrics(predictions, targets, spike_counts, weights, timesteps, latency_ms, task, model)`
+- **to_neurobench_json**()
+  - Return the result as NeuroBench-compatible JSON, without the values that are not known.
+- **summary**()
+  - Return the metrics as text, one in a line, without the values that are not known.
+
+### Function `compute_metrics(predictions, targets, spike_counts, weights, timesteps, latency_ms, task, model, *, neurons, connections)`
 Compute NeuroBench-compatible metrics from model outputs.
 
 Parameters
@@ -5898,16 +6010,25 @@ task : str, default="classification"
     Task name for the report.
 model : str, default="sc_neurocore"
     Model name for the report.
+neurons : int | None, default=None
+    Number of neurons whose spikes `spike_counts` counts. The activation sparsity needs it.
+connections : Sequence&#91;tuple&#91;np.ndarray&#91;Any, Any&#93;, np.ndarray&#91;Any, Any&#93;&#93;&#93; | None, default=None
+    Every weight matrix of the network, in the shape (outputs, inputs), with the number of
+    times each of its inputs was not zero, over all time steps and samples. The synaptic
+    operations need it. NeuroBench lists those of spikes and those of graded inputs apart;
+    the result holds their sum.
 
 Returns
 -------
 BenchmarkResult
-    The metrics of these outputs.
+    The metrics of these outputs. Activation sparsity and synaptic operations are None when
+    what they need is not given.
 
 Raises
 ------
 ValueError
-    Predictions and targets differ in their shape, or there are none.
+    Predictions and targets differ in their shape, or there are none; `neurons` comes without
+    `spike_counts` or cannot have fired that often; a connection and its arrivals do not fit.
 
 ---
 
@@ -24931,7 +25052,7 @@ Delta coding: spike when change exceeds threshold.
 Parameters
 ----------
 values : ndarray of shape (T,) or (T, N)
-    Time-varying input signal.
+    Time-varying input signal. Integers of every width are compared exactly.
 threshold : float
 
 Returns
@@ -26356,23 +26477,33 @@ Run each module once and print what it returns.
 ## Module `experiments.tcbo_demo_engine`
 
 ### Class `ScenarioName`
+Names of the five scenarios.
+
 
 ### Class `ScenarioConfig`
+What one scenario sets in the oscillators and for how long it runs.
+
 
 ### Class `SyntheticEEGGenerator`
 Configurable Kuramoto oscillator network for synthetic EEG.
 
 - **__init__**(N, dt, seed)
 - **set_coupling_scale**(scale)
+  - Set the coupling to a multiple of its first values.
 - **apply_anesthesia**(strength)
+  - Weaken the coupling by a fraction, scramble the phases and raise the noise tenfold.
 - **apply_alpha_boost**(factor)
+  - Raise the coupling of the second oscillator; fewer than three stay as they are.
 - **apply_coupling_decay**(rate)
+  - Weaken the coupling by a fraction.
 - **step**(perturbation)
   - One Kuramoto timestep. Returns phases in &#91;0, 2pi).
 - **run**(n_steps)
   - Run n_steps, return (n_steps, N) history.
 - **get_order_parameter**()
+  - Return the synchrony of the phases, from 0 to 1.
 - **reset**(seed)
+  - Draw new phases and restore coupling and noise; a seed starts the generator again.
 
 ### Class `TCBOController`
 PI controller for gap-junction coupling kappa.
@@ -26381,17 +26512,20 @@ PI controller for gap-junction coupling kappa.
 - **step**(p_h1, kappa, dt)
   - Compute new kappa from consciousness deficit.
 - **reset**()
+  - Forget the errors that were added up.
 
 ### Class `TCBODemoSnapshot`
 Per-step snapshot of the TCBO demo state.
 
 - **to_dict**()
+  - Return the fields with their numbers rounded to four places.
 
 ### Class `TCBODemoEngine`
 Orchestrates TCBO consciousness detection scenarios.
 
 - **__init__**(N, dt, seed)
 - **get_scenarios**()
+  - Return name, description and duration of each scenario.
 - **start_scenario**(name)
   - Initialize and start a named scenario.
 - **step**()
@@ -26399,11 +26533,18 @@ Orchestrates TCBO consciousness detection scenarios.
 - **run_scenario**(name, duration_s, subsample)
   - Run a full scenario, returning subsampled snapshots.
 - **get_state**()
+  - Return the scenario, the step and the values of this moment.
 - **get_history**(last_n)
+  - Return the last snapshots as dictionaries.
 - **reset**()
+  - Stop the scenario and return to the state after construction.
 
 ### Function `get_tcbo_demo_engine()`
+Return the engine that this process shares, made at the first call.
+
 ### Function `reset_tcbo_demo_engine()`
+Drop the shared engine; the next call makes a new one.
+
 ---
 
 ## Module `experiments.whitepaper_benchmark`
@@ -30137,12 +30278,15 @@ One SC network tenant on the hypervisor.
 ### Class `Checkpoint`
 Save and restore complete IdentitySubstrate state.
 
+A restored substrate continues as the saved one would have: the same input gives the same
+spikes. Its spike monitors start empty, and its spike history holds the last 2000 steps.
+
 - **save**(substrate, path)
   - Save complete state to .npz file.
 - **load**(path)
   - Restore substrate from checkpoint.
 - **merge**(paths)
-  - Merge multiple checkpoints by averaging weights and concatenating history.
+  - Merge sessions of one network by averaging their weights and joining their history.
 
 ---
 
@@ -30212,11 +30356,12 @@ Three populations:
 - inhibitory: WangBuzsaki fast-spiking (balance/stability)
 - memory: HindmarshRose bursting (pattern storage via attractors)
 
-Connectivity: small-world E->E with STDP, random E->I, I->E, E->M, M->E.
+Connectivity: small-world E->E with STDP, random E->I, I->E, E->M, M->E, I->I.
+Every projection delivers the spikes of one timestep in the next, as in :class:`Network`.
 
 - **__init__**(n_cortical, n_inhibitory, n_memory, seed)
 - **step**(stimuli, dt)
-  - Advance one timestep. Inject external current into cortical neurons.
+  - Advance the network by one timestep with external current into the cortical neurons.
 - **run**(duration, dt, stimuli_sequence)
   - Run for *duration* seconds. Optional time-varying stimuli array.
 - **inject_experience**(reasoning_trace)
@@ -33284,6 +33429,14 @@ Declarative network: collects objects, runs the simulation loop.
 - **__init__**(\*objects, seed, fim_lambda)
 - **add**(obj)
   - Register a simulation object by type.
+- **elapsed_steps**()
+  - Number of timesteps the network has run.
+- **clock_dt**()
+  - Timestep the network runs at, in seconds; ``None`` before its first run.
+- **last_spikes**(population)
+  - Return the spikes of a population's last timestep, which the next one delivers.
+- **continue_from**(elapsed_steps, dt, last_spikes)
+  - Take over the clock and the undelivered spikes of a network that ran earlier.
 - **run**(duration, dt, progress, backend, spike_gating)
   - Run the simulation for *duration* seconds at timestep *dt*.
 - **to_torch**(surrogate_fn)
@@ -33848,9 +34001,17 @@ An object a network calls once per step, such as a learning rule.
 ### Class `TimedArray`
 Time-varying current from a pre-computed array.
 
+Parameters
+----------
+values : np.ndarray&#91;Any, Any&#93; | list&#91;float&#93;
+    One current for each timestep, given to every neuron of the target, or one row for each
+    timestep with a current for each neuron.
+dt : float, default=0.001
+    Timestep the values were computed for, in seconds.
+
 - **__init__**(values, dt)
 - **get_current**(t_step)
-  - Return the value at timestep t_step (clamps to last value).
+  - Return the current of a timestep.
 
 ### Class `PoissonInput`
 Random Poisson spike input producing weighted current.
@@ -52214,47 +52375,65 @@ n_features : int
 ## Module `spike_ode.ode_layer`
 
 ### Class `ODELIFDynamics`
-LIF membrane ODE dynamics.
+Leaky integrate-and-fire membrane: ``dv/dt = -(v - v_rest) / tau_mem + I / C_mem``.
 
-dv/dt = -(v - v_rest) / tau_mem + I(t) / C_mem
+A subclass may give another derivative. It has to depend only on the voltage and the input of
+the same neuron, element by element.
 
-Parameters
+Attributes
 ----------
-tau_mem : float
+tau_mem : float, default=20.0
     Membrane time constant (ms).
-v_rest : float
-v_threshold : float
-v_reset : float
-C_mem : float
-    Membrane capacitance (normalized).
+v_rest : float, default=0.0
+    Resting potential, and the voltage after a reset of the layer.
+v_threshold : float, default=1.0
+    Voltage at which a neuron spikes.
+v_reset : float, default=0.0
+    Voltage after a spike; below the threshold.
+C_mem : float, default=1.0
+    Membrane capacitance (normalised).
 
+- **__post_init__**()
+  - Check the parameters.
 - **dvdt**(v, I)
-  - Compute membrane voltage derivative.
+  - Compute the derivative of the membrane voltage.
 
 ### Class `SpikingODELayer`
-Spiking Neural ODE layer with event-driven integration.
+Spiking layer with adaptive integration and located threshold crossings.
 
-Integrates the membrane ODE with adaptive Euler stepping.
-Detects threshold crossings via bisection, emits spikes, resets.
+The steps follow the third-order method of Bogacki and Shampine with its embedded
+second-order error estimate. A neuron's result does not depend on the other neurons.
 
 Parameters
 ----------
 n_inputs : int
+    Number of inputs.
 n_neurons : int
-dynamics : ODELIFDynamics
-dt_init : float
-    Initial integration step size.
-dt_min : float
-    Minimum step size.
-max_steps_per_interval : int
-    Max ODE steps per simulation interval.
-seed : int
+    Number of neurons.
+dynamics : ODELIFDynamics | None, default=None
+    Membrane equation, threshold and reset; ``None`` takes the defaults.
+dt_init : float, default=0.1
+    Step that is tried first in every interval (ms); later steps are as long as the error
+    allows.
+dt_min : float, default=0.001
+    Smallest step (ms). A crossing is bracketed to this width and interpolated inside it.
+max_steps_per_interval : int, default=10000
+    Number of steps after which an interval is given up.
+seed : int, default=42
+    Seed of the random weights ``W``.
+tolerance : float, default=1e-06
+    Largest estimated error of the voltage in one step.
 
-- **__init__**(n_inputs, n_neurons, dynamics, dt_init, dt_min, max_steps_per_interval, seed)
+Raises
+------
+ValueError
+    If a number is outside its range.
+
+- **__init__**(n_inputs, n_neurons, dynamics, dt_init, dt_min, max_steps_per_interval, seed, tolerance)
 - **step**(x, interval)
-  - Integrate ODE over one interval, return spike counts.
+  - Integrate one interval with constant input and count the spikes.
 - **forward**(inputs, interval)
-  - Process a sequence of inputs.
+  - Reset the layer and process a sequence of inputs.
 - **reset**()
   - Reset membrane voltages to the configured resting potential.
 - **voltage**()
@@ -64081,6 +64260,21 @@ before a future isolated runtime can create its ledger or listener.
 - **validate_boundary**()
   - Refuse collapsed identities and overlapping or aliased namespaces.
 
+### Function `configuration_refusal(path, fault)`
+Say in one line why a storage service cannot use its configuration file.
+
+Parameters
+----------
+path : Path
+    The file that was read.
+fault : OSError | ValueError
+    What reading or validating it raised.
+
+Returns
+-------
+str
+    The file and the reason. Every missing or wrong entry is named, its value is not.
+
 ### Function `parse_storage_boundary(value)`
 Decode explicit operator JSON without defaults or persistent side effects.
 
@@ -65017,13 +65211,14 @@ Run the launcher service until SIGTERM or SIGINT.
 
 Parameters
 ----------
-argv : Sequence&#91;str&#93; or None
+argv : Sequence&#91;str&#93; | None, default=None
     ``--configuration PATH``; ``None`` reads ``sys.argv``.
 
 Returns
 -------
 int
-    ``0`` after an orderly stop. Startup refusal raises instead.
+    ``0`` after an orderly stop, ``1`` for a configuration file that cannot be used, with
+    the reason in one line on stderr. A refusal after that raises instead.
 
 Notes
 -----
@@ -66211,7 +66406,8 @@ argv : Sequence&#91;str&#93; | None, default=None
 Returns
 -------
 int
-    ``0`` after an orderly stop. Startup refusal raises instead.
+    ``0`` after an orderly stop, ``1`` for a configuration file that cannot be used, with
+    the reason in one line on stderr. A refusal after that raises instead.
 
 Notes
 -----
@@ -70947,7 +71143,8 @@ state : Mapping&#91;str, Any&#93;
 base_revision : int
     The revision the editor was working from.
 branch_name : str | None, default=None
-    Name for the branch. Defaults to ``"<name> (from revision <n>)"``.
+    Name for the branch. Defaults to ``"<name> (from revision <n>)"``, with the end of a
+    long name left out.
 owner : str, default="local"
     Owner recorded on the newly created branch workspace.
 actor : str | None, default=None
@@ -71026,6 +71223,22 @@ tuple&#91;dict&#91;str, object&#93;, ...&#93;
 ### Function `restore_workspace(store, token, *, actor, is_admin)`
 Bring one deleted workspace back under its original name.
 
+Parameters
+----------
+store : WorkspaceStore
+    Store whose trash holds the workspace.
+token : str
+    Recovery token that the listing of the trash gives.
+actor : str | None, default=None
+    Authenticated actor checked against the owner of the deleted workspace.
+is_admin : bool, default=True
+    Whether the caller holds administrative privilege.
+
+Returns
+-------
+str
+    The name under which the workspace is live again.
+
 Raises
 ------
 ValueError
@@ -71035,7 +71248,8 @@ KeyError
 WorkspaceNameTaken
     A live workspace already holds the name, also one that was saved before
     revisions existed and was not opened since. Restoring would overwrite or
-    hide it, which is the loss this store exists to prevent.
+    hide it, which is the loss this store exists to prevent. The empty directory
+    of a save that died before it wrote a file does not hold the name.
 
 ### Function `export_workspace(store, name, *, revision, actor, is_admin, project_id)`
 Return one revision as a self-contained document.
@@ -71121,6 +71335,35 @@ timeout : float
 - **to_public_detail**()
   - Return the path-free public error detail.
 
+### Class `WorkspaceLockUnavailable`
+Raised when the lock of a workspace cannot be taken, although nobody holds it.
+
+The disk may be full, or the lock file or its folder may belong to another account.
+Waiting and trying again does not help before that is repaired.
+
+Parameters
+----------
+name : str
+    The workspace whose lock cannot be written.
+
+- **__init__**(name)
+- **to_public_detail**()
+  - Return the path-free public error detail.
+
+### Function `name_fits(name)`
+Tell whether every file that the store names after a workspace can have its name.
+
+Parameters
+----------
+name : str
+    Workspace name.
+
+Returns
+-------
+bool
+    Whether the name keeps to :data:`MAX_WORKSPACE_NAME_LENGTH` characters and
+    :data:`MAX_WORKSPACE_NAME_BYTES` bytes. A letter outside ASCII takes two to four bytes.
+
 ### Function `lock_path(root, name)`
 Return the lock database of one workspace under a project root.
 
@@ -71135,8 +71378,8 @@ Raises
 ------
 ValueError
     The name is empty, starts with a dot (including ``.locks`` and
-    ``.trash``), contains separators or control characters, or exceeds
-    ``MAX_WORKSPACE_NAME_LENGTH``.
+    ``.trash``), contains separators or control characters, or is longer
+    than :func:`name_fits` allows.
 
 ### Function `workspace_lock(root, name, *, timeout)`
 Hold one workspace against every other writer for the block's duration.
@@ -71160,6 +71403,8 @@ Raises
 WorkspaceLockTimeout
     Another thread or process held the workspace for the whole wait.
     Nothing was written.
+WorkspaceLockUnavailable
+    The lock cannot be written, on a full disk for example. Nothing was written.
 ValueError
     The name is not a single path segment.
 
@@ -71986,29 +72231,45 @@ w_min, w_max : float
 ### Class `ClopathSTDP`
 Voltage-based STDP (Clopath et al. 2010).
 
-Parameters
+The defaults are the paper's values for the visual cortex.
+
+Attributes
 ----------
-a_ltd : float
-    LTD amplitude. Default: 14e-5 (Clopath 2010, Table 1).
-a_ltp : float
-    LTP amplitude. Default: 8e-5.
-tau_x : float
-    Pre-synaptic trace decay (ms). Default: 15.
-tau_minus : float
-    Slow voltage trace decay (ms). Default: 10.
-tau_plus : float
-    Fast voltage trace decay (ms). Default: 7.
-theta_minus : float
-    LTD voltage threshold (mV). Default: -70.6 (rest).
-theta_plus : float
-    LTP voltage threshold (mV). Default: -45.3 (depolarization).
-w_min, w_max : float
-    Weight bounds.
+a_ltd : float, default=14e-5
+    Amplitude of the depression (1/mV).
+a_ltp : float, default=8e-5
+    Amplitude of the potentiation (1/mV²).
+tau_x : float, default=15.0
+    Time constant of the presynaptic average (ms).
+tau_minus : float, default=10.0
+    Time constant of the voltage average of the depression (ms).
+tau_plus : float, default=7.0
+    Time constant of the voltage average of the potentiation (ms).
+theta_minus : float, default=-70.6
+    Voltage above which both averages count (mV).
+theta_plus : float, default=-45.3
+    Voltage above which the momentary voltage potentiates (mV).
+w_min : float, default=0.0
+    Smallest weight.
+w_max : float, default=1.0
+    Largest weight.
+weight : float, default=0.5
+    Weight of the synapse.
+u_rest : float, default=-70.6
+    Resting voltage of the postsynaptic neuron, at which both averages start (mV).
+x_bar : float, default=field(init=False)
+    Presynaptic average (1/ms).
+u_bar_minus : float, default=field(init=False)
+    Voltage average of the depression (mV).
+u_bar_plus : float, default=field(init=False)
+    Voltage average of the potentiation (mV).
 
 - **__post_init__**()
+  - Check the parameters and put the averages at rest.
 - **step**(pre_spike, u_post, dt)
-  - Advance one timestep.
+  - Advance one time step in which the voltage is constant.
 - **reset**()
+  - Forget the presynaptic spikes and put both voltage averages at rest; keep the weight.
 
 ---
 
@@ -72082,22 +72343,21 @@ Example
 ### Class `GapJunction`
 Bidirectional electrical synapse.
 
-Parameters
+Attributes
 ----------
-conductance : float
+conductance : float, default=0.1
     Gap junction conductance g_c (nS). Typical: 0.01-1.0 nS.
     Bennett & Zukin, Neuron 2004.
-rectification : float
-    Rectification factor in &#91;0, 1&#93;. 0 = fully bidirectional (ohmic),
-    1 = fully rectifying (current flows in one direction only).
-    Default 0 (standard gap junction).
+rectification : float, default=0.0
+    Part of the conductance, in &#91;0, 1&#93;, that is missing while ``v_pre`` is below ``v_post``:
+    0 is an ohmic junction, with 1 the current flows in one direction only.
 
 - **__post_init__**()
   - Validate the conductance and rectification parameters.
 - **current**(v_pre, v_post)
-  - Compute gap junction current flowing INTO v_post.
+  - Return the current that flows into the postsynaptic neuron.
 - **current_matrix**(voltages, adjacency)
-  - Compute gap junction currents for a population.
+  - Return the net current into every neuron of a population of ohmic junctions.
 
 ---
 
@@ -72162,30 +72422,31 @@ True
 ### Class `ShortTermPlasticitySynapse`
 Short-term plasticity synapse (Tsodyks-Markram 1997).
 
-Parameters
+Attributes
 ----------
-x : float
-    Available resources (depression). Default: 1.0.
-u : float
-    Release probability (facilitation). Default: 0.5.
-u_base : float
-    Baseline release probability U. Default: 0.5.
-tau_d : float
-    Depression recovery time constant (ms). Default: 200.0.
-tau_f : float
-    Facilitation decay time constant (ms). Default: 20.0.
-amplitude : float
-    Maximum PSC amplitude. Default: 1.0.
-dt : float
-    Integration timestep (ms). Default: 1.0.
+x : float, default=1.0
+    Available resources (depression).
+u : float, default=0.5
+    Release probability (facilitation); start it at ``u_base`` for a synapse at rest.
+u_base : float, default=0.5
+    Baseline release probability U.
+tau_d : float, default=200.0
+    Time constant with which the resources recover (ms).
+tau_f : float, default=20.0
+    Time constant with which the release probability returns to ``u_base`` (ms).
+amplitude : float, default=1.0
+    Maximum amplitude of the postsynaptic current.
+dt : float, default=1.0
+    Time step of the Euler integration (ms); keep it far below both time constants.
 
 - **__post_init__**()
+  - Check the state and the parameters.
 - **new_depressing**()
-  - Create a depressing synapse (cortical pyr-pyr).
+  - Create a depressing synapse (cortical pyramidal to pyramidal).
 - **new_facilitating**()
-  - Create a facilitating synapse (cortical pyr-interneuron).
+  - Create a facilitating synapse (cortical pyramidal to interneuron).
 - **step**(pre_spike)
-  - Advance one timestep. Returns post-synaptic current.
+  - Advance one time step and return the postsynaptic current.
 - **reset**()
   - Reset state to initial conditions.
 
@@ -72225,31 +72486,36 @@ True
 ### Class `TripartiteSynapse`
 Synapse with bidirectional astrocyte coupling.
 
-Parameters
+Attributes
 ----------
-base_weight : float
-    Baseline synaptic weight.
-glut_per_spike : float
-    IP3 production rate per pre-synaptic spike (µM/s).
-ca_threshold : float
-    Astrocyte Ca²⁺ threshold for gliotransmitter release (µM).
-facilitation : float
-    Multiplicative gain when astrocyte is active (> 1 for facilitation).
-depression_rate : float
-    Weight depression rate when astrocyte Ca²⁺ is below threshold.
-w_min, w_max : float
-    Weight bounds.
+base_weight : float, default=0.5
+    Weight of the synapse without gliotransmitter, and its first weight.
+glut_per_spike : float, default=2.0
+    Glutamate signal that a presynaptic spike adds; it drives the IP3 production (µM/s) and
+    decays with 0.2 s.
+ca_threshold : float, default=0.3
+    Astrocyte Ca²⁺ above which gliotransmitter is released (µM).
+facilitation : float, default=1.5
+    Rate at which the weight rises for each µM of Ca²⁺ above the threshold (1/(µM s)).
+depression_rate : float, default=0.001
+    Rate at which the weight returns to ``base_weight`` below the threshold (1/s).
+w_min : float, default=0.0
+    Smallest weight.
+w_max : float, default=1.0
+    Largest weight.
 
 - **__post_init__**()
+  - Check the parameters and start at the baseline with a resting astrocyte.
 - **step**(pre_spike, post_spike, dt)
-  - Advance one timestep.
+  - Advance one time step.
 - **ca**()
-  - Current astrocyte Ca²⁺ concentration (µM).
+  - Return the astrocyte's Ca²⁺ concentration (µM).
 - **ip3**()
-  - Current astrocyte IP3 concentration (µM).
+  - Return the astrocyte's IP3 concentration (µM).
 - **effective_weight**()
-  - Current effective synaptic weight.
+  - Return the present weight.
 - **reset**()
+  - Return the weight to its baseline and the astrocyte to rest.
 
 ---
 
@@ -72258,33 +72524,41 @@ w_min, w_max : float
 ### Class `TripletSTDP`
 Triplet STDP synapse (Pfister-Gerstner 2006).
 
-Parameters
+The defaults are the paper's fit to the visual cortex: Table 3, all-to-all interactions, full
+model. With them a single pair hardly potentiates; potentiation needs an earlier postsynaptic
+spike, so it grows with the rate of the pairs.
+
+Attributes
 ----------
-tau_plus : float
-    Pre-synaptic trace decay (ms). Default: 16.8 (visual cortex fit).
-tau_minus : float
-    Post-synaptic trace decay (ms). Default: 33.7.
-tau_x : float
-    Slow pre-synaptic trace decay (ms). Default: 101.
-tau_y : float
-    Slow post-synaptic trace decay (ms). Default: 125.
-a2_plus : float
-    Pair LTP amplitude. Default: 7.5e-10.
-a3_plus : float
-    Triplet LTP amplitude. Default: 9.3e-3.
-a2_minus : float
-    Pair LTD amplitude. Default: 7.0e-3.
-a3_minus : float
-    Triplet LTD amplitude. Default: 2.3e-4.
-w_min : float
-    Minimum weight. Default: 0.0.
-w_max : float
-    Maximum weight. Default: 1.0.
+tau_plus : float, default=16.8
+    Time constant of the fast presynaptic trace (ms).
+tau_minus : float, default=33.7
+    Time constant of the fast postsynaptic trace (ms).
+tau_x : float, default=101.0
+    Time constant of the slow presynaptic trace (ms).
+tau_y : float, default=125.0
+    Time constant of the slow postsynaptic trace (ms).
+a2_plus : float, default=5e-10
+    Amplitude of the potentiation by a pair.
+a3_plus : float, default=6.2e-3
+    Amplitude of the potentiation by a triplet.
+a2_minus : float, default=7.0e-3
+    Amplitude of the depression by a pair.
+a3_minus : float, default=2.3e-4
+    Amplitude of the depression by a triplet.
+w_min : float, default=0.0
+    Smallest weight.
+w_max : float, default=1.0
+    Largest weight.
+weight : float, default=0.5
+    Weight of the synapse.
 
 - **__post_init__**()
+  - Check the parameters and start without earlier spikes.
 - **step**(pre_spike, post_spike, dt)
-  - Advance one timestep.
+  - Advance one time step.
 - **reset**()
+  - Forget the earlier spikes; keep the weight.
 
 ---
 
@@ -75011,7 +75285,13 @@ Compute minimum bitstream length for target precision.
 
 Given probability ``p`` and error tolerance ``epsilon``, returns the smallest
 power-of-two length ``L`` within ``&#91;min_length, max_length&#93;`` satisfying
-``|p_hat - p| < epsilon`` at the requested confidence.
+``|p_hat - p| < epsilon`` at the requested confidence. When more than ``max_length``
+bits are needed, it returns ``max_length`` with a ``RuntimeWarning`` that names the
+error which that many bits keep.
+
+The bounds hold for independent bits. The output of :func:`sc_divide` holds its bit
+while the denominator is silent; for a denominator of the density ``d`` it needs
+``(2 - d) / d`` times the length of ``"chebyshev"`` or ``"variance"``.
 
 Parameters
 ----------
@@ -75026,7 +75306,7 @@ method : str, default='hoeffding'
 min_length : int, default=64
     Minimum returned length.
 max_length : int, default=65536
-    Maximum returned length (hardware cap).
+    Maximum returned length (hardware cap); returned with a warning when it is too short.
 
 Returns
 -------
@@ -75376,6 +75656,34 @@ array(&#91; True,  True,  True,  True,  True&#93;)
 
 ---
 
+## Module `utils.steps`
+
+### Function `steps_within(duration, dt)`
+Count the whole steps that fit into a duration.
+
+Floats cannot hold most decimal fractions, so a quotient can fall just short of
+the whole number that is meant: ``0.3 / 0.1`` is 2.9999999999999996. A quotient
+within a billionth of a whole number counts as that number.
+
+Parameters
+----------
+duration : float
+    Length of time, zero or more.
+dt : float
+    Length of one step in the same unit, above zero.
+
+Returns
+-------
+int
+    Number of whole steps. It is zero for a duration shorter than one step.
+
+Raises
+------
+ValueError
+    The step is not above zero, the duration is negative, or one of them is not finite.
+
+---
+
 ## Module `uvm_gen._benchmark`
 
 ### Class `UVMBenchmark`
@@ -75717,7 +76025,7 @@ Spike raster from a SpikeMonitor.
 Membrane voltage traces from a StateMonitor.
 
 ### Function `firing_rate_plot(spike_monitor, bin_ms, ax)`
-Population firing rate histogram (spikes per bin).
+Draw how many spikes the population fires in each bin.
 
 ### Function `isi_histogram(spike_monitor, neuron_id, bins, ax)`
 Inter-spike interval distribution for a single neuron.
@@ -75732,7 +76040,7 @@ Heatmap of binned spike counts per neuron.
 2-D phase-plane trajectory for a single neuron.
 
 ### Function `weight_matrix(projection, ax, cmap)`
-Connectivity weight heatmap from a Projection's CSR data.
+Draw the weights of a projection as a map of source and target neurons.
 
 ### Function `network_graph(network, ax)`
 Node/edge diagram of populations and projections.
@@ -75748,10 +76056,17 @@ Overlay multiple spike trains as event plots.
 
 Parameters
 ----------
-trains : list of np.ndarray&#91;Any, Any&#93;
-    Each element is a 1-D array of spike timesteps.
-labels : list of str, optional
-    Labels for each train.
+trains : list&#91;np.ndarray&#91;Any, Any&#93;&#93;
+    One array for each train, with the numbers of the steps in which it spikes.
+labels : list&#91;str&#93; | None, default=None
+    One label for each train; without them the trains are numbered.
+ax : Any, default=None
+    Axes to draw in; without them a new figure is made.
+
+Returns
+-------
+Any
+    The axes with the drawing.
 
 ---
 

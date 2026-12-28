@@ -855,7 +855,7 @@
           "pure numeric calls with multiplicative operators",
           "multiplicative operators"
         ],
-        "operators": 45,
+        "operators": 43,
         "basis": "a"
       },
       "stubs": [
@@ -993,7 +993,7 @@
           "scipy calls",
           "multiplicative operators"
         ],
-        "operators": 66,
+        "operators": 64,
         "basis": "a"
       },
       "stubs": [
@@ -1128,7 +1128,7 @@
           "numpy calls",
           "multiplicative operators"
         ],
-        "operators": 75,
+        "operators": 74,
         "basis": "a"
       },
       "stubs": [
@@ -1199,7 +1199,7 @@
           "numpy calls",
           "multiplicative operators"
         ],
-        "operators": 14,
+        "operators": 13,
         "basis": "a"
       },
       "stubs": [
@@ -1299,7 +1299,7 @@
           "numpy calls",
           "multiplicative operators"
         ],
-        "operators": 12,
+        "operators": 10,
         "basis": "a"
       },
       "stubs": [
@@ -1406,7 +1406,7 @@
           "numpy calls",
           "multiplicative operators"
         ],
-        "operators": 15,
+        "operators": 10,
         "basis": "a"
       },
       "stubs": [
@@ -1871,7 +1871,7 @@
         "numeric": [
           "numpy calls"
         ],
-        "operators": 4,
+        "operators": 5,
         "basis": "a"
       },
       "stubs": [
@@ -2997,7 +2997,7 @@
           "numpy calls",
           "pure numeric calls with multiplicative operators"
         ],
-        "operators": 7,
+        "operators": 8,
         "basis": "a"
       },
       "stubs": [
@@ -3924,7 +3924,7 @@
           "numpy calls",
           "multiplicative operators"
         ],
-        "operators": 21,
+        "operators": 19,
         "basis": "a"
       },
       "stubs": [
@@ -4427,7 +4427,7 @@
         "numeric": [
           "numpy calls"
         ],
-        "operators": 6,
+        "operators": 1,
         "basis": "a"
       },
       "stubs": [
@@ -4521,10 +4521,9 @@
       "markers": {
         "app": [],
         "numeric": [
-          "numpy calls",
-          "multiplicative operators"
+          "numpy calls"
         ],
-        "operators": 10,
+        "operators": 9,
         "basis": "a"
       },
       "stubs": [
@@ -9582,9 +9581,10 @@
         "app": [],
         "numeric": [
           "numpy calls",
+          "pure numeric calls with multiplicative operators",
           "multiplicative operators"
         ],
-        "operators": 11,
+        "operators": 29,
         "basis": "a"
       },
       "stubs": [
@@ -10907,7 +10907,7 @@
           "pure numeric calls with multiplicative operators",
           "multiplicative operators"
         ],
-        "operators": 23,
+        "operators": 20,
         "basis": "a"
       },
       "stubs": [

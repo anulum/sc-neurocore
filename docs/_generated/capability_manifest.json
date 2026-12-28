@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5965
+    "test_files": 5971
   },
   "documentation": {
     "public_pages": [
@@ -5734,6 +5734,7 @@
       "tests/test_ice40_route_replay.py",
       "tests/test_identity_and_variability_remaining_branches.py",
       "tests/test_identity_checkpoint_contracts.py",
+      "tests/test_identity_checkpoint_merge.py",
       "tests/test_identity_decoder_attractor_states_before_history.py",
       "tests/test_identity_decoder_contracts.py",
       "tests/test_identity_director_correct.py",
@@ -5754,6 +5755,7 @@
       "tests/test_identity_substrate_decoder.py",
       "tests/test_identity_substrate_director.py",
       "tests/test_identity_substrate_experience_injection.py",
+      "tests/test_identity_substrate_feedback_and_restore.py",
       "tests/test_identity_substrate_health_check.py",
       "tests/test_identity_substrate_state_extraction.py",
       "tests/test_identity_substrate_substrate_creation.py",
@@ -6963,6 +6965,7 @@
       "tests/test_network_basic_projection.py",
       "tests/test_network_basic_stimulus.py",
       "tests/test_network_basic_topology.py",
+      "tests/test_network_continue_from.py",
       "tests/test_network_execution_paths_backends_and_features.py",
       "tests/test_network_execution_paths_engine_detection.py",
       "tests/test_network_execution_paths_monitor_and_dispatch.py",
@@ -8629,6 +8632,7 @@
       "tests/test_studio_storage_seed_ingress.py",
       "tests/test_studio_storage_seed_write_refusals.py",
       "tests/test_studio_storage_service.py",
+      "tests/test_studio_storage_service_refusals.py",
       "tests/test_studio_storage_spool_staging.py",
       "tests/test_studio_storage_supervision.py",
       "tests/test_studio_storage_supervision_faults.py",
@@ -8811,6 +8815,7 @@
       "tests/test_tools/extract_orca_params_support.py",
       "tests/test_tools/readiness_evidence_index_support.py",
       "tests/test_tools/snn_memory_discipline_audit_support.py",
+      "tests/test_tools/test_advisory_exception_page.py",
       "tests/test_tools/test_advisory_exceptions.py",
       "tests/test_tools/test_asic_flow_record.py",
       "tests/test_tools/test_audit_cadence_contract.py",
@@ -9281,6 +9286,7 @@
       "tests/test_wheel_shipped_subpackages_import.py",
       "tests/test_whitebox_taps_expose_state_taps.py",
       "tests/test_whitebox_taps_state_tap.py",
+      "tests/test_whole_steps_in_durations.py",
       "tests/test_wide_exponential_ranges.py",
       "tests/test_wide_exprel.py",
       "tests/test_wide_function_units.py",

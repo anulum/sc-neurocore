@@ -2719,6 +2719,7 @@
         "src/sc_neurocore/network/network.py",
         "src/sc_neurocore/network/spike_recording.py",
         "src/sc_neurocore/network/spike_recording_descriptor.py",
+        "src/sc_neurocore/network/stimulus.py",
         "src/sc_neurocore/neurons/equation_builder.py",
         "src/sc_neurocore/spike_codec/__init__.py",
         "src/sc_neurocore/spike_codec/_world_model.py",
