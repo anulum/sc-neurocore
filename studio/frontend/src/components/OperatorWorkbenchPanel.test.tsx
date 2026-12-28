@@ -7,6 +7,8 @@
 // SC-NeuroCore — what the cards of the operator workbench tell, and that each does what its button says
 
 // @vitest-environment happy-dom
+// Name the DOM engine: its default WebKit token makes the code editor wait for the clipboard at every click.
+// @vitest-environment-options {"settings":{"navigator":{"userAgent":"HappyDOM"}}}
 
 import { resolveObjectURL } from "node:buffer";
 import { createHash } from "node:crypto";
@@ -270,6 +272,12 @@ describe("a card of the operator workbench", () => {
       seal_algorithm: "sha256", seal_sha256: seal,
     });
     expect(get().projectEvidenceBundle?.bundle_id).toBe(bundle);
+    // The button beside the project makes a bundle of its own.
+    const again = shown?.querySelector<HTMLButtonElement>('button[aria-label="Export from the card project evidence bundle"]');
+    await act(async () => { again?.click(); });
+    await shows(() => !get().projectEvidenceBundleLoading && get().projectEvidenceBundle?.bundle_id !== bundle);
+    expect(get().projectEvidenceBundleError).toBeNull();
+    expect(shown?.textContent).toContain(String(get().projectEvidenceBundle?.bundle_id));
   });
 
   it("shows where a model is chosen", async () => {
@@ -308,7 +316,7 @@ describe("a card of the operator workbench", () => {
     expect(get().activeTab).toBe("admin");
   });
 
-  it("shows the compiler, and the synthesis once the model is compiled", async () => {
+  it("shows the compiler, and exports the design and shows the synthesis once the model is compiled", async () => {
     await open();
     // The model that the page starts with has no way into hardware; this one has.
     await act(async () => { await get().selectModel("LapicqueNeuron"); });
@@ -332,6 +340,9 @@ describe("a card of the operator workbench", () => {
     expect(viewer?.getModel()?.getLanguageId()).toBe("systemverilog");
     expect(viewer?.getValue()).toBe(get().verilogSrc);
     expect([told("compile")[2], told("compile")[3], told("export").at(-1)]).toEqual(["Compiled", "Open synthesis", "Export compile bundle"]);
+    await press("export");
+    await shows(() => !get().compileEvidenceBundleLoading);
+    expect([get().compileEvidenceBundleError, told("export").at(-1)]).toEqual([null, "Open compile bundle"]);
     await press("compile");
     expect(get().activeTab).toBe("synth");
     await shows(() => monaco.editor.getEditors().length === 0);

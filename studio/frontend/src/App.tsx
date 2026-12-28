@@ -222,11 +222,11 @@ export default function App() {
     setRecordingsOpen(false);
     s.setActiveTab(panelKey);
   };
-  const exportProjectEvidenceBundle = () => {
+  const exportProjectEvidenceBundle = async () => {
     if (s.projectSaveResult === null) {
       return;
     }
-    void s.createEvidenceBundleForSurface("project", {
+    await s.createEvidenceBundleForSurface("project", {
       audit_limit: 100,
       analysis_results: [],
       command_replay: {
@@ -248,14 +248,14 @@ export default function App() {
       weight_restore_attach_results: [],
     });
   };
-  const exportSynthesisEvidenceBundle = () => {
+  const exportSynthesisEvidenceBundle = async () => {
     const activeJobId = s.multiTargetResult === null
       ? s.latestSynthesisJobId
       : s.latestMultiTargetSynthesisJobId;
     if (activeJobId === null) {
       return;
     }
-    void s.createEvidenceBundleForSurface("synthesis", {
+    await s.createEvidenceBundleForSurface("synthesis", {
       audit_limit: 100,
       analysis_results: [],
       command_replay: null,
@@ -270,13 +270,13 @@ export default function App() {
       weight_restore_attach_results: [],
     });
   };
-  const operateWorkbenchEvidenceBundle = (target: OperatorWorkbenchEvidenceTarget) => {
+  const operateWorkbenchEvidenceBundle = async (target: OperatorWorkbenchEvidenceTarget) => {
     switch (target) {
       case "compile":
         if (compileBundleExported) {
           activatePanel(s.irResult === null ? "verilog" : "ir");
         } else {
-          void s.exportCompileEvidenceBundle();
+          await s.exportCompileEvidenceBundle();
         }
         return;
       case "project":
@@ -284,14 +284,14 @@ export default function App() {
           focusSection("project-evidence");
           return;
         }
-        exportProjectEvidenceBundle();
+        await exportProjectEvidenceBundle();
         return;
       case "synthesis":
         if (synthesisBundleExported) {
           activatePanel("synth");
           return;
         }
-        exportSynthesisEvidenceBundle();
+        await exportSynthesisEvidenceBundle();
         return;
     }
   };
@@ -312,7 +312,9 @@ export default function App() {
       if (operatorWorkbench.evidenceExportTarget === null) {
         throw new Error("No evidence export target is available.");
       }
-      operateWorkbenchEvidenceBundle(operatorWorkbench.evidenceExportTarget);
+      await operateWorkbenchEvidenceBundle(operatorWorkbench.evidenceExportTarget);
+      const failure = useStudioStore.getState()[`${operatorWorkbench.evidenceExportTarget}EvidenceBundleError`];
+      if (failure !== null) throw new Error(failure);
     },
     runAnalysis: evidenceSession.runAnalysisIntoCart,
     runCompile: async () => {
@@ -651,7 +653,7 @@ export default function App() {
           </div>
           <div className="panel-section">
             <OperatorWorkbenchPanel
-              onExportEvidence={operateWorkbenchEvidenceBundle}
+              onExportEvidence={(target) => { void operateWorkbenchEvidenceBundle(target); }}
               onOpenAdmin={() => { activatePanel("admin"); }}
               onOpenCompiler={() => { activatePanel("verilog"); }}
               onOpenSynthesis={() => { activatePanel("synth"); }}
@@ -764,7 +766,7 @@ export default function App() {
                 exportJobId={projectEvidenceBundle?.job_id ?? null}
                 loading={s.projectEvidenceBundleLoading}
                 onDownloadArtifact={(relativePath) => void s.downloadEvidenceBundleArtifactForSurface("project", relativePath)}
-                onExportBundle={exportProjectEvidenceBundle}
+                onExportBundle={() => { void exportProjectEvidenceBundle(); }}
               />
             )}
           </div>
