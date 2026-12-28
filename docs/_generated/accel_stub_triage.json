@@ -4194,7 +4194,7 @@
           "numpy calls",
           "multiplicative operators"
         ],
-        "operators": 42,
+        "operators": 41,
         "basis": "a"
       },
       "stubs": [

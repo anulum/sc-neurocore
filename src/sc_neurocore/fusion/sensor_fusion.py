@@ -351,10 +351,43 @@ class DVSAdapter:
         polarities: np.ndarray[Any, Any],
         resolution: Tuple[int, int] = (128, 128),
     ) -> EventStream:
-        """Encode DVS camera events into an EventStream of AER addresses."""
-        addresses = (y.astype(np.int64) * resolution[0] + x.astype(np.int64)) % (
-            resolution[0] * resolution[1]
-        )
+        """Encode DVS camera events into an EventStream of AER addresses.
+
+        The address of an event is its row times the width plus its column.
+
+        Parameters
+        ----------
+        timestamps : np.ndarray[Any, Any]
+            Time of each event in microseconds.
+        x : np.ndarray[Any, Any]
+            Column of each event, counted from 0.
+        y : np.ndarray[Any, Any]
+            Row of each event, counted from 0.
+        polarities : np.ndarray[Any, Any]
+            Polarity of each event.
+        resolution : Tuple[int, int], default=(128, 128)
+            Width and height of the sensor in pixels.
+
+        Returns
+        -------
+        EventStream
+            The events of modality ``DVS`` with their addresses.
+
+        Raises
+        ------
+        ValueError
+            If a column or a row is no whole number or lies outside the sensor.
+        """
+        width, height = resolution
+        whole = (x == np.floor(x)) & (y == np.floor(y))
+        inside = whole & (x >= 0) & (x < width) & (y >= 0) & (y < height)
+        if not inside.all():
+            first = int(np.argmin(inside))
+            raise ValueError(
+                f"event {first} at x={x[first]}, y={y[first]} is no pixel of the "
+                f"{width} x {height} sensor"
+            )
+        addresses = y.astype(np.int64) * width + x.astype(np.int64)
         return EventStream(
             modality=SensorModality.DVS,
             timestamps=timestamps,
