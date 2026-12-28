@@ -27,7 +27,7 @@ from starlette.testclient import TestClient
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from starlette.websockets import WebSocket, WebSocketDisconnect
 from websockets.exceptions import ConnectionClosedError
-from websockets.sync.client import connect
+from websockets.sync.client import ClientConnection, connect
 from websockets.typing import Origin
 
 from sc_neurocore.neurons.models.poisson import PoissonNeuron
@@ -36,6 +36,7 @@ from sc_neurocore.studio.models import simulate_model
 from sc_neurocore.studio.platform import StudioRuntimeSettings
 from sc_neurocore.studio.progress import _heatmap_with_progress, ws_progress_handler
 from tests.studio_progress_support import run_isolated_studio_probe
+from tools.host_limits import time_limit
 
 GRID = {
     "model_name": "Izhikevich2007Neuron",
@@ -273,7 +274,7 @@ def _job(
     if expected_dt_ms is not None:
         assert submitted.json()["dt_ms"] == expected_dt_ms
     route = submitted.json()["status_route"]
-    deadline = time.monotonic() + 40
+    deadline = time.monotonic() + time_limit(40)
     while time.monotonic() < deadline:
         response = client.get(route)
         assert response.status_code == 200, response.text
@@ -312,7 +313,7 @@ def test_heatmap_progress_continues_after_a_heartbeat(client: TestClient) -> Non
         if sampled == paused_cell:
             sys.setprofile(previous)
             waiting.set()
-            assert release.wait(15.0), "No WebSocket heartbeat reached the client"
+            assert release.wait(time_limit(15.0)), "No WebSocket heartbeat reached the client"
 
     def receive_heartbeat(progress_count: int) -> None:
         """Resume the worker when the server reports that it is still running."""
@@ -374,22 +375,32 @@ def _loopback_progress_server(
         worker = threading.Thread(target=server.run, kwargs={"sockets": [listener]}, daemon=True)
         worker.start()
         try:
-            deadline = time.monotonic() + 15.0
+            deadline = time.monotonic() + time_limit(15.0)
             while not server.started:
                 assert worker.is_alive() and time.monotonic() < deadline, "Server did not start"
                 time.sleep(0.02)
             yield f"ws://127.0.0.1:{port}/ws/progress", origin
         finally:
             server.should_exit = True
-            worker.join(timeout=15.0)
+            worker.join(timeout=time_limit(15.0))
             assert not worker.is_alive(), "Server did not stop"
+
+
+def _connect_progress(uri: str, origin: Origin) -> ClientConnection:
+    """Use the websockets default 10 second opening budget as the idle reference."""
+    return connect(
+        uri, origin=origin, proxy=None, open_timeout=time_limit(10.0), close_timeout=time_limit(5.0)
+    )
 
 
 def _complete_tcp_heatmap(uri: str, origin: Origin) -> None:
     """Require a fresh heatmap to complete on the same listener after a failed stream."""
-    with connect(uri, origin=origin, proxy=None, close_timeout=5.0) as ws:
+    with _connect_progress(uri, origin) as ws:
         ws.send(json.dumps({"op": "heatmap", "config": GRID}))
-        while (frame := json.loads(ws.recv(timeout=10.0)))["type"] in {"progress", "heartbeat"}:
+        while (frame := json.loads(ws.recv(timeout=time_limit(10.0))))["type"] in {
+            "progress",
+            "heartbeat",
+        }:
             pass
     assert frame["type"] == "complete", frame
     assert len(frame["result"]["rates"]) == GRID["y_steps"]
@@ -432,7 +443,7 @@ def test_disconnect_during_heatmap_refusal_keeps_the_server_reusable(
     with _loopback_progress_server(
         tmp_path, wrap=observe_disconnect, websocket_protocol=protocol
     ) as (uri, origin):
-        with connect(uri, origin=origin, proxy=None, close_timeout=5.0) as ws:
+        with _connect_progress(uri, origin) as ws:
             ws.send(
                 json.dumps(
                     {
@@ -447,10 +458,10 @@ def test_disconnect_during_heatmap_refusal_keeps_the_server_reusable(
                 )
             )
             if outbound_type == "websocket.close":
-                error = json.loads(ws.recv(timeout=10.0))
+                error = json.loads(ws.recv(timeout=time_limit(10.0)))
                 assert error["code"] == "analysis_budget_exceeded"
-            assert waiting.wait(10.0), "The server did not reach the refusal frame"
-        assert disconnected.wait(10.0) and finished.wait(10.0)
+            assert waiting.wait(time_limit(10.0)), "The server did not reach the refusal frame"
+        assert disconnected.wait(time_limit(10.0)) and finished.wait(time_limit(10.0))
         _complete_tcp_heatmap(uri, origin)
 
 
@@ -482,7 +493,7 @@ def test_tcp_disconnect_stops_the_real_heatmap_and_releases_its_slot(
             samples += 1
         if event == "call" and code is pause_at and not paused.is_set():
             paused.set()
-            if not release.wait(15.0):
+            if not release.wait(time_limit(15.0)):
                 expired.set()
         if event == "call" and code is WebSocket.close.__code__:
             disconnected.set()
@@ -493,12 +504,16 @@ def test_tcp_disconnect_stops_the_real_heatmap_and_releases_its_slot(
     try:
         with _loopback_progress_server(tmp_path) as (uri, origin):
             try:
-                with connect(uri, origin=origin, proxy=None, close_timeout=5.0) as ws:
+                with _connect_progress(uri, origin) as ws:
                     ws.send(json.dumps({"op": "heatmap", "config": GRID}))
-                    assert paused.wait(10.0), "The real worker did not reach the requested sample"
-                assert disconnected.wait(10.0), "The server did not handle the peer disconnect"
+                    assert paused.wait(time_limit(10.0)), (
+                        "The real worker did not reach the requested sample"
+                    )
+                assert disconnected.wait(time_limit(10.0)), (
+                    "The server did not handle the peer disconnect"
+                )
                 release.set()
-                assert finished.wait(10.0) and not expired.is_set()
+                assert finished.wait(time_limit(10.0)) and not expired.is_set()
                 assert samples == points_started
                 threading.setprofile(previous)
                 _complete_tcp_heatmap(uri, origin)
@@ -532,17 +547,20 @@ def test_slow_progress_delivery_reports_an_unfinished_sweep_and_allows_retry(
             if isinstance(message, dict) and message.get("step") == "heatmap":
                 if not sender_paused.is_set():
                     sender_paused.set()
-                    if not worker_finished.wait(20.0):
+                    if not worker_finished.wait(time_limit(20.0)):
                         expired.set()
 
     threading.setprofile(observe)
     try:
         with _loopback_progress_server(tmp_path) as (uri, origin):
-            with connect(uri, origin=origin, proxy=None, close_timeout=5.0) as ws:
+            with _connect_progress(uri, origin) as ws:
                 config = {**GRID, "x_steps": 15, "y_steps": 15, "duration": 1.0}
                 ws.send(json.dumps({"op": "heatmap", "config": config}))
                 progress = []
-                while (frame := json.loads(ws.recv(timeout=25.0)))["type"] == "progress":
+                while True:
+                    frame = json.loads(ws.recv(timeout=time_limit(25.0)))
+                    if frame["type"] != "progress":
+                        break
                     progress.append(frame["pct"])
                 assert sender_paused.is_set() and worker_finished.is_set() and not expired.is_set()
                 assert progress == [index * 100 // 225 for index in range(201)]
@@ -551,7 +569,7 @@ def test_slow_progress_delivery_reports_an_unfinished_sweep_and_allows_retry(
                     "msg": "Progress operation ended before sending a result",
                 }
                 with pytest.raises(ConnectionClosedError):
-                    ws.recv(timeout=5.0)
+                    ws.recv(timeout=time_limit(5.0))
             threading.setprofile(previous)
             _complete_tcp_heatmap(uri, origin)
     finally:
@@ -577,7 +595,7 @@ def test_finished_worker_result_wins_when_the_queue_wait_expires(tmp_path: Path)
             return
         if frame.f_code is simulate_model.__code__ and not paused.is_set():
             paused.set()
-            release.wait(15.0)
+            release.wait(time_limit(15.0))
         if (
             frame.f_code is threading.Thread.is_alive.__code__
             and frame.f_back is not None
@@ -587,7 +605,7 @@ def test_finished_worker_result_wins_when_the_queue_wait_expires(tmp_path: Path)
         ):
             worker: threading.Thread = frame.f_locals["self"]
             release.set()
-            worker.join(timeout=10.0)
+            worker.join(timeout=time_limit(10.0))
             if not worker.is_alive():
                 terminal_ready.set()
 

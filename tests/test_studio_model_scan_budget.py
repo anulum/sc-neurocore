@@ -26,17 +26,22 @@ from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.models import list_models
 from sc_neurocore.studio.platform import StudioRuntimeSettings
 from sc_neurocore.studio.platform.jobs_manager import StudioJobManager
+from tools.host_limits import time_limit
+
+_EXPIRY_SECONDS = 0.5  # expires: the scan must time out before completing the catalogue.
 
 
 @pytest.fixture
 def model_scan_client(tmp_path: Path, request: pytest.FixtureRequest) -> Iterator[TestClient]:
     """Own real scans with production limits and explicit stop-case overrides."""
+    timeout = StudioRuntimeSettings().job_default_timeout_seconds
+    if hasattr(request, "param"):
+        reference = float(request.param)
+        timeout = reference if reference == _EXPIRY_SECONDS else time_limit(reference)
     app = create_app(
         StudioRuntimeSettings(
             max_sync_analysis_simulations=2,
-            job_default_timeout_seconds=float(
-                getattr(request, "param", StudioRuntimeSettings().job_default_timeout_seconds)
-            ),
+            job_default_timeout_seconds=timeout,
             job_root_path=str(tmp_path),
         )
     )
@@ -48,13 +53,13 @@ def model_scan_client(tmp_path: Path, request: pytest.FixtureRequest) -> Iterato
             for record in manager.list_records():
                 if record.status not in {"completed", "failed", "timed_out", "cancelled"}:
                     manager.cancel(record.job_id)
-                    manager.wait(record.job_id, 15.0)
+                    manager.wait(record.job_id, time_limit(15.0))
             manager._ledger.close()
 
 
 @pytest.mark.parametrize(
     ("model_scan_client", "stop"),
-    [(30.0, "cancel"), (0.5, "timeout")],
+    [(30.0, "cancel"), (_EXPIRY_SECONDS, "timeout")],
     indirect=["model_scan_client"],
 )
 def test_http_scan_reports_stopped_job_and_reusable_capacity(
@@ -72,12 +77,14 @@ def test_http_scan_reports_stopped_job_and_reusable_capacity(
     assert receipt["job"]["request_id"] == "scan-custody-trace"
     assert receipt["job"]["owner"] == "studio"
     observer = StudioJobManager(
-        root=tmp_path, allowed_kinds=frozenset({"model_scan"}), default_timeout_seconds=30.0
+        root=tmp_path,
+        allowed_kinds=frozenset({"model_scan"}),
+        default_timeout_seconds=time_limit(30.0),
     )
     try:
         if stop == "cancel":
             observer.cancel(receipt["job_id"])
-        terminal = observer.wait(receipt["job_id"], 15.0)
+        terminal = observer.wait(receipt["job_id"], time_limit(15.0))
         assert terminal.status == ("cancelled" if stop == "cancel" else "timed_out")
         visible = client.get(receipt["status_route"])
         assert visible.status_code == 200
@@ -85,7 +92,7 @@ def test_http_scan_reports_stopped_job_and_reusable_capacity(
         assert visible.json()["execution_model"] == "process"
         assert visible.json()["result"] is None
         assert visible.json()["artifacts"] == []
-        deadline = time.monotonic() + 5.0
+        deadline = time.monotonic() + time_limit(5.0)
         while observer.status().admission["running"] and time.monotonic() < deadline:
             time.sleep(0.01)
         assert observer.status().admission["running"] == 0
@@ -104,13 +111,13 @@ def test_http_scan_reports_stopped_job_and_reusable_capacity(
             task_path="sc_neurocore.studio.api.model_scan_jobs:execute_model_scan_process_task",
             payload={"current": 10.0, "duration": 1.0},
         )
-        assert observer.wait(next_job.job_id, 30.0).status == "completed"
+        assert observer.wait(next_job.job_id, time_limit(30.0)).status == "completed"
         assert client.get(receipt["status_route"]).json() == visible.json()
     finally:
         for record in observer.list_records():
             if record.status not in {"completed", "failed", "timed_out", "cancelled"}:
                 observer.cancel(record.job_id)
-                observer.wait(record.job_id, 15.0)
+                observer.wait(record.job_id, time_limit(15.0))
         observer._ledger.close()
 
 
@@ -221,7 +228,7 @@ def test_a_manager_that_takes_no_scans_refuses_the_job_with_its_reason(tmp_path:
     context.studio_job_manager = StudioJobManager(
         root=tmp_path / "compiler",
         allowed_kinds=frozenset({"compiler"}),
-        default_timeout_seconds=30.0,
+        default_timeout_seconds=time_limit(30.0),
     )
     application.include_router(build_catalogue_router(context))
 

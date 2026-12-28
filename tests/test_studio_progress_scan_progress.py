@@ -35,6 +35,7 @@ from tests.test_studio_progress_heatmap_progress import (
     _complete_tcp_heatmap,
     _loopback_progress_server,
 )
+from tools.host_limits import time_limit
 
 
 def test_scan_reports_a_corrupt_installed_descriptor_as_one_failed_model(tmp_path: Path) -> None:
@@ -122,7 +123,7 @@ class TestScanProgress:
             names = [entry["name"] for entry in catalogue.json()]
             assert "AdExNeuron" in names
             progress = []
-            deadline = time.monotonic() + 120.0
+            deadline = time.monotonic() + time_limit(120.0)
             with client.websocket_connect("/ws/progress") as socket:
                 socket.send_json({"op": "scan"})
                 while (frame := socket.receive_json())["type"] in {"progress", "heartbeat"}:
@@ -196,7 +197,7 @@ def test_disconnect_before_the_first_scan_sample_releases_the_slot(
                 sample_started.set()
             if code is pause_at and thread == scan_thread and not waiting.is_set():
                 waiting.set()
-                if not released.wait(15.0):
+                if not released.wait(time_limit(15.0)):
                     expired.set()
             if code is WebSocket.close.__code__:
                 disconnected.set()
@@ -207,20 +208,33 @@ def test_disconnect_before_the_first_scan_sample_releases_the_slot(
     try:
         with _loopback_progress_server(tmp_path) as (uri, origin):
             try:
-                with connect(uri, origin=origin, proxy=None, close_timeout=5.0) as ws:
+                # The websockets client defaults to 10 seconds for the opening handshake.
+                with connect(
+                    uri,
+                    origin=origin,
+                    proxy=None,
+                    open_timeout=time_limit(10.0),
+                    close_timeout=time_limit(5.0),
+                ) as ws:
                     ws.send(json.dumps({"op": "scan"}))
-                    assert waiting.wait(30.0), "The live scan did not reach the requested boundary"
+                    assert waiting.wait(time_limit(30.0)), (
+                        "The live scan did not reach the requested boundary"
+                    )
                     if boundary == "catalogue-load":
                         with closing(
-                            HTTPConnection("127.0.0.1", urlsplit(origin).port, timeout=5.0)
+                            HTTPConnection(
+                                "127.0.0.1", urlsplit(origin).port, timeout=time_limit(5.0)
+                            )
                         ) as http:
                             http.request("GET", "/api/templates")
                             response = http.getresponse()
                             assert response.status == 200
                             assert json.loads(response.read())
-                assert disconnected.wait(10.0), "The server did not observe the disconnected peer"
+                assert disconnected.wait(time_limit(10.0)), (
+                    "The server did not observe the disconnected peer"
+                )
                 released.set()
-                assert finished.wait(10.0) and not expired.is_set()
+                assert finished.wait(time_limit(10.0)) and not expired.is_set()
                 assert not sample_started.is_set()
                 assert budget_started.is_set() == (boundary == "first-progress")
                 threading.setprofile(previous)

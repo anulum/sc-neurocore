@@ -39,6 +39,7 @@ from sc_neurocore.studio.progress import (
     _heatmap_with_progress,
     _scan_with_progress,
 )
+from tools.host_limits import time_limit
 
 
 @pytest.fixture(scope="module")
@@ -62,7 +63,7 @@ def run_isolated_studio_probe(tmp_path: Path, script: str, *arguments: str) -> d
         capture_output=True,
         text=True,
         check=False,
-        timeout=120.0,
+        timeout=time_limit(120.0),
     )
     assert result.returncode == 0, result.stderr
     data = json.loads(result.stdout)
