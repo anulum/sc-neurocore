@@ -164,11 +164,12 @@ class MPIRunner:
             or network_divergences(local)
         ):
             return
-        self._rust_runner = engine()
+        runner = engine()
         for index, population in zip(self._local_indices, local, strict=True):
             self._rust_local_pop_indices[index] = int(
-                self._rust_runner.add_population(population.model_name, population.n)
+                runner.add_population(population.model_name, population.n)
             )
+        self._rust_runner = runner
 
     def _agree(self, count: int, failure: BaseException | None) -> np.ndarray[Any, Any]:
         """Tell all ranks how many bytes this one sends, or that it has failed.
