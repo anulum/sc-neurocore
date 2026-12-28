@@ -330,7 +330,7 @@ def _relative(root: Path, path: Path) -> str:
 def _shd_samples(root: Path) -> list[SampleRecord]:
     import h5py
 
-    from sc_neurocore._hdf5 import hdf5_dataset
+    from sc_neurocore._hdf5 import hdf5_dataset, hdf5_int64
 
     samples: list[SampleRecord] = []
     for split, file in _SHD_FILES.items():
@@ -338,8 +338,8 @@ def _shd_samples(root: Path) -> list[SampleRecord]:
         if not path.is_file():
             continue
         with h5py.File(path, "r") as handle:
-            labels = hdf5_dataset(handle, "labels")[:]
-            speakers = hdf5_dataset(handle, "extra/speaker")[:]
+            labels = hdf5_int64(hdf5_dataset(handle, "labels"), slice(None))
+            speakers = hdf5_int64(hdf5_dataset(handle, "extra/speaker"), slice(None))
             if len(speakers) != len(labels):
                 raise DatasetRefusal(f"{file}: {len(labels)} labels but {len(speakers)} speakers")
             samples.extend(

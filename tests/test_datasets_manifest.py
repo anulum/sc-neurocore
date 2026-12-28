@@ -16,6 +16,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+import h5py
+import numpy as np
 import pytest
 
 from sc_neurocore.datasets import load_nmnist
@@ -30,6 +32,7 @@ from tests.event_dataset_support import write_dvs_cifar10, write_nmnist, write_s
 
 
 def test_an_nmnist_manifest_lists_each_file_by_its_bytes(tmp_path: Path) -> None:
+    """Each file has its size and digest, and the samples the labels of the loader."""
     write_nmnist(tmp_path, {"train": {0: 2, 7: 1}, "test": {3: 1}})
     manifest = build_manifest("nmnist", tmp_path, version="2015 release")
 
@@ -54,6 +57,7 @@ def test_an_nmnist_manifest_lists_each_file_by_its_bytes(tmp_path: Path) -> None
 
 
 def test_the_description_carries_the_publishers_terms() -> None:
+    """Licence, geometry and units are those that the publishers state."""
     shd = DATASETS["shd"]
     assert (shd.licence, shd.geometry, shd.classes) == ("CC-BY-4.0", (700,), 20)
     assert "seconds" in shd.file_format
@@ -64,6 +68,7 @@ def test_the_description_carries_the_publishers_terms() -> None:
 
 
 def test_an_shd_manifest_groups_samples_by_speaker(tmp_path: Path) -> None:
+    """Each sample names its split, its place in the file and its speaker."""
     write_shd(tmp_path, {"train": [1, 1, 2, 3], "test": [3, 9]})
     manifest = build_manifest("shd", tmp_path, version="1.0")
 
@@ -79,6 +84,7 @@ def test_an_shd_manifest_groups_samples_by_speaker(tmp_path: Path) -> None:
 
 
 def test_an_shd_file_whose_speakers_do_not_match_its_labels_is_refused(tmp_path: Path) -> None:
+    """Two labels with one speaker are no recording."""
     import h5py
 
     write_shd(tmp_path, {"train": [1, 2]})
@@ -90,6 +96,7 @@ def test_an_shd_file_whose_speakers_do_not_match_its_labels_is_refused(tmp_path:
 
 
 def test_a_cifar10_dvs_manifest_reads_the_converted_arrays(tmp_path: Path) -> None:
+    """The labels come from the converted arrays."""
     write_dvs_cifar10(tmp_path, {"train": {4: 2}})
     manifest = build_manifest("dvs_cifar10", tmp_path, version="figshare v2")
     assert [sample.label for sample in manifest.samples] == [4, 4]
@@ -107,6 +114,7 @@ def test_a_cifar10_dvs_manifest_reads_the_converted_arrays(tmp_path: Path) -> No
 def test_a_manifest_needs_a_known_dataset_a_version_and_files(
     tmp_path: Path, name: str, version: str, message: str
 ) -> None:
+    """An unknown name, no version and an empty folder are refused."""
     (tmp_path / "Train" / "notes").mkdir(parents=True)
     (tmp_path / "Train" / "readme.txt").write_text("not a class")
     with pytest.raises(ValueError, match=message):
@@ -114,12 +122,14 @@ def test_a_manifest_needs_a_known_dataset_a_version_and_files(
 
 
 def test_a_label_outside_the_classes_is_refused(tmp_path: Path) -> None:
+    """Class 12 is none of the ten digits."""
     write_nmnist(tmp_path, {"train": {12: 1}})
     with pytest.raises(ValueError, match=r"labels \[12\] are outside the 10 classes"):
         build_manifest("nmnist", tmp_path, version="1")
 
 
 def test_verification_names_missing_changed_and_unlisted_files(tmp_path: Path) -> None:
+    """A file of the same size with other bytes counts as changed."""
     write_nmnist(tmp_path, {"train": {0: 3}})
     manifest = build_manifest("nmnist", tmp_path, version="1")
     assert verify_manifest(manifest, tmp_path).ok
@@ -139,6 +149,7 @@ def test_verification_names_missing_changed_and_unlisted_files(tmp_path: Path) -
 
 
 def test_a_manifest_survives_its_json_form_and_keeps_its_digest(tmp_path: Path) -> None:
+    """The manifest that is read back equals the one that was written."""
     write_shd(tmp_path, {"train": [1, 2]})
     manifest = build_manifest("shd", tmp_path, version="1.0")
     text = json.dumps(manifest.to_dict())
@@ -162,6 +173,7 @@ def test_a_manifest_survives_its_json_form_and_keeps_its_digest(tmp_path: Path) 
 def test_a_manifest_that_is_not_exactly_this_schema_is_refused(
     tmp_path: Path, edit: Callable[[dict[str, Any]], object], message: str
 ) -> None:
+    """Another schema, field, licence or name is refused."""
     write_nmnist(tmp_path, {"train": {0: 1}})
     data = build_manifest("nmnist", tmp_path, version="1").to_dict()
     assert data["schema"] == MANIFEST_SCHEMA
@@ -171,14 +183,27 @@ def test_a_manifest_that_is_not_exactly_this_schema_is_refused(
 
 
 def test_a_manifest_that_is_not_an_object_is_refused() -> None:
+    """A list is no manifest."""
     not_an_object: Any = []
     with pytest.raises(ValueError, match="found list"):
         manifest_from_dict(not_an_object)
 
 
 def test_a_directory_named_like_a_sample_is_not_a_sample(tmp_path: Path) -> None:
+    """A folder that ends in .bin is left out."""
     write_nmnist(tmp_path, {"train": {0: 1}})
     (tmp_path / "Train/0/99999.bin").mkdir()
     manifest = build_manifest("nmnist", tmp_path, version="1")
     assert [record.path for record in manifest.files] == ["Train/0/00000.bin"]
     assert verify_manifest(manifest, tmp_path).ok
+
+
+@pytest.mark.parametrize("member", ["labels", "extra/speaker"])
+def test_an_shd_label_or_speaker_that_is_no_integer_is_refused(tmp_path: Path, member: str) -> None:
+    """Class 2.9 is not class 2, as the loader of the recordings says too."""
+    write_shd(tmp_path, {"train": [1, 2]})
+    with h5py.File(tmp_path / "shd_train.h5", "r+") as handle:
+        del handle[member]
+        handle[member] = np.array([0.0, 2.9])
+    with pytest.raises(ValueError, match=f"/{member} does not hold integers"):
+        build_manifest("shd", tmp_path, version="1.0")
