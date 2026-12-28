@@ -25,6 +25,7 @@ from tests.test_studio_storage_event_concurrency import submit_event_training
 from tests.test_studio_storage_isolated_jobs import _configuration
 from tests.test_studio_storage_isolated_jobs import manager as manager
 from tests.test_studio_storage_isolated_jobs import request_on
+from tools.host_limits import time_limit
 
 
 def test_restored_event_archive_serves_full_contract_and_identical_checkpoint(
@@ -34,9 +35,10 @@ def test_restored_event_archive_serves_full_contract_and_identical_checkpoint(
     tmp_path: Path,
 ) -> None:
     """SQLite and sealed bytes restore together without depending on the spool."""
-    job = submit_event_training(manager, event_config, "event-backup-completed")
+    limit = time_limit(120.0)
+    job = submit_event_training(manager, event_config, "event-backup-completed", limit=limit)
     with request_on("/api/training/start"):
-        completed = manager.wait(job.job_id, timeout_seconds=120)
+        completed = manager.wait(job.job_id, timeout_seconds=limit)
     assert completed.status == "completed", completed.error
     with request_on("/api/studio/jobs/{job_id}/artifacts/{artifact_path:path}", "GET"):
         checkpoint = manager.read_artifact(completed.job_id, "training/model_state.pt")

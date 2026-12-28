@@ -30,10 +30,11 @@ from tests.test_studio_storage_event_training import event_config as event_confi
 from tests.test_studio_storage_isolated_jobs import _configuration
 from tests.test_studio_storage_isolated_jobs import manager as manager
 from tests.test_studio_storage_isolated_jobs import request_on
+from tools.host_limits import time_limit
 
 
 def submit_event_training(
-    manager: IsolatedJobManager, config: dict[str, object], key: str
+    manager: IsolatedJobManager, config: dict[str, object], key: str, *, limit: float
 ) -> StudioJobRecord:
     """Admit the complete event contract through the delegated training route.
 
@@ -45,6 +46,8 @@ def submit_event_training(
         Full resolved configuration, used as both worker input and custody.
     key : str
         Stable replay key of this intended run.
+    limit : float
+        Seconds after its start at which the job is stopped as timed out.
 
     Returns
     -------
@@ -60,7 +63,7 @@ def submit_event_training(
             task_path=TRAINING_PROCESS_TASK,
             payload=config,
             training_config=config,
-            timeout_seconds=120.0,
+            timeout_seconds=limit,
         )
 
 
@@ -72,7 +75,12 @@ def test_two_api_managers_share_event_capacity_without_losing_snapshot_input(
     base: Path,
     tmp_path: Path,
 ) -> None:
-    """Replay survives full capacity; reaped completion frees exactly one slot."""
+    """Replay survives full capacity; reaped completion frees exactly one slot.
+
+    Only a cancellation ends the first two jobs. The second one is running while the first
+    is stopped and the third is trained, so its own limit is longer than all these waits.
+    """
+    held, complete = time_limit(900.0), time_limit(120.0)
     runtime = api_runtime(base, authority)
     peer = IsolatedJobManager(
         runtime,
@@ -82,10 +90,10 @@ def test_two_api_managers_share_event_capacity_without_losing_snapshot_input(
     )
     configs = [{**event_config, "epochs": 10000, "seed": seed} for seed in (41, 42)]
     try:
-        first = submit_event_training(manager, configs[0], "event-concurrent-first")
-        second = submit_event_training(peer, configs[1], "event-concurrent-second")
+        first = submit_event_training(manager, configs[0], "event-concurrent-first", limit=held)
+        second = submit_event_training(peer, configs[1], "event-concurrent-second", limit=held)
         assert first.job_id != second.job_id
-        deadline = time.monotonic() + 60
+        deadline = time.monotonic() + time_limit(60.0)
         for owner, job in ((manager, first), (peer, second)):
             with request_on("/api/studio/jobs", "GET"):
                 while True:
@@ -112,10 +120,9 @@ def test_two_api_managers_share_event_capacity_without_losing_snapshot_input(
         assert set(workers) == {first.job_id, second.job_id}
         assert not any(worker_group_stopped(*identity) for identity in workers.values())
         with pytest.raises(StudioJobQueueFull):
-            submit_event_training(manager, event_config, "event-concurrent-third")
-        assert (
-            submit_event_training(peer, configs[0], "event-concurrent-first").job_id == first.job_id
-        )
+            submit_event_training(manager, event_config, "event-concurrent-third", limit=complete)
+        repeated = submit_event_training(peer, configs[0], "event-concurrent-first", limit=held)
+        assert repeated.job_id == first.job_id
         assert len(ledger.list_records()) == 2
 
         snapshot_root = tmp_path / "active-snapshot"
@@ -134,23 +141,25 @@ def test_two_api_managers_share_event_capacity_without_losing_snapshot_input(
         authority.lose["finish"] = 1
         with request_on("/api/training/stop"):
             manager.cancel(first.job_id)
-            stopped = manager.wait(first.job_id, timeout_seconds=60)
+            stopped = manager.wait(first.job_id, timeout_seconds=time_limit(60.0))
             assert stopped.status == "cancelled"
             assert stopped.training_config == configs[0]
         assert worker_group_stopped(*workers[first.job_id])
         with request_on("/api/studio/jobs/status", "GET"):
             assert manager.status().active_count == 1
         with pytest.raises(StudioJobQueueFull) as retained_refusal:
-            submit_event_training(manager, event_config, "event-concurrent-third")
+            submit_event_training(manager, event_config, "event-concurrent-third", limit=complete)
         assert retained_refusal.value.running == 2
-        third = submit_event_training(manager, event_config, "event-concurrent-third-new-attempt")
+        third = submit_event_training(
+            manager, event_config, "event-concurrent-third-new-attempt", limit=complete
+        )
         with request_on("/api/training/start"):
-            completed = manager.wait(third.job_id, timeout_seconds=120)
+            completed = manager.wait(third.job_id, timeout_seconds=complete)
         assert completed.status == "completed", completed.error
         assert completed.training_config == event_config
         with request_on("/api/training/stop"):
             peer.cancel(second.job_id)
-            stopped = peer.wait(second.job_id, timeout_seconds=60)
+            stopped = peer.wait(second.job_id, timeout_seconds=time_limit(60.0))
             assert stopped.status == "cancelled"
             assert stopped.training_config == configs[1]
         assert worker_group_stopped(*workers[second.job_id])

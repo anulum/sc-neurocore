@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6867
+expected_file_count = 6869
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -923,6 +923,7 @@ rationale = "State what a text of the caller may not do to a generated file."
 [[file]]
 path = "tests/test_handwritten_bench_verdicts.py"
 rationale = "Checks simulator exit status for incorrect comparisons and unreadable inputs."
+
 [[file]]
 path = "tests/test_layers/test_sc_learning_layer.py"
 rationale = "Drift, seeds and bounds of the learning layer"
@@ -27526,3 +27527,11 @@ rationale = "Graph of the hierarchical partitioner: edges, lookups, sparse form 
 [[file]]
 path = "src/sc_neurocore/chiplet/hierarchical_balancing.py"
 rationale = "Load, migrations and ranks of the parts of the hierarchical partitioner."
+
+[[file]]
+path = "tests/test_studio_storage_event_concurrency.py"
+rationale = "Two managers of the interface on one storage authority: shared capacity and replay."
+
+[[file]]
+path = "tests/test_studio_storage_event_backup.py"
+rationale = "A restored archive of an event training serves its contract and its checkpoint."
