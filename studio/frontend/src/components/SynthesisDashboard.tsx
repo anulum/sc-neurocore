@@ -223,6 +223,7 @@ function ProvenanceSummary({ provenance }: { provenance: SynthesisTargetProvenan
  * @returns The summary.
  */
 export function SiliconTerminalSummary({ terminal }: { terminal: SiliconTerminalResult }) {
+  const frequency = terminal.place_and_route?.max_freq_mhz ?? null;
   return (
     <div style={{
       marginTop: 10, padding: 8, background: "var(--bg-secondary)",
@@ -238,7 +239,7 @@ export function SiliconTerminalSummary({ terminal }: { terminal: SiliconTerminal
       <div>
         Routed design: {terminal.artifacts.routed_design_sha256?.slice(0, 12) ?? "not produced"}
       </div>
-      <div>Max frequency: {terminal.place_and_route?.max_freq_mhz ?? "unreported"} MHz</div>
+      <div>Max frequency: {frequency === null ? "not reported" : `${String(frequency)} MHz`}</div>
       {!terminal.success && (
         <div style={{ color: "#ff5252", marginTop: 4 }}>
           {terminal.place_and_route?.error ?? "Terminal did not complete."}

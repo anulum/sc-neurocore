@@ -103,7 +103,8 @@ describe("ProvenanceMatrixSummary", () => {
 });
 
 describe("SiliconTerminalSummary", () => {
-  it("renders digest-bound route and timing evidence", () => {
+  /** A routed design, as the service reports one. */
+  function routed(): SiliconTerminalResult {
     // `targets` is keyed by target name, so the lookup is `| undefined`. The
     // fixture above defines `ice40`; saying so here means a fixture that stops
     // defining it fails on that fact rather than on a downstream shape.
@@ -118,7 +119,7 @@ describe("SiliconTerminalSummary", () => {
       target_provenance: ice40,
       utilisation: { brams: 0, dsps: 0, ffs: 0.1, luts: 0.1 },
     };
-    const terminal: SiliconTerminalResult = {
+    return {
       artifacts: {
         netlist_sha256: "c".repeat(64),
         routed_design_sha256: "d".repeat(64),
@@ -146,8 +147,10 @@ describe("SiliconTerminalSummary", () => {
       target: "ecp5",
       target_provenance: synthesis.target_provenance,
     };
+  }
 
-    const html = renderToStaticMarkup(<SiliconTerminalSummary terminal={terminal} />);
+  it("renders digest-bound route and timing evidence", () => {
+    const html = renderToStaticMarkup(<SiliconTerminalSummary terminal={routed()} />);
 
     expect(html).toContain("Selected RTL synthesis/PnR terminal");
     expect(html).toContain("AdaptiveThresholdIFNeuron");
@@ -156,6 +159,19 @@ describe("SiliconTerminalSummary", () => {
     expect(html).toContain("cccccccccccc");
     expect(html).toContain("dddddddddddd");
     expect(html).toContain("37.08 MHz");
+  });
+
+  it.each<[string, Partial<SiliconTerminalResult>, string]>([
+    ["gives the reason of the router", { place_and_route: { success: false, error: "Unable to place cell u_lif" } }, "Unable to place cell u_lif"],
+    ["says that nothing was routed", { place_and_route: null }, "Terminal did not complete."],
+  ])("%s, and names no frequency and no file a failed route does not have", (_name, outcome, reason) => {
+    const html = renderToStaticMarkup(<SiliconTerminalSummary terminal={{
+      ...routed(), ...outcome, artifacts: { netlist_sha256: null, routed_design_sha256: null }, status: "failed", success: false,
+    }} />);
+
+    for (const said of ["Status: failed", "Netlist: not produced", "Routed design: not produced", "Max frequency: not reported</div>", reason]) {
+      expect(html).toContain(said);
+    }
   });
 });
 
