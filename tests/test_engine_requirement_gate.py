@@ -117,6 +117,7 @@ _GUARDED_BINDING_FILES = (
     "tests/test_engine_v3_lif_kernels_zero_alloc_lif.py",
     "tests/test_engine_v3_thread_pool_configuration.py",
     "tests/test_equation_ir_compiler.py",
+    "tests/test_equation_map_time_step.py",
     "tests/test_equation_state.py",
     "tests/test_ermentrout_kopell_map_engine_binding.py",
     "tests/test_ermentrout_kopell_pop_parity.py",
@@ -625,7 +626,7 @@ def test_hosted_ci_exports_the_engine_requirement_at_workflow_level() -> None:
 
 def test_every_pinned_binding_file_gates_before_its_engine_import() -> None:
     """Dominance: an unconditional module-body gate precedes every import."""
-    assert len(_GUARDED_BINDING_FILES) == 254
+    assert len(_GUARDED_BINDING_FILES) == 255
     for relative in _GUARDED_BINDING_FILES:
         analysis = _analyse(_ROOT / relative)
         assert analysis.require_engine_gate_line is not None, (
