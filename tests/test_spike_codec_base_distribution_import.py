@@ -81,6 +81,16 @@ from io import StringIO
 
 sys.path.insert(0, sys.argv[1])
 from sc_neurocore import spike_codec
+import ast
+from pathlib import Path
+stub = ast.parse(Path(spike_codec.__file__).with_suffix(".pyi").read_bytes())
+modules = {node.module for node in stub.body if isinstance(node, ast.ImportFrom) and node.level == 1}
+assert modules
+assert not any(f"{spike_codec.__name__}.{name}" in sys.modules for name in modules)
+before = set(sys.modules)
+names = dir(spike_codec)
+assert modules <= set(names)
+assert set(sys.modules) == before
 from sc_neurocore.cli import main
 
 descriptors = spike_codec.list_codec_descriptors()
@@ -181,12 +191,22 @@ def test_public_codec_types_match_runtime_exports() -> None:
 
     stub = Path(spike_codec.__file__).with_suffix(".pyi")
     declarations = ast.parse(stub.read_bytes())
-    exports = {
-        alias.asname: getattr(import_module(f".{node.module}", spike_codec.__name__), alias.name)
+    bindings = [
+        (alias.asname, node.module, alias.name)
         for node in declarations.body
         if isinstance(node, ast.ImportFrom) and node.level == 1
         for alias in node.names
-    }
-    assert set(exports) == set(spike_codec.__all__)
-    for name in spike_codec.__all__:
-        assert exports[name] is getattr(spike_codec, name)
+    ]
+    (public,) = [
+        ast.literal_eval(node.value)
+        for node in declarations.body
+        if isinstance(node, ast.Assign)
+        and any(isinstance(t, ast.Name) and t.id == "__all__" for t in node.targets)
+    ]
+    assert public == spike_codec.__all__
+    assert len(public) == len(bindings)
+    assert set(public) == {name for name, _, _ in bindings}
+    for name, module, symbol in bindings:
+        assert name is not None and name == symbol
+        original = getattr(import_module(f".{module}", spike_codec.__name__), symbol)
+        assert original is getattr(spike_codec, name)
