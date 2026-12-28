@@ -69,10 +69,24 @@ import type { StudioState, StudioStoreActions } from "./studioTypes";
 import { failureText } from "../failureText";
 import { epochsToContinue } from "../trainingResume";
 
-/** How often, and how many times, a finished run's status is read for its verdict. */
-const TRAINING_VERDICT_READ_ATTEMPTS = 40;
+/** How many times a finished run is read in quick succession, until the service has recorded its end. */
+const TRAINING_PROMPT_READS = 40;
 
-const TRAINING_VERDICT_READ_INTERVAL_MS = 250;
+/** The pause after each of these reads. */
+const TRAINING_PROMPT_READ_INTERVAL_MS = 250;
+
+/** The pause after each later read, when a busy service takes longer. */
+const TRAINING_LATE_READ_INTERVAL_MS = 2_000;
+
+/**
+ * Wait before a finished run is read again.
+ *
+ * @param reads - How often it has been read so far.
+ * @returns A promise that settles when the pause is over.
+ */
+const pauseAfterRead = (reads: number): Promise<void> => new Promise((resolve) => {
+  setTimeout(resolve, reads < TRAINING_PROMPT_READS ? TRAINING_PROMPT_READ_INTERVAL_MS : TRAINING_LATE_READ_INTERVAL_MS);
+});
 
 /** The training actions: surrogates, target profiles, training jobs, their checkpoints and their weights. */
 export type StudioTrainingActions = Pick<StudioStoreActions,
@@ -177,12 +191,18 @@ export function createStudioTrainingActions(
   // "running" until the reader pressed Refresh.
   // The run list is a second record: it can still say "running" after the
   // status route has turned terminal, so it is read until it agrees.
+  // Neither read has a last attempt. On a busy host the service can take
+  // minutes to record an end, and a page that gave up kept the run as
+  // "running" and never showed its verdict. The service ends every job at a
+  // deadline, so the record does turn terminal; a service that cannot be
+  // reached ends the reading with its error.
   const listUntilTerminal = async (jobId: string, stillSelected: () => boolean): Promise<void> => {
-    for (let attempt = 0; attempt < TRAINING_VERDICT_READ_ATTEMPTS && stillSelected(); attempt += 1) {
+    for (let reads = 1; stillSelected(); reads += 1) {
       await get().loadTrainingJobs();
       const listed = get().trainingJobs.find((job) => job.job_id === jobId);
       if (listed === undefined || isTrainingTerminalStatus(listed.status)) return;
-      await new Promise((resolve) => { setTimeout(resolve, TRAINING_VERDICT_READ_INTERVAL_MS); });
+      if (reads >= TRAINING_PROMPT_READS && get().trainingJobsError !== null) return;
+      await pauseAfterRead(reads);
     }
   };
 
@@ -192,7 +212,7 @@ export function createStudioTrainingActions(
     completed: boolean,
   ): Promise<void> => {
     try {
-      for (let attempt = 0; attempt < TRAINING_VERDICT_READ_ATTEMPTS && stillSelected(); attempt += 1) {
+      for (let reads = 1; stillSelected(); reads += 1) {
         const status = await apiFetchTrainingStatus(jobId);
         if (isTrainingTerminalStatus(status.status)) {
           if (stillSelected() && completed) {
@@ -204,10 +224,10 @@ export function createStudioTrainingActions(
           await listUntilTerminal(jobId, stillSelected);
           return;
         }
-        await new Promise((resolve) => { setTimeout(resolve, TRAINING_VERDICT_READ_INTERVAL_MS); });
+        // Not recorded soon: list what the server says meanwhile, and go on more slowly.
+        if (reads === TRAINING_PROMPT_READS && stillSelected()) void get().loadTrainingJobs();
+        await pauseAfterRead(reads);
       }
-      // Never sealed within the reads: list what the server says now.
-      if (stillSelected()) void get().loadTrainingJobs();
     } catch (error) {
       if (stillSelected()) set({ trainingJobsError: failureText(error) });
     }
