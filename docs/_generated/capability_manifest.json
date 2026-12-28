@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6099
+    "test_files": 6101
   },
   "documentation": {
     "public_pages": [
@@ -3585,6 +3585,7 @@
       "tests/isa_objects.py",
       "tests/izhikevich2007_backends_support.py",
       "tests/jax_backend_support.py",
+      "tests/julia_lane_hosts.py",
       "tests/julia_requirement.py",
       "tests/julia_runtimes.py",
       "tests/lane_evidence_support.py",
@@ -4546,6 +4547,7 @@
       "tests/test_chiplet/test_chiplet_topology_vertical_stacking.py",
       "tests/test_chiplet/test_hierarchical_partitioner_architecture.py",
       "tests/test_chiplet/test_hierarchical_partitioner_backends_all_backends_parity_via_dispatcher.py",
+      "tests/test_chiplet/test_hierarchical_partitioner_backends_julia_host.py",
       "tests/test_chiplet/test_hierarchical_partitioner_backends_rust_refine_parity_and_perf.py",
       "tests/test_chiplet/test_hierarchical_partitioner_core_csr_graph_accessors.py",
       "tests/test_chiplet/test_hierarchical_partitioner_core_free_tests.py",
@@ -9472,12 +9474,12 @@
       "tests/test_world_model/test_predictive_model.py",
       "tests/test_world_model/test_predictive_model_architecture.py",
       "tests/test_world_model/test_predictive_model_backends_c_abi_loader.py",
-      "tests/test_world_model/test_predictive_model_backends_julia_loader.py",
       "tests/test_world_model/test_predictive_model_backends_marshalling.py",
       "tests/test_world_model/test_predictive_model_backends_native_runners.py",
       "tests/test_world_model/test_predictive_model_backends_probe_and_resolve.py",
       "tests/test_world_model/test_predictive_model_backends_rust_loader.py",
       "tests/test_world_model/test_predictive_model_benchmark.py",
+      "tests/test_world_model/test_predictive_model_julia_host.py",
       "tests/test_world_model/test_predictive_world_model.py",
       "tests/test_world_model/test_rts_smoother.py",
       "tests/test_world_model_codec_roundtrip.py",

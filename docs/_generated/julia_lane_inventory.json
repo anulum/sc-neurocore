@@ -9442,7 +9442,7 @@
     },
     {
       "python": "src/sc_neurocore/chiplet/hierarchical_backend_runtime.py",
-      "line": 51,
+      "line": 47,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/chiplet/kl_refine.jl"
     },
@@ -9634,7 +9634,7 @@
     },
     {
       "python": "src/sc_neurocore/world_model/_lgssm_backends.py",
-      "line": 203,
+      "line": 199,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/world_model/predictive_model.jl"
     },

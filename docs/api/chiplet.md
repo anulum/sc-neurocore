@@ -259,31 +259,32 @@ PYTHONPATH=src taskset -c 10 .venv/bin/python benchmarks/bench_chiplet.py \
   --json benchmarks/results/bench_chiplet.json
 ```
 
-The committed run used Python 3.12.16, NumPy 2.5.4, Linux 7.0.0-42,
-30 repeats per cell, and scheduler affinity `[10]`. One-minute load was 13.79,
-so the numbers are diagnostic and are not isolated-core throughput claims.
-The JSON includes the runner hash and every imported chiplet source hash.
+The committed run of 28 December 2026 used Python 3.14.11, NumPy 2.5.5,
+Linux 7.0.0-44, 30 repeats per cell, and scheduler affinity `[10]`. One-minute
+load was 21.99, so the numbers are diagnostic and are not isolated-core
+throughput claims. The JSON includes the runner hash and every imported chiplet
+source hash.
 
 | Operation | Size | Median (ms) | Minimum (ms) |
 |---|---:|---:|---:|
-| `make_torus` | 2×2 | 0.014 | 0.013 |
-| `make_torus` | 4×4 | 0.053 | 0.049 |
-| `make_torus` | 8×8 | 0.216 | 0.197 |
-| `compute_decorrelation_seeds` | 16 links | 0.003 | 0.003 |
-| `compute_decorrelation_seeds` | 64 links | 0.013 | 0.012 |
-| `compute_decorrelation_seeds` | 256 links | 0.050 | 0.048 |
-| `estimate_package_energy` | 4 dies | 0.001 | 0.001 |
-| `estimate_package_energy` | 16 dies | 0.004 | 0.004 |
-| `estimate_package_energy` | 64 dies | 0.017 | 0.017 |
-| `simulate_thermal` | 4 dies | 0.030 | 0.027 |
-| `simulate_thermal` | 16 dies | 0.108 | 0.069 |
-| `simulate_thermal` | 64 dies | 0.271 | 0.209 |
-| `ChipletGenerator.generate` | 2 dies | 0.300 | 0.263 |
-| `ChipletGenerator.generate` | 8 dies | 2.203 | 1.721 |
-| `ChipletGenerator.generate` | 32 dies | 35.707 | 27.061 |
-| `HierarchicalPartitioner.partition` | V=50, P=2 | 1.220 | 0.879 |
-| `HierarchicalPartitioner.partition` | V=100, P=4 | 2.562 | 1.754 |
-| `HierarchicalPartitioner.partition` | V=200, P=4 | 4.258 | 3.454 |
+| `make_torus` | 2×2 | 0.023 | 0.017 |
+| `make_torus` | 4×4 | 0.080 | 0.066 |
+| `make_torus` | 8×8 | 0.292 | 0.268 |
+| `compute_decorrelation_seeds` | 16 links | 0.009 | 0.009 |
+| `compute_decorrelation_seeds` | 64 links | 0.028 | 0.016 |
+| `compute_decorrelation_seeds` | 256 links | 0.067 | 0.063 |
+| `estimate_package_energy` | 4 dies | 0.002 | 0.001 |
+| `estimate_package_energy` | 16 dies | 0.007 | 0.006 |
+| `estimate_package_energy` | 64 dies | 0.027 | 0.025 |
+| `simulate_thermal` | 4 dies | 0.047 | 0.040 |
+| `simulate_thermal` | 16 dies | 0.110 | 0.096 |
+| `simulate_thermal` | 64 dies | 0.347 | 0.282 |
+| `ChipletGenerator.generate` | 2 dies | 0.300 | 0.242 |
+| `ChipletGenerator.generate` | 8 dies | 1.740 | 1.434 |
+| `ChipletGenerator.generate` | 32 dies | 38.303 | 29.175 |
+| `HierarchicalPartitioner.partition` | V=50, P=2 | 1.363 | 0.858 |
+| `HierarchicalPartitioner.partition` | V=100, P=4 | 2.387 | 1.446 |
+| `HierarchicalPartitioner.partition` | V=200, P=4 | 5.609 | 3.954 |
 
 A same-process, alternating-order comparison against the pre-refactor source
 showed topology construction 26–33% faster, seed and energy operations within
@@ -300,18 +301,20 @@ PYTHONPATH=src .venv/bin/python benchmarks/bench_kl_refine.py \
   --label candidate --json benchmarks/results/bench_kl_refine.json
 ```
 
-The source-bound parent (`d9c172c84`) and candidate runs produced the same
-canonical partition SHA-256,
+The source-bound parent (`d9c172c84`), the candidate that replaced it, and the
+committed run of 28 December 2026 produced the same canonical partition SHA-256,
 `258b5c0c54ea33758f60090e68b7ce2a7657800ec16a6c90bc0eb52fbbd3585f`,
-for every workload and all five backends. The V=1000 medians are diagnostic:
+for every workload and all five backends. The V=1000 medians are diagnostic.
+Parent and candidate ran in one comparison. The committed run came later, on a
+busier host, and is not part of that comparison:
 
-| Backend | Parent (ms) | Candidate (ms) | Exact membership parity |
-|---|---:|---:|:---:|
-| Python | 287.309 | 113.720 | yes |
-| Rust | 0.275 | 0.180 | yes |
-| Julia | 0.473 | 0.260 | yes |
-| Go | 0.767 | 0.360 | yes |
-| Mojo | 0.495 | 0.240 | yes |
+| Backend | Parent (ms) | Candidate (ms) | Committed run (ms) | Exact membership parity |
+|---|---:|---:|---:|:---:|
+| Python | 287.309 | 113.720 | 89.136 | yes |
+| Rust | 0.275 | 0.180 | 0.339 | yes |
+| Julia | 0.473 | 0.260 | 0.619 | yes |
+| Go | 0.767 | 0.360 | 0.464 | yes |
+| Mojo | 0.495 | 0.240 | 0.305 | yes |
 
 The committed result hashes the benchmark runner, all eleven Python
 partitioner modules, every maintained kernel source, and the available compiled
@@ -321,19 +324,23 @@ throughput claim.
 
 ## Verification
 
-The partitioner-owning exact cohort contains 111 tests and covers all 664
-statements and 186 branches across the eleven `hierarchical*.py` modules, with
+The partitioner-owning exact cohort contains 114 tests and covers all 660
+statements and 184 branches across the eleven `hierarchical*.py` modules, with
 no misses or partial branches. The broader public-API, architecture, and
-benchmark cohort contains 134 passing tests, and the complete chiplet package
-contains 245 tests (including Icarus Verilog multi-die AER delivery,
-contention/backpressure, heterogeneous-die routing-table, and end-to-end link
-scrambling/descrambling co-simulations).
+benchmark cohort held 134 passing tests when the partitioner was split in July
+2026. The complete chiplet package contains 273 tests (including Icarus Verilog
+multi-die AER delivery, contention/backpressure, heterogeneous-die routing-table,
+and end-to-end link scrambling/descrambling co-simulations).
 Architecture tests enforce the
 acyclic dependency graph, one implementation owner per public object, dynamic
 backend diagnostics, historical pickling, maintained kernel presence, false
-mirror absence, the exact CI gate, and maximum file sizes of 258 production
-lines and 291 test lines. Strict MyPy, complete public docstrings, and Ruff
+mirror absence, the exact CI gate, the declared definitions of each module, and
+one concern per test file. Strict MyPy, complete public docstrings, and Ruff
 cover the affected source, tests, and benchmark runner.
+
+*Correction, 28 December 2026.* This page named maximum file sizes of 258
+production lines and 291 test lines as enforced. No test holds the files to a
+length any more; the largest have 260 and 324 lines.
 
 ## Limitations
 

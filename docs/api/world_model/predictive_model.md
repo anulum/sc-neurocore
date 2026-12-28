@@ -224,7 +224,7 @@ cross-host performance claim.
 
 ### Latest committed local run
 
-The 2026-07-14 source-bound run used 200 time steps, 25 interleaved samples per
+The 2026-12-28 source-bound run used 200 time steps, 25 interleaved samples per
 backend, four latent states, three observations, and two controls. It ran on
 logical CPU 2 of an Intel i5-11600K under the `powersave` governor while other
 heavy repository work was active. The core was affinity-pinned but not
@@ -232,21 +232,21 @@ reserved. These numbers are regression evidence for this host only.
 
 | Backend | Probe (ms) | Median (ms) | Min (ms) | Max (ms) | Python / median | Max array delta | Likelihood delta |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Python | 0.005959 | 13.847860 | 12.020334 | 15.800676 | 1.000000 | 0 | 0 |
-| Rust | 0.003617 | 2.806096 | 2.519172 | 5.343638 | 4.934920 | 6.22e-15 | 1.71e-13 |
-| Julia | 6259.491127 | 2.140998 | 1.976630 | 136.903510 | 6.467946 | 5.33e-15 | 1.14e-13 |
-| Go | 1.802784 | 1.827930 | 1.572094 | 3.094846 | 7.575706 | 5.33e-15 | 2.27e-13 |
-| Mojo | 67.868924 | 1.553183 | 1.382646 | 2.595167 | 8.915794 | 4.00e-15 | 8.52e-08 |
+| Python | 0.005459 | 26.971688 | 17.963314 | 47.984142 | 1.000000 | 0 | 0 |
+| Rust | 0.003319 | 6.112134 | 3.489286 | 27.842639 | 4.412810 | 4.44e-15 | 1.14e-13 |
+| Julia | 7224.523864 | 4.554686 | 3.042425 | 199.539607 | 5.921745 | 4.00e-15 | 0 |
+| Go | 3.897876 | 3.525877 | 2.445142 | 9.550877 | 7.649640 | 4.44e-15 | 5.68e-14 |
+| Mojo | 22.326100 | 3.181071 | 2.042482 | 5.081345 | 8.478807 | 3.55e-15 | 8.52e-08 |
 
 The exact warm ranking was Mojo, Go, Julia, Rust, Python. The stable dispatch
 remains Mojo, Go, Rust, Julia, Python: the artifact records Rust-before-Julia
 as the sole declared warm-order exception because Rust is already imported and
-the Julia probe incurred 6.26 seconds of runtime initialisation. All parity
+the Julia probe incurred 7.22 seconds of runtime initialisation. All parity
 deltas remain inside the committed `1e-9` array and `1e-7` likelihood limits.
 
-Python-only RTS smoothing measured 6.222437 ms median
-(5.728943–9.343452 ms). Ten EM iterations measured 234.127058 ms median
-(217.413576–265.916984 ms). The artifact records every raw sample, so timing
+Python-only RTS smoothing measured 12.256887 ms median
+(7.904727–15.983151 ms). Ten EM iterations measured 382.723230 ms median
+(273.401104–631.349152 ms). The artifact records every raw sample, so timing
 dispersion remains visible rather than being discarded.
 
 ## Verification surfaces
@@ -263,6 +263,7 @@ dispersion remains visible rather than being discarded.
   held-out likelihood, convergence, and fail-closed behavior.
 - `test_predictive_world_model.py`: planning-facing mean/covariance forecasts.
 - `test_predictive_model_backends.py`: loader and FFI boundaries.
+- `test_predictive_model_julia_host.py`: hosts whose Julia lane cannot run.
 - `test_predictive_model_architecture.py`: facade identity, pickle compatibility,
   responsibility ownership, import DAG, structured solves, and module bounds.
 - `test_predictive_model_benchmark.py`: artifact provenance, all-backend parity,

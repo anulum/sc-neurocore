@@ -2244,9 +2244,9 @@
       "@id": "bench_chiplet.json",
       "@type": "File",
       "name": "bench_chiplet.json",
-      "contentSize": "6566",
+      "contentSize": "6819",
       "encodingFormat": "application/json",
-      "sha256": "fe65d30a31a8f889e707c1d04b86647145159a5e9e0359aba6c55ca43449aa8a"
+      "sha256": "dfac1b70e44aa902e7bbf8d0a01abe3d56bd8902a0cf83bab59b46c9e5b61554"
     },
     {
       "@id": "bench_compte_wm.json",
@@ -2558,9 +2558,9 @@
       "@id": "bench_kl_refine.json",
       "@type": "File",
       "name": "bench_kl_refine.json",
-      "contentSize": "7311",
+      "contentSize": "7301",
       "encodingFormat": "application/json",
-      "sha256": "a248fb91faed7b4c6c3b7159b9b2358576f36f6378d63e8e4a7a8dcf4a0fff1d"
+      "sha256": "2a23801dc275eb3e8b711e9a6a0a9434e759dc645dd3b0c3d23cdeca234de971"
     },
     {
       "@id": "bench_lapicque.json",
@@ -2743,9 +2743,9 @@
       "@id": "bench_predictive_model.json",
       "@type": "File",
       "name": "bench_predictive_model.json",
-      "contentSize": "12289",
+      "contentSize": "12294",
       "encodingFormat": "application/json",
-      "sha256": "c5f2ef5ed3040c4e2f51e5b10891b58af45f5ab4166ef7fd53af7d3b1f26b30b"
+      "sha256": "8faf5e442fdc5ef5b05f96cee08c17b7d7dfe0266fbe157ab9fd6502a6e3145b"
     },
     {
       "@id": "bench_prescott.json",
@@ -7684,7 +7684,7 @@
       "result": {
         "@id": "bench_predictive_model.json"
       },
-      "description": "python benchmarks/bench_predictive_model.py --json benchmarks/results/bench_predictive_model.json --other-heavy-jobs-running yes --other-heavy-jobs-note 'SC-NeuroCore focused CI restoration active on shared host' --isolation-note 'CPU 0 affinity on shared host; no exclusive reservation'"
+      "description": "python3.14 benchmarks/bench_predictive_model.py --backends python rust julia go mojo --steps 200 --repeats 25 --em-iterations 10 --other-heavy-jobs-running yes --other-heavy-jobs-note 'shared workstation with concurrent repository work' --isolation-note 'single-CPU affinity; no exclusive-core reservation' --json jls_predictive_model.json"
     },
     {
       "@id": "#run-bench_resonate_and_fire.json",

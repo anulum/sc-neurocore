@@ -2493,12 +2493,11 @@ jobs:
         if: matrix.coverage && matrix.shard-index == 3
         shell: bash
         run: |
-          COVERAGE_FILE=.coverage-hierarchical-partitioner python -m coverage run \
-            --rcfile=/dev/null --branch \
-            --include='src/sc_neurocore/chiplet/hierarchical*.py' \
-            -m pytest tests/test_chiplet/test_hierarchical_partitioner_*.py -q
-          COVERAGE_FILE=.coverage-hierarchical-partitioner python -m coverage report \
-            --rcfile=/dev/null \
+          export COVERAGE_FILE="$PWD/.coverage-hierarchical-partitioner"
+          export COVERAGE_RCFILE="$PWD/tests/hierarchical_partitioner.coveragerc"
+          python -m coverage run -m pytest tests/test_chiplet/test_hierarchical_partitioner_*.py -q
+          python -m coverage combine
+          python -m coverage report \
             --include='src/sc_neurocore/chiplet/hierarchical*.py' \
             --fail-under=100 --show-missing
 

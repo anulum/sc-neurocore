@@ -315,10 +315,10 @@ def test_false_mirrors_are_absent_and_real_kernels_remain() -> None:
 
 
 def test_ci_enforces_exact_hierarchical_partitioner_coverage() -> None:
-    """Python 3.12 CI pins line and branch coverage for the full split."""
+    """The hosted run holds every line and branch of the split, those of the child processes included."""
     workflow = ci_job_text("test")
     assert "Hierarchical partitioner exact coverage" in workflow
-    assert "COVERAGE_FILE=.coverage-hierarchical-partitioner" in workflow
+    assert "tests/hierarchical_partitioner.coveragerc" in workflow
     assert "--include='src/sc_neurocore/chiplet/hierarchical*.py'" in workflow
     assert "tests/test_chiplet/test_hierarchical_partitioner_*.py" in workflow
     assert "--fail-under=100 --show-missing" in workflow

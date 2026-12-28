@@ -40,23 +40,16 @@ def _accel_path(*parts: str) -> Path:
 
 def _ensure_julia_kl_refine_loaded() -> bool:
     """Load the Julia KL-refinement module on first use."""
-    global _HAS_JULIA_KL_REFINE, _julia_kl_refine
-    if _julia_kl_refine is not None:
-        return True
-    try:
-        from juliacall import Main as julia
-    except ImportError:
-        return False
+    from sc_neurocore.accel.julia.kernel import JuliaKernel
 
-    module_path = _accel_path("julia", "chiplet", "kl_refine.jl")
-    if not module_path.is_file():
-        return False
-    try:
-        julia.include(str(module_path))
-        _julia_kl_refine = julia.KLRefineAccel.kl_refine
-    except Exception:
-        return False
-    _HAS_JULIA_KL_REFINE = True
+    global _HAS_JULIA_KL_REFINE, _julia_kl_refine
+    if _julia_kl_refine is None:
+        source = _accel_path("julia", "chiplet", "kl_refine.jl")
+        try:
+            _julia_kl_refine = JuliaKernel(source, "KLRefineAccel").require().kl_refine
+        except (ImportError, FileNotFoundError):
+            return False
+        _HAS_JULIA_KL_REFINE = True
     return True
 
 

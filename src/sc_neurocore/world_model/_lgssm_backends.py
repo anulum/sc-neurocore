@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import ctypes
 import importlib
-import importlib.util
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Callable, Literal, Protocol, cast
@@ -193,24 +192,18 @@ def _ensure_go_loaded() -> bool:
 
 def _ensure_julia_loaded() -> bool:
     """Load the Julia module once without paying startup cost for unused paths."""
+    from sc_neurocore.accel.julia.kernel import JuliaKernel
+
     global _julia_module, _HAS_JULIA_LGSSM
-    if _julia_module is not None:
-        _HAS_JULIA_LGSSM = True
-        return True
-    _HAS_JULIA_LGSSM = False
-    if importlib.util.find_spec("juliacall") is None:
-        return False
-    module_path = _PACKAGE_ROOT / "accel" / "julia" / "world_model" / "predictive_model.jl"
-    if not module_path.is_file():
-        return False
-    try:
-        juliacall = importlib.import_module("juliacall")
-        main = juliacall.Main
-        main.include(str(module_path))
-        loaded_module = main.PredictiveModelAccel
-    except (AttributeError, ImportError, OSError, RuntimeError):
-        return False
-    _julia_module = cast(_JuliaModule, loaded_module)
+    if _julia_module is None:
+        source = _PACKAGE_ROOT / "accel" / "julia" / "world_model" / "predictive_model.jl"
+        try:
+            _julia_module = cast(
+                _JuliaModule, JuliaKernel(source, "PredictiveModelAccel").require()
+            )
+        except (ImportError, FileNotFoundError):
+            _HAS_JULIA_LGSSM = False
+            return False
     _HAS_JULIA_LGSSM = True
     return True
 

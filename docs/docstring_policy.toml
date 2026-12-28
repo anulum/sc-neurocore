@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6830
+expected_file_count = 6832
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -12619,10 +12619,6 @@ rationale = "Exercise the hdl gen suite: stochastic source emitters seed and rej
 [[file]]
 path = "tests/test_world_model/test_predictive_model_backends_c_abi_loader.py"
 rationale = "Exercise the world model suite: predictive model backends c abi loader."
-
-[[file]]
-path = "tests/test_world_model/test_predictive_model_backends_julia_loader.py"
-rationale = "Exercise the world model suite: predictive model backends julia loader."
 
 [[file]]
 path = "tests/test_world_model/test_predictive_model_backends_marshalling.py"
@@ -27379,3 +27375,15 @@ rationale = "Measure the five Kalman filter backends and record the run without 
 [[file]]
 path = "tests/test_world_model/test_predictive_model_benchmark.py"
 rationale = "Hold the committed Kalman filter record and the reduced benchmark run to their contract."
+
+[[file]]
+path = "tests/julia_lane_hosts.py"
+rationale = "Lay out hosts on which the Julia lane of a function cannot run and call the function there."
+
+[[file]]
+path = "tests/test_chiplet/test_hierarchical_partitioner_backends_julia_host.py"
+rationale = "Hold the partitioner to its own refusal on hosts whose Julia lane cannot run."
+
+[[file]]
+path = "tests/test_world_model/test_predictive_model_julia_host.py"
+rationale = "Hold the Kalman filter to its own refusal on hosts whose Julia lane cannot run."
