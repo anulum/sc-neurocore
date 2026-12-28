@@ -10,6 +10,10 @@
 
 from __future__ import annotations
 
+from collections import Counter
+
+import pytest
+
 from sc_neurocore.chiplet import (
     HierarchyLevel,
     RankMapper,
@@ -50,3 +54,27 @@ class TestRankMapper:
         """The mapper keeps the hierarchy levels it was given."""
         mapper = RankMapper(num_ranks=4, hierarchy=[HierarchyLevel.RACK, HierarchyLevel.NODE])
         assert mapper.hierarchy[0] == HierarchyLevel.RACK
+
+    @pytest.mark.parametrize("ranks", [1, 2, 3, 4, 7])
+    def test_no_rank_has_two_partitions_more_than_another(self, ranks: int) -> None:
+        """Every count of partitions is spread evenly, in order, over all ranks."""
+        mapper = RankMapper(num_ranks=ranks)
+        for count in range(ranks, 4 * ranks + 1):
+            mapping = mapper.assign([[vertex] for vertex in range(count)])
+            assert list(mapping) == list(range(count))
+            order = list(mapping.values())
+            assert order == sorted(order)
+            loads = Counter(order)
+            assert set(loads) == set(range(ranks))
+            assert max(loads.values()) - min(loads.values()) <= 1
+
+    def test_an_exact_multiple_keeps_equal_neighbouring_blocks(self) -> None:
+        """Eight partitions on four ranks stay in pairs of neighbours."""
+        mapping = RankMapper(num_ranks=4).assign([[vertex] for vertex in range(8)])
+        assert list(mapping.values()) == [0, 0, 1, 1, 2, 2, 3, 3]
+
+    @pytest.mark.parametrize("ranks", [0, -2])
+    def test_a_mapper_without_a_rank_is_refused(self, ranks: int) -> None:
+        """Fewer than one rank is named when the mapper is made."""
+        with pytest.raises(ValueError, match=f"num_ranks must be at least 1, got {ranks}"):
+            RankMapper(num_ranks=ranks)

@@ -8,11 +8,11 @@
   "kl_iterations": 3,
   "n_repeats": 5,
   "source_manifest": {
-    "combined_source_sha256": "65f20841fd42bbbc38b155666f75eb9d4d11a01e26ff69c46ab75fdafa98b74c",
+    "combined_source_sha256": "128c057e55be2579efbd044b2feacddc7fd05fc7ecfdd2056ca7a4d70d1fcbbe",
     "files": {
       "src/sc_neurocore/chiplet/hierarchical_backend_runtime.py": "d8381a927de0dba677bf2938fbfe16870a84818486ea1900820f4702dd08fa8f",
       "src/sc_neurocore/chiplet/hierarchical_backends.py": "162ab20fd4bee5b25a56c0088ca0b8a9186729433c25524d1258d88f7100823d",
-      "src/sc_neurocore/chiplet/hierarchical_balancing.py": "328fe9648aa94fb2f80333878a4f821327b89d36fe1b594f8b274ccc2d9445ed",
+      "src/sc_neurocore/chiplet/hierarchical_balancing.py": "1e6b61a7542b3d15a96eade4ed7e2203886092612fd9b867a5640374b425607e",
       "src/sc_neurocore/chiplet/hierarchical_bisection.py": "33928538e04e513346f236d53289251fa2bca739300147025ba70ea84b660f0d",
       "src/sc_neurocore/chiplet/hierarchical_boundary.py": "c1f6fa11925ed4d2a506e1888b14cef6fd6ba00feda1fcc5301418933da0d26b",
       "src/sc_neurocore/chiplet/hierarchical_core.py": "9383d6ed21ce1483929627243edd219283935134fa8cf178e65f846de66107da",
@@ -37,7 +37,7 @@
     "runner": "1f046ddbc3d3e224b6c857b166e5e0724369c0050c6679e45d25ab1edacc9545",
     "src__sc_neurocore__chiplet__hierarchical_backend_runtime_py": "d8381a927de0dba677bf2938fbfe16870a84818486ea1900820f4702dd08fa8f",
     "src__sc_neurocore__chiplet__hierarchical_backends_py": "162ab20fd4bee5b25a56c0088ca0b8a9186729433c25524d1258d88f7100823d",
-    "src__sc_neurocore__chiplet__hierarchical_balancing_py": "328fe9648aa94fb2f80333878a4f821327b89d36fe1b594f8b274ccc2d9445ed",
+    "src__sc_neurocore__chiplet__hierarchical_balancing_py": "1e6b61a7542b3d15a96eade4ed7e2203886092612fd9b867a5640374b425607e",
     "src__sc_neurocore__chiplet__hierarchical_bisection_py": "33928538e04e513346f236d53289251fa2bca739300147025ba70ea84b660f0d",
     "src__sc_neurocore__chiplet__hierarchical_boundary_py": "c1f6fa11925ed4d2a506e1888b14cef6fd6ba00feda1fcc5301418933da0d26b",
     "src__sc_neurocore__chiplet__hierarchical_core_py": "9383d6ed21ce1483929627243edd219283935134fa8cf178e65f846de66107da",
@@ -67,9 +67,9 @@
       11
     ],
     "load_average": [
-      12.64697265625,
-      10.88525390625,
-      14.32763671875
+      11.39599609375,
+      12.1240234375,
+      14.43994140625
     ],
     "cpu_governor": "powersave",
     "isolated_cpu_claim": false,
@@ -102,69 +102,69 @@
   "rows": [
     {
       "V": 100,
-      "python_ms": 4.116001073271036,
-      "rust_ms": 0.028994865715503693,
-      "julia_ms": 0.11663581244647503,
-      "go_ms": 0.06605708040297031,
-      "mojo_ms": 0.06639794446527958,
+      "python_ms": 4.174115136265755,
+      "rust_ms": 0.024792039766907692,
+      "julia_ms": 0.12384983710944653,
+      "go_ms": 0.0687250867486,
+      "mojo_ms": 0.03616814501583576,
       "parity_ok": true
     },
     {
       "V": 200,
-      "python_ms": 12.817191891372204,
-      "rust_ms": 0.06003212183713913,
-      "julia_ms": 0.12551411055028439,
-      "go_ms": 0.11351495049893856,
-      "mojo_ms": 0.06637792102992535,
+      "python_ms": 9.543908992782235,
+      "rust_ms": 0.061240047216415405,
+      "julia_ms": 0.0816218089312315,
+      "go_ms": 0.07983017712831497,
+      "mojo_ms": 0.04543596878647804,
       "parity_ok": true
     },
     {
       "V": 500,
-      "python_ms": 44.30193989537656,
-      "rust_ms": 0.16045290976762772,
-      "julia_ms": 0.2091850619763136,
-      "go_ms": 0.2547439653426409,
-      "mojo_ms": 0.16463501378893852,
+      "python_ms": 24.694690015166998,
+      "rust_ms": 0.11538993567228317,
+      "julia_ms": 0.2141559962183237,
+      "go_ms": 0.14150794595479965,
+      "mojo_ms": 0.10691606439650059,
       "parity_ok": true
     },
     {
       "V": 1000,
-      "python_ms": 81.71647693961859,
-      "rust_ms": 0.34167803823947906,
-      "julia_ms": 0.3706768620759249,
-      "go_ms": 0.48469798639416695,
-      "mojo_ms": 0.2952089998871088,
+      "python_ms": 56.527725886553526,
+      "rust_ms": 0.3095269203186035,
+      "julia_ms": 0.27310801669955254,
+      "go_ms": 0.4197130911052227,
+      "mojo_ms": 0.29009394347667694,
       "parity_ok": true
     }
   ],
   "timings_ms": {
     "v100": {
-      "python": 4.116001073271036,
-      "rust": 0.028994865715503693,
-      "julia": 0.11663581244647503,
-      "go": 0.06605708040297031,
-      "mojo": 0.06639794446527958
+      "python": 4.174115136265755,
+      "rust": 0.024792039766907692,
+      "julia": 0.12384983710944653,
+      "go": 0.0687250867486,
+      "mojo": 0.03616814501583576
     },
     "v200": {
-      "python": 12.817191891372204,
-      "rust": 0.06003212183713913,
-      "julia": 0.12551411055028439,
-      "go": 0.11351495049893856,
-      "mojo": 0.06637792102992535
+      "python": 9.543908992782235,
+      "rust": 0.061240047216415405,
+      "julia": 0.0816218089312315,
+      "go": 0.07983017712831497,
+      "mojo": 0.04543596878647804
     },
     "v500": {
-      "python": 44.30193989537656,
-      "rust": 0.16045290976762772,
-      "julia": 0.2091850619763136,
-      "go": 0.2547439653426409,
-      "mojo": 0.16463501378893852
+      "python": 24.694690015166998,
+      "rust": 0.11538993567228317,
+      "julia": 0.2141559962183237,
+      "go": 0.14150794595479965,
+      "mojo": 0.10691606439650059
     },
     "v1000": {
-      "python": 81.71647693961859,
-      "rust": 0.34167803823947906,
-      "julia": 0.3706768620759249,
-      "go": 0.48469798639416695,
-      "mojo": 0.2952089998871088
+      "python": 56.527725886553526,
+      "rust": 0.3095269203186035,
+      "julia": 0.27310801669955254,
+      "go": 0.4197130911052227,
+      "mojo": 0.29009394347667694
     }
   }
 }

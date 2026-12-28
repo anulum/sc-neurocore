@@ -152,6 +152,8 @@ class RankMapper:
         hierarchy: list[HierarchyLevel] | None = None,
     ):
         """Configure rank count and physical hierarchy."""
+        if num_ranks < 1:
+            raise ValueError(f"num_ranks must be at least 1, got {num_ranks}")
         self.num_ranks = num_ranks
         self.hierarchy = hierarchy or [HierarchyLevel.NODE]
 
@@ -160,20 +162,19 @@ class RankMapper:
         partitions: list[list[int]],
         graph: CorrelationAwareGraph | None = None,
     ) -> dict[int, int]:
-        """Assign every partition to an MPI rank."""
+        """Assign every partition to an MPI rank.
+
+        Neighbouring partitions share a rank, and no rank holds more than one
+        partition above another. With at most as many partitions as ranks, each
+        one has a rank of its own.
+        """
         del graph
-        if len(partitions) <= self.num_ranks:
-            return {
-                partition_index: partition_index % self.num_ranks
-                for partition_index in range(len(partitions))
-            }
-        partitions_per_rank = max(1, len(partitions) // self.num_ranks)
+        count = len(partitions)
+        if count <= self.num_ranks:
+            return {partition_index: partition_index for partition_index in range(count)}
         return {
-            partition_index: min(
-                partition_index // partitions_per_rank,
-                self.num_ranks - 1,
-            )
-            for partition_index in range(len(partitions))
+            partition_index: partition_index * self.num_ranks // count
+            for partition_index in range(count)
         }
 
     def cross_rank_edges(
