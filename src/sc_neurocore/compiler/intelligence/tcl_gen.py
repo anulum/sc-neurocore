@@ -16,6 +16,9 @@ from __future__ import annotations
 
 from typing import Literal
 
+from sc_neurocore.hdl_gen._ident import sanitize_ident
+from sc_neurocore._script_text import script_path, script_word
+
 
 def generate_tcl_project(
     module_name: str,
@@ -31,22 +34,34 @@ def generate_tcl_project(
     ----------
     module_name : str
         Top-level module name.
-    tool : str
+    tool : Literal["vivado", "quartus"], default="vivado"
         ``"vivado"`` or ``"quartus"``.
-    part : str
+    part : str, default="xc7a35tcpg236-1"
         Target FPGA part number.
-    verilog_files : list, optional
-        Verilog source files.
-    constraint_file : str, optional
+    verilog_files : list[str] | None, default=None
+        Verilog source files. Defaults to ``<module_name>.v``.
+    constraint_file : str | None, default=None
         Constraint file (XDC/SDC).
 
     Returns
     -------
     str
         Complete TCL script.
+
+    Raises
+    ------
+    ValueError
+        If the tool is unknown, the module has a name that no hardware module can have, or the
+        part or a path is not one plain word for Tcl.
     """
+    module_name = sanitize_ident(module_name, "module name")
+    part = script_word(part, "part")
     if verilog_files is None:
         verilog_files = [f"{module_name}.v"]
+    for path in verilog_files:
+        script_path(path, "source file")
+    if constraint_file is not None:
+        script_path(constraint_file, "constraint file")
 
     if tool == "vivado":
         return _gen_vivado_tcl(module_name, part, verilog_files, constraint_file)

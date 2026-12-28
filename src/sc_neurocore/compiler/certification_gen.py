@@ -16,6 +16,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Literal
+from xml.sax.saxutils import escape, quoteattr
+
+from sc_neurocore.hdl_gen._ident import sanitize_ident
 
 
 @dataclass
@@ -72,6 +75,7 @@ def generate_certification_evidence(
     str
         XML certification evidence document.
     """
+    module_name = sanitize_ident(module_name, "module name")
     std_label = {
         "do254": "RTCA DO-254",
         "iec61508": "IEC 61508",
@@ -89,7 +93,7 @@ def generate_certification_evidence(
         "<certification_evidence>",
         f"  <module>{module_name}</module>",
         f"  <standard>{std_label}</standard>",
-        f"  <level>{dal_level}</level>",
+        f"  <level>{escape(dal_level)}</level>",
         f'  <summary total="{total}" passed="{pass_count}" '
         f'failed="{fail_count}" coverage="{pct:.1f}"/>',
         "  <traceability_matrix>",
@@ -98,10 +102,10 @@ def generate_certification_evidence(
     for item in items:
         lines.extend(
             [
-                f'    <requirement id="{item.req_id}" status="{item.status}">',
-                f"      <description>{item.description}</description>",
-                f"      <design_ref>{item.design_ref}</design_ref>",
-                f"      <verification_ref>{item.verification_ref}</verification_ref>",
+                f"    <requirement id={quoteattr(item.req_id)} status={quoteattr(item.status)}>",
+                f"      <description>{escape(item.description)}</description>",
+                f"      <design_ref>{escape(item.design_ref)}</design_ref>",
+                f"      <verification_ref>{escape(item.verification_ref)}</verification_ref>",
                 "    </requirement>",
             ]
         )

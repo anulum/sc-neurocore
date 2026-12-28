@@ -22,6 +22,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
+from sc_neurocore.hdl_gen._ident import sanitize_ident
+
 SUPPORTED_STANDARDS: Final[tuple[str, ...]] = ("DO-254", "IEC 61508", "ISO 26262")
 _SUPPORTED_STANDARD_SET: Final[frozenset[str]] = frozenset(SUPPORTED_STANDARDS)
 
@@ -161,6 +163,7 @@ def generate_compliance_matrix(
     ValueError
         If ``standards`` contains an unsupported standard name.
     """
+    module_name = sanitize_ident(module_name, "module name")
     selected = SUPPORTED_STANDARDS if standards is None else tuple(standards)
     unknown = [name for name in selected if name not in _SUPPORTED_STANDARD_SET]
     if unknown:

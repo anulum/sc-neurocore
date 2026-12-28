@@ -13,6 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Dict, List
 
+from sc_neurocore._script_text import script_path, script_word
 from sc_neurocore.asic_flow.design import DesignParams
 from sc_neurocore.asic_flow.flow import ASICFlowGenerator
 from sc_neurocore.asic_flow.pdk import PDKConfig
@@ -26,6 +27,20 @@ class BlockConfig:
     design: DesignParams
     is_hard_macro: bool = False
     abstract_lef: str = ""
+
+    def __post_init__(self) -> None:
+        """Check the texts of a new block as :meth:`check_texts` does."""
+        self.check_texts()
+
+    def check_texts(self) -> None:
+        """Refuse a name or a path that could add a command to the integration script.
+
+        A name or a path of the abstract that is not one plain word for Tcl raises
+        ``ScriptTextRefused``, a ``ValueError``.
+        """
+        script_word(self.name, "block name")
+        if self.abstract_lef:
+            script_path(self.abstract_lef, "abstract LEF")
 
 
 @dataclass
@@ -54,8 +69,10 @@ class HierarchicalFlow:
 
     def generate_top_integration(self, pdk: PDKConfig) -> str:
         """Render top-level netlist linkage and hard-macro LEF reads."""
+        self.top_design.check_texts()
         lines = [f"# Hierarchical integration for {self.top_design.top_module}"]
         for block in self.blocks:
+            block.check_texts()
             if block.is_hard_macro and block.abstract_lef:
                 lines.append(f"read_lef {block.abstract_lef}  ;# macro: {block.name}")
         lines.append(f"read_verilog synth_{self.top_design.top_module}.v")

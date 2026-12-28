@@ -12,6 +12,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from sc_neurocore.hdl_gen._ident import comment_text, sanitize_ident
+
 
 @dataclass
 class DriftCompensator:
@@ -44,6 +46,7 @@ def generate_drift_compensator(
     compensation_method: str = "periodic_refresh",
 ) -> DriftCompensator:
     """Generate analog drift compensation controller."""
+    module_name = sanitize_ident(module_name, "module name")
     if drift_rate_per_day > 0:
         days_to_tolerance = max_drift_tolerance / drift_rate_per_day
         refresh_ms = days_to_tolerance * 24 * 3600 * 1000
@@ -54,7 +57,7 @@ def generate_drift_compensator(
 
     v = [
         f"// Drift compensation controller for {module_name}",
-        f"// SC-NeuroCore — {compensation_method} method",
+        f"// SC-NeuroCore — {comment_text(compensation_method)} method",
         f"// Refresh every {refresh_ms:.0f} ms ({cycles} cycles)",
         "",
         f"module {module_name}_drift_ctrl (",

@@ -39,6 +39,15 @@ called `int` works in the circuit but the C kernel refuses it because
 it is a C keyword. A parameter wired directly to a bus port must still
 be a valid port name.
 
+The generators of `sc_neurocore.compiler` check the name of the module, the
+states, the ports and the parameters in the same way before they write
+constraints, testbenches, drivers, power files, kernels or project scripts.
+Parts, packages, nets and block names are one word of letters, digits and
+`_ . + -`. Paths of sources and constraints in a Makefile or a Tcl script have
+letters, digits and `_ . / + @ -`; one with a blank or a sign such as `;` or
+`$` raises `ScriptTextRefused`, also a `ValueError`. Labels that stand only in
+a comment are free: a line break in them is written as `\x0a`.
+
 The BRAM array, DVS–AER bridge and weight ROM check the module name before
 writing Verilog. COE and MIF files contain only memory data and ignore the
 module name. An equivalence miter checks its own name, both module names,

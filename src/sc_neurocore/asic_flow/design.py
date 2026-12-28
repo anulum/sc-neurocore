@@ -13,6 +13,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import List, Optional, Tuple
 
+from sc_neurocore._script_text import script_path, script_word
+
 
 @dataclass(frozen=True)
 class SCASICOptimisationConfig:
@@ -58,6 +60,26 @@ class DesignParams:
     #: Time in nanoseconds that hold checks keep in reserve for the spread of the clock.
     #: The default is the value that open_pdks states for GF180MCU.
     hold_uncertainty_ns: float = 0.25
+
+    def __post_init__(self) -> None:
+        """Check the texts of a new design as :meth:`check_texts` does."""
+        self.check_texts()
+
+    def check_texts(self) -> None:
+        """Refuse names and paths that could add a command to a script of the flow.
+
+        The name of the top module, the clock, the reset and every supply net and the path of
+        every RTL file is one plain word for Tcl, Make and a shell. Any other text raises
+        ``ScriptTextRefused``, a ``ValueError``. Each generator asks again, because the fields
+        of a design can change after it was made.
+        """
+        script_word(self.top_module, "top module name")
+        script_word(self.clock_name, "clock name")
+        script_word(self.reset_name, "reset name")
+        for net in self.power_nets:
+            script_word(net, "supply net")
+        for path in self.rtl_files:
+            script_path(path, "RTL file")
 
     @property
     def clock_period_ns(self) -> float:

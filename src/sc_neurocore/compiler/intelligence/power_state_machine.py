@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+from sc_neurocore.hdl_gen._ident import sanitize_ident
+
 
 def generate_power_state_machine(
     module_name: str,
@@ -17,8 +19,10 @@ def generate_power_state_machine(
     states: list[str] | None = None,
 ) -> str:
     """Generate sleep/wake/hibernate FSM for ultra-low-power."""
+    module_name = sanitize_ident(module_name, "module name")
     if states is None:
         states = ["ACTIVE", "IDLE", "SLEEP", "HIBERNATE"]
+    states = [sanitize_ident(state, "power state") for state in states]
 
     lines = [
         f"// Power state machine for {module_name}",

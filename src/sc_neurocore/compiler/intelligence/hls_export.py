@@ -20,11 +20,15 @@ and any free identifiers become function inputs so the generated unit compiles.
 
 from __future__ import annotations
 
+from sc_neurocore.hdl_gen._ident import checked_states, sanitize_ident
+
 from ..c_expr_emitter import emit_c_expr
 
 
 def _preamble(module_name: str, data_width: int, fraction: int, hls_tool: str) -> list[str]:
-    """Emit the include guard, headers, and fixed-point typedef."""
+    """Emit the include guard, headers, and fixed-point typedef, for a known tool only."""
+    if hls_tool not in ("vitis", "catapult"):
+        raise ValueError(f"hls_tool must be 'vitis' or 'catapult', got {hls_tool!r}")
     int_bits = data_width - fraction
     guard = module_name.upper()
     return [
@@ -94,7 +98,7 @@ def generate_hls_cpp(
     fraction : int
         Fractional bits.
     hls_tool : str
-        ``"vitis"`` or ``"catapult"``.
+        ``"vitis"`` or ``"catapult"``; another text raises a ``ValueError``.
     dt : float
         Euler integration timestep.
     threshold : float
@@ -105,6 +109,8 @@ def generate_hls_cpp(
     str
         Complete HLS C++ source file.
     """
+    module_name = sanitize_ident(module_name, "module name")
+    checked_states(equations)
     guard = module_name.upper()
     state_vars = set(equations)
 

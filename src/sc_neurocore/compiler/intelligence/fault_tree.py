@@ -13,6 +13,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from sc_neurocore.hdl_gen._ident import checked_states, sanitize_ident
+
 
 @dataclass
 class FaultTree:
@@ -41,6 +43,8 @@ def generate_fault_tree(
     equations: dict[str, str],
 ) -> FaultTree:
     """Generate FTA/FMEA for DO-254 Level A certification."""
+    module_name = sanitize_ident(module_name, "module name")
+    checked_states(equations)
     top = f"{module_name}_SYSTEM_FAILURE"
     basic_events = []
     for sv in equations:

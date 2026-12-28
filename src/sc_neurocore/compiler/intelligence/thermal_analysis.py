@@ -13,6 +13,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from sc_neurocore.hdl_gen._ident import comment_text, sanitize_ident
+
 
 @dataclass
 class ThermalEstimate:
@@ -178,11 +180,13 @@ def generate_thermal_constraints(
     dsp_columns: int = 2,
 ) -> str:
     """Generate XDC constraints for thermal-aware DSP placement."""
+    module_name = sanitize_ident(module_name, "module name")
     period_ns = 1000.0 / analysis.derated_freq_mhz
+    risk = comment_text(analysis.hotspot_risk)
     lines = [
         f"# Thermal-aware constraints for {module_name}",
         "# SC-NeuroCore thermal compilation",
-        f"# Junction temp: {analysis.junction_temp_c}°C, Hotspot risk: {analysis.hotspot_risk}",
+        f"# Junction temp: {analysis.junction_temp_c}°C, Hotspot risk: {risk}",
         f"# Derated frequency: {analysis.derated_freq_mhz} MHz",
         "",
         "# Use derated clock period",

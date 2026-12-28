@@ -70,7 +70,7 @@ def test_scenario_sections_can_be_disabled_independently() -> None:
     for carbon in (True, False):
         for reliability in (True, False):
             report = generate_compilation_report(
-                "cell",
+                "neuron_cell",
                 {"v": "a/b"},
                 "artix7",
                 include_carbon=carbon,
@@ -91,6 +91,6 @@ def test_empty_target_lists_return_no_rows() -> None:
 
 def test_report_keeps_metadata_for_non_python_equations() -> None:
     """An opaque expression cannot support an operator estimate."""
-    report = generate_compilation_report("cell", {"v": "a ? b : c"}, "artix7")
+    report = generate_compilation_report("neuron_cell", {"v": "a ? b : c"}, "artix7")
     assert "Unavailable" in report and "LUTs:" not in report
-    assert "artix7" in report and "cell" in report
+    assert "artix7" in report and "neuron_cell" in report

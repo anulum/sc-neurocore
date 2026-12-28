@@ -39,8 +39,9 @@ from __future__ import annotations
 import math
 import re
 
-from ...neurons.equation_builder import EquationNeuron
 from ...hdl_gen._ident import HardwareNameRefused, equation_ident, sanitize_ident
+from ...neurons.equation_builder import EquationNeuron
+from .. import expr_lut_tables
 from ..c_fixed_emitter import (
     _emit_neuron_expr,
     emit_c_fixed_expr,
@@ -49,13 +50,12 @@ from ..c_fixed_emitter import (
     signed_q,
     validate_kernel_geometry,
 )
-from .. import expr_lut_tables
+from ..equation_lowering import prepare_neuron
 from ..function_unit_ir import TABLE_PREFIX
 from ..lut_accuracy import GEOMETRY
-from ..equation_lowering import prepare_neuron
+from ..verilog_compiler_config import FUNCTION_LOWERINGS, Q88
 from .kernel_threshold import _lower_threshold
 from .wide_kernel_preamble import wide_c_preamble, wide_rust_preamble
-from ..verilog_compiler_config import FUNCTION_LOWERINGS, Q88
 
 _NATIVE_WIDTHS = frozenset({8, 16, 32, 64})
 
@@ -707,6 +707,7 @@ def generate_bittrue_kernel(
         Bit-true kernel source code.
 
     """
+    module_name = sanitize_ident(module_name, "module name")
     if language not in {"c", "rust"}:
         raise ValueError(f"language must be 'c' or 'rust', got {language!r}")
     # Imported here: the neurons package imports the compiler at load time.
@@ -917,6 +918,7 @@ def generate_bittrue_kernel_from_neuron(
         Bit-true whole-neuron kernel source code.
 
     """
+    module_name = sanitize_ident(module_name, "module name")
     if language not in {"c", "rust"}:
         raise ValueError(f"language must be 'c' or 'rust', got {language!r}")
     if not signed:

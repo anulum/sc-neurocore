@@ -10,6 +10,9 @@
 
 from __future__ import annotations
 
+from sc_neurocore._script_text import script_word
+from sc_neurocore.hdl_gen._ident import sanitize_ident
+
 
 def generate_bitstream_encryption(
     module_name: str,
@@ -19,6 +22,8 @@ def generate_bitstream_encryption(
     key_source: str = "efuse",
 ) -> str:
     """Generate bitstream encryption TCL/constraints for secure boot."""
+    module_name = sanitize_ident(module_name, "module name")
+    key_source = script_word(key_source, "key source")
     if vendor == "xilinx":
         lines = [
             f"# Bitstream encryption for {module_name}",

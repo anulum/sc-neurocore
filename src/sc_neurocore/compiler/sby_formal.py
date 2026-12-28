@@ -82,8 +82,8 @@ def generate_sby_script(
     ------
     ValueError
         If ``module_name`` or ``top`` is not a plain HDL identifier, ``sva_file`` is not a single
-        file name, or ``solver`` or ``engine`` is not a lowercase token, so no argument can add a
-        line or a directive to the script.
+        file name, ``mode`` is none of the three, or ``solver`` or ``engine`` is not a lowercase
+        token, so no argument can add a line or a directive to the script.
     """
     module_name = sanitize_ident(module_name, context="module name")
     expose = ""
@@ -93,6 +93,8 @@ def generate_sby_script(
     top = sanitize_ident(top, context="top module name")
     if sva_file is not None and not _SCRIPT_FILE_NAME.fullmatch(sva_file):
         raise ValueError(f"Invalid SVA file name: {sva_file!r}")
+    if mode not in ("bmc", "prove", "cover"):
+        raise ValueError(f"Invalid mode: {mode!r}. It is 'bmc', 'prove' or 'cover'.")
     for label, token in (("solver", solver), ("engine", engine)):
         if not _SCRIPT_TOKEN.fullmatch(token):
             raise ValueError(f"Invalid {label}: {token!r}")

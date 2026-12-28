@@ -10,8 +10,10 @@
 
 from __future__ import annotations
 
-from fractions import Fraction
 import math
+from fractions import Fraction
+
+from sc_neurocore.hdl_gen._ident import sanitize_ident
 
 from ..neurons.equation_builder import EquationNeuron
 from .equation_lowering import prepare_neuron
@@ -69,6 +71,7 @@ def generate_testbench(
     ValueError
         If the clock count is invalid or the current is outside the input range.
     """
+    module_name = sanitize_ident(module_name, "module name")
     if type(n_steps) is not int or n_steps < 1:
         raise ValueError(f"n_steps must be a positive integer, got {n_steps!r}")
     if type(cycles_per_step) is not int or cycles_per_step < 1:

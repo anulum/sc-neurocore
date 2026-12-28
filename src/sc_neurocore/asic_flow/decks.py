@@ -49,6 +49,8 @@ class SynthesisGenerator:
         str
             The Tcl script. It writes ``synth_<top>.v`` and ``synth_<top>.json``.
         """
+        pdk.check_texts()
+        design.check_texts()
         top = design.top_module
         rtl_reads = "\n".join(
             f"read_verilog {'-sv ' if file.endswith('.sv') else ''}{file}"
@@ -177,6 +179,8 @@ class FloorplanGenerator:
         str
             Script for ``openroad -exit``.
         """
+        pdk.check_texts()
+        design.check_texts()
         rules = pdk.physical_rules
         if rules is None:
             return _layout_refusal(pdk)
@@ -286,6 +290,8 @@ class PlaceRouteGenerator:
         str
             Script for ``openroad -exit``.
         """
+        pdk.check_texts()
+        design.check_texts()
         rules = pdk.physical_rules
         if rules is None:
             return _layout_refusal(pdk)
@@ -426,6 +432,8 @@ class SDCGenerator:
             The reset is released at its latest before its earliest time, or at a time that
             is not finite.
         """
+        pdk.check_texts()
+        design.check_texts()
         period = design.clock_period_ns
         release = ""
         if design.reset_release_ns is not None:
@@ -595,6 +603,8 @@ class GDSIIExporter:
             or a cell has no drawing. For a process that states neither
             :attr:`PhysicalRules.cell_masks` nor a layer map it only says so and fails.
         """
+        pdk.check_texts()
+        design.check_texts()
         rules = pdk.physical_rules
         top = design.top_module
         header = f"#!/usr/bin/env bash\n# SC-NeuroCore masks of {top} — KLayout\n"

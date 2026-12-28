@@ -38,6 +38,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from ..hdl_gen._ident import sanitize_ident
 from .equivalence_miter import _PORT_RE, _module_header, _port_list_bounds
 
 __all__ = ["LiftedSignal", "abstract_to_free_inputs"]
@@ -127,13 +128,13 @@ def abstract_to_free_inputs(verilog: str, *, top: str, signals: list[LiftedSigna
     Raises
     ------
     ValueError
-        If ``signals`` is empty, a port name is duplicated or already declared, or
-        a signal's declaration / driver cannot be located.
+        If ``signals`` is empty, a port is no hardware name, is duplicated or already
+        declared, or a signal's declaration / driver cannot be located.
     """
     if not signals:
         raise ValueError("signals must not be empty")
 
-    ports = [s.port for s in signals]
+    ports = [sanitize_ident(s.port, context="lifted port") for s in signals]
     if len(set(ports)) != len(ports):
         raise ValueError("lifted port names must be unique")
 

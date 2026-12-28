@@ -23,6 +23,8 @@ from sc_neurocore.asic_flow.pdk import PDKConfig
 from sc_neurocore.asic_flow.physical import SKY130_PHYSICAL_RULES
 from sc_neurocore.asic_flow.signoff import SignoffCheckResult, _measured_values
 
+#: One pattern that stays one word between the braces of a Tcl list.
+_ONE_WORD_IN_BRACES = re.compile(r"(?:[^\s{}\\]|\\[^\s{}])+")
 #: Numbers that the script for crossings states and :meth:`CDCCheckGenerator.evaluate_report` needs.
 _CROSSING_VALUES = ("registers", "crossings", "synchronised", "held", "unsafe", "converging")
 #: Values that the supply analysis measures and :meth:`IRDropGenerator.evaluate_report` needs.
@@ -92,11 +94,18 @@ class CDCCheckGenerator:
         str
             Script for ``sta -exit``. It ends with an error when a crossing is not safe, or
             when a register has none of the clocks or more than one.
+
+        Raises
+        ------
+        ValueError
+            A clock or a pattern has a blank or a brace, or ends with a backslash.
         """
+        design.check_texts()
         top = design.top_module
         header = f"# SC-NeuroCore clock crossings of {top} — OpenSTA, run with: sta -exit\n"
         if pdk is None or not pdk.liberty_file:
             return header + _refusal("the check needs a process with a Liberty file")
+        pdk.check_texts()
         clocks = [design.clock_name] if clock_domains is None else clock_domains
         lists = {
             "clocks": clocks,
@@ -104,6 +113,10 @@ class CDCCheckGenerator:
             "held": held,
             "independent": independent,
         }
+        for name, values in lists.items():
+            for one in values:
+                if not _ONE_WORD_IN_BRACES.fullmatch(one):
+                    raise ValueError(f"{name}: {one!r} is not one pattern for names")
         settings = "".join(
             f"set {name} [list {' '.join(f'{{{one}}}' for one in values)}]\n"
             for name, values in lists.items()
@@ -193,6 +206,8 @@ class IRDropGenerator:
         ValueError
             The toggle rate is negative or not finite.
         """
+        pdk.check_texts()
+        design.check_texts()
         if not math.isfinite(toggle_rate) or toggle_rate < 0:
             raise ValueError(f"toggle_rate must be a finite number from 0, got {toggle_rate}")
         if len(design.power_nets) != 2:
@@ -515,6 +530,7 @@ class IOConstraintGenerator:
             A pin is stated twice, or its name, direction, side, offset or layer cannot
             describe a place.
         """
+        design.check_texts()
         rows = []
         names = set()
         for pin in pins:
@@ -621,9 +637,11 @@ class LECGenerator:
         str
             The Yosys script.
         """
+        design.check_texts()
         top = design.top_module
         library = ""
         if pdk is not None and pdk.liberty_file:
+            pdk.check_texts()
             library = f"read_liberty -ignore_miss_func -setattr keep_hierarchy {pdk.liberty_file}\n"
 
         def prepare(netlist: str, name: str) -> str:

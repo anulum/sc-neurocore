@@ -14,6 +14,8 @@ plasticity (BrainChip Akida, BrainScaleS, SpiNNaker).
 
 from __future__ import annotations
 
+import json
+import re
 from dataclasses import dataclass
 
 
@@ -111,6 +113,16 @@ def generate_learning_params(
     )
 
 
+#: Plain words that a YAML reader takes for a truth value or for nothing.
+_YAML_WORDS = frozenset(("false", "n", "no", "null", "off", "on", "true", "y", "yes"))
+
+
+def _yaml_text(text: str) -> str:
+    """Return a plain name as it is and any other text in quotes, on one line."""
+    plain = re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]*", text) and text.lower() not in _YAML_WORDS
+    return text if plain else json.dumps(text)
+
+
 def export_learning_config(
     params: OnChipLearningParams,
     *,
@@ -130,8 +142,6 @@ def export_learning_config(
     str
         Configuration file content.
     """
-    import json
-
     data = {
         "learning_rule": params.learning_rule,
         "time_constants": {
@@ -154,7 +164,7 @@ def export_learning_config(
         return json.dumps(data, indent=2)
     if output_format == "yaml":
         lines = ["# SC-NeuroCore On-Chip Learning Configuration"]
-        lines.append(f"learning_rule: {params.learning_rule}")
+        lines.append(f"learning_rule: {_yaml_text(params.learning_rule)}")
         lines.append("time_constants:")
         lines.append(f"  tau_plus_ms: {params.tau_plus_ms}")
         lines.append(f"  tau_minus_ms: {params.tau_minus_ms}")
@@ -165,6 +175,6 @@ def export_learning_config(
         lines.append("weight_bounds:")
         lines.append(f"  w_max: {params.w_max}")
         lines.append(f"  w_min: {params.w_min}")
-        lines.append(f"target_platform: {params.target_platform}")
+        lines.append(f"target_platform: {_yaml_text(params.target_platform)}")
         return "\n".join(lines)
     raise ValueError(f"Unsupported learning config format: {output_format!r}")

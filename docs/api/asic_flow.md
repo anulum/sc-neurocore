@@ -84,6 +84,12 @@ script takes its value from the environment. The script sets `COLUMNS`, because 
 0.70 can wait without an end for its mapping tool when no terminal is known and `TMPDIR`
 is a long path.
 
+The names of the top module, the clock, the reset, the supply nets and the blocks, the cells
+and layers of a process and the paths of all files go into Tcl, Make and shell scripts. Each
+is one plain word, or `DesignParams`, `BlockConfig`, `PDKConfig` and `PhysicalRules` raise
+`ScriptTextRefused`, a `ValueError`. Every generator asks again, so a field that was changed
+later is checked too. Keep your sources and the process design kit in folders without blanks.
+
 The settings of `DesignParams.sc_optimisation` act on whole words, before the design
 is mapped to gates:
 
@@ -606,8 +612,8 @@ for removed code.
 
 ## Verification and benchmark evidence
 
-With Yosys, OpenSTA, OpenROAD and KLayout installed, the focused suite of 707 tests covers
-all 929 statements and 160 branches across the 14 package files. Synthesis and equivalence
+With Yosys, OpenSTA, OpenROAD and KLayout installed, the focused suite of 886 tests covers
+all 1,021 statements and 194 branches across the 14 package files. Synthesis and equivalence
 run in Yosys, timing in OpenSTA, placement, routing and supply in OpenROAD, and the masks and
 their checks in KLayout. Tests whose tool is missing are skipped.
 

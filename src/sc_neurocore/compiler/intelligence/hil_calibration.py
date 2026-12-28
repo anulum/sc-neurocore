@@ -13,6 +13,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
+from sc_neurocore.hdl_gen._ident import checked_states, comment_text, sanitize_ident
+
 
 @dataclass
 class HILCalibration:
@@ -112,6 +114,8 @@ def generate_hil_calibration(
     observables: tuple[str, ...] | None = None,
 ) -> HILCalibration:
     """Generate hardware-in-the-loop calibration protocol."""
+    module_name = sanitize_ident(module_name, "module name")
+    checked_states(equations)
     if parameters is None:
         parameters = {var: (0.0, 1.0) for var in equations}
     sweep_ranges = _validate_hil_contract(
@@ -149,7 +153,7 @@ def generate_hil_calibration(
         [
             f"{step_num}. At each point, settle {settle_cycles} cycles before sampling",
             f"{step_num + 1}. Compare measured {', '.join(observable_names)} traces to the software golden model",
-            f"{step_num + 2}. Fit {correction_model} coefficients to residuals and measured variance",
+            f"{step_num + 2}. Fit {comment_text(correction_model)} coefficients to residuals and measured variance",
             f"{step_num + 3}. Program correction coefficients and rerun the design matrix",
             f"{step_num + 4}. Accept only if max absolute drift <= {acceptance_tolerance:g}",
         ]

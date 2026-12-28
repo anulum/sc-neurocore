@@ -15,6 +15,9 @@ from __future__ import annotations
 
 from typing import Literal
 
+from sc_neurocore.hdl_gen._ident import sanitize_ident
+from sc_neurocore._script_text import script_path, script_word
+
 
 def generate_oss_makefile(
     module_name: str,
@@ -32,28 +35,37 @@ def generate_oss_makefile(
     ----------
     module_name : str
         Top-level module name.
-    target : str
+    target : Literal["ice40", "ecp5"], default="ice40"
         ``"ice40"`` or ``"ecp5"``.
-    device : str
+    device : str, default="hx8k"
         Device string (e.g. ``"hx8k"``, ``"um5g-85k"``).
-    package : str
+    package : str, default="ct256"
         Package (e.g. ``"ct256"``, ``"CABGA381"``).
-    freq_mhz : float
+    freq_mhz : float, default=12.0
         Target frequency.
-    verilog_files : list, optional
-        Verilog source files.
-    pcf_file : str, optional
-        Pin constraint file.
+    verilog_files : list[str] | None, default=None
+        Verilog source files. Defaults to ``<module_name>.v``.
+    pcf_file : str | None, default=None
+        Pin constraint file. Defaults to the name of the module with the ending of the tool.
 
     Returns
     -------
     str
         Complete Makefile content.
+
+    Raises
+    ------
+    ValueError
+        If the target is unknown, the module has a name that no hardware module can have, or the
+        device, the package or a path is not one plain word for Make and a shell.
     """
+    module_name = sanitize_ident(module_name, "module name")
+    device, package = script_word(device, "device"), script_word(package, "package")
     if verilog_files is None:
         verilog_files = [f"{module_name}.v"]
-
-    srcs = " ".join(verilog_files)
+    srcs = " ".join(script_path(path, "source file") for path in verilog_files)
+    if pcf_file is not None:
+        script_path(pcf_file, "pin constraint file")
 
     if target == "ice40":
         return f"""# Auto-generated Makefile for {module_name} (iCE40)

@@ -15,6 +15,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+from sc_neurocore._script_text import script_path
 from sc_neurocore.asic_flow.check_scripts import (
     CHECK_IMPORTS,
     CHECK_RULES,
@@ -31,6 +32,7 @@ from sc_neurocore.asic_flow.liberty_corners import (
     PVTCorner as PVTCorner,
 )
 from sc_neurocore.asic_flow.pdk import PDKConfig, PDKType
+from sc_neurocore.asic_flow.physical import PDK_ROOT
 
 #: Values that the timing script measures and :meth:`SignoffGenerator.evaluate_timing_report` needs.
 _TIMING_VALUES = (
@@ -222,6 +224,8 @@ class SignoffGenerator:
         str
             The Tcl script, to be run with ``sta -exit``.
         """
+        pdk.check_texts()
+        design.check_texts()
         report = f"timing_{design.top_module}.txt"
         return f"""\
 # SC-NeuroCore STA Signoff — OpenSTA
@@ -255,6 +259,8 @@ exit [judge_timing {report}]
             or judged another cell. Then it writes no report. For a process without a rule
             deck it only says so and fails.
         """
+        pdk.check_texts()
+        design.check_texts()
         deck = pdk.physical_rules.rule_deck if pdk.physical_rules else None
         header = f"# SC-NeuroCore design rules of {design.top_module} — KLayout\n"
         if deck is None:
@@ -355,6 +361,8 @@ exit [judge_timing {report}]
             and also when they were not compared as a whole. Then it writes no report. For a
             process without a comparison deck it only says so and fails.
         """
+        pdk.check_texts()
+        design.check_texts()
         deck = pdk.physical_rules.comparison_deck if pdk.physical_rules else None
         header = (
             f"#!/usr/bin/env bash\n# SC-NeuroCore circuit of {design.top_module} in the masks"
@@ -555,7 +563,7 @@ class MultiCornerAnalysis:
                 f"nominal_liberty_suffix {token!r} not found in liberty_file {filename!r}"
             )
         replaced = filename[:token_pos] + liberty_suffix + filename[token_pos + len(token) :]
-        return f"{parent}{sep}{replaced}"
+        return script_path(f"{parent}{sep}{replaced}", "Liberty file of a corner", root=PDK_ROOT)
 
     @staticmethod
     def generate(
@@ -590,6 +598,8 @@ class MultiCornerAnalysis:
             The process has no verified corners and none are given, or none is selected, or a
             corner is not in the verified table of the process.
         """
+        pdk.check_texts()
+        design.check_texts()
         if corners is None:
             table = _PDK_DEFAULT_CORNERS.get(pdk.pdk_type.value)
             if table is None:

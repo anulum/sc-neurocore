@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+from sc_neurocore.hdl_gen._ident import checked_states, sanitize_ident
+
 
 def generate_testbench(
     module_name: str,
@@ -19,6 +21,8 @@ def generate_testbench(
     num_cycles: int = 1000,
 ) -> str:
     """Generate verification testbench for compiled neuron."""
+    module_name = sanitize_ident(module_name, "module name")
+    checked_states(equations)
     if framework == "cocotb":
         lines = [
             f'"""Auto-generated Cocotb testbench for {module_name}."""',

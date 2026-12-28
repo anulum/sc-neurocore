@@ -37,6 +37,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from ..hdl_gen._ident import sanitize_ident
 from .equivalence_miter import _PORT_RE, _module_header, _port_list_bounds
 
 __all__ = ["StateTap", "expose_state_taps"]
@@ -106,13 +107,13 @@ def expose_state_taps(verilog: str, *, top: str, taps: list[StateTap]) -> str:
     Raises
     ------
     ValueError
-        If ``taps`` is empty, a tap port is duplicated or already declared, or the
-        module / its ``endmodule`` cannot be located.
+        If ``taps`` is empty, a tap port is no hardware name, is duplicated or already
+        declared, or the module / its ``endmodule`` cannot be located.
     """
     if not taps:
         raise ValueError("taps must not be empty")
 
-    tap_names = [t.port for t in taps]
+    tap_names = [sanitize_ident(t.port, context="tap port") for t in taps]
     if len(set(tap_names)) != len(tap_names):
         raise ValueError("tap port names must be unique")
 

@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 
 from sc_neurocore.refusals import AuthoredRefusal
 
@@ -385,3 +386,22 @@ def _checked_ident(name: str, context: str, reserved: frozenset[str]) -> str:
     if name in reserved:
         raise HardwareNameRefused(f"Invalid {context}: {name!r}. It is a reserved word of Verilog.")
     return name
+
+
+def checked_states(states: Iterable[str]) -> list[str]:
+    """Return the names of the states, each of them a name that generated source can carry.
+
+    A name that is no hardware identifier, or that is a keyword as it is or as a derivative,
+    raises :class:`HardwareNameRefused` like :func:`equation_ident`.
+
+    Parameters
+    ----------
+    states : Iterable[str]
+        Names of the state variables, such as the keys of the equations.
+
+    Returns
+    -------
+    list[str]
+        The unchanged names in their order.
+    """
+    return [equation_ident(state, state=True) for state in states]

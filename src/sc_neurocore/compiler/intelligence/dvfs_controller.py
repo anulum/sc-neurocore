@@ -10,7 +10,10 @@
 
 from __future__ import annotations
 
+from numbers import Real
 from typing import Any
+
+from sc_neurocore.hdl_gen._ident import sanitize_ident
 
 
 def generate_dvfs_controller(
@@ -20,6 +23,7 @@ def generate_dvfs_controller(
     spike_rate_thresholds: list[float] | None = None,
 ) -> str:
     """Generate a Verilog DVFS controller FSM."""
+    module_name = sanitize_ident(module_name, "module name")
     if operating_points is None:
         operating_points = [
             {"voltage_mv": 700, "freq_mhz": 100},
@@ -29,6 +33,10 @@ def generate_dvfs_controller(
     if spike_rate_thresholds is None:
         spike_rate_thresholds = [10.0, 50.0]
 
+    for point in operating_points:
+        for value in (point["freq_mhz"], point["voltage_mv"]):
+            if not isinstance(value, Real):
+                raise ValueError(f"frequency and voltage are numbers, got {str(value)[:80]!r}")
     n = len(operating_points)
     states = [f"OP_{i}" for i in range(n)]
     lines = [

@@ -20,6 +20,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from sc_neurocore.hdl_gen._ident import checked_states, comment_text, sanitize_ident
+
 
 @dataclass
 class EquivalenceSketch:
@@ -74,6 +76,8 @@ def generate_equivalence_sketch(
     EquivalenceSketch
         Proof skeleton with SVA assertions.
     """
+    module_name = sanitize_ident(module_name, "module name")
+    checked_states(equations)
     lsb = 2.0 ** (-fraction)
     max_val = 2.0 ** (data_width - fraction - 1) - lsb
     q_bound = lsb / 2  # half-LSB quantisation error
@@ -82,7 +86,7 @@ def generate_equivalence_sketch(
         f"1. Source ODE: {len(equations)} state variable(s)",
     ]
     for sv, expr in equations.items():
-        proof_steps.append(f"   {sv}' = {expr}")
+        proof_steps.append(f"   {sv}' = {comment_text(expr)}")
 
     proof_steps.extend(
         [

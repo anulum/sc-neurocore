@@ -17,6 +17,8 @@ from __future__ import annotations
 import math
 from typing import Literal
 
+from sc_neurocore.hdl_gen._ident import sanitize_ident
+
 from .equivalence_miter import _port_declarations
 
 _CONTROL_PORT_OUTPUTS = ("spike_out",)
@@ -98,6 +100,9 @@ def generate_constraints(
         or the source does not declare the module with plain inputs and outputs that
         include the clock and the reset.
     """
+    module_name = sanitize_ident(module_name, "module name")
+    clock_port = sanitize_ident(clock_port, "clock port")
+    reset_port = sanitize_ident(reset_port, "reset port")
     if not (math.isfinite(target_freq_mhz) and target_freq_mhz > 0):
         raise ValueError(f"target_freq_mhz must be a finite number above zero: {target_freq_mhz}")
     if format not in ("xdc", "sdc"):

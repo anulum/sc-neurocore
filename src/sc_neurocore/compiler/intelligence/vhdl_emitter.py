@@ -14,6 +14,8 @@ mixed-language simulation and synthesis.
 
 from __future__ import annotations
 
+from sc_neurocore.hdl_gen._ident import sanitize_ident
+
 
 def verilog_to_vhdl_wrapper(
     module_name: str,
@@ -41,6 +43,7 @@ def verilog_to_vhdl_wrapper(
     str
         VHDL-2008 source code.
     """
+    module_name = sanitize_ident(module_name, "module name")
     dw = data_width
     sig_type = "signed" if signed else "unsigned"
 

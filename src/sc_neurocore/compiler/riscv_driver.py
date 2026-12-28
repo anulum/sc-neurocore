@@ -16,6 +16,8 @@ from __future__ import annotations
 
 from typing import Literal
 
+from sc_neurocore.hdl_gen._ident import sanitize_ident
+
 from ._driver_words import c_word_functions, validate_driver_format
 
 
@@ -60,12 +62,18 @@ def generate_riscv_driver(
     Raises
     ------
     ValueError
-        If a width is outside 1 to 32 bits, the fraction leaves no sign bit or the
-        address is negative.
+        If a width is outside 1 to 32 bits, the fraction leaves no sign bit, the
+        address is negative, the operating system is unknown, or the module or a
+        parameter has a name that no hardware module can have.
     """
+    module_name = sanitize_ident(module_name, "module name")
     validate_driver_format(
         params, base_address=base_address, data_width=data_width, fraction=fraction
     )
+    for parameter in params:
+        sanitize_ident(parameter, "parameter name")
+    if rtos not in ("baremetal", "freertos", "zephyr"):
+        raise ValueError(f"Unsupported rtos {rtos!r}: 'baremetal', 'freertos' or 'zephyr'")
     guard = module_name.upper() + "_RISCV_H"
     upper = module_name.upper()
 

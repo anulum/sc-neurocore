@@ -10,6 +10,9 @@
 
 from __future__ import annotations
 
+import pytest
+
+from sc_neurocore._script_text import ScriptTextRefused
 from sc_neurocore.asic_flow.asic_flow import (
     BlockConfig,
     DesignParams,
@@ -20,13 +23,17 @@ from sc_neurocore.asic_flow.asic_flow import (
 
 
 class TestHierarchicalFlow:
+    """Blocks keep their order, get their scripts and join under one top module."""
+
     def test_add_blocks(self) -> None:
+        """The names come back in the order in which the blocks were added."""
         hf = HierarchicalFlow(top_design=DesignParams())
         hf.add_block(BlockConfig("neuron_array", DesignParams(top_module="neuron_array")))
         hf.add_block(BlockConfig("router", DesignParams(top_module="aer_router")))
         assert hf.block_names() == ["neuron_array", "router"]
 
     def test_block_scripts(self) -> None:
+        """Each block has a synthesis script of its own."""
         pdk = PDKConfig.from_pdk_type(PDKType.SKY130)
         hf = HierarchicalFlow(top_design=DesignParams())
         hf.add_block(BlockConfig("core", DesignParams(top_module="sc_core")))
@@ -35,6 +42,7 @@ class TestHierarchicalFlow:
         assert "synth" in scripts["core"].lower()
 
     def test_top_integration(self) -> None:
+        """A hard macro is read by its abstract below the top module."""
         pdk = PDKConfig.from_pdk_type(PDKType.SKY130)
         hf = HierarchicalFlow(top_design=DesignParams(top_module="chip_top"))
         hf.add_block(BlockConfig("mem", DesignParams(), is_hard_macro=True, abstract_lef="mem.lef"))
@@ -52,3 +60,11 @@ class TestHierarchicalFlow:
 
         assert "logic.lef" not in script
         assert "link_design chip_top" in script
+
+    @pytest.mark.parametrize("bad", ["-force", "a b", "a;exec", "[exec id]", "a\nb"])
+    def test_a_block_name_and_an_abstract_stay_one_word(self, bad: str) -> None:
+        """Both go into the integration script, so neither can add a command to it."""
+        with pytest.raises(ScriptTextRefused, match="^Invalid block name"):
+            BlockConfig(bad, DesignParams())
+        with pytest.raises(ScriptTextRefused, match="^Invalid abstract LEF"):
+            BlockConfig("memory", DesignParams(), True, bad)

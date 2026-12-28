@@ -248,7 +248,6 @@
 "src/sc_neurocore/compiler/intelligence/approximate_computing.py" = { DOC605 = 1 }
 "src/sc_neurocore/compiler/intelligence/auto_quantization.py" = { DOC105 = 1 }
 "src/sc_neurocore/compiler/intelligence/bit_true_kernel.py" = { DOC101 = 4, DOC103 = 4, DOC105 = 1, DOC203 = 3, DOC501 = 2, DOC503 = 2 }
-"src/sc_neurocore/compiler/intelligence/bitstream_flow.py" = { DOC105 = 1, DOC501 = 1, DOC503 = 1 }
 "src/sc_neurocore/compiler/intelligence/bram_array.py" = { DOC105 = 1 }
 "src/sc_neurocore/compiler/intelligence/cdc_analyzer.py" = { DOC605 = 1 }
 "src/sc_neurocore/compiler/intelligence/compilation_cache.py" = { DOC105 = 2, DOC203 = 1 }
@@ -278,7 +277,6 @@
 "src/sc_neurocore/compiler/intelligence/sbom_gen.py" = { DOC105 = 1, DOC605 = 1 }
 "src/sc_neurocore/compiler/intelligence/storage_recommendation.py" = { DOC105 = 1, DOC605 = 1 }
 "src/sc_neurocore/compiler/intelligence/target_recommender.py" = { DOC105 = 1 }
-"src/sc_neurocore/compiler/intelligence/tcl_gen.py" = { DOC105 = 1, DOC501 = 1, DOC503 = 1 }
 "src/sc_neurocore/compiler/intelligence/timescale_partitioner.py" = { DOC105 = 1 }
 "src/sc_neurocore/compiler/intelligence/ucie_partitioning.py" = { DOC105 = 1 }
 "src/sc_neurocore/compiler/intelligence/ucie_protocol_mapper.py" = { DOC105 = 1 }

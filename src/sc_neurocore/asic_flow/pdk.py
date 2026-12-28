@@ -16,6 +16,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from sc_neurocore._script_text import ScriptTextRefused, script_path, script_pattern, script_word
 from sc_neurocore.asic_flow.liberty_corners import (
     GF180MCU_3V3_NOMINAL_LIBERTY_SUFFIX,
     GF180MCU_SUFFIXES_BY_NOMINAL as GF180MCU_SUFFIXES_BY_NOMINAL,
@@ -26,6 +27,7 @@ from sc_neurocore.asic_flow.physical import (
     GF180MCU_PHYSICAL_RULES,
     SKY130_PHYSICAL_RULES,
     PhysicalRules,
+    PDK_ROOT,
 )
 
 
@@ -69,6 +71,30 @@ class PDKConfig:
     excluded_cells: Tuple[str, ...] = ()
     #: What place-and-route needs beside the files; without it the layout scripts refuse to run.
     physical_rules: Optional[PhysicalRules] = None
+
+    def __post_init__(self) -> None:
+        """Check the texts of a new process as :meth:`check_texts` does."""
+        self.check_texts()
+
+    def check_texts(self) -> None:
+        """Refuse names and paths that could add a command to a script of the flow.
+
+        The path of each file is one plain word for Tcl, Yosys and a shell and may begin with
+        ``$PDK_ROOT/``. The beginning and the patterns of cell names are plain words too. Any
+        other text raises ``ScriptTextRefused``, a ``ValueError``. Each generator asks again,
+        because the fields of a process can change after it was made.
+        """
+        for path, context in (
+            (self.liberty_file, "Liberty file"),
+            (self.lef_file, "cell LEF"),
+            (self.tech_lef, "technology LEF"),
+        ):
+            if path:
+                script_path(path, context, root=PDK_ROOT)
+        if self.cell_prefix:
+            script_word(self.cell_prefix, "cell prefix")
+        for name in self.excluded_cells:
+            script_pattern(name, "excluded cell")
 
     @classmethod
     def from_pdk_type(cls, pdk: PDKType) -> PDKConfig:
@@ -171,8 +197,12 @@ class PDKConfig:
         return ""
 
     def with_pdk_root(self, pdk_root: str) -> PDKConfig:
-        """Return a copy with ``$PDK_ROOT`` variables bound to ``pdk_root``."""
-        root = str(Path(pdk_root).expanduser())
+        """Return a copy with ``$PDK_ROOT`` variables bound to ``pdk_root``.
+
+        A folder with a blank or another character that Tcl or a shell reads as more than a
+        part of the path raises ``ScriptTextRefused``, a ``ValueError``.
+        """
+        root = Path(pdk_root).expanduser().as_posix()
         rules = self.physical_rules
         if rules is not None:
             files = tuple(path.replace("$PDK_ROOT", root) for path in rules.extraction_rules)
@@ -364,7 +394,10 @@ def validate_pdk_installation(
     errors = list(base.errors)
     warnings = list(base.warnings)
 
-    resolution = OpenSourcePDKResolver.resolve(pdk, pdk_root=pdk_root, require_existing=True)
+    try:
+        resolution = OpenSourcePDKResolver.resolve(pdk, pdk_root=pdk_root, require_existing=True)
+    except ScriptTextRefused as refusal:
+        return PDKValidationResult(valid=False, errors=[*errors, str(refusal)], warnings=warnings)
     for name in resolution.missing_required:
         path = resolution.files.required_paths()[name]
         errors.append(f"{name} not found: {path}")

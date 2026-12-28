@@ -10,6 +10,9 @@
 
 from __future__ import annotations
 
+from sc_neurocore.hdl_gen._ident import checked_states, comment_text, sanitize_ident
+from sc_neurocore._script_text import script_word
+
 
 def generate_digital_twin(
     module_name: str,
@@ -17,7 +20,9 @@ def generate_digital_twin(
     profile_name: str,
 ) -> str:
     """Generate a Python digital twin that mirrors deployed hardware."""
-    vars_list = list(equations.keys())
+    module_name = sanitize_ident(module_name, "module name")
+    vars_list = checked_states(equations)
+    profile_name = script_word(profile_name, "profile name")
     lines = [
         f'"""Digital twin for {module_name} targeting {profile_name}."""',
         "",
@@ -37,7 +42,7 @@ def generate_digital_twin(
         ]
     )
     for v, expr in equations.items():
-        lines.append(f"        # {v} = {expr}")
+        lines.append(f"        # {v} = {comment_text(expr)}")
         lines.append(f"        self.{v} = inputs.get('{v}', self.{v})")
     lines.extend(
         [

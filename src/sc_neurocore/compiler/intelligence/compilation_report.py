@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+from sc_neurocore.hdl_gen._ident import checked_states, sanitize_ident
+
 from ..multi_target import _ESTIMATE_NOTE, compile_multi_target
 from .aging_reliability import predict_reliability
 from .carbon_footprint import estimate_carbon_footprint
@@ -47,6 +49,8 @@ def generate_compilation_report(
     str
         Markdown report.
     """
+    module_name = sanitize_ident(module_name, "module name")
+    checked_states(equations)
     from ..platforms import get_profile
 
     p = get_profile(profile_name)

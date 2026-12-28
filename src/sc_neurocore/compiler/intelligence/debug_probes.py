@@ -16,6 +16,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from sc_neurocore.hdl_gen._ident import checked_states, sanitize_ident
+
 
 @dataclass(frozen=True)
 class DebugProbeSpec:
@@ -64,7 +66,8 @@ def insert_debug_probes(
     DebugProbeSpec
         Probe specification with TCL commands.
     """
-    signals = list(equations.keys()) + ["spike_out", "clk", "rst_n"]
+    module_name = sanitize_ident(module_name, "module name")
+    signals = [*checked_states(equations), "spike_out", "clk", "rst_n"]
     probe_type = "ila" if vendor == "xilinx" else "signaltap"
 
     if vendor == "xilinx":

@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+from sc_neurocore.hdl_gen._ident import checked_states, sanitize_ident
+
 
 def generate_compilation_summary(
     module_name: str,
@@ -44,6 +46,8 @@ def generate_compilation_summary(
     str
         Markdown compilation summary.
     """
+    module_name = sanitize_ident(module_name, "module name")
+    checked_states(equations)
     from ..platforms import get_profile
     from ..static_analysis import (
         compute_guard_bits,

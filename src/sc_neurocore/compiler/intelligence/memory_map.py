@@ -13,6 +13,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from sc_neurocore.hdl_gen._ident import checked_states, sanitize_ident
+
 
 @dataclass
 class MemoryMap:
@@ -63,7 +65,8 @@ def generate_memory_map(
     -------
     MemoryMap
     """
-    vars_list = list(equations.keys())
+    module_name = sanitize_ident(module_name, "module name")
+    vars_list = checked_states(equations)
     bytes_per_reg = max(2, data_width // 8)
     regs_per_neuron = len(vars_list) + 1
     stride = regs_per_neuron * bytes_per_reg

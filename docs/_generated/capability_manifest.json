@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6104
+    "test_files": 6106
   },
   "documentation": {
     "public_pages": [
@@ -4083,6 +4083,7 @@
       "tests/test_asic_flow/test_signoff_signoff_summary.py",
       "tests/test_asic_flow/test_supply_with_openroad.py",
       "tests/test_asic_flow/test_synthesis_with_yosys.py",
+      "tests/test_asic_flow/test_texts_of_the_caller.py",
       "tests/test_asic_flow/test_timing_with_opensta.py",
       "tests/test_asic_flow/test_variation_with_opensta.py",
       "tests/test_asset_metadata.py",
@@ -5620,6 +5621,7 @@
       "tests/test_gap_junction_gap_junction_population.py",
       "tests/test_generate_docs.py",
       "tests/test_generated_drivers.py",
+      "tests/test_generated_file_texts.py",
       "tests/test_generated_output_snapshots.py",
       "tests/test_generative_audio_text.py",
       "tests/test_generative_three_d_contracts.py",

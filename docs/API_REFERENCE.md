@@ -411,6 +411,78 @@ ValueError
 
 ---
 
+## Module `_script_text`
+
+### Class `ScriptTextRefused`
+Text that a tool script could read as more than the one word it is meant to be.
+
+
+### Function `script_word(word, context)`
+Return a word for a tool, such as a part number or a net, when it is a single word.
+
+Parameters
+----------
+word : str
+    One to 128 ASCII letters, digits and the characters ``_ . + -``, not beginning with one of
+    the last three.
+context : str
+    What the word is, for the message of the refusal.
+
+Returns
+-------
+str
+    The unchanged word.
+
+Raises
+------
+ScriptTextRefused
+    If the word has another character, so that it could add a command to the script.
+
+### Function `script_pattern(pattern, context)`
+Return a pattern for names, in which ``*`` stands for any characters, when it is one word.
+
+Parameters
+----------
+pattern : str
+    A word as for :func:`script_word` that may also hold ``*``.
+context : str
+    What the pattern selects, for the message of the refusal.
+
+Returns
+-------
+str
+    The unchanged pattern.
+
+Raises
+------
+ScriptTextRefused
+    If the pattern has another character, so that it could add a command to the script.
+
+### Function `script_path(path, context, *, root)`
+Return a path that Make, Tcl and a shell all read as one plain word.
+
+Parameters
+----------
+path : str
+    Path with ``/`` between folders; a drive such as ``C:/`` may come first.
+context : str
+    What the file is, for the message of the refusal.
+root : str, default=""
+    Beginning that the script completes itself, such as ``$PDK_ROOT/``. The path may have it.
+
+Returns
+-------
+str
+    The unchanged path.
+
+Raises
+------
+ScriptTextRefused
+    If the path is empty, begins like an option or has a blank, a line break or a character
+    with a meaning in one of the three languages.
+
+---
+
 ## Module `_source_checkout`
 
 ### Function `require_source_checkout_package(package, feature)`
@@ -9458,6 +9530,10 @@ SC-specific synthesis settings for stochastic neuromorphic datapaths.
 ### Class `DesignParams`
 ASIC design parameters.
 
+- **__post_init__**()
+  - Check the texts of a new design as :meth:`check_texts` does.
+- **check_texts**()
+  - Refuse names and paths that could add a command to a script of the flow.
 - **clock_period_ns**()
   - Return the target clock period in nanoseconds.
 - **die_width_um**()
@@ -9529,6 +9605,10 @@ before launching external EDA tools.
 ### Class `BlockConfig`
 One block in a hierarchical ASIC flow.
 
+- **__post_init__**()
+  - Check the texts of a new block as :meth:`check_texts` does.
+- **check_texts**()
+  - Refuse a name or a path that could add a command to the integration script.
 
 ### Class `HierarchicalFlow`
 Multi-block ASIC flow with per-block synthesis + top integration.
@@ -9567,6 +9647,10 @@ Process-design-kit families supported by the deck templates.
 ### Class `PDKConfig`
 Process Design Kit configuration.
 
+- **__post_init__**()
+  - Check the texts of a new process as :meth:`check_texts` does.
+- **check_texts**()
+  - Refuse names and paths that could add a command to a script of the flow.
 - **from_pdk_type**(pdk)
   - Construct the maintained preset for a process family.
 - **is_open_source**()
@@ -9812,6 +9896,8 @@ comparison_deck : Optional&#91;ComparisonDeck&#93;, default=None
     Script of the process that finds the circuit in the masks; without it they are not
     compared with the netlist.
 
+- **__post_init__**()
+  - Refuse names and paths that could add a command to a script of the flow.
 
 ---
 
@@ -15402,8 +15488,8 @@ str
 Raises
 ------
 ValueError
-    If the word geometry is invalid or the current is nonfinite or
-    outside the signed fixed-point range.
+    If the word geometry is invalid, the current is nonfinite or outside
+    the signed fixed-point range, or no hardware module can have the name.
 
 ---
 
@@ -18581,23 +18667,29 @@ Parameters
 ----------
 module_name : str
     Top-level module name.
-target : str
+target : Literal&#91;"ice40", "ecp5"&#93;, default="ice40"
     ``"ice40"`` or ``"ecp5"``.
-device : str
+device : str, default="hx8k"
     Device string (e.g. ``"hx8k"``, ``"um5g-85k"``).
-package : str
+package : str, default="ct256"
     Package (e.g. ``"ct256"``, ``"CABGA381"``).
-freq_mhz : float
+freq_mhz : float, default=12.0
     Target frequency.
-verilog_files : list, optional
-    Verilog source files.
-pcf_file : str, optional
-    Pin constraint file.
+verilog_files : list&#91;str&#93; | None, default=None
+    Verilog source files. Defaults to ``<module_name>.v``.
+pcf_file : str | None, default=None
+    Pin constraint file. Defaults to the name of the module with the ending of the tool.
 
 Returns
 -------
 str
     Complete Makefile content.
+
+Raises
+------
+ValueError
+    If the target is unknown, the module has a name that no hardware module can have, or the
+    device, the package or a path is not one plain word for Make and a shell.
 
 ---
 
@@ -19257,7 +19349,7 @@ data_width : int
 fraction : int
     Fractional bits.
 hls_tool : str
-    ``"vitis"`` or ``"catapult"``.
+    ``"vitis"`` or ``"catapult"``; another text raises a ``ValueError``.
 dt : float
     Euler integration timestep.
 threshold : float
@@ -20470,19 +20562,25 @@ Parameters
 ----------
 module_name : str
     Top-level module name.
-tool : str
+tool : Literal&#91;"vivado", "quartus"&#93;, default="vivado"
     ``"vivado"`` or ``"quartus"``.
-part : str
+part : str, default="xc7a35tcpg236-1"
     Target FPGA part number.
-verilog_files : list, optional
-    Verilog source files.
-constraint_file : str, optional
+verilog_files : list&#91;str&#93; | None, default=None
+    Verilog source files. Defaults to ``<module_name>.v``.
+constraint_file : str | None, default=None
     Constraint file (XDC/SDC).
 
 Returns
 -------
 str
     Complete TCL script.
+
+Raises
+------
+ValueError
+    If the tool is unknown, the module has a name that no hardware module can have, or the
+    part or a path is not one plain word for Tcl.
 
 ---
 
@@ -22528,8 +22626,8 @@ str
 Raises
 ------
 ValueError
-    If ``signals`` is empty, a port name is duplicated or already declared, or
-    a signal's declaration / driver cannot be located.
+    If ``signals`` is empty, a port is no hardware name, is duplicated or already
+    declared, or a signal's declaration / driver cannot be located.
 
 ---
 
@@ -23963,8 +24061,9 @@ str
 Raises
 ------
 ValueError
-    If a width is outside 1 to 32 bits, the fraction leaves no sign bit or the
-    address is negative.
+    If a width is outside 1 to 32 bits, the fraction leaves no sign bit, the
+    address is negative, the operating system is unknown, or the module or a
+    parameter has a name that no hardware module can have.
 
 ---
 
@@ -24041,8 +24140,8 @@ Raises
 ------
 ValueError
     If ``module_name`` or ``top`` is not a plain HDL identifier, ``sva_file`` is not a single
-    file name, or ``solver`` or ``engine`` is not a lowercase token, so no argument can add a
-    line or a directive to the script.
+    file name, ``mode`` is none of the three, or ``solver`` or ``engine`` is not a lowercase
+    token, so no argument can add a line or a directive to the script.
 
 ---
 
@@ -24517,8 +24616,8 @@ str
 Raises
 ------
 ValueError
-    If ``taps`` is empty, a tap port is duplicated or already declared, or the
-    module / its ``endmodule`` cannot be located.
+    If ``taps`` is empty, a tap port is no hardware name, is duplicated or already
+    declared, or the module / its ``endmodule`` cannot be located.
 
 ---
 
@@ -35785,6 +35884,22 @@ Raises
 ------
 HardwareNameRefused
     If the model name is invalid or its derivative is a keyword.
+
+### Function `checked_states(states)`
+Return the names of the states, each of them a name that generated source can carry.
+
+A name that is no hardware identifier, or that is a keyword as it is or as a derivative,
+raises :class:`HardwareNameRefused` like :func:`equation_ident`.
+
+Parameters
+----------
+states : Iterable&#91;str&#93;
+    Names of the state variables, such as the keys of the equations.
+
+Returns
+-------
+list&#91;str&#93;
+    The unchanged names in their order.
 
 ---
 

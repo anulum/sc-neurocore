@@ -14,6 +14,8 @@ open-source simulators like Icarus Verilog.
 
 from __future__ import annotations
 
+from sc_neurocore.hdl_gen._ident import sanitize_ident
+
 from .verilog_compiler_config import Q88
 
 
@@ -48,9 +50,10 @@ def generate_cocotb_testbench(
     Raises
     ------
     ValueError
-        If the word geometry is invalid or the current is nonfinite or
-        outside the signed fixed-point range.
+        If the word geometry is invalid, the current is nonfinite or outside
+        the signed fixed-point range, or no hardware module can have the name.
     """
+    module_name = sanitize_ident(module_name, "module name")
     q = Q88(data_width=data_width, fraction=fraction)
     q.require_in_range(input_current, "input_current")
     i_encoded = q.exact_code(input_current)

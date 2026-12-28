@@ -13,6 +13,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional, Tuple
 
+from sc_neurocore._script_text import script_path, script_pattern, script_word
+
+#: Beginning of a path that each script completes from the environment.
+PDK_ROOT = "$PDK_ROOT/"
+
 
 @dataclass(frozen=True)
 class RoutingTracks:
@@ -302,6 +307,37 @@ class PhysicalRules:
     closed_gaps: Tuple[ClosedGap, ...] = ()
     rule_deck: Optional[RuleDeck] = None
     comparison_deck: Optional[ComparisonDeck] = None
+
+    def __post_init__(self) -> None:
+        """Refuse names and paths that could add a command to a script of the flow.
+
+        Layers, pins and cells are plain words, fill cells may hold ``*``, and a file is one
+        plain path that may begin with ``$PDK_ROOT/``. Any other text raises
+        ``ScriptTextRefused``, a ``ValueError``.
+        """
+        layers = [*self.pin_layers, *self.signal_layers, *self.clock_layers]
+        layers += [*self.wire_estimate_layers, self.rail_layer]
+        layers += [strap.layer for strap in self.straps]
+        layers += [track.layer for track in self.tracks]
+        layers += [wire.layer for wire in self.wires]
+        cells = [self.site, self.clock_root_buffer, *self.clock_buffers, self.antenna_diode]
+        cells += [name for name in (self.end_cap, self.well_tap) if name]
+        for layer in layers:
+            script_word(layer, "layer")
+        for pin in (*self.power_pins, *self.ground_pins):
+            script_word(pin, "supply pin")
+        for cell in cells:
+            script_word(cell, "cell or site")
+        for cell_and_pin in (self.tie_high, self.tie_low):
+            script_path(cell_and_pin, "pin of a tie cell")
+        for name in self.fill_cells:
+            script_pattern(name, "fill cell")
+        files = [*self.extraction_rules, self.cell_masks, self.layer_map]
+        for deck in (self.rule_deck, self.comparison_deck):
+            files += [deck.script] if deck else []
+        files += [self.comparison_deck.cell_circuits] if self.comparison_deck else []
+        for path in filter(None, files):
+            script_path(path, "file of the process", root=PDK_ROOT)
 
 
 # From sky130/librelane of open_pdks @ b0092e12b440ac400e912f06af5d9c849930409d. The straps
