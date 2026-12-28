@@ -37,6 +37,7 @@ import sqlite3
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from io import BytesIO
 from pathlib import Path
 from typing import cast
@@ -58,6 +59,7 @@ from sc_neurocore.studio.platform import (
     write_training_weight_checkpoint,
 )
 from sc_neurocore.studio.platform.jobs_ledger_schema import LEDGER_FILENAME
+from tools.host_limits import time_limit
 
 _CONFIG: dict[str, JsonValue] = {"dataset": "synthetic", "epochs": 2}
 
@@ -122,14 +124,15 @@ def _training_job(manager: StudioJobManager, checkpoint: Checkpoint) -> str:
             "weight_checkpoint": checkpoint(context),
         }
 
+    source_timeout = time_limit(60.0)
     submitted = manager.submit(
         kind="training",
         owner="studio-training",
         request_id="req-train",
         task=task,
-        timeout_seconds=60.0,
+        timeout_seconds=source_timeout,
     )
-    completed = manager.wait(submitted.job_id, timeout_seconds=60.0)
+    completed = manager.wait(submitted.job_id, timeout_seconds=source_timeout)
     assert completed.status == "completed", completed.error
     return completed.job_id
 
@@ -232,7 +235,8 @@ def test_a_restore_that_outlives_its_job_timeout_times_out(tmp_path: Path) -> No
 def _worker_group(root: Path) -> int:
     """Return the process group of the one registered worker, once there is one."""
     deadline = time.monotonic() + 30.0
-    with sqlite3.connect(f"file:{root / 'jobs' / LEDGER_FILENAME}?mode=ro", uri=True) as ledger:
+    uri = f"file:{root / 'jobs' / LEDGER_FILENAME}?mode=ro"
+    with closing(sqlite3.connect(uri, uri=True)) as ledger:
         while True:
             rows = ledger.execute("SELECT group_id FROM job_workers").fetchall()
             if rows:

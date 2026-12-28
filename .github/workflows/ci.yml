@@ -2930,6 +2930,7 @@ jobs:
             tests/test_studio_jobs*.py \
             tests/test_studio_scratch_job_root.py \
             tests/test_studio_training_config_storage.py \
+            tests/test_studio_training_weight_route_failures.py \
             tests/test_studio_event_manifest_corruption.py \
             tests/test_studio_storage_worker_grant_process.py \
             tests/test_studio_recordings.py \
