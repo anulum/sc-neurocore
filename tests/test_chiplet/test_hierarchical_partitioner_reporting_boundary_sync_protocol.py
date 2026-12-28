@@ -13,6 +13,8 @@ from __future__ import annotations
 from sc_neurocore.chiplet import (
     BoundarySyncConfig,
     BoundarySyncProtocol,
+    CorrelationAwareGraph,
+    CorrelationEdge,
 )
 from tests.test_chiplet.hierarchical_partitioner_support import (
     make_chain_graph as _make_chain_graph,
@@ -57,3 +59,34 @@ class TestBoundarySyncProtocol:
         sync.init_buffers(g, parts, seeds)
         for seed in sync.boundary_buffers.values():
             assert seed != 0
+
+    def test_a_new_partition_replaces_the_buffers_of_the_former_one(self) -> None:
+        """Edges that no longer cross a boundary lose their buffer."""
+        g = _make_chain_graph(6)
+        sync = BoundarySyncProtocol()
+        assert sync.init_buffers(g, [[0, 1], [2, 3], [4, 5]], [3, 5, 9]) == 2
+        assert set(sync.boundary_buffers) == {(1, 2), (3, 4)}
+
+        count = sync.init_buffers(g, [[0, 1, 2], [3, 4, 5]], [3, 5])
+
+        assert count == sync.num_buffers == 1
+        assert sync.boundary_buffers == {(2, 3): 3 ^ 5}
+
+    def test_a_partition_without_a_boundary_leaves_no_buffer(self) -> None:
+        """One single part has no boundary, so nothing of the former parts stays."""
+        g = _make_chain_graph(4)
+        sync = BoundarySyncProtocol()
+        assert sync.init_buffers(g, [[0, 1], [2, 3]], [3, 5]) == 1
+
+        assert sync.init_buffers(g, [[0, 1, 2, 3]], [3]) == 0
+
+        assert sync.num_buffers == 0
+
+    def test_a_pair_that_is_listed_twice_shares_one_buffer(self) -> None:
+        """Both listed edges are counted, and the pair has one seed."""
+        g = CorrelationAwareGraph(2, [CorrelationEdge(0, 1), CorrelationEdge(0, 1)])
+        sync = BoundarySyncProtocol()
+
+        assert sync.init_buffers(g, [[0], [1]], [3, 5]) == 2
+
+        assert sync.boundary_buffers == {(0, 1): 3 ^ 5}

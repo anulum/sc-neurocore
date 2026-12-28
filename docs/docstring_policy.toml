@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7086
+expected_file_count = 7087
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -394,6 +394,10 @@ rationale = "Lowest-latency paths between the dies of a package"
 [[file]]
 path = "src/sc_neurocore/chiplet/hierarchical_backends.py"
 rationale = "Flat-buffer encoding and dispatch for maintained KL-refinement kernels."
+
+[[file]]
+path = "src/sc_neurocore/chiplet/hierarchical_boundary.py"
+rationale = "Halo vertices of a partition and the seeds and SCC budget of its boundary edges."
 
 [[file]]
 path = "src/sc_neurocore/compiler/_fixed_divisor.py"

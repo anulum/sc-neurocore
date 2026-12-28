@@ -74,16 +74,22 @@ class BoundarySyncProtocol:
         partitions: list[list[int]],
         seeds: list[int],
     ) -> int:
-        """Initialise a non-zero XOR-derived seed for every boundary edge."""
+        """Initialise a non-zero XOR-derived seed for every boundary edge.
+
+        The buffers of a former partition are replaced. Returns the number of
+        boundary edges; a pair that is listed twice shares one buffer.
+        """
         part_map = _build_part_map(partitions)
+        buffers: dict[tuple[int, int], int] = {}
         count = 0
         for edge in graph.edges:
             source = part_map.get(edge.u, -1)
             target = part_map.get(edge.v, -1)
             if source != target and source >= 0 and target >= 0:
                 seed = (seeds[source] ^ seeds[target]) & 0xFFFF
-                self.boundary_buffers[(edge.u, edge.v)] = seed or 1
+                buffers[(edge.u, edge.v)] = seed or 1
                 count += 1
+        self.boundary_buffers = buffers
         return count
 
     def check_scc_budget(

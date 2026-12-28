@@ -8,13 +8,13 @@
   "kl_iterations": 3,
   "n_repeats": 5,
   "source_manifest": {
-    "combined_source_sha256": "128c057e55be2579efbd044b2feacddc7fd05fc7ecfdd2056ca7a4d70d1fcbbe",
+    "combined_source_sha256": "f639fdfd0b3da4fee610c66ff703831a73c8409fb8bc6a38592fd473c145f205",
     "files": {
       "src/sc_neurocore/chiplet/hierarchical_backend_runtime.py": "d8381a927de0dba677bf2938fbfe16870a84818486ea1900820f4702dd08fa8f",
       "src/sc_neurocore/chiplet/hierarchical_backends.py": "162ab20fd4bee5b25a56c0088ca0b8a9186729433c25524d1258d88f7100823d",
       "src/sc_neurocore/chiplet/hierarchical_balancing.py": "1e6b61a7542b3d15a96eade4ed7e2203886092612fd9b867a5640374b425607e",
       "src/sc_neurocore/chiplet/hierarchical_bisection.py": "33928538e04e513346f236d53289251fa2bca739300147025ba70ea84b660f0d",
-      "src/sc_neurocore/chiplet/hierarchical_boundary.py": "c1f6fa11925ed4d2a506e1888b14cef6fd6ba00feda1fcc5301418933da0d26b",
+      "src/sc_neurocore/chiplet/hierarchical_boundary.py": "151a53e878140cc06c203ca49441900ed05ac25d571607f29d97b6b86d520398",
       "src/sc_neurocore/chiplet/hierarchical_core.py": "9383d6ed21ce1483929627243edd219283935134fa8cf178e65f846de66107da",
       "src/sc_neurocore/chiplet/hierarchical_graph.py": "9c3ca36fc47f7cac5ca874fb42ffb45beafd6f7e8ab52cffba1b04da794ac741",
       "src/sc_neurocore/chiplet/hierarchical_metrics.py": "58d853d5fad65ae6ad20061b0dd8d8d532795d1c8ab419d1203223fc97aab8b1",
@@ -39,7 +39,7 @@
     "src__sc_neurocore__chiplet__hierarchical_backends_py": "162ab20fd4bee5b25a56c0088ca0b8a9186729433c25524d1258d88f7100823d",
     "src__sc_neurocore__chiplet__hierarchical_balancing_py": "1e6b61a7542b3d15a96eade4ed7e2203886092612fd9b867a5640374b425607e",
     "src__sc_neurocore__chiplet__hierarchical_bisection_py": "33928538e04e513346f236d53289251fa2bca739300147025ba70ea84b660f0d",
-    "src__sc_neurocore__chiplet__hierarchical_boundary_py": "c1f6fa11925ed4d2a506e1888b14cef6fd6ba00feda1fcc5301418933da0d26b",
+    "src__sc_neurocore__chiplet__hierarchical_boundary_py": "151a53e878140cc06c203ca49441900ed05ac25d571607f29d97b6b86d520398",
     "src__sc_neurocore__chiplet__hierarchical_core_py": "9383d6ed21ce1483929627243edd219283935134fa8cf178e65f846de66107da",
     "src__sc_neurocore__chiplet__hierarchical_graph_py": "9c3ca36fc47f7cac5ca874fb42ffb45beafd6f7e8ab52cffba1b04da794ac741",
     "src__sc_neurocore__chiplet__hierarchical_metrics_py": "58d853d5fad65ae6ad20061b0dd8d8d532795d1c8ab419d1203223fc97aab8b1",
@@ -67,9 +67,9 @@
       11
     ],
     "load_average": [
-      11.39599609375,
-      12.1240234375,
-      14.43994140625
+      11.62353515625,
+      12.15185546875,
+      14.4248046875
     ],
     "cpu_governor": "powersave",
     "isolated_cpu_claim": false,
@@ -102,69 +102,69 @@
   "rows": [
     {
       "V": 100,
-      "python_ms": 4.174115136265755,
-      "rust_ms": 0.024792039766907692,
-      "julia_ms": 0.12384983710944653,
-      "go_ms": 0.0687250867486,
-      "mojo_ms": 0.03616814501583576,
+      "python_ms": 3.4286249428987503,
+      "rust_ms": 0.017222948372364044,
+      "julia_ms": 0.1254091039299965,
+      "go_ms": 0.08418597280979156,
+      "mojo_ms": 0.03591598942875862,
       "parity_ok": true
     },
     {
       "V": 200,
-      "python_ms": 9.543908992782235,
-      "rust_ms": 0.061240047216415405,
-      "julia_ms": 0.0816218089312315,
-      "go_ms": 0.07983017712831497,
-      "mojo_ms": 0.04543596878647804,
+      "python_ms": 8.952165953814983,
+      "rust_ms": 0.05845283158123493,
+      "julia_ms": 0.08227000944316387,
+      "go_ms": 0.06063096225261688,
+      "mojo_ms": 0.03650807775557041,
       "parity_ok": true
     },
     {
       "V": 500,
-      "python_ms": 24.694690015166998,
-      "rust_ms": 0.11538993567228317,
-      "julia_ms": 0.2141559962183237,
-      "go_ms": 0.14150794595479965,
-      "mojo_ms": 0.10691606439650059,
+      "python_ms": 21.358256926760077,
+      "rust_ms": 0.10251300409436226,
+      "julia_ms": 0.17933896742761135,
+      "go_ms": 0.1513210590928793,
+      "mojo_ms": 0.141416909173131,
       "parity_ok": true
     },
     {
       "V": 1000,
-      "python_ms": 56.527725886553526,
-      "rust_ms": 0.3095269203186035,
-      "julia_ms": 0.27310801669955254,
-      "go_ms": 0.4197130911052227,
-      "mojo_ms": 0.29009394347667694,
+      "python_ms": 49.21519500203431,
+      "rust_ms": 0.3328588791191578,
+      "julia_ms": 0.2796018961817026,
+      "go_ms": 0.40574301965534687,
+      "mojo_ms": 0.2778409980237484,
       "parity_ok": true
     }
   ],
   "timings_ms": {
     "v100": {
-      "python": 4.174115136265755,
-      "rust": 0.024792039766907692,
-      "julia": 0.12384983710944653,
-      "go": 0.0687250867486,
-      "mojo": 0.03616814501583576
+      "python": 3.4286249428987503,
+      "rust": 0.017222948372364044,
+      "julia": 0.1254091039299965,
+      "go": 0.08418597280979156,
+      "mojo": 0.03591598942875862
     },
     "v200": {
-      "python": 9.543908992782235,
-      "rust": 0.061240047216415405,
-      "julia": 0.0816218089312315,
-      "go": 0.07983017712831497,
-      "mojo": 0.04543596878647804
+      "python": 8.952165953814983,
+      "rust": 0.05845283158123493,
+      "julia": 0.08227000944316387,
+      "go": 0.06063096225261688,
+      "mojo": 0.03650807775557041
     },
     "v500": {
-      "python": 24.694690015166998,
-      "rust": 0.11538993567228317,
-      "julia": 0.2141559962183237,
-      "go": 0.14150794595479965,
-      "mojo": 0.10691606439650059
+      "python": 21.358256926760077,
+      "rust": 0.10251300409436226,
+      "julia": 0.17933896742761135,
+      "go": 0.1513210590928793,
+      "mojo": 0.141416909173131
     },
     "v1000": {
-      "python": 56.527725886553526,
-      "rust": 0.3095269203186035,
-      "julia": 0.27310801669955254,
-      "go": 0.4197130911052227,
-      "mojo": 0.29009394347667694
+      "python": 49.21519500203431,
+      "rust": 0.3328588791191578,
+      "julia": 0.2796018961817026,
+      "go": 0.40574301965534687,
+      "mojo": 0.2778409980237484
     }
   }
 }
