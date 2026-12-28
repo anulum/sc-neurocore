@@ -326,7 +326,7 @@ def export_scnir_from_nir(
     *,
     output_path: str | Path,
     config: SCNIRConversionConfig,
-    dt: float | None = 1.0,
+    dt: float | None = None,
 ) -> SCNIRDocument:
     """Read a NIR model, export SC-NIR metadata, and write it to JSON.
 
@@ -338,9 +338,9 @@ def export_scnir_from_nir(
         Where the JSON document is written.
     config : SCNIRConversionConfig
         Number format and streams of the document.
-    dt : float | None, default=1.0
-        Timestep. With ``None`` it is the one that the file records, or else one time unit. A value
-        that contradicts the file is refused.
+    dt : float | None, default=None
+        Timestep. When omitted, the one that the file records, or else one time unit. A value that
+        contradicts the file is refused.
 
     Returns
     -------

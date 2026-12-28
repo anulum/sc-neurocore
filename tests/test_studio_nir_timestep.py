@@ -353,11 +353,11 @@ def test_the_metadata_export_keeps_the_step_of_the_file(
     path, output = tmp_path / "network.nir", tmp_path / "network.scnir.json"
     _studio_file(0.5, path, before=False)
     config = SCNIRConversionConfig(bitstream_length=256)
-    document = export_scnir_from_nir(path, output_path=output, config=config, dt=None)
+    document = export_scnir_from_nir(path, output_path=output, config=config)
     from_python = json.loads(output.read_text(encoding="utf-8"))
     assert document == export_scnir_from_nir(path, output_path=output, config=config, dt=0.5)
     with pytest.raises(ValueError, match="conflict with recorded execution settings"):
-        export_scnir_from_nir(path, output_path=output, config=config)
+        export_scnir_from_nir(path, output_path=output, config=config, dt=1.0)
 
     assert run_cli("scnir", "export", str(path), "--output", str(output)) == 0
     assert "SC-NIR exported" in capsys.readouterr().out

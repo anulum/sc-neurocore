@@ -36873,9 +36873,9 @@ output_path : str | Path
     Where the JSON document is written.
 config : SCNIRConversionConfig
     Number format and streams of the document.
-dt : float | None, default=1.0
-    Timestep. With ``None`` it is the one that the file records, or else one time unit. A value
-    that contradicts the file is refused.
+dt : float | None, default=None
+    Timestep. When omitted, the one that the file records, or else one time unit. A value that
+    contradicts the file is refused.
 
 Returns
 -------
