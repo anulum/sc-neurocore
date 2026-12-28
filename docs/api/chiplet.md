@@ -324,11 +324,11 @@ throughput claim.
 
 ## Verification
 
-The partitioner-owning exact cohort contains 114 tests and covers all 660
+The partitioner-owning exact cohort contains 104 tests and covers all 660
 statements and 184 branches across the eleven `hierarchical*.py` modules, with
 no misses or partial branches. The broader public-API, architecture, and
 benchmark cohort held 134 passing tests when the partitioner was split in July
-2026. The complete chiplet package contains 273 tests (including Icarus Verilog
+2026. The complete chiplet package contains 263 tests (including Icarus Verilog
 multi-die AER delivery, contention/backpressure, heterogeneous-die routing-table,
 and end-to-end link scrambling/descrambling co-simulations).
 Architecture tests enforce the

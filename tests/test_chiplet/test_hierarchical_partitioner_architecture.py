@@ -192,7 +192,7 @@ OWNED_DEFINITIONS: dict[str, frozenset[str]] = {
 }
 # The concerns a partitioner test file covers, as the first word after the common prefix.
 TEST_CONCERNS = frozenset(
-    {"architecture", "backends", "core", "dispatch", "graph", "metrics", "reporting", "runtime"}
+    {"architecture", "backends", "core", "dispatch", "graph", "metrics", "reporting"}
 )
 
 

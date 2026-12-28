@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6832
+expected_file_count = 6830
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -12397,14 +12397,6 @@ path = "tests/test_chiplet/test_hierarchical_partitioner_metrics_partition_repor
 rationale = "Exercise the hierarchical partitioner metrics: partition report."
 
 [[file]]
-path = "tests/test_chiplet/test_hierarchical_partitioner_runtime_cache_import_fallback.py"
-rationale = "Exercise the hierarchical partitioner runtime cache: import fallback."
-
-[[file]]
-path = "tests/test_chiplet/test_hierarchical_partitioner_runtime_cache_probe_returns_true_on_second_call.py"
-rationale = "Exercise the hierarchical partitioner runtime cache: probe returns true on second call."
-
-[[file]]
 path = "tests/test_chiplet/test_hierarchical_partitioner_graph_correlation_aware_graph.py"
 rationale = "Exercise the hierarchical partitioner graph: correlation aware graph."
 
@@ -22649,10 +22641,6 @@ path = "tests/test_butera_respiratory_native_parity.py"
 rationale = "Executed Julia and Mojo parity of the Butera Model 1 neuron and its SC unit-capacitance identity."
 
 [[file]]
-path = "tests/test_chiplet/test_hierarchical_partitioner_runtime.py"
-rationale = "Failure-path contracts for optional backend discovery."
-
-[[file]]
 path = "tests/test_engine_lif_vector_run.py"
 rationale = "Rust engine vector LIF run contracts."
 
@@ -27387,3 +27375,7 @@ rationale = "Hold the partitioner to its own refusal on hosts whose Julia lane c
 [[file]]
 path = "tests/test_world_model/test_predictive_model_julia_host.py"
 rationale = "Hold the Kalman filter to its own refusal on hosts whose Julia lane cannot run."
+
+[[file]]
+path = "tests/test_chiplet/test_hierarchical_partitioner_dispatch_absent_kernels.py"
+rationale = "Refusals of the partitioner on real hosts without one of its native kernels."

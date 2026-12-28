@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6101
+    "test_files": 6098
   },
   "documentation": {
     "public_pages": [
@@ -4555,7 +4555,7 @@
       "tests/test_chiplet/test_hierarchical_partitioner_core_partition_scaling_is_linearish.py",
       "tests/test_chiplet/test_hierarchical_partitioner_core_pre_existing_edge_cases.py",
       "tests/test_chiplet/test_hierarchical_partitioner_core_refine_backend_validation.py",
-      "tests/test_chiplet/test_hierarchical_partitioner_dispatch.py",
+      "tests/test_chiplet/test_hierarchical_partitioner_dispatch_absent_kernels.py",
       "tests/test_chiplet/test_hierarchical_partitioner_graph_correlation_aware_graph.py",
       "tests/test_chiplet/test_hierarchical_partitioner_graph_edge_cache_correctness.py",
       "tests/test_chiplet/test_hierarchical_partitioner_graph_edge_cache_lifecycle.py",
@@ -4574,9 +4574,6 @@
       "tests/test_chiplet/test_hierarchical_partitioner_reporting_ghost_cell_manager.py",
       "tests/test_chiplet/test_hierarchical_partitioner_reporting_incremental_repartition.py",
       "tests/test_chiplet/test_hierarchical_partitioner_reporting_rank_mapper.py",
-      "tests/test_chiplet/test_hierarchical_partitioner_runtime.py",
-      "tests/test_chiplet/test_hierarchical_partitioner_runtime_cache_import_fallback.py",
-      "tests/test_chiplet/test_hierarchical_partitioner_runtime_cache_probe_returns_true_on_second_call.py",
       "tests/test_ci_fuzz_workflow_contract.py",
       "tests/test_ci_playwright_browser_cache.py",
       "tests/test_circuit_primitives_lateral_inhibition.py",

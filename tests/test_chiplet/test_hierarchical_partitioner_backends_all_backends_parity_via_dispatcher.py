@@ -10,17 +10,32 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 
 import pytest
-from collections.abc import (
-    Callable,
-)
-from sc_neurocore.chiplet import (
-    HierarchicalPartitioner,
-)
-from tests.test_chiplet.hierarchical_partitioner_support import (
-    build_graph as _build_graph,
-)
+
+from sc_neurocore.chiplet import HierarchicalPartitioner
+from tests.engine_requirement import require_engine
+from tests.julia_requirement import require_julia
+from tests.test_chiplet.hierarchical_partitioner_support import build_graph as _build_graph
+
+ACCEL = Path(__file__).resolve().parents[2] / "src" / "sc_neurocore" / "accel"
+
+
+def _require(backend: str) -> None:
+    """Skip a backend whose package or library is not on this host.
+
+    Parameters
+    ----------
+    backend : str
+        ``rust``, ``julia``, ``go`` or ``mojo``.
+    """
+    if backend == "rust":
+        require_engine()
+    elif backend == "julia":
+        require_julia()
+    elif not (ACCEL / backend / "partition" / "libpartition.so").is_file():
+        pytest.skip(f"{backend}: libpartition.so not built")
 
 
 class TestAllBackendsParityViaDispatcher:
@@ -36,41 +51,10 @@ class TestAllBackendsParityViaDispatcher:
     actually works for callers.
     """
 
-    @pytest.mark.parametrize(
-        "backend,probe_fn,probe_arg",
-        [
-            ("rust", lambda: __import__("sc_neurocore_engine"), None),
-            ("julia", lambda: __import__("juliacall"), None),
-            ("go", lambda: None, "go_so"),
-            ("mojo", lambda: None, "mojo_so"),
-        ],
-    )
-    def test_dispatcher_backend_matches_python(
-        self,
-        backend: str,
-        probe_fn: Callable[[], object],
-        probe_arg: str | None,
-    ) -> None:
+    @pytest.mark.parametrize("backend", ["rust", "julia", "go", "mojo"])
+    def test_dispatcher_backend_matches_python(self, backend: str) -> None:
         """A backend chosen through the dispatcher assigns every vertex as the Python reference does."""
-        # Skip if the backend toolchain or built artefact is missing.
-        try:
-            probe_fn()
-        except ImportError:
-            pytest.skip(f"{backend}: prerequisite missing")
-        if probe_arg in ("go_so", "mojo_so"):
-            from pathlib import Path
-
-            so = Path(__file__).resolve().parents[2] / (
-                "src/sc_neurocore/accel/"
-                + (
-                    "go/partition/libpartition.so"
-                    if probe_arg == "go_so"
-                    else "mojo/partition/libpartition.so"
-                )
-            )
-            if not so.is_file():
-                pytest.skip(f"{backend}: {so.name} not built")
-
+        _require(backend)
         g = _build_graph(100, avg_degree=8, seed=42)
         hp_py = HierarchicalPartitioner(num_partitions=4, kl_iterations=3, refine_backend="python")
         hp_x = HierarchicalPartitioner(num_partitions=4, kl_iterations=3, refine_backend=backend)
@@ -82,3 +66,5 @@ class TestAllBackendsParityViaDispatcher:
             f"{backend} dispatcher disagrees with Python on "
             f"{sum(1 for v in pm_py if pm_py[v] != pm_x.get(v))} vertex assignments"
         )
+        # The loaded kernel answers the next call too.
+        assert hp_x.partition(g)[0] == parts_x
