@@ -12,8 +12,9 @@ from __future__ import annotations
 
 import pytest
 
-from sc_neurocore.bridges import annealing_backends as backends
+from sc_neurocore.bridges.annealing_models import BackendChoice
 from sc_neurocore.bridges.quantum_annealing import IsingModel
+from tests.engine_requirement import require_engine
 from tests.test_bridges.quantum_annealing_test_helpers import simple_ising, unsafe
 
 
@@ -42,39 +43,19 @@ def test_ising_energy_partial_defaults_and_validation() -> None:
         model.energy({unsafe(-1): 1})
 
 
-def test_large_ising_uses_native_energy_contract(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Explicit native dispatch forwards canonical arrays and the offset."""
-    captured: list[object] = []
-
-    def fake_energy(*args: object) -> float:
-        captured.extend(args)
-        return -7.5
-
-    monkeypatch.setattr(backends, "HAS_RUST_QA", True)
-    monkeypatch.setattr(backends, "_rust_ising_energy", fake_energy)
+@pytest.mark.parametrize("backend", ["auto", "rust", "python"])
+def test_a_large_model_has_the_same_energy_on_the_engine(backend: BackendChoice) -> None:
+    """More than twenty qubits go to the engine, with a missing spin as ``+1``."""
+    if backend != "python":
+        require_engine()
     model = IsingModel(
-        h={0: 0.25, 20: -0.5},
-        J={(20, 0): -1.25},
+        h={0: 0.25, 20: -0.5, 7: 0.125},
+        J={(20, 0): -1.25, (3, 7): 2.0},
         offset=1.0,
         n_qubits=21,
     )
-    assert model.energy({0: -1, 20: 1}) == -7.5
-    assert captured == [
-        [0, 20],
-        [0.25, -0.5],
-        [0],
-        [20],
-        [-1.25],
-        [-1] + [1] * 20,
-        1.0,
-    ]
-
-
-def test_explicit_missing_native_energy_fails(monkeypatch: pytest.MonkeyPatch) -> None:
-    """An explicit Rust request never silently falls back."""
-    monkeypatch.setattr(backends, "HAS_RUST_QA", False)
-    with pytest.raises(RuntimeError, match="unavailable"):
-        simple_ising().energy({}, backend="rust")
+    assert model.energy({0: -1, 20: 1, 3: -1}, backend=backend) == -0.375
+    assert model.energy({}, backend=backend) == 1.625
 
 
 @pytest.mark.parametrize(

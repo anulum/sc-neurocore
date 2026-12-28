@@ -41,17 +41,11 @@ def test_dwave_interface_rejects_invalid_configuration(
         DWaveInterface(**unsafe(kwargs))
 
 
-def test_dwave_fallback_is_bounded(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Missing Ocean dependencies use no more than 20 local reads."""
-    monkeypatch.setattr(backends, "HAS_DWAVE", False)
-    monkeypatch.setattr(backends, "HAS_DIMOD", False)
-    interface = DWaveInterface(num_reads=50)
-    assert interface.available is False
-    result = interface.solve_ising(simple_ising())
-    assert result["backend"] == "simulated_annealing_fallback"
-    assert result["num_reads"] == 20
+@pytest.mark.parametrize("model", [unsafe("bad"), IsingModel()])
+def test_a_submission_needs_a_model_with_a_qubit(model: IsingModel) -> None:
+    """Neither a text nor an empty model is sent or annealed."""
     with pytest.raises(ValueError, match="non-empty"):
-        interface.solve_ising(unsafe("bad"))
+        DWaveInterface().solve_ising(model)
 
 
 def test_dwave_qpu_contract(monkeypatch: pytest.MonkeyPatch) -> None:

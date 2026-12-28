@@ -16,8 +16,6 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from sc_neurocore.bridges import annealing_backends as backends
-from sc_neurocore.bridges import annealing_io
 from sc_neurocore.bridges.quantum_annealing import (
     AnnealingSchedule,
     GaugeTransform,
@@ -200,42 +198,14 @@ def test_json_exports_are_canonical_and_replace_atomically(tmp_path: Path) -> No
     assert not tuple(tmp_path.glob(".*.tmp"))
 
 
-def test_atomic_export_cleans_temporary_file_on_replace_failure(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """An install failure leaves neither destination nor temporary residue."""
-
-    def fail_replace(source: object, destination: object) -> None:
-        raise OSError(f"cannot replace {source} with {destination}")
-
-    monkeypatch.setattr(annealing_io, "_install_temporary", fail_replace)
+def test_an_export_that_cannot_be_put_in_place_leaves_nothing(tmp_path: Path) -> None:
+    """A folder in the place of the file stays as it was, and no temporary file is left."""
     destination = tmp_path / "model.json"
-    with pytest.raises(OSError, match="cannot replace"):
+    destination.mkdir()
+    with pytest.raises(OSError):
         export_ising_json(simple_ising(), destination)
-    assert not destination.exists()
-    assert not tuple(tmp_path.iterdir())
-
-
-def test_bqm_export_optional_contract(monkeypatch: pytest.MonkeyPatch) -> None:
-    """BQM export returns None without dimod and forwards spin data when present."""
-    monkeypatch.setattr(backends, "HAS_DIMOD", False)
-    assert export_bqm(simple_ising()) is None
-
-    captured: tuple[object, ...] = ()
-
-    class FakeDimod:
-        @staticmethod
-        def BinaryQuadraticModel(*args: object) -> str:
-            nonlocal captured
-            captured = args
-            return "bqm"
-
-    monkeypatch.setattr(backends, "HAS_DIMOD", True)
-    monkeypatch.setattr(backends, "dimod", FakeDimod)
-    model = simple_ising()
-    assert export_bqm(model) == "bqm"
-    assert captured == (model.h, model.J, model.offset, "SPIN")
+    assert list(tmp_path.iterdir()) == [destination]
+    assert not list(destination.iterdir())
 
 
 def test_exports_reject_wrong_model_types(tmp_path: Path) -> None:

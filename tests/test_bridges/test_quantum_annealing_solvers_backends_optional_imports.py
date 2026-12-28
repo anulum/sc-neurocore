@@ -6,53 +6,110 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Focused free-test suite (optional_imports) from former test_quantum_annealing_solvers_backends.py
 
-"""Tests of the optional annealing backend imports and their fallbacks."""
+"""The annealing bridge without its optional packages, in an installation that lacks them."""
 
 from __future__ import annotations
 
-import builtins
 import importlib
-import pytest
 import sys
 import types
-from collections.abc import (
-    Mapping,
-    Sequence,
+from typing import Any
+
+import pytest
+
+from sc_neurocore.bridges import annealing_backends as backends
+from tests.engine_requirement import require_engine
+from tests.studio_reduced_interpreter import reduced_interpreter, run_in_reduced_interpreter
+
+_BARE_PROGRAM = """
+import json
+from sc_neurocore.bridges import annealing_backends as backends
+from sc_neurocore.bridges.quantum_annealing import (
+    DWaveInterface, EnergyLandscape, IsingModel, SimulatedAnnealer, export_bqm,
 )
-from sc_neurocore.bridges import (
-    annealing_backends as backends,
-)
-from tests.test_bridges.quantum_annealing_test_helpers import (
-    unsafe,
-)
+
+model = IsingModel(h={0: 0.5}, J={(0, 1): -1.0, (1, 11): 0.25}, n_qubits=12)
+large = IsingModel(h={0: 0.5}, J={(0, 24): -1.0}, n_qubits=25)
+quick = {"n_sweeps": 3, "seed": 7}
 
 
-def test_optional_import_fallbacks(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Missing dimod and D-Wave imports leave explicit unavailable state."""
-    real_import = builtins.__import__
-
-    def guarded_import(
-        name: str,
-        globals: Mapping[str, object] | None = None,
-        locals: Mapping[str, object] | None = None,
-        fromlist: Sequence[str] = (),
-        level: int = 0,
-    ) -> object:
-        if name == "dimod" or name == "dwave.system" or name.startswith("dwave."):
-            raise ImportError(name)
-        return real_import(name, globals, locals, fromlist, level)
-
+def refusal(call):
     try:
-        monkeypatch.setattr(builtins, "__import__", guarded_import)
-        module = importlib.reload(backends)
-        assert module.HAS_DIMOD is False
-        assert module.dimod is None
-        assert module.HAS_DWAVE is False
-        assert module.DWaveSampler is None
-        assert module.EmbeddingComposite is None
-    finally:
-        monkeypatch.setattr(builtins, "__import__", real_import)
-        importlib.reload(backends)
+        return repr(call())
+    except RuntimeError as error:
+        return str(error)
+
+
+print(json.dumps({
+    "flags": [backends.HAS_RUST_QA, backends.HAS_DIMOD, backends.HAS_DWAVE],
+    "refusals": {
+        "energy": refusal(lambda: model.energy({}, backend="rust")),
+        "batch": refusal(lambda: EnergyLandscape(backend="rust").analyze(model, [{}])),
+        "solver": refusal(lambda: SimulatedAnnealer(backend="rust", **quick).solve_ising(model, 1)),
+        "submission": refusal(backends.require_dwave_components),
+    },
+    "energy": large.energy({24: -1}),
+    "solver": SimulatedAnnealer(**quick).solve_ising(model, 1)["backend"],
+    "landscape": EnergyLandscape().analyze(model)["min_energy"],
+    "available": DWaveInterface().available,
+    "reads": [DWaveInterface(num_reads=n).solve_ising(IsingModel(h={0: 1.0})) for n in (7, 50)],
+    "bqm": export_bqm(model),
+}))
+"""
+
+
+@pytest.fixture(scope="module")
+def bare(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
+    """Return the answers of the bridge where neither the engine nor dimod is installed."""
+    python = reduced_interpreter(
+        tmp_path_factory.mktemp("bare") / "environment",
+        withheld=["sc-neurocore-engine", "dimod"],
+    )
+    return run_in_reduced_interpreter(python, _BARE_PROGRAM)
+
+
+def test_an_installation_without_the_packages_says_so(bare: dict[str, Any]) -> None:
+    """No optional package is reported where none is installed."""
+    assert bare["flags"] == [False, False, False]
+    assert bare["available"] is False
+    assert bare["bqm"] is None
+
+
+def test_without_a_quantum_processor_at_most_twenty_reads_are_annealed(
+    bare: dict[str, Any],
+) -> None:
+    """The interface anneals here, says so, and bounds the reads."""
+    assert [answer["num_reads"] for answer in bare["reads"]] == [7, 20]
+    assert {answer["backend"] for answer in bare["reads"]} == {"simulated_annealing_fallback"}
+    assert {answer["best_energy"] for answer in bare["reads"]} == {-1.0}
+
+
+def test_an_explicit_choice_of_an_absent_backend_is_refused(bare: dict[str, Any]) -> None:
+    """Whoever names a backend is never given another one."""
+    assert bare["refusals"] == {
+        "energy": "Rust quantum-annealing energy backend is unavailable",
+        "batch": "Rust quantum-annealing batch backend is unavailable",
+        "solver": "Rust quantum-annealing solver backend is unavailable",
+        "submission": "D-Wave Ocean SDK and dimod are required for QPU submission",
+    }
+
+
+def test_the_automatic_choice_works_without_the_engine(bare: dict[str, Any]) -> None:
+    """Models that would go to the engine are computed in Python where it is absent."""
+    assert bare["energy"] == 1.5
+    assert bare["solver"] == "python"
+    assert bare["landscape"] == -1.75
+
+
+def test_the_engine_gives_its_kernels() -> None:
+    """With the engine installed, the bridge hands out the three kernels of the engine."""
+    require_engine()
+    import sc_neurocore_engine.quantum as native
+
+    assert backends.HAS_RUST_QA is True
+    assert backends.require_rust_energy() is native.get_ising_energy()
+    assert backends.require_rust_batch_energy() is native.get_batch_ising_energy()
+    assert backends.require_rust_annealer() is native.get_simulated_annealing()
 
 
 def test_optional_import_success(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -85,89 +142,3 @@ def test_optional_import_success(monkeypatch: pytest.MonkeyPatch) -> None:
         sys.modules.pop("dwave", None)
         sys.modules.pop("dwave.system", None)
         importlib.reload(backends)
-
-
-def test_native_import_fallback_clears_incomplete_backend(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A missing native module leaves every native capability disabled."""
-    real_import = builtins.__import__
-
-    def guarded_import(
-        name: str,
-        globals: Mapping[str, object] | None = None,
-        locals: Mapping[str, object] | None = None,
-        fromlist: Sequence[str] = (),
-        level: int = 0,
-    ) -> object:
-        if name == "sc_neurocore_engine.quantum":
-            raise ImportError(name)
-        return real_import(name, globals, locals, fromlist, level)
-
-    try:
-        monkeypatch.setattr(builtins, "__import__", guarded_import)
-        module = importlib.reload(backends)
-        assert module.HAS_RUST_QA is False
-        assert module._rust_ising_energy is None
-        assert module._rust_batch_energy is None
-        assert module._rust_simulated_annealing is None
-    finally:
-        monkeypatch.setattr(builtins, "__import__", real_import)
-        importlib.reload(backends)
-
-
-def test_backend_require_helpers_fail_closed(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Explicit missing optional backends raise stable errors."""
-    monkeypatch.setattr(backends, "HAS_RUST_QA", False)
-    monkeypatch.setattr(backends, "HAS_DIMOD", False)
-    monkeypatch.setattr(backends, "HAS_DWAVE", False)
-    assert backends.build_spin_bqm({}, {}, 0.0) is None
-    with pytest.raises(RuntimeError, match="energy backend"):
-        backends.require_rust_energy()
-    with pytest.raises(RuntimeError, match="batch backend"):
-        backends.require_rust_batch_energy()
-    with pytest.raises(RuntimeError, match="solver backend"):
-        backends.require_rust_annealer()
-    with pytest.raises(RuntimeError, match="Ocean SDK"):
-        backends.require_dwave_components()
-
-
-def test_backend_require_helpers_return_configured_kernels(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Configured native kernels and dimod objects are returned unchanged."""
-    energy = unsafe(lambda *args: 0.0)
-    batch = unsafe(lambda *args: [0.0])
-    annealer = unsafe(lambda *args: {})
-
-    class FakeDimod:
-        @staticmethod
-        def BinaryQuadraticModel(*args: object) -> tuple[object, ...]:
-            return args
-
-    class FakeSampler:
-        pass
-
-    class FakeComposite:
-        pass
-
-    monkeypatch.setattr(backends, "HAS_RUST_QA", True)
-    monkeypatch.setattr(backends, "_rust_ising_energy", energy)
-    monkeypatch.setattr(backends, "_rust_batch_energy", batch)
-    monkeypatch.setattr(backends, "_rust_simulated_annealing", annealer)
-    monkeypatch.setattr(backends, "HAS_DIMOD", True)
-    monkeypatch.setattr(backends, "HAS_DWAVE", True)
-    monkeypatch.setattr(backends, "dimod", FakeDimod)
-    monkeypatch.setattr(backends, "DWaveSampler", FakeSampler)
-    monkeypatch.setattr(backends, "EmbeddingComposite", FakeComposite)
-
-    assert backends.require_rust_energy() is energy
-    assert backends.require_rust_batch_energy() is batch
-    assert backends.require_rust_annealer() is annealer
-    assert backends.build_spin_bqm({0: 1.0}, {}, 0.5) == (
-        {0: 1.0},
-        {},
-        0.5,
-        "SPIN",
-    )
-    assert backends.require_dwave_components() == (FakeDimod, FakeSampler, FakeComposite)

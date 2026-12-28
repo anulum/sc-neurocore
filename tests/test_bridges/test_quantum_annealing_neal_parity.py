@@ -12,10 +12,8 @@ implementation (`SimulatedAnnealer`) against the reference D-Wave
 sampler `neal.SimulatedAnnealingSampler`, used as ground truth for
 correctness of the Ising/QUBO formulation.
 
-Closes follow-up task #51.
-
 Both samplers share identical thermodynamics (Metropolis spin
-flips with a linear inverse-temperature schedule β: β_start → β_end)
+flips with a geometric inverse-temperature schedule β: β_start → β_end)
 so the **best energies** they return on the same model should agree
 to within a few percent for sufficient sweeps and reads. We do
 **not** require exact spin-configuration agreement — degenerate
@@ -28,23 +26,27 @@ Tested invariants:
    matches D-Wave's convention (H = Σ h_i s_i + Σ J_ij s_i s_j).
 2. `SimulatedAnnealer`'s best energy is within tolerance of neal's
    best energy on planted-ground-state instances.
-3. Mean over many reads is bounded by neal's mean (sanity check on
-   sampling distribution).
+3. A model exported to dimod has the energy of our model in every state.
 """
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 import pytest
-from typing import Any
 
 neal: Any = pytest.importorskip("neal")
 dimod: Any = pytest.importorskip("dimod")
 
+from sc_neurocore.bridges import annealing_backends as backends
 from sc_neurocore.bridges.quantum_annealing import (
+    DWaveInterface,
     IsingModel,
     SimulatedAnnealer,
+    export_bqm,
 )
+from tests.test_bridges.quantum_annealing_test_helpers import simple_ising, spin_assignments
 
 
 # ───────────────────────── helpers ─────────────────────────
@@ -88,8 +90,8 @@ def _neal_best_energy(
     num_reads: int,
     seed: int,
     sweeps: int,
-) -> tuple[float, dict[int, int], float]:
-    """Run neal and return (best_energy, best_spins, mean_energy)."""
+) -> tuple[float, dict[int, int]]:
+    """Run neal and return its best energy with the spins that reach it."""
     bqm = _to_neal_bqm(model)
     sampler = neal.SimulatedAnnealingSampler()
     sampleset = sampler.sample(
@@ -102,8 +104,7 @@ def _neal_best_energy(
     best_idx = int(np.argmin(record.energy))
     best_sample = sampleset.samples()[best_idx]
     best_spins = {int(k): int(v) for k, v in dict(best_sample).items()}
-    mean_e = float(np.mean(record.energy))
-    return float(record.energy[best_idx]), best_spins, mean_e
+    return float(record.energy[best_idx]), best_spins
 
 
 # ───────────────────────── tests ─────────────────────────
@@ -124,13 +125,40 @@ def test_energy_function_matches_dimod(n: int, p: float, seed: int) -> None:
         )
 
 
+def test_the_exported_model_is_a_spin_model_of_dimod() -> None:
+    """The export keeps the biases, couplings and offset, so every state has the same energy."""
+    model = simple_ising()
+    model.offset = 0.75
+    exported = export_bqm(model)
+    assert backends.HAS_DIMOD is True
+    assert isinstance(exported, dimod.BinaryQuadraticModel)
+    assert exported.vartype is dimod.SPIN
+    assert dict(exported.linear) == model.h
+    assert exported.num_interactions == len(model.J)
+    for state in spin_assignments(3):
+        assert float(exported.energy(state)) == pytest.approx(
+            model.energy(state, backend="python"), abs=1e-12
+        )
+
+
+def test_dimod_alone_does_not_reach_a_quantum_processor() -> None:
+    """Without the package of the samplers the interface anneals here, with at most 20 reads."""
+    interface = DWaveInterface(num_reads=50)
+    assert interface.available is backends.HAS_DWAVE is False
+    result = interface.solve_ising(simple_ising())
+    assert result["backend"] == "simulated_annealing_fallback"
+    assert result["num_reads"] == len(result["samples"]) == 20
+    with pytest.raises(RuntimeError, match="Ocean SDK"):
+        backends.require_dwave_components()
+
+
 @pytest.mark.parametrize("n,seed", [(10, 100), (20, 200), (30, 300)])
 def test_planted_ground_state_recovered(n: int, seed: int) -> None:
     """Both samplers should find energy close to the planted GS."""
     model, planted = _build_planted_ising(n, p=0.3, coupling=1.0, seed=seed)
     planted_energy = model.energy(planted, backend="python")
 
-    neal_best, _, _ = _neal_best_energy(
+    neal_best, _ = _neal_best_energy(
         model,
         num_reads=20,
         seed=seed,
@@ -170,7 +198,7 @@ def test_random_ising_best_energy_within_tolerance(n: int, seed: int) -> None:
                 J[(i, j)] = float(rng.choice([-1.0, 1.0]))
     model = IsingModel(h=h, J=J, offset=0.0, n_qubits=n, source="random_pm1")
 
-    neal_best, _, _ = _neal_best_energy(
+    neal_best, _ = _neal_best_energy(
         model,
         num_reads=50,
         seed=seed,
@@ -216,15 +244,14 @@ def test_offset_propagation() -> None:
 
 
 def test_returned_spin_assignment_is_valid_for_neal_best() -> None:
-    """neal's best spin assignment, fed to our `IsingModel.energy`,
-    must reproduce neal's reported best energy exactly.
+    """The best assignment of neal has the energy in our model that neal reports.
 
     This is the strictest cross-validation: it confirms that our
     Hamiltonian convention matches D-Wave's (no sign flip on J,
     no missing 1/2 factor, etc.).
     """
     model, _ = _build_planted_ising(n=20, p=0.25, coupling=1.0, seed=999)
-    neal_best, neal_spins, _ = _neal_best_energy(
+    neal_best, neal_spins = _neal_best_energy(
         model,
         num_reads=10,
         seed=999,

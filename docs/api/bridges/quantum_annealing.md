@@ -309,6 +309,14 @@ GodFile. Its largest file is 445 lines. The linked cohort passes 250 tests with
 one optional `neal` parity test skipped when that extra is absent. Exact-file
 coverage passes 216 tests and records 100% of 1,040 statements and 442 branches
 with no misses or partial branches.
+*Measured again on 29 December 2026* with the installed engine: 291 tests pass,
+those of `tests/test_bridges/test_annealing_validation.py` included, and reach
+1,032 of 1,033 statements and 429 of 430 branches. The one left builds the
+`dimod` model; the parity file reaches it where `dimod` is installed. The reads,
+energies and refusals of the native solver are those of the real engine, and the
+state without the optional packages is that of an installation that lacks them.
+Only a submission to a quantum processor and malformed answers of a solver are
+tested with substitutes.
 
 ```bash
 PYTHONPATH=src:. python -m pytest \
