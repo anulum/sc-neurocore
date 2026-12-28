@@ -6,22 +6,23 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Fisher-Posner LIF contract tests
 
+"""Refusals and the reset of the neuron with a spin pool of its own."""
+
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
 from sc_neurocore.quantum_cognition.fisher_posner import (
     HybridFisherPosnerLIF,
-    HybridFisherPosnerLIFNeuron,
 )
 from sc_neurocore.quantum_cognition.spin_pool import SpinPoolMPS
 
 
 @pytest.fixture
 def spin_pool() -> SpinPoolMPS:
-    """A small deterministic spin pool for focused neuron contract tests."""
+    """Return a small deterministic spin pool for focused neuron contract tests."""
     return SpinPoolMPS(n_sites=4)
 
 
@@ -32,7 +33,7 @@ def test_hybrid_lif_rejects_non_integer_neuron_ids(
 ) -> None:
     """Neuron identifiers must be real integer site indices, not aliases."""
     with pytest.raises(TypeError, match="neuron_id"):
-        HybridFisherPosnerLIF(neuron_id, spin_pool)  # type: ignore[arg-type]
+        HybridFisherPosnerLIF(cast(Any, neuron_id), spin_pool)
 
 
 @pytest.mark.parametrize(
@@ -89,41 +90,12 @@ def test_hybrid_lif_rejects_non_finite_voltage_assignment(spin_pool: SpinPoolMPS
 
 def test_hybrid_lif_reset_alias_restores_resting_state(spin_pool: SpinPoolMPS) -> None:
     """The NeuronProtocol reset alias must delegate to the state reset path."""
-    neuron = HybridFisherPosnerLIF(0, spin_pool)
+    neuron = HybridFisherPosnerLIF(0, spin_pool, atp_initial=0.6)
     neuron.v = -55.0
     neuron.atp_level = 0.2
 
     neuron.reset()
 
     assert neuron.v == -70.0
-    assert neuron.atp_level == 1.0
+    assert neuron.atp_level == 0.6
     assert neuron.get_state()["total_steps"] == 0
-
-
-def test_population_wrapper_wraps_sites_and_exposes_contract_methods() -> None:
-    """The population wrapper must expose stable state, reset, and repr paths."""
-    HybridFisherPosnerLIFNeuron._reset_pools()
-
-    first = HybridFisherPosnerLIFNeuron(n_sites=1)
-    second = HybridFisherPosnerLIFNeuron(n_sites=1)
-    second.v = -55.0
-    second.reset_state()
-    state: dict[str, Any] = second.get_state()
-
-    assert first.get_state()["neuron_id"] == 0
-    assert state["neuron_id"] == 0
-    assert second.v_threshold == -50.0
-    assert second.v_rest == -70.0
-    assert second.v == -70.0
-    assert "HybridFisherPosnerLIFNeuron" in repr(second)
-
-
-def test_population_wrapper_rejects_non_finite_voltage_assignment() -> None:
-    """The wrapper voltage alias must enforce the inner neuron's finite state."""
-    HybridFisherPosnerLIFNeuron._reset_pools()
-    neuron = HybridFisherPosnerLIFNeuron()
-
-    with pytest.raises(ValueError, match="v"):
-        neuron.v = float("inf")
-
-    assert neuron.v == -70.0

@@ -54513,7 +54513,7 @@ atp_basal_regeneration : float
 - **get_state**()
   - Return full neuron state for checkpointing.
 - **reset_state**()
-  - Reset to resting potential and full ATP.
+  - Reset to the resting potential and the initial ATP.
 - **reset**()
   - Alias for reset_state (NeuronProtocol compatibility).
 - **v**()
@@ -54526,12 +54526,33 @@ atp_basal_regeneration : float
 ### Class `HybridFisherPosnerLIFNeuron`
 Population-compatible wrapper for HybridFisherPosnerLIF.
 
-This class creates its own SpinPoolMPS and wraps ``step()`` to return
-``0`` or ``1`` (integer spike flag) instead of ``(Vm, bool)``, making it
-compatible with ``Population(model='HybridFisherPosnerLIFNeuron', n=N)``.
+``step()`` returns the spike as ``0`` or ``1`` instead of ``(Vm, bool)``, as
+``Population(model='HybridFisherPosnerLIFNeuron', n=N)`` needs it.
 
-The underlying SpinPoolMPS is shared among all neurons in the same
-Population via class-level pool management.
+All neurons of the process that ask for the same ``n_sites`` share one pool. Each takes the
+next site, and after the last site the first one is used again. The neuron measures its pool
+and never evolves it; evolve ``spin_pool`` between the steps to couple the neurons.
+
+Parameters
+----------
+dt : float, default=1.0
+    Time step in milliseconds.
+v_rest : float, default=-70.0
+    Resting potential in millivolts.
+v_threshold : float, default=-50.0
+    Threshold in millivolts.
+v_reset : float, default=-70.0
+    Potential after a spike in millivolts.
+tau_m : float, default=20.0
+    Membrane time constant in milliseconds.
+atp_initial : float, default=1.0
+    Resource at the start and after a reset, 0 to 1.
+atp_consumption : float, default=0.05
+    Resource that one spike takes.
+atp_basal_regeneration : float, default=0.001
+    Recovery of the resource in one step without the pool.
+n_sites : int, default=32
+    Sites of the shared pool.
 
 - **__init__**(dt, v_rest, v_threshold, v_reset, tau_m, atp_initial, atp_consumption, atp_basal_regeneration, n_sites)
 - **step**(I_in)
@@ -54540,6 +54561,8 @@ Population via class-level pool management.
   - Return the inner neuron's membrane voltage.
 - **v**(value)
   - Assign a finite membrane voltage through the wrapper alias.
+- **spin_pool**()
+  - Return the pool that this neuron shares with the others of the same size.
 - **v_threshold**()
   - Return the inner neuron's spike threshold.
 - **v_rest**()
@@ -54549,7 +54572,7 @@ Population via class-level pool management.
 - **reset**()
   - Reset the wrapped neuron state for NeuronProtocol compatibility.
 - **reset_state**()
-  - Reset the wrapped neuron state to rest and full ATP.
+  - Reset the wrapped neuron to rest and to its initial ATP.
 - **__repr__**()
   - Return compact debug telemetry for the population wrapper.
 

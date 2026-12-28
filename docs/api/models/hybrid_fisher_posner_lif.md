@@ -63,13 +63,12 @@ product state in which $\eta = 0$, and measuring keeps it so. In a network the n
 therefore a leaky integrate-and-fire cell with a resource: the pump current is
 $-A$, and with a full resource a constant current has to exceed 21 instead of 20.
 
-To couple neurons through the spins, use `HybridFisherPosnerLIF` with a `SpinPoolMPS` of
-your own and evolve that pool between the steps. See the
+To couple neurons through the spins, evolve the pool between the steps: `spin_pool` gives the
+shared one, and `HybridFisherPosnerLIF` takes a `SpinPoolMPS` of your own. See the
 [quantum cognition package](../quantum_cognition.md).
 
-All instances of one process share one pool. The first instance sets its size, so a
-different `n_sites` of a later instance has no effect, and more instances than sites use
-the sites again from the beginning.
+All instances of one process with the same `n_sites` share one pool, and more instances than
+sites use the sites again from the beginning.
 
 ## Measured behaviour
 
@@ -101,8 +100,8 @@ print(sum(spikes), state["metabolic_failures"], round(state["atp_level"], 3))
 # 36 482 0.02
 ```
 
-`reset()` returns the potential to rest, the resource to 1 and the counters to 0. It does
-not restore `atp_initial` and does not touch the pool.
+`reset()` returns the potential to rest, the resource to `atp_initial` and the counters to 0.
+It does not touch the pool.
 
 ## Backends
 

@@ -47,6 +47,7 @@ References
 from __future__ import annotations
 
 import math
+import operator
 from typing import Any
 
 from .spin_pool import SpinPoolMPS
@@ -160,10 +161,9 @@ class HybridFisherPosnerLIF:
         self.tau_m = _positive_float(tau_m, "tau_m")
         self.Vm = self.v_rest
 
-        # Alias for Population compatibility (Population reads neuron.v)
-
         # Metabolic parameters
-        self.atp_level = _unit_interval_float(atp_initial, "atp_initial")
+        self._atp_initial = _unit_interval_float(atp_initial, "atp_initial")
+        self.atp_level = self._atp_initial
         self.atp_consumption = _positive_unit_float(atp_consumption, "atp_consumption")
         self.atp_basal_regeneration = _nonnegative_float(
             atp_basal_regeneration,
@@ -241,9 +241,9 @@ class HybridFisherPosnerLIF:
         }
 
     def reset_state(self) -> None:
-        """Reset to resting potential and full ATP."""
+        """Reset to the resting potential and the initial ATP."""
         self.Vm = self.v_rest
-        self.atp_level = 1.0
+        self.atp_level = self._atp_initial
         self.is_spiking = False
         self._total_spikes = 0
         self._metabolic_failures = 0
@@ -274,17 +274,37 @@ class HybridFisherPosnerLIF:
 class HybridFisherPosnerLIFNeuron:
     """Population-compatible wrapper for HybridFisherPosnerLIF.
 
-    This class creates its own SpinPoolMPS and wraps ``step()`` to return
-    ``0`` or ``1`` (integer spike flag) instead of ``(Vm, bool)``, making it
-    compatible with ``Population(model='HybridFisherPosnerLIFNeuron', n=N)``.
+    ``step()`` returns the spike as ``0`` or ``1`` instead of ``(Vm, bool)``, as
+    ``Population(model='HybridFisherPosnerLIFNeuron', n=N)`` needs it.
 
-    The underlying SpinPoolMPS is shared among all neurons in the same
-    Population via class-level pool management.
+    All neurons of the process that ask for the same ``n_sites`` share one pool. Each takes the
+    next site, and after the last site the first one is used again. The neuron measures its pool
+    and never evolves it; evolve ``spin_pool`` between the steps to couple the neurons.
+
+    Parameters
+    ----------
+    dt : float, default=1.0
+        Time step in milliseconds.
+    v_rest : float, default=-70.0
+        Resting potential in millivolts.
+    v_threshold : float, default=-50.0
+        Threshold in millivolts.
+    v_reset : float, default=-70.0
+        Potential after a spike in millivolts.
+    tau_m : float, default=20.0
+        Membrane time constant in milliseconds.
+    atp_initial : float, default=1.0
+        Resource at the start and after a reset, 0 to 1.
+    atp_consumption : float, default=0.05
+        Resource that one spike takes.
+    atp_basal_regeneration : float, default=0.001
+        Recovery of the resource in one step without the pool.
+    n_sites : int, default=32
+        Sites of the shared pool.
     """
 
-    # Class-level shared pool registry: pool_id → SpinPoolMPS
     _shared_pools: dict[int, SpinPoolMPS] = {}
-    _pool_counter: int = 0
+    _next_site: dict[int, int] = {}
 
     def __init__(
         self,
@@ -298,17 +318,12 @@ class HybridFisherPosnerLIFNeuron:
         atp_basal_regeneration: float = 0.001,
         n_sites: int = 32,
     ) -> None:
-        # Allocate a pool site for this neuron
-        pool_id = HybridFisherPosnerLIFNeuron._pool_counter
-        if pool_id not in HybridFisherPosnerLIFNeuron._shared_pools:
-            HybridFisherPosnerLIFNeuron._shared_pools[pool_id] = SpinPoolMPS(n_sites=n_sites)
-        pool = HybridFisherPosnerLIFNeuron._shared_pools[pool_id]
-
-        # Find next free site in the pool
-        site_idx = getattr(pool, "_next_site", 0)
-        if site_idx >= pool.n_sites:
-            site_idx = site_idx % pool.n_sites  # wrap around
-        pool._next_site = site_idx + 1  # type: ignore[attr-defined]
+        n_sites = operator.index(n_sites)
+        if n_sites not in self._shared_pools:
+            self._shared_pools[n_sites] = SpinPoolMPS(n_sites=n_sites)
+        pool = self._shared_pools[n_sites]
+        site_idx = self._next_site.get(n_sites, 0)
+        self._next_site[n_sites] = (site_idx + 1) % n_sites
 
         self._inner = HybridFisherPosnerLIF(
             neuron_id=site_idx,
@@ -339,6 +354,17 @@ class HybridFisherPosnerLIFNeuron:
         self._inner.v = value
 
     @property
+    def spin_pool(self) -> SpinPoolMPS:
+        """Return the pool that this neuron shares with the others of the same size.
+
+        Returns
+        -------
+        SpinPoolMPS
+            The shared pool.
+        """
+        return self._inner.spin_pool
+
+    @property
     def v_threshold(self) -> float:
         """Return the inner neuron's spike threshold."""
         return self._inner.v_threshold
@@ -357,18 +383,12 @@ class HybridFisherPosnerLIFNeuron:
         self._inner.reset_state()
 
     def reset_state(self) -> None:
-        """Reset the wrapped neuron state to rest and full ATP."""
+        """Reset the wrapped neuron to rest and to its initial ATP."""
         self._inner.reset_state()
 
     def __repr__(self) -> str:
         """Return compact debug telemetry for the population wrapper."""
         return f"HybridFisherPosnerLIFNeuron({self._inner!r})"
-
-    @classmethod
-    def _reset_pools(cls) -> None:
-        """Reset shared pool registry (for testing)."""
-        cls._shared_pools.clear()
-        cls._pool_counter = 0
 
 
 __all__ = ["HybridFisherPosnerLIF", "HybridFisherPosnerLIFNeuron"]

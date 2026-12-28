@@ -713,6 +713,10 @@ path = "tests/test_bridges/test_photonic_noc_contracts.py"
 rationale = "Limits of the photonic bridge"
 
 [[file]]
+path = "tests/test_fisher_posner_contracts.py"
+rationale = "Refusals and reset of the Fisher-Posner neuron"
+
+[[file]]
 path = "tests/test_layers/test_sc_learning_layer.py"
 rationale = "Drift, seeds and bounds of the learning layer"
 
@@ -16859,10 +16863,6 @@ rationale = "Exercise SC-NeuroCore: gotm brain learning step."
 [[file]]
 path = "tests/test_gotm_brain_package_import.py"
 rationale = "Exercise SC-NeuroCore: gotm brain package import."
-
-[[file]]
-path = "tests/test_gotm_brain_population_wrapper.py"
-rationale = "Exercise SC-NeuroCore: gotm brain population wrapper."
 
 [[file]]
 path = "tests/test_gotm_brain_text_extraction.py"

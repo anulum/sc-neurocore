@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6091
+    "test_files": 6090
   },
   "documentation": {
     "public_pages": [
@@ -5631,7 +5631,6 @@
       "tests/test_gotm_brain_index_repo.py",
       "tests/test_gotm_brain_learning_step.py",
       "tests/test_gotm_brain_package_import.py",
-      "tests/test_gotm_brain_population_wrapper.py",
       "tests/test_gotm_brain_text_extraction.py",
       "tests/test_gotm_brain_v_property.py",
       "tests/test_gpfa_em.py",
