@@ -453,6 +453,13 @@ jobs:
           python-version: "3.14.11"
           cache: pip
 
+      - name: Time limits in changed tests
+        # A fixed limit in a new or changed line of a test fails on a slower or busier host. The
+        # check runs in this job because it reads the page's tests with the page's TypeScript.
+        env:
+          BASE: ${{ steps.coverage-policy.outputs.base }}
+        run: python tools/time_limit_ratchet.py --base "$BASE"
+
       - name: Install Icarus Verilog for Studio co-simulation
         run: |
           sudo apt-get update -qq

@@ -701,6 +701,26 @@ The dependency audits and the measurements of the Rust and Go documentation use
 it. The receipt of every audit command names the limit it ran under in
 `limit_seconds`.
 
+Tests follow the same rule: a Python test takes its limits from `time_limit()`, a
+test of the Studio page from `hostTime()` in `studio/frontend/src/hostTime.ts`.
+`tools/time_limit_ratchet.py` compares the tests with a revision and refuses a
+fixed limit in a new or changed line. The CI compares every push with the commit
+`main` had before it:
+
+```bash
+git add tests studio/frontend
+python tools/time_limit_ratchet.py --base origin/main
+```
+
+Page tests are read with the TypeScript compiler of `studio/frontend`, so run
+`npm ci` there first. Two kinds of number are no limit of this sort:
+
+- A test that lets a limit expire on purpose says so on the line itself, with a
+  comment such as `# expires: the server never answers`, or `// expires:` in
+  TypeScript.
+- A wait that counts something other than time names it, for example
+  `cell.wait(clocks=200)` for the clocks of a simulated circuit.
+
 ### Page index for language models
 
 `docs/llms.txt` follows the [llms.txt proposal](https://llmstxt.org/): one line for every page of the site's navigation,
