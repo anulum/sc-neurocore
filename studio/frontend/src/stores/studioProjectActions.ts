@@ -117,6 +117,27 @@ export function createStudioProjectActions(
   const refreshBoth = async (): Promise<void> => {
     await Promise.all([get().listServerProjects(), get().listDeletedServerProjects()]);
   };
+  // Another session has changed the projects since the lists on the page were read, so they no longer say what is there.
+  const listsAreOld = (error: unknown): boolean =>
+    error instanceof StudioRequestError && (error.status === 404 || error.status === 409);
+  // The deletion or restore that was refused last, and why.
+  let refusal: { of: string; message: string } | null = null;
+  const changeProjects = async (of: string, change: () => Promise<unknown>, fallback: string): Promise<void> => {
+    const awaited = askedNow();
+    try {
+      await change();
+      if (!awaited()) return;
+      // It has been done after all, so the page stops saying why it could not be. Any other message stays.
+      if (refusal?.of === of && refusal.message === get().error) set({ error: null });
+      await refreshBoth();
+    } catch (e) {
+      if (!awaited()) return;
+      const { error } = studioProjectFailureState(e, fallback);
+      refusal = { of, message: error };
+      set({ error });
+      if (listsAreOld(e)) await refreshBoth();
+    }
+  };
   return {
   saveProjectToServer: async (name) => {
     const { projectRevision, projectSaveNotice } = get();
@@ -237,30 +258,13 @@ export function createStudioProjectActions(
   listServerProjects: listLoad(set, "serverProjectsError",
     async () => studioProjectListLoadedState(await apiListProjects()), askedNow),
 
-  deleteServerProject: async (name, projectId) => {
-    const awaited = askedNow();
-    try {
-      await apiDeleteProject(name, projectId);
-      if (awaited()) await refreshBoth();
-    } catch (e) {
-      if (!awaited()) return;
-      set(studioProjectFailureState(e, "Project delete failed"));
-      // The list on the page still names a project that is gone, or that another one has replaced.
-      if (e instanceof StudioRequestError && (e.status === 404 || e.status === 409)) await refreshBoth();
-    }
-  },
+  deleteServerProject: (name, projectId) =>
+    changeProjects(`delete ${name}`, () => apiDeleteProject(name, projectId), "Project delete failed"),
 
   listDeletedServerProjects: listLoad(set, "deletedProjectsError",
     async () => studioProjectDeletedListedState((await apiListDeletedProjects()).deleted), askedNow),
 
-  restoreDeletedServerProject: async (token) => {
-    const awaited = askedNow();
-    try {
-      await apiRestoreProject(token);
-      if (awaited()) await refreshBoth();
-    } catch (e) {
-      if (awaited()) set(studioProjectFailureState(e, "Project restore failed"));
-    }
-  },
+  restoreDeletedServerProject: (token) =>
+    changeProjects(`restore ${token}`, () => apiRestoreProject(token), "Project restore failed"),
   };
 }

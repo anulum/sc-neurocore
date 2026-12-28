@@ -10,7 +10,7 @@
 import type { Window } from "happy-dom";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { deleteProject, restoreProject } from "../api/client";
+import { deleteProject, restoreProject, saveProject } from "../api/client";
 import { STUDIO_AUTO_SIMULATE_DELAY_MS } from "../studioAutoSimulation";
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import { buildModelLinkUrl, buildStudioShareUrl } from "../studioUrlState";
@@ -109,6 +109,45 @@ describe("server projects", () => {
     const refusal = await refusalOf(() => restoreProject("unknown-token"));
     await get().restoreDeletedServerProject("unknown-token");
     expect(get().error).toBe(refusal);
+  });
+
+  it("says that the name of a deleted project is in use, and lists the project of another session that has it", async () => {
+    await get().saveProjectToServer("zeta");
+    const own = get().projectSaveResult?.project_id;
+    await get().deleteServerProject("zeta", null);
+    const deleted = get().deletedProjects.find((project) => project.name === "zeta");
+    if (deleted === undefined) throw new Error("The trash does not list the deleted project.");
+    const taken = await saveProject("zeta", { duration: 12 });
+    expect(get().serverProjects.map((project) => project.name)).not.toContain("zeta");
+
+    await get().restoreDeletedServerProject(deleted.token);
+    expect(get().error).toBe("the name of the deleted project is in use. Nothing was changed: the deleted project stays in the trash, "
+      + "and what has the name stays as it is. To restore the deleted project, first delete the project that has its name now; "
+      + "that one can be restored later, too.");
+    expect(get().serverProjects.find((project) => project.name === "zeta")).toMatchObject({ project_id: taken.project_id });
+    expect(get().deletedProjects.map((project) => project.token)).toContain(deleted.token);
+
+    // What the sentence says to do does it; the sentence stays until then.
+    const advice = get().error;
+    await get().deleteServerProject("zeta", taken.project_id);
+    expect(get().error).toBe(advice);
+    await get().restoreDeletedServerProject(deleted.token);
+    expect(get().error).toBeNull();
+    expect(get().serverProjects.find((project) => project.name === "zeta")).toMatchObject({ project_id: own });
+  });
+
+  it("takes a deleted project out of the list when another session has restored it", async () => {
+    await get().saveProjectToServer("eta");
+    await get().deleteServerProject("eta", null);
+    const deleted = get().deletedProjects.find((project) => project.name === "eta");
+    if (deleted === undefined) throw new Error("The trash does not list the deleted project.");
+    await restoreProject(deleted.token);
+
+    const refusal = await refusalOf(() => restoreProject(deleted.token));
+    await get().restoreDeletedServerProject(deleted.token);
+    expect(get().error).toBe(refusal);
+    expect(get().deletedProjects.map((project) => project.token)).not.toContain(deleted.token);
+    expect(get().serverProjects.map((project) => project.name)).toContain("eta");
   });
 
   it("reports a trash, a save and a list that cannot reach a service that is gone, and keeps the list it had", async () => {

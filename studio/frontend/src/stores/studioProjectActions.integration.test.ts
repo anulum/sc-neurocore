@@ -448,7 +448,7 @@ describe("a name that another project has taken", () => {
     expect(after?.project_id).not.toBe(before.project_id);
     expect(get().deletedProjects.filter((project) => project.name === "taken-listed")).toHaveLength(1);
 
-    useStudioStore.setState({ error: null });
+    // The project that has the name now can be deleted, and the refusal goes with it.
     await get().deleteServerProject("taken-listed", after?.project_id ?? null);
     expect(get().error).toBeNull();
     expect(listed()).toBeUndefined();
@@ -472,6 +472,12 @@ describe("deleting a project", () => {
     expect(get().error).toMatch(/^another writer held workspace 'held' /);
     expect(get().serverProjects).toBe(listed);
     expect(asked("GET /api/project/list")).toHaveLength(lists);
+
+    // Deleted after all, it takes no message with it that another action has left meanwhile.
+    useStudioStore.setState({ error: "A job failed." });
+    await get().deleteServerProject("held", project?.project_id ?? null);
+    expect(get().serverProjects.map(({ name }) => name)).not.toContain("held");
+    expect(get().error).toBe("A job failed.");
   });
 });
 

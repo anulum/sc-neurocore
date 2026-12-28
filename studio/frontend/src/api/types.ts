@@ -2739,10 +2739,10 @@ export interface ProjectBranchResponse {
   revision: number;
 }
 
-/** The 409 body of a save made from a revision that is no longer current. */
+/** The 409 body of a save made from a revision that is no longer current, or of a restore whose name is in use. */
 export interface WorkspaceConflictDetail {
   actual_revision: number;
-  error: "workspace_conflict";
+  error: "workspace_conflict" | "workspace_name_taken";
   expected_revision: number | null;
   reason: string;
 }

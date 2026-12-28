@@ -473,7 +473,9 @@ has none yet. Library callers receive `WorkspaceNameTaken`, a `WorkspaceConflict
 The Studio projects panel shows the trash under **Deleted (restorable)** with a
 restore action per entry, so recovery does not require an API call. Each entry
 has the time of its deletion. Projects of one name that were deleted within one
-second are numbered, the last one deleted first.
+second are numbered, the last one deleted first. When the service refuses to restore a
+project, the panel says why and reads both lists again, so that the project that has the
+name now is among the projects.
 
 Nothing leaves the trash on its own. Retention is an operator decision: remove
 a trashed directory to purge it, and it is gone.
