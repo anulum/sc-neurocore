@@ -157,7 +157,7 @@
               "path": { "type": "string", "minLength": 1 },
               "sha256": {
                 "anyOf": [
-                  { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+                  { "type": "string", "pattern": "^[0-9a-f]{64}$(?!\\n)" },
                   { "type": "null" }
                 ]
               }

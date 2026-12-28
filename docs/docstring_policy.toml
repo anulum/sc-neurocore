@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6750
+expected_file_count = 6751
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -747,6 +747,10 @@ rationale = "Drift, seeds and bounds of the learning layer"
 [[file]]
 path = "tests/test_quantum_qec_contracts.py"
 rationale = "What the repetition code corrects and refuses"
+
+[[file]]
+path = "tests/test_schema_text_patterns.py"
+rationale = "Refuse a line feed beside a name in the published schemas."
 
 [[file]]
 path = "tests/test_studio_event_detection.py"

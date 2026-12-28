@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6094
+    "test_files": 6095
   },
   "documentation": {
     "public_pages": [
@@ -7859,6 +7859,7 @@
       "tests/test_scaling_benchmark_rust_brunel.py",
       "tests/test_scaling_benchmark_seeds.py",
       "tests/test_schema_module_aliases.py",
+      "tests/test_schema_text_patterns.py",
       "tests/test_schema_validator_error_rendering.py",
       "tests/test_schema_validator_file_discovery.py",
       "tests/test_schema_validator_format_parity.py",

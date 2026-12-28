@@ -47,7 +47,7 @@ REVIEWS_FILE = Path("benchmarks/source_change_reviews.toml")
 _FIELDS = ("record", "path", "source_sha256", "reason")
 
 #: A SHA-256 digest as the records write it.
-_DIGEST = re.compile(r"^[0-9a-f]{64}$")
+_DIGEST = re.compile(r"[0-9a-f]{64}")
 
 
 @dataclass(frozen=True)
@@ -108,7 +108,7 @@ def load_reviews(repo_root: Path) -> dict[tuple[str, str], Review]:
             raise ValueError(
                 f"{REVIEWS_FILE}: review {index} needs exactly {', '.join(_FIELDS)}, nonempty"
             )
-        if not _DIGEST.match(entry["source_sha256"]):
+        if not _DIGEST.fullmatch(entry["source_sha256"]):
             raise ValueError(
                 f"{REVIEWS_FILE}: review {index}'s source_sha256 is not a SHA-256 digest"
             )

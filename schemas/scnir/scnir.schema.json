@@ -36,11 +36,11 @@
       "properties": {
         "instance_id": {
           "type": "string",
-          "pattern": "^[A-Za-z][A-Za-z0-9_.:-]{0,127}$"
+          "pattern": "^[A-Za-z][A-Za-z0-9_.:-]{0,127}$(?!\\n)"
         },
         "module_name": {
           "type": "string",
-          "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$"
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$(?!\\n)"
         },
         "ports": {
           "type": "array",
@@ -58,14 +58,14 @@
       "properties": {
         "port_name": {
           "type": "string",
-          "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$"
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$(?!\\n)"
         },
         "direction": {
           "enum": ["input", "output", "inout"]
         },
         "stream_id": {
           "type": "string",
-          "pattern": "^[A-Za-z][A-Za-z0-9_.:-]{0,127}$"
+          "pattern": "^[A-Za-z][A-Za-z0-9_.:-]{0,127}$(?!\\n)"
         },
         "signal_kind": {
           "enum": ["spike", "analogue_state", "weight"]
@@ -95,7 +95,7 @@
       "properties": {
         "stream_id": {
           "type": "string",
-          "pattern": "^[A-Za-z][A-Za-z0-9_.:-]{0,127}$"
+          "pattern": "^[A-Za-z][A-Za-z0-9_.:-]{0,127}$(?!\\n)"
         },
         "layer": {
           "type": "string",
@@ -341,7 +341,7 @@
       "properties": {
         "peer_stream_id": {
           "type": "string",
-          "pattern": "^[A-Za-z][A-Za-z0-9_.:-]{0,127}$"
+          "pattern": "^[A-Za-z][A-Za-z0-9_.:-]{0,127}$(?!\\n)"
         },
         "policy": {
           "enum": [

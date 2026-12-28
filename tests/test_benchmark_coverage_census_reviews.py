@@ -171,6 +171,11 @@ def test_a_review_that_applies_to_nothing_is_listed(tmp_path: Path) -> None:
             "source_sha256",
         ),
         (
+            f'schema_version = 1\n[[review]]\nrecord = "a.json"\npath = "p.rs"\nsource_sha256 = "{64 * "a"}\\n"\n'
+            'reason = "r"\n',
+            "source_sha256",
+        ),
+        (
             "schema_version = 1\n"
             + 2
             * f'[[review]]\nrecord = "a.json"\npath = "p.rs"\nsource_sha256 = "{64 * "a"}"\nreason = "r"\n',
@@ -191,6 +196,7 @@ def test_a_review_that_applies_to_nothing_is_listed(tmp_path: Path) -> None:
         "a schema version",
         "a missing field",
         "a malformed digest",
+        "a digest with a line feed",
         "a duplicate",
         "an absolute path",
         "a record outside the results",
