@@ -10072,8 +10072,9 @@ seed:
 Lightweight SSGF geometry-coupled Kuramoto solver.
 
 Maintains a latent vector *z* whose decoded geometry matrix W(t)
-feeds back into the micro-cycle, steering oscillators toward
-higher global coherence R.  Audio-mapping observables are derived
+feeds back into the micro-cycle.  Each outer step moves *z* down the
+gradient of the cost that its own micro-cycle reached, so the geometry
+follows the global coherence R.  Audio-mapping observables are derived
 from the resulting phase dynamics and spectral properties of W.
 
 - **__init__**(cfg)

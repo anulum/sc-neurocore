@@ -89,8 +89,9 @@ class SSGFEngine:
     """Lightweight SSGF geometry-coupled Kuramoto solver.
 
     Maintains a latent vector *z* whose decoded geometry matrix W(t)
-    feeds back into the micro-cycle, steering oscillators toward
-    higher global coherence R.  Audio-mapping observables are derived
+    feeds back into the micro-cycle.  Each outer step moves *z* down the
+    gradient of the cost that its own micro-cycle reached, so the geometry
+    follows the global coherence R.  Audio-mapping observables are derived
     from the resulting phase dynamics and spectral properties of W.
     """
 
@@ -215,14 +216,58 @@ class SSGFEngine:
         c_reg = 0.01 * np.sum(self.W**2) / (self.N * self.N)
         return float(c_micro + c_reg)
 
+    def _cost_gradient(self, path: list[np.ndarray[Any, Any]]) -> np.ndarray[Any, Any]:
+        """Differentiate the cost with respect to the latent vector.
+
+        The coherence depends on W through every step of the micro-cycle, so
+        its derivative is carried back along the phases of the cycle.
+
+        Parameters
+        ----------
+        path : list[np.ndarray[Any, Any]]
+            Phases before each micro-step, in their order. ``self.theta``
+            holds the phases after the last one.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            Derivative of the cost with respect to each latent number.
+        """
+        c = self.cfg
+        N = self.N
+        coupling = self.K + c.sigma_g * self.W
+
+        # Coherence term 1 - R at the end of the cycle
+        mean_phase = np.angle(np.mean(np.exp(1j * self.theta)))
+        d_theta = -np.sin(mean_phase - self.theta) / N
+        d_W = np.zeros((N, N))
+        for theta in reversed(path):
+            diff = theta[np.newaxis, :] - theta[:, np.newaxis]
+            d_W += c.dt * c.sigma_g * d_theta[:, np.newaxis] * np.sin(diff)
+            flow = d_theta[:, np.newaxis] * coupling * np.cos(diff)
+            field = c.field_pressure * np.sin(theta) * d_theta
+            d_theta = d_theta + c.dt * (flow.sum(axis=0) - flow.sum(axis=1) - field)
+
+        # Regulariser
+        d_W += 0.02 * self.W / (N * N)
+
+        # Decoder: both halves of the shell share one number, and 1 - exp(-W) is
+        # the derivative of its softplus
+        idx_upper = np.triu_indices(N, k=1)
+        shell = ((d_W + d_W.T) * -np.expm1(-self.W))[idx_upper]
+        d_z = np.zeros_like(self.z)
+        np.add.at(d_z, np.arange(len(shell)) % len(d_z), shell)
+        return d_z
+
     # ── Outer Cycle ──────────────────────────────────────────────────
 
     def outer_step(self) -> float:
         """Advance one SSGF outer cycle.
 
         The step runs the configured Kuramoto micro-cycle, refreshes the
-        spectral bridge, estimates a finite-difference gradient for the latent
-        geometry vector, and stores the cost history used by state snapshots.
+        spectral bridge, moves the latent geometry vector down the gradient of
+        the cost reached by this micro-cycle, and stores the cost history used
+        by state snapshots.
 
         Returns
         -------
@@ -235,7 +280,9 @@ class SSGFEngine:
         self._prev_theta = self.theta.copy()
 
         # Run micro-cycle
+        path = []
         for _ in range(c.micro_steps):
+            path.append(self.theta)
             self._micro_step()
 
         # Spectral bridge
@@ -244,21 +291,9 @@ class SSGFEngine:
         # Update R
         self.R_global = self._compute_R()
 
-        # Finite-difference gradient descent on z
+        # Gradient descent on z
         base_cost = self._cost()
-        eps = 1e-4
-        grad = np.zeros_like(self.z)
-
-        for i in range(len(self.z)):
-            z_plus = self.z.copy()
-            z_plus[i] += eps
-            W_backup = self.W
-            self.W = self._decode(z_plus)
-            cost_plus = self._cost()
-            self.W = W_backup
-            grad[i] = (cost_plus - base_cost) / eps
-
-        self.z -= c.lr_z * grad
+        self.z -= c.lr_z * self._cost_gradient(path)
         self.W = self._decode(self.z)
 
         self.outer_step_count += 1

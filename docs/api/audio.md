@@ -60,6 +60,21 @@ earlier release are not comparable with new ones.
 
 ## SSGF Engine
 
+Each `outer_step()` runs a cycle of Kuramoto steps and then moves the latent vector `z` down
+the gradient of the cost that this cycle reached: `1 - R`, with `R` the coherence of the
+phases, and 0.01 times the mean square of the weights. The gradient is carried back through
+all steps of the cycle, so the geometry follows its own effect on the coherence.
+
+With the default settings this effect is too small to see. A cycle lasts 10 ms and the
+learning rate is 0.01: within 2,000 steps the latent vector of length 1.05 moves by 0.008, and
+the mean coherence is 0.730 with learning and without. Longer cycles and a higher rate let it
+act: 16 oscillators with `dt=0.01`, `micro_steps=20`, `sigma_g=0.05` and `lr_z=20.0` reach a
+mean coherence that is more than 0.05 higher than without learning.
+
+*Correction, 28 December 2026.* In releases up to 4.3.0 the gradient held only the term of the
+weights, because the coherence was not measured again for a changed geometry. The geometry did
+not follow the oscillators at any setting.
+
 ::: sc_neurocore.audio.ssgf_engine
 
 ## User Profile

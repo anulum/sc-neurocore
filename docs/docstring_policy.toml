@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6765
+expected_file_count = 6766
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -27119,3 +27119,7 @@ rationale = "The Mojo DVS reader of an installed wheel returns the values NumPy 
 [[file]]
 path = "tests/test_analysis_julia_lanes.py"
 rationale = "The tests of the Julia lanes on hosts without a usable Julia are fully documented."
+
+[[file]]
+path = "tests/test_audio_ssgf_feedback.py"
+rationale = "Compare the learning of the SSGF engine with its dynamics."
