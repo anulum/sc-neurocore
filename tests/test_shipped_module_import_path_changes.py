@@ -11,14 +11,16 @@
 The shipped set is read from the package discovery rules in ``pyproject.toml``;
 excluded packages are not shipped and are not checked. A module changes the
 import path when it calls a mutating method of ``sys.path``, assigns to it or
-to one of its items, under any alias of ``sys``.
+to one of its items, under any alias of ``sys``. Putting back a copy that the
+same function took, in a ``finally`` clause, is no change: it undoes those of the
+code that the function ran.
 """
 
 from __future__ import annotations
 
 import ast
 import tomllib
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from fnmatch import fnmatch
 from pathlib import Path
 
@@ -41,6 +43,34 @@ def _shipped_modules() -> Iterator[tuple[str, Path]]:
             yield name, path
 
 
+def _restorations(
+    function: ast.FunctionDef | ast.AsyncFunctionDef, is_path: Callable[[ast.AST], bool]
+) -> Iterator[ast.Assign]:
+    """Yield each ``sys.path[:] = copy`` in a ``finally`` clause whose copy the function took."""
+    copies = {
+        node.targets[0].id
+        for node in ast.walk(function)
+        if isinstance(node, ast.Assign)
+        and isinstance(node.targets[0], ast.Name)
+        and isinstance(node.value, ast.Call)
+        and isinstance(node.value.func, ast.Name)
+        and node.value.func.id == "list"
+        and len(node.value.args) == 1
+        and is_path(node.value.args[0])
+    }
+    for attempt in ast.walk(function):
+        for node in attempt.finalbody if isinstance(attempt, ast.Try) else ():
+            if (
+                isinstance(node, ast.Assign)
+                and isinstance(node.targets[0], ast.Subscript)
+                and is_path(node.targets[0].value)
+                and ast.unparse(node.targets[0].slice) == ":"
+                and isinstance(node.value, ast.Name)
+                and node.value.id in copies
+            ):
+                yield node
+
+
 def _import_path_changes(source: str) -> list[int]:
     """Return the lines on which the source changes ``sys.path``."""
     tree = ast.parse(source)
@@ -58,8 +88,16 @@ def _import_path_changes(source: str) -> list[int]:
             and node.value.id in aliases
         )
 
+    restored = {
+        id(statement)
+        for function in ast.walk(tree)
+        if isinstance(function, (ast.FunctionDef, ast.AsyncFunctionDef))
+        for statement in _restorations(function, is_path)
+    }
     lines = []
     for node in ast.walk(tree):
+        if id(node) in restored:
+            continue
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
             if node.func.attr in _MUTATORS and is_path(node.func.value):
                 lines.append(node.lineno)
@@ -83,6 +121,28 @@ def test_the_scanner_finds_each_kind_of_import_path_change() -> None:
         "paths = list(runtime.path)\n"
     )
     assert _import_path_changes(source) == [2, 3, 4, 5]
+
+
+def test_only_a_copy_of_the_same_function_may_be_put_back() -> None:
+    """A path that is restored counts as unchanged; every other assignment stays a change."""
+    source = (
+        "import sys\n"
+        "def run(load, other):\n"
+        "    before = list(sys.path)\n"
+        "    try:\n"
+        "        load()\n"
+        "        sys.path[:] = before\n"
+        "    finally:\n"
+        "        sys.path[:] = before\n"
+        "        sys.path[0] = before\n"
+        "        sys.path[:] = other\n"
+        "def later(before):\n"
+        "    try:\n"
+        "        pass\n"
+        "    finally:\n"
+        "        sys.path[:] = before\n"
+    )
+    assert _import_path_changes(source) == [6, 9, 10, 15]
 
 
 def test_no_shipped_module_changes_the_import_path() -> None:
