@@ -14,20 +14,20 @@ import json
 import math
 from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import pytest
-
-if TYPE_CHECKING:
-    from starlette.testclient import TestClient
+from starlette.testclient import TestClient
 
 from sc_neurocore.neurons.models.poisson import PoissonNeuron
 from sc_neurocore.neurons.models.sc_stochastic_rate_adaptation import (
     SCStochasticRateAdaptationNeuron,
 )
+from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.characterize import CHARACTERIZE_MAX_PARAMS, characterize_model
 from sc_neurocore.studio.model_run_contract import ModelInputError, ModelSimulationFailure
 from sc_neurocore.studio.model_simulate import simulate_model
+from sc_neurocore.studio.platform import StudioRuntimeSettings
 from sc_neurocore.studio.simulation import simulate
 from tests.studio_endpoints_support import (
     MODEL,
@@ -728,3 +728,41 @@ def test_a_single_slow_spike_brackets_onset_on_both_transports(client: TestClien
     assert result["threshold"]["lower"] == 0
     assert result["threshold"]["upper"] == curve["currents"][1]
     assert result["max_rate"] == 0.001
+
+
+@pytest.mark.parametrize("legacy", [True, False], ids=["constructor", "trial"])
+def test_characterisation_budget_charges_only_measured_parameters(
+    tmp_path: Path, legacy: bool
+) -> None:
+    """One baseline, twenty current levels and two runs for the varying parameter."""
+    seed = 2**53 + 1
+    body: dict[str, Any] = dict(STOCHASTIC_CHARACTERISATION)
+    if legacy:
+        body["params"] = {"seed": seed, "f_max": 260.0}
+    else:
+        body["seed"] = seed
+    for limit in (22, 23):
+        settings = StudioRuntimeSettings(
+            job_root_path=str(tmp_path / str(limit)), max_sync_analysis_simulations=limit
+        )
+        with TestClient(
+            create_app(settings),
+            base_url="http://127.0.0.1:8001",
+            headers={"origin": "http://127.0.0.1:8001"},
+        ) as studio:
+            if limit == 23:
+                result = _results(studio, body)
+                _assert_recorded_trial(result, seed)
+                assert result["randomness"]["seed"] == seed
+            else:
+                direct = studio.post("/api/characterize", json=body)
+                assert direct.status_code == 422, direct.text
+                detail = direct.json()["detail"]
+                assert (detail["limit"], detail["projected"], detail["allowed"]) == (
+                    "simulations",
+                    23,
+                    22,
+                )
+                frame = _stream(studio, body)
+                assert frame["type"] == "error"
+                assert frame["code"] == "analysis_budget_exceeded"

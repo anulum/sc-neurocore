@@ -711,7 +711,7 @@ def _validate_ode_trial(request: Mapping[str, Any]) -> None:
 def validate_analysis_trial(request: Mapping[str, Any], *, axis_seed: float | None = None) -> None:
     """Check the sweep's trial and timing without sampling its varying parameters.
 
-    A catalogue seed axis supplies its first coordinate as a constructor seed.
+    A catalogue seed axis supplies each endpoint in turn as a constructor seed.
     Other grid coordinates and parameter domains belong to the sampled analysis.
     The model's effective step defines the clock for admission.
     """

@@ -20,8 +20,13 @@ from typing import Any
 import pytest
 from httpx2 import Response
 from starlette.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 
+from sc_neurocore.neurons.models.poisson import PoissonNeuron
+from sc_neurocore.studio.api.analysis_jobs import validate_analysis_job_request
+from sc_neurocore.studio.api.schemas import AnalysisJobRequest
 from sc_neurocore.studio.app import create_app
+from sc_neurocore.studio.experiment_spec import ExperimentRejected
 from sc_neurocore.studio.platform import StudioRuntimeSettings
 from tests.test_studio_analysis_jobs import _poll_job_completed
 from tools.host_limits import time_limit
@@ -161,9 +166,11 @@ def test_streamed_heatmap_refuses_a_competing_seed_before_progress(client: TestC
         "ws://127.0.0.1:8001/ws/progress", headers={"origin": "http://127.0.0.1:8001"}
     ) as socket:
         socket.send_json({"op": "heatmap", "config": {**config, "params": {"seed": legacy_seed}}})
-        while (frame := socket.receive_json())["type"] == "heartbeat":
-            pass
-    assert frame["type"] == "error", frame
+        frame = socket.receive_json()
+        assert frame["type"] == "error", frame
+        with pytest.raises(WebSocketDisconnect) as closed:
+            socket.receive_json()
+        assert closed.value.code == 1008
     assert frame["detail"]["field"] == "seed"
     assert "a seed axis cannot be combined" in frame["detail"]["reason"]
 
@@ -428,4 +435,96 @@ def test_empty_authored_experiment_is_refused_before_job_allocation(
         refused = _submit(client, transport, operation, body)
         assert refused.status_code == 422, refused.text
         assert refused.json()["detail"] == detail
+    assert _job_status(client) == before
+
+
+@pytest.mark.parametrize("axis", ["sweep", "x", "y"])
+@pytest.mark.parametrize(
+    ("start", "stop"),
+    [(1, 6), (6, 1), (1, 65537), (65537, 1), (1.5, 5.5), (5, 0.5), (1, 2**53 + 1)],
+)
+def test_invalid_seed_grid_is_refused_before_admission(
+    client: TestClient, axis: str, start: float, stop: float
+) -> None:
+    """Do not reserve work or stream even one cell of an invalid seed grid."""
+    operation, original, _ = SEED_SWEEPS[int(axis != "sweep")]
+    body = {**original, "model_name": "PoissonNeuron"}
+    if axis == "y":
+        body.update(param_x="rate_hz", x_min=50, x_max=250, param_y="seed")
+    body.update({f"{axis}_min": start, f"{axis}_max": stop, f"{axis}_steps": 5})
+    request = AnalysisJobRequest.model_validate({"analysis": operation, "payload": body})
+    with pytest.raises(ExperimentRejected) as refusal:
+        validate_analysis_job_request(request)
+    assert refusal.value.field == "seed"
+    before = _job_status(client)
+    for route, payload in (
+        ("/api/analysis/jobs", {"analysis": operation, "payload": body}),
+        ("/api/studio/host-jobs", {"operation": operation, "request": body}),
+        (f"/api/{operation}", body),
+    ):
+        response = client.post(route, json=payload)
+        assert response.status_code == 422, (route, response.text[:300])
+        assert response.json()["detail"]["field"] == "seed"
+        assert _job_status(client) == before
+    if operation == "heatmap":
+        with client.websocket_connect(
+            "ws://127.0.0.1:8001/ws/progress", headers={"origin": "http://127.0.0.1:8001"}
+        ) as socket:
+            socket.send_json({"op": "heatmap", "config": body})
+            frame = socket.receive_json()
+            assert frame["type"] == "error", frame
+            assert frame["detail"] == response.json()["detail"]
+            with pytest.raises(WebSocketDisconnect) as closed:
+                socket.receive_json()
+            assert closed.value.code == 1008
+        assert _job_status(client) == before
+
+
+def test_descending_seed_grid_replays_the_same_cells_in_reverse(client: TestClient) -> None:
+    """Exercise both ends of the 16-bit seed range with real catalogue runs."""
+    _, original, _ = SEED_SWEEPS[1]
+    body = {**original, "x_min": 0, "x_max": 65535, "x_steps": 4, "duration": 100}
+    forward = client.post("/api/heatmap", json=body)
+    reverse = client.post("/api/heatmap", json={**body, "x_min": 65535, "x_max": 0})
+    assert forward.status_code == reverse.status_code == 200, (forward.text, reverse.text)
+    rates = forward.json()["rates"]
+    assert any(row != row[::-1] for row in rates)
+    assert reverse.json()["rates"] == [row[::-1] for row in rates]
+
+
+def test_one_cell_stream_checks_the_unused_seed_bound_and_samples_only_the_start(
+    client: TestClient,
+) -> None:
+    """Reject an invalid far bound before progress, then replay the first cell."""
+    _, grid, _ = SEED_SWEEPS[1]
+    body = {**grid, "x_min": 71, "x_steps": 1, "y_steps": 1, "duration": 100}
+    origin = "http://127.0.0.1:8001"
+    address = "ws://127.0.0.1:8001/ws/progress"
+    before = _job_status(client)
+    with client.websocket_connect(address, headers={"origin": origin}) as socket:
+        socket.send_json({"op": "heatmap", "config": {**body, "x_max": 65536}})
+        refusal = socket.receive_json()
+        assert refusal["type"] == "error", refusal
+        assert refusal["detail"]["field"] == "seed"
+        with pytest.raises(WebSocketDisconnect) as closed:
+            socket.receive_json()
+        assert closed.value.code == 1008
+    with client.websocket_connect(address, headers={"origin": origin}) as socket:
+        socket.send_json({"op": "heatmap", "config": {**body, "x_max": 65535}})
+        expected = {"type": "progress", "step": "heatmap", "pct": 0, "msg": "Sweep 1/1"}
+        updates = []
+        while (frame := socket.receive_json())["type"] != "complete":
+            assert frame in (expected, {"type": "heartbeat"}), frame
+            updates.append(frame)
+        assert updates.count(expected) == 1
+        assert frame["pct"] == 100
+        result = frame["result"]
+        assert result["x_values"] == [71]
+        assert result["y_values"] == [50]
+        point = PoissonNeuron(rate_hz=50, seed=71)
+        assert result["rates"] == [[10 * sum(point.step() for _ in range(100))]]
+        assert result["randomness"]["seed_source"] == "sweep-axis"
+        with pytest.raises(WebSocketDisconnect) as done:
+            socket.receive_json()
+        assert done.value.code == 1000
     assert _job_status(client) == before

@@ -60,8 +60,7 @@ from sc_neurocore.studio.api.schemas import (
 )
 from sc_neurocore.studio.bit_true_execution import NativeToolUnavailable
 from sc_neurocore.studio.characterize import (
-    CHARACTERIZE_MAX_PARAMS,
-    CHARACTERIZE_SAMPLES,
+    _catalogue_simulation_count,
     characterize_catalogue,
 )
 from sc_neurocore.studio.codegen import (
@@ -84,10 +83,8 @@ from sc_neurocore.studio.model_run_contract import ModelInputError
 from sc_neurocore.studio.network import simulate_ei_network
 from sc_neurocore.studio.platform import AnalysisBudget, AnalysisBudgetError
 from sc_neurocore.studio.replay_pack import build_replay_pack, pinned_experiment
-from sc_neurocore.studio.simulation_cache import (
-    CACHE_RAW_ELEMENT_LIMIT as CACHE_RAW_ELEMENT_LIMIT,
-    SimulationCache,
-)
+from sc_neurocore.studio.simulation_cache import CACHE_RAW_ELEMENT_LIMIT as CACHE_RAW_ELEMENT_LIMIT
+from sc_neurocore.studio.simulation_cache import SimulationCache
 from sc_neurocore.studio.simulation_manifest import build_simulation_run_manifest
 from sc_neurocore.studio.trace_import import TraceImportError, import_voltage_trace
 
@@ -543,9 +540,7 @@ def build_simulation_router(context: StudioApiContext) -> APIRouter:
         """Return measured characterisation samples with their validity and threshold bounds."""
         _guard_analysis_request(
             analysis_budget,
-            simulation_count=1
-            + CHARACTERIZE_SAMPLES
-            + 2 * min(CHARACTERIZE_MAX_PARAMS, len(req.params or {})),
+            simulation_count=_catalogue_simulation_count(req.params),
             duration=req.duration,
             dt=req.dt,
             model_name=req.name,

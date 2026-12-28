@@ -236,26 +236,26 @@ class TestAnalysisBudgetEnforcement:
 
     def test_heatmap_rejected_over_step_budget(self) -> None:
         """A heatmap over the step budget is rejected with the projected and allowed steps."""
-        client = _budget_client(
+        with _budget_client(
             max_sync_analysis_steps_per_simulation=1_000,
             max_sync_analysis_simulations=1_000,
-        )
-        r = client.post(
-            "/api/heatmap",
-            json={
-                "model_name": MODEL,
-                "duration": 200.0,
-                "dt": 0.001,
-                "param_x": "v_rest",
-                "x_min": -75,
-                "x_max": -55,
-                "x_steps": 3,
-                "param_y": "a",
-                "y_min": 0,
-                "y_max": 5,
-                "y_steps": 3,
-            },
-        )
+        ) as limited:
+            r = limited.post(
+                "/api/heatmap",
+                json={
+                    "model_name": MODEL,
+                    "duration": 200.0,
+                    "dt": 0.001,
+                    "param_x": "v_rest",
+                    "x_min": -75,
+                    "x_max": -55,
+                    "x_steps": 3,
+                    "param_y": "a",
+                    "y_min": 0,
+                    "y_max": 5,
+                    "y_steps": 3,
+                },
+            )
         assert r.status_code == 422
         assert r.json()["detail"]["limit"] == "steps_per_simulation"
         assert r.json()["detail"]["allowed"] == 1_000
@@ -264,12 +264,12 @@ class TestAnalysisBudgetEnforcement:
 
     def test_sensitivity_rejected_over_simulation_budget(self) -> None:
         """A sensitivity sweep over the simulation budget is rejected with its counts."""
-        client = _budget_client(max_sync_analysis_simulations=5)
         params = {f"p{i}": float(i + 1) for i in range(10)}
-        r = client.post(
-            "/api/sensitivity",
-            json={"model_name": MODEL, "duration": 20.0, "params": params},
-        )
+        with _budget_client(max_sync_analysis_simulations=5) as limited:
+            r = limited.post(
+                "/api/sensitivity",
+                json={"model_name": MODEL, "duration": 20.0, "params": params},
+            )
         assert r.status_code == 422
         detail = r.json()["detail"]
         assert detail["limit"] == "simulations"
@@ -278,14 +278,14 @@ class TestAnalysisBudgetEnforcement:
 
     def test_multi_simulate_rejected_over_simulation_budget(self) -> None:
         """A multi-simulation over the simulation budget is rejected with its counts."""
-        client = _budget_client(max_sync_analysis_simulations=1)
-        r = client.post(
-            "/api/multi-simulate",
-            json=[
-                {"name": MODEL, "duration": 20.0, "current": 10.0},
-                {"name": "ChayNeuron", "duration": 20.0, "current": 10.0},
-            ],
-        )
+        with _budget_client(max_sync_analysis_simulations=1) as limited:
+            r = limited.post(
+                "/api/multi-simulate",
+                json=[
+                    {"name": MODEL, "duration": 20.0, "current": 10.0},
+                    {"name": "ChayNeuron", "duration": 20.0, "current": 10.0},
+                ],
+            )
         assert r.status_code == 422
         detail = r.json()["detail"]
         assert detail["limit"] == "simulations"

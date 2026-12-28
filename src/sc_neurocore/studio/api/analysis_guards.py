@@ -45,8 +45,10 @@ from sc_neurocore.studio.experiment_spec import (
     first_step_arguments,
     resolve_model_experiment,
     resolve_ode_experiment,
+    validate_analysis_trial,
 )
 from sc_neurocore.studio.frequency_response import frequency_response
+from sc_neurocore.studio.model_catalogue import MAX_PLOT_SEED
 from sc_neurocore.studio.models import list_models, simulate_model
 from sc_neurocore.studio.platform import (
     AnalysisBudget,
@@ -476,7 +478,28 @@ def run_frequency_response_analysis(
 
 
 def validate_parameter_sweep_trial(request: Mapping[str, Any], *axes: str) -> bool:
-    """Return whether a seed is swept and refuse any competing trial inputs."""
+    """Check a catalogue seed axis before scheduling any of its points.
+
+    Parameters
+    ----------
+    request : Mapping[str, Any]
+        Validated sweep settings, including the operating clock and trial.
+    *axes : str
+        The bifurcation parameter or the ordered heatmap parameters.
+
+    Returns
+    -------
+    bool
+        Whether the grid supplies a separate catalogue seed at each point.
+
+    Raises
+    ------
+    ExperimentRejected
+        If the axis conflicts with a fixed or fresh trial, or the grid
+        cannot be represented as exact integer plot coordinates.
+    ModelInputError
+        If the selected model refuses an endpoint or its clock.
+    """
     seed_axis = bool(request.get("model_name")) and "seed" in axes
     if seed_axis and (
         request.get("seed") is not None
@@ -487,6 +510,24 @@ def validate_parameter_sweep_trial(request: Mapping[str, Any], *axes: str) -> bo
             field="seed",
             reason="a seed axis cannot be combined with another seed or a fresh trial",
         )
+    if seed_axis:
+        axis = "sweep" if len(axes) == 1 else ("x" if axes[0] == "seed" else "y")
+        start = float(request[f"{axis}_min"])
+        stop = float(request[f"{axis}_max"])
+        if max(abs(start), abs(stop)) > MAX_PLOT_SEED:
+            raise ExperimentRejected(
+                field="seed",
+                reason="a seed axis must stay within the exact integer range of the plot",
+            )
+        # A one-cell stream samples only the start. Both bounds must still be valid seeds.
+        intervals = max(1, request[f"{axis}_steps"] - 1)
+        if not start.is_integer() or not stop.is_integer() or (int(stop) - int(start)) % intervals:
+            raise ExperimentRejected(
+                field="seed", reason="a seed axis needs integer endpoints and an integer step"
+            )
+        # Model seed domains are closed integer intervals, also for descending sweeps.
+        for value in (start, stop):
+            validate_analysis_trial(request, axis_seed=value)
     return seed_axis
 
 
@@ -544,10 +585,6 @@ def _measure_bifurcation(
 ) -> dict[str, Any]:
     """Run every value of the swept parameter."""
     seed_axis = validate_parameter_sweep_trial(config, request.sweep_param)
-    if seed_axis and max(abs(request.sweep_min), abs(request.sweep_max)) >= 2**53:
-        raise ExperimentRejected(
-            field="seed", reason="a seed axis must stay within the exact integer range of the plot"
-        )
     sweep = partial(
         bifurcation_sweep,
         base_config=config,

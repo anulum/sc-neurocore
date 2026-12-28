@@ -41,6 +41,7 @@ from sc_neurocore.studio.api.analysis_guards import (
     _guard_model_scan_request,
     guard_heatmap_budget,
     run_heatmap_analysis,
+    validate_parameter_sweep_trial,
 )
 from sc_neurocore.studio.api.schemas import (
     ExperimentSeed,
@@ -51,8 +52,7 @@ from sc_neurocore.studio.api.schemas import (
     require_axis_span,
 )
 from sc_neurocore.studio.characterize import (
-    CHARACTERIZE_MAX_PARAMS,
-    CHARACTERIZE_SAMPLES,
+    _catalogue_simulation_count,
     characterize_catalogue,
     characterize_model,
 )
@@ -493,6 +493,20 @@ def _budget_error_payload(exc: HTTPException) -> dict[str, Any]:
     return payload
 
 
+def _heatmap_admission_error(
+    budget: AnalysisBudget, request: dict[str, Any], config: WsHeatmapConfig
+) -> dict[str, Any] | None:
+    """Return the public refusal before a heatmap reserves a worker slot."""
+    try:
+        validate_parameter_sweep_trial(request, config.param_x, config.param_y)
+        guard_heatmap_budget(budget, request)
+    except (ExperimentRejected, ModelInputError) as refusal:
+        return _error_frame(refusal)
+    except HTTPException as exc:
+        return _budget_error_payload(exc)
+    return None
+
+
 async def ws_progress_handler(
     websocket: Any,
     *,
@@ -602,11 +616,10 @@ async def ws_progress_handler(
         except ValidationError as refusal:
             await _send_error_and_close(websocket, _invalid_request_frame(refusal), code=1008)
             return
-        param_count = min(len(char_cfg.params or {}), CHARACTERIZE_MAX_PARAMS)
         try:
             _guard_analysis_request(
                 budget,
-                simulation_count=1 + CHARACTERIZE_SAMPLES + 2 * param_count,
+                simulation_count=_catalogue_simulation_count(char_cfg.params),
                 duration=char_cfg.duration,
                 dt=char_cfg.dt,
                 model_name=char_cfg.name,
@@ -646,10 +659,9 @@ async def ws_progress_handler(
             "reset": None,
             **heat_cfg.model_dump(by_alias=True),
         }
-        try:
-            guard_heatmap_budget(budget, heat_request)
-        except HTTPException as exc:
-            await _send_error_and_close(websocket, _budget_error_payload(exc), code=1008)
+        heat_error = _heatmap_admission_error(budget, heat_request, heat_cfg)
+        if heat_error is not None:
+            await _send_error_and_close(websocket, heat_error, code=1008)
             return
 
         worker_target = functools.partial(

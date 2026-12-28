@@ -11,7 +11,7 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from sys import float_info
 from typing import Any, Literal
@@ -45,6 +45,16 @@ CHARACTERIZE_MAX_PARAMS = 15
 CharacterizeProgress = Callable[[str, int, str], None]
 PointStatus = Literal["measured", "refused", "failed"]
 Simulate = Callable[..., dict[str, Any]]
+
+
+def _catalogue_simulation_count(params: Mapping[str, Any] | None) -> int:
+    """Budget the baseline, current sweep and two probes per varied parameter.
+
+    A legacy constructor seed becomes the fixed trial in pinned_request.
+    Exclude it before applying the cap, just as the measurement does.
+    """
+    varied = len((params or {}).keys() - {"seed"})
+    return 1 + CHARACTERIZE_SAMPLES + 2 * min(CHARACTERIZE_MAX_PARAMS, varied)
 
 
 @dataclass(frozen=True, slots=True)

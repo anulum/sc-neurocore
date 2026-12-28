@@ -165,10 +165,8 @@ def validate_analysis_job_request(
         if analysis == "bifurcation":
             bif_body = BifurcationRequest.model_validate(req.payload)
             bif_payload = bif_body.model_dump()
-            seed_axis = validate_parameter_sweep_trial(bif_payload, bif_body.sweep_param)
-            validate_analysis_trial(
-                bif_payload, axis_seed=bif_body.sweep_min if seed_axis else None
-            )
+            if not validate_parameter_sweep_trial(bif_payload, bif_body.sweep_param):
+                validate_analysis_trial(bif_payload)
             return (
                 analysis,
                 bif_payload,
@@ -179,11 +177,10 @@ def validate_analysis_job_request(
         if analysis == "heatmap":
             heat_body = HeatmapRequest.model_validate(req.payload)
             heat_payload = heat_body.model_dump()
-            seed_axis = validate_parameter_sweep_trial(
+            if not validate_parameter_sweep_trial(
                 heat_payload, heat_body.param_x, heat_body.param_y
-            )
-            lower_seed = heat_body.x_min if heat_body.param_x == "seed" else heat_body.y_min
-            validate_analysis_trial(heat_payload, axis_seed=lower_seed if seed_axis else None)
+            ):
+                validate_analysis_trial(heat_payload)
             return (
                 analysis,
                 heat_payload,

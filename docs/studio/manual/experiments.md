@@ -201,6 +201,11 @@ fixed seed. Selecting a measured cell sets **replay** to its seed coordinate.
 A blank cell has no measurement to repeat. In custom equations a coefficient
 named `seed` remains an ordinary parameter independent of the trial.
 
+When submitting a seed axis through the API, use whole numbers within the
+model’s seed range and the exact integer range of the plot. For five points,
+9 to 1 gives 9, 7, 5, 3, 1. A range of 1 to 6 would require a step of 1.25,
+so Studio rejects the request before it queues a job or streams a cell.
+
 **Frequency response** restarts each measured frequency from the same
 resolved trial. A fresh stochastic sweep draws one seed and includes it
 as `randomness.seed` in the JSON result. Enter that seed and select
@@ -282,7 +287,10 @@ choose **Fresh** to draw the seed once. Copy **Replay seed** from the result's
 data table, enter it in the **Randomness** panel with **Replay** selected, and
 run **Characterize** again. The exported SVG also records the seed. A seed
 supplied as a model parameter is used for replay and stays outside the
-parameter perturbation list.
+parameter perturbation list. Studio budgets one baseline, 20 current samples
+and two simulations for each of the first 15 remaining parameters. One varied
+parameter therefore costs 23 runs whether the seed is stored with the model
+or supplied separately.
 If the requested current would make the sweep range too large to represent,
 Studio refuses it before simulating the baseline.
 

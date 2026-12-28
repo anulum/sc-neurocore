@@ -61795,7 +61795,27 @@ dict&#91;str, Any&#93;
     The measured analysis with its trial and its metadata.
 
 ### Function `validate_parameter_sweep_trial(request, *axes)`
-Return whether a seed is swept and refuse any competing trial inputs.
+Check a catalogue seed axis before scheduling any of its points.
+
+Parameters
+----------
+request : Mapping&#91;str, Any&#93;
+    Validated sweep settings, including the operating clock and trial.
+*axes : str
+    The bifurcation parameter or the ordered heatmap parameters.
+
+Returns
+-------
+bool
+    Whether the grid supplies a separate catalogue seed at each point.
+
+Raises
+------
+ExperimentRejected
+    If the axis conflicts with a fixed or fresh trial, or the grid
+    cannot be represented as exact integer plot coordinates.
+ModelInputError
+    If the selected model refuses an endpoint or its clock.
 
 ### Function `run_bifurcation_analysis(request, *, max_steps)`
 Measure seeded late-trace extrema for each point of the requested axis.
@@ -65917,7 +65937,7 @@ ExperimentRejected
 ### Function `validate_analysis_trial(request, *, axis_seed)`
 Check the sweep's trial and timing without sampling its varying parameters.
 
-A catalogue seed axis supplies its first coordinate as a constructor seed.
+A catalogue seed axis supplies each endpoint in turn as a constructor seed.
 Other grid coordinates and parameter domains belong to the sampled analysis.
 The model's effective step defines the clock for admission.
 
