@@ -186,7 +186,7 @@ def _supervisor_held_in(code: CodeType) -> Iterator[threading.Event]:
     def hold(frame: FrameType, event: str, argument: object) -> None:
         if event == "call" and frame.f_code is code:
             entered.set()
-            released.wait(60.0)
+            released.wait(time_limit(60.0))
 
     threading.setprofile(hold)
     try:
@@ -213,19 +213,20 @@ def test_an_import_that_has_not_ended_is_no_fault_of_the_file(
     with _studio(tmp_path, job_default_timeout_seconds=3.0) as client:
         with ThreadPoolExecutor(1) as caller, _supervisor_held_in(held_in.__code__) as held:
             answer = caller.submit(_import, client, path)
-            assert held.wait(60.0)
+            assert held.wait(time_limit(60.0))
             (job,) = _jobs(client)
             if status == "cancelling":
                 stopped = client.post(f"/api/studio/jobs/{job['job_id']}/cancel")
                 assert stopped.json()["status"] == "cancelling"
-            response = answer.result(60.0)
+            response = answer.result(time_limit(60.0))
             assert (response.status_code, response.json()) == (
                 503,
                 {"detail": "studio_job_wait_exceeded"},
             )
             assert [item["status"] for item in _jobs(client)] == [status]
         manager = cast(StudioJobManager, cast(FastAPI, client.app).state.studio_job_manager)
-        assert manager.wait(job["job_id"], timeout_seconds=60.0).status in TERMINAL_STATUSES
+        ended = manager.wait(job["job_id"], timeout_seconds=time_limit(60.0))
+        assert ended.status in TERMINAL_STATUSES
         assert _children() <= before
 
 
