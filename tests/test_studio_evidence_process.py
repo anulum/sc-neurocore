@@ -23,6 +23,7 @@ from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.platform import StudioJobContext, StudioJobManager, StudioRuntimeSettings
 from sc_neurocore.studio.platform.jobs_models import StudioJobArtifact, StudioJobRecord
 from sc_neurocore.studio.platform.settings import build_default_studio_runtime_settings
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize("budget", [256 * 1024 * 1024, 32])
@@ -34,7 +35,7 @@ def test_bundle_process_copies_complete_source_or_refuses_before_admission(
         StudioRuntimeSettings(
             job_root_path=str(tmp_path / "jobs"),
             evidence_max_input_bytes=budget,
-            job_default_timeout_seconds=15.0,
+            job_default_timeout_seconds=time_limit(15),
         )
     )
     with TestClient(app, base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"}) as client:
@@ -55,7 +56,7 @@ def test_bundle_process_copies_complete_source_or_refuses_before_admission(
             admission={"policy": "retained"},
             task=source,
         )
-        record = manager.wait(submitted.job_id, timeout_seconds=6.0)
+        record = manager.wait(submitted.job_id, timeout_seconds=time_limit(6))
         assert record.status == "completed"
         response = client.post(
             "/api/studio/evidence/bundle",
@@ -118,9 +119,9 @@ def test_evidence_worker_rejects_incomplete_envelope(
             request_id=None,
             task_path="sc_neurocore.studio.api.evidence_jobs:execute_evidence_bundle_task",
             payload=payload,
-            timeout_seconds=15.0,
+            timeout_seconds=time_limit(15),
         )
-        record = manager.wait(submitted.job_id, timeout_seconds=16.0)
+        record = manager.wait(submitted.job_id, timeout_seconds=time_limit(16))
         assert record.status == "failed"
         assert record.result is None
         assert not record.artifacts
@@ -140,7 +141,7 @@ def test_bundle_refuses_tampered_source_and_retains_failed_job(tmp_path: Path) -
         submitted = manager.submit(
             kind="evidence", owner="studio-evidence", request_id=None, task=source
         )
-        assert manager.wait(submitted.job_id, timeout_seconds=6.0).status == "completed"
+        assert manager.wait(submitted.job_id, timeout_seconds=time_limit(6)).status == "completed"
         (tmp_path / "jobs" / submitted.job_id / "source.bin").write_bytes(b"tampered")
         response = client.post(
             "/api/studio/evidence/bundle",

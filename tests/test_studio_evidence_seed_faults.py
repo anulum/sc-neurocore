@@ -23,6 +23,7 @@ from sc_neurocore.studio.api.evidence_jobs import (
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.platform import StudioJobContext, StudioJobManager, StudioRuntimeSettings
 from sc_neurocore.studio.platform.jobs_models import StudioJobArtifactPayload, StudioJobRecord
+from tools.host_limits import time_limit
 
 _TASK = "sc_neurocore.studio.api.evidence_jobs:execute_evidence_bundle_task"
 
@@ -33,7 +34,7 @@ def source(tmp_path: Path) -> Iterator[tuple[StudioJobManager, StudioJobRecord]]
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"evidence"}),
-        default_timeout_seconds=15.0,
+        default_timeout_seconds=time_limit(15),
         max_concurrent_jobs=1,
         max_queued_jobs=0,
     )
@@ -44,7 +45,7 @@ def source(tmp_path: Path) -> Iterator[tuple[StudioJobManager, StudioJobRecord]]
         return {}
 
     job = manager.submit(kind="evidence", owner="studio-evidence", request_id=None, task=task)
-    record = manager.wait(job.job_id, timeout_seconds=6.0)
+    record = manager.wait(job.job_id, timeout_seconds=time_limit(6))
     assert record.status == "completed"
     try:
         yield manager, record
@@ -52,7 +53,7 @@ def source(tmp_path: Path) -> Iterator[tuple[StudioJobManager, StudioJobRecord]]
         for item in manager.list_records():
             if item.status in {"pending", "running", "cancelling"}:
                 manager.cancel(item.job_id)
-                manager.wait(item.job_id, timeout_seconds=16.0)
+                manager.wait(item.job_id, timeout_seconds=time_limit(16))
         manager._ledger.close()
 
 
@@ -96,7 +97,7 @@ def test_worker_seed_failure_preserves_source_and_reuses_only_slot(
         payload=payload,
         seed_inputs=seeds,
     )
-    failed = manager.wait(job.job_id, timeout_seconds=16.0)
+    failed = manager.wait(job.job_id, timeout_seconds=time_limit(16))
     assert failed.status == "failed"
     assert failed.result is None and not failed.artifacts
     assert not (tmp_path / "jobs" / failed.job_id / "evidence/manifest.json").exists()
@@ -112,7 +113,7 @@ def test_worker_seed_failure_preserves_source_and_reuses_only_slot(
         payload=payload,
         seed_inputs=original,
     )
-    completed = manager.wait(next_job.job_id, timeout_seconds=16.0)
+    completed = manager.wait(next_job.job_id, timeout_seconds=time_limit(16))
     assert completed.status == "completed"
     assert (
         manager.read_artifact(

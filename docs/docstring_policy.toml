@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6884
+expected_file_count = 6885
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -939,6 +939,10 @@ rationale = "Refuse a line feed beside a name in the published schemas."
 [[file]]
 path = "tests/test_studio_event_detection.py"
 rationale = "A template without a reset gives one spike per crossing from the page to the replay."
+
+[[file]]
+path = "tests/test_studio_jobs_process_control.py"
+rationale = "Documents what each control command, refusal and expiry of a worker process has to show."
 
 [[file]]
 path = "tests/test_studio_replay_pack_contradictions.py"

@@ -28,6 +28,7 @@ from sc_neurocore.studio.platform.analysis_limits import (
     evaluate_multi_config_cost,
     resolve_request_timestep,
 )
+from tools.host_limits import time_limit
 
 
 def test_evaluate_analysis_cost_scales_with_count() -> None:
@@ -201,7 +202,7 @@ print(json.dumps({
             capture_output=True,
             text=True,
             check=False,
-            timeout=60.0,
+            timeout=time_limit(60),
         )
         assert child.returncode == 0, child.stderr
         actual = json.loads(child.stdout)

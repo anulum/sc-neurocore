@@ -45,6 +45,7 @@ from sc_neurocore.studio.platform.identity_passwords import (
     verify_browser_user_password,
 )
 from tests.studio_identity_admin_support import _admin_headers
+from tools.host_limits import time_limit
 
 UTC = timezone.utc
 
@@ -244,17 +245,17 @@ def test_login_pbkdf2_does_not_hold_identity_runtime_guard(tmp_path: Path) -> No
 
     worker = threading.Thread(target=do_login)
     worker.start()
-    assert started.wait(timeout=2.0)
+    assert started.wait(timeout=time_limit(2))
 
     # Probe the lock while PBKDF2 is actively running (~150-400ms); it must remain acquirable
     acquired_during_login = 0
-    deadline = time.monotonic() + 5.0
+    deadline = time.monotonic() + time_limit(5)
     while not finished.is_set() and time.monotonic() < deadline:
         if guard.acquire(blocking=False):
             acquired_during_login += 1
             guard.release()
         time.sleep(0.005)
-    worker.join(timeout=5.0)
+    worker.join(timeout=time_limit(5))
 
     assert login_status == [200]
     assert acquired_during_login >= 3
@@ -457,7 +458,7 @@ def _login_while(
 
     thread = threading.Thread(target=login)
     thread.start()
-    deadline = time.monotonic() + 30.0
+    deadline = time.monotonic() + time_limit(30)
     while throttle.snapshot().active_bucket_count == 0:
         assert time.monotonic() < deadline, "the login never reached verification"
         time.sleep(0.005)
@@ -467,7 +468,7 @@ def _login_while(
         time.sleep(max(0.0, began + delay - time.monotonic()))
         rotate()
         finished.append(time.monotonic() - began)
-    thread.join(timeout=120.0)
+    thread.join(timeout=time_limit(120))
     assert not thread.is_alive()
     return answer["response"], answer["returned"] - began, finished
 

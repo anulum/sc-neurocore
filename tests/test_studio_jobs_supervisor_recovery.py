@@ -31,6 +31,7 @@ import pytest
 from sc_neurocore.studio.platform.jobs_models import StudioJobRejected
 
 from tests.test_studio_jobs_restart_recovery import _manager, _run_child
+from tools.host_limits import time_limit
 
 
 def _exited(child: subprocess.Popen[str]) -> bool:
@@ -48,7 +49,7 @@ def _stop_group(child: subprocess.Popen[str]) -> None:
         for stream in (child.stdout, child.stderr):
             if stream is not None:
                 stream.close()
-        child.wait(timeout=10)
+        child.wait(timeout=time_limit(10))
 
 
 def test_group_cleanup_outlives_the_leader() -> None:
@@ -65,24 +66,24 @@ def test_group_cleanup_outlives_the_leader() -> None:
         assert leader.stdin and leader.stdout and leader.stderr
         with open(f"/proc/self/fd/{leader.stdout.fileno()}", "wb") as writer:
             member = subprocess.Popen(
-                [sys.executable, "-c", "import time; time.sleep(20)"],
+                [sys.executable, "-c", f"import time; time.sleep({time_limit(60)})"],
                 process_group=leader.pid,
                 stdout=writer,
             )
         try:
             leader.stdin.close()
-            deadline = time.monotonic() + 10
+            deadline = time.monotonic() + time_limit(10)
             while not _exited(leader) and time.monotonic() < deadline:
                 time.sleep(0.01)
             assert _exited(leader) and member.poll() is None
             _stop_group(leader)
             assert leader.returncode == 0
             assert leader.stdout.closed and leader.stderr.closed
-            assert member.wait(timeout=5) == -signal.SIGKILL
+            assert member.wait(timeout=time_limit(5)) == -signal.SIGKILL
         finally:
             if member.poll() is None:
                 member.kill()
-            member.wait(timeout=5)
+            member.wait(timeout=time_limit(5))
 
 
 class TestSupervisorDeath:
@@ -103,7 +104,7 @@ class TestSupervisorDeath:
         assert isinstance(child, subprocess.Popen)
         try:
             marker = root / "started.json"
-            deadline = time.monotonic() + 10.0
+            deadline = time.monotonic() + time_limit(10)
             while not marker.exists() and time.monotonic() < deadline:
                 assert not _exited(child)
                 time.sleep(0.01)
@@ -123,13 +124,13 @@ class TestSupervisorDeath:
                 snapshot = "SELECT * FROM jobs WHERE status IN"
                 if statements and statements[-1].startswith(snapshot) and not settled:
                     (root / "finish").touch()
-                    stdout, stderr = child.communicate(timeout=10.0)
+                    stdout, stderr = child.communicate(timeout=time_limit(10))
                     assert child.returncode == 0, stderr
                     settled.append(json.loads(stdout)["status"])
                     if purge:
                         other = threading.Thread(target=purge_elsewhere)
                         other.start()
-                        other.join(timeout=30.0)
+                        other.join(timeout=time_limit(30))
                 statements.append(statement)
 
             connection = manager._ledger.connection()
@@ -167,7 +168,7 @@ class TestSupervisorDeath:
         assert isinstance(child, subprocess.Popen)
         started = root / "started.json"
         try:
-            deadline = time.monotonic() + 90
+            deadline = time.monotonic() + time_limit(90)
             while not started.is_file() and time.monotonic() < deadline:
                 assert not _exited(child), "supervisor exited before starting its job"
                 time.sleep(0.05)

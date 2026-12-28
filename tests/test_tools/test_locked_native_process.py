@@ -18,7 +18,7 @@ import sys
 import pytest
 
 from tests.native_receipt_support import native_receipt
-from tools.host_limits import CEILING_SECONDS
+from tools.host_limits import CEILING_SECONDS, time_limit
 from tools.security_scan.locked_native_process import execute_command
 
 
@@ -145,7 +145,7 @@ def test_real_timed_out_command_is_stopped_and_reaped(tmp_path: Path) -> None:
             [sys.executable, "-c", "import time; time.sleep(60)"],
             tmp_path,
             tmp_path / "packet",
-            timeout=0.2,
+            timeout=0.2,  # expires: the command sleeps for a minute
         )
     receipt = json.loads((tmp_path / "packet/receipt.json").read_text())
     assert receipt["timed_out"] is True and receipt["process_reaped"] is True
@@ -181,13 +181,20 @@ def test_real_signal_resistant_command_is_forcibly_reaped(tmp_path: Path) -> Non
         Owned directory for the resistant process and its retained receipt.
     """
     script = "import signal,time; signal.signal(signal.SIGTERM,signal.SIG_IGN); print('ready',flush=True); time.sleep(60)"
+    # The limit has to leave the command the time to start and to ignore the signal.
+    limit = time_limit(3)
     with pytest.raises(ValueError, match="timed out"):
-        execute_command([sys.executable, "-c", script], tmp_path, tmp_path / "packet", timeout=1)
+        execute_command(
+            [sys.executable, "-I", "-S", "-c", script],
+            tmp_path,
+            tmp_path / "packet",
+            timeout=limit,
+        )
     receipt = json.loads((tmp_path / "packet/receipt.json").read_text())
     assert receipt == {
         "returncode": -9,
         "timed_out": True,
-        "limit_seconds": 1,
+        "limit_seconds": limit,
         "process_reaped": True,
     }
     assert (tmp_path / "packet/stdout.json").read_text() == "ready\n"

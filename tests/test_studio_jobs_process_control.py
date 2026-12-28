@@ -6,6 +6,8 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Studio job sandbox contract tests
 
+"""Control commands, refusals, cancellation and expiry of real Studio worker processes."""
+
 from __future__ import annotations
 
 import json
@@ -29,11 +31,11 @@ from sc_neurocore.studio.platform.jobs import (
     StudioJobRejected,
 )
 from sc_neurocore.studio.platform.jobs_models import STUDIO_CONTROL_COMMAND_MAX_BYTES
+from tools.host_limits import time_limit
 
 
 def test_poll_control_command_consumes_pending_command_once(tmp_path: Path) -> None:
     """A pending control command is decoded and consumed exactly once."""
-
     work_dir = tmp_path / "ctrl-job"
     (work_dir / STUDIO_CONTROL_DIR).mkdir(parents=True)
     context = StudioJobContext(
@@ -60,7 +62,6 @@ def test_poll_control_command_consumes_pending_command_once(tmp_path: Path) -> N
 
 def test_read_control_seed_reports_missing_payload(tmp_path: Path) -> None:
     """Reading an absent control seed fails closed."""
-
     context = StudioJobContext(
         job_id="sj_ctrl",
         work_dir=tmp_path / "ctrl-job",
@@ -74,7 +75,6 @@ def test_read_control_seed_reports_missing_payload(tmp_path: Path) -> None:
 
 def test_read_control_seed_rejects_escaping_path(tmp_path: Path) -> None:
     """Reading a control seed whose path escapes the directory fails closed."""
-
     work_dir = tmp_path / "ctrl-job"
     (work_dir / STUDIO_CONTROL_SEED_DIR).mkdir(parents=True)
     context = StudioJobContext(
@@ -90,7 +90,6 @@ def test_read_control_seed_rejects_escaping_path(tmp_path: Path) -> None:
 
 def test_read_control_seed_rejects_symlinked_seed_directory(tmp_path: Path) -> None:
     """Control seed reads reject symlinked reserved seed directories."""
-
     work_dir = tmp_path / "ctrl-job"
     outside_dir = tmp_path / "outside"
     outside_dir.mkdir()
@@ -110,11 +109,10 @@ def test_read_control_seed_rejects_symlinked_seed_directory(tmp_path: Path) -> N
 
 def test_send_control_command_rejects_terminal_job(tmp_path: Path) -> None:
     """Control commands are rejected for jobs that are not running."""
-
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"compiler"}),
-        default_timeout_seconds=15.0,
+        default_timeout_seconds=time_limit(15),
     )
     record = manager.submit_process_task(
         kind="compiler",
@@ -123,7 +121,7 @@ def test_send_control_command_rejects_terminal_job(tmp_path: Path) -> None:
         task_path="tests.studio_job_tasks:process_echo_task",
         payload={"model": "lif"},
     )
-    completed = manager.wait(record.job_id, timeout_seconds=20.0)
+    completed = manager.wait(record.job_id, timeout_seconds=time_limit(20))
     assert completed.status == "completed"
 
     with pytest.raises(StudioJobRejected, match="not running"):
@@ -132,11 +130,10 @@ def test_send_control_command_rejects_terminal_job(tmp_path: Path) -> None:
 
 def test_send_control_command_delivers_to_running_job(tmp_path: Path) -> None:
     """Control commands and seeds are delivered into a running job's sandbox."""
-
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"training"}),
-        default_timeout_seconds=15.0,
+        default_timeout_seconds=time_limit(15),
     )
     record = manager.submit_process_task(
         kind="training",
@@ -145,7 +142,7 @@ def test_send_control_command_delivers_to_running_job(tmp_path: Path) -> None:
         task_path="tests.studio_job_tasks:process_sleep_task",
         payload={"seconds": 3.0},
     )
-    deadline = time.monotonic() + 5.0
+    deadline = time.monotonic() + time_limit(5)
     while manager.record(record.job_id).status != "running":
         if time.monotonic() >= deadline:
             pytest.fail("process job did not reach running state")
@@ -173,10 +170,11 @@ def test_send_control_command_delivers_to_running_job(tmp_path: Path) -> None:
 
 
 def test_studio_job_manager_rejects_invalid_process_inputs(tmp_path: Path) -> None:
+    """Refuse a task path, payload, kind or limit that no worker could run."""
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"compiler"}),
-        default_timeout_seconds=15.0,
+        default_timeout_seconds=time_limit(15),
     )
 
     with pytest.raises(StudioJobRejected, match="module:function"):
@@ -231,10 +229,11 @@ def test_studio_job_manager_rejects_invalid_process_inputs(tmp_path: Path) -> No
 
 
 def test_studio_job_manager_cancels_process_task(tmp_path: Path) -> None:
+    """Stop a running worker on request and record the job as cancelled."""
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"compiler"}),
-        default_timeout_seconds=3.0,
+        default_timeout_seconds=time_limit(15),
     )
     record = manager.submit_process_task(
         kind="compiler",
@@ -245,16 +244,17 @@ def test_studio_job_manager_cancels_process_task(tmp_path: Path) -> None:
     )
 
     assert manager.cancel(record.job_id).status == "cancelling"
-    completed = manager.wait(record.job_id, timeout_seconds=5.0)
+    completed = manager.wait(record.job_id, timeout_seconds=time_limit(20))
 
     assert completed.status == "cancelled"
 
 
 def test_studio_job_manager_times_out_process_task(tmp_path: Path) -> None:
+    """End a worker that outlives its limit and name the limit as the reason."""
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"compiler"}),
-        default_timeout_seconds=0.05,
+        default_timeout_seconds=0.05,  # expires: the task sleeps for three seconds
     )
 
     record = manager.submit_process_task(
@@ -264,17 +264,18 @@ def test_studio_job_manager_times_out_process_task(tmp_path: Path) -> None:
         task_path="tests.studio_job_tasks:process_sleep_task",
         payload={"seconds": 3},
     )
-    completed = manager.wait(record.job_id, timeout_seconds=5.0)
+    completed = manager.wait(record.job_id, timeout_seconds=time_limit(20))
 
     assert completed.status == "timed_out"
     assert completed.error == "Studio job exceeded its timeout."
 
 
 def test_studio_job_manager_rejects_missing_or_unknown_artifacts(tmp_path: Path) -> None:
+    """Refuse artifact paths that escape, never existed or were removed."""
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"compiler"}),
-        default_timeout_seconds=3.0,
+        default_timeout_seconds=time_limit(15),
     )
     record = manager.submit_process_task(
         kind="compiler",
@@ -283,7 +284,7 @@ def test_studio_job_manager_rejects_missing_or_unknown_artifacts(tmp_path: Path)
         task_path="tests.studio_job_tasks:process_echo_task",
         payload={},
     )
-    completed = manager.wait(record.job_id, timeout_seconds=20.0)
+    completed = manager.wait(record.job_id, timeout_seconds=time_limit(20))
 
     assert completed.status == "completed"
     with pytest.raises(KeyError):

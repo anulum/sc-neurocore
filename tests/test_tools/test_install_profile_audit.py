@@ -21,6 +21,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from tools.host_limits import time_limit
 
 
 def _repo_root() -> Path:
@@ -164,7 +165,7 @@ def test_install_profile_audit_cli_writes_json(tmp_path: Path) -> None:
         ],
         capture_output=True,
         text=True,
-        timeout=20,
+        timeout=time_limit(20),
         check=False,
     )
 
@@ -267,7 +268,7 @@ def test_install_measurement_uses_base_install_and_records_diagnostics(
         [sys.executable, "-B", *(["-O"] if optimized else []), "-c", observer],
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(30),
         check=False,
         env={**os.environ, "PYTHONPATH": str(_repo_root() / "src")},
     )
@@ -395,7 +396,7 @@ def test_audit_cli_refuses_research_and_broadened_runtime_patterns(
         ],
         capture_output=True,
         text=True,
-        timeout=20,
+        timeout=time_limit(20),
         check=False,
     )
     assert result.returncode == 1, result.stderr
@@ -435,7 +436,7 @@ def test_audit_cli_refuses_a_removed_runtime_pattern(tmp_path: Path, pattern: st
         ],
         capture_output=True,
         text=True,
-        timeout=20,
+        timeout=time_limit(20),
         check=False,
     )
     assert result.returncode == 1, result.stderr
@@ -474,7 +475,7 @@ def test_audit_cli_refuses_missing_packaged_runtime_files(tmp_path: Path) -> Non
         ],
         capture_output=True,
         text=True,
-        timeout=20,
+        timeout=time_limit(20),
         check=False,
     )
     assert result.returncode == 1, result.stderr

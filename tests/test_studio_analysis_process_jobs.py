@@ -30,6 +30,7 @@ from sc_neurocore.studio.api.schemas import AnalysisJobRequest
 from sc_neurocore.studio.platform.jobs_admission import StudioJobQueueFull
 from sc_neurocore.studio.platform.jobs_manager import StudioJobManager
 from sc_neurocore.studio.platform.jobs_worker_recovery import worker_group_stopped
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize(
@@ -72,7 +73,7 @@ def test_named_process_matches_existing_thread_analysis(tmp_path: Path, analysis
     )
     kind, normalized, _, _, _ = validate_analysis_job_request(request)
     manager = StudioJobManager(
-        root=tmp_path, allowed_kinds=frozenset({"analysis"}), default_timeout_seconds=30.0
+        root=tmp_path, allowed_kinds=frozenset({"analysis"}), default_timeout_seconds=time_limit(30)
     )
     try:
         reference = manager.submit(
@@ -81,10 +82,10 @@ def test_named_process_matches_existing_thread_analysis(tmp_path: Path, analysis
             request_id=None,
             task=lambda context: run_analysis_job_task(kind, normalized, context),
         )
-        expected = manager.wait(reference.job_id, 30.0)
+        expected = manager.wait(reference.job_id, time_limit(30))
         assert expected.status == "completed", expected.error
         receipt = submit_analysis_job(manager, request)
-        observed = manager.wait(receipt["job_id"], 30.0)
+        observed = manager.wait(receipt["job_id"], time_limit(30))
         assert observed.status == "completed", observed.error
         assert observed.execution_model == "process"
         assert observed.owner == expected.owner == "studio"
@@ -110,17 +111,18 @@ def test_analysis_stop_reaps_worker_and_releases_shared_capacity(tmp_path: Path,
     begins at committed worker registration, not at an assumed numerical step;
     these cases qualify process lifetime, not progress inside the integrator.
     """
+    limit = time_limit(4 if stop == "timeout" else 30)
     manager = StudioJobManager(
         root=tmp_path,
         allowed_kinds=frozenset({"analysis"}),
-        default_timeout_seconds=4.0 if stop == "timeout" else 30.0,
+        default_timeout_seconds=limit,
         max_concurrent_jobs=1,
         max_queued_jobs=0,
     )
     observer = StudioJobManager(
         root=tmp_path,
         allowed_kinds=frozenset({"analysis"}),
-        default_timeout_seconds=30.0,
+        default_timeout_seconds=time_limit(30),
         max_concurrent_jobs=1,
         max_queued_jobs=0,
     )
@@ -140,7 +142,7 @@ def test_analysis_stop_reaps_worker_and_releases_shared_capacity(tmp_path: Path,
     job_id: str | None = None
     try:
         job_id = str(submit_analysis_job(manager, request)["job_id"])
-        deadline = time.monotonic() + 10.0
+        deadline = time.monotonic() + time_limit(10)
         group_id = None
         with sqlite3.connect(f"file:{manager.ledger_path}?mode=ro", uri=True) as connection:
             while time.monotonic() < deadline:
@@ -155,7 +157,7 @@ def test_analysis_stop_reaps_worker_and_releases_shared_capacity(tmp_path: Path,
         assert os.getpgid(group_id) == group_id
         if stop == "cancel":
             observer.cancel(job_id)
-        completed = observer.wait(job_id, 15.0)
+        completed = observer.wait(job_id, limit + time_limit(15))
         assert completed.status == ("cancelled" if stop == "cancel" else "timed_out")
         assert completed.result is None
         assert completed.execution_model == "process"
@@ -165,7 +167,7 @@ def test_analysis_stop_reaps_worker_and_releases_shared_capacity(tmp_path: Path,
             os.killpg(group_id, 0)
         assert manager.unreaped_workers == ()
         # Terminal status can be visible just before admission release commits.
-        deadline = time.monotonic() + 5.0
+        deadline = time.monotonic() + time_limit(5)
         while observer.status().admission["running"] and time.monotonic() < deadline:
             time.sleep(0.01)
         assert observer.status().admission["running"] == 0
@@ -179,7 +181,7 @@ def test_analysis_stop_reaps_worker_and_releases_shared_capacity(tmp_path: Path,
             {"analysis": "simulate", "payload": {"equations": ["dv/dt = -v"], "duration": 1.0}}
         )
         next_id = str(submit_analysis_job(observer, next_request)["job_id"])
-        following = observer.wait(next_id, 30.0)
+        following = observer.wait(next_id, time_limit(30))
         assert following.status == "completed", following.error
         assert following.result is not None
         evidence = following.result["evidence_receipt"]
@@ -189,7 +191,7 @@ def test_analysis_stop_reaps_worker_and_releases_shared_capacity(tmp_path: Path,
         for record in manager.list_records():
             if record.status not in {"completed", "failed", "timed_out", "cancelled"}:
                 observer.cancel(record.job_id)
-                observer.wait(record.job_id, 15.0)
+                observer.wait(record.job_id, time_limit(15))
         observer._ledger.close()
         manager._ledger.close()
 
@@ -223,7 +225,7 @@ def test_worker_revalidates_untrusted_analysis_envelope(
 ) -> None:
     """A directly submitted malformed packet cannot obtain a successful result."""
     manager = StudioJobManager(
-        root=tmp_path, allowed_kinds=frozenset({"analysis"}), default_timeout_seconds=30.0
+        root=tmp_path, allowed_kinds=frozenset({"analysis"}), default_timeout_seconds=time_limit(30)
     )
     try:
         record = manager.submit_process_task(
@@ -233,7 +235,7 @@ def test_worker_revalidates_untrusted_analysis_envelope(
             task_path="sc_neurocore.studio.api.analysis_jobs:execute_analysis_process_task",
             payload=payload,
         )
-        completed = manager.wait(record.job_id, 30.0)
+        completed = manager.wait(record.job_id, time_limit(30))
         assert completed.status == "failed"
         assert completed.result is None
         assert completed.error
@@ -254,19 +256,20 @@ def test_analysis_supervisor_crash_recovers_without_reexecution(
     driver = """
 import sys, threading
 from pathlib import Path
+limit = float(sys.argv[2])
 from sc_neurocore.studio.api.analysis_jobs import submit_analysis_job
 from sc_neurocore.studio.api.schemas import AnalysisJobRequest
 from sc_neurocore.studio.platform.jobs_manager import StudioJobManager
 manager = StudioJobManager(root=Path(sys.argv[1]), allowed_kinds=frozenset({'analysis'}),
-    default_timeout_seconds=30.0, max_concurrent_jobs=1, max_queued_jobs=0)
+    default_timeout_seconds=limit, max_concurrent_jobs=1, max_queued_jobs=0)
 request = AnalysisJobRequest.model_validate({'analysis': 'fi_curve', 'payload': {
     'equations': ['dv/dt = (-v + I)/tau'], 'params': {'tau': 10.0},
     'duration': 2000.0, 'dt': 0.1, 'i_steps': 100}})
 print(submit_analysis_job(manager, request)['job_id'], flush=True)
-threading.Event().wait(45.0)
+threading.Event().wait(limit)
 """
     supervisor = subprocess.Popen(
-        [sys.executable, "-c", driver, str(tmp_path)],
+        [sys.executable, "-c", driver, str(tmp_path), str(time_limit(45))],
         stdout=subprocess.PIPE,
         start_new_session=True,
     )
@@ -274,11 +277,13 @@ threading.Event().wait(45.0)
     identity = boot_id = ""
     try:
         assert supervisor.stdout is not None
-        assert select.select([supervisor.stdout], [], [], 10.0)[0], "No submission receipt"
+        assert select.select([supervisor.stdout], [], [], time_limit(10))[0], (
+            "No submission receipt"
+        )
         job_id = supervisor.stdout.readline().decode().strip()
         assert job_id.startswith("sj_"), job_id
         with sqlite3.connect(f"file:{tmp_path / 'job_ledger.sqlite3'}?mode=ro", uri=True) as db:
-            deadline = time.monotonic() + 10.0
+            deadline = time.monotonic() + time_limit(10)
             while time.monotonic() < deadline:
                 row = db.execute(
                     "SELECT worker_identity,boot_id,group_id FROM job_workers WHERE job_id=?",
@@ -293,12 +298,12 @@ threading.Event().wait(45.0)
         if pause_worker:
             os.killpg(group_id, signal.SIGSTOP)
         supervisor.kill()
-        assert supervisor.wait(timeout=5.0) == -signal.SIGKILL
+        assert supervisor.wait(timeout=time_limit(5)) == -signal.SIGKILL
         if pause_worker:
             held = StudioJobManager(
                 root=tmp_path,
                 allowed_kinds=frozenset({"analysis"}),
-                default_timeout_seconds=30.0,
+                default_timeout_seconds=time_limit(30),
                 max_concurrent_jobs=1,
                 max_queued_jobs=0,
             )
@@ -317,14 +322,14 @@ threading.Event().wait(45.0)
             finally:
                 held._ledger.close()
                 os.killpg(group_id, signal.SIGCONT)
-        deadline = time.monotonic() + 10.0
+        deadline = time.monotonic() + time_limit(10)
         while not worker_group_stopped(identity, boot_id, group_id) and time.monotonic() < deadline:
             time.sleep(0.02)
         assert worker_group_stopped(identity, boot_id, group_id), "Orphan kept executing"
         recovered = StudioJobManager(
             root=tmp_path,
             allowed_kinds=frozenset({"analysis"}),
-            default_timeout_seconds=30.0,
+            default_timeout_seconds=time_limit(30),
             max_concurrent_jobs=1,
             max_queued_jobs=0,
         )
@@ -344,7 +349,7 @@ threading.Event().wait(45.0)
             )
             next_id = str(submit_analysis_job(recovered, request)["job_id"])
             assert next_id != job_id
-            following = recovered.wait(next_id, 30.0)
+            following = recovered.wait(next_id, time_limit(30))
             assert following.status == "completed", following.error
             assert recovered.record(job_id) == original
             assert recovered.transitions(job_id) == transitions
@@ -359,12 +364,12 @@ threading.Event().wait(45.0)
                     "interrupted",
                 }:
                     recovered.cancel(record.job_id)
-                    recovered.wait(record.job_id, 15.0)
+                    recovered.wait(record.job_id, time_limit(15))
             recovered._ledger.close()
     finally:
         if supervisor.poll() is None:
             supervisor.kill()
-        supervisor.wait(timeout=5.0)
+        supervisor.wait(timeout=time_limit(5))
         if supervisor.stdout is not None:
             supervisor.stdout.close()
         if group_id is not None and not worker_group_stopped(identity, boot_id, group_id):
@@ -372,7 +377,7 @@ threading.Event().wait(45.0)
                 os.killpg(group_id, signal.SIGKILL)
             except ProcessLookupError:
                 pass
-            deadline = time.monotonic() + 5.0
+            deadline = time.monotonic() + time_limit(5)
             while (
                 not worker_group_stopped(identity, boot_id, group_id)
                 and time.monotonic() < deadline

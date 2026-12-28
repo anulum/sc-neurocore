@@ -23,6 +23,7 @@ from sc_neurocore.studio.platform.jobs_models import StudioJobRefused
 from sc_neurocore.studio.platform.storage_finish_client import spool_finish_request
 from tests.studio_storage_finish_support import finish, started, stop
 from tests.studio_storage_supervision_support import JOB
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize(
@@ -40,7 +41,7 @@ def test_process_failure_projects_safe_source_message(
     manager = StudioJobManager(
         root=tmp_path,
         allowed_kinds=frozenset({"analysis"}),
-        default_timeout_seconds=15.0,
+        default_timeout_seconds=time_limit(15),
         max_artifact_bytes=limit,
     )
     job = manager.submit_process_task(
@@ -50,7 +51,7 @@ def test_process_failure_projects_safe_source_message(
         task_path="tests.studio_jobs_failure_tasks:" + task,
         payload={},
     )
-    record = manager.wait(job.job_id, 20.0)
+    record = manager.wait(job.job_id, time_limit(20))
     assert record.status == "failed"
     assert record.to_public_dict()["error"] == public
     if task == "write_unnameable_artifact":
@@ -65,7 +66,7 @@ def test_analysis_validation_diagnostic_is_private_in_a_real_worker(tmp_path: Pa
     manager = StudioJobManager(
         root=tmp_path,
         allowed_kinds=frozenset({"analysis"}),
-        default_timeout_seconds=15.0,
+        default_timeout_seconds=time_limit(15),
     )
     try:
         job = manager.submit_process_task(
@@ -75,7 +76,7 @@ def test_analysis_validation_diagnostic_is_private_in_a_real_worker(tmp_path: Pa
             task_path="sc_neurocore.studio.api.analysis_jobs:execute_analysis_process_task",
             payload={},
         )
-        record = manager.wait(job.job_id, 20.0)
+        record = manager.wait(job.job_id, time_limit(20))
         assert record.status == "failed" and record.result is None
         assert record.error == "invalid_analysis_payload"
         assert record.public_error == GENERIC_JOB_FAILURE
@@ -187,7 +188,7 @@ def test_refused_training_status_artifact_keeps_diagnostics_private(tmp_path: Pa
     manager = StudioJobManager(
         root=tmp_path,
         allowed_kinds=frozenset({"training"}),
-        default_timeout_seconds=20.0,
+        default_timeout_seconds=time_limit(20),
     )
     submitted = manager.submit_process_task(
         kind="training",
@@ -197,7 +198,7 @@ def test_refused_training_status_artifact_keeps_diagnostics_private(tmp_path: Pa
         payload={"dataset": str(tmp_path / "private-data")},
     )
     try:
-        record = manager.wait(submitted.job_id, 25.0)
+        record = manager.wait(submitted.job_id, time_limit(25))
         assert record.status == "failed" and record.error is not None
         assert str(tmp_path) in record.error and record.public_error == GENERIC_JOB_FAILURE
         for name in ("training/status.json", "training/evidence.json"):
@@ -216,7 +217,7 @@ def test_nonfinite_process_input_is_refused_before_admission(tmp_path: Path, val
     manager = StudioJobManager(
         root=tmp_path,
         allowed_kinds=frozenset({"analysis"}),
-        default_timeout_seconds=15.0,
+        default_timeout_seconds=time_limit(15),
         max_artifact_bytes=4,
     )
     admitted = None
@@ -232,7 +233,7 @@ def test_nonfinite_process_input_is_refused_before_admission(tmp_path: Path, val
         assert manager.list_records() == () and manager.status().active_count == 0
     finally:
         if admitted is not None:
-            assert manager.wait(admitted.job_id, 20.0).status == "failed"
+            assert manager.wait(admitted.job_id, time_limit(20)).status == "failed"
             assert manager.unreaped_workers == ()
         manager._ledger.close()
 
@@ -243,7 +244,7 @@ def test_actual_invalid_worker_output_seals_a_failed_record(tmp_path: Path, form
     manager = StudioJobManager(
         root=tmp_path,
         allowed_kinds=frozenset({"analysis"}),
-        default_timeout_seconds=15.0,
+        default_timeout_seconds=time_limit(15),
     )
     try:
         submitted = manager.submit_process_task(
@@ -253,7 +254,7 @@ def test_actual_invalid_worker_output_seals_a_failed_record(tmp_path: Path, form
             task_path="tests.studio_jobs_failure_tasks:invalid_worker_output",
             payload={"form": form},
         )
-        record = manager.wait(submitted.job_id, 8.0)
+        record = manager.wait(submitted.job_id, time_limit(8))
         assert record.status == "failed"
         message = {
             "nonfinite": GENERIC_JOB_FAILURE,
@@ -299,7 +300,7 @@ def test_worker_cli_refuses_nonfinite_payload_before_task(tmp_path: Path, wire_v
         "--max-artifact-bytes",
         "4096",
     ]
-    worker = subprocess.run(command, capture_output=True, text=True, timeout=15.0)
+    worker = subprocess.run(command, capture_output=True, text=True, timeout=time_limit(15))
     assert worker.returncode == 1
     result = json.loads(result_path.read_text())
     assert result["status"] == "failed" and result["refusal_code"] is None
