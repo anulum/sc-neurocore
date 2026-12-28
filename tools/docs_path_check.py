@@ -65,7 +65,8 @@ def missing_paths(page: str, text: str, held: frozenset[str]) -> list[tuple[int,
     for match in NAMED_FILE.finditer(text):
         paths = [posixpath.normpath(posixpath.join(place, match[0])) for place in places]
         if "*" in match[0]:
-            exists = any(fnmatch.filter(held, path) for path in paths)
+            pattern = re.compile("|".join(fnmatch.translate(path) for path in paths))
+            exists = any(pattern.match(name) for name in held)
         else:
             exists = not held.isdisjoint(paths)
         if not exists:
