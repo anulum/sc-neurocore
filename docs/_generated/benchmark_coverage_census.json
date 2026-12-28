@@ -4746,6 +4746,7 @@
         "pyproject.toml",
         "requirements/hub.txt",
         "requirements/maturin.txt",
+        "src/sc_neurocore/network/monitor.py",
         "src/sc_neurocore/network/network.py",
         "src/sc_neurocore/network/population.py",
         "src/sc_neurocore/network/stimulus.py"

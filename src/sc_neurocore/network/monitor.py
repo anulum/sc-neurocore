@@ -219,7 +219,9 @@ class StateMonitor:
         self.variables = variables or ["v"]
         if record is not None:
             # An integer index array, empty included; refused before any run.
-            indices = np.asarray(record, dtype=np.int64).reshape(-1)
+            indices = np.asarray(record).reshape(-1)
+            if indices.size and not np.issubdtype(indices.dtype, np.integer):
+                raise TypeError(f"record must hold the numbers of neurons, got {list(record)}")
             if indices.size and (indices.min() < 0 or indices.max() >= population.n):
                 raise IndexError(
                     f"record indices must lie in [0, {population.n}); got {list(record)}"

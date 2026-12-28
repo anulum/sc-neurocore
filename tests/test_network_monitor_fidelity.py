@@ -168,6 +168,13 @@ def test_a_record_index_outside_the_population_is_refused_before_a_run() -> None
         StateMonitor(_counter(), record=[1])
 
 
+@pytest.mark.parametrize("record", [[0.9], [False], np.array([0.0])])
+def test_a_record_that_holds_no_neuron_numbers_is_refused(record: Any) -> None:
+    """Neither a part of a number nor a mask picks another neuron."""
+    with pytest.raises(TypeError, match="record must hold the numbers of neurons"):
+        StateMonitor(_counter(), record=record)
+
+
 def test_spikes_or_delayed_current_in_flight_keep_a_run_off_the_native_runner() -> None:
     """The native runner starts with no spikes and empty delay buffers, so it may not continue."""
     source = _always_spiking()
