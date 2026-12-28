@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7073
+expected_file_count = 7071
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -14781,10 +14781,6 @@ path = "tests/augmentation_support.py"
 rationale = "Provide the names and spike-raster maker shared by the augmentation tests."
 
 [[file]]
-path = "tests/bio_chaos_spatial_learning_support.py"
-rationale = "Provide the names and genome stand-in shared by the chaos, spatial, learning and bio tests."
-
-[[file]]
 path = "tests/test_adc_to_spike_kernel_config.py"
 rationale = "Exercise SC-NeuroCore: adc to spike kernel config."
 
@@ -14935,10 +14931,6 @@ rationale = "Exercise SC-NeuroCore: bio chaos spatial learning neuromodulator sy
 [[file]]
 path = "tests/test_bio_chaos_spatial_learning_point_cloud.py"
 rationale = "Exercise SC-NeuroCore: bio chaos spatial learning point cloud."
-
-[[file]]
-path = "tests/test_bio_chaos_spatial_learning_snn_genetic_evolver.py"
-rationale = "Exercise SC-NeuroCore: bio chaos spatial learning snn genetic evolver."
 
 [[file]]
 path = "tests/test_bio_chaos_spatial_learning_spatial_transformer3_d.py"

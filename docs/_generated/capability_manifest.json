@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6146
+    "test_files": 6144
   },
   "documentation": {
     "public_pages": [
@@ -3432,7 +3432,6 @@
       "tests/benchmark_program_draws.py",
       "tests/benchmark_program_rate_reports.py",
       "tests/benchmark_program_reports.py",
-      "tests/bio_chaos_spatial_learning_support.py",
       "tests/bit_true_cosim_support.py",
       "tests/bit_true_drive_support.py",
       "tests/bit_true_kernel_support.py",
@@ -4246,7 +4245,6 @@
       "tests/test_bio_chaos_spatial_learning_chaotic_rng.py",
       "tests/test_bio_chaos_spatial_learning_neuromodulator_system.py",
       "tests/test_bio_chaos_spatial_learning_point_cloud.py",
-      "tests/test_bio_chaos_spatial_learning_snn_genetic_evolver.py",
       "tests/test_bio_chaos_spatial_learning_spatial_transformer3_d.py",
       "tests/test_bio_chaos_spatial_learning_spike_to_concept_mapper.py",
       "tests/test_bio_chaos_spatial_learning_swarm_coupling.py",

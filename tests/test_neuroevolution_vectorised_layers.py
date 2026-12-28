@@ -15,6 +15,7 @@ from typing import Any
 import numpy as np
 import pytest
 
+from sc_neurocore.layers.fusion import SCFusionLayer
 from sc_neurocore.layers.sc_learning_layer import SCLearningLayer
 from sc_neurocore.layers.vectorized_layer import VectorizedSCLayer
 from sc_neurocore.learning.neuroevolution import SNNGeneticEvolver
@@ -38,6 +39,39 @@ def test_every_descendant_computes_with_its_own_weights() -> None:
     evolver.evolve(generations=4)
     for layer in evolver.population:
         np.testing.assert_allclose(_output(layer), layer.weights.sum(axis=1), atol=0.08)
+
+
+def test_without_mutation_a_child_takes_every_weight_from_its_parents() -> None:
+    """Each weight of the second generation stood at the same place in the first one."""
+    np.random.seed(7)
+    evolver = SNNGeneticEvolver(_layer, lambda layer: float(layer.weights.sum()))
+    evolver.mutation_rate = 0.0
+    first = [layer.weights.copy() for layer in evolver.population]
+    evolver.evolve(generations=1)
+    assert len(evolver.population) == len(first) == 20
+    mixed = 0
+    for layer in evolver.population:
+        assert np.any([layer.weights == weights for weights in first], axis=0).all()
+        mixed += not any(np.array_equal(layer.weights, weights) for weights in first)
+    assert mixed > 10
+
+
+def test_layers_without_weights_are_selected_and_drawn_anew() -> None:
+    """A fusion layer has nothing to cross or to mutate: the elite stays, the rest is new."""
+
+    def layer() -> SCFusionLayer:
+        return SCFusionLayer({"audio": 2, "video": 2}, {"audio": np.random.rand(), "video": 1.0})
+
+    def audio(one: SCFusionLayer) -> float:
+        return float(one.fusion_weights["audio"])
+
+    np.random.seed(8)
+    evolver = SNNGeneticEvolver(layer, audio)
+    first = sorted(evolver.population, key=audio, reverse=True)
+    best = evolver.evolve(generations=1)
+    assert best is first[0]
+    assert evolver.population[:4] == first[:4]
+    assert not {id(one) for one in evolver.population[4:]} & {id(one) for one in first}
 
 
 def test_the_population_moves_towards_the_target() -> None:
