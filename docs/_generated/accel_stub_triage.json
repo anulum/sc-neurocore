@@ -10909,7 +10909,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/utils/bitstreams.jl",
           "rule": "header",
-          "verbatim_line_share": "46/192",
+          "verbatim_line_share": "44/192",
           "loaders": [],
           "named_by": [],
           "declared": null

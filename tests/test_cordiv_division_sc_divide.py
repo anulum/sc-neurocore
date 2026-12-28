@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 from sc_neurocore.utils.bitstreams import (
     generate_bernoulli_bitstream,
     sc_divide,
@@ -122,3 +123,12 @@ class TestScDivide:
             errors.append(np.mean(errs))
         assert errors[-1] < errors[0], "longer L should have lower error"
         assert errors[-1] < 0.02, f"L=4096 is {errors[-1]:.3f} from the limit"
+
+    @pytest.mark.parametrize("value", [2, 256, -1, 0.9])
+    def test_what_is_no_bit_is_refused(self, value: float) -> None:
+        """A 2 would neither set nor clear the quotient, and a cut value be another bit."""
+        bits, wrong = np.array([0, 1, 1]), np.array([0, value, 1])
+        with pytest.raises(ValueError, match="numerator must contain only 0/1 bits"):
+            sc_divide(wrong, bits)
+        with pytest.raises(ValueError, match="denominator must contain only 0/1 bits"):
+            sc_divide(bits, wrong)

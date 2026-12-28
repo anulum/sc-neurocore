@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6723
+expected_file_count = 6727
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -26951,3 +26951,19 @@ rationale = "Scores the coverage, formation and efficiency of a swarm."
 [[file]]
 path = "tests/accel/test_vector_ops_packing.py"
 rationale = "Checks the packing of bits, its padding and what it refuses."
+
+[[file]]
+path = "src/sc_neurocore/fault_injection/resilience_mode.py"
+rationale = "Seeded fault trials on bitstreams with the degradation policy."
+
+[[file]]
+path = "src/sc_neurocore/fault_injection/resilience_policy.py"
+rationale = "Chooses how a layer degrades from measured fault trials."
+
+[[file]]
+path = "tests/test_fault_injection/test_resilience_mode.py"
+rationale = "Runs seeded fault trials and checks which bitstreams are refused."
+
+[[file]]
+path = "tests/test_fault_injection/test_resilience_policy.py"
+rationale = "Checks the chosen degradation and which bitstreams are refused."

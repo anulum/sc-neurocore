@@ -39,6 +39,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from sc_neurocore.core.bit_input import as_bit_array
 from sc_neurocore.security.commitment import array_commitment
 
 
@@ -288,8 +289,8 @@ class SecretShare:
     def split(
         self, bitstream: np.ndarray[Any, Any], rng: np.random.Generator
     ) -> List[np.ndarray[Any, Any]]:
-        """Split bitstream into additive GF(2) shares."""
-        bitstream_u8 = bitstream.astype(np.uint8, copy=False)
+        """Split bitstream into additive GF(2) shares; ``ValueError`` if it holds no bits."""
+        bitstream_u8 = as_bit_array(bitstream, "bitstream", allow_empty=True)
         shares: List[np.ndarray[Any, Any]] = []
         accumulated = np.zeros_like(bitstream_u8)
         for i in range(self.num_parties - 1):

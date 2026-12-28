@@ -46,6 +46,13 @@ class SeededFaultObservation:
     audit: BitstreamAuditReport
 
     def __post_init__(self) -> None:
+        """Check the observation of one fault trial.
+
+        Raises
+        ------
+        ValueError
+            If a field is of another type or outside its range.
+        """
         if not isinstance(self.layer_id, str) or not self.layer_id.strip():
             raise ValueError("layer_id must be a non-empty string")
         if isinstance(self.seed, bool) or not isinstance(self.seed, int):
@@ -87,6 +94,13 @@ class DegradationPlan:
     reason: str
 
     def __post_init__(self) -> None:
+        """Check the chosen action and its bitstream length.
+
+        Raises
+        ------
+        ValueError
+            If a field is of another type or outside its range.
+        """
         if not isinstance(self.action, DegradationAction):
             raise ValueError("action must be a DegradationAction")
         if not isinstance(self.observation, SeededFaultObservation):
@@ -132,6 +146,14 @@ class GracefulDegradationPolicy:
     max_bitstream_length: int = 8192
 
     def __post_init__(self) -> None:
+        """Check the limits and multipliers of the policy.
+
+        Raises
+        ------
+        ValueError
+            If a value is of another type or outside its range, or a warning value exceeds
+            the critical one.
+        """
         if not isinstance(self.doctor, StochasticDoctor):
             raise ValueError("doctor must be a StochasticDoctor")
         for field_name in ("warning_affected_ratio", "critical_affected_ratio"):
@@ -269,11 +291,10 @@ class GracefulDegradationPolicy:
             raise ValueError("bitstreams must have numeric dtype")
         if not np.isfinite(bitstreams.astype(np.float64)).all():
             raise ValueError("bitstreams must contain only finite values")
-        streams = np.asarray(bitstreams, dtype=np.uint8)
-        if streams.ndim != 2:
+        if bitstreams.ndim != 2:
             raise ValueError("bitstreams must have shape (neurons, bits)")
-        if streams.shape[0] == 0 or streams.shape[1] == 0:
+        if bitstreams.shape[0] == 0 or bitstreams.shape[1] == 0:
             raise ValueError("bitstreams must contain at least one neuron and one bit")
-        if not np.all((streams == 0) | (streams == 1)):
+        if not np.all((bitstreams == 0) | (bitstreams == 1)):
             raise ValueError("bitstreams must contain only 0/1 values")
-        return streams
+        return np.asarray(bitstreams, dtype=np.uint8)

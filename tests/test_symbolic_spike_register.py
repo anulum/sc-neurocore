@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 from sc_neurocore.symbolic import (
     SpikeRegister,
 )
@@ -52,3 +53,17 @@ class TestSpikeRegister:
         reg = SpikeRegister(16)
         reg.write(0xABCD)
         assert reg.read() == 0xABCD
+
+    @pytest.mark.parametrize("value", [2, 256, -1, 0.9])
+    def test_a_register_stores_bits_only(self, value: float) -> None:
+        """A refused write leaves the word that was there."""
+        reg = SpikeRegister(4)
+        reg.write(9)
+        with pytest.raises(ValueError, match="bits must contain only 0/1 bits"):
+            reg.write_bits(np.array([1, value, 0, 0]))
+        assert reg.read() == 9
+        reg.write_bits(np.array([0.0, 1.0, 1.0, 0.0]))
+        assert reg.read() == 6
+        # The register has four places, so a fifth value is not stored and not judged.
+        reg.write_bits(np.array([1, 0, 0, 0, value]))
+        assert reg.read() == 1

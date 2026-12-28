@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 from sc_neurocore.federated.federated_sc import (
     bitstream_probability,
     lfsr_encode,
@@ -56,3 +57,9 @@ class TestSecretSharing:
         bs = np.array([1, 0, 1, 1, 0], dtype=np.uint8)
         shares = ss.split(bs, rng)
         assert np.array_equal(bs, SecretShare.reconstruct(shares))
+
+    @pytest.mark.parametrize("value", [2, 256, 0.9])
+    def test_what_is_no_bit_is_refused(self, value: float) -> None:
+        """The shares are random bits, so they could hide nothing else."""
+        with pytest.raises(ValueError, match="bitstream must contain only 0/1 bits"):
+            SecretShare(num_parties=3).split(np.array([1, value, 0]), np.random.default_rng(1))

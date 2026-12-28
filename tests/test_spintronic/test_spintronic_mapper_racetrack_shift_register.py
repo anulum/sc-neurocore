@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 from sc_neurocore.spintronic.spintronic_mapper import (
     RacetrackShiftRegister,
 )
@@ -58,3 +59,14 @@ class TestRacetrackShiftRegister:
         rt.shift_left(rng=np.random.default_rng(0))
         assert rt.bits is not None
         assert int(rt.bits.sum()) == 1
+
+    @pytest.mark.parametrize("value", [2, 256, -1, 0.9])
+    def test_a_track_stores_bits_only(self, value: float) -> None:
+        """A refused load leaves the bits that were there."""
+        rt = RacetrackShiftRegister(n_positions=3, bits=np.array([1.0, 0.0, 1.0]))
+        with pytest.raises(ValueError, match="data must contain only 0/1 bits"):
+            rt.load(np.array([0, value, 0]))
+        assert rt.bits is not None
+        assert (rt.bits.tolist(), rt.bits.dtype) == ([1, 0, 1], np.int8)
+        with pytest.raises(ValueError, match="bits must contain only 0/1 bits"):
+            RacetrackShiftRegister(n_positions=3, bits=np.array([0, value, 0]))

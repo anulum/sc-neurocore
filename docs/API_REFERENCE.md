@@ -33220,11 +33220,13 @@ Monte-Carlo resilience benchmarking harness.
 Configuration for a resilience-mode run over one bitstream layer.
 
 - **__post_init__**()
+  - Check the settings of the trials.
 
 ### Class `ResilienceModeTrialReport`
 Aggregate measurements for one fault model.
 
 - **__post_init__**()
+  - Check the figures of the trials.
 - **to_dict**()
   - Return a JSON-ready report.
 
@@ -33232,6 +33234,7 @@ Aggregate measurements for one fault model.
 Full resilience-mode output for one layer and radiation profile.
 
 - **__post_init__**()
+  - Check the summary and the reports of the fault models.
 - **requires_replay**()
   - Whether any fault model requires deterministic replay.
 - **to_dict**()
@@ -33256,11 +33259,13 @@ Runtime action recommended after seeded fault diagnosis.
 Fault-injection observation linked to deterministic replay seed.
 
 - **__post_init__**()
+  - Check the observation of one fault trial.
 
 ### Class `DegradationPlan`
 Graceful-degradation decision derived from seeded diagnostics.
 
 - **__post_init__**()
+  - Check the chosen action and its bitstream length.
 - **to_dict**()
   - Return a JSON-ready summary without expanding full bitstreams.
 
@@ -33268,6 +33273,7 @@ Graceful-degradation decision derived from seeded diagnostics.
 Combine seeded fault injection with stochastic-doctor diagnosis.
 
 - **__post_init__**()
+  - Check the limits and multipliers of the policy.
 - **evaluate**(bitstreams, \*, layer_id, fault_model, ber, seed)
   - Inject seeded faults, audit the layer, and recommend degradation.
 
@@ -33322,7 +33328,7 @@ Splits a bitstream into N shares such that XOR of all shares recovers the origin
 all shares reveal nothing, if ``rng`` is unpredictable. ``FederatedRound`` does not use it.
 
 - **split**(bitstream, rng)
-  - Split bitstream into additive GF(2) shares.
+  - Split bitstream into additive GF(2) shares; ``ValueError`` if it holds no bits.
 - **reconstruct**(shares)
   - Reconstruct bitstream from all shares (XOR).
 - **verify_reconstruction**(original, shares)
@@ -60852,7 +60858,8 @@ Attributes
 n_positions : int
     Number of bit positions of the track.
 bits : numpy.ndarray or None
-    The stored bits as int8; ``None`` becomes ``n_positions`` zeros.
+    The stored bits as int8; ``None`` becomes ``n_positions`` zeros. Anything
+    else than zeros and ones raises ``ValueError``.
 shift_current_ua : float
     Shift current in microamperes.
 shift_time_ns : float
@@ -80379,7 +80386,7 @@ n_bits : int
 - **read**()
   - Read the register as an integer.
 - **write_bits**(bits)
-  - Write raw bit array.
+  - Write raw bit array; anything else than zeros and ones raises ``ValueError``.
 - **read_bits**()
   - Return a copy of the register's raw bit array.
 - **clear**()
@@ -83628,6 +83635,11 @@ Returns
 -------
 numpy.ndarray
     Quotient bitstream of length ``L``.
+
+Raises
+------
+ValueError
+    If a stream holds something else than zeros and ones, or the lengths differ.
 
 ---
 

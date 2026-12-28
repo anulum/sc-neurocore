@@ -6,6 +6,8 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Seeded fault-response policy tests
 
+"""The plan that the policy chooses, and the inputs that are refused."""
+
 from __future__ import annotations
 
 import numpy as np
@@ -22,6 +24,7 @@ from sc_neurocore.stochastic_doctor.diagnostics import AuditSeverity, BitstreamA
 
 
 def test_zero_ber_keeps_nominal_plan_and_replay_seed() -> None:
+    """Without faults the layer stays as it is."""
     bitstreams = np.array([[0, 1, 0, 1]], dtype=np.uint8)
     policy = GracefulDegradationPolicy()
 
@@ -41,6 +44,7 @@ def test_zero_ber_keeps_nominal_plan_and_replay_seed() -> None:
 
 
 def test_identical_streams_trigger_replay_with_seed() -> None:
+    """Identical streams are replayed with the seed at a greater length."""
     bitstreams = np.tile(np.array([1, 0, 1, 0, 1, 0, 1, 0], dtype=np.uint8), (3, 1))
     policy = GracefulDegradationPolicy(max_bitstream_length=64)
 
@@ -59,6 +63,7 @@ def test_identical_streams_trigger_replay_with_seed() -> None:
 
 
 def test_seeded_fault_observation_is_deterministic() -> None:
+    """Two evaluations with one seed give the same plan."""
     rng = np.random.default_rng(42)
     bitstreams = rng.integers(0, 2, size=(4, 64), dtype=np.uint8)
     policy = GracefulDegradationPolicy()
@@ -82,6 +87,7 @@ def test_seeded_fault_observation_is_deterministic() -> None:
 
 
 def test_affected_ratio_can_extend_bitstream_without_critical_audit() -> None:
+    """Many changed bits lengthen the stream though the audit is not critical."""
     bitstreams = np.array([[1, 0] * 32], dtype=np.uint8)
     policy = GracefulDegradationPolicy(
         warning_affected_ratio=0.001,
@@ -102,6 +108,7 @@ def test_affected_ratio_can_extend_bitstream_without_critical_audit() -> None:
 
 
 def test_rejects_non_binary_bitstreams() -> None:
+    """An array that holds something else than bits is refused."""
     policy = GracefulDegradationPolicy()
 
     with pytest.raises(ValueError, match="numpy.ndarray"):
@@ -120,14 +127,15 @@ def test_rejects_non_binary_bitstreams() -> None:
             ber=0.0,
             seed=1,
         )
-    with pytest.raises(ValueError, match="0/1"):
-        policy.evaluate(
-            np.array([[0, 2]], dtype=np.uint8),
-            layer_id="bad",
-            fault_model=FaultModel.BIT_FLIP,
-            ber=0.0,
-            seed=1,
-        )
+    for value in (2, 256, -255, 0.9):
+        with pytest.raises(ValueError, match="0/1"):
+            policy.evaluate(
+                np.array([[0, value]]),
+                layer_id="bad",
+                fault_model=FaultModel.BIT_FLIP,
+                ber=0.0,
+                seed=1,
+            )
 
 
 @pytest.mark.parametrize(
@@ -140,6 +148,7 @@ def test_rejects_non_binary_bitstreams() -> None:
     ],
 )
 def test_evaluate_rejects_invalid_call_contracts(kwargs, match) -> None:
+    """A wrong argument is refused by its name."""
     policy = GracefulDegradationPolicy()
     values = {
         "layer_id": "L0",
@@ -153,6 +162,7 @@ def test_evaluate_rejects_invalid_call_contracts(kwargs, match) -> None:
 
 
 def test_observation_affected_bits_are_bounded_by_layer_size() -> None:
+    """No more bits change than the layer has."""
     policy = GracefulDegradationPolicy()
     bitstreams = np.array([[0, 1, 0, 1], [1, 0, 1, 0]], dtype=np.uint8)
     plan = policy.evaluate(
@@ -166,6 +176,7 @@ def test_observation_affected_bits_are_bounded_by_layer_size() -> None:
 
 
 def test_seeded_fault_observation_rejects_invalid_contracts() -> None:
+    """More changed bits than the stream is long are refused."""
     with pytest.raises(ValueError, match="affected_bits"):
         SeededFaultObservation(
             layer_id="L0",
@@ -182,6 +193,7 @@ def test_seeded_fault_observation_rejects_invalid_contracts() -> None:
 
 
 def test_degradation_plan_rejects_invalid_contracts() -> None:
+    """A recommended length of zero is refused."""
     observation = SeededFaultObservation(
         layer_id="L0",
         seed=1,
@@ -205,6 +217,7 @@ def test_degradation_plan_rejects_invalid_contracts() -> None:
 
 
 def test_make_plan_rejects_invalid_helper_inputs() -> None:
+    """A multiplier of zero is refused."""
     policy = GracefulDegradationPolicy()
     observation = SeededFaultObservation(
         layer_id="L0",
@@ -228,6 +241,7 @@ def test_make_plan_rejects_invalid_helper_inputs() -> None:
 
 
 def test_nominal_plan_respects_max_bitstream_length_cap() -> None:
+    """The largest length limits a plan without degradation too."""
     policy = GracefulDegradationPolicy(max_bitstream_length=4)
     observation = SeededFaultObservation(
         layer_id="L0",
@@ -259,5 +273,6 @@ def test_nominal_plan_respects_max_bitstream_length_cap() -> None:
     ],
 )
 def test_rejects_invalid_policy_contracts(kwargs, match) -> None:
+    """A limit or a multiplier outside its range is refused by its name."""
     with pytest.raises(ValueError, match=match):
         GracefulDegradationPolicy(**kwargs)  # type: ignore[arg-type]

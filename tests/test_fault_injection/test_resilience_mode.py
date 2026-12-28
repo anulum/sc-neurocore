@@ -6,6 +6,8 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Fault-injection resilience mode tests
 
+"""Seeded fault trials, their reports and the inputs that are refused."""
+
 from __future__ import annotations
 
 import numpy as np
@@ -27,6 +29,7 @@ from sc_neurocore.stochastic_doctor.diagnostics import AuditSeverity, BitstreamA
 
 
 def test_resilience_mode_reports_seeded_probability_error_and_policy() -> None:
+    """The report holds the shape, the errors and the action of the policy."""
     bitstreams = np.array(
         [
             [0, 1, 0, 1, 1, 0, 0, 1],
@@ -63,6 +66,7 @@ def test_resilience_mode_reports_seeded_probability_error_and_policy() -> None:
 
 
 def test_resilience_mode_is_deterministic_for_same_seed() -> None:
+    """Two runs with one seed give the same report."""
     rng = np.random.default_rng(123)
     bitstreams = rng.integers(0, 2, size=(4, 32), dtype=np.uint8)
     config = ResilienceModeConfig(
@@ -80,6 +84,7 @@ def test_resilience_mode_is_deterministic_for_same_seed() -> None:
 
 
 def test_resilience_mode_recommends_replay_for_correlated_streams() -> None:
+    """Identical streams are replayed with the seed even without a fault."""
     bitstreams = np.tile(np.array([1, 0, 1, 0, 1, 0, 1, 0], dtype=np.uint8), (4, 1))
     mode = FaultInjectionResilienceMode(
         ResilienceModeConfig(
@@ -99,6 +104,7 @@ def test_resilience_mode_recommends_replay_for_correlated_streams() -> None:
 
 
 def test_resilience_mode_rejects_invalid_inputs_and_config() -> None:
+    """A wrong setting and an array that holds something else than bits are refused."""
     with pytest.raises(ValueError, match="config"):
         FaultInjectionResilienceMode(config="bad")  # type: ignore[arg-type]
 
@@ -136,11 +142,13 @@ def test_resilience_mode_rejects_invalid_inputs_and_config() -> None:
         mode.run([[0, 1]])  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="finite"):
         mode.run(np.array([[0.0, np.nan]], dtype=np.float64))
-    with pytest.raises(ValueError, match="0/1"):
-        mode.run(np.array([[0, 2]], dtype=np.uint8))
+    for value in (2, 256, -255, 0.9):
+        with pytest.raises(ValueError, match="0/1"):
+            mode.run(np.array([[0, value]]))
 
 
 def test_trial_report_rejects_invalid_contracts() -> None:
+    """A negative error of the probability is refused."""
     observation = SeededFaultObservation(
         layer_id="L0",
         seed=1,
@@ -182,6 +190,7 @@ def test_trial_report_rejects_invalid_contracts() -> None:
 
 
 def test_trial_report_allows_mean_probability_error_above_p95_when_sparse() -> None:
+    """Rare large errors may lift the mean above the 95th percentile."""
     observation = SeededFaultObservation(
         layer_id="L0",
         seed=1,
@@ -223,6 +232,7 @@ def test_trial_report_allows_mean_probability_error_above_p95_when_sparse() -> N
 
 
 def test_resilience_mode_report_rejects_invalid_contracts() -> None:
+    """A probability above one is refused."""
     bitstreams = np.array([[0, 1, 0, 1]], dtype=np.uint8)
     mode = FaultInjectionResilienceMode(
         ResilienceModeConfig(
@@ -247,6 +257,7 @@ def test_resilience_mode_report_rejects_invalid_contracts() -> None:
 
 
 def test_trial_aggregate_metrics_stay_within_valid_bounds() -> None:
+    """The mean error is a probability and no more bits change than there are."""
     bitstreams = np.array([[0, 1, 0, 1], [1, 0, 1, 0]], dtype=np.uint8)
     mode = FaultInjectionResilienceMode(
         ResilienceModeConfig(

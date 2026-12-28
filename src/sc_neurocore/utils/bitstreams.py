@@ -18,6 +18,7 @@ from typing import Any, Optional, SupportsInt
 import numpy as np
 
 from sc_neurocore._source_checkout import require_source_checkout_package
+from sc_neurocore.core.bit_input import as_bit_array
 from sc_neurocore.exceptions import SCEncodingError
 
 from .rng import RNG
@@ -453,9 +454,14 @@ def sc_divide(
     -------
     numpy.ndarray
         Quotient bitstream of length ``L``.
+
+    Raises
+    ------
+    ValueError
+        If a stream holds something else than zeros and ones, or the lengths differ.
     """
-    numerator = np.asarray(numerator, dtype=np.uint8)
-    denominator = np.asarray(denominator, dtype=np.uint8)
+    numerator = as_bit_array(numerator, "numerator", allow_empty=True)
+    denominator = as_bit_array(denominator, "denominator", allow_empty=True)
     if numerator.shape != denominator.shape:
         raise ValueError("numerator and denominator must have the same shape")
 

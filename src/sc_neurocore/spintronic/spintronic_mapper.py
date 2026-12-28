@@ -48,6 +48,8 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
+from sc_neurocore.core.bit_input import as_bit_array
+
 
 # ── Device Technology ────────────────────────────────────────────────
 
@@ -939,7 +941,8 @@ class RacetrackShiftRegister:
     n_positions : int
         Number of bit positions of the track.
     bits : numpy.ndarray or None
-        The stored bits as int8; ``None`` becomes ``n_positions`` zeros.
+        The stored bits as int8; ``None`` becomes ``n_positions`` zeros. Anything
+        else than zeros and ones raises ``ValueError``.
     shift_current_ua : float
         Shift current in microamperes.
     shift_time_ns : float
@@ -958,6 +961,8 @@ class RacetrackShiftRegister:
         """Start an empty track with ``n_positions`` zero bits."""
         if self.bits is None:
             self.bits = np.zeros(self.n_positions, dtype=np.int8)
+        else:
+            self.bits = as_bit_array(self.bits, "bits", allow_empty=True).astype(np.int8)
 
     def load(self, data: np.ndarray[Any, Any]) -> None:
         """Replace the stored bits by the first ``n_positions`` of ``data``.
@@ -968,8 +973,14 @@ class RacetrackShiftRegister:
         ----------
         data : numpy.ndarray
             The bits to store, converted to int8.
+
+        Raises
+        ------
+        ValueError
+            If the bits to store hold something else than zeros and ones.
         """
-        self.bits = np.array(data[: self.n_positions], dtype=np.int8)
+        stored = as_bit_array(data[: self.n_positions], "data", allow_empty=True)
+        self.bits = stored.astype(np.int8)
 
     def shift_right(self, n: int = 1, rng: Optional[np.random.Generator] = None) -> None:
         """Shift every bit towards the end of the track, ``n`` times.

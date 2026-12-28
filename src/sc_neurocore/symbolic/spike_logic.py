@@ -24,6 +24,8 @@ from typing import Any
 
 import numpy as np
 
+from sc_neurocore.core.bit_input import as_bit_array
+
 
 @dataclass
 class SpikeGate:
@@ -97,8 +99,8 @@ class SpikeRegister:
         return value
 
     def write_bits(self, bits: np.ndarray[Any, Any]) -> None:
-        """Write raw bit array."""
-        self._state = bits[: self.n_bits].astype(np.int8)
+        """Write raw bit array; anything else than zeros and ones raises ``ValueError``."""
+        self._state = as_bit_array(bits[: self.n_bits], "bits", allow_empty=True).astype(np.int8)
 
     def read_bits(self) -> np.ndarray[Any, Any]:
         """Return a copy of the register's raw bit array."""
