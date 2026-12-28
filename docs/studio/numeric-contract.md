@@ -104,6 +104,16 @@ At the time of writing, 23 catalogue models compile only at Q16.16. One model,
 `SCClippedRationalRecoveryMapNeuron`, has a clip bound of `1e6` that no Studio
 format can hold, so it is offered no format.
 
+## Equations of your own
+
+The precision comparison runs the bit-true C kernel of the equations that you
+type. A divisor made of numbers and parameters only is judged before the run. A
+divisor that reads a state, the input or a random number can become zero during
+it, even where the floating-point run never divides by zero: at an input of 2,
+`I - 1.999` is zero in Q8.8. The comparison then ends with a refusal that names
+every such divisor and its place. A finer format, or a limit such as `max(x,
+0.01)` for a positive divisor `x`, avoids it.
+
 ## Co-simulation
 
 Co-simulation compares the Icarus Verilog RTL with the generated bit-true C

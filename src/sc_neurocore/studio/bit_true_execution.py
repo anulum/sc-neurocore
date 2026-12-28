@@ -22,6 +22,7 @@ The same native-tool helpers serve the selected-model RTL co-simulation
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import shutil
 
@@ -33,6 +34,11 @@ from typing import Any
 
 import numpy as np
 
+from sc_neurocore.compiler.expr_lut_tables import (
+    FUNCTION_ARITY,
+    NAMED_CONSTANTS,
+    RANDOM_FUNCTIONS,
+)
 from sc_neurocore.hdl.native_tools import (
     NativeExecutionError as NativeExecutionError,
     absolute_tool_path,
@@ -41,10 +47,21 @@ from sc_neurocore.hdl.native_tools import (
 )
 from sc_neurocore.hdl_gen._ident import equation_ident
 from sc_neurocore.neurons.equation_builder import EquationNeuron
+from sc_neurocore.refusals import AuthoredRefusal
 
 NATIVE_TOOL_NAMES: tuple[str, ...] = ("gcc", "iverilog", "vvp")
 BIT_TRUE_TOOL_NAMES: tuple[str, ...] = ("gcc",)
 MAX_BIT_TRUE_STEPS = 2_000_000
+
+#: C leaves a division by zero undefined: one processor stops, another gives a number.
+#: With these options the program stops at it on every processor.
+_CHECKED_DIVISION = ("-fsanitize=integer-divide-by-zero", "-fsanitize-undefined-trap-on-error")
+#: How a program ends that stops so: an illegal instruction, a breakpoint on 64-bit ARM.
+_STOPPED_AT_ZERO = (-4, -5)
+
+
+class ZeroDivisorError(AuthoredRefusal):
+    """Raised when a divisor became zero in the word format during a run."""
 
 
 class NativeToolUnavailable(RuntimeError):
@@ -185,6 +202,27 @@ def harness_main(neuron: EquationNeuron, module_name: str, data_width: int) -> s
     )
 
 
+def _changing_divisors(neuron: EquationNeuron) -> list[str]:
+    """Return the divisors that read a state, the input or a random draw, with their place.
+
+    The generator has refused a divisor of numbers and parameters that is zero.
+    """
+    places: list[tuple[str, str | None]] = [
+        *((f"the equation of {name}", text) for name, text in neuron.equations.items()),
+        *((f"the reset of {name}", text) for name, text in neuron.reset_rules.items()),
+        ("the threshold", neuron.threshold_expr),
+    ]
+    fixed = {*neuron.parameters, *NAMED_CONSTANTS, *FUNCTION_ARITY} - RANDOM_FUNCTIONS
+    found = []
+    for place, text in places:
+        for node in ast.walk(ast.parse(text or "0", mode="eval")):
+            if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+                names = {part.id for part in ast.walk(node.right) if isinstance(part, ast.Name)}
+                if names - fixed:
+                    found.append(f"{ast.unparse(node.right)!r} in {place}")
+    return list(dict.fromkeys(found))
+
+
 def run_bittrue_kernel(
     neuron: EquationNeuron,
     *,
@@ -227,6 +265,9 @@ def run_bittrue_kernel(
         When no C compiler is installed.
     NativeExecutionError
         When compilation or execution fails or times out.
+    ZeroDivisorError
+        When a divisor that reads a state, the input or a random draw became zero
+        in the word format. It names the divisors that can.
     ValueError
         For an empty or oversized drive, a word outside the format, or a
         kernel configuration the generator rejects.
@@ -268,13 +309,27 @@ def run_bittrue_kernel(
         source_path.write_text(kernel + "\n" + harness, encoding="utf-8")
         words.astype("<i8").tofile(drive_path)
         run_native_command(
-            [tools["gcc"], "-O2", "-std=c11", "-o", str(binary_path), str(source_path)],
+            [
+                tools["gcc"],
+                "-O2",
+                "-std=c11",
+                *_CHECKED_DIVISION,
+                "-o",
+                str(binary_path),
+                str(source_path),
+            ],
             timeout_seconds=timeout_seconds,
         )
-        run_native_command(
+        finished = run_native_command(
             [str(binary_path), str(drive_path), str(trace_path)],
             timeout_seconds=timeout_seconds,
+            accepted_codes=(0, *_STOPPED_AT_ZERO),
         )
+        if finished.returncode != 0:
+            raise ZeroDivisorError(
+                f"a divisor became zero in Q{data_width - fraction}.{fraction} during the run: "
+                + " or ".join(_changing_divisors(neuron))
+            )
         raw = np.fromfile(trace_path, dtype="<i8")
 
     expected = words.size * columns
@@ -301,6 +356,7 @@ __all__ = [
     "BitTrueTrace",
     "NativeExecutionError",
     "NativeToolUnavailable",
+    "ZeroDivisorError",
     "harness_main",
     "native_tool_version",
     "require_native_tools",

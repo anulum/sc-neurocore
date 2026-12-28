@@ -36,6 +36,7 @@ from sc_neurocore.studio import bit_true_execution
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.bit_true_execution import (
     NativeExecutionError,
+    ZeroDivisorError,
     harness_main,
     run_bittrue_kernel,
 )
@@ -342,6 +343,49 @@ print(json.dumps(answer))
         },
         "tools": {**refusal, "reason": f"test {unavailable}"},
     }
+
+
+@requires_gcc
+@pytest.mark.parametrize("route", ["/api/precision", "/api/ir/cosim"])
+def test_a_divisor_that_becomes_zero_in_the_format_is_named(client: TestClient, route: str) -> None:
+    """The input 2 is not 1.999, but both have the same word in Q8.8; Q8.16 tells them apart.
+
+    A divisor of numbers and parameters is not named: it is judged before the run.
+    """
+    model = {
+        **LIF,
+        "equations": ["dv/dt = -(v - E_L) / (tau_m * exp(C) * pi) + 0.001 / (I - 1.999)"],
+        "threshold": "v > tau_m / (v + 99)",
+        "reset": "v = E_L / (v - tau_m)",
+        "current": 2.0,
+        "duration": 1.0,
+    }
+    answer = client.post(route, json={**model, "q_format": "Q8.8"})
+    assert answer.status_code == 422, answer.text
+    assert answer.json()["detail"] == {
+        "error": "invalid_model_input",
+        "model": "ode",
+        "field": "equations",
+        "reason": "a divisor became zero in Q8.8 during the run: 'I - 1.999' in the equation of v "
+        "or 'v - tau_m' in the reset of v or 'v + 99' in the threshold",
+    }
+    finer = client.post(route, json={**model, "q_format": "Q8.16"})
+    assert finer.status_code == 200, finer.text
+
+
+@requires_gcc
+def test_a_divisor_that_is_drawn_is_named_too() -> None:
+    """A random number between zero and one is rounded down to a zero divisor."""
+    neuron = from_equations("dv/dt = 1 / floor(rand()) - v", init={"v": 0.0}, dt=0.5)
+    with pytest.raises(ZeroDivisorError, match=r"'floor\(rand\(0\)\)' in the equation of v$"):
+        run_bittrue_kernel(
+            neuron,
+            data_width=16,
+            fraction=8,
+            overflow="saturate",
+            rounding="truncate",
+            drive_words=[0],
+        )
 
 
 def test_run_bittrue_kernel_rejects_words_outside_the_format() -> None:

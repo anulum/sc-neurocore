@@ -63876,6 +63876,10 @@ Read one finite page while refusing a store beyond its declared budgets.
 
 ## Module `studio.bit_true_execution`
 
+### Class `ZeroDivisorError`
+Raised when a divisor became zero in the word format during a run.
+
+
 ### Class `NativeToolUnavailable`
 Raised when a required native tool is not installed on the host.
 
@@ -63966,6 +63970,9 @@ NativeToolUnavailable
     When no C compiler is installed.
 NativeExecutionError
     When compilation or execution fails or times out.
+ZeroDivisorError
+    When a divisor that reads a state, the input or a random draw became zero
+    in the word format. It names the divisors that can.
 ValueError
     For an empty or oversized drive, a word outside the format, or a
     kernel configuration the generator rejects.
