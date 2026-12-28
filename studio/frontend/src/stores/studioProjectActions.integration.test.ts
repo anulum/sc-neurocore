@@ -357,6 +357,20 @@ describe("saving against a revision", () => {
     expect(get().projectRevision).toMatchObject({ name: "saved-last", revision: 2 });
   });
 
+  it("advises another name for a project that was deleted meanwhile, offers no branch from it, and that name takes the work", async () => {
+    await get().saveProjectToServer("deleted-meanwhile");
+    await deleteProject("deleted-meanwhile");
+    useStudioStore.setState({ duration: 33 });
+    const refusal = await get().saveProjectToServer("deleted-meanwhile");
+    expect(refusal).toMatch(/no longer holds the project .* save the work under another name/);
+    expect(get()).toMatchObject({
+      projectSaveNotice: { name: "deleted-meanwhile", message: refusal }, refusedEdits: [], duration: 33, error: null,
+    });
+
+    expect(await get().saveProjectToServer("deleted-meanwhile-mine")).toBeNull();
+    expect(await loadProject("deleted-meanwhile-mine")).toMatchObject({ revision: 1, state: { duration: 33 } });
+  });
+
   it("branches nothing when no edit was refused", async () => {
     await keep();
     expect(requests).toEqual([]);

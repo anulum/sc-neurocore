@@ -306,6 +306,8 @@ revision. Leave **Branch name (optional)** empty to let Studio name the branch,
 or enter an unused name. If the name is taken, enter another and try again.
 If the original project was deleted or replaced meanwhile, there is nothing to
 branch from: enter a name, and the edit is saved as a project of its own.
+When the project was gone already before you saved, there is no form: your work
+stays in the editor, and **Save project** with a new name keeps it.
 When you save the same work again and that is refused as well, the form is for
 the later submission and starts without a name. If you opened another project in
 between, both edits stay, each with a form of its own, numbered in the order
