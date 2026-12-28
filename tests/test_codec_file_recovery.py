@@ -10,10 +10,14 @@
 
 from __future__ import annotations
 
+import errno
 import json
-from collections.abc import Iterator
+import sys
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from functools import partial
 from pathlib import Path
+from typing import TypeVar
 
 import numpy as np
 import pytest
@@ -31,6 +35,7 @@ from sc_neurocore.spike_codec import describe_codec, list_codec_descriptors, pro
 from tools.installed_codec_cases import acquisition
 
 _FRAME_ROWS = 257
+_Result = TypeVar("_Result")
 
 
 def _routes() -> list[tuple[str, str, str, str]]:
@@ -59,6 +64,26 @@ def _preserved(output: Path, original: bytes) -> None:
     """Check the previous result and the absence of unpublished intermediates."""
     assert output.read_bytes() == original
     assert not tuple(output.parent.glob(".sc-neurocore-codec-*"))
+
+
+def _retry_publication(destination: Path, write: Callable[[], _Result]) -> _Result:
+    """Refuse a replacement on the filesystem, then retry the same public call."""
+    if destination.exists():
+        previous = destination.read_bytes()
+        if sys.platform == "win32":
+            # A reader without delete sharing prevents replacement until close.
+            with destination.open("rb"), pytest.raises(PermissionError) as locked:
+                write()
+            assert locked.value.filename2 == str(destination)
+        else:
+            from tests.resource_limits_support import file_size_limit
+
+            # Even the earlier, shorter recording would not fit.
+            with file_size_limit(len(previous) - 1), pytest.raises(OSError) as full:
+                write()
+            assert full.value.errno == errno.EFBIG
+        _preserved(destination, previous)
+    return write()
 
 
 @contextmanager
@@ -91,7 +116,7 @@ def _interrupt_last_window(destination: Path, rows: int) -> Iterator[Progress]:
 def test_last_progress_precedes_publication(
     tmp_path: Path, codec: str, variant: str, writer: str, reader: str
 ) -> None:
-    """Retry a new recording and a longer replacement, including every single-field export."""
+    """Retry after cancellation and a failed replacement for packets, NPZ and every NPY field."""
     raster, samples, rate = acquisition(None)
     values = raster if describe_codec(codec).input_kind == "binary_raster" else samples
     source = tmp_path / "source.npy"
@@ -102,18 +127,18 @@ def test_last_progress_precedes_publication(
     for rows in (2 * _FRAME_ROWS, len(values)):
         replace = rows == len(values)
         np.save(source, values[:rows], allow_pickle=False)
+        encode = partial(
+            encode_recording, source, packet, options, backend=writer, overwrite=replace
+        )
         with _interrupt_last_window(packet, rows) as stop:
-            encode_recording(
-                source, packet, options, backend=writer, overwrite=replace, progress=stop
-            )
-        written = encode_recording(source, packet, options, backend=writer, overwrite=replace)
+            encode(progress=stop)
+        written = _retry_publication(packet, encode)
         assert written.header.rows == rows and written.backend == writer
         decode_recording(packet, reference, backend="python", overwrite=replace)
+        export = partial(decode_recording, packet, archive, backend=reader, overwrite=replace)
         with _interrupt_last_window(archive, rows) as stop:
-            decode_recording(packet, archive, backend=reader, overwrite=replace, progress=stop)
-        assert (
-            decode_recording(packet, archive, backend=reader, overwrite=replace).backend == reader
-        )
+            export(progress=stop)
+        assert _retry_publication(archive, export).backend == reader
         with (
             np.load(reference, allow_pickle=False) as expected,
             np.load(archive, allow_pickle=False) as actual,
@@ -121,16 +146,17 @@ def test_last_progress_precedes_publication(
             assert actual.files == expected.files and actual.files
             for field in expected.files:
                 array = tmp_path / f"{field}.npy"
+                extract = partial(
+                    decode_recording,
+                    packet,
+                    array,
+                    backend=reader,
+                    field_name=field,
+                    overwrite=replace,
+                )
                 with _interrupt_last_window(array, rows) as stop:
-                    decode_recording(
-                        packet,
-                        array,
-                        backend=reader,
-                        field_name=field,
-                        overwrite=replace,
-                        progress=stop,
-                    )
-                decode_recording(packet, array, backend=reader, field_name=field, overwrite=replace)
+                    extract(progress=stop)
+                assert _retry_publication(array, extract).backend == reader
                 np.testing.assert_array_equal(actual[field], expected[field], strict=True)
                 np.testing.assert_array_equal(
                     np.load(array, allow_pickle=False), expected[field], strict=True

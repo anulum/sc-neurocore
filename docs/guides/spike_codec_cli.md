@@ -198,6 +198,13 @@ absent. Restart from the beginning with an intact source. Pass
 `overwrite=True` in Python or `--force` on the command line only if the
 successful retry should replace the earlier file.
 
+If the system refuses a write partway through a replacement, the
+previous file remains available. Check the file size limit and allow
+space for the new file alongside the old one. On Windows, close readers
+that prevent the destination from being replaced. Then retry from the
+original input. A complete progress report can precede a failed write
+or rename.
+
 For `encode_recording`, the `max_output_bytes` limit includes
 the header, packet lengths and final digest. A limit equal to the complete
 encoded size permits the write.
