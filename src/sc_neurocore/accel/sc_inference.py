@@ -88,7 +88,7 @@ def _validate_packed_weights(
         raise ValueError(
             f"input_probs must be 1-D of length n_in={n_in}, got shape {input_probs.shape}"
         )
-    if np.any(input_probs < 0.0) or np.any(input_probs > 1.0):
+    if not np.all((input_probs >= 0.0) & (input_probs <= 1.0)):
         raise ValueError("input_probs must lie in [0, 1]")
     return n_out, n_in, n_words
 

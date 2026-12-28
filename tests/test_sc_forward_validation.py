@@ -40,7 +40,14 @@ class TestValidation:
         with pytest.raises(ValueError, match="length n_in"):
             sc_forward_numpy(np.zeros((1, 2, 1), dtype=np.uint64), np.zeros(3), 64)
 
-    def test_probability_out_of_range(self) -> None:
-        """A probability outside [0, 1] is rejected."""
+    @pytest.mark.parametrize("probability", [1.5, -0.5, np.nan])
+    def test_probability_out_of_range(self, probability: float) -> None:
+        """A probability outside [0, 1] is rejected, and so is one that is no number."""
         with pytest.raises(ValueError, match=r"\[0, 1\]"):
-            sc_forward_numpy(np.zeros((1, 1, 1), dtype=np.uint64), np.array([1.5]), 64)
+            sc_forward_numpy(np.zeros((1, 2, 1), dtype=np.uint64), np.array([0.5, probability]), 64)
+
+    @pytest.mark.parametrize("probability", [0.0, 1.0])
+    def test_the_ends_of_the_range_are_probabilities(self, probability: float) -> None:
+        """An input that never or always fires passes its weight on as it is."""
+        weights = np.array([[[2**64 - 1]], [[0]]], dtype=np.uint64)
+        assert sc_forward_numpy(weights, np.array([probability]), 64).tolist() == [probability, 0]
