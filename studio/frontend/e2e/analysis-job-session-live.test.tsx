@@ -353,6 +353,37 @@ it("starts no second analysis from the guided flow while one from the toolbar ru
   }
 });
 
+it("keeps the guided flow waiting for the analysis of what is on the page, and not for one of other settings", async () => {
+  const bench = await openWorkbench();
+  try {
+    const next = () => {
+      const button = bench.host.querySelector<HTMLButtonElement>('button[aria-label="Run next guided step"]');
+      return [button?.disabled, button?.textContent];
+    };
+    // An answer is held back, so the page does not come to rest here.
+    const reaches = (offer: ReturnType<typeof next>) => expect.poll(async () => {
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+      return next();
+    }, { interval: 50 }).toEqual(offer);
+    const waits = [true, "Run next step: Wait for the analysis"];
+    const firstRead = bench.hold("GET", pollPath, 1);
+    act(() => { bench.submit().click(); });
+    await firstRead.reached;
+    expect(next()).toEqual(waits);
+    const { duration } = get();
+    act(() => { get().setDuration(duration + 20); });
+    await reaches([false, "Run next step: Run f-I analysis"]);
+    act(() => { get().setDuration(duration); });
+    await reaches(waits);
+    firstRead.release();
+    await reaches([false, "Run next step: Skip training"]);
+    expect((await serviceJobs(bench.server.origin)).map((job) => job.status)).toEqual(["completed"]);
+    expect(get().fiResult).not.toBeNull();
+  } finally {
+    await bench.close();
+  }
+});
+
 it("starts no second curve when an example is opened again while the toolbar computes it", async () => {
   const bench = await openWorkbench();
   try {

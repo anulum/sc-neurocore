@@ -56,7 +56,7 @@ export interface GuidedRunActions {
 
 /** The flow, and what the deployment can currently do. */
 export interface GuidedRunControllerInputs {
-  /** Whether an analysis started outside the flow, such as from the toolbar, still runs. */
+  /** Whether an analysis of what is on the page still runs that was started outside the flow, such as from the toolbar. */
   analysisRunning?: boolean;
   capabilityMessages?: Partial<Record<GuidedFlowStepKey, string>>;
   compileConfigured?: boolean;

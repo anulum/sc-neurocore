@@ -18,6 +18,7 @@ import ExampleDialog from "./components/ExampleDialog";
 import { useEffect, useState } from "react";
 import { currentStudioBundle, studioBundleIsCurrent } from "./studioBundleContext";
 import { compileEvidenceRequest } from "./compileEvidenceRequest";
+import { panelAnalysisOnView } from "./panelAnalysis";
 import { studioRunRefusalState, unopenedModel } from "./studioAnalysisState";
 import { applyStudioPanelAnalysisPatch } from "./studioPanelAnalysisPatch";
 import { OUTDATED_EXPORT, studioExportIsOutdated, studioExportRemark } from "./studioResultInputs";
@@ -293,8 +294,7 @@ export default function App() {
     }
   };
   const guidedRun = buildGuidedRunController({
-    // The state "unknown" may never end, so the flow does not wait for such a job.
-    analysisRunning: analysisJob.busy && analysisJob.state.phase !== "unknown",
+    analysisRunning: panelAnalysisOnView(s),
     capabilityMessages: guidedCapabilityMessages,
     exportReady: operatorWorkbench.evidenceActionEnabled || evidenceSession.cart.items.length > 0,
     flow: guidedFlow,

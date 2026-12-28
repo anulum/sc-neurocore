@@ -19,7 +19,7 @@ import { initialAnalysisJobState } from "./analysisJob";
 import type { AnalysisJobKind } from "./api/client";
 import { startCandidateTestServer, type CandidateTestServer } from "./candidateTestServer";
 import { useStudioStore } from "./stores/studio";
-import { SAME_ANALYSIS_REFUSAL } from "./panelAnalysis";
+import { panelAnalysisOnView, SAME_ANALYSIS_REFUSAL } from "./panelAnalysis";
 import { studioRunRefusalState } from "./studioAnalysisState";
 import { studioAnalysisKey } from "./studioExperimentKey";
 import { applyStudioPanelAnalysisPatch } from "./studioPanelAnalysisPatch";
@@ -250,8 +250,15 @@ it("does not put a result on the page once its settings are others", async () =>
 
 it("does not put a sweep on the page once another parameter is chosen for it", async () => {
   show("bifurcation");
+  expect(panelAnalysisOnView(get())).toBe(false);
   start();
-  act(() => { useStudioStore.setState({ sweepParam: "gain", sweepParamY: "tau" }); });
+  const running = [panelAnalysisOnView(get())];
+  // The second parameter is none of this sweep's.
+  for (const change of [{ sweepParamY: "tau" }, { sweepParam: "gain" }]) {
+    act(() => { useStudioStore.setState(change); });
+    running.push(panelAnalysisOnView(get()));
+  }
+  expect(running).toEqual([true, true, false]);
   await reaches("completed");
   expect(get()).toMatchObject({ bifResult: null, analysisExperimentKey: null });
 });
@@ -275,6 +282,7 @@ it("starts nothing for equations that have no identity, and shows no result once
   start();
   // One half of a surrogate pair can be typed, but not sealed.
   act(() => { useStudioStore.setState({ equations: [`${equation} # \ud83e`] }); });
+  expect(panelAnalysisOnView(get())).toBe(false);
   await reaches("completed");
   expect(get()).toMatchObject({ fiResult: null, analysisExperimentKey: null });
   start();
