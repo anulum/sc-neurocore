@@ -14,6 +14,9 @@
 // Brunel-Wang LIF with NMDA/AMPA/GABA
 // ═══════════════════════════════════════════════════════════════════
 
+/// Picofarads in a nanofarad: nS times mV is pA, and pA over pF is mV/ms.
+const PF_PER_NF: f64 = 1000.0;
+
 /// Brunel-Wang 2001 — LIF with NMDA (Mg²⁺ block), AMPA, and GABA synaptic
 /// conductances for decision-making and working memory circuits.
 ///
@@ -55,7 +58,7 @@ pub struct BrunelWangNeuron {
     /// GABA reversal potential (mV).
     pub v_gaba: f64,
     /// Membrane capacitance (nF) dividing the summed synaptic current:
-    /// `dv/dt = -(v - v_rest) / tau_m + I_syn / c_m`.
+    /// `dv/dt = -(v - v_rest) / tau_m + I_syn / (1000 * c_m)`, with the current in pA.
     pub c_m: f64,
     /// Extracellular magnesium concentration in the NMDA block (mM).
     pub mg_conc: f64,
@@ -159,7 +162,7 @@ impl BrunelWangNeuron {
             -self.g_ampa_ext * (v - self.v_ampa) * ext - self.g_ampa_rec * (v - self.v_ampa) * ampa;
         let i_nmda = -self.g_nmda * self.nmda_mg_block(v) * (v - self.v_nmda) * nmda;
         let i_gaba = -self.g_gaba * (v - self.v_gaba) * gaba;
-        -(v - self.v_rest) / self.tau_m + (i_ampa + i_nmda + i_gaba) / self.c_m
+        -(v - self.v_rest) / self.tau_m + (i_ampa + i_nmda + i_gaba) / (PF_PER_NF * self.c_m)
     }
 
     fn valid(&self) -> bool {
@@ -243,7 +246,7 @@ mod tests {
         let mut n = BrunelWangNeuron::new();
         let mut spikes = 0;
         for _ in 0..5000 {
-            spikes += n.step(1.0);
+            spikes += n.step(10.0);
         }
         assert!(
             spikes > 0,
@@ -253,6 +256,19 @@ mod tests {
             spikes < 5000,
             "Refractory dynamics must produce a non-saturated train, got {spikes}"
         );
+    }
+
+    #[test]
+    fn brunel_wang_follows_the_units_of_its_fields() {
+        // The external input of the paper, 800 synapses at 3 Hz with a decay of 2 ms, is a
+        // gate of 4.8. It holds a cell without recurrent input just below the threshold.
+        let mut n = BrunelWangNeuron::new();
+        let spikes: i32 = (0..20_000).map(|_| n.step(4.8)).sum();
+        assert_eq!(
+            spikes, 0,
+            "the published background input alone must not fire"
+        );
+        assert!((n.v - n.v_threshold).abs() < 0.05, "settled at {} mV", n.v);
     }
 
     #[test]
@@ -292,7 +308,7 @@ mod tests {
         n.v = -55.0; // near threshold, Mg²⁺ block partially relieved
         let mut spikes = 0;
         for _ in 0..1000 {
-            spikes += n.step_full(0.0, 0.0, 1.0, 0.0); // pure NMDA drive
+            spikes += n.step_full(0.0, 0.0, 1000.0, 0.0); // pure NMDA drive
         }
         assert!(
             spikes > 0,
@@ -307,11 +323,11 @@ mod tests {
         let mut spikes_gaba = 0;
         let mut spikes_no = 0;
         for _ in 0..5000 {
-            spikes_gaba += with_gaba.step_full(3.0, 0.0, 0.0, 1.0); // GABA on
-            spikes_no += no_gaba.step_full(3.0, 0.0, 0.0, 0.0);
+            spikes_gaba += with_gaba.step_full(8.0, 0.0, 0.0, 20.0); // GABA on
+            spikes_no += no_gaba.step_full(8.0, 0.0, 0.0, 0.0);
         }
         assert!(
-            spikes_no >= spikes_gaba,
+            spikes_no > spikes_gaba,
             "GABA should suppress: no_gaba={spikes_no}, with_gaba={spikes_gaba}"
         );
     }
@@ -319,10 +335,9 @@ mod tests {
     #[test]
     fn brunel_wang_refractory() {
         let mut n = BrunelWangNeuron::new();
-        // A unit external-AMPA gate crosses threshold under the maintained
-        // midpoint-RK2 contract. Keep the search bounded so a future numeric
-        // regression fails instead of hanging the complete Engine matrix.
-        let spiked = (0..100).any(|_| n.step(1.0) == 1);
+        // An external AMPA gate of 40 crosses the threshold within 100 steps. The
+        // search has an end, so a numeric fault fails instead of hanging.
+        let spiked = (0..100).any(|_| n.step(40.0) == 1);
         assert!(spiked, "Must spike before the bounded drive window ends");
         // Immediately after spike, should be in refractory
         assert!(n.ref_remaining > 0.0, "Should be refractory after spike");
@@ -338,7 +353,7 @@ mod tests {
     fn brunel_wang_reset() {
         let mut n = BrunelWangNeuron::new();
         for _ in 0..1000 {
-            n.step(5.0);
+            n.step(20.0);
         }
         n.reset();
         assert_eq!(n.v, n.v_rest);
@@ -371,7 +386,7 @@ mod tests {
         host_budget::assert_within(module_path!(), "brunel_wang_performance", || {
             let mut n = BrunelWangNeuron::new();
             for _ in 0..10_000 {
-                std::hint::black_box(n.step(3.0));
+                std::hint::black_box(n.step(20.0));
             }
         });
     }

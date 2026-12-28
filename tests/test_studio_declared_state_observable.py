@@ -134,7 +134,7 @@ def test_brunel_wang_run_leaves_no_undeclared_mutation() -> None:
     spikes = 0
     entered_refractory = False
     for _ in range(REFRACTORY_STEPS):
-        spikes += neuron.step(1.0, 0.5, 0.5, 0.0)
+        spikes += neuron.step(20.0, 40.0, 200.0, 0.0)
         entered_refractory = entered_refractory or neuron.ref_remaining > 0.0
     assert spikes > 0
     assert entered_refractory

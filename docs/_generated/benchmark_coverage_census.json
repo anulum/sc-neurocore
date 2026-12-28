@@ -243,12 +243,21 @@
         {
           "attribution": "class_name",
           "changed": [
+            "benchmarks/bench_brunel_wang.py",
             "bridge/sc_neurocore_engine/__init__.py",
             "engine/src/neurons/simple_spiking/brunel_wang.rs",
+            "hdl/formal/catalogue/sc_brunel_wang.v",
             "src/sc_neurocore/accel/brunel_wang.py",
+            "src/sc_neurocore/accel/go/brunel_wang/brunel_wang.go",
+            "src/sc_neurocore/accel/go/services/brunel_wang.go",
             "src/sc_neurocore/accel/julia/neurons/brunel_wang.jl",
             "src/sc_neurocore/accel/mojo/brunel_wang/brunel_wang.mojo",
-            "src/sc_neurocore/neurons/models/brunel_wang.py"
+            "src/sc_neurocore/accel/rust/safety/brunel_wang.rs",
+            "src/sc_neurocore/neurons/model_descriptors/BrunelWangNeuron.toml",
+            "src/sc_neurocore/neurons/model_schemas/brunel_wang.json",
+            "src/sc_neurocore/neurons/model_schemas/brunel_wang.toml",
+            "src/sc_neurocore/neurons/models/brunel_wang.py",
+            "src/sc_neurocore/neurons/reference_trace_data/brunel_wang_2001_pyramidal.json"
           ],
           "currency": "outdated",
           "name": "bench_brunel_wang.json"
@@ -4147,6 +4156,7 @@
         "src/sc_neurocore/compiler/verilog_expr_emitter.py",
         "src/sc_neurocore/neurons/_units.py",
         "src/sc_neurocore/neurons/equation_builder.py",
+        "src/sc_neurocore/neurons/model_schemas/brunel_wang.toml",
         "src/sc_neurocore/neurons/universal_dsl.py"
       ],
       "currency": "outdated",
@@ -4306,6 +4316,7 @@
         "src/sc_neurocore/compiler/verilog_expr_emitter.py",
         "src/sc_neurocore/neurons/_units.py",
         "src/sc_neurocore/neurons/equation_builder.py",
+        "src/sc_neurocore/neurons/model_schemas/brunel_wang.toml",
         "src/sc_neurocore/neurons/universal_dsl.py"
       ],
       "currency": "outdated",

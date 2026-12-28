@@ -51,11 +51,9 @@ from sc_neurocore.studio.simulation import _make_current_trace, _requested_steps
 DIAGNOSTIC_LIMIT = 200
 STUDIO_DEFAULT_DT_MS = 0.1
 DEFAULT_CATALOGUE_CURRENT = 10.0
-# Use the external AMPA gate midpoint from the Brunel-Wang reference trace,
-# zero additive drive for Cazelles and the 0.7 nA plateau from both MAT traces.
+# Use zero additive drive for Cazelles and the 0.7 nA plateau from both MAT traces.
 # The generic drive exceeds these models' state bounds during a 100 ms run.
 CATALOGUE_CURRENT_DEFAULTS = {
-    "BrunelWangNeuron": 0.053,
     "CazellesMapNeuron": 0.0,
     "MATNeuron": 0.7,
     "NonResettingLIFNeuron": 0.7,

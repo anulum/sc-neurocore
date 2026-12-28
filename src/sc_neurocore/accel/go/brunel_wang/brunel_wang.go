@@ -19,6 +19,10 @@ import (
 	"unsafe"
 )
 
+// picofaradsPerNanofarad joins the units of the fields: nS times mV is pA, and
+// pA over pF is mV/ms.
+const picofaradsPerNanofarad = 1000.0
+
 func finite(value float64) bool { return !math.IsNaN(value) && !math.IsInf(value, 0) }
 
 // brunel_wang_simulate_c returns 0 only after writing a complete valid batch.
@@ -75,7 +79,7 @@ func brunel_wang_simulate_c(
 		iAmpa := -gAmpaExt*(voltage-vAmpa)*extGate - gAmpaRec*(voltage-vAmpa)*ampaGate
 		iNmda := -gNmda * block * (voltage - vNmda) * nmdaGate
 		iGaba := -gGaba * (voltage - vGaba) * gabaGate
-		return -(voltage-vRest)/tauM + (iAmpa+iNmda+iGaba)/cM
+		return -(voltage-vRest)/tauM + (iAmpa+iNmda+iGaba)/(picofaradsPerNanofarad*cM)
 	}
 	for index := 0; index < steps; index++ {
 		event := int64(0)

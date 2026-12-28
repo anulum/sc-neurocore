@@ -363,10 +363,10 @@ def test_the_brunel_wang_capacitance_is_the_same_capacitance() -> None:
     hand = BrunelWangNeuron(C_m=0.4)
     for index in range(256):
         gates = (
-            0.035 + 0.018 * (1.0 + math.sin(index * 0.071)),
-            0.12 + 0.05 * (1.0 + math.cos(index * 0.053)),
-            0.08 + 0.04 * (1.0 + math.sin(index * 0.037 + 0.2)),
-            0.03 + 0.02 * (1.0 + math.cos(index * 0.089)),
+            14.0 + 6.0 * (1.0 + math.sin(index * 0.071)),
+            28.0 + 12.0 * (1.0 + math.cos(index * 0.053)),
+            140.0 + 60.0 * (1.0 + math.sin(index * 0.037 + 0.2)),
+            15.0 + 10.0 * (1.0 + math.cos(index * 0.089)),
         )
         event = hand.step(*gates)
         # The schema's lowering takes the four gates and three empty edges per physical step.

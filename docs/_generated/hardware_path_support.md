@@ -58,7 +58,7 @@ Models: **185**; supported: **42**; refused: **143**.
 | BertramPhantomBurster | refused | compile: the model has no canonical schema with an executable profile for the compiler |
 | BoothRinzelNeuron | refused | compile: the model has no canonical schema with an executable profile for the compiler |
 | BrainScaleSAdExNeuron | refused | compile: the model has no canonical schema with an executable profile for the compiler |
-| BrunelWangNeuron | supported | map @ Q8.8, map @ Q16.16 |
+| BrunelWangNeuron | supported | map @ Q16.16 |
 | ButeraRespiratoryNeuron | refused | compile: the model has no canonical schema with an executable profile for the compiler |
 | COBALIFNeuron | supported | map @ Q16.16 |
 | CazellesMapNeuron | supported | map @ Q8.8, map @ Q16.16 |

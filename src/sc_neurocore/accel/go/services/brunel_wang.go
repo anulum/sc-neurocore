@@ -13,6 +13,10 @@ import (
 	"math"
 )
 
+// picofaradsPerNanofarad joins the units of the fields: nS times mV is pA, and
+// pA over pF is mV/ms.
+const picofaradsPerNanofarad = 1000.0
+
 // BrunelWangNeuronState holds the complete source cell state and configuration.
 type BrunelWangNeuronState struct {
 	V, VRest, VReset, VThreshold float64
@@ -59,7 +63,7 @@ func (s *BrunelWangNeuronState) derivative(v, ext, ampa, nmda, gaba float64) flo
 	iAmpa := -s.GAmpaExt*(v-s.VAmpa)*ext - s.GAmpaRec*(v-s.VAmpa)*ampa
 	iNmda := -s.GNmda * block * (v - s.VNmda) * nmda
 	iGaba := -s.GGaba * (v - s.VGaba) * gaba
-	return -(v-s.VRest)/s.TauM + (iAmpa+iNmda+iGaba)/s.CM
+	return -(v-s.VRest)/s.TauM + (iAmpa+iNmda+iGaba)/(picofaradsPerNanofarad*s.CM)
 }
 
 // Step advances one atomic midpoint-RK2 step over four aggregate gates.

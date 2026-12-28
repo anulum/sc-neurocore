@@ -63,6 +63,16 @@ def test_the_compile_refuses_a_format_that_would_wrap_the_model() -> None:
         resolve_model_compile_configuration({"model_name": "AdExNeuron", "q_format": "Q8.8"})
 
 
+def test_a_unit_factor_beyond_the_range_refuses_the_format() -> None:
+    """Refuse Brunel-Wang at Q8.8, where the factor from pA to nA would turn negative."""
+    with pytest.raises(ValueError, match="literal equation k1=1000.0 becomes -24.0"):
+        resolve_model_compile_configuration({"model_name": "BrunelWangNeuron", "q_format": "Q8.8"})
+    configuration = resolve_model_compile_configuration(
+        {"model_name": "BrunelWangNeuron", "q_format": "Q16.16"}
+    )
+    assert configuration.numeric_contract.representable is True
+
+
 def test_parameter_overrides_are_checked_not_the_defaults() -> None:
     """A slider value the format cannot hold refuses the compile at that value."""
     with pytest.raises(ValueError, match="parameter C=40000.0 becomes"):

@@ -639,7 +639,6 @@ omit = [
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/bk_neuron.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/booth_rinzel.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/brainscales_adex.py",
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/brunel_wang.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/butera_respiratory.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/cazelles_map.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/cerebellar_basket_neuron.py",

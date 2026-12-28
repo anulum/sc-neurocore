@@ -11,6 +11,9 @@ module BrunelWangAccel
 export BrunelWangNeuronState, step!, simulate, simulate_brunel_wang!, validate, get_state
 export BrunelWangCandidateError, BrunelWangConfigurationError, is_candidate_error, is_configuration_error
 
+# Picofarads in a nanofarad: nS times mV is pA, and pA over pF is mV/ms.
+const PF_PER_NF = 1000.0
+
 """A refused state, parameter, gate or buffer."""
 struct BrunelWangConfigurationError <: Exception
     message::String
@@ -77,7 +80,7 @@ function derivative(s::BrunelWangNeuronState, v, ext, ampa, nmda, gaba)
     i_ampa = -s.g_ampa_ext * (v - s.v_ampa) * ext - s.g_ampa_rec * (v - s.v_ampa) * ampa
     i_nmda = -s.g_nmda * block * (v - s.v_nmda) * nmda
     i_gaba = -s.g_gaba * (v - s.v_gaba) * gaba
-    return -(v - s.v_rest) / s.tau_m + (i_ampa + i_nmda + i_gaba) / s.C_m
+    return -(v - s.v_rest) / s.tau_m + (i_ampa + i_nmda + i_gaba) / (PF_PER_NF * s.C_m)
 end
 
 """Advance one atomic midpoint-RK2 step; return -1 without mutation on failure."""

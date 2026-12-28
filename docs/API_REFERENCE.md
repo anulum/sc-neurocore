@@ -44339,6 +44339,10 @@ variables, not spike counts and not internally integrated synapses.  One
 public step holds those gates constant and applies explicit midpoint RK2,
 matching the paper's stated second-order integration class at ``0.1 ms``.
 
+Conductances are in nS, voltages in mV and ``C_m`` in nF.  The gates are
+sums over all synapses of a kind: the external input of the paper, 800
+synapses at 3 Hz with a decay of 2 ms, is a gate of 4.8.
+
 Attributes
 ----------
 ref_remaining : float

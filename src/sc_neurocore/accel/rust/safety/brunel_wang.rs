@@ -6,6 +6,9 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — dependency-free Brunel-Wang 2001 safety mirror
 
+/// Picofarads in a nanofarad: nS times mV is pA, and pA over pF is mV/ms.
+const PF_PER_NF: f64 = 1000.0;
+
 /// Complete dynamic/configuration state for the source pyramidal-cell boundary.
 #[derive(Debug, Clone)]
 pub struct BrunelWangNeuron {
@@ -114,7 +117,7 @@ impl BrunelWangNeuron {
         let block = 1.0 / (1.0 + self.mg_conc / 3.57 * (-0.062 * v).exp());
         let i_nmda = -self.g_nmda * block * (v - self.v_nmda) * nmda;
         let i_gaba = -self.g_gaba * (v - self.v_gaba) * gaba;
-        -(v - self.v_rest) / self.tau_m + (i_ampa + i_nmda + i_gaba) / self.c_m
+        -(v - self.v_rest) / self.tau_m + (i_ampa + i_nmda + i_gaba) / (PF_PER_NF * self.c_m)
     }
 
     /// Reset only dynamic state; configuration is preserved.
@@ -185,6 +188,14 @@ mod tests {
         let state = BrunelWangNeuron::new();
         assert_eq!((state.g_ampa_ext, state.g_ampa_rec), (2.08, 0.104));
         assert_eq!((state.g_nmda, state.g_gaba), (0.327, 1.25));
+    }
+
+    #[test]
+    fn a_step_follows_the_units_of_the_fields() {
+        let mut state = BrunelWangNeuron::new();
+        state.step(4.8, 0.0, 0.0, 0.0).unwrap();
+        // 2.08 nS * 4.8 * 70 mV = 698.88 pA on 500 pF: 1.398 mV/ms for 0.1 ms.
+        assert!((state.v + 69.8609).abs() < 1.0e-3, "{}", state.v);
     }
 
     #[test]

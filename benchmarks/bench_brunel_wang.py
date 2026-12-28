@@ -100,16 +100,17 @@ def _binary_hashes() -> dict[str, dict[str, object]]:
 def _gates(steps: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     index = np.arange(steps, dtype=np.float64)
     return (
-        0.053 + 0.018 * np.sin(index * 0.071),
-        0.17 + 0.05 * np.cos(index * 0.053),
-        0.12 + 0.04 * np.sin(index * 0.037 + 0.2),
-        0.05 + 0.02 * np.cos(index * 0.089),
+        20.0 + 6.0 * np.sin(index * 0.071),
+        40.0 + 12.0 * np.cos(index * 0.053),
+        200.0 + 60.0 * np.sin(index * 0.037 + 0.2),
+        25.0 + 10.0 * np.cos(index * 0.089),
     )
 
 
 def _run_backend(backend: str, steps: int) -> backends.BrunelWangResult:
     """Run one fresh, complete batch through the public model dispatcher."""
-    return BrunelWangNeuron().simulate(*_gates(steps), backend=backend)
+    result = BrunelWangNeuron().simulate(*_gates(steps), backend=backend)
+    return cast(backends.BrunelWangResult, result)
 
 
 def _trace_hash(result: backends.BrunelWangResult) -> str:

@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from sc_neurocore.neurons.models.brunel_wang import (
     BrunelWangNeuron,
 )
@@ -22,7 +24,7 @@ class TestBrunelWang:
         """External AMPA drive makes the neuron fire."""
         n = BrunelWangNeuron(dt=0.1)
         # The argument is a summed dimensionless gate, not an injected current.
-        spikes = sum(n.step(i_ampa_ext=0.05) for _ in range(5000))
+        spikes = sum(n.step(i_ampa_ext=10.0) for _ in range(5000))
         assert spikes > 0
 
     def test_subthreshold(self) -> None:
@@ -32,37 +34,44 @@ class TestBrunelWang:
         assert spikes == 0
 
     def test_gaba_inhibition(self) -> None:
-        """Added GABA inhibition does not raise the spike count."""
-        # With strong GABA, should fire less than without
+        """Added GABA inhibition lowers the spike count."""
         n1 = BrunelWangNeuron(dt=0.1)
         n2 = BrunelWangNeuron(dt=0.1)
-        s1 = sum(n1.step(i_ampa_ext=0.05, s_gaba=0.0) for _ in range(5000))
-        s2 = sum(n2.step(i_ampa_ext=0.05, s_gaba=0.08) for _ in range(5000))
-        assert s1 >= s2
+        s1 = sum(n1.step(i_ampa_ext=10.0, s_gaba=0.0) for _ in range(5000))
+        s2 = sum(n2.step(i_ampa_ext=10.0, s_gaba=20.0) for _ in range(5000))
+        assert s1 > s2
 
     def test_nmda_voltage_dep(self) -> None:
         """The NMDA magnesium block is weaker when depolarised than at rest."""
-        n = BrunelWangNeuron()
-        # At rest (-70mV), Mg block is strong
-        block_rest = n._nmda_voltage_dep(-70.0)
-        # At depolarised (-20mV), Mg block is weak
-        block_depol = n._nmda_voltage_dep(-20.0)
-        assert block_depol > block_rest
+
+        def open_share(voltage: float) -> float:
+            """Return the part of the NMDA current that magnesium lets through."""
+            moved = {}
+            for mg_conc, gate in ((1.0, 0.0), (1.0, 10.0), (0.0, 10.0)):
+                n = BrunelWangNeuron(v=voltage, v_threshold=0.0, mg_conc=mg_conc)
+                n.step(s_nmda_rec=gate)
+                moved[mg_conc, gate] = n.v
+            silent = moved[1.0, 0.0]
+            return (moved[1.0, 10.0] - silent) / (moved[0.0, 10.0] - silent)
+
+        assert open_share(-70.0) == pytest.approx(0.044, abs=5e-3)
+        assert open_share(-20.0) == pytest.approx(0.508, abs=5e-3)
 
     def test_refractory(self) -> None:
         """Input during the refractory period gives no spike."""
         n = BrunelWangNeuron(dt=0.1, tau_ref=2.0)
         # Drive until spike
         for _ in range(10000):
-            if n.step(i_ampa_ext=0.05):
+            if n.step(i_ampa_ext=10.0):
                 break
         # Next step should be refractory (no spike)
-        assert n.step(i_ampa_ext=0.05) == 0
+        assert n.ref_remaining > 0.0
+        assert n.step(i_ampa_ext=10.0) == 0
 
     def test_reset(self) -> None:
         """A reset returns the voltage to v_rest."""
         n = BrunelWangNeuron()
         for _ in range(100):
-            n.step(i_ampa_ext=0.05)
+            n.step(i_ampa_ext=10.0)
         n.reset()
         assert n.v == n.v_rest

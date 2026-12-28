@@ -19,7 +19,8 @@ module sc_brunel_wang_formal(
     localparam signed [31:0] V_RESET = -32'sd3604480;
     localparam signed [31:0] V_MIN = -32'sd5242880;
     localparam signed [31:0] V_MAX = 32'sd0;
-    localparam signed [31:0] GATE_MAX = 32'sd32768;
+    // A gate is a sum over all synapses of a kind: up to 500 in Q16.16.
+    localparam signed [31:0] GATE_MAX = 32'sd32768000;
     localparam signed [31:0] REF_PERIOD = 32'sd131072;
     wire signed [31:0] v;
     wire signed [31:0] refractory;

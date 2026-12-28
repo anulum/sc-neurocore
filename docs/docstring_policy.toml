@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6638
+expected_file_count = 6640
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -26259,6 +26259,14 @@ rationale = "Digest trust and plain tensors of the checkpoint loader."
 [[file]]
 path = "tests/test_checkpoint_loading_legacy_trust.py"
 rationale = "Digest trust and metadata of the legacy checkpoint loader."
+
+[[file]]
+path = "tests/test_reference_brunel_wang.py"
+rationale = "Recomputes the published equations of the Brunel-Wang cell beside its receipt."
+
+[[file]]
+path = "tests/test_studio_declared_state_observable.py"
+rationale = "Every declared state of a model can be read on its instance."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

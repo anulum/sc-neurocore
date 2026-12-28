@@ -18,6 +18,7 @@ import pytest
 from starlette.testclient import TestClient
 
 from sc_neurocore.neurons.models.aihara_map_neuron import AiharaMapNeuron
+from sc_neurocore.neurons.models.brunel_wang import BrunelWangNeuron
 from sc_neurocore.neurons.models.cazelles_map import CazellesMapNeuron
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.models import simulate_model
@@ -158,6 +159,17 @@ def test_explicit_currents_and_other_models_keep_their_request(client: TestClien
     assert refused.json()["detail"]["step"] == 0
 
 
+def test_the_general_drive_makes_the_brunel_wang_cell_fire(client: TestClient) -> None:
+    """Launch the cell with no stated current: the general drive of 10 is a gate in its range."""
+    response = client.post(
+        "/api/models/simulate", json={"name": "BrunelWangNeuron", "duration": 50.0, "dt": 0.1}
+    )
+    assert response.status_code == 200, response.text
+    reference = BrunelWangNeuron()
+    events = [step for step in range(500) if reference.step(10.0)]
+    assert events and response.json()["spike_count"] == len(events)
+
+
 def test_process_job_uses_the_catalogue_launch_current(client: TestClient) -> None:
     """Carry the chosen current across admission and a real worker process."""
     admitted = client.post(
@@ -197,7 +209,6 @@ def test_replay_seals_default_current_and_preserves_an_old_implicit_drive(
 @pytest.mark.parametrize(
     ("name", "drive", "duration"),
     [
-        ("BrunelWangNeuron", 0.053, 50.0),
         ("MATNeuron", 0.7, 5.0),
         ("NonResettingLIFNeuron", 0.7, 5.0),
     ],
@@ -221,7 +232,7 @@ def test_launch_drive_survives_the_previous_failure_and_replays(
     assert replay_pack(pack)["verdict"] == "match"
     explicit = client.post("/api/models/simulate", json={**request, "current": 10.0})
     assert explicit.status_code == 422
-    assert explicit.json()["detail"]["step"] == (412 if name == "BrunelWangNeuron" else 2553)
+    assert explicit.json()["detail"]["step"] == 2553
 
 
 @pytest.mark.parametrize(

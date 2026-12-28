@@ -215,7 +215,7 @@
         "tonic"
       ],
       "drivable": true,
-      "result_sha256": "9bb5d7a7073694fdd0ff846bb61a4b65d473c247aa3229b6002b50577a28540e",
+      "result_sha256": "e0e95136d5840512b9ee461b6815aebcac3f0c5f1cb182234a34c1b9ceab1702",
       "stochastic": false
     },
     "ButeraRespiratoryNeuron": {
@@ -1820,7 +1820,7 @@
       "stochastic": false
     }
   },
-  "result_sha256": "6ca845fcd9b367b397784495d3c75b316866de86d3f81ed4a256c7b54d633fbe",
+  "result_sha256": "10aab3497137c64807e472199a8cc1394d1c93223d9de79e7284c915f9e75891",
   "schema_version": "studio.behavior-probe.v1",
   "sweep": {
     "currents": [

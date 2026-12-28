@@ -20,7 +20,7 @@ For four pre-aggregated, non-negative channel gates,
 
 $$
 \frac{dV}{dt}=-\frac{V-V_L}{\tau_m}
-+\frac{I_{AMPA,ext}+I_{AMPA,rec}+I_{NMDA}+I_{GABA}}{C_m},
++\frac{I_{AMPA,ext}+I_{AMPA,rec}+I_{NMDA}+I_{GABA}}{1000\,C_m},
 $$
 
 with
@@ -36,6 +36,13 @@ and
 
 $$I_{GABA}=-g_{GABA}(V-V_{GABA})s_{GABA}.$$
 
+Conductances are in nS and voltages in mV, so the currents are in pA. `C_m` is in nF;
+the factor 1000 turns it into pF, and pA over pF is mV/ms.
+
+A gate is the sum over all synapses of one kind and has no unit. The external input of
+the paper, 800 synapses at 3 Hz with a decay of 2 ms, is a gate of 4.8. Alone it holds
+the cell at -50.02 mV, just below the threshold.
+
 One public step holds all gates fixed and evaluates the membrane derivative at
 the initial voltage and the RK2 midpoint. A candidate at or above threshold
 emits one event, resets to `v_reset`, and starts `tau_ref`; refractory steps
@@ -49,14 +56,14 @@ import numpy as np
 from sc_neurocore.neurons.models.brunel_wang import BrunelWangNeuron
 
 cell = BrunelWangNeuron()
-event = cell.step(0.05, 0.17, 0.12, 0.05)
+event = cell.step(20.0, 40.0, 200.0, 25.0)
 
 index = np.arange(256, dtype=float)
 receipt = cell.simulate(
-    0.053 + 0.018 * np.sin(0.071 * index),
-    0.17 + 0.05 * np.cos(0.053 * index),
-    0.12 + 0.04 * np.sin(0.037 * index + 0.2),
-    0.05 + 0.02 * np.cos(0.089 * index),
+    20.0 + 6.0 * np.sin(0.071 * index),
+    40.0 + 12.0 * np.cos(0.053 * index),
+    200.0 + 60.0 * np.sin(0.037 * index + 0.2),
+    25.0 + 10.0 * np.cos(0.089 * index),
     backend="python",
 )
 assert receipt["voltages"].shape == (256,)
@@ -109,14 +116,17 @@ comments; and RTL comments for fixed-point format, latency, reset, and outputs.
 ## Evidence boundary
 
 - An independent 256-step primary-equation oracle pins the complete voltage,
-  refractory, and event trace: ten events at steps 12, 36, 64, 89, 113, 139,
-  166, 190, 214, and 240.
+  refractory, and event trace: seven events at steps 32, 76, 107, 146, 180, 211, and 248.
 - Paired TOML and JSON schemas execute the same seven-edge map contract.
 - Five-runtime tests compare configured complete traces and final state. Rust,
   Julia, and Go are bounded by `2e-12`; Mojo by `2e-10`; events are exact.
 - The committed single-CPU-affinity benchmark measures 200,000 steps, binds
   maintained sources and loaded native binaries, and is local regression
   evidence only.
+- RTL generated from the equation schema keeps the step of all seven events with
+  `function_lowering="v2"` at Q16.16. The coarse exponential table of the default `lut-v1`
+  gives the same seven events one to four steps early, at 31, 74, 105, 142, 177, 208 and 245.
+- Q8.8 is refused: its range of ±128 cannot hold the factor of 1000 that relates pA to nA.
 - Hand Q16.16 RTL matches its integer oracle at the enrolled trace, preserves
   the event vector, synthesizes in Yosys, and carries a depth-4 bounded safety
   job.

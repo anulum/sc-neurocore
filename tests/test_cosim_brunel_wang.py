@@ -38,10 +38,10 @@ _SCALE = 65536.0
 
 def _gates(index: int) -> tuple[float, float, float, float]:
     return (
-        0.035 + 0.018 * (1.0 + math.sin(index * 0.071)),
-        0.12 + 0.05 * (1.0 + math.cos(index * 0.053)),
-        0.08 + 0.04 * (1.0 + math.sin(index * 0.037 + 0.2)),
-        0.03 + 0.02 * (1.0 + math.cos(index * 0.089)),
+        14.0 + 6.0 * (1.0 + math.sin(index * 0.071)),
+        28.0 + 12.0 * (1.0 + math.cos(index * 0.053)),
+        140.0 + 60.0 * (1.0 + math.sin(index * 0.037 + 0.2)),
+        15.0 + 10.0 * (1.0 + math.cos(index * 0.089)),
     )
 
 

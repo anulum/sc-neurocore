@@ -226,10 +226,10 @@ ext_latched = "I if phase < 0.5 else ext_latched"
 ampa_latched = "I if abs(phase - 1.0) < 0.5 else ampa_latched"
 nmda_latched = "I if abs(phase - 2.0) < 0.5 else nmda_latched"
 gaba_latched = "I if abs(phase - 3.0) < 0.5 else gaba_latched"
-k1 = "(-(v - v_rest) / tau_m + ((-g_ampa_ext * (v - v_ampa) * ext_latched - g_ampa_rec * (v - v_ampa) * ampa_latched - g_nmda * (1.0 / (1.0 + mg_conc / mg_divisor * exp(-mg_slope * v))) * (v - v_nmda) * nmda_latched - g_gaba * (v - v_gaba) * I) / c_m)) if abs(phase - 3.0) < 0.5 else k1"
+k1 = "(-(v - v_rest) / tau_m + ((-g_ampa_ext * (v - v_ampa) * ext_latched - g_ampa_rec * (v - v_ampa) * ampa_latched - g_nmda * (1.0 / (1.0 + mg_conc / mg_divisor * exp(-mg_slope * v))) * (v - v_nmda) * nmda_latched - g_gaba * (v - v_gaba) * I) / (1000.0 * c_m))) if abs(phase - 3.0) < 0.5 else k1"
 midpoint = "v + 0.5 * dt * k1 if abs(phase - 4.0) < 0.5 else midpoint"
-k2 = "(-(midpoint - v_rest) / tau_m + ((-g_ampa_ext * (midpoint - v_ampa) * ext_latched - g_ampa_rec * (midpoint - v_ampa) * ampa_latched - g_nmda * (1.0 / (1.0 + mg_conc / mg_divisor * exp(-mg_slope * midpoint))) * (midpoint - v_nmda) * nmda_latched - g_gaba * (midpoint - v_gaba) * gaba_latched) / c_m)) if abs(phase - 5.0) < 0.5 else k2"
-membrane = "dV/dt=-(V-V_L)/tau_m+(I_AMPA_ext+I_AMPA_rec+I_NMDA+I_GABA)/C_m"
+k2 = "(-(midpoint - v_rest) / tau_m + ((-g_ampa_ext * (midpoint - v_ampa) * ext_latched - g_ampa_rec * (midpoint - v_ampa) * ampa_latched - g_nmda * (1.0 / (1.0 + mg_conc / mg_divisor * exp(-mg_slope * midpoint))) * (midpoint - v_nmda) * nmda_latched - g_gaba * (midpoint - v_gaba) * gaba_latched) / (1000.0 * c_m))) if abs(phase - 5.0) < 0.5 else k2"
+membrane = "dV/dt=-(V-V_L)/tau_m+(I_AMPA_ext+I_AMPA_rec+I_NMDA+I_GABA)/(1000*C_m), currents in pA and C_m in nF"
 ampa = "I_AMPA=-g_AMPA*(V-V_AMPA)*s_AMPA"
 nmda = "I_NMDA=-g_NMDA*(V-V_NMDA)*s_NMDA/(1+[Mg]/3.57*exp(-0.062*V))"
 gaba = "I_GABA=-g_GABA*(V-V_GABA)*s_GABA"
@@ -257,8 +257,8 @@ status = "implemented"
 parity = "approximate"
 
 [reproducibility]
-reference_config = "{\"kind\":\"sampled_batch_v1\",\"v\":-70.0,\"v_rest\":-70.0,\"v_reset\":-55.0,\"v_threshold\":-50.0,\"tau_m\":20.0,\"tau_ref\":2.0,\"g_ampa_ext\":2.08,\"g_ampa_rec\":0.104,\"g_nmda\":0.327,\"g_gaba\":1.25,\"v_ampa\":0.0,\"v_nmda\":0.0,\"v_gaba\":-70.0,\"C_m\":0.5,\"mg_conc\":1.0,\"dt\":0.1,\"n_steps\":256,\"simulate_fields\":[\"i_ampa_ext\",\"s_ampa_rec\",\"s_nmda_rec\",\"s_gaba\"],\"inputs\":{\"i_ampa_ext\":{\"function\":\"sin\",\"offset\":0.053,\"amplitude\":0.018,\"angular_frequency\":0.071},\"s_ampa_rec\":{\"function\":\"cos\",\"offset\":0.17,\"amplitude\":0.05,\"angular_frequency\":0.053},\"s_nmda_rec\":{\"function\":\"sin\",\"offset\":0.12,\"amplitude\":0.04,\"angular_frequency\":0.037,\"phase\":0.2},\"s_gaba\":{\"function\":\"cos\",\"offset\":0.05,\"amplitude\":0.02,\"angular_frequency\":0.089}},\"trace_fields\":[\"voltages\",\"refractory\",\"events\"]}"
-golden_trace_sha256 = "47b0a4d0a780581dfbfa75954cfb5dfaa4ee2845434765ffc37a7f47e8334dce"
+reference_config = "{\"kind\":\"sampled_batch_v1\",\"v\":-70.0,\"v_rest\":-70.0,\"v_reset\":-55.0,\"v_threshold\":-50.0,\"tau_m\":20.0,\"tau_ref\":2.0,\"g_ampa_ext\":2.08,\"g_ampa_rec\":0.104,\"g_nmda\":0.327,\"g_gaba\":1.25,\"v_ampa\":0.0,\"v_nmda\":0.0,\"v_gaba\":-70.0,\"C_m\":0.5,\"mg_conc\":1.0,\"dt\":0.1,\"n_steps\":256,\"simulate_fields\":[\"i_ampa_ext\",\"s_ampa_rec\",\"s_nmda_rec\",\"s_gaba\"],\"inputs\":{\"i_ampa_ext\":{\"function\":\"sin\",\"offset\":20.0,\"amplitude\":6.0,\"angular_frequency\":0.071},\"s_ampa_rec\":{\"function\":\"cos\",\"offset\":40.0,\"amplitude\":12.0,\"angular_frequency\":0.053},\"s_nmda_rec\":{\"function\":\"sin\",\"offset\":200.0,\"amplitude\":60.0,\"angular_frequency\":0.037,\"phase\":0.2},\"s_gaba\":{\"function\":\"cos\",\"offset\":25.0,\"amplitude\":10.0,\"angular_frequency\":0.089}},\"trace_fields\":[\"voltages\",\"refractory\",\"events\"]}"
+golden_trace_sha256 = "531d0d6b4b4765bbc0bcf8d15fb06be131e0faacc46f1bb7fb1860d0dc30eb5f"
 golden_citation = "doi:10.1023/A:1011204814320; primary PDF sha256 dea3a8debf667ab1d195d7cc93150d0f3aca0d6b44a2f8f8869212a1fbf39038"
 
 [documentation]
@@ -268,7 +268,7 @@ notes = "The tau_* channel constants document the retained source/network bounda
 [validation]
 dynamics_faithful = true
 metric = "trajectory"
-operating_point = "256 varied four-gate steps with ten source-equation events plus configured 128-step five-runtime parity"
+operating_point = "256 varied four-gate steps with 7 source-equation events plus configured 128-step five-runtime parity"
 tolerance = "Rust, Julia, and Go <=2e-12; Mojo <=2e-10; events exact"
 evidence = "tests/test_reference_brunel_wang.py; tests/test_brunel_wang_backends.py; tests/test_cosim_brunel_wang.py"
 

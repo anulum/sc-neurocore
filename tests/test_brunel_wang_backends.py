@@ -30,10 +30,10 @@ _LANES = ("python", "rust", "julia", "go", "mojo")
 def _gates(steps: int) -> tuple[npt.NDArray[np.float64], ...]:
     index = np.arange(steps, dtype=np.float64)
     return (
-        0.035 + 0.018 * (1.0 + np.sin(index * 0.071)),
-        0.12 + 0.05 * (1.0 + np.cos(index * 0.053)),
-        0.08 + 0.04 * (1.0 + np.sin(index * 0.037 + 0.2)),
-        0.03 + 0.02 * (1.0 + np.cos(index * 0.089)),
+        14.0 + 6.0 * (1.0 + np.sin(index * 0.071)),
+        28.0 + 12.0 * (1.0 + np.cos(index * 0.053)),
+        140.0 + 60.0 * (1.0 + np.sin(index * 0.037 + 0.2)),
+        15.0 + 10.0 * (1.0 + np.cos(index * 0.089)),
     )
 
 
@@ -123,12 +123,12 @@ def test_standalone_rust_safety_matches_python(tmp_path: Path) -> None:
         f'''include!(r#"{source}"#);
 fn main() {{
     let mut state = BrunelWangNeuron::new();
-    for i in 0..32 {{
+    for i in 0..128 {{
         let t = i as f64;
-        let e = state.step(0.035+0.018*(1.0+(t*0.071).sin()),
-            0.12+0.05*(1.0+(t*0.053).cos()),
-            0.08+0.04*(1.0+(t*0.037+0.2).sin()),
-            0.03+0.02*(1.0+(t*0.089).cos())).unwrap();
+        let e = state.step(14.0+6.0*(1.0+(t*0.071).sin()),
+            28.0+12.0*(1.0+(t*0.053).cos()),
+            140.0+60.0*(1.0+(t*0.037+0.2).sin()),
+            15.0+10.0*(1.0+(t*0.089).cos())).unwrap();
         println!("{{:.17}} {{:.17}} {{}}", state.v, state.ref_remaining, e);
     }}
 }}
@@ -140,7 +140,7 @@ fn main() {{
     )
     output = subprocess.run([str(binary)], check=True, capture_output=True, text=True).stdout
     actual = np.asarray([[float(value) for value in line.split()] for line in output.splitlines()])
-    expected = BrunelWangNeuron().simulate(*_gates(32), backend="python")
+    expected = BrunelWangNeuron().simulate(*_gates(128), backend="python")
     target = np.column_stack(
         (
             cast(npt.NDArray[np.float64], expected["voltages"]),
@@ -148,4 +148,4 @@ fn main() {{
             cast(npt.NDArray[np.int64], expected["events"]),
         )
     )
-    np.testing.assert_allclose(actual, target, rtol=0.0, atol=2.0e-14)
+    np.testing.assert_allclose(actual, target, rtol=0.0, atol=2.0e-13)

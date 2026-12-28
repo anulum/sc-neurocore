@@ -47,37 +47,34 @@
   },
   "stimulus": {
     "steps": 256,
-    "external_ampa": "0.035 + 0.018 * (1 + sin(i * 0.071))",
-    "recurrent_ampa": "0.12 + 0.05 * (1 + cos(i * 0.053))",
-    "recurrent_nmda": "0.08 + 0.04 * (1 + sin(i * 0.037 + 0.2))",
-    "recurrent_gaba": "0.03 + 0.02 * (1 + cos(i * 0.089))"
+    "external_ampa": "14 + 6 * (1 + sin(i * 0.071))",
+    "recurrent_ampa": "28 + 12 * (1 + cos(i * 0.053))",
+    "recurrent_nmda": "140 + 60 * (1 + sin(i * 0.037 + 0.2))",
+    "recurrent_gaba": "15 + 10 * (1 + cos(i * 0.089))"
   },
   "oracle": {
     "canonical_row_format": "little-endian float64 (voltage, refractory_remaining_ms, event_as_float64)",
-    "trace_sha256": "4ccef2945dc6b01a9dbd7c3c9111b05ab632964707e728e775462c7eb67d4527",
+    "trace_sha256": "531d0d6b4b4765bbc0bcf8d15fb06be131e0faacc46f1bb7fb1860d0dc30eb5f",
     "event_indices": [
-      12,
-      36,
-      64,
-      89,
-      113,
-      139,
-      166,
-      190,
-      214,
-      240
+      32,
+      76,
+      107,
+      146,
+      180,
+      211,
+      248
     ],
-    "final_voltage_mv": -55,
-    "final_refractory_ms": 0.49999999999999933,
+    "final_voltage_mv": -55.0,
+    "final_refractory_ms": 1.2999999999999994,
     "first_eight_voltage_mv": [
-      -68.15556140164556,
-      -66.36217183432271,
-      -64.619200732023,
-      -62.92592287226834,
-      -61.281525005875785,
-      -59.68511478351886,
-      -58.13573153732988,
-      -56.63235848508392
+      -69.30617693555226,
+      -68.61435706998017,
+      -67.9247415529447,
+      -67.23754254748559,
+      -66.55298136426929,
+      -65.87128696225665,
+      -65.19269481091975,
+      -64.5174461027141
     ]
   }
 }

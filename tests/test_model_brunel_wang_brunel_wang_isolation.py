@@ -28,14 +28,14 @@ class TestBrunelWangIsolation:
         """The state stays finite under drive."""
         n = BrunelWangNeuron()
         for _ in range(10000):
-            n.step(1.0)
+            n.step(10.0)
         assert np.isfinite(n.v)
 
     def test_reset(self) -> None:
         """A reset after drive leaves a valid state."""
         n = BrunelWangNeuron()
         for _ in range(100):
-            n.step(1.0)
+            n.step(10.0)
         n.reset()
         assert np.isfinite(n.v)
 
@@ -75,10 +75,48 @@ class TestBrunelWangIsolation:
         n.v = np.inf
         before = (n.v, n.get_state()["ref_remaining"])
         with pytest.raises(FloatingPointError, match="voltage state"):
-            n.step(1.0)
+            n.step(10.0)
         assert (n.v, n.get_state()["ref_remaining"]) == before
 
     def test_nmda_voltage_factor_saturates_for_extreme_negative_voltage(self) -> None:
         """The NMDA voltage factor saturates at extreme negative voltage."""
-        n = BrunelWangNeuron()
-        assert n._nmda_voltage_dep(-1.0e6) == 0.0
+        blocked, silent = BrunelWangNeuron(v=-1.0e6), BrunelWangNeuron(v=-1.0e6)
+        blocked.step(s_nmda_rec=200.0)
+        silent.step()
+        assert blocked.v == silent.v
+
+    @pytest.mark.parametrize(
+        ("changes", "gate", "reason"),
+        [
+            ({}, 1e308, "derivative"),
+            ({"dt": 1e308, "v": -1e3}, 0.0, "midpoint"),
+            ({"dt": 1e200, "v": -60.0}, 0.0, "candidate"),
+        ],
+    )
+    def test_a_step_out_of_the_number_range_keeps_the_state(
+        self, changes: dict[str, float], gate: float, reason: str
+    ) -> None:
+        """Each stage of the midpoint rule refuses a value that is no finite number."""
+        n = BrunelWangNeuron(**changes)
+        before = n.get_state()
+        with pytest.raises(FloatingPointError, match=reason):
+            n.step(gate)
+        assert n.get_state() == before
+
+    @pytest.mark.parametrize(
+        ("field", "value", "reason"),
+        [
+            ("ref_remaining", np.nan, "ref_remaining must be finite and non-negative"),
+            ("ref_remaining", -0.1, "ref_remaining must be finite and non-negative"),
+            ("C_m", 0.0, "runtime parameters invalid: C_m must be positive"),
+        ],
+    )
+    def test_a_field_changed_between_two_steps_is_checked(
+        self, field: str, value: float, reason: str
+    ) -> None:
+        """A cell whose fields were made invalid refuses the step and keeps its voltage."""
+        n = BrunelWangNeuron(v=-61.0)
+        setattr(n, field, value)
+        with pytest.raises(ValueError, match=reason):
+            n.step(1.0)
+        assert n.v == -61.0

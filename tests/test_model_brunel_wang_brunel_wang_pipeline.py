@@ -45,7 +45,7 @@ class TestBrunelWangPipeline:
     def test_network_spikes(self) -> None:
         """A driven network runs and is monitored."""
         pop = Population(BrunelWangNeuron, n=10, label="bw")
-        drive = PoissonInput(n=10, rate_hz=500.0, weight=2.0, dt=0.001, seed=42)
+        drive = PoissonInput(n=10, rate_hz=500.0, weight=20.0, dt=0.001, seed=42)
         mon = SpikeMonitor(pop)
         net = Network(pop, drive, mon)
         net.run(duration=1.0, dt=0.001, backend="python")
@@ -55,7 +55,7 @@ class TestBrunelWangPipeline:
         """A projection wires the source to the target."""
         src = Population(BrunelWangNeuron, n=5, label="src")
         tgt = Population(BrunelWangNeuron, n=5, label="tgt")
-        drive = PoissonInput(n=5, rate_hz=500.0, weight=2.0, dt=0.001, seed=42)
+        drive = PoissonInput(n=5, rate_hz=500.0, weight=20.0, dt=0.001, seed=42)
         proj = Projection(src, tgt, weight=1.0, probability=1.0, seed=42)
         mon = SpikeMonitor(src)
         net = Network(src, tgt, drive, proj, mon)
@@ -65,7 +65,7 @@ class TestBrunelWangPipeline:
     def test_analysis(self) -> None:
         """The analysis reports spikes and a rate for a driven run."""
         n = BrunelWangNeuron()
-        train = np.array([float(n.step(1.0)) for _ in range(10000)])
+        train = np.array([float(n.step(10.0)) for _ in range(10000)])
         sc = spike_count(train)
         assert sc >= 50
         rate = firing_rate(train, dt=0.001)

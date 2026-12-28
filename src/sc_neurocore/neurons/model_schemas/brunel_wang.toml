@@ -64,9 +64,9 @@ ext_latched = "I if phase < 0.5 else ext_latched"
 ampa_latched = "I if abs(phase - 1.0) < 0.5 else ampa_latched"
 nmda_latched = "I if abs(phase - 2.0) < 0.5 else nmda_latched"
 gaba_latched = "I if abs(phase - 3.0) < 0.5 else gaba_latched"
-k1 = "(-(v - v_rest) / tau_m + ((-g_ampa_ext * (v - v_ampa) * ext_latched - g_ampa_rec * (v - v_ampa) * ampa_latched - g_nmda * (1.0 / (1.0 + mg_conc / mg_divisor * exp(-mg_slope * v))) * (v - v_nmda) * nmda_latched - g_gaba * (v - v_gaba) * I) / c_m)) if abs(phase - 3.0) < 0.5 else k1"
+k1 = "(-(v - v_rest) / tau_m + ((-g_ampa_ext * (v - v_ampa) * ext_latched - g_ampa_rec * (v - v_ampa) * ampa_latched - g_nmda * (1.0 / (1.0 + mg_conc / mg_divisor * exp(-mg_slope * v))) * (v - v_nmda) * nmda_latched - g_gaba * (v - v_gaba) * I) / (1000.0 * c_m))) if abs(phase - 3.0) < 0.5 else k1"
 midpoint = "v + 0.5 * dt * k1 if abs(phase - 4.0) < 0.5 else midpoint"
-k2 = "(-(midpoint - v_rest) / tau_m + ((-g_ampa_ext * (midpoint - v_ampa) * ext_latched - g_ampa_rec * (midpoint - v_ampa) * ampa_latched - g_nmda * (1.0 / (1.0 + mg_conc / mg_divisor * exp(-mg_slope * midpoint))) * (midpoint - v_nmda) * nmda_latched - g_gaba * (midpoint - v_gaba) * gaba_latched) / c_m)) if abs(phase - 5.0) < 0.5 else k2"
+k2 = "(-(midpoint - v_rest) / tau_m + ((-g_ampa_ext * (midpoint - v_ampa) * ext_latched - g_ampa_rec * (midpoint - v_ampa) * ampa_latched - g_nmda * (1.0 / (1.0 + mg_conc / mg_divisor * exp(-mg_slope * midpoint))) * (midpoint - v_nmda) * nmda_latched - g_gaba * (midpoint - v_gaba) * gaba_latched) / (1000.0 * c_m))) if abs(phase - 5.0) < 0.5 else k2"
 
 [threshold]
 condition = "spike_flag >= 0.5"

@@ -1002,7 +1002,7 @@ fn bench_all(c: &mut Criterion) {
         b.iter(|| {
             let mut n = BrunelWangNeuron::new();
             for _ in 0..10_000 {
-                black_box(n.step(3.0));
+                black_box(n.step(20.0));
             }
         })
     });

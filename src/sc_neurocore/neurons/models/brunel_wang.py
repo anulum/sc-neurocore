@@ -16,6 +16,9 @@ from typing import cast
 
 import numpy.typing as npt
 
+#: Picofarads in a nanofarad: nS times mV is pA, and pA over pF is mV/ms.
+_PF_PER_NF = 1000.0
+
 
 @dataclass
 class BrunelWangNeuron:
@@ -30,6 +33,10 @@ class BrunelWangNeuron:
     variables, not spike counts and not internally integrated synapses.  One
     public step holds those gates constant and applies explicit midpoint RK2,
     matching the paper's stated second-order integration class at ``0.1 ms``.
+
+    Conductances are in nS, voltages in mV and ``C_m`` in nF.  The gates are
+    sums over all synapses of a kind: the external input of the paper, 800
+    synapses at 3 Hz with a decay of 2 ms, is a gate of 4.8.
 
     Attributes
     ----------
@@ -143,10 +150,7 @@ class BrunelWangNeuron:
         exponent = -0.062 * voltage
         if exponent > 700.0:
             return 0.0
-        factor = 1.0 / (1.0 + self.mg_conc / 3.57 * math.exp(exponent))
-        if not math.isfinite(factor) or factor < 0.0 or factor > 1.0:
-            raise FloatingPointError("Brunel-Wang NMDA voltage factor is invalid")
-        return factor
+        return 1.0 / (1.0 + self.mg_conc / 3.57 * math.exp(exponent))
 
     def step(
         self,
@@ -218,11 +222,12 @@ class BrunelWangNeuron:
         """Return the source membrane derivative for fixed aggregate gates."""
         i_ampa = -self.g_ampa_ext * (voltage - self.v_ampa) * ampa_ext
         i_ampa -= self.g_ampa_rec * (voltage - self.v_ampa) * ampa_rec
-        i_nmda = -self.g_nmda * self._nmda_voltage_dep(voltage) * (voltage - self.v_nmda) * nmda_rec
+        block = self._nmda_voltage_dep(voltage)
+        i_nmda = -self.g_nmda * block * (voltage - self.v_nmda) * nmda_rec
         i_gaba = -self.g_gaba * (voltage - self.v_gaba) * gaba
         derivative = -(voltage - self.v_rest) / self.tau_m
-        derivative += (i_ampa + i_nmda + i_gaba) / self.C_m
-        if not math.isfinite(derivative):
+        derivative += (i_ampa + i_nmda + i_gaba) / (_PF_PER_NF * self.C_m)
+        if not (0.0 <= block <= 1.0 and math.isfinite(derivative)):
             raise FloatingPointError("Brunel-Wang membrane derivative became non-finite")
         return derivative
 

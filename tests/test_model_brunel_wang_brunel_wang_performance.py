@@ -26,7 +26,7 @@ class TestBrunelWangPerformance:
         N = 50000
         t0 = time.perf_counter()
         for _ in range(N):
-            n.step(1.0)
+            n.step(10.0)
         elapsed = time.perf_counter() - t0
         assert_load_tolerant_throughput(
             label="Brunel-Wang isolation",

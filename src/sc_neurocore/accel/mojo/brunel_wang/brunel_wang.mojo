@@ -9,6 +9,9 @@
 from std.math import exp, isfinite
 from std.memory import Pointer
 
+# Picofarads in a nanofarad: nS times mV is pA, and pA over pF is mV/ms.
+comptime PF_PER_NF: Float64 = 1000.0
+
 
 @always_inline
 def derivative(
@@ -22,7 +25,7 @@ def derivative(
     var i_ampa = -g_ampa_ext * (voltage - v_ampa) * ext - g_ampa_rec * (voltage - v_ampa) * ampa
     var i_nmda = -g_nmda * block * (voltage - v_nmda) * nmda
     var i_gaba = -g_gaba * (voltage - v_gaba) * gaba
-    return -(voltage - v_rest) / tau_m + (i_ampa + i_nmda + i_gaba) / c_m
+    return -(voltage - v_rest) / tau_m + (i_ampa + i_nmda + i_gaba) / (PF_PER_NF * c_m)
 
 
 # The caller owns stable Float64 aggregate gates[steps] (external AMPA, recurrent

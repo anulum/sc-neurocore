@@ -101,10 +101,10 @@ def _reference(parameters: dict[str, float]) -> ReferenceNeuron:
 def _gates(index: int) -> tuple[float, float, float, float]:
     """Drive all four channels through silent, firing and mixed intervals."""
     return (
-        (0.0, 1.0, 0.2, 0.8)[index % 4],
-        0.1 * (index % 3),
-        0.2 * (index % 5),
-        0.05 * (index % 7),
+        (0.0, 100.0, 20.0, 80.0)[index % 4],
+        40.0 * (index % 3),
+        200.0 * (index % 5),
+        5.0 * (index % 7),
     )
 
 

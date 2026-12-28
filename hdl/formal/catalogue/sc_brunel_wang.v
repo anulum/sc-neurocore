@@ -32,7 +32,8 @@ module sc_brunel_wang (
     localparam signed [31:0] DT = 32'sd6554;
     localparam signed [31:0] HALF_DT = 32'sd3277;
     localparam signed [31:0] INV_TAU_M = 32'sd3277;
-    localparam signed [31:0] INV_C_M = 32'sd131072;
+    // 1 / (0.5 nF in pF) = 0.002, in 2^-26: nS times mV is pA, and pA over pF is mV/ms.
+    localparam signed [31:0] INV_C_M = 32'sd134218;
     localparam signed [31:0] G_AMPA_EXT = 32'sd136315;
     localparam signed [31:0] G_AMPA_REC = 32'sd6816;
     localparam signed [31:0] G_NMDA = 32'sd21430;
@@ -162,7 +163,7 @@ module sc_brunel_wang (
             gaba_current = (($signed(G_GABA) * $signed(V_REST - voltage)) >>> 16);
             gaba_current = (($signed(gaba_current) * $signed(gaba_gate)) >>> 16);
             synaptic = ampa_ext_current + ampa_rec_current + nmda_current + gaba_current;
-            derivative = leak + (($signed(synaptic) * $signed(INV_C_M)) >>> 16);
+            derivative = leak + (($signed(synaptic) * $signed(INV_C_M)) >>> 26);
         end
     endfunction
 

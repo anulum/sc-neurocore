@@ -362,6 +362,10 @@ one-second warm-up and measurement windows) after the source/SC identity split.
 | Morris-Lecar | 10k | 561 µs | **56.1 ns** | Ca/K 2D model |
 | Butera respiratory | 1k | 341.62 µs | **341.62 ns** | bounded RK4 Pre-Bötzinger + INaP |
 
+*Correction, 28 December 2026.* The Brunel-Wang row was measured on a kernel that divided synaptic currents in pA by a
+capacitance in nF without the factor of 1000. The repaired kernel has one more multiplication per stage and fires at
+other steps; it has not been measured again on a quiet host.
+
 > Most simple spiking models in this table retain their previously documented
 > integration contract. Butera respiratory was remeasured on 2026-05-31 after
 > bounded RK4 hardening across Python, Rust, Go, Julia, and Rust safety

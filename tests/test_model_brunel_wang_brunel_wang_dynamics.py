@@ -30,12 +30,12 @@ class TestBrunelWangDynamics:
     def test_suprathreshold_fires(self) -> None:
         """A suprathreshold current fires repeatedly."""
         n = BrunelWangNeuron()
-        assert len(_run(n, current=1.0, steps=10000)) >= 100
+        assert len(_run(n, current=10.0, steps=10000)) >= 100
 
     def test_isi_regularity(self) -> None:
         """Constant drive gives regular inter-spike intervals."""
         n = BrunelWangNeuron()
-        spikes = _run(n, current=1.0, steps=10000)
+        spikes = _run(n, current=10.0, steps=10000)
         if len(spikes) >= 20:
             isis = np.diff(spikes[5:]).astype(float)
             cv = np.std(isis) / np.mean(isis)
@@ -46,6 +46,6 @@ class TestBrunelWangDynamics:
         traces = []
         for _ in range(2):
             n = BrunelWangNeuron()
-            trace = [(n.step(1.0), n.v) for _ in range(200)]
+            trace = [(n.step(10.0), n.v) for _ in range(200)]
             traces.append(trace)
         assert traces[0] == traces[1]

@@ -3806,7 +3806,7 @@
     },
     {
       "path": "src/sc_neurocore/accel/julia/neurons/brunel_wang.jl",
-      "sha256": "474d761b73b9beb8fd8319000606388e95d998abbe399979da477ca8d7417072",
+      "sha256": "518a3234cb3d1c2c0a94c94a6c09c6648172db1b1a26b2b65e18331ba33fd1fd",
       "parses": true,
       "authoritative": false,
       "loaded": true,
