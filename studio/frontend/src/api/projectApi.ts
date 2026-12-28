@@ -90,7 +90,7 @@ export const loadProject = (name: string, revision: number | null = null) =>
  * @returns The revisions and what each was saved from.
  */
 export const listProjectRevisions = (name: string) =>
-  get<ProjectRevisionList>(`/project/${encodeURIComponent(name)}/revisions`);
+  get<ProjectRevisionList>(`/projects/${encodeURIComponent(name)}/revisions`);
 
 /**
  * List the stored workspaces.
@@ -165,7 +165,7 @@ export interface ReviewComment {
  */
 export const listReviewComments = (name: string, revision: number) =>
   get<{ comments: ReviewComment[]; project_id: string | null }>(
-    `/project/${encodeURIComponent(name)}/comments?revision=${encodeURIComponent(String(revision))}`,
+    `/projects/${encodeURIComponent(name)}/comments?revision=${encodeURIComponent(String(revision))}`,
   );
 
 /**

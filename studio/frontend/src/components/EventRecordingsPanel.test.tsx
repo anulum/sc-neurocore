@@ -29,6 +29,7 @@ const catalogue: RecordingCatalogue = {
 const recordings = "/api/recordings";
 const project = { name: "Saved recording", projectId: "e".repeat(64), revision: 7, stateSha256: null };
 const datasets = "/api/project/Saved%20recording/datasets";
+const datasetList = "/api/projects/Saved%20recording/datasets";
 const uploadId = "c".repeat(48);
 const jobId = "sj_0123456789abcdef";
 const data = "camera preview";
@@ -90,7 +91,7 @@ function route(request: RequestLog, response: ServerResponse): void {
   } else if (path === datasets && request.method === "POST") {
     if (attachRefusal) send(response, { detail: "The project is now at revision 8." }, 409);
     else send(response, {});
-  } else if (path === datasets && request.method === "GET") {
+  } else if (path === datasetList && request.method === "GET") {
     send(response, []);
   } else if (path === recordings + "/uploads/" + uploadId && request.method === "DELETE") {
     response.writeHead(204).end();
@@ -282,10 +283,10 @@ it.each([false, true])("binds attachment to the original saved revision on impor
   expect(JSON.parse(submitted[0]?.body.toString("utf8") ?? "null")).toEqual({
     expected_revision: project.revision, job_id: jobId, project_id: project.projectId,
   });
-  await settled(() => sent("GET", `${datasets}?project_id=${project.projectId}`).length === (refused ? 1 : 2));
+  await settled(() => sent("GET", `${datasetList}?project_id=${project.projectId}`).length === (refused ? 1 : 2));
   // After a refusal the list is not asked for again.
   await act(async () => { await (window as unknown as BrowserWindow).happyDOM.waitUntilComplete(); });
-  expect(sent("GET", `${datasets}?project_id=${project.projectId}`)).toHaveLength(refused ? 1 : 2);
+  expect(sent("GET", `${datasetList}?project_id=${project.projectId}`)).toHaveLength(refused ? 1 : 2);
 });
 
 it("shows Spike Log verification scope without offering a rewritten artifact", async () => {

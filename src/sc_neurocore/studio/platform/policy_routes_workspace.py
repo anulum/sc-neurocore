@@ -74,6 +74,12 @@ WORKSPACE_ROUTES: tuple[tuple[str, str, RouteVisibility, str], ...] = (
         "studio.project.datasets",
     ),
     (
+        "GET",
+        "/api/projects/{name}/datasets",
+        RouteVisibility.AUTHENTICATED,
+        "studio.project.datasets",
+    ),
+    (
         "POST",
         "/api/project/{name}/datasets",
         RouteVisibility.AUTHENTICATED,
@@ -111,7 +117,19 @@ WORKSPACE_ROUTES: tuple[tuple[str, str, RouteVisibility, str], ...] = (
     ),
     (
         "GET",
+        "/api/projects/{name}/revisions",
+        RouteVisibility.AUTHENTICATED,
+        "studio.project.revisions",
+    ),
+    (
+        "GET",
         "/api/project/{name}/comments",
+        RouteVisibility.AUTHENTICATED,
+        "studio.project.comments.list",
+    ),
+    (
+        "GET",
+        "/api/projects/{name}/comments",
         RouteVisibility.AUTHENTICATED,
         "studio.project.comments.list",
     ),
@@ -148,6 +166,12 @@ WORKSPACE_ROUTES: tuple[tuple[str, str, RouteVisibility, str], ...] = (
     (
         "GET",
         "/api/project/{name}/export",
+        RouteVisibility.AUTHENTICATED,
+        "studio.project.export",
+    ),
+    (
+        "GET",
+        "/api/projects/{name}/export",
         RouteVisibility.AUTHENTICATED,
         "studio.project.export",
     ),

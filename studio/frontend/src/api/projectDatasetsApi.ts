@@ -73,7 +73,9 @@ export async function listProjectDatasets(
   name: string, projectId: string | null, signal: AbortSignal,
 ): Promise<ProjectDataset[]> {
   const project = projectId === null ? "" : "?project_id=" + encodeURIComponent(projectId);
-  return json<ProjectDataset[]>(await fetch(collection(name) + project, { headers: authHeaders(), signal }));
+  // At the address of the collection a project called `load` would be taken for a request to open one called `datasets`.
+  const list = "/api/projects/" + encodeURIComponent(name) + "/datasets";
+  return json<ProjectDataset[]>(await fetch(list + project, { headers: authHeaders(), signal }));
 }
 
 /**

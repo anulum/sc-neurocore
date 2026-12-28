@@ -146,7 +146,7 @@ def test_application_routes_are_owned_by_responsibility_modules() -> None:
 
     # Pin the total and the actor-owned route signatures so a new operation
     # requires deliberate admission to this ownership contract.
-    assert len(backend_routes) == 179
+    assert len(backend_routes) == 183
     assert {
         (route.path, tuple(sorted(route.methods or ())))
         for route in backend_routes
@@ -156,6 +156,7 @@ def test_application_routes_are_owned_by_responsibility_modules() -> None:
         ("/api/project/{name}/datasets", ("POST",)),
         ("/api/project/{name}/datasets/{dataset_id}/export", ("POST",)),
         ("/api/project/{name}/datasets/{dataset_id}/recording", ("GET",)),
+        ("/api/projects/{name}/datasets", ("GET",)),
     }
     assert {
         (route.path, tuple(sorted(route.methods or ())))

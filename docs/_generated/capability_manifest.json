@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6093
+    "test_files": 6094
   },
   "documentation": {
     "public_pages": [
@@ -8629,6 +8629,7 @@
       "tests/test_studio_progress_security.py",
       "tests/test_studio_progress_web_socket_endpoint.py",
       "tests/test_studio_project_access_fail_closed.py",
+      "tests/test_studio_project_addresses.py",
       "tests/test_studio_project_dataset_export.py",
       "tests/test_studio_project_dataset_storage.py",
       "tests/test_studio_project_manifest.py",

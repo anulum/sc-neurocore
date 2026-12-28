@@ -20,7 +20,7 @@ and two diverging edits are kept as two workspaces.
 
 Save the experiment first. Every save is an immutable, numbered revision with
 a SHA-256 digest of its state (`state_sha256`), listed by
-`GET /api/project/{name}/revisions` ([Workspaces](workspaces.md#history-forks-and-transfer)).
+`GET /api/projects/{name}/revisions` ([Workspaces](workspaces.md#history-forks-and-transfer)).
 A review refers to a revision number and that digest, so an unsaved edit cannot
 be reviewed.
 
@@ -28,7 +28,7 @@ Then choose what to send, by what the reviewer must be able to do:
 
 | The reviewer should… | Send | Made by |
 |---|---|---|
-| open and edit the same Studio state | a workspace transfer document | `GET /api/project/{name}/export` (optionally `?revision=N`) |
+| open and edit the same Studio state | a workspace transfer document | `GET /api/projects/{name}/export` (optionally `?revision=N`) |
 | check that the run reproduces on their machine | a replay pack | **Replay pack**, `POST /api/export/replay-pack` ([Replay & Export](replay-and-export.md#the-replay-pack)) |
 | read and rerun the experiment outside the Studio | a replay notebook | **Notebook**, `POST /api/export/replay-notebook` ([Replay & Export](replay-and-export.md#notebook)) |
 | rebuild a network with the public API | a tutorial notebook | **Notebook** on the canvas, `POST /api/graph/notebook` ([Network Canvas](network-canvas.md#tutorial-notebook)) |

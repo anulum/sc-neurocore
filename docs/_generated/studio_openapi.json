@@ -8774,7 +8774,7 @@
     },
     "/api/project/load/{name}": {
       "get": {
-        "description": "Load one workspace revision, defaulting to the current one.",
+        "description": "Load one workspace revision, defaulting to the current one.\n\nThis address also has the form of ``/api/project/{name}/export``, ``/revisions``,\n``/comments`` and ``/datasets`` of a project called ``load``. For every project\nthese four are answered below ``/api/projects/{name}`` too, which means one thing only.",
         "operationId": "api_project_load_api_project_load__name__get",
         "parameters": [
           {
@@ -9513,6 +9513,234 @@
           }
         },
         "summary": "Api Project Comment"
+      }
+    },
+    "/api/projects/{name}/comments": {
+      "get": {
+        "description": "List a workspace's review comments, each checked against its revision.",
+        "operationId": "api_project_comments_api_projects__name__comments_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "revision",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Revision"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Api Project Comments Api Projects  Name  Comments Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Api Project Comments"
+      }
+    },
+    "/api/projects/{name}/datasets": {
+      "get": {
+        "description": "List durable dataset attachments for the authenticated actor.\n\nThe records do not name their project. State ``project_id`` to be refused with\nHTTP 409 when the name belongs to another project by now.",
+        "operationId": "list_datasets_api_projects__name__datasets_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "project_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectDataset"
+                  },
+                  "title": "Response List Datasets Api Projects  Name  Datasets Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Datasets"
+      }
+    },
+    "/api/projects/{name}/export": {
+      "get": {
+        "description": "Export one revision as a self-contained transfer document.\n\n``project_id`` is the project to export. The request is refused with HTTP 409 when\nthe name belongs to another project by now.",
+        "operationId": "api_project_export_api_projects__name__export_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "revision",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Revision"
+            }
+          },
+          {
+            "in": "query",
+            "name": "project_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Api Project Export Api Projects  Name  Export Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Api Project Export"
+      }
+    },
+    "/api/projects/{name}/revisions": {
+      "get": {
+        "description": "List every stored revision of one workspace, oldest first.\n\nThe answer is HTTP 404 when nothing is stored under the name, for every account.",
+        "operationId": "api_project_revisions_api_projects__name__revisions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Api Project Revisions Api Projects  Name  Revisions Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Api Project Revisions"
       }
     },
     "/api/recordings/catalogue": {

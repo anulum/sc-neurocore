@@ -194,7 +194,12 @@ def build_design_router(context: StudioApiContext) -> APIRouter:
 
     @router.get("/api/project/load/{name}")
     def api_project_load(name: str, request: Request, revision: int | None = None) -> Any:
-        """Load one workspace revision, defaulting to the current one."""
+        """Load one workspace revision, defaulting to the current one.
+
+        This address also has the form of ``/api/project/{name}/export``, ``/revisions``,
+        ``/comments`` and ``/datasets`` of a project called ``load``. For every project
+        these four are answered below ``/api/projects/{name}`` too, which means one thing only.
+        """
         actor, is_admin = _project_access(request)
         result = _safe(
             lambda: _run_project_call(
@@ -205,6 +210,7 @@ def build_design_router(context: StudioApiContext) -> APIRouter:
             raise HTTPException(404, result["error"])
         return result
 
+    @router.get("/api/projects/{name}/revisions")
     @router.get("/api/project/{name}/revisions")
     def api_project_revisions(name: str, request: Request) -> Any:
         """List every stored revision of one workspace, oldest first.
@@ -224,6 +230,7 @@ def build_design_router(context: StudioApiContext) -> APIRouter:
 
         return _safe(lambda: _run_project_call(run))
 
+    @router.get("/api/projects/{name}/comments")
     @router.get("/api/project/{name}/comments")
     def api_project_comments(name: str, request: Request, revision: int | None = None) -> Any:
         """List a workspace's review comments, each checked against its revision."""
@@ -388,6 +395,7 @@ def build_design_router(context: StudioApiContext) -> APIRouter:
             raise HTTPException(404, result["error"])
         return result
 
+    @router.get("/api/projects/{name}/export")
     @router.get("/api/project/{name}/export")
     def api_project_export(
         name: str, request: Request, revision: int | None = None, project_id: str | None = None

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6718
+expected_file_count = 6719
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -24619,6 +24619,10 @@ rationale = "A comment and its replies are about one state of a revision, also w
 [[file]]
 path = "tests/test_studio_workspace_absent_history.py"
 rationale = "A project that is not stored has no history, and a damaged one is kept apart from it."
+
+[[file]]
+path = "tests/test_studio_project_addresses.py"
+rationale = "The address of a project means that project only, also when it is called like a part of an address."
 
 [[file]]
 path = "src/sc_neurocore/studio/training_convergence.py"

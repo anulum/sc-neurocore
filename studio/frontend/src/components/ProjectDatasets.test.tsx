@@ -33,6 +33,7 @@ const recordingDigest = createHash("sha256").update(recording).digest("hex");
 const archiveDigest = createHash("sha256").update(archive).digest("hex");
 const project = "Signed camera / recording";
 const collection = "/api/project/" + encodeURIComponent(project) + "/datasets";
+const collectionList = "/api/projects/" + encodeURIComponent(project) + "/datasets";
 const data: ProjectDataset = {
   dataset_id: "a".repeat(64),
   project,
@@ -159,7 +160,7 @@ it("lists the actor's datasets, attaches the selected revision, and offers its c
   await downloadProjectDataset(data);
 
   expect(requests).toEqual([
-    { method: "GET", path: `${collection}?project_id=${projectId}`, authorization: "Bearer dataset-test-actor", body: null },
+    { method: "GET", path: `${collectionList}?project_id=${projectId}`, authorization: "Bearer dataset-test-actor", body: null },
     { method: "POST", path: collection, authorization: "Bearer dataset-test-actor",
       body: { expected_revision: 4, job_id: data.job_id, project_id: projectId } },
     { method: "GET", path: recordingRoute, authorization: "Bearer dataset-test-actor", body: null },
@@ -280,7 +281,7 @@ function action(panel: HTMLElement, label: string): HTMLButtonElement {
 it("shows signed proof, exports the selected dataset, and hides DVS actions for NWB", async () => {
   const nwb = { ...data, dataset_id: "f".repeat(64), source_kind: "nwb" };
   respond = (request, response) => {
-    if (request.path === collection) json(response, [data, nwb]);
+    if (request.path === collectionList) json(response, [data, nwb]);
     else if (request.path === exportRoute) {
       json(response, { job_id: jobId, status: "pending", error: null, result: null });
     } else if (request.path === statusRoute) {
@@ -317,7 +318,7 @@ it.each([
 ] as const)("hands %s, or why there is none, to nobody once a sign-out has begun", async (_, label, route, bytes, digest, filename) => {
   const held: ServerResponse[] = [];
   respond = (request, response) => {
-    if (request.path === collection) json(response, [data]);
+    if (request.path === collectionList) json(response, [data]);
     else if (request.path === route) held.push(response);
     else json(response, { job_id: jobId, status: "completed", error: null, result: receipt });
   };
@@ -366,7 +367,7 @@ it("reports a refused project list without exposing dataset actions", async () =
 it("keeps the datasets it has and the reason of a refused download while the list is asked for again", async () => {
   let list: (response: ServerResponse) => void = (response) => { json(response, [data]); };
   respond = (request, response) => {
-    if (request.path === collection) list(response);
+    if (request.path === collectionList) list(response);
     else json(response, { detail: "Recording changed." }, 409);
   };
   /** Have the panel ask for the list again, as it does after an attachment. */
@@ -396,7 +397,7 @@ it("keeps the datasets it has and the reason of a refused download while the lis
 
 it("shows the service's export refusal and re-enables project actions", async () => {
   respond = (request, response) => {
-    if (request.path === collection) json(response, [data]);
+    if (request.path === collectionList) json(response, [data]);
     else json(response, { job_id: jobId, status: "failed", error: "Export unavailable.", result: null });
   };
   const panel = await mountPanel();
@@ -411,14 +412,14 @@ it("shows the service's export refusal and re-enables project actions", async ()
 it("abandons an old workspace request when switching projects", async () => {
   let previousRequestClosed = false;
   respond = (request, response) => {
-    if (request.path === collection) {
+    if (request.path === collectionList) {
       response.once("close", () => { previousRequestClosed = true; });
     } else {
       json(response, [{ ...data, project: "Next workspace", revision: 8 }]);
     }
   };
   const panel = await mountPanel(false);
-  await vi.waitFor(() => { expect(requests.map(item => item.path)).toEqual([collection]); }, waiting);
+  await vi.waitFor(() => { expect(requests.map(item => item.path)).toEqual([collectionList]); }, waiting);
   await act(async () => {
     root?.render(<ProjectDatasets key="next" name="Next workspace" projectId={null} refresh={0} exportAvailable={false} />);
   });
@@ -431,7 +432,7 @@ it("abandons an old workspace request when switching projects", async () => {
 it("stops polling and withholds the artifact when the panel closes", async () => {
   let pollClosed = false;
   respond = (request, response) => {
-    if (request.path === collection) json(response, [data]);
+    if (request.path === collectionList) json(response, [data]);
     else if (request.path === exportRoute) {
       json(response, { job_id: jobId, status: "pending", error: null, result: null });
     } else {
@@ -446,14 +447,14 @@ it("stops polling and withholds the artifact when the panel closes", async () =>
   root = null;
   panel.remove();
   await vi.waitFor(() => { expect(pollClosed).toBe(true); }, waiting);
-  expect(requests.map(item => item.path)).toEqual([collection, exportRoute, statusRoute]);
+  expect(requests.map(item => item.path)).toEqual([collectionList, exportRoute, statusRoute]);
   expect(downloads).toEqual([]);
 });
 
 it("coalesces two export actions while the first selected format is in flight", async () => {
   let accepted = 0;
   respond = (request, response) => {
-    if (request.path === collection) {
+    if (request.path === collectionList) {
       json(response, [data]);
     } else if (request.path === exportRoute) {
       accepted += 1;

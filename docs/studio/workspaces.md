@@ -105,7 +105,7 @@ Saving, loading, the history and the comments name a state by the same digest,
 2026-12-23:* in releases up to 4.3.0 a save answered with another digest of the same
 state, computed from another text form, so it did not match the history.
 
-The history of `GET /api/project/{name}/revisions` holds the revisions that the
+The history of `GET /api/projects/{name}/revisions` holds the revisions that the
 list counts. One that cannot be read is missing from both and hides no other
 revision. A save time that is not a finite number is reported as empty in both.
 The history reports `state_sha256` as `null` for a state that cannot be opened
@@ -238,8 +238,8 @@ project. State it in a later request that changes the project or copies from it:
 | `POST /api/project/{name}/datasets` | request body |
 | `POST /api/studio/evidence/bundle` | request body, beside `project_name` |
 | `DELETE /api/project/{name}` | query parameter |
-| `GET /api/project/{name}/export` | query parameter |
-| `GET /api/project/{name}/datasets` | query parameter |
+| `GET /api/projects/{name}/export` | query parameter |
+| `GET /api/projects/{name}/datasets` | query parameter |
 
 When the name belongs to another project by then, the request is refused with HTTP
 409. Nothing is changed or copied:
@@ -369,14 +369,20 @@ reapplying work that never conflicted with anything.
 
 | Route | What it does |
 |---|---|
-| `GET /api/project/{name}/revisions` | Every revision, oldest first, with its parent and state digest |
+| `GET /api/projects/{name}/revisions` | Every revision, oldest first, with its parent and state digest |
 | `GET /api/project/load/{name}?revision=N` | One revision as it was written; no later save can have altered it |
 | `POST /api/project/{name}/fork` (`new_name`, optional `revision`) | Copies one revision into a new workspace at revision 1, leaving the source alone |
-| `GET /api/project/{name}/export` | A self-contained transfer document |
+| `GET /api/projects/{name}/export` | A self-contained transfer document |
 | `POST /api/project/import` (`name`, `document`) | Creates a workspace from one |
 
 Forking or importing onto a name that is already in use is refused, not
 merged.
+
+The history, the comments, the datasets and the export of a project are read
+below `/api/projects/{name}`. Up to release 4.3.0 they were only below
+`/api/project/{name}`, where they still answer. For a project called `load` those
+addresses mean something else: `GET /api/project/load/export` opens the project
+called `export`.
 
 ## Reviewing a revision
 
@@ -388,7 +394,7 @@ the single-user lab profile. The comment records the revision number and the
 digest of that revision's state, and is appended to `review.jsonl` beside the
 revisions; comments are never rewritten.
 
-`GET /api/project/{name}/comments` (optionally `?revision=N`) lists them, each
+`GET /api/projects/{name}/comments` (optionally `?revision=N`) lists them, each
 checked against its revision as it is read: `revision_status` is `matches`,
 `changed` when the revision's state no longer has the digest it was reviewed
 at, or `missing` when the revision is gone — so a comment is never shown as if
@@ -540,7 +546,7 @@ or saves it beside a pre-revision file, is refused with HTTP 409:
 ```
 
 To recover the work, open the history with
-`GET /api/project/{name}/revisions`, then copy the revision you want with
+`GET /api/projects/{name}/revisions`, then copy the revision you want with
 `POST /api/project/{name}/fork` and its `revision`, or restore `head.json` from
 the backup. The stored revisions and the pre-revision file stay as they were.
 
@@ -548,7 +554,7 @@ the backup. The stored revisions and the pre-revision file stay as they were.
 backup an administrator returns the work to an account in three steps:
 
 1. The administrator exports the revision with
-   `GET /api/project/{name}/export?revision=N`.
+   `GET /api/projects/{name}/export?revision=N`.
 2. The administrator deletes the project, which frees the name. The project goes to
    the trash with its comments and its attached recordings.
 3. The account imports the exported document with `POST /api/project/import` and

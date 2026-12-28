@@ -114,6 +114,7 @@ def build_project_dataset_router(context: StudioApiContext) -> APIRouter:
         except _DATASET_ERRORS as error:
             raise _dataset_error(error) from error
 
+    @router.get("/api/projects/{name}/datasets")
     @router.get(_DATASETS)
     def list_datasets(
         name: str, request: Request, project_id: str | None = None

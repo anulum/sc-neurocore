@@ -95,6 +95,19 @@ describe("a project whose name would mean something else in an address", () => {
   });
 });
 
+describe("a project that is called like a part of an address", () => {
+  it("shows its own history, comments and datasets", async () => {
+    // At `/api/project/load/comments` the service opens the project "comments", and so on.
+    for (const name of ["load", "revisions", "comments", "datasets"]) await saveProject(name, { note: name });
+    const comment = await addReviewComment("load", 1, "Whose comment?", null);
+
+    expect(await listProjectRevisions("load")).toMatchObject({ name: "load", revisions: [{ revision: 1 }] });
+    expect((await listReviewComments("load", 1)).comments).toEqual([{ ...comment, revision_status: "matches" }]);
+    expect(await listProjectDatasets("load", null, new AbortController().signal)).toEqual([]);
+    expect(await loadProject("comments")).toMatchObject({ name: "comments", state: { note: "comments" } });
+  });
+});
+
 describe("a name the service does not know", () => {
   const account = { active: false, expires_at_utc: null, roles: ["studio.viewer"] };
 
@@ -119,7 +132,7 @@ describe("a name the service does not know", () => {
     ["person's account", (unknown) => updateStudioIdentityBrowserUser(unknown, account), "PATCH /api/studio/identity/browser-users/*"],
     ["person's password", (unknown) => rotateStudioIdentityBrowserUserPassword(unknown, { password: crypto.randomUUID() }), "POST /api/studio/identity/browser-users/*/password"],
     ["project", (unknown) => loadProject(unknown), "GET /api/project/load/*"],
-    ["project's history", (unknown) => listProjectRevisions(unknown), "GET /api/project/*/revisions"],
+    ["project's history", (unknown) => listProjectRevisions(unknown), "GET /api/projects/*/revisions"],
   ])("stays one part of the address and is refused: a %s", async (_what, ask, address, refusal = 404) => {
     await expect(ask("a?b=1#c%25")).rejects.toMatchObject({ status: refusal });
     // The service has no address with a further part here, and refuses what it does not have.
