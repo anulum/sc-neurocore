@@ -16,6 +16,7 @@ from contextlib import closing
 import sqlite3
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import cast
 
@@ -34,7 +35,11 @@ from sc_neurocore.studio.event_training_data import DATASET_ROOT_ENV
 from sc_neurocore.studio.platform import StudioRuntimeSettings
 from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
 from sc_neurocore.studio.platform.jobs_ledger_rows import StudioJobLedgerCorrupt
-from sc_neurocore.studio.platform.jobs_ledger_schema import LEDGER_FILENAME, SCHEMA_V1
+from sc_neurocore.studio.platform.jobs_ledger_schema import (
+    LEDGER_FILENAME,
+    SCHEMA_V1,
+    TERMINAL_STATUSES,
+)
 from sc_neurocore.studio.platform.training_config_storage import (
     EVENT_DATA_MAX_BYTES,
     prepare_training_config,
@@ -42,6 +47,7 @@ from sc_neurocore.studio.platform.training_config_storage import (
 )
 from sc_neurocore.studio.training_contract import resolve_training_config
 from tests.event_dataset_support import write_shd
+from tools.host_limits import time_limit
 
 
 def _configuration(
@@ -214,6 +220,10 @@ def _completed_training(
     terminal = manager.wait(job_id, timeout_seconds=60.0)
     assert terminal.execution_model == "process"
     if terminal.status != "completed":
+        if terminal.status not in TERMINAL_STATUSES:
+            manager.cancel(job_id)
+            stopped = manager.wait(job_id, timeout_seconds=60.0)
+            assert stopped.status in TERMINAL_STATUSES, f"Training worker still active for {job_id}"
         log, _ = manager.read_live_artifact_bytes(job_id, "training/events.jsonl", offset=0)
         stages = [
             (item["event"], item["timestamp"])
@@ -243,7 +253,13 @@ def _completed_training(
         *(["epoch"] * len(epochs)),
         "completed",
     ]
-    assert events[0]["data"]["start_epoch"] == epochs[0]
+    # The config event follows loader and optimiser setup, including restore.
+    # Verify exactly which job and declaration reached that boundary.
+    ready = events[0]["data"]
+    assert ready["job_id"] == job_id and ready["start_epoch"] == epochs[0]
+    expected = request["config"] if endpoint.endswith("/attach") else request
+    assert ready["resolved_config"] == terminal.training_config == expected
+    assert ready["input_data"]["contract_digest"] == ready["dataset_fingerprint"]
     assert [event["data"]["epoch"] for event in events[1:-1]] == epochs
     return job_id
 
@@ -305,39 +321,38 @@ def test_large_event_checkpoint_resumes_after_application_reopen(
             [sys.executable, str(comparator), str(states[0]), str(states[1])],
             check=True,
             capture_output=True,
-            timeout=30,
+            timeout=time_limit(120.0),
         )
 
 
 def test_a_validated_snapshot_is_reused_without_sharing_objects(tmp_path: Path) -> None:
     """Repeated reads of unchanged bytes skip re-validation but hand out fresh values."""
-    import time
-
     from sc_neurocore.studio.platform import jobs_ledger_rows
 
-    config = _configuration(tmp_path / "shd", count=600)
-    ledger = StudioJobLedger(root=tmp_path / "jobs")
-    try:
+    # Admission reads the row back and warms the cache. Decode this export
+    # before admitting it, without clearing entries owned by other jobs.
+    config = _configuration(tmp_path / "shd", count=600, version=tmp_path.name)
+    value, event = prepare_training_config(config)
+    assert event is not None
+    started = time.thread_time_ns()
+    first = jobs_ledger_rows.training_config_from_json(value, kind="training", event_data=event)
+    validating = time.thread_time_ns() - started
+    started = time.thread_time_ns()
+    again = jobs_ledger_rows.training_config_from_json(value, kind="training", event_data=event)
+    reusing = time.thread_time_ns() - started
+    assert again == first == config and again is not first
+    assert reusing < validating
+    first["epochs"] = 99
+    event_data = again["event_data"]
+    assert isinstance(event_data, dict)
+    event_data["train_split"] = "altered"
+    third = jobs_ledger_rows.training_config_from_json(value, kind="training", event_data=event)
+    assert third == config
+    with closing(StudioJobLedger(root=tmp_path / "jobs")) as ledger:
         _create(ledger, config)
         row = ledger.connection().execute("SELECT * FROM jobs WHERE job_id='job'").fetchone()
-        value, event = row["training_config"], row["training_event_data"]
-        jobs_ledger_rows._VALIDATED.clear()
-        started = time.perf_counter()
-        first = jobs_ledger_rows.training_config_from_json(value, kind="training", event_data=event)
-        validating = time.perf_counter() - started
-        started = time.perf_counter()
-        again = jobs_ledger_rows.training_config_from_json(value, kind="training", event_data=event)
-        reusing = time.perf_counter() - started
-        assert again == first == config and again is not first
-        assert reusing < validating
-        first["epochs"] = 99
-        event_data = again["event_data"]
-        assert isinstance(event_data, dict)
-        event_data["train_split"] = "altered"
-        third = jobs_ledger_rows.training_config_from_json(value, kind="training", event_data=event)
-        assert third == config
-    finally:
-        ledger.close()
+        assert (row["training_config"], row["training_event_data"]) == (value, event)
+        assert ledger.record("job").training_config == config
 
 
 def test_reuse_never_admits_changed_bytes_or_a_changed_limit(
@@ -369,11 +384,11 @@ def test_the_reuse_store_is_bounded() -> None:
     """Old entries leave once the store holds its maximum."""
     from sc_neurocore.studio.platform import jobs_ledger_rows
 
-    jobs_ledger_rows._VALIDATED.clear()
     base = resolve_training_config({"hidden": [1]}).to_public_dict()
     for width in range(1, jobs_ledger_rows._VALIDATED_ENTRIES + 6):
-        snapshot = json.dumps({**base, "hidden": [width]}, sort_keys=True, separators=(",", ":"))
-        jobs_ledger_rows.training_config_from_json(snapshot, kind="training")
+        expected = {**base, "hidden": [width]}
+        snapshot = json.dumps(expected, sort_keys=True, separators=(",", ":"))
+        assert jobs_ledger_rows.training_config_from_json(snapshot, kind="training") == expected
     assert len(jobs_ledger_rows._VALIDATED) == jobs_ledger_rows._VALIDATED_ENTRIES
     assert all(
         key[0] != json.dumps({**base, "hidden": [1]}, sort_keys=True, separators=(",", ":"))

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6137
+expected_file_count = 6138
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -23559,6 +23559,10 @@ rationale = "Check that importing the factory creates no Studio state and that s
 [[file]]
 path = "tests/studio_storage_grant_support.py"
 rationale = "Document how grant tests keep Unix socket paths short while preserving directory identity."
+
+[[file]]
+path = "tests/studio_job_process_support.py"
+rationale = "Identify each managed worker from its registration before checking task readiness and group cleanup."
 
 [[file]]
 path = "tests/studio_job_tasks.py"

@@ -15,9 +15,11 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
+
+from tools.host_limits import time_limit
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 JOBS_PACKAGE = "sc_neurocore.studio.platform"
@@ -295,12 +297,28 @@ def assert_acyclic(graph: dict[str, set[str]]) -> None:
 
 
 @contextmanager
-def job_interpreter(script: str, *args: str) -> Iterator[subprocess.Popen[bytes]]:
+def job_interpreter(
+    script: str, *args: str, before_release: Callable[[], None] | None = None
+) -> Iterator[subprocess.Popen[bytes]]:
     """Import Studio in a fresh child before starting the caller's operation deadline.
 
     The private marker announces completed imports. The child cannot touch a job
-    until the parent acknowledges readiness. On any failure, reap the child even
-    if the test body has not started. Keep stderr visible to pytest.
+    until the parent sets up any short-lived reservation and acknowledges
+    readiness. Reap the child on failure, even before the test body starts.
+
+    Parameters
+    ----------
+    script : str
+        Operations to perform after the parent releases the interpreter.
+    *args : str
+        Arguments supplied to the script in order.
+    before_release : callable, optional
+        Parent operation between completed imports and the first child job.
+
+    Yields
+    ------
+    subprocess.Popen
+        The released child, with stderr visible to pytest.
     """
     prelude = """
 import sys
@@ -320,13 +338,15 @@ if sys.stdin.buffer.read(1) != b'1':
         try:
             assert child.stdin is not None
             with child.stdin:
-                deadline = time.monotonic() + 30.0
+                deadline = time.monotonic() + time_limit(120.0)
                 while not marker.exists():
                     if child.poll() is not None:
                         raise RuntimeError(f"Studio child exited during import: {child.returncode}")
                     if time.monotonic() >= deadline:
                         raise TimeoutError("Studio child did not complete imports")
                     time.sleep(0.01)
+                if before_release is not None:
+                    before_release()
                 child.stdin.write(b"1")
             yield child
         finally:

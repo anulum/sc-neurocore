@@ -13,23 +13,22 @@ from __future__ import annotations
 import os
 import signal
 import socket
-import subprocess
-import sys
 import threading
 import time
+from contextlib import closing
 from pathlib import Path
 
 import pytest
 
-from sc_neurocore.studio.platform.jobs import StudioJobManager
+from sc_neurocore.studio.platform.jobs import StudioJobManager, StudioJobRecord
 from sc_neurocore.studio.platform.jobs_admission import StudioJobQueueFull
 from sc_neurocore.studio.platform.jobs_process_state import group_survivors
 from sc_neurocore.studio.platform.jobs_models import StudioJobRejected
-from sc_neurocore.studio.platform.jobs_ledger_supervisor import supervisor_identity
-from sc_neurocore.studio.platform.jobs_worker_registration import REGISTRATION_GRANT_SECONDS
+from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
 from sc_neurocore.studio.platform.jobs_worker_recovery import worker_group_hold_reason
 from tests.studio_jobs_support import job_interpreter
 from tests.studio_seccomp_support import run_child
+from tests.studio_job_process_support import supervised_worker
 
 
 @pytest.mark.parametrize(
@@ -47,67 +46,18 @@ def test_dead_supervisor_does_not_release_a_live_orphan_process(
         max_concurrent_jobs=1,
         max_queued_jobs=0,
     )
-    script = """
-import threading
-m=StudioJobManager(root=Path(sys.argv[1]),allowed_kinds=frozenset({'analysis'}),
-    default_timeout_seconds=20.0,max_concurrent_jobs=1,max_queued_jobs=0)
-m.submit_process_task(kind='analysis',owner='child',request_id=None,
-    task_path='tests.studio_job_tasks:peer_cancel_process_task',payload={})
-threading.Event().wait(30)
-"""
-    try:
-        with job_interpreter(script, str(tmp_path)) as child:
-            _check_orphan(manager, child, tmp_path, metadata)
-    finally:
-        manager.close()
+
+    with closing(manager), closing(StudioJobLedger(root=tmp_path)) as ledger:
+        _check_orphan(manager, ledger, metadata)
 
 
-def _require_worker_leader(pid: int, identity: str) -> None:
-    """Refuse to signal an unrelated group even when assertions are disabled."""
-    if pid <= 1 or pid == os.getpgrp() or os.getpgid(pid) != pid:
-        raise AssertionError("Worker is not an independent group leader")
-    if identity.endswith(":0") or supervisor_identity(pid) != identity:
-        raise AssertionError("Worker generation is unknown or changed")
-
-
-def _check_orphan(
-    manager: StudioJobManager, child: subprocess.Popen[bytes], tmp_path: Path, metadata: str
-) -> None:
-    """Observe a real worker after supervisor imports and check its reservation until reaping."""
-    worker_pid: int | None = None
-    identity = ""
-    try:
-        # The manager admits the job and commits its worker before the task
-        # may run. Distinguish registration stalls from an unresponsive task.
-        deadline = time.monotonic() + REGISTRATION_GRANT_SECONDS
-        supervisor = supervisor_identity(child.pid)
-        while True:
-            row = (
-                manager._ledger.connection()
-                .execute(
-                    "SELECT job_id, group_id, worker_identity FROM job_workers WHERE supervisor=?",
-                    (supervisor,),
-                )
-                .fetchone()
-            )
-            if row is not None:
-                break
-            assert child.poll() is None
-            assert time.monotonic() < deadline, "Supervisor did not register its worker"
-            time.sleep(0.01)
-        candidate = int(row["group_id"])
-        identity = str(row["worker_identity"])
-        _require_worker_leader(candidate, identity)
-        worker_pid = candidate
-        marker = tmp_path / row["job_id"] / "worker.pid"
-        deadline = time.monotonic() + 5.0
-        while not marker.is_file():
-            assert child.poll() is None
-            assert time.monotonic() < deadline, "Registered worker did not publish its PID"
-            time.sleep(0.01)
-        assert list(tmp_path.glob("sj_*/worker.pid")) == [marker]
-        assert int(marker.read_text()) == worker_pid
-        _require_worker_leader(worker_pid, identity)
+def _check_orphan(manager: StudioJobManager, ledger: StudioJobLedger, metadata: str) -> None:
+    """Verify the reservation through supervisor death, reaping and reconciliation."""
+    tmp_path = ledger.path.parent
+    task = "tests.studio_job_tasks:peer_cancel_process_task"
+    with supervised_worker(ledger, task, timeout_seconds=20.0) as worker:
+        worker_pid = worker.group
+        child = worker.supervisor
         # Fault-inject an unschedulable group, including its independent guard.
         # Recovery must retain custody even when automatic cleanup cannot run.
         os.killpg(worker_pid, signal.SIGSTOP)
@@ -116,40 +66,30 @@ def _check_orphan(
         decisions = manager.reconcile()
         assert len(decisions) == 1 and decisions[0].status == "interrupted"
         os.kill(worker_pid, 0)
-        assert manager._admission.snapshot().running == 1
+        assert manager.status().admission["running"] == 1
         assert manager.process_reservation_hold(decisions[0].job_id) == "group_present"
         retained = manager.list_records()
         with pytest.raises(StudioJobRejected, match="capacity"):
             manager.purge_terminal_record(decisions[0].job_id)
         with pytest.raises(StudioJobRejected, match="capacity"):
-            manager._ledger.delete(decisions[0].job_id)
+            ledger.delete(decisions[0].job_id)
         assert manager.list_records() == retained
-        assert marker.is_file()
+        assert worker.marker.is_file()
         with pytest.raises(StudioJobQueueFull):
             manager.submit(kind="analysis", owner="observer", request_id=None, task=lambda ctx: {})
-    finally:
-        if child.poll() is None:
-            child.kill()
-        child.wait(timeout=3.0)
-        if worker_pid is not None:
-            try:
-                # A late marker is never authority to signal a process group.
-                _require_worker_leader(worker_pid, identity)
-                os.killpg(worker_pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
-            deadline = time.monotonic() + 3.0
-            # A zombie has stopped executing but still holds its group identity.
-            while True:
-                try:
-                    os.killpg(worker_pid, 0)
-                except ProcessLookupError:
-                    break
-                assert time.monotonic() < deadline, "Kernel still reports the orphan group"
-                time.sleep(0.01)
-            assert not group_survivors(worker_pid), "Test worker group survived cleanup"
+
+    # A zombie has stopped executing but still holds its group identity.
+    deadline = time.monotonic() + 3.0
+    while True:
+        try:
+            os.killpg(worker_pid, 0)
+        except ProcessLookupError:
+            break
+        assert time.monotonic() < deadline, "Kernel still reports the orphan group"
+        time.sleep(0.01)
+    assert not group_survivors(worker_pid), "Test worker group survived cleanup"
     before = manager.list_records()
-    with manager._ledger.transaction() as connection:
+    with ledger.transaction() as connection:
         if metadata == "missing":
             connection.execute("DELETE FROM job_workers")
         elif metadata == "foreign":
@@ -179,7 +119,7 @@ def _check_orphan(
     assert manager.list_records() == before
     manager.reconcile()
     assert manager.process_reservation_hold(job_id) == (None if metadata == "valid" else expected)
-    assert manager._admission.snapshot().running == (0 if metadata == "valid" else 1)
+    assert manager.status().admission["running"] == (0 if metadata == "valid" else 1)
     assert manager.list_records() == before
     if metadata == "valid":
         job_id = before[0].job_id
@@ -187,7 +127,7 @@ def _check_orphan(
         assert not (tmp_path / job_id).exists()
         assert manager.list_records() == ()
         assert (
-            manager._ledger.connection()
+            ledger.connection()
             .execute("SELECT COUNT(*) FROM job_workers WHERE job_id=?", (job_id,))
             .fetchone()[0]
             == 0
@@ -239,64 +179,78 @@ def test_dead_supervisor_releases_queue_or_thread_capacity(tmp_path: Path, queue
         max_queued_jobs=1,
     )
     release = threading.Event()
-    first = None
-    if queued:
+    first: StudioJobRecord | None = None
+
+    def occupy_slot() -> None:
+        """Admit the blocking job after imports but before the child's submission."""
+        nonlocal first
         first = manager.submit(
             kind="analysis",
             owner="owner",
             request_id=None,
-            task=lambda context: (release.wait(10.0) and {}) or {},
+            task=lambda context: {"released": release.wait(10.0)},
         )
-    child = subprocess.Popen(
-        [
-            sys.executable,
-            "-c",
-            """
-import sys, threading
-from pathlib import Path
-from sc_neurocore.studio.platform.jobs import StudioJobManager
+
+    script = """
+import threading
 m=StudioJobManager(root=Path(sys.argv[1]),allowed_kinds=frozenset({'analysis'}),
     default_timeout_seconds=30.0,max_concurrent_jobs=1,max_queued_jobs=1)
-m.submit(kind='analysis',owner='child',request_id=None,task=lambda context: threading.Event().wait(30))
+def hold_thread(context):
+    context.write_artifact("started", "child")
+    return {"released": threading.Event().wait(30)}
+m.submit(kind='analysis',owner='child',request_id=None,task=hold_thread)
 threading.Event().wait(30)
-""",
-            str(tmp_path),
-        ],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-    )
+"""
     try:
-        deadline = time.monotonic() + 3.0
-        while time.monotonic() < deadline:
-            snapshot = manager._admission.snapshot()
-            if (snapshot.queued == 1) if queued else (snapshot.running == 1):
-                break
+        with job_interpreter(
+            script, str(tmp_path), before_release=occupy_slot if queued else None
+        ) as child:
+            deadline = time.monotonic() + 3.0
+            key = "queued" if queued else "running"
+            while manager.status().admission[key] != 1:
+                assert child.poll() is None
+                assert time.monotonic() < deadline, f"No {key} reservation"
+                time.sleep(0.01)
+            admitted = manager.list_records(actor="child")
+            if queued:
+                assert admitted == ()
+            else:
+                (worker,) = admitted
+                while (
+                    manager.read_live_artifact_bytes(worker.job_id, "started", offset=0)[0]
+                    != b"child"
+                ):
+                    assert child.poll() is None
+                    assert time.monotonic() < deadline, "Reserved thread did not run"
+                    time.sleep(0.01)
             assert child.poll() is None
-            time.sleep(0.01)
-        assert (
-            manager._admission.snapshot().queued
-            if queued
-            else manager._admission.snapshot().running
-        ) == 1
-        child.kill()
-        child.communicate(timeout=3.0)
+            child.kill()
+            child.wait(timeout=3.0)
         manager.reconcile()
         release.set()
+        recovered = manager.list_records(actor="child")
+        assert [job.job_id for job in recovered] == [job.job_id for job in admitted]
+        assert [job.status for job in recovered] == ([] if queued else ["interrupted"])
         if first is not None:
-            assert manager.wait(first.job_id, 2.0).status == "completed"
-        snapshot = manager._admission.snapshot()
-        assert snapshot.running == snapshot.queued == 0
+            outcome = manager.wait(first.job_id, 2.0)
+            assert outcome.status == "completed" and outcome.result == {"released": True}
+        snapshot = manager.status().admission
+        assert snapshot["running"] == snapshot["queued"] == 0
         fresh = manager.submit(
-            kind="analysis", owner="owner", request_id=None, task=lambda context: {}
+            kind="analysis",
+            owner="owner",
+            request_id=None,
+            task=lambda context: {"job": context.job_id},
         )
-        assert manager.wait(fresh.job_id, 2.0).status == "completed"
+        accepted = manager.wait(fresh.job_id, 2.0)
+        assert accepted.status == "completed" and accepted.result == {"job": fresh.job_id}
     finally:
         release.set()
-        if child.poll() is None:
-            child.kill()
-        child.communicate(timeout=3.0)
-        if first is not None:
-            manager.wait(first.job_id, 2.0)
+        try:
+            if first is not None:
+                manager.wait(first.job_id, 2.0)
+        finally:
+            manager.close()
 
 
 def test_a_stored_process_group_zero_is_an_invalid_identity() -> None:

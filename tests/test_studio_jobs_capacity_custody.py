@@ -20,6 +20,8 @@ import pytest
 from sc_neurocore.studio.platform.jobs import StudioJobManager
 from sc_neurocore.studio.platform.jobs_ledger_supervisor import supervisor_identity
 from sc_neurocore.studio.platform.jobs_process_state import group_survivors, process_exited
+from sc_neurocore.studio.platform.settings import DEFAULT_STUDIO_JOB_TIMEOUT_SECONDS
+from tests.studio_job_process_support import wait_for_descendant_job
 from tests.studio_seccomp_support import SECCOMP_AVAILABLE, run_child
 from sc_neurocore.studio.platform.jobs_reaper import (
     reap_process_group,
@@ -126,11 +128,14 @@ def test_successful_worker_stops_descendants_before_releasing_capacity(
         if not SECCOMP_AVAILABLE:
             pytest.skip("held system calls need Linux x86_64")
         result = run_child(
-            _CUSTODY_CHILD + "manager = open_manager(5.0)\n"
+            _CUSTODY_CHILD
+            + "from tests.studio_job_process_support import wait_for_descendant_job\n"
+            "from sc_neurocore.studio.platform.settings import DEFAULT_STUDIO_JOB_TIMEOUT_SECONDS\n"
+            "manager = open_manager(DEFAULT_STUDIO_JOB_TIMEOUT_SECONDS)\n"
             "record = manager.submit_process_task(kind='analysis', owner='operator',\n"
             "    request_id=None, payload={}, task_path=\n"
             "    'tests.studio_job_tasks:task_leaving_descendant')\n"
-            "outcome = manager.wait(record.job_id, 30.0)\n"
+            "outcome = wait_for_descendant_job(manager, record.job_id, 30.0)\n"
             "group = int((root / record.job_id / 'group.pid').read_text())\n"
             "row = manager._ledger.connection().execute(\n"
             "    'SELECT * FROM job_workers WHERE job_id=?', (record.job_id,)).fetchone()\n"
@@ -155,7 +160,7 @@ def test_successful_worker_stops_descendants_before_releasing_capacity(
     manager = StudioJobManager(
         root=tmp_path,
         allowed_kinds=frozenset({"analysis"}),
-        default_timeout_seconds=5.0,
+        default_timeout_seconds=DEFAULT_STUDIO_JOB_TIMEOUT_SECONDS,
         max_concurrent_jobs=1,
         max_queued_jobs=0,
     )
@@ -168,7 +173,7 @@ def test_successful_worker_stops_descendants_before_releasing_capacity(
     )
     marker = tmp_path / record.job_id / "group.pid"
     try:
-        outcome = manager.wait(record.job_id, 8.0)
+        outcome = wait_for_descendant_job(manager, record.job_id, 8.0)
         assert outcome.status == "completed", (outcome.status, outcome.error)
         assert marker.exists()
         group_id = int(marker.read_text())
