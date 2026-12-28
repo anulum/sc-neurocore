@@ -80,13 +80,13 @@ describe("a refusal by a code alone", () => {
     expect(await refusal(fetchStudioOperatorStatus())).toEqual([401, "invalid_identity_token", "Your session has ended. Sign in again."]);
   });
 
-  it("says that a service has no accounts, and that it answers only its own page", async () => {
+  it("says that a service has no accounts, and that it takes requests only from the pages it was set up for", async () => {
     dom.happyDOM.setURL(open?.origin ?? "");
     expect(await refusal(loginStudioBrowserUser("alice", password)))
       .toEqual([409, "identity_store_unavailable", "This service keeps no accounts."]);
     settings.requestHeaders = [];
     expect(await refusal(loginStudioBrowserUser("alice", password))).toEqual([403, "request_origin_refused",
-      "The service answers only its own page. Open the Studio at the address of the service itself."]);
+      "The service takes requests only from the pages it was set up for, and the address of this page is not among them. Whoever runs the service can add it."]);
   });
 
   it("says that something is left to administrators", async () => {

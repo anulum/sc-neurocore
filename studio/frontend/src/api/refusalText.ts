@@ -26,7 +26,7 @@ const REFUSALS: ReadonlyMap<string, string> = new Map(Object.entries({
   invalid_browser_session: SESSION_ENDED,
   missing_admin_role: "Only an administrator of this service may do this.",
   missing_required_role: "Your account lacks a role that this needs. Ask an administrator of the service.",
-  request_origin_refused: "The service answers only its own page. Open the Studio at the address of the service itself.",
+  request_origin_refused: "The service takes requests only from the pages it was set up for, and the address of this page is not among them. Whoever runs the service can add it.",
 
   // The accounts.
   identity_store_unavailable: "This service keeps no accounts.",
