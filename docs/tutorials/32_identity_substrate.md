@@ -75,7 +75,7 @@ import numpy as np
 before = substrate.ee_weights
 for text in (
     "The Euler method converges as O(dt)",
-    "Formal inventory lists 95 proof jobs",
+    "The formal inventory lists every proof job",
 ):
     earlier = len(substrate.spike_history)
     substrate.inject_experience(text)
@@ -86,7 +86,7 @@ for text in (
 
 ```text
  11 spikes, largest change of a weight so far: 0.0091 of 0.5
- 12 spikes, largest change of a weight so far: 0.0106 of 0.5
+ 13 spikes, largest change of a weight so far: 0.0131 of 0.5
 ```
 
 Two short texts move no weight by more than three percent. The sentences of a text share 200 ms; give
@@ -112,7 +112,7 @@ print(decoder.generate_priming_context())
 components, bins of 10 steps: (5, 45)
 connectivity: (20, 20)
 groups of neurons that fire together: 0
-Substrate active: 450 steps. Dominant patterns: 5. Stable attractors: 0. Mean rate: 2.6 Hz, CV: 0.39. Health: OK. E-E weights: mean=0.4999, std=0.0018.
+Substrate active: 450 steps. Dominant patterns: 5. Stable attractors: 0. Mean rate: 2.7 Hz, CV: 0.55. Health: OK. E-E weights: mean=0.4999, std=0.0019.
 ```
 
 What the decoder calls an attractor state is a group of neurons whose spike trains correlate by at
