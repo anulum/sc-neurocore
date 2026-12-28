@@ -14,6 +14,7 @@ import numpy as np
 import pytest
 
 from sc_neurocore.layers.vectorized_layer import VectorizedSCLayer
+from sc_neurocore.utils.model_bridge import store_layer_weights
 from tests.test_layers.vectorized_layer_support import _expected_words, _perf_enabled
 from tests.performance_guard import assert_load_tolerant_throughput
 
@@ -22,13 +23,13 @@ def test_vectorized_packed_shape() -> None:
     """Packed weights should have the expected word dimension."""
     np.random.seed(0)
     layer = VectorizedSCLayer(n_inputs=3, n_neurons=2, length=130)
-    assert layer.packed_weights.shape == (2, 3, _expected_words(130))
+    assert np.asarray(layer.packed_weights).shape == (2, 3, _expected_words(130))
 
 
 def test_vectorized_packed_dtype() -> None:
     """Packed weights should be uint64 for bitwise operations."""
     layer = VectorizedSCLayer(n_inputs=2, n_neurons=2, length=64)
-    assert layer.packed_weights.dtype == np.uint64
+    assert np.asarray(layer.packed_weights).dtype == np.uint64
 
 
 def test_vectorized_forward_shape() -> None:
@@ -51,14 +52,13 @@ def test_vectorized_output_range() -> None:
     assert np.all(output <= 4.0)
 
 
-def test_vectorized_refresh_changes_packed_weights() -> None:
-    """Refreshing after a weight change updates the packed representation."""
-    np.random.seed(1)
-    layer = VectorizedSCLayer(n_inputs=2, n_neurons=2, length=32)
-    before = layer.packed_weights.copy()
-    layer.weights[:] = 0.0
-    layer._refresh_packed_weights()
-    assert not np.array_equal(before, layer.packed_weights)
+def test_stored_weights_change_the_packed_streams() -> None:
+    """Stored weights reach the packed streams that the layer computes with."""
+    layer = VectorizedSCLayer(n_inputs=2, n_neurons=2, length=32, use_gpu=False, seed=1)
+    assert np.any(layer.packed_weights)
+    store_layer_weights(layer, np.zeros((2, 2)))
+    np.testing.assert_array_equal(layer.packed_weights, np.zeros((2, 2, 1)))
+    np.testing.assert_array_equal(layer.forward([1.0, 1.0]), [0.0, 0.0])
 
 
 def test_vectorized_deterministic_with_seed() -> None:

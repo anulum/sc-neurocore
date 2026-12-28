@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7073
+expected_file_count = 7076
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -1040,6 +1040,18 @@ rationale = "Behaviour of an installation that has lost a Verilog primitive"
 [[file]]
 path = "tests/test_layers/test_sc_learning_layer.py"
 rationale = "Drift, seeds and bounds of the learning layer"
+
+[[file]]
+path = "tests/test_layers/test_vectorized_layer_bipolar_arithmetic.py"
+rationale = "Signed arithmetic of the packed layer with weights from an export."
+
+[[file]]
+path = "tests/test_layers/test_vectorized_layer_exported_weights.py"
+rationale = "Weights of a trained network in the packed layer."
+
+[[file]]
+path = "tests/test_layers/test_vectorized_layer_packed_forward.py"
+rationale = "Packed streams of the dense layer and what it computes with them."
 
 [[file]]
 path = "tests/test_neurons_package.py"
