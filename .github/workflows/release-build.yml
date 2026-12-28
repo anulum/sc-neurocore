@@ -301,7 +301,7 @@ jobs:
           dist=(dist/sc_neurocore-*)
           test "${#dist[@]}" -gt 0 || { echo "no package distributions to attach" >&2; exit 1; }
           # CSAF documents of the vulnerabilities in our own code that this version fixes.
-          csaf=(security/advisories/"$VERSION"/*.csaf.json)
+          csaf=(security/advisories/"$VERSION"/*.json)
           attachments=(
             "${dist[@]}"
             sbom.json

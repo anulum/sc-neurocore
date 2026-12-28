@@ -761,11 +761,11 @@ def test_a_release_carries_the_csaf_documents_of_what_it_fixes(tmp_path: Path) -
     for version in ("4.0.0", "3.9.0"):
         directory = tmp_path / "security/advisories" / version
         directory.mkdir(parents=True)
-        (directory / f"fixed-in-{version}.csaf.json").write_text("{}", "utf-8")
+        (directory / f"fixed-in-{version}.json").write_text("{}", "utf-8")
     done = _run_release_notes_step(tmp_path, "# Notes")
     assert done.returncode == 0, done.stderr
     sums = (tmp_path / "release-bundle/SHA256SUMS").read_text("utf-8")
-    assert "  fixed-in-4.0.0.csaf.json\n" in sums
+    assert "  fixed-in-4.0.0.json\n" in sums
     assert "3.9.0" not in sums
 
 
