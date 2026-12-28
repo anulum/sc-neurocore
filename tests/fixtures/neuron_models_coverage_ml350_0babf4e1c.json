@@ -1105,6 +1105,17 @@
         "tests/test_new_models_brunel_wang.py",
         "tests/test_reference_brunel_wang.py"
       ]
+    },
+    "src/sc_neurocore/neurons/models/mcculloch_pitts.py": {
+      "missing_lines": 0,
+      "percent": 100.0,
+      "statements": 93,
+      "tests": [
+        "tests/test_mcculloch_pitts_backends.py",
+        "tests/test_model_mcculloch_pitts_batch_dispatch.py",
+        "tests/test_model_mcculloch_pitts_hardware_encoding.py",
+        "tests/test_model_mcculloch_pitts_validation.py"
+      ]
     }
   },
   "host": "ML350 (Xeon E5, Sandy Bridge), the landing venv",

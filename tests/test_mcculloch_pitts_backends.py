@@ -55,6 +55,13 @@ def test_normaliser_rejects_malformed_or_lossy_results(
         backends.normalise_result(result, expected_length=length)
 
 
+@pytest.mark.parametrize("backend", ("python", "cuda"))
+def test_a_name_without_a_native_lane_has_no_batch_function(backend: str) -> None:
+    """Python computes in the model itself, and an unknown name is never replaced by another lane."""
+    with pytest.raises(RuntimeError, match=f"{backend.title()} McCulloch-Pitts backend"):
+        backends.evaluator(backend)
+
+
 def test_every_acceleration_backend_is_executable() -> None:
     """Expose all four real compiled runtimes without skipped surrogates."""
     for backend in _COMPILED_BACKENDS:

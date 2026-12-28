@@ -3403,6 +3403,24 @@ Evaluate the Go recurrence through its generated C ABI.
 ### Function `evaluate_mojo(theta, counts, flags)`
 Evaluate the Mojo recurrence through its shared-library ABI.
 
+### Function `evaluator(backend)`
+Return the batch function of a native lane that is ready.
+
+Parameters
+----------
+backend : str
+    ``"rust"``, ``"julia"``, ``"go"`` or ``"mojo"``.
+
+Returns
+-------
+Callable&#91;&#91;int, npt.NDArray&#91;np.int64&#93;, npt.NDArray&#91;np.uint8&#93;&#93;, McCullochPittsResult&#93;
+    The function that takes the threshold, the counts and the inhibitory flags.
+
+Raises
+------
+RuntimeError
+    If the lane is not ready on this host, or there is no native lane of that name.
+
 ---
 
 ## Module `accel.mckean`

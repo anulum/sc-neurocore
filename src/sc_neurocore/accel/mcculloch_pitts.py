@@ -259,6 +259,37 @@ def evaluate_mojo(
     return _evaluate_c(_MOJO.require(), "Mojo", theta, counts, flags)
 
 
+def evaluator(
+    backend: str,
+) -> Callable[[int, npt.NDArray[np.int64], npt.NDArray[np.uint8]], McCullochPittsResult]:
+    """Return the batch function of a native lane that is ready.
+
+    Parameters
+    ----------
+    backend : str
+        ``"rust"``, ``"julia"``, ``"go"`` or ``"mojo"``.
+
+    Returns
+    -------
+    Callable[[int, npt.NDArray[np.int64], npt.NDArray[np.uint8]], McCullochPittsResult]
+        The function that takes the threshold, the counts and the inhibitory flags.
+
+    Raises
+    ------
+    RuntimeError
+        If the lane is not ready on this host, or there is no native lane of that name.
+    """
+    runner = {
+        "rust": evaluate_rust,
+        "julia": evaluate_julia,
+        "go": evaluate_go,
+        "mojo": evaluate_mojo,
+    }.get(backend)
+    if runner is None or not backend_available(backend):
+        raise RuntimeError(f"{backend.title()} McCulloch-Pitts backend is unavailable.")
+    return runner
+
+
 __all__ = [
     "KERNEL",
     "auto_backend",
@@ -270,5 +301,6 @@ __all__ = [
     "evaluate_julia",
     "evaluate_mojo",
     "evaluate_rust",
+    "evaluator",
     "normalise_result",
 ]

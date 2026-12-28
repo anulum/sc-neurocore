@@ -18,7 +18,7 @@ silently substituted here.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sized
 import math
 import operator
 from dataclasses import dataclass
@@ -73,6 +73,12 @@ def encode_hardware_input(excitatory_count: object, inhibitory_active: object = 
     return -1 if _inhibitory_flag(inhibitory_active) else count
 
 
+def _check_length(length: int) -> None:
+    """Refuse a batch whose length no signed 32-bit integer holds."""
+    if length > _INT32_MAX:
+        raise ValueError(f"batch length must be in [0, {_INT32_MAX}]")
+
+
 def _normalise_batch(
     excitatory_counts: Iterable[object] | npt.NDArray[np.generic],
     inhibitory_flags: Iterable[object] | npt.NDArray[np.generic] | None,
@@ -80,6 +86,9 @@ def _normalise_batch(
     """Validate complete batch inputs before any backend receives them."""
     if isinstance(excitatory_counts, np.ndarray) and excitatory_counts.ndim != 1:
         raise ValueError("excitatory_counts must be one-dimensional")
+    # A batch that tells its length is judged before it is copied into the memory.
+    if isinstance(excitatory_counts, Sized):
+        _check_length(len(excitatory_counts))
     try:
         raw_counts = (
             excitatory_counts.tolist()
@@ -90,8 +99,7 @@ def _normalise_batch(
         raise ValueError("excitatory_counts must be a one-dimensional iterable") from exc
     if isinstance(raw_counts, list) and any(isinstance(item, list) for item in raw_counts):
         raise ValueError("excitatory_counts must be one-dimensional")
-    if len(raw_counts) > _INT32_MAX:
-        raise ValueError(f"batch length must be in [0, {_INT32_MAX}]")
+    _check_length(len(raw_counts))
 
     counts = np.empty(len(raw_counts), dtype=np.int64)
     for index, value in enumerate(raw_counts):
@@ -154,7 +162,7 @@ class McCullochPittsNeuron:
         """Revalidate a publicly mutable threshold before evaluation."""
         return _bounded_integer(self.theta, "theta", minimum=1)
 
-    def step(self, excitatory_count: object, inhibitory_active: object = False) -> int:
+    def step(self, excitatory_count: int, inhibitory_active: object = False) -> int:
         """Return the source-faithful all-or-none output for one delay.
 
         Parameters
@@ -202,15 +210,7 @@ class McCullochPittsNeuron:
             events = np.asarray((flags == 0) & (counts >= theta), dtype=np.uint8)
             result: object = (events, int(np.sum(events, dtype=np.int64)))
         else:
-            if not backends.backend_available(selected):
-                raise RuntimeError(f"{selected.title()} McCulloch-Pitts backend is unavailable.")
-            runner = {
-                "rust": backends.evaluate_rust,
-                "julia": backends.evaluate_julia,
-                "go": backends.evaluate_go,
-                "mojo": backends.evaluate_mojo,
-            }[selected]
-            result = runner(theta, counts, flags)
+            result = backends.evaluator(selected)(theta, counts, flags)
         return backends.normalise_result(result, expected_length=len(counts))
 
     def reset(self) -> None:

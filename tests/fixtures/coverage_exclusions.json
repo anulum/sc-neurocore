@@ -836,7 +836,6 @@
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/marder_stg.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/martinotti_neuron.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/mat.py",
-  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/mcculloch_pitts.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/mckean.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/medvedev_map.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/mihalas_niebur.py",

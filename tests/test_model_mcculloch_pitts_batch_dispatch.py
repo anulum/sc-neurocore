@@ -8,10 +8,15 @@
 
 """Python batch, request validation, and backend-dispatch contracts."""
 
-from sc_neurocore.neurons.models.mcculloch_pitts import McCullochPittsNeuron
+from __future__ import annotations
+
 from typing import cast
+
 import numpy as np
 import pytest
+
+from sc_neurocore.neurons.models.mcculloch_pitts import McCullochPittsNeuron
+
 from .model_mcculloch_pitts_support import (
     _INT32_MAX,
 )
@@ -27,9 +32,8 @@ def test_python_batch_matches_scalar_truth_rows() -> None:
     assert events.dtype == np.uint8
     assert events.flags.c_contiguous
     assert event_count == 1 == int(events.sum())
-    assert [neuron.step(count, flag) for count, flag in zip(counts, flags, strict=True)] == (
-        events.tolist()
-    )
+    pairs = zip(counts.tolist(), flags.tolist(), strict=True)
+    assert [neuron.step(count, flag) for count, flag in pairs] == events.tolist()
 
 
 def test_batch_defaults_to_no_inhibition_and_accepts_empty_input() -> None:
@@ -48,7 +52,13 @@ def test_batch_defaults_to_no_inhibition_and_accepts_empty_input() -> None:
     (
         (np.array(1), None, "one-dimensional"),
         (np.zeros((1, 1)), None, "one-dimensional"),
+        (3, None, "one-dimensional iterable"),
+        ([0, [1]], None, "one-dimensional"),
+        (range(_INT32_MAX + 1), None, "batch length"),
+        (iter([0, 1]), [False], "match"),
         ([0, 1], [False], "match"),
+        ([0, 1], True, "one-dimensional iterable"),
+        ([0, 1], [False, [True]], "one-dimensional"),
         ([0, 1], np.zeros((1, 2), dtype=np.bool_), "one-dimensional"),
         ([0, 1], [False, 1], "inhibitory_flags"),
         ([0, -1], None, r"excitatory_counts\[1\]"),

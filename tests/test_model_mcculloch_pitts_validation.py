@@ -8,10 +8,15 @@
 
 """Constructor, step, transport, and mutation validation contracts."""
 
-from sc_neurocore.neurons.models.mcculloch_pitts import McCullochPittsNeuron
+from __future__ import annotations
+
 from typing import cast
+
 import numpy as np
 import pytest
+
+from sc_neurocore.neurons.models.mcculloch_pitts import McCullochPittsNeuron
+
 from .model_mcculloch_pitts_support import (
     _INT32_MAX,
 )
@@ -34,7 +39,7 @@ def test_constructor_rejects_non_positive_or_lossy_thresholds(theta: object) -> 
 def test_step_rejects_invalid_excitatory_counts(count: object) -> None:
     """Negative, fractional, Boolean and out-of-domain counts fail closed."""
     with pytest.raises(ValueError, match="excitatory_count"):
-        McCullochPittsNeuron().step(count)
+        McCullochPittsNeuron().step(cast(int, count))
 
 
 @pytest.mark.parametrize("flag", (0, 1, 0.0, 1.0, "false", None))
@@ -48,8 +53,8 @@ def test_integer_valued_transport_floats_and_numpy_scalars_are_normalised() -> N
     """Network Float64 transport remains usable without accepting fractions."""
     neuron = McCullochPittsNeuron(theta=cast(int, np.float64(2.0)))
     assert type(neuron.theta) is int
-    assert neuron.step(np.float64(2.0), np.bool_(False)) == 1
-    assert neuron.step(np.int32(1), np.bool_(False)) == 0
+    assert neuron.step(cast(int, np.float64(2.0)), np.bool_(False)) == 1
+    assert neuron.step(cast(int, np.int32(1)), np.bool_(False)) == 0
 
 
 def test_runtime_threshold_corruption_fails_closed() -> None:

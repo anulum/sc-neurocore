@@ -1310,7 +1310,8 @@
             "engine/src/neurons/rate/mcculloch_pitts.rs",
             "src/sc_neurocore/accel/mcculloch_pitts.py",
             "src/sc_neurocore/accel/mojo/kernels/mcculloch_pitts.mojo",
-            "src/sc_neurocore/neurons/model_descriptors/McCullochPittsNeuron.toml"
+            "src/sc_neurocore/neurons/model_descriptors/McCullochPittsNeuron.toml",
+            "src/sc_neurocore/neurons/models/mcculloch_pitts.py"
           ],
           "currency": "outdated",
           "name": "local_python_2026-07-14_mcculloch_pitts.json",

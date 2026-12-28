@@ -141,6 +141,8 @@ class TestParameterContracts:
         assert (integer_qif.parameter, integer_qif.kind) == ("current", "int")
         loihi = model_drive_contract("Loihi2Neuron", _load_class("Loihi2Neuron"))
         assert (loihi.parameter, loihi.kind) == ("weighted_input", "int")
+        formal = model_drive_contract("McCullochPittsNeuron", _load_class("McCullochPittsNeuron"))
+        assert (formal.parameter, formal.kind) == ("excitatory_count", "int")
         atif = model_drive_contract(ATIF, AdaptiveThresholdIFNeuron)
         assert (atif.parameter, atif.kind, atif.positional_only) == ("current", "float", False)
         with pytest.raises(ModelInputError) as info:
@@ -313,6 +315,15 @@ class TestRejectedRequests:
         )
         assert error.field == "current"
         assert "integral current samples" in error.reason
+
+    @pytest.mark.parametrize("model", ["IntegerQIFNeuron", "McCullochPittsNeuron"])
+    def test_a_fractional_constant_drive_is_a_wrong_input(self, model: str) -> None:
+        """A model that counts takes 2.0 and names 1.5 as the drive that it cannot take."""
+        error = _rejects(name=model, current=1.5, duration=5.0, use_fast_path=False)
+        assert (error.model, error.field) == (model, "current")
+        assert "integral current samples" in error.reason
+        accepted = simulate_model(model, current=2.0, duration=5.0, use_fast_path=False)
+        assert set(accepted["current_trace"]) == {2.0}
 
     @pytest.mark.parametrize(
         ("field", "drive"),
