@@ -158,9 +158,10 @@ network, as the Python backend does. The order matters: `0.1 + 0.2 + 0.3` and
 `0.2 + 0.3 + 0.1` differ in the last bit, and a threshold can turn that into
 another spike.
 
-A projection whose source is not a population of the network gets no spikes. One
-whose target is not a population of the network has no effect on the run; rank 0
-advances its delay. Both are what the Python backend does.
+`Network.run` refuses a projection whose source or target is not a population of the
+network, before the first step and on every rank. An `MPIRunner` that is used without
+it does not check this: a projection from outside gets no spikes, and one that leads
+outside has no effect on the run; rank 0 advances its delay.
 
 There is no batching: the per-step loop walks the list once.
 
@@ -371,11 +372,11 @@ PYTHONPATH=src python3 -m pytest tests/test_mpi_runner_real.py tests/test_mpi_ru
 under `mpirun` on one, two and three ranks. Every rank builds the same network,
 runs it with the MPI and with the Python backend and writes what it then holds.
 The test compares the two: noisy populations joined by projections with every
-kind of delay, equation neurons, projections that enter and leave the network, a
-population that the engine steps. It checks that every rank holds the whole
-network afterwards, that a network goes on after the run, and that an error on one
-rank ends the run on all. It skips where `mpirun` or `mpi4py` is missing; the hosted CI installs Open MPI and
-runs it.
+kind of delay, equation neurons, a population that the engine steps. It checks that
+projections that enter or leave the network are refused, that every rank holds the
+whole network afterwards, that a network goes on after the run, and that an error on
+one rank ends the run on all. It skips where `mpirun` or `mpi4py` is missing; the
+hosted CI installs Open MPI and runs it.
 
 `tests/test_mpi_runner.py` checks the refusals of §12.1 and a host without
 `mpi4py`. `tests/test_population_transfer.py` moves populations of the catalogue

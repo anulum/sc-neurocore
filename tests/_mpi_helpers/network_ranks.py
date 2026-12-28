@@ -34,6 +34,7 @@ from sc_neurocore.network import (
     SpikeMonitor,
     StateMonitor,
 )
+from sc_neurocore.network.mpi_runner import MPIRunner
 from sc_neurocore.neurons.equation_builder import EquationNeuron
 from sc_neurocore.neurons.stochastic_lif import StochasticLIFNeuron
 
@@ -368,6 +369,17 @@ def unregistered() -> Network:
     )
 
 
+def unregistered_on_the_runner() -> dict[str, Any]:
+    """Step such a network with the runner alone, and one where the outside belongs to it but sends nothing back."""
+    network = unregistered()
+    MPIRunner(network).run(9, 0.001)
+    inside, second, outside = (Population(CountingNeuron, n) for n in (3, 2, 2))
+    leaving = Projection(inside, outside, weight=1.0, delay=2.0)
+    reference = Network(inside, second, outside, leaving, SpikeMonitor(inside))
+    reference.run(0.009, backend="python")
+    return {"network": described(network), "reference": described(reference)}
+
+
 def three_inputs() -> Network:
     """Return a network where the order of the sum of the currents decides the last bit."""
     first, second, target = (Population(CountingNeuron, 1, params={"bias": 1.0}) for _ in range(3))
@@ -406,7 +418,8 @@ CASES: dict[str, Callable[[], Any]] = {
     "chain-in-parts": lambda: compared(chain, (70, "mpi"), (60, "mpi"), (70, "python")),
     "equations": lambda: compared(equations, (40, "mpi"), (20, "python")),
     "engine": lambda: compared(engine, (40, "mpi"), (20, "python")),
-    "unregistered": lambda: compared(unregistered, (9, "mpi")),
+    "unregistered": lambda: refusal(unregistered()),
+    "unregistered-on-the-runner": unregistered_on_the_runner,
     "three-inputs": lambda: compared(three_inputs, (2, "mpi")),
     "wide-spikes": lambda: compared(wide, (20, "mpi"), (5, "python")),
     "graded-spikes": lambda: refusal(

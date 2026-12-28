@@ -32,9 +32,7 @@ TUTORIAL = Path(__file__).resolve().parents[1] / "docs/tutorials/36_mpi_distribu
 
 
 @pytest.mark.parametrize("ranks", [1, 2, 3])
-@pytest.mark.parametrize(
-    "case", ["chain", "equations", "three-inputs", "unregistered", "wide-spikes"]
-)
+@pytest.mark.parametrize("case", ["chain", "equations", "three-inputs", "wide-spikes"])
 def test_a_run_gives_what_the_python_backend_gives(tmp_path: Path, case: str, ranks: int) -> None:
     """Spikes, rates and voltages are the ones of a run in one process, to the last bit."""
     run = run_ranks(ranks, case, tmp_path)
@@ -52,7 +50,7 @@ def test_the_currents_are_added_in_the_order_of_the_network(tmp_path: Path) -> N
     assert target["received"] == "0.6000000000000001"
 
 
-@pytest.mark.parametrize("case", ["chain", "equations", "three-inputs", "unregistered"])
+@pytest.mark.parametrize("case", ["chain", "equations", "three-inputs"])
 def test_every_rank_holds_the_whole_network_after_a_run(tmp_path: Path, case: str) -> None:
     """A rank also has the neurons and the delayed currents that the others have stepped."""
     run = run_ranks(3, case, tmp_path)
@@ -60,6 +58,32 @@ def test_every_rank_holds_the_whole_network_after_a_run(tmp_path: Path, case: st
     for record in run.ranks:
         for part in ("voltages", "states", "in_flight"):
             assert record["network"][part] == record["reference"][part]
+
+
+def test_a_projection_that_leaves_the_network_is_refused_on_every_rank(tmp_path: Path) -> None:
+    """The network refuses it before the first step, as it does on the other backends."""
+    run = run_ranks(3, "unregistered", tmp_path)
+    assert run.returncode == 0, run.output
+    message = "the target of a projection, population 'CountingNeuron', is not in this network"
+    assert [record["error"] for record in run.ranks] == [["ValueError", message]] * 3
+    assert [record["steps"] for record in run.ranks] == [[[0, 0, 0], [0, 0]]] * 3
+
+
+@pytest.mark.parametrize("ranks", [1, 3])
+def test_the_runner_alone_gives_and_takes_no_spikes_outside_the_network(
+    tmp_path: Path, ranks: int
+) -> None:
+    """Without the check of the network only the delay of a leaving projection moves on."""
+    run = run_ranks(ranks, "unregistered-on-the-runner", tmp_path)
+    assert run.returncode == 0, run.output
+    for record in run.ranks:
+        network, reference = record["network"], record["reference"]
+        assert network["voltages"] == reference["voltages"][:2]
+        assert network["states"] == reference["states"][:2]
+        assert network["in_flight"] == [True, False]
+        assert reference["in_flight"] == [True]
+    first = run.ranks[0]
+    assert first["network"]["spikes"] == [*first["reference"]["spikes"], [[], []]]
 
 
 def test_a_network_goes_on_after_a_run_on_several_ranks(tmp_path: Path) -> None:
