@@ -15,6 +15,8 @@ can only ask for one that exists.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
 from sc_neurocore.studio.training_refusals import TrainingRefusal
@@ -38,6 +40,28 @@ def _seed_everything(seed: int) -> None:
     torch.manual_seed(seed)
     if torch.cuda.is_available():  # pragma: no cover - no CUDA in this environment
         torch.cuda.manual_seed_all(seed)
+
+
+@contextmanager
+def own_numpy_generator() -> Iterator[None]:
+    """Let a run draw from an MT19937 generator of its own in place of NumPy's global one.
+
+    The process around the Studio may have set another global generator, whose
+    state a saved position cannot hold. It gets that generator back as it was.
+
+    Yields
+    ------
+    None
+        While the global generator is the one of the run.
+    """
+    import numpy as np
+
+    before = np.random.get_bit_generator()
+    np.random.set_bit_generator(np.random.MT19937())
+    try:
+        yield
+    finally:
+        np.random.set_bit_generator(before)
 
 
 def _make_synthetic(batch_size: int, *, rates: bool = False) -> tuple[Any, Any, int, int]:
@@ -77,7 +101,20 @@ def _make_synthetic(batch_size: int, *, rates: bool = False) -> tuple[Any, Any, 
 
 
 def _load_mnist(batch_size: int, *, rates: bool = False) -> tuple[Any, Any, int, int]:
-    """Load MNIST through torchvision; ``rates`` keeps pixels in ``[0, 1]`` unnormalised.
+    """Load MNIST through torchvision.
+
+    Parameters
+    ----------
+    batch_size : int
+        Samples in one batch of either loader.
+    rates : bool, default=False
+        Keep the pixels in ``[0, 1]`` in place of normalising them.
+
+    Returns
+    -------
+    tuple[Any, Any, int, int]
+        The training loader, the loader of the test images, and the numbers of
+        inputs and classes.
 
     Raises
     ------

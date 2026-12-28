@@ -198,8 +198,15 @@ class TestExactResume:
         torch.autograd.backward(parameter.square().sum())
         optimiser.step()
         assert not torch.equal(optimiser.state[parameter]["exp_avg"], reference)
-        restored = torch.optim.Adam([torch.nn.Parameter(torch.tensor([1.0]))])
-        apply_resume_state(saved, optimiser=restored, architecture="1->1", config=_CONFIG)
+        restored = torch.optim.Adam([torch.nn.Parameter(torch.tensor([1.0]))], lr=0.01)
+        apply_resume_state(
+            saved,
+            optimiser=restored,
+            architecture="1->1",
+            config=_CONFIG,
+            dataset_fingerprint="single-parameter",
+            steps_per_epoch=1,
+        )
         state = restored.state_dict()["state"][0]
         assert state["step"].item() == 1
         assert torch.equal(state["exp_avg"], reference)
@@ -298,6 +305,8 @@ class TestResumeRefusals:
                 optimiser=other,
                 architecture="64->16->10",
                 config=resume.config,
+                dataset_fingerprint=resume.dataset_fingerprint,
+                steps_per_epoch=1,
             )
 
         assert raised.value.field == "architecture"
@@ -334,7 +343,7 @@ class TestResumeRefusals:
         with pytest.raises(TrainingResumeMismatch) as refused:
             _resumed(tmp_path, "sj_other_split", {**other, "epochs": 2}, first, resume)
 
-        assert refused.value.field == "event data contract"
+        assert refused.value.field == "data set"
         assert refused.value.expected == resume.dataset_fingerprint != refused.value.actual
         log = tmp_path / "sj_other_split" / TRAINING_EVENT_LOG_ARTIFACT_PATH
         events = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
@@ -367,6 +376,8 @@ class TestResumeRefusals:
             ("epochs_completed", "3", "str", "int"),
             ("epochs_completed", True, "bool", "int"),
             ("epochs_completed", 3.0, "float", "int"),
+            ("epochs_completed", -2, "-2", "1 or more"),
+            ("epochs_completed", 0, "0", "1 or more"),
             ("config", [], "list", "table"),
             ("optimiser_state", None, "NoneType", "table"),
             ("rng_state", "seeded", "str", "table"),
@@ -375,6 +386,8 @@ class TestResumeRefusals:
             "text-count",
             "boolean-count",
             "float-count",
+            "negative-count",
+            "no-epoch",
             "list-config",
             "null-optimiser",
             "text-rng",
@@ -392,6 +405,7 @@ class TestResumeRefusals:
             "optimiser_state": {"state": {}},
             "rng_state": {"python": []},
             "dataset_fingerprint": "sha256:0",
+            "device": "cpu",
         }
         assert resume_state_from_payload(payload).epochs_completed == 2
         payload[name] = value
@@ -416,6 +430,7 @@ class TestSavedPosition:
             "architecture",
             "config",
             "dataset_fingerprint",
+            "device",
             "epochs_completed",
             "optimiser_state",
             "rng_state",
@@ -534,15 +549,23 @@ class TestSavedPositionSurface:
             optimiser_state={},
             rng_state={},
             dataset_fingerprint="sha256:none",
+            device="cpu",
         )
         optimiser = torch.optim.Adam([torch.zeros(1, requires_grad=True)], lr=1e-3)
 
         with pytest.raises(TrainingResumeMismatch, match="resume schema"):
-            apply_resume_state(state, optimiser=optimiser, architecture="64->8->10", config={})
+            apply_resume_state(
+                state,
+                optimiser=optimiser,
+                architecture="64->8->10",
+                config={},
+                dataset_fingerprint="sha256:none",
+                steps_per_epoch=1,
+            )
 
 
-class TestPartialState:
-    """Capturing without a position, or restoring part of a generator state, touches only what is given."""
+class TestWithoutAPosition:
+    """A run that cannot be continued saves its weights alone."""
 
     def test_capturing_without_a_position_writes_weights_alone(self, tmp_path: Path) -> None:
         """A conversion run writes loadable weights without a continuation."""
@@ -558,57 +581,6 @@ class TestPartialState:
         network.load_state_dict(loaded["model_state_dict"], strict=True)
         report = tmp_path / "sj_conversion" / "training" / "conversion_report.json"
         assert source_sha256(network) == json.loads(report.read_bytes())["source_sha256"]
-
-    def test_restoring_a_partial_generator_state_leaves_the_rest_alone(self) -> None:
-        """A state naming only one generator moves only that one."""
-        import random
-
-        import numpy as np
-        import torch
-
-        from dataclasses import replace
-
-        optimiser = torch.optim.Adam([torch.zeros(1, requires_grad=True)])
-
-        def capture() -> TrainingResumeState:
-            """Capture the three generators at the current optimiser position."""
-            return capture_resume_state(
-                epochs_completed=1,
-                architecture="1->1",
-                config=_CONFIG,
-                optimiser=optimiser,
-                dataset_fingerprint="single-parameter",
-            )
-
-        def restore(state: TrainingResumeState) -> None:
-            """Pass the stored position through the same operation as a continuation."""
-            assert (
-                apply_resume_state(state, optimiser=optimiser, architecture="1->1", config=_CONFIG)
-                == 1
-            )
-
-        original = capture()
-        try:
-            random.seed(5)
-            np.random.seed(5)
-            torch.manual_seed(5)
-            saved = capture()
-            expected_python = random.random()
-            random.seed(99)
-            np.random.seed(99)
-            torch.manual_seed(99)
-            expected_numpy = float(np.random.rand())
-            expected_torch = float(torch.rand(1))
-            np.random.seed(99)
-            torch.manual_seed(99)
-
-            restore(replace(saved, rng_state={"python": saved.rng_state["python"]}))
-            restore(replace(saved, rng_state={}))
-            assert random.random() == expected_python
-            assert float(np.random.rand()) == expected_numpy
-            assert float(torch.rand(1)) == expected_torch
-        finally:
-            restore(original)
 
 
 class TestDatasetFingerprint:

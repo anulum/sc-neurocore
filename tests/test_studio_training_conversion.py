@@ -159,18 +159,22 @@ class TestContract:
     def test_a_conversion_job_never_takes_attached_weights(self) -> None:
         """A conversion job refuses initial weights and resume state alike."""
         from sc_neurocore.studio.training import TrainingJob
-        from sc_neurocore.studio.training_resume import TrainingResumeState
+        from sc_neurocore.studio.training_resume import (
+            TRAINING_RESUME_SCHEMA_VERSION,
+            TrainingResumeState,
+        )
 
         with pytest.raises(TrainingConfigError, match="fresh weights"):
             TrainingJob(_RUN, initial_state_dict={})
         resume = TrainingResumeState(
-            schema_version="studio.training-resume.v1",
+            schema_version=TRAINING_RESUME_SCHEMA_VERSION,
             epochs_completed=1,
             architecture="64->16->10",
             config={},
             optimiser_state={},
             rng_state={},
             dataset_fingerprint="sha256:unavailable",
+            device="cpu",
         )
         with pytest.raises(TrainingConfigError, match="fresh weights"):
             TrainingJob(_RUN, resume_state=resume)

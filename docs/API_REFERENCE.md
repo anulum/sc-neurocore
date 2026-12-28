@@ -61503,6 +61503,21 @@ ConversionOutcome | None
 
 ---
 
+## Module `studio._training_datasets`
+
+### Function `own_numpy_generator()`
+Let a run draw from an MT19937 generator of its own in place of NumPy's global one.
+
+The process around the Studio may have set another global generator, whose
+state a saved position cannot hold. It gets that generator back as it was.
+
+Yields
+------
+None
+    While the global generator is the one of the run.
+
+---
+
 ## Module `studio._training_evidence`
 
 ### Function `seal_training_status(context, status_payload, *, status, error_message)`
@@ -61571,6 +61586,8 @@ Raises
 ------
 TrainingConfigError
     The request names something the Studio cannot run.
+ValueError
+    A saved position comes without the weights it belongs to.
 
 - **__init__**(config, \*, job_id, cancelled, event_sink, initial_state_dict, resume_state)
 - **start**()
@@ -70455,7 +70472,8 @@ and suffix retain diagnostic lifecycle facts without qualifying fault text.
 Parameters
 ----------
 error : BaseException
-    Original fault. Its message is public only for AuthoredRefusal.
+    Original fault. Its message is public only for AuthoredRefusal, and the
+    ``sentence`` in place of the message where the refusal has one.
 fallback : str
     Fixed caller-facing reason when the original type is unmarked.
 prefix : str
@@ -79311,18 +79329,22 @@ TrainingRefusal
 ## Module `studio.training_resume`
 
 ### Class `TrainingResumeMismatch`
-Raised when saved run state does not belong to the run being started.
+Raised when saved run state cannot be continued exactly by the run being started.
 
 Parameters
 ----------
 field : str
-    What differs — the configuration, the architecture or the schema.
+    What differs or is missing: the configuration, the architecture, the
+    data, the schema or a part of the position.
 expected : str
-    What the saved state describes.
+    What the saved state holds.
 actual : str
-    What the run being started describes.
+    What the run being started needs.
+sentence : str, default=TRAINING_RESUME_INCOMPLETE
+    What the reader of a job is told. The text of the exception also quotes
+    values of the checkpoint, and stays with the job.
 
-- **__init__**(field, expected, actual)
+- **__init__**(field, expected, actual, \*, sentence)
 - **to_public_detail**()
   - Return the path-free public error detail.
 
@@ -79347,8 +79369,11 @@ rng_state : Mapping&#91;str, object&#93;
     Python, NumPy and Torch generator states at the epoch boundary, so the
     shuffle order and any stochastic layer continue rather than restart.
 dataset_fingerprint : str
-    Digest of the data the run was trained on; a resume onto different
-    data is a different experiment.
+    Digest of the data the run was trained and judged on; a resume onto
+    different data is a different experiment.
+device : str
+    Kind of device that trained the run, such as ``cpu`` or ``cuda``. The
+    same operations round differently on another kind.
 
 - **resolved_config**()
   - Return the configuration this state belongs to, re-resolved.
@@ -79369,7 +79394,7 @@ config : Mapping&#91;str, object&#93;
 optimiser : Any
     The live Torch optimiser. Its next step must leave the saved moments intact.
 dataset_fingerprint : str
-    Digest of the data the run is training on.
+    Digest of the data the run is trained and judged on.
 
 Returns
 -------
@@ -79377,19 +79402,32 @@ TrainingResumeState
     Captured at an epoch boundary, which is the only point where the
     generator states describe a clean position in the run.
 
-### Function `apply_resume_state(state, *, optimiser, architecture, config)`
+Raises
+------
+TypeError
+    NumPy's global generator is no MT19937, so a saved position cannot hold
+    its state. A Studio run draws from an MT19937 generator of its own.
+
+### Function `apply_resume_state(state, *, optimiser, architecture, config, dataset_fingerprint, steps_per_epoch)`
 Restore a saved position and return the epoch to start from.
+
+Everything is checked first. A refused position leaves the optimiser and the
+generators as they were.
 
 Parameters
 ----------
 state : TrainingResumeState
     The saved position.
 optimiser : Any
-    The Torch optimiser to load. Each continuation owns its moment tensors.
+    The Torch Adam optimiser to load. Each continuation owns its moment tensors.
 architecture : str
     Layer sizes of the network this run built.
 config : Mapping&#91;str, object&#93;
     The resolved configuration of this run.
+dataset_fingerprint : str
+    Digest of the data of this run.
+steps_per_epoch : int
+    Batches that the training loader of this run serves in an epoch.
 
 Returns
 -------
@@ -79399,9 +79437,10 @@ int
 Raises
 ------
 TrainingResumeMismatch
-    The saved state belongs to a different schema, network or
-    configuration. Resuming across any of those would report a
-    continuation of a run that never existed.
+    The saved state belongs to a different schema, network, configuration,
+    kind of device or data set, or a part of the position is missing or
+    damaged. Resuming all the same would report a continuation of a run that
+    never existed.
 
 ### Function `resume_state_from_payload(payload)`
 Rebuild a saved position from a weight checkpoint payload.
@@ -79419,31 +79458,33 @@ TrainingResumeState
 Raises
 ------
 TrainingResumeMismatch
-    The block is absent or was written by a different resume schema. A
-    checkpoint from a build that recorded no position supports a warm
-    start and nothing more, and saying so is the point.
+    The block or one of its fields is absent, or it was written by a
+    different resume schema. A checkpoint from a build that recorded no
+    position supports a warm start and nothing more, and saying so is the
+    point.
 
-### Function `dataset_fingerprint(loader)`
-Return a digest of the data a loader will serve.
+### Function `dataset_fingerprint(*loaders)`
+Return a digest of all data that the loaders of a run serve.
 
 Parameters
 ----------
-loader : Any
-    The training loader.
+*loaders : Any
+    The training loader, and the loader of the data the run is judged on.
 
 Returns
 -------
 str
-    ``sha256`` over the dataset's length, the batch size, the shape and
-    dtype of one sample, and the bytes of the first and last samples.
+    ``sha256`` over the length, the batch size and every sample of each data
+    set, or ``sha256:unavailable`` for a loader that names no data set or
+    serves something other than tensors, arrays, numbers, text and tables or
+    sequences of these.
 
 Notes
 -----
-This is a fingerprint, not a content hash: it detects a different dataset,
-a different split boundary or a different sample layout, and it does not
-detect a change confined to the middle of a large corpus. Hashing every
-sample of a full dataset on every run would cost more than the training
-step it protects, so the boundary is stated rather than implied.
+A data set that holds its samples as tensors, such as ``TensorDataset`` or
+the MNIST of torchvision, is read as those tensors and the description of its
+transforms. This takes a fraction of a second for MNIST. Any other data set
+is read sample by sample, once.
 
 ---
 

@@ -391,15 +391,28 @@ Training two epochs, and training one then resuming for the second, produce
 **identical** metrics.
 
 A resume is refused when the saved position belongs to a different
-architecture or a different configuration — asking for more epochs is not a
-difference, since that is the ordinary reason to resume. The total of epochs
+architecture, a different configuration or other data. Asking for more epochs is
+not a difference, since that is the ordinary reason to resume. The total of epochs
 counts those the run has already done, so it has to be larger than theirs: after
 a run of two epochs a resume needs at least three. The page names the smallest
 total beside the button, and the service refuses a smaller one with HTTP 422
 before a job starts. A warm start counts its own epochs from zero and may ask for
-any number. A checkpoint written
-by a build that recorded no position supports a warm start and says so rather
-than pretending to continue anything.
+any number.
+
+A position is also refused when a part of it is missing or damaged: a generator
+state, a setting or a moment of the optimiser, a number of steps that is not that
+of the finished epochs. Everything is checked before the optimiser or a generator
+is changed. The job then says which of three things is wrong: the data, the
+settings or the position itself.
+
+The position names the kind of device that trained the run, such as `cpu` or
+`cuda`. The same operations round differently on another kind, so a resume there
+is refused as one with other settings. That a resumed run ends with the same
+numbers is tested on the CPU.
+
+A checkpoint written by a build that recorded no position, or recorded it in the
+form `studio.training-resume.v1`, supports a warm start only. That earlier form
+identified the data by their first and last sample.
 
 The saved position travels inside the weight checkpoint under `resume_state`,
 as tensors and plain integers, so the artefact still loads under
@@ -407,12 +420,18 @@ as tensors and plain integers, so the artefact still loads under
 an option, and the generator states are stored as integers and a hex string
 for exactly that reason.
 
-`dataset_fingerprint` records what the run was trained on: a digest over the
-dataset length, batch size, sample layout and the first and last samples. It
-detects a different dataset, a different split boundary or a different sample
-layout. It does **not** detect a change confined to the middle of a large
-corpus — hashing every sample on every run would cost more than the training
-step it protects.
+`dataset_fingerprint` records what the run was trained and judged on: a digest
+over every sample of the training and of the validation data, their number and
+the batch size. For data held as tensors, such as MNIST, it covers the stored
+images, the labels and the description of the transforms. One changed label
+anywhere is therefore another data set, and an exact resume is refused. A data
+set of your own is read sample by sample: tensors, arrays, numbers, text, and
+lists or tables of these. With any other kind of sample the digest is
+`sha256:unavailable`, and such a run supports a warm start only.
+
+A training draws from a NumPy generator of its own kind, MT19937, whichever
+global generator the surrounding process has set, and hands that one back as it
+was.
 
 ### A run can be judged against a criterion declared before it starts
 

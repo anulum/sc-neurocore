@@ -756,11 +756,6 @@
    "code_sha256": "9b5b8e7d54a679bba2cf91bb6b4f5bc5b176f4762f4534d1f57b766eb6368cf1"
   },
   {
-   "path": "src/sc_neurocore/studio/training_resume.py",
-   "function": "_generator_states",
-   "code_sha256": "b84bcd48c28119e372ec4da805d407c8d334e3400101e1ca7c35cbbfde3efe87"
-  },
-  {
    "path": "src/sc_neurocore/studio/workspace_lifecycle.py",
    "function": "<module>",
    "code_sha256": "d563171157cad4afeaf0a559c05f25d760cf72335732ce7d052761a03b9fac3a"

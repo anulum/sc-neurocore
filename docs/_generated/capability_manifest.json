@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6093
+    "test_files": 6094
   },
   "documentation": {
     "public_pages": [
@@ -8819,6 +8819,7 @@
       "tests/test_studio_training_process.py",
       "tests/test_studio_training_refusals.py",
       "tests/test_studio_training_resume.py",
+      "tests/test_studio_training_resume_complete.py",
       "tests/test_studio_training_resume_epochs.py",
       "tests/test_studio_training_runs_beside_restore.py",
       "tests/test_studio_training_sse.py",

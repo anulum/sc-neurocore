@@ -20,7 +20,12 @@ from collections.abc import Callable, Mapping
 from typing import Any, Protocol, cast
 
 from sc_neurocore.studio._training_conversion import train_qcfs_conversion
-from sc_neurocore.studio._training_datasets import _load_mnist, _make_synthetic, _seed_everything
+from sc_neurocore.studio._training_datasets import (
+    _load_mnist,
+    _make_synthetic,
+    _seed_everything,
+    own_numpy_generator,
+)
 from sc_neurocore.studio._training_events import (
     TRAINING_EVENT_LOG_ARTIFACT_PATH,
     _TrainingEventHub,
@@ -60,7 +65,6 @@ from sc_neurocore.studio.training_refusals import (
     require_served_samples,
 )
 from sc_neurocore.studio.training_resume import (
-    TrainingResumeMismatch,
     TrainingResumeState,
     apply_resume_state,
     capture_resume_state,
@@ -128,6 +132,8 @@ class TrainingJob:
     ------
     TrainingConfigError
         The request names something the Studio cannot run.
+    ValueError
+        A saved position comes without the weights it belongs to.
     """
 
     def __init__(
@@ -150,6 +156,8 @@ class TrainingJob:
                 "model_kind",
                 "a qcfs_conversion run starts from fresh weights, never attached ones.",
             )
+        if resume_state is not None and initial_state_dict is None:
+            raise ValueError("an exact continuation needs the weights saved with its position.")
         self.config = dict(self.resolved_config.to_public_dict())
         self.id = job_id or f"j{secrets.token_hex(6)}"
         self.owner = "studio-training"
@@ -306,7 +314,7 @@ class TrainingJob:
 
     def _train(self, context: StudioJobContext | None = None) -> None:
         """Hold global generators and honour the event contract's CPU thread count."""
-        with _GLOBAL_GENERATORS:
+        with _GLOBAL_GENERATORS, own_numpy_generator():
             if self.resolved_config.event_data is None or not HAS_TORCH:
                 self._train_seeded(context)
                 return
@@ -398,10 +406,10 @@ class TrainingJob:
         else:
             train_loader, test_loader, n_inputs, n_outputs = _make_synthetic(batch_size)
 
-        train_fingerprint = (
+        data_fingerprint = (
             resolved.event_data.digest
             if resolved.event_data is not None
-            else dataset_fingerprint(train_loader)
+            else dataset_fingerprint(train_loader, test_loader)
         )
         model = SpikingNet(
             n_input=n_inputs,
@@ -419,13 +427,6 @@ class TrainingJob:
         architecture = resolved.architecture(n_inputs, n_outputs)
         start_epoch = 0
         if self._resume_state is not None:
-            if (
-                resolved.event_data is not None
-                and self._resume_state.dataset_fingerprint != train_fingerprint
-            ):
-                raise TrainingResumeMismatch(
-                    "event data contract", self._resume_state.dataset_fingerprint, train_fingerprint
-                )
             # Restores the optimiser and the generator states, and returns the
             # epoch this run begins at, so a resumed run neither repeats nor
             # skips the work the interrupted one already did.
@@ -434,6 +435,8 @@ class TrainingJob:
                 optimiser=optimizer,
                 architecture=architecture,
                 config=resolved.to_public_dict(),
+                dataset_fingerprint=data_fingerprint,
+                steps_per_epoch=len(train_loader),
             )
             require_remaining_epochs(start_epoch, n_epochs)
         monitor = SpikeMonitor(model)
@@ -449,7 +452,7 @@ class TrainingJob:
                 "n_epochs": n_epochs,
                 "architecture": architecture,
                 "resolved_config": resolved.to_public_dict(),
-                "dataset_fingerprint": train_fingerprint,
+                "dataset_fingerprint": data_fingerprint,
                 "input_data": resolved.event_data.receipt()
                 if resolved.event_data is not None
                 else None,
@@ -595,7 +598,7 @@ class TrainingJob:
                 architecture=architecture,
                 config=resolved.to_public_dict(),
                 optimiser=optimizer,
-                dataset_fingerprint=train_fingerprint,
+                dataset_fingerprint=data_fingerprint,
             ),
         )
         monitor.remove()

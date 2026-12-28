@@ -80,7 +80,8 @@ def job_failure(
     Parameters
     ----------
     error : BaseException
-        Original fault. Its message is public only for AuthoredRefusal.
+        Original fault. Its message is public only for AuthoredRefusal, and the
+        ``sentence`` in place of the message where the refusal has one.
     fallback : str
         Fixed caller-facing reason when the original type is unmarked.
     prefix : str
@@ -93,7 +94,9 @@ def job_failure(
     StudioJobError
         Original diagnostic paired with the independently selected public message.
     """
-    message = str(error) if isinstance(error, AuthoredRefusal) else fallback
+    message = fallback
+    if isinstance(error, AuthoredRefusal):
+        message = str(getattr(error, "sentence", error))
     return StudioJobError(prefix + str(error) + suffix, public_message=message)
 
 

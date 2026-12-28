@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6746
+expected_file_count = 6748
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -613,6 +613,10 @@ path = "src/sc_neurocore/stochastic_doctor/__init__.py"
 rationale = "Load the optional native extension for the health checks of bitstreams."
 
 [[file]]
+path = "src/sc_neurocore/studio/_training_weight_capture.py"
+rationale = "Bytes that a finished training leaves: the weights and the position from which it goes on."
+
+[[file]]
 path = "src/sc_neurocore/studio/api/cosim.py"
 rationale = "The co-simulation route names its refusals and carries the event rule of the equations."
 
@@ -747,6 +751,10 @@ rationale = "A template without a reset gives one spike per crossing from the pa
 [[file]]
 path = "tests/test_studio_templates_hodgkin_huxley_rates.py"
 rationale = "The Hodgkin-Huxley template of Studio runs from every voltage with the rates of the textbook."
+
+[[file]]
+path = "tests/test_studio_training_resume_complete.py"
+rationale = "An exact continuation needs the whole saved position and the same data."
 
 [[file]]
 path = "tests/test_uvm_gen/test_uvm_gen_formal_run.py"

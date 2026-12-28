@@ -146,7 +146,7 @@ def train_qcfs_conversion(
             "n_epochs": resolved.epochs,
             "architecture": architecture,
             "resolved_config": resolved.to_public_dict(),
-            "dataset_fingerprint": dataset_fingerprint(train_loader),
+            "dataset_fingerprint": dataset_fingerprint(train_loader, test_loader),
             "input_data": None,
             "input_admission": None,
             "start_epoch": 0,

@@ -42,7 +42,10 @@ from sc_neurocore.studio.platform.training_weights import (
     TRAINING_WEIGHT_METADATA_ARTIFACT_PATH,
 )
 from sc_neurocore.studio.training_contract import resolve_training_config
-from sc_neurocore.studio.training_refusals import TRAINING_RESUME_FINISHED
+from sc_neurocore.studio.training_refusals import (
+    TRAINING_RESUME_FINISHED,
+    TRAINING_RESUME_OTHER_SETTINGS,
+)
 
 from tools.host_limits import time_limit
 
@@ -129,6 +132,25 @@ def test_one_more_epoch_continues_the_run(studio: Studio) -> None:
     job_id = answer.json()["job_id"]
     assert studio.ended(job_id).status == "completed"
     assert studio.trained(job_id) == [2]
+
+
+def test_another_configuration_is_named_to_the_reader_of_the_job(studio: Studio) -> None:
+    """The job says why it cannot continue the run, and what is possible in its place."""
+    answer = studio.client.post(
+        "/api/studio/training/weight-restore/attach",
+        json={
+            "source_job_id": studio.source,
+            "mode": "exact_resume",
+            "config": {**CONFIG, "epochs": 3, "lr": 0.5},
+        },
+    )
+
+    assert answer.status_code == 200, answer.text
+    ended = studio.ended(answer.json()["job_id"])
+    assert (ended.status, ended.public_error) == ("failed", TRAINING_RESUME_OTHER_SETTINGS)
+    status = studio.client.get(f"/api/training/status/{ended.job_id}").json()
+    assert status["error"] == TRAINING_RESUME_OTHER_SETTINGS
+    assert studio.trained(ended.job_id) == []
 
 
 @pytest.mark.parametrize("epochs", [1, 2, 3])

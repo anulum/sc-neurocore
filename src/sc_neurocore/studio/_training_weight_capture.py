@@ -97,6 +97,7 @@ def capture_weight_checkpoint(
             "architecture": resume_state.architecture,
             "config": dict(resume_state.config),
             "dataset_fingerprint": resume_state.dataset_fingerprint,
+            "device": resume_state.device,
             "epochs_completed": resume_state.epochs_completed,
             "optimiser_state": dict(resume_state.optimiser_state),
             "rng_state": dict(resume_state.rng_state),

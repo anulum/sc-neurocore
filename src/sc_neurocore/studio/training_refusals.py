@@ -33,6 +33,19 @@ TRAINING_RESUME_FINISHED = (
     "The stored run already finished as many epochs as this run asks for in total. "
     "Ask for more epochs, or start a warm run from these weights."
 )
+TRAINING_RESUME_OTHER_DATA = (
+    "The data of this run are not those that the stored run was trained and judged on, so it "
+    "cannot be continued exactly. Bring back its data, or start a warm run from these weights."
+)
+TRAINING_RESUME_OTHER_SETTINGS = (
+    "The stored run had another configuration, another network or another kind of device, so it "
+    "cannot be continued exactly. Use those of the stored run, or start a warm run from these "
+    "weights."
+)
+TRAINING_RESUME_INCOMPLETE = (
+    "The stored run holds no complete position, so it cannot be continued exactly. "
+    "Start a warm run from these weights."
+)
 STORED_WEIGHTS_UNREADABLE = "Training weight payload could not be deserialized."
 STORED_WEIGHTS_NO_CHECKPOINT = "Training weight payload is not a checkpoint object."
 STORED_WEIGHTS_SCHEMA = "Training weight payload schema is unsupported."
