@@ -1083,6 +1083,22 @@
     "src/sc_neurocore/neurons/models/wilson_cowan.py"
   ],
   "files_measured": 177,
+  "files_measured_since": {
+    "src/sc_neurocore/neurons/models/brunel_wang.py": {
+      "missing_lines": 0,
+      "percent": 100.0,
+      "statements": 125,
+      "tests": [
+        "tests/test_brunel_wang_backends.py",
+        "tests/test_model_brunel_wang_brunel_wang_dynamics.py",
+        "tests/test_model_brunel_wang_brunel_wang_isolation.py",
+        "tests/test_model_brunel_wang_brunel_wang_performance.py",
+        "tests/test_model_brunel_wang_brunel_wang_pipeline.py",
+        "tests/test_new_models_brunel_wang.py",
+        "tests/test_reference_brunel_wang.py"
+      ]
+    }
+  },
   "host": "ML350 (Xeon E5, Sandy Bridge), the landing venv",
   "modules_stopped_at_600_s": [
     "tests/test_function_unit_programs.py",

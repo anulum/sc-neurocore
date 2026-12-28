@@ -12,8 +12,10 @@ The coverage configuration once omitted every neuron model file with the single 
 ``*/neurons/models/*``, so no model file was ever held to the 100 % gate. The glob is now a
 list of the files that a full sharded run measured below 100 %; every other model file is
 measured. The measurement is stored as a fixture with its commit, host, shard layout, absent
-native lanes and deviations from CI. These tests hold the list and the measurement to each
-other in both directions, and fail when a model file is added without being measured.
+native lanes and deviations from CI. A file leaves the list when its own tests run every line
+and branch of it; its later measurement stands in the fixture beside the names of those tests.
+These tests hold the list and the measurement to each other in both directions, and fail when a
+model file is added without being measured.
 """
 
 from __future__ import annotations
@@ -37,6 +39,12 @@ def _measurement() -> dict[str, Any]:
 def _rows() -> dict[str, dict[str, Any]]:
     """Return the measured rows keyed by file name."""
     files = cast(dict[str, dict[str, Any]], _measurement()["files"])
+    return {Path(path).name: row for path, row in files.items()}
+
+
+def _since() -> dict[str, dict[str, Any]]:
+    """Return the rows of files whose own tests were measured after they left the list, by file name."""
+    files = cast(dict[str, dict[str, Any]], _measurement()["files_measured_since"])
     return {Path(path).name: row for path, row in files.items()}
 
 
@@ -87,14 +95,25 @@ def test_every_listed_file_was_below_100_percent() -> None:
 
 
 def test_every_unlisted_file_was_at_100_percent() -> None:
-    """Each model file the list leaves out was measured at 100 %, so the gate may hold it there."""
-    rows = _rows()
+    """Each model file the list leaves out was measured at 100 %, then or since."""
+    rows = {**_rows(), **_since()}
     unlisted = set(rows) - _listed()
     assert unlisted
     assert all(
         rows[name]["percent"] == 100.0 and rows[name]["missing_lines"] == 0 for name in unlisted
     )
-    assert len(_listed()) == _measurement()["files_below_100"]
+    assert len(_listed()) + len(_since()) == _measurement()["files_below_100"]
+
+
+def test_a_file_that_left_the_list_names_the_tests_that_were_measured() -> None:
+    """A later row belongs to a file that was below 100 % before, and its test files exist."""
+    rows, since = _rows(), _since()
+    assert since
+    assert not since.keys() & _listed()
+    for name, row in since.items():
+        assert rows[name]["percent"] < 100.0
+        assert row["tests"] == sorted(set(row["tests"]))
+        assert all((ROOT / test).is_file() for test in row["tests"])
 
 
 def test_files_listed_only_for_absent_lanes_are_named_consistently() -> None:
