@@ -414,13 +414,15 @@ const FILL_STYLE = /ctx\.fillStyle\s*=\s*(?:"([^"]+)"|([A-Za-z_$][\w$]*))/;
  * @returns The literals and the identifiers, each deduplicated.
  * @throws {Error} When the source paints no text at all, which means the scan
  *   has stopped matching the code rather than that the code is clean.
+ *   Also when it paints text before any colour is set in it: that text takes a
+ *   colour from elsewhere, which this scan cannot see and must not pass.
  */
 export function canvasTextColours(source: string): CanvasTextColours {
   const literals = new Set<string>();
   const symbols = new Set<string>();
   let current: { literal: string | null; symbol: string | null } | null = null;
   let painted = 0;
-  for (const line of source.split("\n")) {
+  for (const [index, line] of source.split("\n").entries()) {
     const assigned = FILL_STYLE.exec(line);
     if (assigned !== null) {
       // Only one of the two alternation groups participates in any match, so
@@ -434,7 +436,9 @@ export function canvasTextColours(source: string): CanvasTextColours {
     }
     if (!line.includes("fillText(")) continue;
     painted += 1;
-    if (current === null) continue;
+    if (current === null) {
+      throw new Error(`the fillText on line ${String(index + 1)} has no fillStyle above it, so its colour is unknown`);
+    }
     if (current.literal !== null) literals.add(current.literal);
     if (current.symbol !== null) symbols.add(current.symbol);
   }

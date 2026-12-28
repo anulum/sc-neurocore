@@ -183,6 +183,16 @@ describe("auditPalette", () => {
       ),
     ).toThrow(PaletteResolutionError);
   });
+
+  it("throws for a ground it cannot resolve, and names all of its layers", () => {
+    const requirement = {
+      foreground: "#ffffff", ground: ["rgba(0, 0, 0, 0.5)", "var(--not-declared)"],
+      label: "an undeclared ground", threshold: 4.5, why: "the ground decides the ratio as much as the text does",
+    };
+    expect(() => auditPalette([requirement], TOKENS)).toThrow(
+      new PaletteResolutionError(requirement.label, "rgba(0, 0, 0, 0.5) over var(--not-declared)"),
+    );
+  });
 });
 
 describe("controlsUsingDividerBorder", () => {
@@ -234,6 +244,12 @@ describe("canvasTextColours", () => {
         'ctx.fillStyle = "#abcdef";\nctx.fillText("x", 0, 0);\n',
     );
     expect(found.literals).toEqual(["#abcdef"]);
+  });
+
+  it("refuses a text painted before any colour is set, whose colour it cannot see", () => {
+    expect(() => canvasTextColours('ctx.font = "11px sans-serif";\nctx.fillText("x", 0, 0);\nctx.fillStyle = "#abcdef";\n')).toThrow(
+      "the fillText on line 2 has no fillStyle above it, so its colour is unknown",
+    );
   });
 
   it("refuses a source that paints no text, rather than reporting it clean", () => {
