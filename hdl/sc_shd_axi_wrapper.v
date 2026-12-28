@@ -115,6 +115,9 @@ module sc_shd_axi_wrapper #(
     wire        core_done;
     wire signed [20*32-1:0] core_output;
     wire busy = start_pulse || start_pending || core_running;
+    // Sample completion before sticky capture. During start_pulse the
+    // preceding result still occupies the registers but no longer applies.
+    wire done_now = !start_pulse && (done_sticky || core_done);
     wire core_advance = spike_commit || (tail_steps != 0);
 
     function [31:0] write_bytes;
@@ -301,7 +304,7 @@ module sc_shd_axi_wrapper #(
             axi_rvalid <= 1'b1;
             case (axi_araddr[7:2])
                 // Control / status
-                6'h00: axi_rdata <= {29'd0, done_sticky, busy, 1'b0};
+                6'h00: axi_rdata <= {29'd0, done_now, busy, 1'b0};
                 6'h01: axi_rdata <= {16'd0, t_orig_reg};
                 6'h02: axi_rdata <= scale_l1_reg;
                 6'h03: axi_rdata <= scale_l2_reg;

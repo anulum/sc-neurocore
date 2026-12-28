@@ -199,6 +199,7 @@ module tb_sc_shd_axi_wrapper;
         end
     endtask
 
+    integer status_errors = 0;
     task arm;
         input integer length;
         begin
@@ -214,7 +215,19 @@ module tb_sc_shd_axi_wrapper;
             if (value !== 4096) $fatal(1, "layer 2 scale readback differs");
             read_reg(16, 0, value);
             if (value !== 2048) $fatal(1, "layer 3 scale readback differs");
-            write_reg(0, 1, 4'h1, -1, 2, 0);
+            // Register the read address on the write handshake. CTRL is
+            // sampled one edge later, while start_pulse clears the old result.
+            fork
+                write_reg(0, 1, 4'h1, -1, 2, 0);
+                begin
+                    wait (awready && wready);
+                    read_reg(0, 2, value);
+                    if (value !== 2) begin
+                        $display("stale CTRL on restart: %h", value);
+                        status_errors = status_errors + 1;
+                    end
+                end
+            join
             repeat (80) @(negedge clk);
             read_reg(0, 3, value);
             if (value !== 2) $fatal(1, "armed core advanced without a commit");
@@ -305,11 +318,28 @@ module tb_sc_shd_axi_wrapper;
                 check_held_outputs();
                 write_reg(32'h28, 0, 4'hf, (t % 3)-1, t % 5, 0);
             end
+            // Drive AR before the final advance, sampling the first idle
+            // clock. Backpressure must preserve the completion snapshot.
+            wait (dut.tail_steps == 1);
+            fork
+                read_reg(0, 3, value);
+                begin
+                    @(posedge clk);
+                    @(posedge clk);
+                    if ((arvalid && arready && dut.core_done && !dut.busy) !== 1'b1)
+                        $fatal(1, "missed the legacy completion edge");
+                end
+            join
+            if (value !== 4) begin
+                $display("legacy CTRL completion gap, sample %0d: %h", sample, value);
+                status_errors = status_errors + 1;
+            end
             check_result(sample);
             for (t = 0; t < 30; t = t + 1)
                 write_reg(32'h28, 0, 4'hf, 0, 0, 0);
             check_result(sample);
         end
+        if (status_errors != 0) $fatal(1, "legacy CTRL errors: %0d", status_errors);
         $display("PASS: SHD AXI three Python-golden samples; stalls, byte writes, reset, tail and sticky done; %0d bus clocks", cycles);
         $finish;
     end

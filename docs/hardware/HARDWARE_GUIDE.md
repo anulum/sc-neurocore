@@ -204,7 +204,11 @@ Its input protocol is:
    then read the twenty signed-int32 class sums at `0x40`–`0x8c`.
 
 `CTRL` bit 1 is busy, including the wait for the first commit. Bit 2 remains
-set until the next accepted start or reset. Idle commits and commits during
+set from the first idle clock after completion until the next accepted
+start or reset. A read sampled after a new start reports busy alone, even
+while the old completion flag clears. The 4.3.0 legacy bitstream can return
+zero for one clock at completion. Rebuild and verify the image before
+relying on that first read. Idle commits and commits during
 or after the automatic tail have no effect. Existing drivers which send
 thirty extra padding commits remain compatible. Unaligned writes and writes
 to reserved or read-only addresses return SLVERR without mutation.
