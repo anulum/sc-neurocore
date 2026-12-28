@@ -4104,7 +4104,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/fault_injection.mojo",
           "rule": "stem_by_lines",
-          "verbatim_line_share": "63/100",
+          "verbatim_line_share": "52/100",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -5130,7 +5130,7 @@
         "numeric": [
           "numpy calls"
         ],
-        "operators": 2,
+        "operators": 1,
         "basis": "a"
       },
       "stubs": [
@@ -5138,7 +5138,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/sc_learning_layer.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "23/40",
+          "verbatim_line_share": "1/40",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -5147,7 +5147,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/layers/sc_learning_layer.jl",
           "rule": "header",
-          "verbatim_line_share": "15/53",
+          "verbatim_line_share": "3/53",
           "loaders": [],
           "named_by": [],
           "declared": null

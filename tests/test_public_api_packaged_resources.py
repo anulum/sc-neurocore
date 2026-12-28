@@ -9,22 +9,30 @@
 """Verify the public wheel resource boundary and HDL resource helpers."""
 
 from fnmatch import fnmatchcase
+import json
 import os
 from pathlib import Path
 import subprocess
 import sys
 from zipfile import ZipFile
 
-import pytest
-
+from sc_neurocore.accel.backend_selection import measured_orders
+from sc_neurocore.formal import FormalProofEngine
+from sc_neurocore.studio.behavior_probe import load_behavior_evidence
+from tests.package_copy import REPOSITORY, copy_package
 from tests.public_api_support import _package_root, _project_metadata
+from tools.host_limits import time_limit
 
-# Installed dataset, conversion and adaptive-threshold adapters own these
-# runtime resources. Other neuron/research native trees stay source-only.
+# Installed dataset, conversion and adaptive-threshold adapters, the runner of the
+# Mojo kernel suite and the Julia solver own these runtime resources. Other neuron/research native trees stay source-only.
 RUNTIME_ASSETS = (
     "accel/julia/datasets/*.jl",
     "accel/julia/conversion/*.jl",
     "accel/julia/neurons/adaptive_threshold_if.jl",
+    "accel/julia/solvers/fusion_solver.jl",
+    "accel/mojo/kernels.mojo",
+    "accel/mojo/pixi.toml",
+    "accel/mojo/pixi.lock",
     "accel/go/go.mod",
     "accel/go/adaptive_threshold_if/*.go",
     "accel/go/adaptive_threshold_if/abi.h",
@@ -106,7 +114,7 @@ def _build_wheel(project: Path, work: Path) -> Path:
         capture_output=True,
         text=True,
         check=True,
-        timeout=120,
+        timeout=time_limit(120),
         env=environment,
     )
     wheels = list(wheel_dir.glob("*.whl"))
@@ -192,33 +200,31 @@ def test_hdl_resource_helper_rejects_unknown_primitive_names() -> None:
         raise AssertionError("path traversal primitive name was accepted")
 
 
-def test_hdl_resource_helper_contract_and_missing_packaged_file(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The HDL resource helper reports missing packaged primitive files."""
-    from sc_neurocore.hdl import resources as hdl_resources
-
-    names = hdl_resources.list_baseline_primitive_rtl()
-    assert isinstance(names, tuple)
-    assert len(set(names)) == len(names)
-
-    class _MissingResource:
-        """Minimal resource object that simulates a missing packaged file."""
-
-        class _File:
-            """Minimal file-like resource with a negative file predicate."""
-
-            def is_file(self) -> bool:
-                """Report that the resource does not exist as a file."""
-                return False
-
-        def joinpath(self, _name: str) -> _File:
-            """Return a missing child resource for any primitive name."""
-            return self._File()
-
-    monkeypatch.setattr(hdl_resources, "files", lambda _pkg: _MissingResource())
-    with pytest.raises(FileNotFoundError, match="Missing packaged HDL primitive"):
-        hdl_resources.baseline_primitive_path("sc_lif_neuron.v")
+def test_an_installation_without_a_primitive_names_the_missing_file(tmp_path: Path) -> None:
+    """A copy of the package that lost one primitive refuses that one and gives the others."""
+    copy = copy_package(tmp_path / "sc_neurocore")
+    (copy / "hdl" / "primitives" / "sc_lif_neuron.v").unlink()
+    probe = (
+        "import sys; sys.path.insert(0, sys.argv[1])\n"
+        "from sc_neurocore.hdl import resources\n"
+        "assert resources.__file__.startswith(sys.argv[1]), resources.__file__\n"
+        "names = resources.list_baseline_primitive_rtl()\n"
+        "assert len(set(names)) == len(names)\n"
+        "for name in names:\n"
+        "    try:\n"
+        "        resources.baseline_primitive_path(name)\n"
+        "    except FileNotFoundError as refusal:\n"
+        "        print(refusal)\n"
+    )
+    done = subprocess.run(
+        [sys.executable, "-I", "-c", probe, str(tmp_path)],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=time_limit(120),
+    )
+    assert done.stdout.splitlines() == ["Missing packaged HDL primitive: sc_lif_neuron.v"]
 
 
 def test_packaged_primitives_match_the_canonical_emitter_dependencies() -> None:
@@ -289,10 +295,8 @@ def test_wheel_build_leaves_the_project_and_its_stale_build_folder_alone(tmp_pat
     assert _tree_state(project) == before
 
 
-def test_the_installed_wheel_carries_and_reads_the_measured_order_table(tmp_path: Path) -> None:
-    """From a built wheel, outside the checkout and without ``PYTHONPATH``, the selector reads the committed table."""
-    root = Path(__file__).resolve().parents[1]
-    built = _build_wheel(root, tmp_path)
+def _install_wheel(tmp_path: Path) -> Path:
+    """Build the wheel of this checkout, install it alone into a folder and return the folder."""
     target = tmp_path / "installed"
     subprocess.run(
         [
@@ -304,28 +308,63 @@ def test_the_installed_wheel_carries_and_reads_the_measured_order_table(tmp_path
             "--no-compile",
             "--target",
             str(target),
-            str(built),
+            str(_build_wheel(REPOSITORY, tmp_path)),
         ],
         capture_output=True,
         text=True,
         check=True,
-        timeout=120,
+        timeout=time_limit(120),
     )
-    probe = (
-        "import sys; sys.path.insert(0, sys.argv[1]); "
-        "from sc_neurocore.accel import backend_selection as selection; "
-        "assert selection.__file__.startswith(sys.argv[1]), selection.__file__; "
-        "sys.stdout.write(selection._read_table())"
+    return target
+
+
+def _run_installed(target: Path, probe: str) -> str:
+    """Run ``probe`` on the installed package, away from the checkout, and return its output."""
+    start = (
+        "import sys; sys.path.insert(0, sys.argv[1])\n"
+        "import sc_neurocore\n"
+        "assert sc_neurocore.__file__.startswith(sys.argv[1]), sc_neurocore.__file__\n"
     )
     environment = {key: value for key, value in os.environ.items() if key != "PYTHONPATH"}
     done = subprocess.run(
-        [sys.executable, "-I", "-c", probe, str(target)],
-        cwd=tmp_path,
+        [sys.executable, "-I", "-c", start + probe, str(target)],
+        cwd=target.parent,
         capture_output=True,
         text=True,
         check=True,
-        timeout=120,
+        timeout=time_limit(120),
         env=environment,
     )
-    committed = root / "src" / "sc_neurocore" / "accel" / "measured_backend_orders.json"
-    assert done.stdout == committed.read_text(encoding="utf-8")
+    return done.stdout
+
+
+def test_the_installed_wheel_reads_its_resources(tmp_path: Path) -> None:
+    """The modules of the installed wheel find the files that they open at run time."""
+    found = _run_installed(
+        _install_wheel(tmp_path),
+        "import json\n"
+        "from pathlib import Path\n"
+        "from sc_neurocore.accel.backend_selection import measured_orders\n"
+        "from sc_neurocore.accel.julia.solvers import JuliaFusionSolver\n"
+        "from sc_neurocore.accel.mojo import runner\n"
+        "from sc_neurocore.formal import FormalProofEngine\n"
+        "from sc_neurocore.studio.behavior_probe import load_behavior_evidence\n"
+        "runner.MojoKernelRunner()\n"
+        "suite = Path(runner.__file__).parent\n"
+        "print(json.dumps({\n"
+        "    'orders': measured_orders(),\n"
+        "    'mojo': sorted(p.name for p in suite.iterdir() if p.is_file() and p.suffix != '.py'),\n"
+        "    'julia': JuliaFusionSolver(sys.executable).julia_script.is_file(),\n"
+        "    'theorems': FormalProofEngine().list_theorems(),\n"
+        "    'models': sorted(load_behavior_evidence()['models']),\n"
+        "}))\n",
+    )
+    assert json.loads(found) == {
+        "orders": json.loads(json.dumps(measured_orders())),
+        "mojo": ["kernels.mojo", "pixi.lock", "pixi.toml"],
+        "julia": True,
+        "theorems": FormalProofEngine().list_theorems(),
+        "models": sorted(load_behavior_evidence()["models"]),
+    }
+    assert measured_orders()
+    assert FormalProofEngine().list_theorems()
