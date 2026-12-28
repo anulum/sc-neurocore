@@ -31,6 +31,7 @@ from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.platform.recording_limits import RecordingLimits
 from sc_neurocore.studio.platform.settings import StudioRuntimeSettings
 from sc_neurocore.studio.recording_refusals import RECORDING_REFUSED
+from tools.host_limits import time_limit
 
 _RASTER = np.eye(40, 4, dtype=np.int8)
 _GEOMETRY: dict[str, object] = {"rows": 40, "channels": 4}
@@ -68,7 +69,7 @@ def _run(client: TestClient, kind: str, data: bytes, **request: object) -> dict[
     )
     assert reply.status_code == 202, reply.text
     job: dict[str, Any] = reply.json()
-    deadline = time.monotonic() + 60
+    deadline = time.monotonic() + time_limit(60)
     while job["status"] in {"pending", "running"} and time.monotonic() < deadline:
         time.sleep(0.05)
         job = client.get(f"/api/recordings/jobs/{job['job_id']}").json()

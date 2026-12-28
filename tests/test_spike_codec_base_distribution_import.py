@@ -17,6 +17,8 @@ import textwrap
 import tomllib
 from pathlib import Path
 
+from tools.host_limits import time_limit
+
 ROOT = Path(__file__).resolve().parents[1]
 
 _SCRIPT = """
@@ -63,7 +65,7 @@ def test_codecs_work_without_packages_excluded_from_the_base_distribution() -> N
         [sys.executable, "-c", script],
         capture_output=True,
         text=True,
-        timeout=300,
+        timeout=time_limit(300),
         env=env,
         check=False,
     )
@@ -121,7 +123,7 @@ def test_codec_module_and_class_share_one_implementation() -> None:
 
 def test_concurrent_first_access_returns_the_same_codec() -> None:
     """Hold one lookup after its cache miss while a second thread resolves the class."""
-    script = """
+    script = f"""
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from threading import Event
@@ -129,6 +131,7 @@ from threading import Event
 sys.path.insert(0, sys.argv[1])
 from sc_neurocore import spike_codec
 
+limit = {time_limit(30)}
 entered = Event()
 release = Event()
 
@@ -138,7 +141,7 @@ def pause_lookup(frame, event, arg):
             and frame.f_code.co_name == "__getattr__"):
         sys.setprofile(None)
         entered.set()
-        assert release.wait(30)
+        assert release.wait(limit)
 
 
 def first_reader():
@@ -152,11 +155,11 @@ def first_reader():
 with ThreadPoolExecutor(max_workers=1) as pool:
     pending = pool.submit(first_reader)
     try:
-        assert entered.wait(30)
+        assert entered.wait(limit)
         resolved = spike_codec.SpikeCodec
     finally:
         release.set()
-    assert pending.result(timeout=30) is resolved
+    assert pending.result(timeout=limit) is resolved
 """
     _run_isolated(script)
 
@@ -176,7 +179,7 @@ def _run_isolated(script: str) -> None:
         [sys.executable, "-IB", "-c", script, str(root)],
         capture_output=True,
         text=True,
-        timeout=90,
+        timeout=time_limit(90),
         check=False,
     )
     assert result.returncode == 0, result.stderr[-2000:]
