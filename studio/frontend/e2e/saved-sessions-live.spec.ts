@@ -6,9 +6,14 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Saved sessions in two tabs of one browser, against the running Studio
 
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
 import { expect, test, type Page } from "@playwright/test";
+import type { AnalysisJobReceipt, FICurveResponse, StudioJobRecord } from "../src/api/types";
+import type { EvidenceCartExportBundle } from "../src/evidenceCart";
+import { hostTime } from "../src/hostTime";
+import { parseStudioJson } from "../src/studioJson";
 
 const MODEL = "PerfectIntegratorNeuron";
 
@@ -128,6 +133,111 @@ test("the list of an earlier release opens in full, and what cannot be read stay
   await expect(page.getByTestId("slider-I")).toHaveValue("14");
 });
 
+/**
+ * Save a setting, reopen it in a fresh page and trace its current sweep through
+ * the guided analysis job to the cart.
+ *
+ * @param page - The tab on the origin under test.
+ * @param name - Name shown in the saved sessions list.
+ * @returns The measurement from the job that this tab submitted.
+ */
+async function analyseSavedSession(page: Page, name: string): Promise<FICurveResponse> {
+  await prepare(page, name, "16");
+  await confirm(page);
+  await expect(page.getByTestId("session-storage-status")).toHaveText("Session changes saved in this browser.");
+  await page.reload();
+  await sessions(page).first().click();
+  await expect(sessions(page)).toHaveText([name]);
+  await expect(page.getByTestId("slider-I")).toHaveValue("16");
+
+  const next = page.getByRole("button", { name: "Run next guided step", exact: true });
+  await expect(next).toContainText("Run f-I analysis");
+  const [accepted] = await Promise.all([
+    page.waitForResponse((response) => response.request().method() === "POST"
+      && new URL(response.url()).pathname === "/api/analysis/jobs"),
+    next.click(),
+  ]);
+  expect(accepted.ok()).toBe(true);
+  expect(accepted.request().postDataJSON() as unknown).toMatchObject({
+    analysis: "fi_curve", payload: { model_name: MODEL, i_min: 0, i_max: 32, i_steps: 25 },
+  });
+  const receipt = parseStudioJson(await accepted.text()) as AnalysisJobReceipt;
+  expect(receipt).toMatchObject({ analysis: "fi_curve", execution_mode: "async_job" });
+  await expect(page.getByTestId("evidence-cart-strip")).toContainText("1 artefact (analysis:1)");
+  expect(receipt.status_route).toBe(`/api/studio/jobs/${receipt.job_id}`);
+  // Keep the request in Chromium, where both page addresses resolve to this service.
+  const reply = await page.evaluate(async (route) => {
+    const response = await fetch(route, { cache: "no-store" });
+    return { status: response.status, body: await response.text() };
+  }, receipt.status_route);
+  expect(reply.status).toBe(200);
+  const job = parseStudioJson(reply.body) as StudioJobRecord;
+  expect(job).toMatchObject({ job_id: receipt.job_id, status: "completed" });
+  const result = job.result as unknown as FICurveResponse;
+  expect(result.currents).toHaveLength(25);
+  expect(result.currents[0]).toBe(0);
+  expect(result.currents.at(-1)).toBe(32);
+  expect(result.rates).toHaveLength(result.currents.length);
+  expect(result.rates[0]).toBe(0);
+  expect(result.rates.at(-1)).toBeGreaterThan(0);
+  return result;
+}
+
+/**
+ * Check the actual download with Studio's Python seal. The bundle covers the
+ * entry metadata, including its payload digest. The entry covers the data.
+ *
+ * @param path - Completed download in the browser's temporary directory.
+ * @param result - The job result read independently from the server.
+ * @returns The digest of the downloaded bundle.
+ */
+function checkAnalysisDownload(path: string, result: FICurveResponse): string {
+  const bundle = parseStudioJson(readFileSync(path, "utf8")) as EvidenceCartExportBundle;
+  expect(bundle.schema_version).toBe("studio.evidence-cart.v1");
+  expect(bundle.entry_count).toBe(1);
+  expect(bundle.kind_counts).toEqual({ analysis: 1 });
+  expect(bundle.entries).toHaveLength(1);
+  const [entry] = bundle.entries;
+  if (!entry) throw new Error("The analysis is missing from the export.");
+  expect(entry).toMatchObject({ kind: "analysis", classification: "analysis", source_name: MODEL });
+  expect(entry.payload).toEqual({
+    analysis_kind: "fi_curve", source_mode: "model", source_name: MODEL, result,
+  });
+
+  const hashes = execFileSync("python", ["-c", `
+import json, sys
+from pathlib import Path
+from sc_neurocore.studio.evidence_seal import seal_sha256
+
+bundle = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+bundle.pop("bundle_sha256")
+entry, = bundle["entries"]
+print(seal_sha256(entry.pop("payload")))
+print(seal_sha256(bundle))
+`, path], { encoding: "utf8", timeout: hostTime(120_000) });
+  expect(hashes.trim().split(/\r?\n/)).toEqual([entry.payload_sha256, bundle.bundle_sha256]);
+  return bundle.bundle_sha256;
+}
+
+test("a local session exports the reopened model's measured curve and both checksums", async ({ page }) => {
+  await openWorkbench(page);
+  expect(await page.evaluate(() => [location.hostname, isSecureContext, "randomUUID" in crypto, "subtle" in crypto]))
+    .toEqual(["127.0.0.1", true, true, true]);
+  const result = await analyseSavedSession(page, "local curve");
+  const cart = page.getByTestId("evidence-cart-strip");
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    cart.getByRole("button", { name: "Export cart", exact: true }).click(),
+  ]);
+  expect(await download.failure()).toBeNull();
+  const digest = checkAnalysisDownload(await download.path(), result);
+  expect(download.suggestedFilename()).toBe(`studio-evidence-cart-${digest.slice(0, 12)}.json`);
+  const status = cart.getByText(/Last export verified by its round trip:/);
+  await expect(status).toBeVisible();
+  await expect(status).toContainText(digest.slice(0, 12));
+  await expect(status).toHaveAttribute("title", digest);
+});
+
 test("a page that came over plain http from another machine opens, keeps its sessions and says why it seals no evidence", async ({ playwright, baseURL }) => {
   if (baseURL === undefined) throw new Error("The configuration names no address of the page.");
   // An address kept for documentation, brought to this service: a browser takes 127.0.0.1 for secure.
@@ -135,22 +245,18 @@ test("a page that came over plain http from another machine opens, keeps its ses
   try {
     const page = await browser.newPage({ baseURL: baseURL.replace("127.0.0.1", "192.0.2.1") });
     await openWorkbench(page);
-    expect(await page.evaluate(() => [location.hostname, isSecureContext, "randomUUID" in crypto])).toEqual(["192.0.2.1", false, false]);
-    await prepare(page, "from afar", "16");
-    await confirm(page);
-    await expect(page.getByTestId("session-storage-status")).toHaveText("Session changes saved in this browser.");
-    await page.reload();
-    await sessions(page).first().click();
-    await expect(sessions(page)).toHaveText(["from afar"]);
-    await expect(page.getByTestId("slider-I")).toHaveValue("16");
-
-    // The opened session is run by itself first; the analysis after it puts its result into the cart.
-    const next = page.getByRole("button", { name: "Run next guided step", exact: true });
-    await expect(next).toContainText("Run f-I analysis");
-    await next.click();
+    expect(await page.evaluate(() => [location.hostname, isSecureContext, "randomUUID" in crypto, "subtle" in crypto]))
+      .toEqual(["192.0.2.1", false, false, false]);
+    await analyseSavedSession(page, "from afar");
+    const downloads: string[] = [];
+    page.on("download", (file) => { downloads.push(file.suggestedFilename()); });
     const cart = page.getByTestId("evidence-cart-strip");
-    await expect(cart).toContainText("1 artefact");
     await cart.getByRole("button", { name: "Export cart", exact: true }).click();
-    await expect(cart).toContainText("This needs a checksum, which the browser computes only for a page that came over https or from this machine.");
+    const guidance = "This needs a checksum, which the browser computes only for a page that came over https or from this machine. Open the Studio that way.";
+    await expect(cart.getByText(guidance)).toBeVisible();
+    await expect(cart.getByText(/Last export verified by its round trip:/)).toHaveCount(0);
+    await expect(cart).toContainText("1 artefact (analysis:1)");
+    await page.close();
+    expect(downloads).toEqual([]);
   } finally { await browser.close(); }
 });
