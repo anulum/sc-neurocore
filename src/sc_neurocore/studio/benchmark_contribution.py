@@ -185,6 +185,24 @@ def _find_forbidden(node: Any) -> str | None:
     return None
 
 
+def _is_number(value: object) -> bool:
+    """Tell whether a value is a number; JSON's true and false are none."""
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _workload_errors(workload: object) -> list[str]:
+    """Return why the workload cannot stand on the leaderboard, or nothing.
+
+    The leaderboard repeats the workload of every contribution, so one that its answer
+    cannot carry would take the answer away from everybody.
+    """
+    if not isinstance(workload, dict) or not {"n_channels", "n_taps"} <= set(workload):
+        return ["workload must declare n_channels and n_taps"]
+    if not all(map(_is_number, workload.values())):
+        return ["workload may hold numbers only"]
+    return []
+
+
 def _backend_errors(backends: object) -> list[str]:
     """Return why the measured backends cannot be ranked, or nothing.
 
@@ -194,18 +212,23 @@ def _backend_errors(backends: object) -> list[str]:
     if not isinstance(backends, list) or not backends:
         return ["backends must be a non-empty list"]
     for entry in backends:
-        if not isinstance(entry, dict) or "backend" not in entry or "median_call_ms" not in entry:
+        if not isinstance(entry, dict) or "median_call_ms" not in entry:
             return ["each backend needs a name and median_call_ms"]
-        speedup = entry.get("speedup_over_python", 0.0)
-        if isinstance(speedup, bool) or not isinstance(speedup, (int, float)):
+        if not isinstance(entry.get("backend"), str):
+            return ["each backend needs a name and median_call_ms"]
+        if not _is_number(entry.get("speedup_over_python", 0.0)):
             return ["speedup_over_python must be a number"]
     return []
 
 
 def _is_json(payload: object) -> bool:
-    """Tell whether JSON can carry the payload, which has no name for NaN and infinity."""
+    """Tell whether a JSON answer can carry the payload.
+
+    JSON has no name for NaN and infinity, and an answer is sent as UTF-8, which has no
+    form for half of a surrogate pair.
+    """
     try:
-        json.dumps(payload, allow_nan=False)
+        json.dumps(payload, allow_nan=False, ensure_ascii=False).encode("utf-8")
     except (TypeError, ValueError):
         return False
     return True
@@ -225,9 +248,7 @@ def validate_submission(payload: object) -> list[str]:
         errors.append(f"schema_version must be {SUBMISSION_SCHEMA_VERSION!r}")
     if payload.get("kernel") != KERNEL:
         errors.append(f"kernel must be {KERNEL!r}")
-    workload = payload.get("workload")
-    if not isinstance(workload, dict) or not {"n_channels", "n_taps"} <= set(workload):
-        errors.append("workload must declare n_channels and n_taps")
+    errors += _workload_errors(payload.get("workload"))
     errors += _backend_errors(payload.get("backends"))
     environment = payload.get("environment")
     if not isinstance(environment, dict):
@@ -236,6 +257,8 @@ def validate_submission(payload: object) -> list[str]:
         extra = set(environment) - ALLOWED_ENVIRONMENT_KEYS
         if extra:
             errors.append("environment may only carry cpu, os, python, numpy and toolchains")
+        if not isinstance(environment.get("cpu", ""), str):
+            errors.append("environment.cpu must be text")
     if payload.get("hardware_measurement_claimed") not in (True, False):
         errors.append("hardware_measurement_claimed must be a boolean")
     handle = (
@@ -249,7 +272,7 @@ def validate_submission(payload: object) -> list[str]:
     if forbidden is not None:
         errors.append("submission must not carry machine-identifying keys")
     if not _is_json(payload):
-        errors.append("submission must hold JSON values with finite numbers")
+        errors.append("submission must hold JSON values with finite numbers and valid text")
     return errors
 
 

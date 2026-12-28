@@ -178,13 +178,15 @@ The databank defaults to 16 MiB and 10,000 records; set
 `SC_NEUROCORE_STUDIO_BENCHMARK_MAX_BYTES` and
 `SC_NEUROCORE_STUDIO_BENCHMARK_MAX_RECORDS` to change those budgets. A record
 over its individual byte budget returns `413`; a full store returns `507`
-without changing existing bytes. A contribution whose `speedup_over_python` is
-not a number, or that holds NaN or infinity, is refused with `400`; a stored row
-of this kind is left out of the leaderboard. A line that holds no complete
-record stops reads and contributions with `500` and the number of the line:
-repair or remove that line of the file. Databank reads accept `limit`
-(1–1000, default 100) and `offset`; the leaderboard ranks every stored
-contribution, returns that page of the order and counts its entries.
+without changing existing bytes. A contribution is refused with `400` when its
+`speedup_over_python` or a value of its workload is not a number, when the name
+of its processor or of a backend is not text, or when it holds NaN, infinity or
+text that UTF-8 cannot carry; a stored row of this kind is left out of the
+leaderboard. A line that holds no complete record stops reads and contributions
+with `500` and the number of the line: repair or remove that line of the file.
+Databank reads accept `limit` (1–1000, default 100) and `offset`; the
+leaderboard ranks every stored contribution, returns that page of the order and
+counts its entries.
 
 ## 3. Authenticate requests
 

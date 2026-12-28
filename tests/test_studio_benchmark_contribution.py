@@ -156,7 +156,12 @@ def _with_speedup(run: dict[str, object], speedup: str) -> bytes:
 
 
 NOT_A_NUMBER = "speedup_over_python must be a number"
-NOT_JSON = "submission must hold JSON values with finite numbers"
+NOT_JSON = "submission must hold JSON values with finite numbers and valid text"
+NO_NAME = "each backend needs a name and median_call_ms"
+WORKLOAD = {"n_channels": 64, "n_taps": 16}
+#: Deeper than the encoder of an answer goes, and less than a kilobyte.
+NESTED = json.loads("[" * 300 + "1" + "]" * 300)
+HALF_A_PAIR = "\ud800"
 
 
 @pytest.mark.parametrize(
@@ -201,7 +206,7 @@ def test_a_backend_may_leave_its_speedup_out(client: TestClient) -> None:
 def test_a_value_that_json_cannot_carry_is_refused() -> None:
     """A caller in Python gets the same refusal instead of an error from the encoder."""
     run = _small_run()
-    run["workload"] = {"n_channels": 64, "n_taps": {16}}
+    run["parity"] = {16}
     assert bc.validate_submission(run) == [NOT_JSON]
 
 
@@ -215,6 +220,41 @@ def test_a_stored_row_that_cannot_be_ranked_is_left_out(
     older = json.loads(_with_speedup(run, speedup))["submission"]
     with databank.open("a", encoding="utf-8") as stream:
         stream.write(json.dumps(older) + "\n")
+    board = client.get("/api/benchmarks/databank")
+    assert board.status_code == 200, board.text
+    assert [entry["handle"] for entry in board.json()["entries"]] == ["ada"]
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "reason"),
+    [
+        ("workload", {**WORKLOAD, "x": NESTED}, "workload may hold numbers only"),
+        ("workload", {**WORKLOAD, "x": True}, "workload may hold numbers only"),
+        ("workload", {**WORKLOAD, HALF_A_PAIR: 1}, NOT_JSON),
+        ("environment", {"cpu": NESTED}, "environment.cpu must be text"),
+        ("environment", {"cpu": HALF_A_PAIR}, NOT_JSON),
+        ("backends", [{"backend": NESTED, "median_call_ms": 1}], NO_NAME),
+        ("backends", [{"backend": HALF_A_PAIR, "median_call_ms": 1}], NOT_JSON),
+        ("backends", [{"median_call_ms": 1}], NO_NAME),
+        ("backends", [{"backend": "python"}], NO_NAME),
+    ],
+)
+def test_a_contribution_that_no_answer_can_carry_stays_off_the_leaderboard(
+    client: TestClient, databank: Path, field: str, value: object, reason: str
+) -> None:
+    """It is refused now, and a row that an older release stored does not end the answers."""
+    run = _small_run()
+    bc.store_contribution(run, handle="ada", path=databank)
+    before = databank.read_bytes()
+    odd = json.dumps({**run, field: value})
+    answer = client.post(
+        "/api/benchmarks/contribute",
+        content=f'{{"submission": {odd}, "handle": "mallory"}}'.encode(),
+        headers={"content-type": "application/json"},
+    )
+    assert (answer.status_code, answer.json()) == (400, {"detail": reason})
+    assert databank.read_bytes() == before
+    databank.write_bytes(before + odd.encode() + b"\n")
     board = client.get("/api/benchmarks/databank")
     assert board.status_code == 200, board.text
     assert [entry["handle"] for entry in board.json()["entries"]] == ["ada"]
