@@ -6,16 +6,15 @@
 The package holds one bridge, to Intel's Lava framework for Loihi 2 (or Lava's
 CPU simulation). Intel has archived `lava-nc`; it supports Python below 3.11 and
 this package needs a newer one, so the two Lava classes are not available in a
-supported environment (§2). The converter and the weight and threshold encoders
-work without Lava.
+supported environment (§2). The conversion of layers and trained networks and the
+step of a converted layer work without Lava.
 
 ---
 
 ## 1. Public surface
 
-`sc_neurocore.integrations.__init__` re-exports the 5 always-importable
-symbols from `lava_bridge.py` plus, conditionally, the 2 Lava-only
-classes:
+`sc_neurocore.integrations` offers 6 names that are always importable and, with
+Lava, 2 classes more:
 
 ```python
 # Always works (lava-nc not required)
@@ -24,6 +23,7 @@ from sc_neurocore.integrations import (
     LoihiNetworkConfig,
     SCtoLavaConverter,
     export_weights_loihi,
+    loihi_layer_step,
     loihi_threshold_from_sc,
 )
 
@@ -32,9 +32,8 @@ if HAS_LAVA:
     from sc_neurocore.integrations import SCDenseProcess, PySCDenseModel
 ```
 
-The submodule path
-`from sc_neurocore.integrations.lava_bridge import ...` continues
-to work.
+The earlier path `from sc_neurocore.integrations.lava_bridge import ...` gives
+the same objects.
 
 The module-level `HAS_LAVA: bool` flag in `lava_bridge.py` is `True`
 when the `lava-nc` library is importable. When `HAS_LAVA is False`,
@@ -44,10 +43,11 @@ defined, but everything else still imports cleanly.
 | Symbol | Defined in | Available without lava-nc? |
 |--------|-----------|----------------------------|
 | `HAS_LAVA` | `lava_bridge.py` | yes (always set) |
-| `LoihiNetworkConfig` | `lava_bridge.py` (dataclass) | yes |
-| `SCtoLavaConverter` | `lava_bridge.py` | yes |
-| `export_weights_loihi` | `lava_bridge.py` | yes |
-| `loihi_threshold_from_sc` | `lava_bridge.py` | yes |
+| `LoihiNetworkConfig` | `loihi_layer.py` (dataclass) | yes |
+| `loihi_layer_step` | `loihi_layer.py` | yes |
+| `SCtoLavaConverter` | `loihi_conversion.py` | yes |
+| `export_weights_loihi` | `loihi_conversion.py` | yes |
+| `loihi_threshold_from_sc` | `loihi_conversion.py` | yes |
 | `SCDenseProcess` | `lava_bridge.py` (in `if HAS_LAVA` block) | **no — undefined when `lava-nc` absent** |
 | `PySCDenseModel` | `lava_bridge.py` (in `if HAS_LAVA` block) | **no — undefined when `lava-nc` absent** |
 
@@ -85,100 +85,105 @@ need Lava skip. A target description of Loihi 2 that does not depend on Lava is 
 
 ## 3. Weight + threshold quantisation
 
-The two helper functions handle the SC ↔ Loihi numeric mapping.
+### 3.1 `export_weights_loihi(weights, weight_bits=8, weight_exp=0, encoding="bipolar")`
 
-### 3.1 `export_weights_loihi(weights, weight_bits=8, weight_exp=0)`
+The function converts the probabilities of weight bitstreams, in `[0, 1]`, to
+signed integers. `encoding` says what a probability stands for:
 
-```python
-max_val =  (1 << (weight_bits - 1)) - 1     # 127 for 8-bit
-min_val = -(1 << (weight_bits - 1))         # -128
-scaled = (weights * 2.0 - 1.0) * max_val    # [0, 1] → [-127, 127]
-quantised = np.clip(np.round(scaled), min_val, max_val).astype(int32)
-return quantised * (2 ** weight_exp)
-```
+| Probability | `"bipolar"`, weight `2p - 1` | `"unipolar"`, weight `p` |
+|---|---:|---:|
+| `0.0` | `-127` | `0` |
+| `0.5` | `0` | `64` |
+| `1.0` | `127` | `127` |
 
-SC weights live in `[0, 1]` (probability scale); Loihi expects signed
-integers with configurable bit width. The mapping is **`weight - 0.5`
-shifted to ±max**:
+The bipolar encoding is the default. Take `"unipolar"` where zero means "always
+off". Finite values outside `[0, 1]` are clipped. The result is multiplied by
+`2 ** weight_exp`, the scale of Loihi's `wgtExp` field.
 
-- `w = 0.0` → `-127`
-- `w = 0.5` → `0`
-- `w = 1.0` → `+127`
-
-`weight_exp > 0` shifts the result left by `weight_exp` bits, giving
-the caller a pre-scaled magnitude for Loihi's `wgtExp` field
-(Loihi uses `effective_weight = stored_weight * 2**wgtExp`). The
-default `weight_exp = 0` returns the raw quantised value.
-
-The mapping treats `0.5` as the SC zero-point. This matches Loihi's
-balanced bipolar encoding but differs from many SC frameworks where
-the zero-point is `0` (unsigned probabilities): there a weight of `0`
-becomes `-127`. Convert such weights before the export.
+A weight that is not finite, a width outside 2 to 32 bits, and a `weight_exp`
+that is negative or leaves the range of `int32` raise `ValueError`.
 
 ### 3.2 `loihi_threshold_from_sc(sc_threshold, weight_bits=8)`
 
-```python
-max_val = (1 << (weight_bits - 1)) - 1
-return int(np.round(sc_threshold * max_val))
-```
-
-Threshold scales linearly: `sc_threshold = 1.0` → `127`. Used by
-`SCtoLavaConverter.convert_dense_layer` to set the per-output
-`thresholds` array (defaults to `1.0 → 127` for every output).
+The threshold scales linearly: `1.0` becomes the largest weight, `127` with 8
+bits.
 
 ---
 
-## 4. `LoihiNetworkConfig` and `SCtoLavaConverter`
+## 4. Converted layers
+
+### 4.1 `LoihiNetworkConfig` and `loihi_layer_step`
 
 ```python
 @dataclass
 class LoihiNetworkConfig:
     n_inputs: int
     n_outputs: int
-    weights: np.ndarray
-    thresholds: np.ndarray
+    weights: np.ndarray            # integers, shape (n_outputs, n_inputs)
+    thresholds: np.ndarray         # integers, one for each neuron
     weight_bits: int = 8
     weight_exp: int = 0
-    decay: int = 128
+    decay: int = 128               # share of the membrane left after a step, in 1/256
+    bias: np.ndarray | None = None # integer current of each neuron in every step
+    reset: str = "zero"            # after a spike: "zero", or "subtract" the threshold
 ```
 
-A POD struct that captures everything `PySCDenseModel.run_spk` needs
-to instantiate a Loihi-style integrate-and-fire layer. `decay = 128`
-is the default linear decay factor used in the integer membrane
-update (§5).
+`loihi_layer_step(config, membrane, spikes)` advances such a layer by one step and
+returns the new membranes and the spikes. The membrane decays to
+`floor(membrane * decay / 256)`, receives the weights of the inputs that spiked
+and the bias, and spikes when it has reached the threshold.
 
-### 4.1 `SCtoLavaConverter`
+### 4.2 `SCtoLavaConverter`
+
+`convert_dense_layer(layer)` returns one `LoihiNetworkConfig`,
+`convert_training_model(network)` one for each layer.
+
+| Object | Weights | Threshold, leak, reset |
+|---|---|---|
+| `SpikingNet` | trained weights and bias of each layer | those of the trained cells: `threshold`, `beta`, subtraction of the threshold |
+| `SCDenseLayer` | mean current that the bitstreams of a layer carry for an input spike, with the constant part as bias | those of its neurons; the membrane returns to rest |
+| `VectorizedSCLayer` | its weights and bias; 1.0 becomes the largest integer | the layer has no neurons: threshold 1.0, half of the membrane is left after a step, return to zero |
+
+Every layer of a network is scaled on its own. Threshold and bias are scaled with
+the weights, and the leak is rounded to 1/256. The input of a `SpikingNet` must
+consist of spikes, zero or one; its summed membrane is not converted.
 
 ```python
-class SCtoLavaConverter:
-    def __init__(self, weight_bits: int = 8): ...
+import numpy as np
+from sc_neurocore.integrations import SCtoLavaConverter, loihi_layer_step
+from sc_neurocore.training import SpikingNet
 
-    def convert_dense_layer(self, sc_layer) -> LoihiNetworkConfig: ...
-    def convert_training_model(self, spiking_net) -> list[LoihiNetworkConfig]: ...
+network = SpikingNet(n_input=8, n_hidden=16, n_output=4)
+layers = SCtoLavaConverter(weight_bits=8).convert_training_model(network)
+membranes = [np.zeros(layer.n_outputs, dtype=np.int64) for layer in layers]
+spikes = np.ones(8, dtype=np.int64)
+for index, layer in enumerate(layers):
+    membranes[index], spikes = loihi_layer_step(layer, membranes[index], spikes)
+print(spikes.shape)
 ```
 
-`convert_dense_layer(sc_layer)` reads `sc_layer.weights` (a 2-D array
-of shape `(n_out, n_in)`), calls `export_weights_loihi`, and builds
-a single `LoihiNetworkConfig` with thresholds set uniformly to the
-quantised value of `1.0`.
+These are refused:
 
-`convert_training_model(spiking_net)` walks the result of
-`spiking_net.to_sc_weights()` (assumed to return an iterable of
-`(n_out, n_in)` weight tensors, possibly PyTorch — handled by
-`hasattr(w, "numpy")`) and produces one `LoihiNetworkConfig` per
-layer. There is no explicit handling of layer-specific thresholds,
-biases, or sparse connectivity — every layer gets the same threshold
-default.
+- `ConvSpikingNet` and other objects that are no dense layer (`TypeError`)
+- an `SCDenseLayer` whose neurons have noise, which is its default
+  (`noise_std=0.02`), or whose `v_reset` differs from `v_rest`: the integer
+  neuron has neither (`ValueError`)
+- a threshold that rounds to zero beside the weights; a larger `weight_bits`
+  helps (`ValueError`)
 
-Both methods accept any object with the attribute they read: `weights`, or
-`to_sc_weights()` returning 2-D weight tensors. A missing attribute raises
-`AttributeError`.
+*Correction, 28 December 2026.* Up to version 4.3.0 `convert_training_model`
+failed for every network and `convert_dense_layer` for every `SCDenseLayer`. The
+weights of a `VectorizedSCLayer` were read as bipolar probabilities, so that every
+weight below 0.5 became negative: 0.29 became -53. Threshold, leak, bias and
+reset of a layer were ignored.
 
 ---
 
 ## 5. `SCDenseProcess` and `PySCDenseModel` (Lava only)
 
-When `HAS_LAVA is True`, two Lava classes are defined.
+When `HAS_LAVA is True`, two Lava classes are defined. They use the weights, the
+thresholds and the leak of a `LoihiNetworkConfig`. A bias and the subtractive
+reset, which a converted `SpikingNet` has, are not part of them.
 
 ### 5.1 `SCDenseProcess(AbstractProcess)`
 
@@ -229,8 +234,8 @@ helper for actual Loihi silicon.
 
 ## 6. Performance — not measured
 
-There are no measured numbers: `lava-nc` cannot be installed beside this package.
-The encoders and the converter are single NumPy operations over the weight matrix.
+There are no measured numbers. The encoders and the converter are single NumPy
+operations over the weight matrix.
 
 ---
 
@@ -239,8 +244,8 @@ The encoders and the converter are single NumPy operations over the weight matri
 | Surface | How it's wired | Verifier |
 |---------|---------------|----------|
 | `from sc_neurocore.integrations import …` | re-exports in `__init__.py`; the Lava classes only when `HAS_LAVA` | `tests/test_lava_integration.py::test_integrations_init_reexports_helpers`, `test_integrations_init_lava_classes_only_when_has_lava` |
-| `SCtoLavaConverter.convert_dense_layer` → `export_weights_loihi` → `LoihiNetworkConfig` | direct call inside the converter | `tests/test_new_neurons_lava_bridge.py` |
-| `loihi_threshold_from_sc` | called from both conversions | `tests/test_new_neurons_lava_bridge.py` |
+| `SCtoLavaConverter` → `LoihiNetworkConfig` → `loihi_layer_step` | direct calls; the names are also importable from `lava_bridge.py` | `tests/test_loihi_conversion.py` |
+| `export_weights_loihi`, `loihi_threshold_from_sc` | public functions for weights and thresholds of your own | `tests/test_loihi_conversion.py` |
 | `PySCDenseModel.run_spk` | bound by `@implements(proc=SCDenseProcess)` | none |
 
 ---
@@ -251,24 +256,23 @@ The encoders and the converter are single NumPy operations over the weight matri
 
 The integer LIF in §5.2 follows Loihi 1's CUBA model qualitatively. No test
 compares it with Loihi silicon or with Lava's Loihi 2 simulator, and no test runs
-`SCDenseProcess` or `PySCDenseModel` at all.
+`SCDenseProcess` or `PySCDenseModel` at all. `loihi_layer_step` is compared with exact
+integers and with the layers and networks it was converted from, not with a chip.
 
 ## 9. Tests
 
 ```bash
-PYTHONPATH=src python3 -m pytest tests/test_lava_integration.py tests/test_new_neurons_lava_bridge.py -v
+PYTHONPATH=src python3 -m pytest tests/test_lava_integration.py tests/test_loihi_conversion.py -v
 ```
 
-- `test_new_neurons_lava_bridge.py` — the weight mapping `[0, 1] → [-127, 127]`,
-  the threshold mapping and the sizes in the converter's configuration
+- `test_loihi_conversion.py` — both encodings, the refusals, the integer step
+  against exact integers, and the spikes of converted layers and networks against
+  those of their sources, step by step
 - `test_lava_integration.py` — the re-exports with and without `lava-nc`
 
 Three further tests need `lava-nc` and skip without it: the import, a run of
 Lava's own `Dense` and `LIF` processes, and a comparison of whether both sides
 fire. None of them runs the classes of this bridge.
-
-Not covered: `weight_exp`, `convert_training_model` and layers with
-thresholds of their own.
 
 ---
 
@@ -292,13 +296,19 @@ Internal:
 
 ## 11. Auto-rendered API
 
+::: sc_neurocore.integrations.loihi_conversion
+    options:
+      show_root_heading: true
+      show_source: true
+
+::: sc_neurocore.integrations.loihi_layer
+    options:
+      show_root_heading: true
+      show_source: true
+
 ::: sc_neurocore.integrations.lava_bridge
     options:
       show_root_heading: true
       show_source: true
       members:
         - HAS_LAVA
-        - LoihiNetworkConfig
-        - SCtoLavaConverter
-        - export_weights_loihi
-        - loihi_threshold_from_sc

@@ -10,9 +10,10 @@
 
 Always importable:
 - ``HAS_LAVA``           — bool flag, True when ``lava-nc`` is on the path
-- ``LoihiNetworkConfig`` — dataclass for compiled Loihi layer config
-- ``SCtoLavaConverter``  — SC dense layer → ``LoihiNetworkConfig``
-- ``export_weights_loihi`` — SC ``[0, 1]`` weights → signed Q8 ints
+- ``LoihiNetworkConfig`` — dataclass of an integer layer
+- ``loihi_layer_step``   — one step of such a layer
+- ``SCtoLavaConverter``  — dense layer or trained network → ``LoihiNetworkConfig``
+- ``export_weights_loihi`` — SC ``[0, 1]`` weights → signed integers
 - ``loihi_threshold_from_sc`` — SC normalised threshold → integer
 
 Importable only when ``HAS_LAVA`` is True, that is when ``lava-nc`` is
@@ -25,19 +26,16 @@ package raise ``ImportError`` when ``lava-nc`` is missing — callers
 should branch on ``HAS_LAVA`` first.
 """
 
-from .lava_bridge import (
-    HAS_LAVA,
-    LoihiNetworkConfig,
-    SCtoLavaConverter,
-    export_weights_loihi,
-    loihi_threshold_from_sc,
-)
+from .lava_bridge import HAS_LAVA
+from .loihi_conversion import SCtoLavaConverter, export_weights_loihi, loihi_threshold_from_sc
+from .loihi_layer import LoihiNetworkConfig, loihi_layer_step
 
 __all__ = [
     "HAS_LAVA",
     "LoihiNetworkConfig",
     "SCtoLavaConverter",
     "export_weights_loihi",
+    "loihi_layer_step",
     "loihi_threshold_from_sc",
 ]
 

@@ -458,7 +458,6 @@
 "src/sc_neurocore/hypervisor/qos_monitor.py" = { DOC101 = 2, DOC103 = 2, DOC110 = 1, DOC201 = 1, DOC203 = 1 }
 "src/sc_neurocore/hypervisor/tenant.py" = { D101 = 1, D102 = 1 }
 "src/sc_neurocore/identity/decoder.py" = { DOC203 = 3, DOC301 = 1 }
-"src/sc_neurocore/integrations/lava_bridge.py" = { D101 = 1, D102 = 1 }
 "src/sc_neurocore/interfaces/bci.py" = { D205 = 1, DOC105 = 2, DOC203 = 2, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/interfaces/bci_hil_manifest.py" = { D202 = 5 }
 "src/sc_neurocore/interfaces/ccw_bridge.py" = { D401 = 1, D406 = 7, D407 = 7 }

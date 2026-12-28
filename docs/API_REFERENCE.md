@@ -36510,29 +36510,114 @@ Assess readiness for a built-in industrial application domain.
 
 ---
 
-## Module `integrations.lava_bridge`
+## Module `integrations.loihi_conversion`
+
+### Class `SCtoLavaConverter`
+Convert layers and trained networks to integer layers.
+
+Parameters
+----------
+weight_bits : int, default=8
+    Bits of a weight, the sign included.
+
+- **__init__**(weight_bits)
+- **convert_dense_layer**(sc_layer)
+  - Convert a dense stochastic layer.
+- **convert_training_model**(spiking_net)
+  - Convert a trained ``SpikingNet`` to one integer layer for each of its layers.
+
+### Function `export_weights_loihi(weights, weight_bits, weight_exp, encoding)`
+Convert stochastic weights in &#91;0, 1&#93; to signed integers.
+
+Parameters
+----------
+weights : np.ndarray&#91;Any, Any&#93;
+    Probabilities of the weight bitstreams. Finite values outside &#91;0, 1&#93; are clipped.
+weight_bits : int, default=8
+    Bits of a weight, the sign included.
+weight_exp : int, default=0
+    The result is multiplied by ``2 ** weight_exp``.
+encoding : WeightEncoding, default='bipolar'
+    A bipolar probability ``p`` stands for the weight ``2 * p - 1``: 0 becomes the
+    most negative weight and 0.5 becomes zero. A unipolar probability is the weight.
+
+Returns
+-------
+np.ndarray&#91;Any, Any&#93;
+    The weights as ``int32``.
+
+Raises
+------
+ValueError
+    If a weight is not finite, ``weight_exp`` is negative, a result leaves the range of
+    ``int32``, or ``weight_bits`` or ``encoding`` is unknown.
+
+### Function `loihi_threshold_from_sc(sc_threshold, weight_bits)`
+Convert a threshold in the unit of the weights to the integer of the same scale.
+
+Parameters
+----------
+sc_threshold : float
+    Threshold; 1.0 equals the largest weight.
+weight_bits : int, default=8
+    Bits of a weight, the sign included.
+
+Returns
+-------
+int
+    The threshold in integer units.
+
+---
+
+## Module `integrations.loihi_layer`
 
 ### Class `LoihiNetworkConfig`
 Configuration for a deployed Loihi network.
 
+Attributes
+----------
+n_inputs : int
+    Number of inputs.
+n_outputs : int
+    Number of neurons.
+weights : np.ndarray&#91;Any, Any&#93;
+    Integer weights with shape ``(n_outputs, n_inputs)``.
+thresholds : np.ndarray&#91;Any, Any&#93;
+    Integer threshold of each neuron, in the unit of the weights.
+weight_bits : int, default=8
+    Bits of a weight, the sign included.
+weight_exp : int, default=0
+    Power of two that the weights already contain.
+decay : int, default=128
+    Share of the membrane that is left after one step, in units of 1/256.
+bias : np.ndarray&#91;Any, Any&#93; | None, default=None
+    Integer current that each neuron receives in every step; none if not given.
+reset : LoihiReset, default='zero'
+    What a neuron does after a spike: ``"zero"`` or ``"subtract"``.
 
-### Class `SCtoLavaConverter`
-Convert SC-NeuroCore layer stack to Lava Process network.
 
-- **__init__**(weight_bits)
-- **convert_dense_layer**(sc_layer)
-  - Convert an SCDenseLayer or VectorizedSCLayer to Loihi config.
-- **convert_training_model**(spiking_net)
-  - Convert a trained SpikingNet to a list of LoihiNetworkConfigs.
+### Function `loihi_layer_step(config, membrane, spikes)`
+Advance a layer by one step in integer arithmetic.
 
-### Function `export_weights_loihi(weights, weight_bits, weight_exp)`
-Convert SC probability weights &#91;0,1&#93; to Loihi fixed-point format.
+The membrane decays to ``floor(membrane * decay / 256)`` and receives the weights of the
+inputs that spiked and the bias. A neuron whose membrane has reached its threshold
+spikes and is reset.
 
-Loihi uses signed integer weights with configurable precision.
-Maps &#91;0,1&#93; → &#91;-128, 127&#93; for 8-bit weights.
+Parameters
+----------
+config : LoihiNetworkConfig
+    The layer.
+membrane : npt.NDArray&#91;np.int64&#93;
+    Membrane of each neuron after the step before; it is not changed.
+spikes : npt.ArrayLike
+    Zero or one for each input.
 
-### Function `loihi_threshold_from_sc(sc_threshold, weight_bits)`
-Convert SC normalised threshold to Loihi integer threshold.
+Returns
+-------
+npt.NDArray&#91;np.int64&#93;
+    The new membranes.
+npt.NDArray&#91;np.int64&#93;
+    The spikes, zero or one for each neuron.
 
 ---
 
