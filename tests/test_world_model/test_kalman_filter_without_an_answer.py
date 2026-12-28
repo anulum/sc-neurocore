@@ -72,6 +72,31 @@ def test_moments_beyond_float64_are_the_same_error_everywhere(backend: str) -> N
 
 
 @pytest.mark.parametrize("backend", BACKENDS)
+@pytest.mark.filterwarnings("ignore:(overflow|invalid value) encountered:RuntimeWarning")
+def test_controls_that_leave_float64_are_the_same_error_everywhere(backend: str) -> None:
+    """The controls alone drive the state out of range, so the reason is found only with them."""
+    require_kernel(backend)
+    model = LinearGaussianSSM(
+        A=0.5 * np.eye(2),
+        B=np.array([[1e200], [0.0]]),
+        C=np.eye(2),
+        D=np.zeros((2, 1)),
+        Q=0.1 * np.eye(2),
+        R=0.2 * np.eye(2),
+        mu_0=np.zeros(2),
+        Sigma_0=np.eye(2),
+    )
+    rest = KalmanFilter(model).filter(np.ones((3, 2)), np.zeros((3, 1)), backend=backend)
+    assert np.isfinite(rest.means).all()
+    with pytest.raises(ValueError) as refused:
+        KalmanFilter(model).filter(np.ones((3, 2)), np.full((3, 1), 1e200), backend=backend)
+    with pytest.raises(ValueError) as reference:
+        KalmanFilter(model).filter(np.ones((3, 2)), np.full((3, 1), 1e200), backend="python")
+    assert str(refused.value) == str(reference.value)
+    assert "finite" in str(refused.value)
+
+
+@pytest.mark.parametrize("backend", BACKENDS)
 def test_the_same_sensors_have_an_answer_when_their_noise_counts(backend: str) -> None:
     """With a variance of one the two sensors differ, and each backend gives the numbers of Python."""
     require_kernel(backend)
