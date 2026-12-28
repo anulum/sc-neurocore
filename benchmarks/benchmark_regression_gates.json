@@ -4007,7 +4007,7 @@
         "polyglot_applicability.rust": "not_applicable",
         "schema_version": "sc-neurocore.bioware-modularisation-benchmark.v1",
         "source_file_count": 12,
-        "source_sha256": "1ff013f5aba6ce592d391c1dfb862430de952de39d9e5f604c53231bc6690981"
+        "source_sha256": "751103e4f56db2ea314ba8c437d2cb92fbf3cc77203f4222146e3d424a916905"
       },
       "id": "bioware-modularisation-local-diagnostics",
       "required_numbers": [

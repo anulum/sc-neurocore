@@ -91,7 +91,28 @@ class PharmModel:
     def modulate_spikes(
         self, spike_counts: np.ndarray[Any, Any], t_current_s: float
     ) -> np.ndarray[Any, Any]:
-        """Modulate spike counts by pharmacological gain."""
+        """Modulate spike counts by pharmacological gain.
+
+        Parameters
+        ----------
+        spike_counts : np.ndarray[Any, Any]
+            Counts of spikes, one-dimensional, finite and not negative.
+        t_current_s : float
+            Experiment time in seconds.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            Each count times the gain at that time, rounded to a whole number.
+
+        Raises
+        ------
+        TypeError
+            If the counts are no NumPy array of numbers.
+        ValueError
+            If the counts have another shape or hold a value that is not finite or
+            negative, or if a result does not fit a signed 64-bit integer.
+        """
         if not isinstance(spike_counts, np.ndarray):
             raise TypeError("spike_counts must be a NumPy array")
         if spike_counts.ndim != 1:
@@ -101,8 +122,10 @@ class PharmModel:
         if not np.all(np.isfinite(spike_counts)) or np.any(spike_counts < 0):
             raise ValueError("spike_counts must contain finite non-negative values")
         g = self.effective_gain(t_current_s)
-        scaled: np.ndarray[Any, Any] = np.round(spike_counts * g).astype(int)
-        return scaled
+        scaled: np.ndarray[Any, Any] = np.round(spike_counts * g)
+        if np.any(scaled >= 2.0**63):
+            raise ValueError("spike_counts times the gain must fit a signed 64-bit integer")
+        return scaled.astype(np.int64)
 
     def modulate_spike_events(
         self,

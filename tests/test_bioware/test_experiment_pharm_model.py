@@ -131,3 +131,20 @@ class TestPharmModel:
         assert _quantile_indices(5, 0) == []  # non-positive target keeps no events
         assert _quantile_indices(3, 5) == [0, 1, 2]  # target >= n keeps all
         assert _quantile_indices(5, 1) == [0]  # a single sample takes the head
+
+    @pytest.mark.parametrize("gain", [2.0**33, 1e290])
+    def test_a_count_beyond_64_bits_is_refused(self, gain: float) -> None:
+        """The largest double below 2**63 stays a count; from 2**63 on there is none."""
+        model = PharmModel(gain=gain, onset_delay_s=0.0)
+        model.apply(0.0)
+        with pytest.raises(ValueError, match="must fit a signed 64-bit integer"):
+            model.modulate_spikes(np.array([1, 2**30]), 1.0)
+
+    def test_the_largest_count_stays_positive(self) -> None:
+        """A result just below the limit is the exact product."""
+        model = PharmModel(gain=2.0**32, onset_delay_s=0.0)
+        model.apply(0.0)
+        largest = 2**31 - 2**-22
+        result = model.modulate_spikes(np.array([largest]), 1.0)
+        assert result.dtype == np.int64
+        assert result.tolist() == [2**63 - 2**10]

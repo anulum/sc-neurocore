@@ -11,30 +11,30 @@
     "canonical_output_byte_identical": true,
     "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
     "import_ns": {
-      "baseline_median": 15698807.5,
-      "candidate_delta_percent": 46.86575397526214,
-      "candidate_median": 23056172.0,
-      "candidate_minus_baseline": 7357364.5
+      "baseline_median": 16669335.0,
+      "candidate_delta_percent": 61.809532293879755,
+      "candidate_median": 26972573.0,
+      "candidate_minus_baseline": 10303238.0
     },
     "max_rss_kib": {
-      "baseline_median": 38312.0,
-      "candidate_delta_percent": 0.9344330757987018,
-      "candidate_median": 38670.0,
-      "candidate_minus_baseline": 358.0
+      "baseline_median": 47424.0,
+      "candidate_delta_percent": -0.27412280701754055,
+      "candidate_median": 47294.0,
+      "candidate_minus_baseline": -130.0
     },
     "opto_pulse_count": 4,
     "pipeline_ns": {
-      "baseline_median": 2214301.5,
-      "candidate_delta_percent": 13.283737557870957,
-      "candidate_median": 2508443.5,
-      "candidate_minus_baseline": 294142.0
+      "baseline_median": 1123736.5,
+      "candidate_delta_percent": 10.665222674532693,
+      "candidate_median": 1243585.5,
+      "candidate_minus_baseline": 119849.0
     },
     "spike_count": 7,
     "subprocess_wall_ns": {
-      "baseline_median": 315759986.0,
-      "candidate_delta_percent": 8.065616331766613,
-      "candidate_median": 341227975.0,
-      "candidate_minus_baseline": 25467989.0
+      "baseline_median": 202042096.5,
+      "candidate_delta_percent": 13.820629702285835,
+      "candidate_median": 229965586.5,
+      "candidate_minus_baseline": 27923490.0
     }
   },
   "configuration": {
@@ -44,7 +44,7 @@
       "PYTHONHASHSEED": "0",
       "PYTHONNOUSERSITE": "1"
     },
-    "cpu": 8,
+    "cpu": 0,
     "interleaving": "variant order reverses on alternating rounds",
     "iterations": 30,
     "machine": "x86_64",
@@ -56,7 +56,7 @@
   },
   "evidence_class": "local_source_refactor_regression",
   "external_eda_executed": false,
-  "generated_at_utc": "2026-12-24T22:47:40.636399+00:00",
+  "generated_at_utc": "2026-12-28T23:26:45.061826+00:00",
   "hardware_measurement_claimed": false,
   "measurement_context": {
     "architecture": "x86_64",
@@ -76,8 +76,8 @@
       11
     ],
     "cpu_frequency_mhz": {
-      "max_observed_mhz": 3600.036,
-      "min_observed_mhz": 3599.927,
+      "max_observed_mhz": 3700.063,
+      "min_observed_mhz": 3699.957,
       "sampled_cpu_count": 12.0
     },
     "cpu_governor": [
@@ -87,17 +87,17 @@
     "cpu_model": "11th Gen Intel(R) Core(TM) i5-11600K @ 3.90GHz",
     "host_load": "workstation under concurrent load during capture",
     "load_average_after": [
-      39.2880859375,
-      37.53759765625,
-      37.1484375
+      11.30712890625,
+      13.02099609375,
+      14.14208984375
     ],
     "load_average_before": [
-      32.908203125,
-      36.37939453125,
-      36.77880859375
+      12.26416015625,
+      13.294921875,
+      14.248046875
     ],
     "logical_cpu_count": 12,
-    "numpy_version": "2.5.4",
+    "numpy_version": "2.5.5",
     "operating_system": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
     "production_rerun_requirement": "rerun on reserved isolated cores with recorded affinity, governor, frequency, versions, and host-load evidence before publishing performance claims",
     "python_version": "3.14.11",
@@ -121,23 +121,23 @@
       "canonical_bytes": 6865,
       "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
       "import_ns": {
-        "max": 89191533,
-        "mean": 30487045.033333335,
-        "median": 23056172.0,
-        "min": 10925308
+        "max": 45363670,
+        "mean": 28962005.4,
+        "median": 26972573.0,
+        "min": 19358333
       },
       "max_rss_kib": {
-        "max": 38828,
-        "mean": 38681.73333333333,
-        "median": 38670.0,
-        "min": 38560
+        "max": 47504,
+        "mean": 47299.2,
+        "median": 47294.0,
+        "min": 47136
       },
       "opto_pulse_count": 4,
       "pipeline_ns": {
-        "max": 9540998,
-        "mean": 3277322.5,
-        "median": 2508443.5,
-        "min": 1258236
+        "max": 2770396,
+        "mean": 1464883.8666666667,
+        "median": 1243585.5,
+        "min": 912015
       },
       "sample_count": 30,
       "samples": [
@@ -146,368 +146,368 @@
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 26886030,
-          "max_rss_kib": 38692,
+          "import_ns": 22462969,
+          "max_rss_kib": 47244,
           "opto_pulse_count": 4,
-          "pipeline_ns": 2349910,
+          "pipeline_ns": 1053843,
           "spike_count": 7,
-          "subprocess_wall_ns": 433348387
+          "subprocess_wall_ns": 173434458
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 19018933,
-          "max_rss_kib": 38708,
+          "import_ns": 22172029,
+          "max_rss_kib": 47208,
           "opto_pulse_count": 4,
-          "pipeline_ns": 2498071,
+          "pipeline_ns": 1073964,
           "spike_count": 7,
-          "subprocess_wall_ns": 340900740
+          "subprocess_wall_ns": 168740666
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 52279390,
-          "max_rss_kib": 38620,
+          "import_ns": 20904849,
+          "max_rss_kib": 47324,
           "opto_pulse_count": 4,
-          "pipeline_ns": 2537892,
+          "pipeline_ns": 982910,
           "spike_count": 7,
-          "subprocess_wall_ns": 395934700
+          "subprocess_wall_ns": 171038241
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 22691611,
-          "max_rss_kib": 38660,
+          "import_ns": 22984475,
+          "max_rss_kib": 47356,
           "opto_pulse_count": 4,
-          "pipeline_ns": 3131303,
+          "pipeline_ns": 971524,
           "spike_count": 7,
-          "subprocess_wall_ns": 500962640
+          "subprocess_wall_ns": 172497687
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 32408955,
-          "max_rss_kib": 38668,
+          "import_ns": 19829661,
+          "max_rss_kib": 47172,
           "opto_pulse_count": 4,
-          "pipeline_ns": 2256577,
+          "pipeline_ns": 912015,
           "spike_count": 7,
-          "subprocess_wall_ns": 322628149
+          "subprocess_wall_ns": 159716610
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 22161338,
-          "max_rss_kib": 38560,
+          "import_ns": 22103736,
+          "max_rss_kib": 47372,
           "opto_pulse_count": 4,
-          "pipeline_ns": 2257723,
+          "pipeline_ns": 1172501,
           "spike_count": 7,
-          "subprocess_wall_ns": 297120091
+          "subprocess_wall_ns": 190551585
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 17301454,
-          "max_rss_kib": 38660,
+          "import_ns": 19358333,
+          "max_rss_kib": 47332,
           "opto_pulse_count": 4,
-          "pipeline_ns": 2662646,
+          "pipeline_ns": 1125694,
           "spike_count": 7,
-          "subprocess_wall_ns": 297336292
+          "subprocess_wall_ns": 170837910
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 18542794,
-          "max_rss_kib": 38692,
+          "import_ns": 21869288,
+          "max_rss_kib": 47232,
           "opto_pulse_count": 4,
-          "pipeline_ns": 2368479,
+          "pipeline_ns": 1023788,
           "spike_count": 7,
-          "subprocess_wall_ns": 278720189
+          "subprocess_wall_ns": 159868833
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 22948914,
-          "max_rss_kib": 38608,
+          "import_ns": 26062224,
+          "max_rss_kib": 47272,
           "opto_pulse_count": 4,
-          "pipeline_ns": 2955290,
+          "pipeline_ns": 1143704,
           "spike_count": 7,
-          "subprocess_wall_ns": 315949122
+          "subprocess_wall_ns": 211440028
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 54201466,
-          "max_rss_kib": 38656,
+          "import_ns": 24479968,
+          "max_rss_kib": 47312,
           "opto_pulse_count": 4,
-          "pipeline_ns": 5339287,
+          "pipeline_ns": 980781,
           "spike_count": 7,
-          "subprocess_wall_ns": 391868943
+          "subprocess_wall_ns": 165155022
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 26517603,
-          "max_rss_kib": 38784,
+          "import_ns": 23289096,
+          "max_rss_kib": 47320,
           "opto_pulse_count": 4,
-          "pipeline_ns": 2518816,
+          "pipeline_ns": 1162886,
           "spike_count": 7,
-          "subprocess_wall_ns": 440813272
+          "subprocess_wall_ns": 178981253
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 36062687,
-          "max_rss_kib": 38636,
+          "import_ns": 31493809,
+          "max_rss_kib": 47240,
           "opto_pulse_count": 4,
-          "pipeline_ns": 6891542,
+          "pipeline_ns": 1883836,
           "spike_count": 7,
-          "subprocess_wall_ns": 687315064
+          "subprocess_wall_ns": 227457697
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 21831749,
-          "max_rss_kib": 38644,
+          "import_ns": 34728529,
+          "max_rss_kib": 47420,
           "opto_pulse_count": 4,
-          "pipeline_ns": 2420330,
+          "pipeline_ns": 1220367,
           "spike_count": 7,
-          "subprocess_wall_ns": 247646372
+          "subprocess_wall_ns": 256998202
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 18784353,
-          "max_rss_kib": 38580,
+          "import_ns": 27329601,
+          "max_rss_kib": 47288,
           "opto_pulse_count": 4,
-          "pipeline_ns": 2444541,
+          "pipeline_ns": 1671189,
           "spike_count": 7,
-          "subprocess_wall_ns": 290640891
+          "subprocess_wall_ns": 237385463
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 19189364,
-          "max_rss_kib": 38588,
+          "import_ns": 26932343,
+          "max_rss_kib": 47244,
           "opto_pulse_count": 4,
-          "pipeline_ns": 2592977,
+          "pipeline_ns": 2053144,
           "spike_count": 7,
-          "subprocess_wall_ns": 295942332
+          "subprocess_wall_ns": 247165570
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 21751527,
-          "max_rss_kib": 38656,
+          "import_ns": 29089338,
+          "max_rss_kib": 47400,
           "opto_pulse_count": 4,
-          "pipeline_ns": 2473380,
+          "pipeline_ns": 1512940,
           "spike_count": 7,
-          "subprocess_wall_ns": 322720078
+          "subprocess_wall_ns": 220111500
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 19146786,
-          "max_rss_kib": 38728,
+          "import_ns": 21779901,
+          "max_rss_kib": 47228,
           "opto_pulse_count": 4,
-          "pipeline_ns": 2298648,
+          "pipeline_ns": 971527,
           "spike_count": 7,
-          "subprocess_wall_ns": 296866131
+          "subprocess_wall_ns": 168604674
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 19099100,
-          "max_rss_kib": 38652,
+          "import_ns": 24681906,
+          "max_rss_kib": 47136,
           "opto_pulse_count": 4,
-          "pipeline_ns": 2252664,
+          "pipeline_ns": 1009790,
           "spike_count": 7,
-          "subprocess_wall_ns": 208328176
+          "subprocess_wall_ns": 170451581
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 23163430,
-          "max_rss_kib": 38672,
+          "import_ns": 33083866,
+          "max_rss_kib": 47396,
           "opto_pulse_count": 4,
-          "pipeline_ns": 2454957,
+          "pipeline_ns": 2143765,
           "spike_count": 7,
-          "subprocess_wall_ns": 299692152
+          "subprocess_wall_ns": 286730505
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 72693353,
-          "max_rss_kib": 38824,
+          "import_ns": 27012803,
+          "max_rss_kib": 47240,
           "opto_pulse_count": 4,
-          "pipeline_ns": 2488039,
+          "pipeline_ns": 1421308,
           "spike_count": 7,
-          "subprocess_wall_ns": 390835202
+          "subprocess_wall_ns": 279397371
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 89191533,
-          "max_rss_kib": 38728,
+          "import_ns": 44462957,
+          "max_rss_kib": 47396,
           "opto_pulse_count": 4,
-          "pipeline_ns": 5717767,
+          "pipeline_ns": 2427608,
           "spike_count": 7,
-          "subprocess_wall_ns": 546679585
+          "subprocess_wall_ns": 364064405
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 37367329,
-          "max_rss_kib": 38756,
+          "import_ns": 35440140,
+          "max_rss_kib": 47288,
           "opto_pulse_count": 4,
-          "pipeline_ns": 9540998,
+          "pipeline_ns": 1379002,
           "spike_count": 7,
-          "subprocess_wall_ns": 891648630
+          "subprocess_wall_ns": 248545419
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 29010846,
-          "max_rss_kib": 38692,
+          "import_ns": 29623769,
+          "max_rss_kib": 47300,
           "opto_pulse_count": 4,
-          "pipeline_ns": 3104613,
+          "pipeline_ns": 1274046,
           "spike_count": 7,
-          "subprocess_wall_ns": 467019329
+          "subprocess_wall_ns": 232473476
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 59195022,
-          "max_rss_kib": 38744,
+          "import_ns": 25238047,
+          "max_rss_kib": 47332,
           "opto_pulse_count": 4,
-          "pipeline_ns": 4141004,
+          "pipeline_ns": 1144166,
           "spike_count": 7,
-          "subprocess_wall_ns": 476825740
+          "subprocess_wall_ns": 246252927
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 23205241,
-          "max_rss_kib": 38596,
+          "import_ns": 30538310,
+          "max_rss_kib": 47356,
           "opto_pulse_count": 4,
-          "pipeline_ns": 3363859,
+          "pipeline_ns": 2361697,
           "spike_count": 7,
-          "subprocess_wall_ns": 373791178
+          "subprocess_wall_ns": 286848000
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 27207105,
-          "max_rss_kib": 38676,
+          "import_ns": 31040525,
+          "max_rss_kib": 47504,
           "opto_pulse_count": 4,
-          "pipeline_ns": 2318271,
+          "pipeline_ns": 1266804,
           "spike_count": 7,
-          "subprocess_wall_ns": 341555210
+          "subprocess_wall_ns": 249421056
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 18547427,
-          "max_rss_kib": 38828,
+          "import_ns": 45293021,
+          "max_rss_kib": 47240,
           "opto_pulse_count": 4,
-          "pipeline_ns": 2412899,
+          "pipeline_ns": 2288585,
           "spike_count": 7,
-          "subprocess_wall_ns": 285198087
+          "subprocess_wall_ns": 342985892
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 10925308,
-          "max_rss_kib": 38648,
+          "import_ns": 36125746,
+          "max_rss_kib": 47264,
           "opto_pulse_count": 4,
-          "pipeline_ns": 1258236,
+          "pipeline_ns": 2770396,
           "spike_count": 7,
-          "subprocess_wall_ns": 149949802
+          "subprocess_wall_ns": 367763046
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 20416811,
-          "max_rss_kib": 38748,
+          "import_ns": 45363670,
+          "max_rss_kib": 47352,
           "opto_pulse_count": 4,
-          "pipeline_ns": 5743190,
+          "pipeline_ns": 1678632,
           "spike_count": 7,
-          "subprocess_wall_ns": 398141465
+          "subprocess_wall_ns": 411223908
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 32863892,
-          "max_rss_kib": 38748,
+          "import_ns": 44085253,
+          "max_rss_kib": 47208,
           "opto_pulse_count": 4,
-          "pipeline_ns": 3525766,
+          "pipeline_ns": 1864104,
           "spike_count": 7,
-          "subprocess_wall_ns": 608780561
+          "subprocess_wall_ns": 401982827
         }
       ],
       "spike_count": 7,
       "subprocess_wall_ns": {
-        "max": 891648630,
-        "mean": 386505283.6666667,
-        "median": 341227975.0,
-        "min": 149949802
+        "max": 411223908,
+        "mean": 238937527.06666666,
+        "median": 229965586.5,
+        "min": 159716610
       }
     },
     "parent": {
@@ -516,23 +516,23 @@
       "canonical_bytes": 6865,
       "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
       "import_ns": {
-        "max": 68463025,
-        "mean": 20596345.433333334,
-        "median": 15698807.5,
-        "min": 8898318
+        "max": 73986924,
+        "mean": 20096714.433333334,
+        "median": 16669335.0,
+        "min": 13448161
       },
       "max_rss_kib": {
-        "max": 38408,
-        "mean": 38307.73333333333,
-        "median": 38312.0,
-        "min": 38200
+        "max": 47600,
+        "mean": 47436.8,
+        "median": 47424.0,
+        "min": 47300
       },
       "opto_pulse_count": 4,
       "pipeline_ns": {
-        "max": 6293151,
-        "mean": 2379906.1666666665,
-        "median": 2214301.5,
-        "min": 901332
+        "max": 2459005,
+        "mean": 1314441.2333333334,
+        "median": 1123736.5,
+        "min": 795495
       },
       "sample_count": 30,
       "samples": [
@@ -541,368 +541,368 @@
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 18168260,
-          "max_rss_kib": 38288,
+          "import_ns": 14277457,
+          "max_rss_kib": 47376,
           "opto_pulse_count": 4,
-          "pipeline_ns": 2231529,
+          "pipeline_ns": 837720,
           "spike_count": 7,
-          "subprocess_wall_ns": 301401770
+          "subprocess_wall_ns": 158521959
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 17480126,
-          "max_rss_kib": 38376,
+          "import_ns": 15018159,
+          "max_rss_kib": 47360,
           "opto_pulse_count": 4,
-          "pipeline_ns": 2430590,
+          "pipeline_ns": 948485,
           "spike_count": 7,
-          "subprocess_wall_ns": 393747002
+          "subprocess_wall_ns": 156815960
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 15553759,
-          "max_rss_kib": 38288,
+          "import_ns": 13735229,
+          "max_rss_kib": 47600,
           "opto_pulse_count": 4,
-          "pipeline_ns": 2317699,
+          "pipeline_ns": 977793,
           "spike_count": 7,
-          "subprocess_wall_ns": 274832831
+          "subprocess_wall_ns": 151602490
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 14815498,
-          "max_rss_kib": 38208,
+          "import_ns": 15802173,
+          "max_rss_kib": 47352,
           "opto_pulse_count": 4,
-          "pipeline_ns": 2168283,
+          "pipeline_ns": 827043,
           "spike_count": 7,
-          "subprocess_wall_ns": 269542433
+          "subprocess_wall_ns": 156657629
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 18734961,
-          "max_rss_kib": 38408,
+          "import_ns": 15384381,
+          "max_rss_kib": 47448,
           "opto_pulse_count": 4,
-          "pipeline_ns": 2741273,
+          "pipeline_ns": 795495,
           "spike_count": 7,
-          "subprocess_wall_ns": 309838380
+          "subprocess_wall_ns": 141813278
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 15177314,
-          "max_rss_kib": 38236,
+          "import_ns": 16609484,
+          "max_rss_kib": 47396,
           "opto_pulse_count": 4,
-          "pipeline_ns": 2183034,
+          "pipeline_ns": 902798,
           "spike_count": 7,
-          "subprocess_wall_ns": 248009583
+          "subprocess_wall_ns": 170303726
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 13449139,
-          "max_rss_kib": 38228,
+          "import_ns": 14833580,
+          "max_rss_kib": 47392,
           "opto_pulse_count": 4,
-          "pipeline_ns": 2011823,
+          "pipeline_ns": 889695,
           "spike_count": 7,
-          "subprocess_wall_ns": 294857503
+          "subprocess_wall_ns": 161704435
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 17926527,
-          "max_rss_kib": 38328,
+          "import_ns": 14581632,
+          "max_rss_kib": 47316,
           "opto_pulse_count": 4,
-          "pipeline_ns": 3456473,
+          "pipeline_ns": 896908,
           "spike_count": 7,
-          "subprocess_wall_ns": 319789430
+          "subprocess_wall_ns": 151071197
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 33569054,
-          "max_rss_kib": 38304,
+          "import_ns": 13448161,
+          "max_rss_kib": 47496,
           "opto_pulse_count": 4,
-          "pipeline_ns": 2177027,
+          "pipeline_ns": 974325,
           "spike_count": 7,
-          "subprocess_wall_ns": 536268974
+          "subprocess_wall_ns": 158499459
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 68463025,
-          "max_rss_kib": 38312,
+          "import_ns": 16729186,
+          "max_rss_kib": 47464,
           "opto_pulse_count": 4,
-          "pipeline_ns": 2314819,
+          "pipeline_ns": 1699300,
           "spike_count": 7,
-          "subprocess_wall_ns": 405132462
+          "subprocess_wall_ns": 208708682
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 22518539,
-          "max_rss_kib": 38384,
+          "import_ns": 16289146,
+          "max_rss_kib": 47440,
           "opto_pulse_count": 4,
-          "pipeline_ns": 2142269,
+          "pipeline_ns": 949069,
           "spike_count": 7,
-          "subprocess_wall_ns": 315907307
+          "subprocess_wall_ns": 186564470
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 11989681,
-          "max_rss_kib": 38404,
+          "import_ns": 17939550,
+          "max_rss_kib": 47408,
           "opto_pulse_count": 4,
-          "pipeline_ns": 1808006,
+          "pipeline_ns": 1720098,
           "spike_count": 7,
-          "subprocess_wall_ns": 286604464
+          "subprocess_wall_ns": 248384878
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 13322433,
-          "max_rss_kib": 38340,
+          "import_ns": 26318234,
+          "max_rss_kib": 47300,
           "opto_pulse_count": 4,
-          "pipeline_ns": 1172838,
+          "pipeline_ns": 1728536,
           "spike_count": 7,
-          "subprocess_wall_ns": 199507775
+          "subprocess_wall_ns": 265610079
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 13326662,
-          "max_rss_kib": 38304,
+          "import_ns": 16369063,
+          "max_rss_kib": 47400,
           "opto_pulse_count": 4,
-          "pipeline_ns": 1924716,
+          "pipeline_ns": 973616,
           "spike_count": 7,
-          "subprocess_wall_ns": 272706454
+          "subprocess_wall_ns": 191952523
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 15100061,
-          "max_rss_kib": 38336,
+          "import_ns": 15908298,
+          "max_rss_kib": 47568,
           "opto_pulse_count": 4,
-          "pipeline_ns": 2317493,
+          "pipeline_ns": 1116381,
           "spike_count": 7,
-          "subprocess_wall_ns": 302320609
+          "subprocess_wall_ns": 195375511
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 39509022,
-          "max_rss_kib": 38220,
+          "import_ns": 17857657,
+          "max_rss_kib": 47396,
           "opto_pulse_count": 4,
-          "pipeline_ns": 2205230,
+          "pipeline_ns": 1388244,
           "spike_count": 7,
-          "subprocess_wall_ns": 396203221
+          "subprocess_wall_ns": 211316821
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 19775261,
-          "max_rss_kib": 38316,
+          "import_ns": 16164686,
+          "max_rss_kib": 47536,
           "opto_pulse_count": 4,
-          "pipeline_ns": 2319701,
+          "pipeline_ns": 1025324,
           "spike_count": 7,
-          "subprocess_wall_ns": 337769809
+          "subprocess_wall_ns": 188606174
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 15483646,
-          "max_rss_kib": 38312,
+          "import_ns": 14394937,
+          "max_rss_kib": 47512,
           "opto_pulse_count": 4,
-          "pipeline_ns": 2504792,
+          "pipeline_ns": 866575,
           "spike_count": 7,
-          "subprocess_wall_ns": 245241321
+          "subprocess_wall_ns": 156814487
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 16958881,
-          "max_rss_kib": 38296,
+          "import_ns": 16442500,
+          "max_rss_kib": 47600,
           "opto_pulse_count": 4,
-          "pipeline_ns": 2772036,
+          "pipeline_ns": 1104714,
           "spike_count": 7,
-          "subprocess_wall_ns": 320157357
+          "subprocess_wall_ns": 179199094
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 15843856,
-          "max_rss_kib": 38364,
+          "import_ns": 29433402,
+          "max_rss_kib": 47484,
           "opto_pulse_count": 4,
-          "pipeline_ns": 2120570,
+          "pipeline_ns": 1249452,
           "spike_count": 7,
-          "subprocess_wall_ns": 356732522
+          "subprocess_wall_ns": 273149245
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 15486401,
-          "max_rss_kib": 38284,
+          "import_ns": 17697080,
+          "max_rss_kib": 47508,
           "opto_pulse_count": 4,
-          "pipeline_ns": 2666710,
+          "pipeline_ns": 1615452,
           "spike_count": 7,
-          "subprocess_wall_ns": 670287550
+          "subprocess_wall_ns": 223070442
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 29335595,
-          "max_rss_kib": 38312,
+          "import_ns": 22470893,
+          "max_rss_kib": 47396,
           "opto_pulse_count": 4,
-          "pipeline_ns": 6293151,
+          "pipeline_ns": 1847974,
           "spike_count": 7,
-          "subprocess_wall_ns": 697481612
+          "subprocess_wall_ns": 283223430
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 15194819,
-          "max_rss_kib": 38296,
+          "import_ns": 17654149,
+          "max_rss_kib": 47364,
           "opto_pulse_count": 4,
-          "pipeline_ns": 2205752,
+          "pipeline_ns": 1131092,
           "spike_count": 7,
-          "subprocess_wall_ns": 569854318
+          "subprocess_wall_ns": 248235424
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 14771578,
-          "max_rss_kib": 38276,
+          "import_ns": 26197030,
+          "max_rss_kib": 47460,
           "opto_pulse_count": 4,
-          "pipeline_ns": 2070943,
+          "pipeline_ns": 1271299,
           "spike_count": 7,
-          "subprocess_wall_ns": 360577428
+          "subprocess_wall_ns": 217223414
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 34056290,
-          "max_rss_kib": 38340,
+          "import_ns": 18972291,
+          "max_rss_kib": 47380,
           "opto_pulse_count": 4,
-          "pipeline_ns": 4267070,
+          "pipeline_ns": 1668998,
           "spike_count": 7,
-          "subprocess_wall_ns": 590748167
+          "subprocess_wall_ns": 249725848
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 39354203,
-          "max_rss_kib": 38316,
+          "import_ns": 22240674,
+          "max_rss_kib": 47380,
           "opto_pulse_count": 4,
-          "pipeline_ns": 2222851,
+          "pipeline_ns": 2057486,
           "spike_count": 7,
-          "subprocess_wall_ns": 315612665
+          "subprocess_wall_ns": 293560211
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 12654077,
-          "max_rss_kib": 38200,
+          "import_ns": 73986924,
+          "max_rss_kib": 47460,
           "opto_pulse_count": 4,
-          "pipeline_ns": 1971330,
+          "pipeline_ns": 2111110,
           "spike_count": 7,
-          "subprocess_wall_ns": 190373027
+          "subprocess_wall_ns": 466158847
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 10864242,
-          "max_rss_kib": 38352,
+          "import_ns": 21865621,
+          "max_rss_kib": 47452,
           "opto_pulse_count": 4,
-          "pipeline_ns": 1191051,
+          "pipeline_ns": 1536434,
           "spike_count": 7,
-          "subprocess_wall_ns": 145242771
+          "subprocess_wall_ns": 274238268
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 8898318,
-          "max_rss_kib": 38388,
+          "import_ns": 20038072,
+          "max_rss_kib": 47340,
           "opto_pulse_count": 4,
-          "pipeline_ns": 901332,
+          "pipeline_ns": 2459005,
           "spike_count": 7,
-          "subprocess_wall_ns": 133832131
+          "subprocess_wall_ns": 294091417
         },
         {
           "aer_event_count": 7,
           "bitstream_count": 4,
           "canonical_bytes": 6865,
           "canonical_sha256": "2491dc73a2de93a45a1cc944539c170b151403e42b973b18806143f318b7d669",
-          "import_ns": 20109135,
-          "max_rss_kib": 38216,
+          "import_ns": 24241784,
+          "max_rss_kib": 47520,
           "opto_pulse_count": 4,
-          "pipeline_ns": 2286794,
+          "pipeline_ns": 1862816,
           "spike_count": 7,
-          "subprocess_wall_ns": 408192766
+          "subprocess_wall_ns": 293585002
         }
       ],
       "spike_count": 7,
       "subprocess_wall_ns": {
-        "max": 697481612,
-        "mean": 348959121.4,
-        "median": 315759986.0,
-        "min": 133832131
+        "max": 466158847,
+        "mean": 218526146.66666666,
+        "median": 202042096.5,
+        "min": 141813278
       }
     }
   },
@@ -916,13 +916,13 @@
     "src/sc_neurocore/bioware/bioware_audit.py": "13acaafca65eb5a4eadf3b55004b1a3683856a351faa67e2d25213cb9f440485",
     "src/sc_neurocore/bioware/bioware_contracts.py": "4cf08f7000c92f2f7486d5ba2ce19065513ab12dd07c8c3156064ccb42176db4",
     "src/sc_neurocore/bioware/bioware_encoding.py": "4e0eec5573f2b1be8aa49bafcae219fcc87fc9a79cac3e4b2e36cb27f6baaff9",
-    "src/sc_neurocore/bioware/bioware_experiment.py": "c02fd4da6ca7202554c39b07c8d41be66781156d273fd148dd63582dd1e30bbf",
+    "src/sc_neurocore/bioware/bioware_experiment.py": "a493e9eb32247c41d71d7f1a8ff75f1b297ea16a8915f782c1532faaa3d4784e",
     "src/sc_neurocore/bioware/bioware_fitness.py": "1b55efd0f53a24e174ffd7fc45c62aead9f34284914ddb7f3dc0d502ab33072b",
     "src/sc_neurocore/bioware/bioware_plasticity.py": "466a2d1a78e37639f09fece6fa06376819052268314fdbe3a80ed7a75dfabbea",
     "src/sc_neurocore/bioware/bioware_session.py": "95063fca14dfa5b2fe3b959e627aaaad86c25ad94f616d6b221170f703b6b14c",
     "src/sc_neurocore/bioware/bioware_validation.py": "1bfbea358cf00e05288c1e62ccddace74a83102420af3192461d29e8ad1e22ef"
   },
-  "source_sha256": "1ff013f5aba6ce592d391c1dfb862430de952de39d9e5f604c53231bc6690981",
+  "source_sha256": "751103e4f56db2ea314ba8c437d2cb92fbf3cc77203f4222146e3d424a916905",
   "variants": [
     {
       "git_head": null,
@@ -938,7 +938,7 @@
       "surface_dirty": null
     },
     {
-      "git_head": "2a5a9de3bc2b20ca9f680b0cbba1c3c93866e351",
+      "git_head": "343a271c20f8d58bb47c2a53d389e8fd4de3497e",
       "label": "candidate",
       "local_path_recorded": false,
       "source_file_count": 12,
@@ -950,15 +950,15 @@
         "src/sc_neurocore/bioware/bioware_audit.py": "13acaafca65eb5a4eadf3b55004b1a3683856a351faa67e2d25213cb9f440485",
         "src/sc_neurocore/bioware/bioware_contracts.py": "4cf08f7000c92f2f7486d5ba2ce19065513ab12dd07c8c3156064ccb42176db4",
         "src/sc_neurocore/bioware/bioware_encoding.py": "4e0eec5573f2b1be8aa49bafcae219fcc87fc9a79cac3e4b2e36cb27f6baaff9",
-        "src/sc_neurocore/bioware/bioware_experiment.py": "c02fd4da6ca7202554c39b07c8d41be66781156d273fd148dd63582dd1e30bbf",
+        "src/sc_neurocore/bioware/bioware_experiment.py": "a493e9eb32247c41d71d7f1a8ff75f1b297ea16a8915f782c1532faaa3d4784e",
         "src/sc_neurocore/bioware/bioware_fitness.py": "1b55efd0f53a24e174ffd7fc45c62aead9f34284914ddb7f3dc0d502ab33072b",
         "src/sc_neurocore/bioware/bioware_plasticity.py": "466a2d1a78e37639f09fece6fa06376819052268314fdbe3a80ed7a75dfabbea",
         "src/sc_neurocore/bioware/bioware_session.py": "95063fca14dfa5b2fe3b959e627aaaad86c25ad94f616d6b221170f703b6b14c",
         "src/sc_neurocore/bioware/bioware_validation.py": "1bfbea358cf00e05288c1e62ccddace74a83102420af3192461d29e8ad1e22ef"
       },
-      "source_ref": "2a5a9de3bc2b20ca9f680b0cbba1c3c93866e351",
-      "source_sha256": "1ff013f5aba6ce592d391c1dfb862430de952de39d9e5f604c53231bc6690981",
-      "surface_dirty": false
+      "source_ref": "working-tree",
+      "source_sha256": "751103e4f56db2ea314ba8c437d2cb92fbf3cc77203f4222146e3d424a916905",
+      "surface_dirty": true
     }
   ]
 }

@@ -239,8 +239,8 @@ assert result.round == result["round"] == 1
 
 ## Verification and benchmark evidence
 
-Focused verification executes 200 tests and covers all 1,052 production
-statements and 384 branches in the Bioware package. Source and tests are
+Focused verification executes 204 tests and covers all 1,055 production
+statements and 386 branches in the Bioware package. Source and tests are
 responsibility-sized, the module import graph is acyclic, the facade and package
 objects are identical, and historical pickle paths remain valid.
 
@@ -251,10 +251,10 @@ canonical bytes with SHA-256
 
 | Local diagnostic metric | Parent median | Modular candidate median | Delta |
 | --- | ---: | ---: | ---: |
-| Pipeline | 2.214 ms | 2.508 ms | +13.28% |
-| Import | 15.699 ms | 23.056 ms | +46.87% |
-| Subprocess wall | 315.760 ms | 341.228 ms | +8.07% |
-| Maximum RSS | 38,312 KiB | 38,670 KiB | +0.93% |
+| Pipeline | 1.124 ms | 1.244 ms | +10.67% |
+| Import | 16.669 ms | 26.973 ms | +61.81% |
+| Subprocess wall | 202.042 ms | 229.966 ms | +13.82% |
+| Maximum RSS | 47,424 KiB | 47,294 KiB | -0.27% |
 
 The capture used taskset affinity but no exclusive isolated core, the CPU
 governor was `powersave`, and host load was high. These numbers are local

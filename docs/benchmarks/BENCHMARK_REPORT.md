@@ -146,10 +146,10 @@ Both variants produced exactly 6,865 canonical bytes with SHA-256
 
 | Local diagnostic metric | Parent median | Modular candidate median | Delta |
 | --- | ---: | ---: | ---: |
-| Pipeline | 2.214 ms | 2.508 ms | +13.28% |
-| Import | 15.699 ms | 23.056 ms | +46.87% |
-| Subprocess wall | 315.760 ms | 341.228 ms | +8.07% |
-| Maximum RSS | 38,312 KiB | 38,670 KiB | +0.93% |
+| Pipeline | 1.124 ms | 1.244 ms | +10.67% |
+| Import | 16.669 ms | 26.973 ms | +61.81% |
+| Subprocess wall | 202.042 ms | 229.966 ms | +13.82% |
+| Maximum RSS | 47,424 KiB | 47,294 KiB | -0.27% |
 
 The run used taskset affinity but not a kernel-reserved isolated core. The
 workstation was under concurrent load and its governor was `powersave`.
