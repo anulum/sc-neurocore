@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 22,
-    "outdated": 158,
+    "current": 23,
+    "outdated": 157,
     "reviewed": 0,
     "unbound": 175
   },
@@ -13,8 +13,8 @@
   "catalogue_models": 185,
   "cited_records": 89,
   "record_currency_totals": {
-    "current": 3,
-    "outdated": 85,
+    "current": 4,
+    "outdated": 84,
     "reviewed": 0,
     "unbound": 1
   },
@@ -1087,10 +1087,7 @@
       "records": [
         {
           "attribution": "bound_script",
-          "changed": [
-            "engine/src/rk4_neurons.rs"
-          ],
-          "currency": "outdated",
+          "currency": "current",
           "name": "bench_izhikevich2007_simulate.json",
           "script": "bench_izhikevich2007_simulate.py"
         }
