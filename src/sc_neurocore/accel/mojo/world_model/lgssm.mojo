@@ -33,8 +33,16 @@
 #   - All matrices are flat row-major Float64 (matches the Python +
 #     Rust + Julia + Go convention).
 
+from std.ffi import external_call
 from std.memory import UnsafePointer, alloc
-from std.math import log, pi, sqrt, nan
+from std.math import pi, sqrt, nan
+
+
+# Logarithm of the C library, as in the other kernels: that of Mojo's own library is exact to
+# about 3e-9 only, and the likelihood adds one per observed value and step.
+@always_inline
+def _log(x: Float64) -> Float64:
+    return external_call["log", Float64](x)
 
 
 # ─── pointer helper ──────────────────────────────────────────────
@@ -203,7 +211,7 @@ def kalman_filter_c(
         P_pred[i] = sigma0[i]
 
     var log_lik_acc: Float64 = 0.0
-    var two_pi_log = log(2.0 * pi)
+    var two_pi_log = _log(2.0 * pi)
 
     for t in range(t_len):
         # Record predicted state
@@ -260,7 +268,7 @@ def kalman_filter_c(
         # log |S| = 2 sum log diag(L)
         var logdet_S: Float64 = 0.0
         for i in range(p_dim):
-            logdet_S += 2.0 * log(S_mat[i * p_dim + i])
+            logdet_S += 2.0 * _log(S_mat[i * p_dim + i])
 
         # s_inv_innov = S^{-1} * innov via two triangular solves
         for i in range(p_dim):

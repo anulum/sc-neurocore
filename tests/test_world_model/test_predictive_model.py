@@ -34,6 +34,7 @@ NATIVE_BACKENDS: tuple[ExplicitBackendName, ...] = (
 
 
 def _controlled_observations() -> tuple[FloatArray, FloatArray]:
+    """Return a series of observations of the controlled scalar model and its controls."""
     model = controlled_scalar_model()
     controls = np.random.default_rng(928).normal(size=(80, 1))
     _, observations = simulate_model(
@@ -140,4 +141,4 @@ def test_all_maintained_native_filters_match_controlled_python_result() -> None:
             reference.pred_covariances,
             atol=1e-9,
         )
-        assert abs(candidate.log_likelihood - reference.log_likelihood) <= 1e-7
+        assert abs(candidate.log_likelihood - reference.log_likelihood) <= 1e-9

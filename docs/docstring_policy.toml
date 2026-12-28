@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6875
+expected_file_count = 6878
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -27559,3 +27559,15 @@ rationale = "Filter on hosts whose kernel hands back something else than the mom
 [[file]]
 path = "tests/test_world_model/test_kalman_filter_without_an_answer.py"
 rationale = "Ask every backend of the Kalman filter for models that have no finite answer."
+
+[[file]]
+path = "tests/test_world_model/test_kalman_filter_long_series.py"
+rationale = "Compare the likelihood of a long series of observations between the backends."
+
+[[file]]
+path = "tests/test_world_model/test_kalman_filter.py"
+rationale = "Inference, validation, numerical, and installed-backend Kalman contracts."
+
+[[file]]
+path = "tests/test_world_model/test_predictive_model.py"
+rationale = "Facade integration, backend resolution, and cross-language parity contracts."

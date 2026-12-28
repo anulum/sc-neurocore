@@ -236,21 +236,22 @@ reserved. These numbers are regression evidence for this host only.
 
 | Backend | Probe (ms) | Median (ms) | Min (ms) | Max (ms) | Python / median | Max array delta | Likelihood delta |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Python | 0.009727 | 17.040280 | 12.575479 | 25.622894 | 1.000000 | 0 | 0 |
-| Rust | 0.004240 | 4.275171 | 2.705827 | 8.284974 | 3.985871 | 4.44e-15 | 1.14e-13 |
-| Julia | 4247.818846 | 3.576694 | 2.313862 | 94.351578 | 4.764254 | 4.00e-15 | 0 |
-| Go | 0.392578 | 2.529568 | 1.865242 | 3.661379 | 6.736439 | 4.44e-15 | 5.68e-14 |
-| Mojo | 8.963508 | 2.090720 | 1.662221 | 3.149677 | 8.150436 | 3.55e-15 | 8.52e-08 |
+| Python | 0.004055 | 22.294294 | 15.218377 | 31.144030 | 1.000000 | 0 | 0 |
+| Rust | 0.002491 | 4.595693 | 3.230661 | 6.585841 | 4.851128 | 4.44e-15 | 1.14e-13 |
+| Julia | 4943.602464 | 4.028625 | 2.643609 | 5.837402 | 5.533971 | 4.00e-15 | 0 |
+| Go | 0.562300 | 2.964589 | 2.246700 | 6.913868 | 7.520197 | 4.44e-15 | 5.68e-14 |
+| Mojo | 12.122055 | 2.550863 | 1.965906 | 8.706268 | 8.739903 | 3.55e-15 | 1.14e-13 |
 
 The exact warm ranking was Mojo, Go, Julia, Rust, Python. The stable dispatch
 remains Mojo, Go, Rust, Julia, Python: the artifact records Rust-before-Julia
 as the sole declared warm-order exception because Rust is already imported and
-the Julia probe incurred 4.25 seconds of runtime initialisation. All parity
-deltas remain inside the committed `1e-9` array and `1e-7` likelihood limits.
+the Julia probe incurred 4.94 seconds of runtime initialisation. All parity
+deltas remain inside the committed limit of `1e-9`, for the arrays and for the
+likelihood.
 
-Python-only RTS smoothing measured 7.857044 ms median
-(6.322397–12.439990 ms). Ten EM iterations measured 281.534974 ms median
-(218.524858–602.855902 ms). The artifact records every raw sample, so timing
+Python-only RTS smoothing measured 6.824536 ms median
+(6.456657–7.836896 ms). Ten EM iterations measured 317.314256 ms median
+(249.806979–467.051861 ms). The artifact records every raw sample, so timing
 dispersion remains visible rather than being discarded.
 
 ## Verification surfaces
@@ -263,6 +264,8 @@ dispersion remains visible rather than being discarded.
   validation, and installed-backend parity.
 - `test_kalman_filter_without_an_answer.py`: the same refusal from every backend
   for a singular innovation covariance and for moments beyond `float64`.
+- `test_kalman_filter_long_series.py`: the likelihood of 4,000 steps from every
+  kernel against the Python path.
 - `test_rts_smoother.py`: exact multivariate batch conditioning and lag
   orientation.
 - `test_em_learner.py`: controlled sufficient statistics, monotonicity,

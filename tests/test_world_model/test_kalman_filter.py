@@ -25,6 +25,7 @@ from _predictive_model_test_support import (
 
 
 def test_filter_returns_finite_moments_and_likelihood() -> None:
+    """Every moment of a random model is finite and has the shape of the series."""
     model = LinearGaussianSSM.random(3, 2, seed=11)
     observations = np.random.default_rng(11).normal(size=(30, 2))
     result = KalmanFilter(model).filter(observations, backend="python")
@@ -37,6 +38,7 @@ def test_filter_returns_finite_moments_and_likelihood() -> None:
 
 
 def test_scalar_first_update_matches_closed_form_gaussian_conditioning() -> None:
+    """The first update of a scalar walk is the conditioning of two Gaussians."""
     model = scalar_random_walk()
     result = KalmanFilter(model).filter(np.array([[2.0]]), backend="python")
 
@@ -49,6 +51,7 @@ def test_scalar_first_update_matches_closed_form_gaussian_conditioning() -> None
 
 
 def test_low_measurement_noise_tracks_observations() -> None:
+    """With little sensor noise the filtered state follows the observations."""
     model = LinearGaussianSSM(
         A=np.array([[1.0]]),
         B=np.zeros((1, 0)),
@@ -66,6 +69,7 @@ def test_low_measurement_noise_tracks_observations() -> None:
 
 
 def test_high_measurement_noise_preserves_prior_scale() -> None:
+    """With much sensor noise the filtered state stays near its start."""
     model = LinearGaussianSSM(
         A=np.array([[1.0]]),
         B=np.zeros((1, 0)),
@@ -83,6 +87,7 @@ def test_high_measurement_noise_preserves_prior_scale() -> None:
 
 
 def test_control_terms_affect_observation_and_transition_predictions() -> None:
+    """A control input enters both the observation and the next state."""
     model = LinearGaussianSSM(
         A=np.array([[1.0]]),
         B=np.array([[2.0]]),
@@ -118,11 +123,13 @@ def test_filter_rejects_invalid_observation_sequences(
     observations: FloatArray,
     message: str,
 ) -> None:
+    """Observations of another shape, or without a finite value, are refused."""
     with pytest.raises(ValueError, match=message):
         KalmanFilter(scalar_random_walk()).filter(observations, backend="python")
 
 
 def test_filter_rejects_missing_malformed_and_non_finite_controls() -> None:
+    """A model with a control input needs finite controls of its shape."""
     model = controlled_scalar_model()
     observations = np.zeros((3, 1))
     with pytest.raises(ValueError, match="controls must have shape"):
@@ -138,6 +145,7 @@ def test_filter_rejects_missing_malformed_and_non_finite_controls() -> None:
 
 
 def test_no_control_model_rejects_non_empty_control_matrix() -> None:
+    """A model without a control input takes none."""
     with pytest.raises(ValueError, match="controls must have shape"):
         KalmanFilter(scalar_random_walk()).filter(
             np.zeros((2, 1)),
@@ -147,11 +155,13 @@ def test_no_control_model_rejects_non_empty_control_matrix() -> None:
 
 
 def test_filter_rejects_unknown_backend() -> None:
+    """A name that is no backend is refused."""
     with pytest.raises(ValueError, match="backend must be"):
         KalmanFilter(scalar_random_walk()).filter(np.zeros((2, 1)), backend="cuda")
 
 
 def test_filter_fails_closed_if_model_is_corrupted_after_validation() -> None:
+    """A noise that turned negative after the model was made has no answer."""
     model = scalar_random_walk()
     model.R = np.array([[-2.0]])
     with pytest.raises(np.linalg.LinAlgError, match="innovation covariance"):
@@ -159,6 +169,7 @@ def test_filter_fails_closed_if_model_is_corrupted_after_validation() -> None:
 
 
 def test_filtered_and_predicted_covariances_remain_symmetric_psd() -> None:
+    """Eighty steps leave every covariance symmetric and without a negative direction."""
     model = LinearGaussianSSM.random(4, 3, seed=22)
     observations = np.random.default_rng(22).normal(size=(80, 3))
     result = KalmanFilter(model).filter(observations, backend="python")
@@ -172,6 +183,7 @@ def test_filtered_and_predicted_covariances_remain_symmetric_psd() -> None:
 
 
 def test_each_installed_native_backend_matches_controlled_python_filter() -> None:
+    """Each kernel of the host gives the numbers of Python for a controlled scalar model."""
     model = controlled_scalar_model()
     rng = np.random.default_rng(510)
     controls = rng.normal(size=(40, 1))
@@ -198,13 +210,14 @@ def test_each_installed_native_backend_matches_controlled_python_filter() -> Non
         np.testing.assert_allclose(candidate.covariances, reference.covariances, atol=1e-9)
         assert candidate.log_likelihood == pytest.approx(
             reference.log_likelihood,
-            abs=1e-7,
+            abs=1e-9,
         )
 
     assert exercised, "focused environment must provide at least one native LGSSM backend"
 
 
 def test_all_backends_handle_observation_dimension_wider_than_state() -> None:
+    """Three sensors of one state give the same numbers with every backend."""
     model = LinearGaussianSSM(
         A=np.array([[0.8]]),
         B=np.array([[0.3]]),
@@ -255,5 +268,5 @@ def test_all_backends_handle_observation_dimension_wider_than_state() -> None:
         )
         assert candidate.log_likelihood == pytest.approx(
             reference.log_likelihood,
-            abs=1e-7,
+            abs=1e-9,
         )

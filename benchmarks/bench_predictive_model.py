@@ -75,7 +75,7 @@ SOURCE_PATHS = (
     "benchmarks/bench_predictive_model.py",
 )
 ARRAY_PARITY_ATOL = 1e-9
-LIKELIHOOD_PARITY_ATOL = 1e-7
+LIKELIHOOD_PARITY_ATOL = 1e-9
 DISPATCH_MATERIALITY_RATIO = 1.10
 
 T = TypeVar("T")
