@@ -15,6 +15,11 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 
 
+#: Bytes that SQLite writes beside a lock of the Studio while it is held. A lower limit refuses
+#: the lock before anything else is written.
+LOCK_JOURNAL_BYTES = 512
+
+
 @contextmanager
 def file_size_limit(limit: int) -> Iterator[None]:
     """Lower the soft ``RLIMIT_FSIZE`` of this process and its children, then restore it.

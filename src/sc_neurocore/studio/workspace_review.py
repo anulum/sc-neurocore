@@ -30,7 +30,6 @@ from __future__ import annotations
 
 import json
 import math
-import os
 import re
 import secrets
 from dataclasses import asdict, dataclass
@@ -38,7 +37,7 @@ from pathlib import Path
 from typing import Any, TypeGuard
 
 from sc_neurocore.refusals import AuthoredRefusal
-from sc_neurocore.studio.workspace_schema import flush_directory
+from sc_neurocore.studio.appended_lines import append_line
 from sc_neurocore.studio.workspace_store import WorkspaceStore, state_digest
 
 REVIEW_SCHEMA_VERSION = "studio.workspace-review.v1"
@@ -195,28 +194,6 @@ def _read(store: WorkspaceStore, name: str) -> list[ReviewComment]:
     return comments
 
 
-def _append(path: Path, line: str) -> None:
-    """Add one line to the file, or leave the file as it was when that fails.
-
-    A last line without its line feed is completed first, so that two records never share
-    a line.
-    """
-    with path.open("a+b", buffering=0) as handle:
-        size = handle.seek(0, os.SEEK_END)
-        handle.seek(max(size - 1, 0))
-        joint = "\n" if handle.read(1) not in (b"", b"\n") else ""
-        rest = memoryview(f"{joint}{line}\n".encode())
-        try:
-            while rest:
-                rest = rest[handle.write(rest) :]
-            os.fsync(handle.fileno())
-            if not size:
-                flush_directory(path.parent)
-        except OSError:
-            handle.truncate(size)
-            raise
-
-
 def _unreadable_revision(revision: int) -> str:
     return f"revision {revision}, which the review is about, cannot be read"
 
@@ -361,7 +338,8 @@ def add_comment(
             submission_key=submission_key,
         )
         record = comment.public() if submission_key is None else asdict(comment)
-        _append(_path(store, name), json.dumps(record, sort_keys=True, ensure_ascii=False))
+        line = json.dumps(record, sort_keys=True, ensure_ascii=False)
+        append_line(_path(store, name), line.encode())
     return comment
 
 

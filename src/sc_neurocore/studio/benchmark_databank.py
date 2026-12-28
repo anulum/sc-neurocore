@@ -13,8 +13,9 @@ from __future__ import annotations
 import json
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
+from sc_neurocore.studio.appended_lines import append_line
 from sc_neurocore.studio.workspace_lock import workspace_lock
 
 DEFAULT_DATABANK_MAX_BYTES = 16 * 1024 * 1024
@@ -33,27 +34,50 @@ class BenchmarkDatabankCapacityError(ValueError):
         )
 
 
-def _read_records(path: Path, *, max_bytes: int, max_records: int) -> list[bytes]:
+class BenchmarkDatabankDamaged(ValueError):
+    """A stored line holds no contribution; nothing is read or added until it is repaired.
+
+    Its text names the line and never what is stored there.
+    """
+
+    def to_public_detail(self) -> dict[str, str]:
+        """Return the public error detail, which holds no path and no stored text."""
+        return {
+            "error": "benchmark_databank_damaged",
+            "reason": f"{self}. No contribution was shown or added, and the file is unchanged.",
+        }
+
+
+class _Stored(NamedTuple):
+    """The lines of the store that hold something, each with its number, and its size."""
+
+    rows: list[tuple[int, bytes]]
+    size: int
+    complete: bool
+
+
+def _read_records(path: Path, *, max_bytes: int, max_records: int) -> _Stored:
     """Read JSONL bytes within both budgets before parsing or admitting an append."""
     if max_bytes <= 0 or max_records <= 0:
         raise ValueError("Benchmark databank budgets must be positive.")
+    rows: list[tuple[int, bytes]] = []
+    total = number = 0
+    last = b"\n"
     if not path.exists():
-        return []
-    rows: list[bytes] = []
-    total = 0
+        return _Stored(rows, total, complete=True)
     with path.open("rb") as stream:
         if stream.seek(0, 2) > max_bytes:
             raise BenchmarkDatabankCapacityError()
         stream.seek(0)
         while line := stream.readline(min(MAX_DATABANK_RECORD_BYTES, max_bytes) + 1):
-            total += len(line)
+            total, number, last = total + len(line), number + 1, line
             if total > max_bytes or len(line) > MAX_DATABANK_RECORD_BYTES:
                 raise BenchmarkDatabankCapacityError()
             if line.strip():
                 if len(rows) >= max_records:
                     raise BenchmarkDatabankCapacityError()
-                rows.append(line)
-    return rows
+                rows.append((number, line))
+    return _Stored(rows, total, last.endswith(b"\n"))
 
 
 def append_databank(
@@ -65,28 +89,53 @@ def append_databank(
 ) -> None:
     """Append one complete record only if it fits both store budgets.
 
-    A process-shared lock covers the capacity check and append. A capacity
-    refusal leaves existing bytes unchanged. Each JSON record is also limited
-    to one MiB, independent of the total store budget.
+    A process-shared lock covers the capacity check and append. A refusal and
+    a failed write leave existing bytes unchanged. Each JSON record is also
+    limited to one MiB, independent of the total store budget.
+
+    Parameters
+    ----------
+    path : Path
+        File of the store; it is made when it does not exist.
+    payload : dict[str, Any]
+        The record.
+    max_bytes : int, default=DEFAULT_DATABANK_MAX_BYTES
+        Byte budget of the store.
+    max_records : int, default=DEFAULT_DATABANK_MAX_RECORDS
+        Record budget of the store.
+
+    Raises
+    ------
+    BenchmarkDatabankCapacityError
+        The record is too long, or it does not fit one of the budgets.
+    BenchmarkDatabankDamaged
+        A stored line holds no contribution.
+    OSError
+        The record could not be stored; the file is as it was before.
     """
-    encoded = (json.dumps(payload, separators=(",", ":")) + "\n").encode("utf-8")
-    if len(encoded) > min(max_bytes, MAX_DATABANK_RECORD_BYTES):
+    encoded = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+    if len(encoded) + 1 > min(max_bytes, MAX_DATABANK_RECORD_BYTES):
         raise BenchmarkDatabankCapacityError(record_too_large=True)
     canonical = path.expanduser().resolve()
     with workspace_lock(canonical.parent, f"benchmark-{canonical.name}"):
-        rows = _read_records(canonical, max_bytes=max_bytes, max_records=max_records)
-        size = canonical.stat().st_size if canonical.exists() else 0
-        if len(rows) >= max_records or size + len(encoded) > max_bytes:
+        stored = _read_records(canonical, max_bytes=max_bytes, max_records=max_records)
+        for number, line in stored.rows:
+            _record(number, line)
+        size = stored.size + (0 if stored.complete else 1) + len(encoded) + 1
+        if len(stored.rows) >= max_records or size > max_bytes:
             raise BenchmarkDatabankCapacityError()
-        with canonical.open("ab") as stream:
-            stream.write(encoded)
+        append_line(canonical, encoded)
 
 
-def _record(line: bytes) -> dict[str, Any]:
+def _record(number: int, line: bytes) -> dict[str, Any]:
     """Parse one stored line, which holds one object."""
-    record = json.loads(line)
+    damaged = f"line {number} of the benchmark databank holds no complete contribution"
+    try:
+        record: object = json.loads(line)
+    except (ValueError, RecursionError) as exc:
+        raise BenchmarkDatabankDamaged(damaged) from exc
     if not isinstance(record, dict):
-        raise ValueError("Benchmark databank record must be an object.")
+        raise BenchmarkDatabankDamaged(damaged)
     return record
 
 
@@ -132,15 +181,18 @@ def iterate_databank(path: Path, *, max_bytes: int, max_records: int) -> Iterato
     ------
     BenchmarkDatabankCapacityError
         The store is beyond one of its budgets.
+    BenchmarkDatabankDamaged
+        A stored line holds no contribution.
     ValueError
-        A budget is not positive, or a line does not hold a JSON object.
+        A budget is not positive.
     """
     canonical = path.expanduser().resolve()
     if not canonical.exists():
         return
     with workspace_lock(canonical.parent, f"benchmark-{canonical.name}"):
-        rows = _read_records(canonical, max_bytes=max_bytes, max_records=max_records)
-    yield from map(_record, rows)
+        stored = _read_records(canonical, max_bytes=max_bytes, max_records=max_records)
+    for number, line in stored.rows:
+        yield _record(number, line)
 
 
 def read_databank(
@@ -157,5 +209,5 @@ def read_databank(
     if not canonical.exists():
         return []
     with workspace_lock(canonical.parent, f"benchmark-{canonical.name}"):
-        rows = _read_records(canonical, max_bytes=max_bytes, max_records=max_records)
-        return [_record(line) for line in rows[offset : offset + limit]]
+        stored = _read_records(canonical, max_bytes=max_bytes, max_records=max_records)
+        return [_record(number, line) for number, line in stored.rows[offset : offset + limit]]

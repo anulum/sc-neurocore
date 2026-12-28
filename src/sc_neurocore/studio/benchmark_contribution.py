@@ -338,8 +338,10 @@ def databank_leaderboard(
     ------
     BenchmarkDatabankCapacityError
         The store is beyond one of its budgets.
+    BenchmarkDatabankDamaged
+        A stored line holds no contribution.
     ValueError
-        The page is outside its bounds, or a stored line does not hold a JSON object.
+        The page is outside its bounds.
     """
     require_page(limit, offset, max_records)
     entries: list[dict[str, Any]] = []

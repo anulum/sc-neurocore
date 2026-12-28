@@ -175,20 +175,40 @@ def test_valid_run_contribution_and_leaderboard_preserve_full_submission(
     }
 
 
-def test_corrupt_databank_uses_shared_generic_input_refusal(
-    benchmark_surface: tuple[TestClient, Path, dict[str, object]],
+@pytest.mark.parametrize(
+    "broken",
+    [
+        b'{"operator-private-key-19": broken/private/path}\n',
+        b'{"schema_version": "scpn.bench',
+        b'["operator-private-key-19"]\n',
+        b"\xff\xfe\n",
+        b"[" * 100_000,
+    ],
+    ids=["edited", "cut-off", "no-object", "no-text", "nested"],
+)
+def test_a_damaged_databank_names_the_line_and_stays_as_it_is(
+    benchmark_surface: tuple[TestClient, Path, dict[str, object]], broken: bytes
 ) -> None:
-    """A real JSON decoding error never becomes an authored contribution diagnostic."""
-    client, path, _ = benchmark_surface
+    """Neither reading nor contributing repeats what the line holds, and nothing is added to it."""
+    client, path, submission = benchmark_surface
     previous = path.read_bytes() if path.exists() else None
     path.parent.mkdir(parents=True, exist_ok=True)
-    corrupt = b'{"operator-private-key-19": broken/private/path}\n'
+    corrupt = b"{}\n\n" + broken
     try:
         path.write_bytes(corrupt)
-        response = client.get("/api/benchmarks/databank")
-        assert response.status_code == 422, response.text
-        assert response.json() == {"detail": "Invalid input"}
-        assert path.read_bytes() == corrupt
+        for response in (
+            client.get("/api/benchmarks/databank"),
+            client.post("/api/benchmarks/contribute", json={"submission": submission}),
+        ):
+            assert response.status_code == 500, response.text
+            assert response.json() == {
+                "detail": {
+                    "error": "benchmark_databank_damaged",
+                    "reason": "line 3 of the benchmark databank holds no complete contribution. "
+                    "No contribution was shown or added, and the file is unchanged.",
+                }
+            }
+            assert path.read_bytes() == corrupt
     finally:
         if previous is None:
             path.unlink()

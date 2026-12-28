@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -18,6 +19,7 @@ from starlette.testclient import TestClient
 
 from sc_neurocore.studio import benchmark_contribution as bc
 from sc_neurocore.studio.app import create_app
+from sc_neurocore.studio.benchmark_databank import BenchmarkDatabankCapacityError
 from sc_neurocore.studio.platform import StudioRuntimeSettings
 from sc_neurocore.studio.platform.bootstrap import bootstrap_studio_admin_identity
 
@@ -216,6 +218,54 @@ def test_a_stored_row_that_cannot_be_ranked_is_left_out(
     board = client.get("/api/benchmarks/databank")
     assert board.status_code == 200, board.text
     assert [entry["handle"] for entry in board.json()["entries"]] == ["ada"]
+
+
+def test_a_last_line_without_its_line_feed_keeps_its_own_line(databank: Path) -> None:
+    """An editor may drop the last line feed; the next result does not join that line."""
+    bc.store_contribution(_small_run(), handle="ada", path=databank)
+    databank.write_bytes(databank.read_bytes().removesuffix(b"\n"))
+    bc.store_contribution(_small_run(), handle="grace", path=databank)
+    rows = bc.load_databank(path=databank)
+    assert [row["contributor"]["handle"] for row in rows] == ["ada", "grace"]
+
+
+@pytest.mark.parametrize("complete", [True, False])
+def test_the_byte_budget_counts_a_missing_line_feed(databank: Path, complete: bool) -> None:
+    """A store takes a result that fills it to the last byte and refuses one byte more."""
+    run = _small_run()
+    bc.store_contribution(run, handle="ada", path=databank)
+    one = databank.read_bytes()
+    before = one if complete else one.removesuffix(b"\n")
+    databank.write_bytes(before)
+    with pytest.raises(BenchmarkDatabankCapacityError, match="benchmark_databank_full"):
+        bc.store_contribution(run, handle="ada", path=databank, max_bytes=2 * len(one) - 1)
+    assert databank.read_bytes() == before
+    bc.store_contribution(run, handle="ada", path=databank, max_bytes=2 * len(one))
+    assert databank.read_bytes() == 2 * one
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no limit of a file's size")
+@pytest.mark.parametrize("earlier", [True, False])
+def test_a_result_that_the_disk_cuts_off_is_taken_back(
+    client: TestClient, databank: Path, earlier: bool
+) -> None:
+    """The kernel ends the write half way; the answer is an error and the next result is whole."""
+    from tests.resource_limits_support import LOCK_JOURNAL_BYTES, file_size_limit
+
+    run = _small_run()
+    bc.store_contribution(run, handle="ada", path=databank)
+    assert databank.stat().st_size > LOCK_JOURNAL_BYTES + 100
+    if not earlier:
+        databank.unlink()
+    before = databank.read_bytes() if earlier else b""
+    request = {"submission": run, "handle": "grace"}
+    with file_size_limit(len(before) + LOCK_JOURNAL_BYTES):
+        failed = client.post("/api/benchmarks/contribute", json=request)
+    assert (failed.status_code, failed.json()) == (500, {"detail": "Internal error"})
+    assert databank.read_bytes() == before
+    assert client.post("/api/benchmarks/contribute", json=request).status_code == 200
+    entries = client.get("/api/benchmarks/databank").json()["entries"]
+    assert [entry["handle"] for entry in entries] == (["ada", "grace"] if earlier else ["grace"])
 
 
 def test_store_refuses_an_identifying_submission(databank: Path) -> None:

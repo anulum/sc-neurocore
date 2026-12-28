@@ -23,7 +23,10 @@ from starlette.responses import JSONResponse, Response
 
 from sc_neurocore.compiler.precision_search import PrecisionTargetUnreachable
 from sc_neurocore.neurons.equation_refusals import EquationRefusal
-from sc_neurocore.studio.benchmark_databank import BenchmarkDatabankCapacityError
+from sc_neurocore.studio.benchmark_databank import (
+    BenchmarkDatabankCapacityError,
+    BenchmarkDatabankDamaged,
+)
 from sc_neurocore.studio.model_run_contract import ModelInputError, ModelSimulationFailure
 from sc_neurocore.studio.nir_dependency import NIRDependencyUnavailable
 from sc_neurocore.studio.platform.jobs_admission import StudioJobQueueFull
@@ -69,8 +72,9 @@ def _safe(fn: Callable[..., Any]) -> Any:
     A :class:`WorkspaceValueNotPortable` becomes HTTP 422 with the place of the value that a
     project cannot carry, so that it can be found and repaired.
 
-    A :class:`WorkspaceReviewStorageError` becomes HTTP 500 with the damaged place, because
-    the caller can neither cause nor avoid it but must know why the comments are missing.
+    A :class:`WorkspaceReviewStorageError` or :class:`BenchmarkDatabankDamaged` becomes HTTP
+    500 with the damaged place, because the caller can neither cause nor avoid it but must
+    know why the comments or results are missing.
 
     A :class:`WorkspaceLockTimeout` becomes HTTP 503: another writer held the
     workspace for the whole bounded wait, nothing was written, and the same
@@ -107,8 +111,8 @@ def _safe(fn: Callable[..., Any]) -> Any:
         raise HTTPException(status_code=409, detail=exc.to_public_detail()) from None
     except WorkspaceLockTimeout as exc:
         raise HTTPException(status_code=503, detail=exc.to_public_detail()) from None
-    except WorkspaceReviewStorageError as exc:
-        logger.error("Stored review data is damaged: %s", exc)
+    except (WorkspaceReviewStorageError, BenchmarkDatabankDamaged) as exc:
+        logger.error("Stored data is damaged: %s", exc)
         raise HTTPException(status_code=500, detail=exc.to_public_detail()) from None
     except (
         WorkspaceValueNotPortable,

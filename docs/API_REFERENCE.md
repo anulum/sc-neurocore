@@ -55172,6 +55172,28 @@ factory does not first initialise a second job manager or identity runtime.
 
 ---
 
+## Module `studio.appended_lines`
+
+### Function `append_line(path, line)`
+Add one line to a file, or leave the file as it was when that fails.
+
+A last line without its line feed is completed first, so that two records never share
+a line. The caller holds the lock of the file.
+
+Parameters
+----------
+path : Path
+    The file; it is made when it does not exist.
+line : bytes
+    The record without a line feed.
+
+Raises
+------
+OSError
+    The line could not be written or synchronised; the file is as it was before.
+
+---
+
 ## Module `studio.behavior_probe`
 
 ### Class `BehaviorObservation`
@@ -55352,8 +55374,10 @@ Raises
 ------
 BenchmarkDatabankCapacityError
     The store is beyond one of its budgets.
+BenchmarkDatabankDamaged
+    A stored line holds no contribution.
 ValueError
-    The page is outside its bounds, or a stored line does not hold a JSON object.
+    The page is outside its bounds.
 
 ---
 
@@ -55364,12 +55388,40 @@ A declared storage or record budget refused an operation without writing.
 
 - **__init__**(\*, record_too_large)
 
+### Class `BenchmarkDatabankDamaged`
+A stored line holds no contribution; nothing is read or added until it is repaired.
+
+Its text names the line and never what is stored there.
+
+- **to_public_detail**()
+  - Return the public error detail, which holds no path and no stored text.
+
 ### Function `append_databank(path, payload, *, max_bytes, max_records)`
 Append one complete record only if it fits both store budgets.
 
-A process-shared lock covers the capacity check and append. A capacity
-refusal leaves existing bytes unchanged. Each JSON record is also limited
-to one MiB, independent of the total store budget.
+A process-shared lock covers the capacity check and append. A refusal and
+a failed write leave existing bytes unchanged. Each JSON record is also
+limited to one MiB, independent of the total store budget.
+
+Parameters
+----------
+path : Path
+    File of the store; it is made when it does not exist.
+payload : dict&#91;str, Any&#93;
+    The record.
+max_bytes : int, default=DEFAULT_DATABANK_MAX_BYTES
+    Byte budget of the store.
+max_records : int, default=DEFAULT_DATABANK_MAX_RECORDS
+    Record budget of the store.
+
+Raises
+------
+BenchmarkDatabankCapacityError
+    The record is too long, or it does not fit one of the budgets.
+BenchmarkDatabankDamaged
+    A stored line holds no contribution.
+OSError
+    The record could not be stored; the file is as it was before.
 
 ### Function `require_page(limit, offset, max_records)`
 Refuse a page outside the supported bounds.
@@ -55409,8 +55461,10 @@ Raises
 ------
 BenchmarkDatabankCapacityError
     The store is beyond one of its budgets.
+BenchmarkDatabankDamaged
+    A stored line holds no contribution.
 ValueError
-    A budget is not positive, or a line does not hold a JSON object.
+    A budget is not positive.
 
 ### Function `read_databank(path, *, limit, offset, max_bytes, max_records)`
 Read one finite page while refusing a store beyond its declared budgets.

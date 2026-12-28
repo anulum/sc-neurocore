@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6139
+expected_file_count = 6140
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -243,6 +243,10 @@ rationale = "Decide on requests in worker threads, because a decision waits for 
 [[file]]
 path = "src/sc_neurocore/studio/api/system.py"
 rationale = "Expose Studio health, capability, and operator-status adapters."
+
+[[file]]
+path = "src/sc_neurocore/studio/appended_lines.py"
+rationale = "The append that Studio's comments and benchmark results share; a record is whole on the disk or not there."
 
 [[file]]
 path = "src/sc_neurocore/studio/behavior_probe.py"
