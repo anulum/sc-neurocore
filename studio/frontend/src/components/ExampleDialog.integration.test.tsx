@@ -154,7 +154,7 @@ describe.each(["template", "example"] as const)("equations that were written and
   it("stay when the reader keeps them, and nothing runs", async () => {
     await write();
     const before = studioEquationWork(get());
-    const title = kind === "template" ? get().templates.find((item) => item.name === "lif")?.description : "Threshold Behavior";
+    const title = kind === "template" ? get().templates.find((item) => item.name === "lif")?.description : "Threshold Behaviour";
     for (const stay of [() => { button("Keep my equations").click(); }, () => { dialog()?.close(); }]) {
       await choose(kind);
       expect(dialog()?.querySelector("h2")?.textContent).toBe("Replace your equations?");
@@ -304,7 +304,7 @@ it("asks about each choice anew, with an empty name and no former reason", async
   expect(dialog()?.querySelector('[role="alert"]')).not.toBeNull();
   // The library stays within reach of a program, though not of a reader while the question is open.
   await choose("example");
-  expect(dialog()?.querySelector("p")?.textContent).toContain("Threshold Behavior");
+  expect(dialog()?.querySelector("p")?.textContent).toContain("Threshold Behaviour");
   expect(dialog()?.querySelector("input")?.value).toBe("");
   expect(dialog()?.querySelector('[role="alert"]')).toBeNull();
 });

@@ -58,7 +58,7 @@ test("a precision verdict says that the current it was reached with has changed"
 
 test("a trace whose settings were refused says that it is not theirs", { tag: "@installed-journey:outdated-refused-settings" }, async ({ page }) => {
   const simulated = answered(page, "/api/simulate");
-  await page.getByRole("button", { name: "Load experiment Threshold Behavior", exact: true }).click();
+  await page.getByRole("button", { name: "Load experiment Threshold Behaviour", exact: true }).click();
   await simulated;
   const plot = page.locator("canvas[role=img]");
   await expect(plot).not.toHaveAccessibleName(new RegExp(OUTDATED));

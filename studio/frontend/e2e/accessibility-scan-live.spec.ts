@@ -359,13 +359,13 @@ test("workbench preset, model and delay controls respond through their pointer t
   expect(kernel).toMatchObject({ centre_q88: expect.any(Number) });
   expect(kernel).not.toMatchObject({ centre_q88: 768 });
 
-  const preset = page.getByRole("button", { name: "Load experiment Threshold Behavior", exact: true });
+  const preset = page.getByRole("button", { name: "Load experiment Threshold Behaviour", exact: true });
   await minimumPointerBox(preset);
   const loaded = page.waitForResponse((response) =>
     new URL(response.url()).pathname.startsWith("/api/presets/") && response.ok());
   await preset.click({ position: { x: 10, y: 21 } });
   const selection: unknown = await (await loaded).json();
-  expect(selection).toMatchObject({ title: "Threshold Behavior" });
+  expect(selection).toMatchObject({ title: "Threshold Behaviour" });
 });
 
 test("the scanner catches an unnamed control", async ({ page }) => {

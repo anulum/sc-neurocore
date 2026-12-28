@@ -194,7 +194,7 @@ describe("the public entry on a page of its own", () => {
     expect(missing()).toEqual([]);
     expect(get().operatorStatus).not.toBeNull();
     expect(get().models.length).toBeGreaterThan(0);
-    expect(host.querySelector('[aria-label="Load experiment Threshold Behavior"]')).not.toBeNull();
+    expect(host.querySelector('[aria-label="Load experiment Threshold Behaviour"]')).not.toBeNull();
 
     // Each library can be asked for again by itself.
     dom.happyDOM.setURL(gone);

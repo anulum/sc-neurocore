@@ -235,7 +235,7 @@ export function capabilityFailureState(error: unknown): CapabilityLoadStatePatch
  * @param capabilities - The registry as it was last read.
  * @returns The counts, a headline, and the worst status present.
  */
-export function summarizeCapabilities(
+export function summariseCapabilities(
   capabilities: readonly StudioCapability[],
 ): CapabilitySummary {
   const healthy = capabilities.filter((capability) => capability.healthy).length;

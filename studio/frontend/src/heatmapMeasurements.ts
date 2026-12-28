@@ -22,7 +22,7 @@ export function heatmapRate(map: HeatmapResponse, i: number, j: number): number 
 }
 
 /**
- * Summarize only cells on the supplied axes, keeping the first peak on ties.
+ * Summarise only cells on the supplied axes, keeping the first peak on ties.
  *
  * @param map - Sweep displayed by the plot.
  * @returns Measured extrema and counts, or null when no samples are available.

@@ -25,7 +25,7 @@ const response: ProjectSaveResponse = {
 };
 
 describe("project evidence model", () => {
-  it("summarizes path-free project save evidence", () => {
+  it("summarises path-free project save evidence", () => {
     expect(buildProjectEvidenceModel(response)).toEqual({
       classification: "project_workspace",
       name: "saved-network",

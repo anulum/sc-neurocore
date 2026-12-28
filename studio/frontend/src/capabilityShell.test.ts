@@ -15,7 +15,7 @@ import {
   capabilityLoadedState,
   capabilityLoadingState,
   panelCapabilityState,
-  summarizeCapabilities,
+  summariseCapabilities,
 } from "./capabilityShell";
 
 /**
@@ -42,7 +42,7 @@ function capability(
 }
 
 describe("capability shell contract", () => {
-  it("summarizes registry health without duplicating backend state", () => {
+  it("summarises registry health without duplicating backend state", () => {
     const capabilities = [
       capability({ capability_id: "studio.api", title: "Studio API" }),
       capability({
@@ -58,7 +58,7 @@ describe("capability shell contract", () => {
       }),
     ];
 
-    expect(summarizeCapabilities(capabilities)).toEqual({
+    expect(summariseCapabilities(capabilities)).toEqual({
       total: 3,
       healthy: 2,
       unavailable: 1,
@@ -74,7 +74,7 @@ describe("capability shell contract", () => {
     const stable = capability({ capability_id: "studio.api", title: "Studio API" });
     const experimental = capability({ capability_id: "studio.network_canvas", title: "Network Canvas", status: "experimental" });
     const degraded = capability({ capability_id: "studio.rtl", title: "RTL", status: "degraded" });
-    const worst = (...list: StudioCapability[]) => summarizeCapabilities(list).worstStatus;
+    const worst = (...list: StudioCapability[]) => summariseCapabilities(list).worstStatus;
 
     expect(worst()).toBe("none");
     expect(worst(stable, stable)).toBe("stable");

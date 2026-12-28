@@ -183,7 +183,7 @@ export type AuditArchiveStatePatch =
  * @param exportPayload - The export, or `null` when none arrived.
  * @returns The summary.
  */
-export function summarizeAuditExport(
+export function summariseAuditExport(
   exportPayload: StudioAuditExport | null,
 ): AuditExportSummary {
   if (exportPayload === null) {

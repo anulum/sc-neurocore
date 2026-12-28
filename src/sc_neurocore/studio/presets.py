@@ -51,7 +51,7 @@ class _Preset(TypedDict):
 _CURATED_PRESETS: tuple[_Preset, ...] = (
     {
         "id": "threshold",
-        "title": "Threshold Behavior",
+        "title": "Threshold Behaviour",
         "description": "The input current rises steadily. Below threshold the membrane follows it without a spike; above, the neuron fires, and the stronger the input, the shorter the intervals. The transition is sharp in IF models, smooth in conductance models.",
         "mode": "ode",
         "equations": ["dv/dt = -(v - E_L) / tau_m + I / C"],

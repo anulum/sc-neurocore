@@ -8,7 +8,7 @@
 
 import { publishedDocsUrl } from "../studioDocs";
 import { useStudioStore } from "../stores/studio";
-import { summarizeCapabilities } from "../capabilityShell";
+import { summariseCapabilities } from "../capabilityShell";
 
 /**
  * What this deployment can and cannot do, along the top of the Studio.
@@ -36,7 +36,7 @@ export default function CapabilityStrip() {
 
   if (capabilities.length === 0) return null;
 
-  const summary = summarizeCapabilities(capabilities);
+  const summary = summariseCapabilities(capabilities);
   const degraded = capabilities.find((capability) => !capability.healthy);
 
   return (

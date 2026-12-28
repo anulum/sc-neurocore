@@ -37,7 +37,7 @@ const analysisMetadata: AnalysisResultMetadata = {
 };
 
 describe("plot evidence models", () => {
-  it("summarizes simulation run metadata without exposing paths", () => {
+  it("summarises simulation run metadata without exposing paths", () => {
     expect(buildSimulationEvidenceItems(simulationMetadata)).toEqual([
       { label: "class", value: "simulation" },
       { label: "source", value: "ode" },
@@ -47,7 +47,7 @@ describe("plot evidence models", () => {
     ]);
   });
 
-  it("summarizes analysis result metadata without exposing paths", () => {
+  it("summarises analysis result metadata without exposing paths", () => {
     expect(buildAnalysisEvidenceItems(analysisMetadata)).toEqual([
       { label: "type", value: "fi_curve" },
       { label: "class", value: "analysis" },

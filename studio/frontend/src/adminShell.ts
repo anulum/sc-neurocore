@@ -46,7 +46,7 @@ import type {
 } from "./api/client";
 import { refusalText } from "./api/refusalText";
 import { auditFaultText } from "./auditFaultText";
-import { summarizeAuditExport } from "./auditShell";
+import { summariseAuditExport } from "./auditShell";
 import { buildStudioReadinessModel, jobReviewAction, type StudioReadinessModel } from "./studioReadiness";
 
 /**
@@ -315,7 +315,7 @@ export interface AdminShellModel {
  * @returns The whole panel's state.
  */
 export function buildAdminShellModel(input: AdminShellInput): AdminShellModel {
-  const auditSummary = summarizeAuditExport(input.auditExport);
+  const auditSummary = summariseAuditExport(input.auditExport);
   const unhealthyCapabilities = input.capabilities.filter((capability) => !capability.healthy);
   const recentAuditEvents = input.auditExport?.events.slice(-8).reverse() ?? [];
   const auditStatus = input.operatorStatus?.audit ?? input.auditStatus;

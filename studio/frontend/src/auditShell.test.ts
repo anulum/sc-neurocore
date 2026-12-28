@@ -14,7 +14,7 @@ import {
   auditFailureState,
   auditLoadingState,
   auditStatusLoadedState,
-  summarizeAuditExport,
+  summariseAuditExport,
 } from "./auditShell";
 
 /**
@@ -73,7 +73,7 @@ function auditExport(overrides: Partial<StudioAuditExport> = {}): StudioAuditExp
 }
 
 describe("audit shell state contract", () => {
-  it("summarizes exported audit decisions without exposing paths", () => {
+  it("summarises exported audit decisions without exposing paths", () => {
     const exportPayload: StudioAuditExport = {
       configured: true,
       event_count: 6,
@@ -157,7 +157,7 @@ describe("audit shell state contract", () => {
       truncated: true,
     };
 
-    expect(summarizeAuditExport(exportPayload)).toEqual({
+    expect(summariseAuditExport(exportPayload)).toEqual({
       total: 6,
       retained: 41,
       allowed: 3,
@@ -179,16 +179,16 @@ describe("audit shell state contract", () => {
   });
 
   it("counts one event in the singular", () => {
-    expect(summarizeAuditExport(auditExport()).headline).toBe("1 event, 0 denied");
+    expect(summariseAuditExport(auditExport()).headline).toBe("1 event, 0 denied");
   });
 
   it("names no latest event for a log that holds none, and keeps it apart from an export that never arrived", () => {
-    const none = summarizeAuditExport(auditExport({ event_count: 0, events: [], retained_event_count: 0 }));
-    expect(none).toEqual({ ...summarizeAuditExport(null), sinkType: "jsonl", headline: "0 events, 0 denied" });
+    const none = summariseAuditExport(auditExport({ event_count: 0, events: [], retained_event_count: 0 }));
+    expect(none).toEqual({ ...summariseAuditExport(null), sinkType: "jsonl", headline: "0 events, 0 denied" });
   });
 
   it("returns an empty summary for unavailable exports", () => {
-    expect(summarizeAuditExport(null)).toEqual({
+    expect(summariseAuditExport(null)).toEqual({
       total: 0,
       retained: 0,
       allowed: 0,

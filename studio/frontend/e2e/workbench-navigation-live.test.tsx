@@ -117,7 +117,7 @@ it("navigates the saved design, chooses hardware without launching tools and run
     click("Open admin", readiness);
     expect(get().activeTab).toBe("admin");
     await settle();
-    click("Load experiment Threshold Behavior");
+    click("Load experiment Threshold Behaviour");
     await settle();
     expect(get().sourceMode).toBe("ode");
     click("Edit equations");
