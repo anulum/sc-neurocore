@@ -105,6 +105,11 @@ describe("event training configuration", () => {
       await enter(control(host, "Seed"), "0");
       await enter(control(host, "Gradient norm limit"), "0");
       expect(useStudioStore.getState().trainingConfig).toMatchObject({ seed: 0, max_grad_norm: 0 });
+      // Emptied, both go back to the default of the service, which is no number of the page.
+      await enter(control(host, "Seed"), "");
+      await enter(control(host, "Gradient norm limit"), "");
+      const { seed, max_grad_norm } = useStudioStore.getState().trainingConfig;
+      expect([seed, max_grad_norm]).toEqual([undefined, undefined]);
       await enter(control(host, "Batch Size"), "3");
       expect(useStudioStore.getState().trainingConfig.batch_size).toBe(3);
       await enter(control(host, "Epochs"), "");

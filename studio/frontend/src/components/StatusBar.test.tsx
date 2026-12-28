@@ -108,6 +108,9 @@ describe("StatusBar", () => {
 
     useStudioStore.setState({ isSimulating: true, busyWith: "Simulation" });
     expect(await statusText()).toContain("Simulation running…");
+
+    useStudioStore.setState({ isSimulating: true, busyWith: "" });
+    expect(await statusText()).toMatch(/^Run running…/);
   });
 
   it("keeps its status region mounted before the first result, so that result is announced", async () => {
