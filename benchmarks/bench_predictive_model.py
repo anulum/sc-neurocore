@@ -196,8 +196,40 @@ def _rust_extension_path() -> Path:
 
 
 def _display_path(path: Path) -> str:
-    """Render repository-local paths without leaking a host mount prefix."""
-    return str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else str(path)
+    """Render a path without the folders that belong to the measuring host.
+
+    Parameters
+    ----------
+    path : Path
+        A file inside or outside the repository.
+
+    Returns
+    -------
+    str
+        The path from the repository root, or the bare file name of a file
+        that lies elsewhere.
+    """
+    return str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else path.name
+
+
+def _recorded_argument(argument: str) -> str:
+    """Render one command-line argument as the record keeps it.
+
+    Parameters
+    ----------
+    argument : str
+        An argument as it was given, an option joined to its value included.
+
+    Returns
+    -------
+    str
+        The argument, with an absolute path rendered by ``_display_path``.
+    """
+    option, joint, value = (
+        argument.partition("=") if argument.startswith("--") else ("", "", argument)
+    )
+    path = Path(value)
+    return f"{option}{joint}{_display_path(path)}" if path.is_absolute() else argument
 
 
 def _binary_hashes(backends: tuple[ExplicitBackendName, ...]) -> dict[str, object]:
@@ -561,7 +593,7 @@ def run(config: BenchmarkConfig) -> dict[str, object]:
         [
             executable,
             str(SCRIPT_PATH.relative_to(ROOT)),
-            *config.argv,
+            *map(_recorded_argument, config.argv),
         ],
     )
     return {

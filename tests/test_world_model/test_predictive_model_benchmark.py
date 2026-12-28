@@ -13,13 +13,17 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shlex
 import subprocess
 import sys
 from pathlib import Path
 from typing import cast
 
+import pytest
+
 from sc_neurocore.world_model import _lgssm_backends as backends
 from tools.benchmark_evidence_gate import committed_source_hash_failures
+from tools.host_limits import time_limit
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -66,6 +70,7 @@ def _sha256(path: Path) -> str:
 
 
 def test_committed_evidence_discloses_loaded_host_scope() -> None:
+    """The record says that its host was loaded and names no folder of it."""
     payload = _payload()
     isolation = _mapping(payload["isolation"])
     host = _mapping(payload["host"])
@@ -89,6 +94,7 @@ def test_committed_evidence_discloses_loaded_host_scope() -> None:
 
 
 def test_committed_evidence_covers_all_forward_backends_with_parity() -> None:
+    """All five backends were measured, agree with Python and stand in the order of the dispatcher."""
     payload = _payload()
     availability = _mapping(payload["backend_availability"])
     dispatch_policy = _mapping(payload["dispatch_policy"])
@@ -149,6 +155,7 @@ def test_committed_evidence_covers_all_forward_backends_with_parity() -> None:
 
 
 def test_committed_evidence_binds_sources_and_native_binaries() -> None:
+    """The record carries the digests of the sources as they are and of the three native binaries."""
     payload = _payload()
     source_hashes = _mapping(payload["source_sha256"])
     binary_evidence = _mapping(payload["binary_evidence"])
@@ -180,14 +187,21 @@ def test_committed_evidence_binds_sources_and_native_binaries() -> None:
 
 
 def test_python_only_workloads_are_explicit_not_native_skips() -> None:
+    """The smoother and the learner are recorded as Python only, not as kernels that are missing."""
     python_only = _mapping(_payload()["python_only_workloads"])
     assert set(python_only) == {"rts_smoother", "em_learner"}
     for workload in python_only.values():
         assert _mapping(workload)["implementation_scope"] == "python_only"
 
 
-def test_reduced_python_cli_writes_valid_real_evidence(tmp_path: Path) -> None:
-    output_path = tmp_path / "predictive_model_benchmark.json"
+def _write_reduced_record(*output: str) -> None:
+    """Run the benchmark on its smallest workload and let it write one record.
+
+    Parameters
+    ----------
+    *output : str
+        The arguments that name the file of the record.
+    """
     environment = dict(os.environ)
     environment["PYTHONPATH"] = str(ROOT / "src")
     completed = subprocess.run(
@@ -208,20 +222,42 @@ def test_reduced_python_cli_writes_valid_real_evidence(tmp_path: Path) -> None:
             "focused benchmark contract test",
             "--isolation-note",
             "ordinary test process; no exclusive core",
-            "--json",
-            str(output_path),
+            *output,
         ],
         cwd=ROOT,
         env=environment,
         check=False,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=time_limit(60),
     )
-
     assert completed.returncode == 0, completed.stderr
+
+
+def test_reduced_python_cli_writes_valid_real_evidence(tmp_path: Path) -> None:
+    """The smallest run writes a record of exactly the workload it was asked for."""
+    output_path = tmp_path / "predictive_model_benchmark.json"
+    _write_reduced_record("--json", str(output_path))
+
     payload = _payload(output_path)
     assert payload["requested_backends"] == ["python"]
     assert set(_mapping(payload["forward_filter"])) == {"python"}
     assert _mapping(payload["binary_evidence"]) == {}
     assert _mapping(payload["workload"])["time_steps"] == 8
+
+
+@pytest.mark.parametrize("joined", [False, True], ids=["two arguments", "one argument"])
+def test_a_record_names_no_folder_of_the_host(tmp_path: Path, joined: bool) -> None:
+    """The recorded command keeps the file name and drops the folders above it."""
+    output_path = tmp_path / "record.json"
+    _write_reduced_record(
+        *([f"--json={output_path}"] if joined else ["--json", str(output_path)]),
+    )
+
+    command = shlex.split(cast(str, _payload(output_path)["command"]))
+    assert command[0] == Path(sys.executable).resolve().name
+    assert command[1] == "benchmarks/bench_predictive_model.py"
+    assert command[-1] == ("--json=record.json" if joined else "record.json")
+    text = output_path.read_text(encoding="utf-8")
+    for folder in (tmp_path, Path(sys.executable).resolve().parent, ROOT):
+        assert str(folder) not in text

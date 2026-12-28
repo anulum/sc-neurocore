@@ -2691,6 +2691,7 @@
     },
     {
       "changed": [
+        "benchmarks/bench_predictive_model.py",
         "bridge/sc_neurocore_engine/__init__.py",
         "src/sc_neurocore/world_model/_lgssm_backends.py"
       ],
