@@ -116,6 +116,27 @@ class TestPerSynapseDelays:
             _projection(np.array([1.0, 2.0], dtype=np.float64))
 
 
+class TestRefusedDelays:
+    """A delay that no run can have is refused, and none is put in its place."""
+
+    @pytest.mark.parametrize("delay", [-1.0, -1e-9, np.nan, np.inf, -np.inf])
+    def test_a_uniform_delay(self, delay: float) -> None:
+        """It is named in the refusal."""
+        with pytest.raises(ValueError, match=f"finite and not negative, got {delay}"):
+            _projection(delay)
+
+    @pytest.mark.parametrize("delay", [-1.0, -1e-9, np.nan, np.inf, -np.inf])
+    def test_one_among_the_synapses(self, delay: float) -> None:
+        """The delays of the other synapses do not hide it."""
+        with pytest.raises(ValueError, match=f"finite and not negative, got {delay}"):
+            _projection(np.array([1.0] * 4 + [delay] + [2.0] * 4))
+
+    def test_one_that_no_memory_holds(self) -> None:
+        """It does not become a synapse without delay."""
+        with pytest.raises((ValueError, OverflowError, MemoryError)):
+            _projection(np.array([1.0] * 8 + [1e19]))
+
+
 PER_SYNAPSE = np.arange(9) % 4
 
 

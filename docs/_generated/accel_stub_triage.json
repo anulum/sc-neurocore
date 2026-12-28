@@ -5904,7 +5904,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/projection.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "63/150",
+          "verbatim_line_share": "62/150",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"

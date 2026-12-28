@@ -248,8 +248,13 @@ class Projection:
         a positive request at one step. Both are stated in the class docstring
         and pinned by tests, because a delay that silently differs from the one
         asked for is a run whose recorded parameters are not the ones it used.
+        A negative delay and one that is not finite are refused.
         """
         delay = np.atleast_1d(np.asarray(delay, dtype=np.float64)).flatten()
+        usable = np.isfinite(delay) & (delay >= 0.0)
+        if not usable.all():
+            refused = delay[int(np.argmin(usable))]
+            raise ValueError(f"delay must be finite and not negative, got {refused}")
         n_synapses = len(self.data)
 
         if delay.size == 1 and delay[0] == 0.0:
@@ -279,11 +284,12 @@ class Projection:
             )
         self._delay_mode = "per_synapse"
         self.delay = delay
-        self._per_syn_delays = np.round(delay).astype(np.int64)
-        self._per_syn_delays = np.clip(self._per_syn_delays, 0, None)
-        max_d = int(self._per_syn_delays.max()) + 1
-        # Spike history ring buffer: (max_delay+1, n_source)
+        steps_each = np.round(delay)
+        max_d = int(steps_each.max()) + 1
+        # Spike history ring buffer: (max_delay+1, n_source). It comes first, because a delay that
+        # no integer holds has no room in memory either.
         self._spike_history = np.zeros((max_d, self.source.n), dtype=np.float64)
+        self._per_syn_delays = steps_each.astype(np.int64)
         self._hist_idx = 0
         self._delay_buf = None
 
