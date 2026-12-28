@@ -42,14 +42,12 @@ _MODELS = [
     ("theta", 2.0, 200),
     ("quadratic_if", 5.0, 200),
 ]
-_DW, _FR = 16, 8
 
 
 def _dual_testbench(
-    neuron: EquationNeuron, inst_mod: str, pe_mod: str, current: float, n_steps: int
+    neuron: EquationNeuron, inst_mod: str, pe_mod: str, current: float, n_steps: int, q: Q88
 ) -> str:
     """Build a TB comparing the per-instance module to the externally-clocked PE."""
-    q = Q88(data_width=_DW, fraction=_FR)
     i_val = q.encode_signed_literal(current)
     svars = [sanitize_ident(v, context="state variable") for v in neuron.equations]
 
@@ -64,9 +62,9 @@ def _dual_testbench(
     for sv in svars:
         inst_ports.append(f"    .{sv}_out({sv}_out),")
         pe_ports.append(f"    .{sv}_reg(pe_{sv}),")
-        decls.append(f"wire signed [{_DW - 1}:0] {sv}_out;")
-        decls.append(f"wire signed [{_DW - 1}:0] pe_{sv}_next;")
-        regs.append(f"reg signed [{_DW - 1}:0] pe_{sv};")
+        decls.append(f"wire signed [{q.data_width - 1}:0] {sv}_out;")
+        decls.append(f"wire signed [{q.data_width - 1}:0] pe_{sv}_next;")
+        regs.append(f"reg signed [{q.data_width - 1}:0] pe_{sv};")
         init_val = q.encode_signed_literal(neuron.initial_state.get(_unsanitised(neuron, sv), 0.0))
         inits.append((f"pe_{sv}", init_val, f"pe_{sv}_next"))
     inst_ports[-1] = inst_ports[-1].rstrip(",")
@@ -136,9 +134,15 @@ def _run_dual(schema: str, current: float, n_steps: int) -> tuple[int, int]:
     """Run the parallel and folded modules against the same clocked input."""
     neuron = UniversalNeuron.from_schema(schema).to_equation_neuron()
     inst_mod, pe_mod = f"sc_{schema}", f"sc_{schema}_pe"
-    inst_v = compile_to_verilog(neuron, module_name=inst_mod, data_width=_DW, fraction=_FR)
-    pe_v = compile_to_datapath(neuron, module_name=pe_mod, data_width=_DW, fraction=_FR)
-    tb = _dual_testbench(neuron, inst_mod, pe_mod, current, n_steps)
+    bits = 16 if schema == "izhikevich" else 8
+    q = Q88(data_width=2 * bits, fraction=bits)
+    inst_v = compile_to_verilog(
+        neuron, module_name=inst_mod, data_width=q.data_width, fraction=q.fraction
+    )
+    pe_v = compile_to_datapath(
+        neuron, module_name=pe_mod, data_width=q.data_width, fraction=q.fraction
+    )
+    tb = _dual_testbench(neuron, inst_mod, pe_mod, current, n_steps, q)
     with tempfile.TemporaryDirectory() as d:
         dp = Path(d)
         (dp / "inst.v").write_text(inst_v)

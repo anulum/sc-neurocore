@@ -104,6 +104,6 @@ def test_escape_rate_rtl_rejects_unsigned_or_pipelined_contracts() -> None:
     """Unsupported stochastic datapaths fail closed instead of drifting."""
     neuron = _escape_rate_neuron()
     with pytest.raises(NotImplementedError, match="signed"):
-        compile_to_verilog(neuron, signed=False)
+        compile_to_verilog(neuron, data_width=32, fraction=16, signed=False)
     with pytest.raises(NotImplementedError, match="pipelining"):
-        compile_to_verilog(neuron, pipeline_stages=1)
+        compile_to_verilog(neuron, data_width=32, fraction=16, pipeline_stages=1)

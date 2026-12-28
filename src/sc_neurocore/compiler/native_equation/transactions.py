@@ -16,7 +16,7 @@ from dataclasses import dataclass
 
 from ...hdl_gen._ident import equation_ident
 from ...neurons.equation_builder import EquationNeuron
-from ..equation_lowering import equation_expressions, prepare_neuron
+from ..equation_lowering import _check_words, equation_expressions, prepare_neuron
 from .arithmetic import EquationArithmetic
 from .clock import EquationClock, build_clock
 from .events import lower_events
@@ -110,13 +110,15 @@ def lower_neuron(
         raise ValueError("pipeline_points must not contain duplicates")
     if pipeline_stages and pipeline_points:
         raise ValueError("global and explicit multiply pipelining are mutually exclusive")
+    authored = neuron
     neuron = prepare_neuron(neuron)
+    _check_words(neuron, q, authored)
     names = {name: equation_ident(name, state=True) for name in neuron.equations}
     if "spike" in names.values() or neuron.spike_value_expr and "spike_value" in names.values():
         raise ValueError("state output collides with a spike output")
     if neuron.substeps > 1 and not getattr(neuron, "_edge_detection", False):
         raise NotImplementedError("macro substeps require crossing detection without resets")
-    if neuron.dt != 0.0:
+    if neuron.method != "map" and neuron.dt != 0.0:
         q.check_time_step(neuron.dt, neuron.method)
         if q.exact_code(neuron.dt) == 0:
             raise ValueError("equation dt underflows the configured Q format")

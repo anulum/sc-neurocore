@@ -182,8 +182,8 @@ step, and the final/minimum/maximum/mean of every state variable. Its provenance
 is Pernarowski's 1994 *Fast Subsystem Bifurcations in a Slowly Varying Liénard
 System Exhibiting Bursting*, DOI `10.1137/S003613999223449X`.
 
-The committed Q16.16 RTL passes real Yosys coarse synthesis. The paired Q8.8
-equation-compiler RTL and port-only harness pass a depth-4 SymbiYosys/Z3 bounded
+The committed Q16.16 RTL passes real Yosys coarse synthesis. The paired Q16.16
+equation-compiler RTL and port-only harness pass a depth-4 SymbiYosys/cvc5 bounded
 check that asynchronous reset clears the spike output. Together with
 co-simulation, this establishes an honest H2 boundary. It does not establish
 timing closure, PPA, target-device execution, physical silicon, universal
@@ -211,7 +211,7 @@ PernarowskiNeuron
 ├── Mojo mirror: validated C-ABI candidate-first RK4 batch
 ├── Rust safety mirror: candidate-first RK4 fail-closed path
 ├── Schema-to-RTL: Q16.16 exact spike-count co-simulation and Yosys synthesis
-├── Formal catalogue: Q8.8 depth-4 reset-spike safety BMC
+├── Formal catalogue: Q16.16 depth-4 reset-spike safety BMC
 ├── Population / Network / Monitor integration
 └── Spike-count analysis integration
 ```

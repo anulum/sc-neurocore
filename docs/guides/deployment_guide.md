@@ -101,8 +101,12 @@ sdc = generate_constraints(
 
 ## Cocotb Testbenches
 
-Generate Python-based verification testbenches (modern alternative to
-Verilog testbenches):
+Use `control_ports=True` when compiling the neuron so the generated
+testbench can drive `rst` and `en`. Match the module's signed `I_t` width
+and fraction. For Q8.8 the current must lie in [−128, 127.99609375].
+The generator checks that interval before rounding. A current of 128
+would otherwise drive the bit pattern for −128. The testbench checks
+the input width again when the simulator loads the design.
 
 ```python
 from sc_neurocore.compiler.deployment import generate_cocotb_testbench
@@ -125,7 +129,7 @@ with open("test_sc_lif.py", "w") as f:
 |------|----------|
 | `test_sc_lif_spikes` | Neuron fires with constant current |
 | `test_sc_lif_no_spike_zero_current` | No spikes with zero input |
-| `test_sc_lif_reset_clears_state` | Reset returns to initial state |
+| `test_sc_lif_reset_clears_state` | No spike on release from reset at zero drive |
 
 ### Running
 
@@ -398,6 +402,8 @@ vivado -mode batch -source build.tcl
 Host-driver generation sanitizes module names and parameter names before
 emitting Python or C source. Empty sanitized module names and sanitized
 parameter-name collisions are rejected before any driver text is returned.
+For the rounding and rejection rules used by runtime register writes, see the
+[SoC integration guide](soc_integration_guide.md).
 
 ---
 

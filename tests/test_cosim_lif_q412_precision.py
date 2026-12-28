@@ -65,8 +65,12 @@ class TestQ412Precision:
 
     def test_lif_q412_spikes(self) -> None:
         """Reject the raw drive and require the rescaled LIF to spike."""
-        with pytest.raises(ValueError, match="input_current"):
+        with pytest.raises(ValueError, match=r"parameter v_rest=-65\.0 outside signed Q4\.12"):
             _verilog_spike_count_q412("lif", _N_STEPS, _INPUT_CURRENT)
+        # The scaled LIF divides the drive by eight. Exercise the raw current
+        # on a model whose own parameters fit before checking spike parity.
+        with pytest.raises(ValueError, match="input_current"):
+            _scaled_lif_count(_INPUT_CURRENT * 8)
         vlog_spikes = _scaled_lif_count()
         assert vlog_spikes == _python_spike_count("lif", _N_STEPS, _INPUT_CURRENT) > 0
 

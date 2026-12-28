@@ -112,7 +112,7 @@ bounded crossing-count contract. Over 5,000 steps at the four bursting points
 (`10/49/86/115` versus float64 `9/48/85/114`), so long-window chaotic identity
 is explicitly outside the claim.
 
-The generated Q8.8 catalogue module has a port-only depth-4 SymbiYosys/Z3
+The generated Q16.16 catalogue module has a port-only depth-4 SymbiYosys/cvc5
 bounded safety job. That proof covers reset/spike safety; it does not replace
 the Q16.16 behavioural co-simulation evidence. The same committed RTL also
 passes a real Yosys coarse-synthesis check, establishing bounded H2 evidence;

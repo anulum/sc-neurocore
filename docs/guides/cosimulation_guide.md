@@ -64,7 +64,7 @@ python -m pytest tests/test_cosimulation.py -k "Q1616" -v -s
 
 The co-simulation suite is organised into four test classes:
 
-### TestCoSimulation — Q8.8 Baseline
+### TestCoSimulation — Fixed-point baselines
 
 Defined in `tests/test_cosim_emitters_co_simulation.py`; the five models (`lif`,
 `lapicque`, `quadratic_if`, `izhikevich`, `perfect_integrator`) are listed in
@@ -73,8 +73,8 @@ Defined in `tests/test_cosim_emitters_co_simulation.py`; the five models (`lif`,
 | Test | Description | Assertion |
 |------|-------------|-----------|
 | `test_both_produce_spikes` | Both Python and Verilog spike (5 models) | `spikes > 0` |
-| `test_spike_count_accuracy` | Spike counts are equal for 4 models; `izhikevich` is pinned at Python 25 vs Verilog 24 (4%) | `gap == 0`; `izhikevich`: `(25, 24)` |
-| `test_no_current_no_spikes` | Zero current → zero spikes (4 models; `izhikevich` excluded) | `spikes == 0` |
+| `test_spike_count_accuracy` | Equal counts at I=50 for four Q8.8 models and Izhikevich at Q16.16 | `gap == 0` |
+| `test_no_current_no_spikes` | Zero current → zero spikes (all five at their respective precisions) | `spikes == 0` |
 | `test_python_sim_is_deterministic` | Python gives same result twice | `a == b` |
 | `test_verilog_sim_is_deterministic` | Verilog gives same result twice | `a == b` |
 
@@ -106,18 +106,81 @@ for the three drives. The unscaled input of 50 is rejected.
 
 ## Verified Models
 
-Six deterministic Q8.8 baseline models are verified. Five have exact spike-count
-parity; Izhikevich has a declared one-spike Q8.8 quantisation boundary and exact
-Q16.16 parity at the same operating point:
+Each column below uses a fresh instance of the named schema with default parameters,
+200 steps of constant current and registered Verilog. Each cell gives the Python
+and RTL spike counts followed by the number of steps where the event bits differ.
+The table uses the default function lowering (`lut-v1`) except for the row
+marked `v2`. Reproduce every cell
+from the repository root with Icarus Verilog installed.
 
-| Model | State Variables | Complexity | Spikes (I=50, 200 steps) |
-|-------|:-:|:-:|:-:|
-| **LIF** | v | Linear | 200 |
-| **SC Lapicque LIF compatibility** | v | Linear hard-reset recurrence | 200 |
-| **Quadratic IF** | v | Quadratic | 50 |
-| **Izhikevich** | v, u | Quadratic (2-var) | 25 float64 / 24 Q8.8; 25 Q16.16 |
-| **Resonate-and-Fire** | v, w | Linear (2-var) | 200 |
-| **Perfect Integrator** | v | Linear ramp | 200 |
+```bash
+python -m pytest tests/test_cosim_emitters_co_simulation.py -k guide_event_vectors
+```
+
+| Schema | Format | I=0 | I=1 | I=5 | I=10 | I=20 | I=50 |
+|---|---|---|---|---|---|---|---|
+| `lif` | Q8.8 | 0/0/0 | 0/0/0 | 50/50/0 | 100/100/0 | 200/200/0 | 200/200/0 |
+| `lapicque` | Q8.8 | 0/0/0 | 0/0/0 | 0/0/0 | 0/0/0 | 1/1/2 | 1/1/2 |
+| `sc_lapicque_lif` | Q8.8 | 0/0/0 | 0/0/0 | 40/40/0 | 66/66/0 | 100/100/0 | 200/200/0 |
+| `quadratic_if` | Q8.8 | 0/0/0 | 3/3/6 | 9/9/0 | 14/14/28 | 22/22/0 | 40/40/0 |
+| `izhikevich` | Q16.16 | 0/0/0 | 0/0/0 | 3/3/4 | 5/5/8 | 10/10/14 | 25/25/0 |
+| `resonate_fire` | Q8.8 | 0/0/0 | 0/0/0 | 0/0/0 | 6/0/6 | 64/0/64 | 1/0/1 |
+| `perfect_integrator` | Q8.8 | 0/0/0 | 18/20/36 | 66/100/100 | 100/200/100 | 200/200/0 | 200/200/0 |
+| `perfect_integrator` | Q16.16 | 0/0/0 | 18/20/36 | 66/100/100 | 100/200/100 | 200/200/0 | 200/200/0 |
+| `resonate_fire` | Q16.16 | 0/0/0 | 0/0/0 | 0/0/0 | 6/0/6 | 64/1/65 | 1/1/2 |
+| `resonate_fire` | Q16.16 v2 | 0/0/0 | 0/0/0 | 0/0/0 | 6/6/0 | 64/64/0 | 1/1/0 |
+
+For example, Quadratic IF at I=10 produced 14 spikes in both runs, with
+28 differing event bits. No spike occurred at the same step in both runs.
+The two Lapicque rows describe distinct models.
+
+For `perfect_integrator`, the step 0.1 becomes 26/256 in Q8.8 and
+6554/65536 in Q16.16. At I=1, 5 and 10 the slightly larger step can cross
+the strict threshold when the reference only reaches it. The wider format
+still gives 20, 100 and 200 spikes at those three currents.
+
+For `resonate_fire`, there are two separate effects. At I=20 and 50 the
+Q8.8 product `omega * I` wraps from 200 and 500 to −56 and −12 before
+division. Even at I=10, where the product fits, `lut-v1` returns zero for
+`sin(omega * dt)` and 0.8828125 for `exp(b * dt)`. The zero removes the
+rotation between the two states. Widening to Q16.16 alone still gives a
+zero sine and spike counts of 0, 1 and 1 at I=10, 20 and 50. With Q16.16
+and `function_lowering="v2"`, the sine is approximately 0.09978 and all
+six event vectors match Python for these 200-step runs. At I=50 the default
+Q16.16 run has the right count but places its one spike at a different step.
+
+### Known limits of the format check
+
+Checking source operands does not prevent arithmetic overflow. The Izhikevich
+equation contains the literal 140, outside signed Q8.8. It also squares the
+initial voltage −65, giving 4225 before scaling. Earlier Q8.8 output produced
+17 false spikes at zero input. At I=50 it differed in 43 event positions
+despite a count difference of just one. Q9.8 can store 140, but at `I=1`
+it produces a spurious spike on step 4. Q16.16 matches the reference spike sequence
+through all 64 steps of that trial with both function lowerings. Use Q16.16
+for the cases above.
+
+### Choosing a function lowering for event timing
+
+With the same Q16.16 word, changing the function implementation can
+change which steps produce events. Each row uses a fresh schema with
+default parameters and a constant current. The last two columns count
+steps where the registered RTL event differs from the Python event.
+The two stochastic schemas use their default seed, 44257.
+
+| Schema | Current | Steps | Python events | `lut-v1` differences | `v2` differences |
+|---|---:|---:|---:|---:|---:|
+| `escape_rate` | 40 | 64 | 2 | 8 | 0 |
+| `fitzhugh_rinzel` | 1 | 512 | 2 | 0 | 0 |
+| `glif` | 40 | 64 | 6 | 11 | 0 |
+| `pernarowski` | 1 | 64 | 1 | 0 | 0 |
+| `poisson` | 100 | 128 | 10 | 1 | 0 |
+
+Use `function_lowering="v2"` with `data_width=32, fraction=16` to reproduce
+the reference event vectors for these inputs. The GLIF5 row uses the
+equation compiler. Its dedicated Q32.32 module is checked separately.
+Run `python -m pytest tests/test_cosim_emitters_co_simulation.py -k guide_lowering`
+to reproduce the table. Check state errors and other currents separately.
 
 ### FitzHugh-Rinzel Q16.16 enrolment
 
@@ -129,6 +192,9 @@ runner, and emitted RTL agree exactly on spike counts throughout the enrolled cu
 band: seven crossings at `I=0.4`, eight at `I=0.5`, and eight at `I=0.6`. The marginal
 crossing at `I=0.7` is outside the declared parity band because fixed-point rounding
 changes its count.
+
+The formal catalogue uses Q16.16 so that `mu=0.0001` becomes 7/65536.
+Q8.8 would round it to zero. The depth-4 check covers reset of the spike output.
 
 ### Hindmarsh-Rose Q16.16 enrolment
 
@@ -147,9 +213,8 @@ trajectory identity. Over 5,000 steps at `I=2/3/4/5`, float64 reports
 `9/48/85/114` crossings while Q16.16 reports `10/49/86/115`; dedicated tests
 preserve that one-crossing boundary explicitly.
 
-The S5/H1 promotion emits a Q8.8 formal-catalogue core and port-only harness.
-Its depth-4 SymbiYosys/Z3 job proves reset-spike safety only; the Q16.16
-operating points remain the behavioural parity evidence.
+The formal catalogue uses Q16.16 to retain `r=0.001` as 66/65536.
+The depth-4 check covers reset of the spike output.
 
 ### Pernarowski Q16.16 enrolment
 
@@ -160,9 +225,8 @@ is intrinsic, so input current shifts the trajectory rather than gating a
 silent/single/train response. Over 5000 steps, the hand model, schema runner, and
 emitted Q16.16 RTL agree exactly at all four enrolled operating points: 17 crossings
 at each of `I=-0.1`, `0.0`, `0.1`, and `0.2`.
-The corresponding S5/H1 promotion also emits a Q8.8 formal-catalogue core and
-port-only harness. Its depth-4 SymbiYosys/Z3 job proves the bounded reset-spike
-safety property; the Q16.16 harness remains the behavioural parity evidence.
+The formal catalogue uses Q16.16 to retain `eps2=0.001` as 66/65536.
+The depth-4 check covers reset of the spike output.
 
 ### Terman-Wang Q16.16 enrolment
 
@@ -181,10 +245,12 @@ the three Q16.16 operating points remain the behavioural parity evidence.
 
 ### Rulkov map Q16.16 trajectory enrolment
 
-The `rulkov_map` schema mirrors the maintained Rulkov 2002 hand model as a
-simultaneous discrete recurrence: rational subthreshold branch, spike plateau,
-hard reset, slow `y` drift, and rising `x >= 0` crossing detection. It is not an
-ODE and receives no timestep scaling or integrator smoothing.
+The `rulkov_map` schema updates the fast coordinate `x` and slow coordinate
+`y` simultaneously. It reports an event when the pre-update state selects
+the reset branch (`x > 0` and `x >= alpha + y + I`). The separate
+`sc_upward_crossing_rulkov_map` schema reports an upward threshold crossing.
+The maps use the same recurrence, so matching state traces can carry
+different event vectors.
 
 The class-correct evidence is a bounded trajectory rather than a long-window
 spike count. At `I=1.5` over 30 iterations, the rational, plateau, and reset
@@ -194,11 +260,9 @@ ten-event vector, with both committed state coordinates within `0.001` absolute
 error of float64. This validates fixed-point lowering without claiming that a
 sensitive map must retain float64 trajectory identity indefinitely.
 
-The S5/H2 descriptor additionally points to the raw Yosys 0.33
-`synth_xilinx` report for the generated Q16.16 core. Its formal-catalogue entry
-uses generated Q8.8 RTL, a port-only harness, and a depth-4 SymbiYosys/Z3
-reset-spike safety job; behavioural evidence remains the Q16.16 short-window
-trajectory.
+Both formal jobs use Q16.16 to retain `mu=0.001` as 66/65536. Their depth-4
+SymbiYosys/Z3 checks cover reset of the spike output. The short trajectory
+above tests the event convention and numerical accuracy.
 
 ### Cazelles map Q16.16 trajectory enrolment
 
@@ -281,11 +345,21 @@ are disclosed as SC-NeuroCore's reproducible calibration. `I=0` is the sourced
 map; non-zero `I` is a maintained perturbation of active returns. An event is
 the maintained pre-step observation `u <= u_HC`, not a paper-defined spike.
 
-The hand model and paired TOML/JSON schemas agree exactly on every state and
-event. At `I=2` over 100 iterations they traverse the exact four-state cycle
+At `I=2` over 100 iterations the hand model and paired TOML/JSON schemas
+agree exactly on every state and event. They traverse the four-state cycle
 and emit the same 75-event vector. Q16.16 RTL preserves that complete vector
 with maximum state error below `0.007813`. Q8.8 is not a valid target because
 the calibrated `d=2271.1927977404063` log scale exceeds its signed range.
+
+The input also matters. At `I=1` for 64 iterations from the default state,
+the reference emits 64 events. Q16.16 emits 54 with `lut-v1` and 52 with
+`v2`. For this drive, keep the 32-bit word and move the binary point
+to **Q13.19** (`data_width=32, fraction=19`). All 64 event positions then
+match. The floating-point states from the hand model and the schemas
+differ by at most one unit in the last place in this trial. The maximum
+absolute RTL error in `u` stays below 0.01034 with `lut-v1`
+and 0.000013 with `v2`. The calibrated scale needs all 13 integer bits,
+including the sign. These bounds apply to this drive and horizon.
 
 The emitted log datapath uses the shared 256-entry positive-domain LUT over
 `[1/256, 8 + 1/256)` at step `1/32`. The S5/H1 promotion therefore emits a
@@ -374,26 +448,32 @@ cycle-for-cycle over 240 steps at both current signs. The S5/H1 promotion also e
 catalogue core and port-only harness; its depth-4 SymbiYosys/Z3 job proves the
 bounded reset/spike safety property only.
 
-### GLIF Q16.16 enrolment
+### GLIF5 and four-state GLIF
 
-The `glif` schema mirrors the maintained Allen Institute GLIF5 model:
-simultaneous classical RK4 over membrane voltage, adaptive threshold, and two
-after-spike currents, followed by candidate-level `v >= theta` detection and a
-candidate-first adaptive reset. A varied 4,000-step drive produces 181 resets;
-the hand model and both schema formats agree exactly on every event and all four
-post-step states.
+Choose the schema before choosing the precision. The two models have
+different threshold rules, update equations and hardware implementations.
 
-Over 1,000 constant-current steps, hand model and schema runner report
-0/0/23/54/86/95 spikes at `I=0/15/22/30/45/50`; emitted Q16.16 RTL reports the
-same six counts exactly. The compiler evaluates state-dependent resets from the
-integrated candidate and exposes post-reset output state, matching the schema
-runner's integrate-detect-reset order. This removes the former one-spike drift
-that had masked a pre-step-reset semantic mismatch. The enrolled hardware
-contract spans the whole operating set rather than one selected exact current.
+| Schema | Update and event rule | Resets in the 4,000-step drive | RTL check |
+|---|---|---:|---|
+| `glif` | GLIF5 fixed-grid flow, strict composite threshold outside the refractory interval | 167 | Dedicated Q32.32 module |
+| `sc_four_state_glif` | Classical RK4, candidate voltage at or above the adaptive threshold | 181 | Generated Q16.16 module |
 
-The S5/H1 promotion retains the existing formal-catalogue enrolment with
-regenerated Q8.8 RTL, a port-only harness, and a depth-6 SymbiYosys/Z3 safety
-job. The Q16.16 six-point set remains the behavioural parity evidence.
+The varied drive repeats `(0, 15, 22, 30, 45, 50, 30, 22)` 500 times.
+The TOML and JSON runners match the corresponding hand model on every
+event. The state checks use an absolute tolerance of `1e-12` for GLIF5
+and exact equality for the four-state model.
+
+For GLIF5, `tests/test_cosim_glif_q3232.py` compares
+`hdl/formal/catalogue/sc_glif.v` with an integer reference over a separate
+512-step drive. All output words match. Events and the refractory counter
+also match the floating-point model, with absolute error below `2e-7` in
+the five continuous states.
+
+For `sc_four_state_glif`, the hand model, schema and generated Q16.16 RTL
+give 0, 0, 23, 54, 86 and 95 spikes over 1,000 steps at constant currents
+0, 15, 22, 30, 45 and 50 respectively. These checks compare counts.
+The depth-6 reset safety check covers the dedicated four-state module
+`hdl/formal/catalogue/sc_four_state_glif.v`.
 
 ### Source Mihalas-Niebur Q32.32 enrolment
 
@@ -606,7 +686,7 @@ wire signed [15:0] _dres0 = _div0[15:0];                    // extract Q result
 
 1. **Check for Q-format overflow:** Large v² products may wrap in 16-bit
    - Solution: use Q16.16 for nonlinear models
-   - Example: Izhikevich at zero current — 0.04*v² overflows Q8.8
+   - Example: Izhikevich needs room for the intermediate square of −65 (4225) before multiplication by 0.04
 
 ### Compilation fails with iverilog
 

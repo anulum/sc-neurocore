@@ -116,14 +116,17 @@ def test_small_dt_outside_the_selected_format_is_refused(target: str) -> None:
     target : str
         Registered Verilog or generated C/Rust kernel public entry point.
     """
-    neuron = from_equations("dv/dt = xi", init={"v": 0.0}, dt=1e-14, rng_seed=_SEED)
-    with pytest.raises(ValueError, match="dt"):
-        if target == "rtl":
-            compile_to_verilog(neuron, "m", 32, 16)
-        else:
-            generate_bittrue_kernel_from_neuron(
-                neuron, "m", data_width=32, fraction=16, language=target
-            )
+    # Lowering xi introduces 1/sqrt(dt). At 1e-8 this coefficient fits
+    # Q16.16 but the timestep still rounds to zero.
+    for dt, reason in ((1e-14, "literal=10000000.0 outside"), (1e-8, "dt.*underflows")):
+        neuron = from_equations("dv/dt = xi", init={"v": 0.0}, dt=dt, rng_seed=_SEED)
+        with pytest.raises(ValueError, match=reason):
+            if target == "rtl":
+                compile_to_verilog(neuron, "m", 32, 16)
+            else:
+                generate_bittrue_kernel_from_neuron(
+                    neuron, "m", data_width=32, fraction=16, language=target
+                )
 
 
 def test_an_euler_increment_has_variance_dt() -> None:

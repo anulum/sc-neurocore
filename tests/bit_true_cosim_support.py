@@ -189,11 +189,17 @@ def _verilog_trace(
     frac: int,
     tmp: Path,
     rounding: str = "truncate",
+    *,
+    function_lowering: str | None = None,
 ) -> list[list[str]]:
-    """Compile the generated neuron and collect its simulated output words."""
-    (tmp / f"{module}.v").write_text(
-        compile_to_verilog(neuron, module, dw, frac, rounding=rounding)
-    )
+    """Simulate the selected function implementation from a fresh reset."""
+    if function_lowering is None:
+        source = compile_to_verilog(neuron, module, dw, frac, rounding=rounding)
+    else:
+        source = compile_to_verilog(
+            neuron, module, dw, frac, rounding=rounding, function_lowering=function_lowering
+        )
+    (tmp / f"{module}.v").write_text(source)
     (tmp / "tb.v").write_text(_testbench(neuron, module, current, n_steps, dw, frac))
     subprocess.run(
         ["iverilog", "-g2012", "-o", str(tmp / "sim"), str(tmp / f"{module}.v"), str(tmp / "tb.v")],

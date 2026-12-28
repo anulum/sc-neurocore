@@ -6,7 +6,7 @@ mode bmc
 depth 4
 
 [engines]
-smtbmc z3
+smtbmc --stbv cvc5
 
 [script]
 read -formal sc_hindmarsh_rose_formal.v

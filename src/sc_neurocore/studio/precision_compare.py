@@ -41,6 +41,8 @@ from typing import Any, Literal
 import numpy as np
 
 from sc_neurocore.compiler.c_fixed_emitter import signed_q
+from sc_neurocore.compiler.equation_lowering import EquationOperandError
+from sc_neurocore.compiler.expr_lut_tables import classify_power
 from sc_neurocore.compiler.q_format import QFormat
 from sc_neurocore.compiler.signed_literals import signed_numeric_literal
 from sc_neurocore.compiler.verilog_compiler_config import Q88
@@ -168,13 +170,14 @@ def _right_hand_side(text: str) -> str:
 
 
 def _expression_constants(
-    expression: str, fixed: Mapping[str, float]
+    expression: str, fixed: Mapping[str, float], lowering: str
 ) -> list[tuple[float, str, bool]]:
     """Return the value, role and nonzero requirement of each encoded constant.
 
     A bare numeric divisor is encoded as its reciprocal. A divisor with an
     authored unary sign or a fixed binding uses the quotient path, whose
-    denominator must encode to a nonzero word.
+    denominator must encode to a nonzero word. A folded exponent selects
+    the operation without consuming a datapath word.
     """
     try:
         tree = ast.parse(_right_hand_side(expression), mode="eval")
@@ -189,6 +192,11 @@ def _expression_constants(
         if value is not None:
             literals.append((float(value), f"literal {value!r}", False))
             continue
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Pow):
+            _, exponent = classify_power(node.right, lowering)
+            if exponent is not None:
+                pending.append(node.left)
+                continue
         if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
             right = node.right
             divisor = signed_numeric_literal(right)
@@ -205,22 +213,28 @@ def _expression_constants(
     return [*divisors, *literals]
 
 
-def _reject_unrepresentable(
-    q: Q88,
-    q_label: str,
-    neuron: EquationNeuron,
-    equations: Sequence[str],
-    threshold: str | None,
-    reset: str | None,
-    dt: float,
+def _operand_field(kind: str, location: str) -> str:
+    """Map compiler locations back to the request, including DSL-generated reset constants."""
+    if kind == "constant" and location.endswith("_reset_val"):
+        return "reset"
+    if kind in {"parameter", "constant"}:
+        return f"params.{location}"
+    if kind == "initial_state":
+        return f"init.{location}"
+    if kind == "time_step":
+        return "dt"
+    source = location.partition(" ")[0]
+    return source if source in {"threshold", "reset"} else "equations"
+
+
+def _check_bindings(
+    q: Q88, q_label: str, neuron: EquationNeuron, fixed: Mapping[str, float], dt: float
 ) -> None:
+    """Check bound parameters, initial state and the encoded time step."""
     span = f"[{q.min_value}, {q.max_value}]"
-    fixed = {**neuron.parameters, **neuron.constants}
     for name, value in fixed.items():
         if not _representable(q, float(value)):
-            # The DSL stores a constant reset value as the parameter ``<var>_reset_val``;
-            # report it under the request field the user wrote.
-            field = "reset" if name.endswith("_reset_val") else f"params.{name}"
+            field = _operand_field("constant" if name in neuron.constants else "parameter", name)
             raise _input_error(field, f"{value!r} is not representable in {q_label} {span}")
     for name, value in neuron.initial_state.items():
         if not _representable(q, float(value)):
@@ -231,6 +245,21 @@ def _reject_unrepresentable(
         raise _input_error("dt", f"{dt!r} is not representable in {q_label} {span}")
     if _encode(q, dt) == 0:
         raise _input_error("dt", f"{dt!r} underflows the {q_label} resolution {q.resolution}")
+
+
+def _reject_unrepresentable(
+    q: Q88,
+    q_label: str,
+    neuron: EquationNeuron,
+    equations: Sequence[str],
+    threshold: str | None,
+    reset: str | None,
+    dt: float,
+) -> None:
+    """Reject invalid bindings before evaluating expressions in the selected format."""
+    span = f"[{q.min_value}, {q.max_value}]"
+    fixed = {**neuron.parameters, **neuron.constants}
+    _check_bindings(q, q_label, neuron, fixed, dt)
     sources: list[tuple[str, str]] = [("equations", text) for text in equations]
     if threshold:
         sources.append(("threshold", threshold))
@@ -239,7 +268,11 @@ def _reject_unrepresentable(
     changing = {*neuron.equations, *(f"{name}_prev" for name in neuron.equations), "I"}
     static = {name: value for name, value in fixed.items() if name not in changing}
     for field, text in sources:
-        for value, role, nonzero in _expression_constants(text, static):
+        try:
+            operands = _expression_constants(text, static, q.function_lowering)
+        except AuthoredRefusal as exc:
+            raise _input_error(field, str(exc)) from exc
+        for value, role, nonzero in operands:
             if not _representable(q, value):
                 raise _input_error(
                     field, f"{role} in {text!r} is not representable in {q_label} {span}"
@@ -289,6 +322,8 @@ def _bit_true_run(
             rounding=q.rounding,
             drive_words=drive_words,
         )
+    except EquationOperandError as exc:
+        raise _input_error(_operand_field(exc.kind, exc.location), str(exc)) from exc
     except AuthoredRefusal as exc:
         raise _input_error("equations", str(exc)) from exc
 

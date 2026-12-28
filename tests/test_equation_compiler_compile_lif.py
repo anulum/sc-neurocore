@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from sc_neurocore.compiler.equation_compiler import (
     compile_to_verilog,
 )
@@ -90,10 +92,12 @@ class TestCompileLIF:
             units="strict",
             input_unit=1.0 * UNIT_REGISTRY.nanoampere,
         )
-        verilog = compile_to_verilog(neuron, module_name="strict_lif", fraction=16)
+        with pytest.raises(ValueError, match="parameter R=100000000.0 outside"):
+            compile_to_verilog(neuron, module_name="strict_lif", fraction=16)
+        verilog = compile_to_verilog(neuron, module_name="strict_lif", data_width=64, fraction=32)
         assert "module strict_lif" in verilog
         assert "P_V_THRESHOLD" in verilog
         assert "P_V_RESET" in verilog
-        assert "if ((((v_next) + 32'sd0) > ((P_V_THRESHOLD) + 32'sd0)))" in verilog
-        assert "wire signed [31:0] _reset_raw_v = P_V_RESET;" in verilog
+        assert "if ((((v_next) + 128'sd0) > ((P_V_THRESHOLD) + 128'sd0)))" in verilog
+        assert "wire signed [127:0] _reset_raw_v = P_V_RESET;" in verilog
         assert "v_reg <= _reset_v;" in verilog

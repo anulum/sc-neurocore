@@ -19,12 +19,14 @@ CATALOGUE = ROOT / "hdl" / "formal" / "catalogue"
 
 
 def _inventory() -> dict[str, object]:
+    """Read the committed inventory."""
     data = json.loads((CATALOGUE / "inventory.json").read_text(encoding="utf-8"))
     assert isinstance(data, dict)
     return data
 
 
 def _jobs() -> list[dict[str, object]]:
+    """Return the current and the retained jobs."""
     data = _inventory()
     jobs = data["jobs"]
     retained = data["retained_jobs"]
@@ -33,6 +35,7 @@ def _jobs() -> list[dict[str, object]]:
 
 
 def test_every_job_is_a_bounded_safety_check_with_its_limits_stated() -> None:
+    """Each job names what it does not establish beside what it checks."""
     data = _inventory()
     assert data["schema_version"] == "sc-neurocore.formal-inventory.v1"
     assert "not verified" in str(data["enrolment"])
@@ -49,13 +52,19 @@ def test_every_job_is_a_bounded_safety_check_with_its_limits_stated() -> None:
 
 
 def test_each_job_names_committed_artefacts_and_its_reachability_honestly() -> None:
+    """The files, the depth, the solver and the reachability are those of the job."""
     for job in _jobs():
         module = str(job["module"])
         harness = (CATALOGUE / f"{module}_formal.v").read_text(encoding="utf-8")
         sby = (CATALOGUE / f"{module}.sby").read_text(encoding="utf-8")
         assert (CATALOGUE / f"{module}.v").is_file()
         assert f"depth {job['depth']}" in sby
-        assert f"smtbmc {job['solver']}" in sby
+        wide_rk4 = {"sc_fitzhugh_rinzel", "sc_hindmarsh_rose", "sc_pernarowski"}
+        if module in wide_rk4:
+            assert job["solver"] == "cvc5"
+            assert "smtbmc --stbv cvc5" in sby.splitlines()
+        else:
+            assert f"smtbmc {job['solver']}" in sby.splitlines()
         assert job["reachability_asserted"] == ("assert (seen_spike)" in harness)
         if not job["reachability_asserted"]:
             reasons = job["not_established"]
@@ -72,6 +81,7 @@ def test_no_harness_asserts_that_a_word_lies_in_its_own_range() -> None:
 
 
 def test_the_markdown_inventory_and_the_json_list_the_same_jobs() -> None:
+    """Both lists hold the same classes and modules."""
     markdown = (CATALOGUE / "INVENTORY.md").read_text(encoding="utf-8")
     listed = set(re.findall(r"^\| (\w+) \| \w+ \| `(\w+)`", markdown, re.MULTILINE))
     assert listed == {(str(job["class"]), str(job["module"])) for job in _jobs()}

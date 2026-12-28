@@ -80,9 +80,14 @@ PYTHONPATH=src .venv/bin/python \
 ## Verification and silicon evidence
 
 The paired TOML and JSON schemas match the hand class for the complete
-512-step retained-default trajectory. Q16.16 RTL preserves the 128-step event
-vector with `x` and `y` errors below `0.0009` and `0.00046`; Q32.32 preserves
-the same event vector with errors below `5e-8` and `3e-8`.
+512-step retained-default trajectory. Q32.32 RTL preserves the 128-step
+event vector at zero current with `x` and `y` errors below `5e-8` and `3e-8`.
+
+Q16.16 cannot hold the default `clip_bound = 1000000`. With an explicit
+`clip_bound = 16960`, both states stay inside the smaller limit for the
+first 128 steps. This variant preserves the event vector over that interval
+with errors below `0.0009` and `0.00046`. The 512-step default trajectory
+reaches the original limit and requires a wider format.
 
 The generated Q32.32 module synthesises in Yosys to 35 coarse cells, including
 the retained rational division. A depth-4 SymbiYosys/Z3 job proves the bounded

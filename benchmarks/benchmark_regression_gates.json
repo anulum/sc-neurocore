@@ -5491,6 +5491,15 @@
         "configuration.repeats": 2
       },
       "source_hashes": {
+        "src/sc_neurocore/compiler/_cordic_pair_stages.py": "source_sha256.src/sc_neurocore/compiler/_cordic_pair_stages.py",
+        "src/sc_neurocore/compiler/_driver_words.py": "source_sha256.src/sc_neurocore/compiler/_driver_words.py",
+        "src/sc_neurocore/compiler/_fixed_divisor.py": "source_sha256.src/sc_neurocore/compiler/_fixed_divisor.py",
+        "src/sc_neurocore/compiler/cordic_pair.py": "source_sha256.src/sc_neurocore/compiler/cordic_pair.py",
+        "src/sc_neurocore/compiler/cordic_pipeline.py": "source_sha256.src/sc_neurocore/compiler/cordic_pipeline.py",
+        "src/sc_neurocore/compiler/cordic_rotation.py": "source_sha256.src/sc_neurocore/compiler/cordic_rotation.py",
+        "src/sc_neurocore/compiler/neuron_ports.py": "source_sha256.src/sc_neurocore/compiler/neuron_ports.py",
+        "src/sc_neurocore/neurons/equation_names.py": "source_sha256.src/sc_neurocore/neurons/equation_names.py",
+        "src/sc_neurocore/neurons/equation_text.py": "source_sha256.src/sc_neurocore/neurons/equation_text.py",
         "src/sc_neurocore/compiler/_word_equivalence.py": "source_sha256.src/sc_neurocore/compiler/_word_equivalence.py",
         "src/sc_neurocore/compiler/function_unit_hardware.py": "source_sha256.src/sc_neurocore/compiler/function_unit_hardware.py",
         "benchmarks/_benchmark_context.py": "source_sha256.benchmarks/_benchmark_context.py",
@@ -5665,7 +5674,7 @@
         "cross_language_comparison": false,
         "performance_promotion_claimed": false,
         "hardware_measurement_claimed": false,
-        "native_sha256": "888a3384b9ed32b7699d19c1bb8cbdaad4e840c64ef967ff083b375c6d537682"
+        "native_sha256": "6035e0128e519a81fae373a8c9bfbedd6d0efa694b403ab082602c9e1f8fa03f"
       },
       "required_numbers": [
         "cases.bench_euler.median_ms",
@@ -5710,6 +5719,16 @@
         "cases.bench_rsqrt.pipeline_registers"
       ],
       "source_hashes": {
+        "src/sc_neurocore/compiler/_cordic_pair_stages.py": "source_sha256.src/sc_neurocore/compiler/_cordic_pair_stages.py",
+        "src/sc_neurocore/compiler/_driver_words.py": "source_sha256.src/sc_neurocore/compiler/_driver_words.py",
+        "src/sc_neurocore/compiler/_fixed_divisor.py": "source_sha256.src/sc_neurocore/compiler/_fixed_divisor.py",
+        "src/sc_neurocore/compiler/cordic_pair.py": "source_sha256.src/sc_neurocore/compiler/cordic_pair.py",
+        "src/sc_neurocore/compiler/cordic_pipeline.py": "source_sha256.src/sc_neurocore/compiler/cordic_pipeline.py",
+        "src/sc_neurocore/compiler/cordic_rotation.py": "source_sha256.src/sc_neurocore/compiler/cordic_rotation.py",
+        "src/sc_neurocore/compiler/intelligence/_neuron_instance.py": "source_sha256.src/sc_neurocore/compiler/intelligence/_neuron_instance.py",
+        "src/sc_neurocore/compiler/neuron_ports.py": "source_sha256.src/sc_neurocore/compiler/neuron_ports.py",
+        "src/sc_neurocore/neurons/equation_names.py": "source_sha256.src/sc_neurocore/neurons/equation_names.py",
+        "src/sc_neurocore/neurons/equation_text.py": "source_sha256.src/sc_neurocore/neurons/equation_text.py",
         "src/sc_neurocore/compiler/_word_equivalence.py": "source_sha256.src/sc_neurocore/compiler/_word_equivalence.py",
         "Cargo.lock": "source_sha256.Cargo.lock",
         "benchmarks/_benchmark_context.py": "source_sha256.benchmarks/_benchmark_context.py",
@@ -6047,7 +6066,7 @@
         "cross_language_comparison": false,
         "performance_promotion_claimed": false,
         "hardware_measurement_claimed": false,
-        "native_sha256": "888a3384b9ed32b7699d19c1bb8cbdaad4e840c64ef967ff083b375c6d537682"
+        "native_sha256": "6035e0128e519a81fae373a8c9bfbedd6d0efa694b403ab082602c9e1f8fa03f"
       },
       "required_numbers": [
         "cases.bench_lapicque_lut.median_ms",
@@ -6188,6 +6207,16 @@
         "cases.bench_wang_buzsaki_q32_32.pipeline_registers"
       ],
       "source_hashes": {
+        "src/sc_neurocore/compiler/_cordic_pair_stages.py": "source_sha256.src/sc_neurocore/compiler/_cordic_pair_stages.py",
+        "src/sc_neurocore/compiler/_driver_words.py": "source_sha256.src/sc_neurocore/compiler/_driver_words.py",
+        "src/sc_neurocore/compiler/_fixed_divisor.py": "source_sha256.src/sc_neurocore/compiler/_fixed_divisor.py",
+        "src/sc_neurocore/compiler/cordic_pair.py": "source_sha256.src/sc_neurocore/compiler/cordic_pair.py",
+        "src/sc_neurocore/compiler/cordic_pipeline.py": "source_sha256.src/sc_neurocore/compiler/cordic_pipeline.py",
+        "src/sc_neurocore/compiler/cordic_rotation.py": "source_sha256.src/sc_neurocore/compiler/cordic_rotation.py",
+        "src/sc_neurocore/compiler/intelligence/_neuron_instance.py": "source_sha256.src/sc_neurocore/compiler/intelligence/_neuron_instance.py",
+        "src/sc_neurocore/compiler/neuron_ports.py": "source_sha256.src/sc_neurocore/compiler/neuron_ports.py",
+        "src/sc_neurocore/neurons/equation_names.py": "source_sha256.src/sc_neurocore/neurons/equation_names.py",
+        "src/sc_neurocore/neurons/equation_text.py": "source_sha256.src/sc_neurocore/neurons/equation_text.py",
         "src/sc_neurocore/neurons/model_schemas/sigmoid_rate.toml": "source_sha256.src/sc_neurocore/neurons/model_schemas/sigmoid_rate.toml",
         "src/sc_neurocore/neurons/model_schemas/terman_wang.toml": "source_sha256.src/sc_neurocore/neurons/model_schemas/terman_wang.toml",
         "src/sc_neurocore/neurons/model_schemas/morris_lecar.toml": "source_sha256.src/sc_neurocore/neurons/model_schemas/morris_lecar.toml",

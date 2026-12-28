@@ -56,7 +56,7 @@ def test_compile_to_verilog_lowers_map_method_and_piecewise_ifexp() -> None:
         method="map",
     )
 
-    verilog = compile_to_verilog(neuron, module_name="sc_map_ifexp")
+    verilog = compile_to_verilog(neuron, module_name="sc_map_ifexp", data_width=32, fraction=16)
 
     assert "module sc_map_ifexp" in verilog
     assert "?" in verilog  # the IfExp branch lowers to a Verilog ternary select

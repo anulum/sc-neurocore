@@ -973,8 +973,8 @@ def generate_bittrue_kernel_from_neuron(
         )
 
     q.check_time_step(neuron.dt, neuron.method)  # a wrapped dt integrates another step
-    dt_q = signed_q(q, neuron.dt)
-    if neuron.dt != 0.0 and q.exact_code(neuron.dt) == 0:  # as the RTL emitters judge it
+    dt_q = 0 if neuron.method == "map" else signed_q(q, neuron.dt)
+    if neuron.method != "map" and neuron.dt != 0.0 and q.exact_code(neuron.dt) == 0:
         raise ValueError(
             f"dt={neuron.dt} underflows in Q{data_width - fraction}.{fraction}; "
             "increase fraction or dt."

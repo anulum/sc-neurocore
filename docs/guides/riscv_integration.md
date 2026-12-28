@@ -187,6 +187,24 @@ This generates:
 - A FreeRTOS tick task with `xTaskCreate` boilerplate
 - Start function `sc_lif_start_rtos()`
 
+For a signed input width of 26 through 32 bits, the generated FreeRTOS
+and Zephyr loops call `sc_lif_read_current_wide()`. Implement it in a
+separate board source file when the sensor needs full precision. For
+example, the largest Q16.16 input is exactly representable in binary64.
+
+```c
+double sc_lif_read_current_wide(void) {
+    return 2147483647.0 / 65536.0;
+}
+```
+
+A binary32 `float` would round that value to 32768 and the setter would
+reject it. The default wide function calls the original weak
+`float sc_lif_read_current(void)` for compatibility. It cannot recover
+precision already lost in the original sensor. For words up to 25 bits,
+the loops continue to use the original function directly. Bare-metal code
+can pass a double directly to `sc_lif_set_current`.
+
 ### 4.3 Zephyr Driver
 
 ```python
@@ -334,6 +352,8 @@ riscv32-unknown-elf-gcc \
 static inline int sc_lif_fits(double value, int width) {
     double limit = (double)(1ULL << (width - 1));
     double scaled = value * 256.0;
+    /* At one bit the even endpoint is zero. At every wider width it is -limit. */
+    if (width == 1) return scaled > -1.5 && scaled <= 0.5;
     return scaled >= -limit - 0.5 && scaled < limit - 0.5;
 }
 

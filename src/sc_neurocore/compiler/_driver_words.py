@@ -75,6 +75,8 @@ def c_word_functions(fits: str, encode: str, fraction: int) -> list[str]:
         f"static inline int {fits}(double value, int width) {{",
         "    double limit = (double)(1ULL << (width - 1));",
         f"    double scaled = value * {scale};",
+        "    /* At one bit the even endpoint is zero. At every wider width it is -limit. */",
+        "    if (width == 1) return scaled > -1.5 && scaled <= 0.5;",
         "    return scaled >= -limit - 0.5 && scaled < limit - 0.5;",
         "}",
         "",

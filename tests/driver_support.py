@@ -49,7 +49,14 @@ def python_driver(source: str, bus: SimulatedBus) -> Any:
     return driver(read_fn=bus.read, write_fn=bus.write)
 
 
-def run_c(directory: Path, bus: SimulatedBus, header: str, statements: list[str]) -> list[int]:
+def run_c(
+    directory: Path,
+    bus: SimulatedBus,
+    header: str,
+    statements: list[str],
+    *,
+    board_source: str | None = None,
+) -> list[int]:
     """Build a program with ``header``, carry its transfers and return what it shows.
 
     Parameters
@@ -62,6 +69,8 @@ def run_c(directory: Path, bus: SimulatedBus, header: str, statements: list[str]
         Generated driver header.
     statements : list of str
         Statements of ``main``; ``SHOW(value);`` returns an integer to the test.
+    board_source : str, optional
+        Link a separate board translation unit to override weak sensor functions.
 
     Returns
     -------
@@ -74,8 +83,13 @@ def run_c(directory: Path, bus: SimulatedBus, header: str, statements: list[str]
         f"{_BUS_BY_PIPE}\n{header}\nint main(void) {{\n{body}\nreturn 0;\n}}\n",
         encoding="utf-8",
     )
+    sources = [str(source)]
+    if board_source is not None:
+        board = directory / "board.c"
+        board.write_text(board_source, encoding="utf-8")
+        sources.append(str(board))
     subprocess.run(
-        ["cc", "-std=gnu11", "-Wall", "-Wextra", "-Werror", "-o", str(program), str(source)],
+        ["cc", "-std=gnu11", "-Wall", "-Wextra", "-Werror", "-o", str(program), *sources],
         check=True,
         timeout=time_limit(60),
     )

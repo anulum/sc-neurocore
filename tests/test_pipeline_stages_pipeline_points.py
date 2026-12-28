@@ -22,6 +22,8 @@ class TestPipelinePoints:
         """Only the specified multiply should be registered."""
         v = compile_to_verilog(
             izhikevich_neuron,
+            data_width=32,
+            fraction=16,
             pipeline_stages=0,
             pipeline_points=["_mul0"],
         )
@@ -33,6 +35,8 @@ class TestPipelinePoints:
         """Multiple specified points should all be registered."""
         v = compile_to_verilog(
             izhikevich_neuron,
+            data_width=32,
+            fraction=16,
             pipeline_stages=0,
             pipeline_points=["_mul0", "_mul1"],
         )

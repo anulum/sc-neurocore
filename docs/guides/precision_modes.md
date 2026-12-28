@@ -76,39 +76,44 @@ to binary64. This preserves the first nonzero probability.
 
 ### 8-Bit Tier: Q1.7
 
-The most compact format — 4× neuron density compared to Q8.8. Suitable for
-models with all parameters normalised to [-1, +1].
+Q1.7 holds values from −1 to 127/128. The coefficients of this discrete
+map fit exactly. The default LIF model uses millivolts, so its resting
+voltage of −65 falls outside the range.
 
 ```python
-verilog = neuron.to_verilog(module_name="sc_lif", data_width=8, fraction=7)
-```
+from sc_neurocore.compiler.equation_compiler import compile_to_verilog
+from sc_neurocore.neurons.equation_builder import EquationNeuron
 
-**Targets:** IBM TrueNorth, BrainChip Akida, QuickLogic EOS S3.
-**Limitation:** mV-scale models (v_rest=-65) will overflow.
+neuron = EquationNeuron({"v": "0.5 * v + 0.25 * I"}, method="map")
+rtl = compile_to_verilog(neuron, "scaled_map", data_width=8, fraction=7)
+```
 
 ### 16-Bit Tier: Q8.8, Q4.12, Q1.15
 
-| Mode | Use Case | Key Feature |
-|------|----------|-------------|
-| **Q8.8** | mV-scale neuron models (LIF, HH) | Default; ±128 range covers physiological voltages |
-| **Q4.12** | Normalised dynamics (FHN, Theta, GLIF) | 16× finer precision than Q8.8 |
-| **Q1.15** | ARM CMSIS-DSP interop, SpiNNaker 2 | Industry standard fractional format |
+| Mode | Example | What to check |
+|------|---------|---------------|
+| **Q8.8** | LIF in millivolts | The integration step must survive rounding. |
+| **Q4.12** | FitzHugh–Nagumo and Theta | Each stored value must lie in [−8, 8 − 1/4096]. |
+| **Q1.15** | The discrete map above with `data_width=16, fraction=15` | The largest positive value is 1 − 1/32768. |
 
 ```bash
 python -m sc_neurocore.neurons compile lif -p q88 -o lif.v
 python -m sc_neurocore.neurons compile theta -p q412 -o theta_hp.v
-python -m sc_neurocore.neurons compile theta -p q115 -o theta_arm.v
+python -m sc_neurocore.neurons compile hodgkin_huxley -p q1616 -o hh.v
+python -m sc_neurocore.neurons compile glif -p q1616 -o glif.v
 ```
 
-Q1.15 holds values from -1 up to just below 1. The LIF model divides by `tau_m=10.0`, so the compiler refuses it in
-this format and names the divisor.
-
-For LIF and other millivolt-scale schemas, run `precision lif` before choosing
-Q4.12. The LIF schema has `v_rest=-65.0`, initial `v=-65.0`, and `tau_m=10.0`,
-so the public precision CLI excludes Q4.12 from compatible modes even though
-the compiler can still emit a narrow-range smoke-test RTL module.
+The compiler rejects `compile theta -p q115` because the literal `1.0`,
+the threshold and the reset all exceed the upper limit. In Q4.12, LIF
+fails on `v_rest=-65.0`, the initial voltage and `tau_m=10.0`. GLIF
+also needs more range for its resting voltage and capacitance.
 The [Q4.12 co-simulation](cosimulation_guide.md#testq412precision-q412-16-bit-12-fractional)
-rescales the voltage, time and drive together before simulation.
+rescales the LIF voltage, time and drive together.
+
+Hodgkin–Huxley shows why a voltage range alone cannot determine the
+format. In Q8.8 the Runge–Kutta coefficient `dt/6` rounds to zero.
+Q16.16 preserves it. Check the resulting trajectory against a reference
+before choosing a format for deployment.
 
 ### 18-Bit Tier: Q9.9 — The Universal DSP Format
 
@@ -407,14 +412,15 @@ python -m sc_neurocore.neurons compile lif -o sc_lif.v
 # Any of the 11 named modes
 python -m sc_neurocore.neurons compile lif -p q1212 -o sc_lif_24.v
 
-# Hardware target (auto-selects optimal precision)
+# Use the target profile to select a candidate format
 python -m sc_neurocore.neurons compile lif --target artix7 -o sc_lif_fpga.v
 ```
 
 ### Precision Diagnostics
 
-The `precision` subcommand analyses a model across all 11 modes, showing how
-each parameter encodes, with overflow/underflow warnings and a recommendation:
+The `precision` subcommand reports parameter encodings across all 11
+modes. Use this to shortlist formats, then compile the model to check
+the equation literals and derived integration coefficients.
 
 ```bash
 python -m sc_neurocore.neurons precision lif
@@ -430,13 +436,9 @@ Q1.7 (8-bit, 7 frac):
   ⚠ Underflow: v_rest=-65.0 below Q1.7 min=-1.0000
 
 Q8.8 (16-bit, 8 frac):
-  All parameters fit ✓
-
-Q9.9 (18-bit, 9 frac):
-  All parameters fit ✓
-
-Q12.12 (24-bit, 12 frac):
-  All parameters fit ✓
+  dt=1.0 → Q-value=256 (actual=1.000000, error=0.0%) ✓
+  v_rest=-65.0 → Q-value=-16640 (error=0.0%)
+  tau_m=10.0 → Q-value=2560 (error=0.0%)
 
 ========================================================================
 Compatible modes: Q8.8, Q9.9, Q12.12, Q14.13, Q20.12, Q16.16, Q8.24, Q18.18
@@ -562,32 +564,24 @@ end
 
 ```mermaid
 flowchart TD
-    A["New Model"] --> B{"What hardware?"}
-    B -->|"Known FPGA"| C["Use --target flag"]
-    B -->|"Generic/ASIC"| D{"max(|param|) > 128?"}
-    D -->|Yes| E["Q16.16 or Q20.12"]
-    D -->|No| F{"max(|param|) > 8?"}
-    F -->|Yes| G["Q8.8 or Q9.9"]
-    F -->|No| H{"dt < 0.004?"}
-    H -->|Yes| I["Q4.12 or Q16.16"]
-    H -->|No| J["Q4.12"]
-
-    style C fill:#e8f5e9
-    style E fill:#e1f5fe
-    style G fill:#e1f5fe
-    style I fill:#fff9c4
-    style J fill:#e8f5e9
+    A["Choose a candidate with precision or --target"] --> B["Compile the equation"]
+    B --> C{"Does a stored value exceed the range?"}
+    C -->|Yes| D["Add integer bits or rescale the model"]
+    D --> B
+    C -->|No| E{"Does a nonzero operand round to zero?"}
+    E -->|Yes| F["Add fractional bits"]
+    F --> B
+    E -->|No| G{"Does compilation succeed?"}
+    G -->|No| H["Resolve the reported diagnostic"]
+    H --> B
+    G -->|Yes| I["Compare the RTL and reference trajectories"]
 ```
 
 ## Verified Co-Simulation Results
 
-All mV-range modes achieve **0.0%** Python↔Verilog spike count gap
-at I=50.0, 200 steps for linear models:
-
-Q4.12 is intentionally absent from this table: its [-8, +7.9998] range cannot
-represent the LIF millivolt state or `tau_m=10.0`. It remains a precision mode
-for normalized dynamics and compile-smoke coverage, not a zero-current LIF
-parity mode.
+At I=50.0 over 200 steps, the following modes match the Python spike
+counts for all three models. The table uses the original millivolt
+units. The Q4.12 LIF comparison above uses scaled units.
 
 | Mode | LIF | Lapicque | Resonate-Fire |
 |------|:---:|:--------:|:-------------:|

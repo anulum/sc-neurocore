@@ -26,6 +26,6 @@ class TestDSLToVerilogTranscendental:
     def test_transcendental_model_compiles(self, model_name: str) -> None:
         """Models with exp/tanh should compile using LUT approximations."""
         neuron = UniversalNeuron.from_schema(model_name)
-        verilog = neuron.to_verilog()
+        verilog = neuron.to_verilog(data_width=32, fraction=16)
         assert "module sc_" in verilog
         assert "endmodule" in verilog

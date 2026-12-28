@@ -6,14 +6,17 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Medvedev map Python-to-Verilog co-simulation
 
-"""Bounded Q16.16 evidence for the Medvedev first-return map."""
+"""Bounded 32-bit fixed-point evidence for the Medvedev first-return map."""
 
 from __future__ import annotations
 
+import math
 import re
 import subprocess
 import tempfile
 from pathlib import Path
+
+import pytest
 
 from sc_neurocore.compiler.equation_compiler import Q88
 from sc_neurocore.neurons.models.medvedev_map import MedvedevMapNeuron
@@ -32,17 +35,19 @@ def _signed_literal(value: int) -> str:
     return f"32'sd{value}"
 
 
-def _rtl_q1616_trace(n_steps: int, current: float) -> list[TraceRow]:
-    """Compile and execute the generated Q16.16 RTL trace."""
+def _rtl_trace(n_steps: int, current: float, *, fraction: int, lowering: str) -> list[TraceRow]:
+    """Compile and execute the generated RTL trace with the requested binary point."""
     assert HAS_IVERILOG, "iverilog is required for Medvedev co-simulation"
     neuron = UniversalNeuron.from_schema("medvedev_map")
-    module_name = "sc_medvedev_map_q1616_trace"
-    verilog = neuron.to_verilog(module_name=module_name, data_width=32, fraction=16)
-    current_q = Q88(data_width=32, fraction=16).encode(current)
+    module_name = "sc_medvedev_map_trace"
+    verilog = neuron.to_verilog(
+        module_name=module_name, data_width=32, fraction=fraction, function_lowering=lowering
+    )
+    current_q = Q88(data_width=32, fraction=fraction).encode(current)
     testbench = "\n".join(
         [
             "`timescale 1ns / 1ps",
-            "module tb_sc_medvedev_map_q1616_trace;",
+            "module tb_sc_medvedev_map_trace;",
             "reg clk = 1'b0;",
             "reg rst_n = 1'b0;",
             "wire spike_out;",
@@ -92,7 +97,7 @@ def _rtl_q1616_trace(n_steps: int, current: float) -> list[TraceRow]:
         )
 
     rows = re.findall(r"^MEDVEDEV_TRACE (-?\d+) (-?\d+)$", simulation.stdout, re.MULTILINE)
-    scale = float(1 << 16)
+    scale = float(1 << fraction)
     trace = [(int(event), int(u_q) / scale) for event, u_q in rows]
     assert len(trace) == n_steps, (
         f"Medvedev RTL emitted {len(trace)} rows; expected {n_steps}:\n{simulation.stdout}"
@@ -125,7 +130,7 @@ def test_hand_toml_and_json_are_exact_at_enrolled_operating_point() -> None:
 def test_q1616_event_vector_and_state_envelope() -> None:
     """Q16.16 must retain all events and the bounded slow-calcium orbit."""
     hand_trace = _hand_schema_trace(current=2.0, n_steps=100)
-    rtl_trace = _rtl_q1616_trace(n_steps=100, current=2.0)
+    rtl_trace = _rtl_trace(n_steps=100, current=2.0, fraction=16, lowering="lut-v1")
     assert [row[0] for row in rtl_trace] == [row[0] for row in hand_trace]
     assert sum(row[0] for row in rtl_trace) == 75
     state_error = max(
@@ -135,11 +140,30 @@ def test_q1616_event_vector_and_state_envelope() -> None:
     assert state_error < 0.007813
 
 
-def test_q1616_is_structurally_required_by_calibrated_d() -> None:
-    """The disclosed Eq. 4.13 scale fits Q16.16 but not signed Q8.8."""
+@pytest.mark.parametrize(("lowering", "limit"), [("lut-v1", 0.01034), ("v2", 0.000013)])
+def test_q1319_preserves_unit_drive_events(lowering: str, limit: float) -> None:
+    """Keep the full event vector and bound calcium error at the unit drive."""
+    hand = MedvedevMapNeuron()
+    toml = UniversalNeuron.from_schema(SCHEMA_DIRECTORY / "medvedev_map.toml")
+    paired = UniversalNeuron.from_schema(SCHEMA_DIRECTORY / "medvedev_map.json")
+    rtl = _rtl_trace(n_steps=64, current=1.0, fraction=19, lowering=lowering)
+    for event, calcium in rtl:
+        assert hand.step(1.0) == toml.step(I=1.0) == paired.step(I=1.0) == event == 1
+        assert toml.state == paired.state
+        target = float(toml.state["u"])
+        # The hand model uses math.exp/log and the schema uses NumPy.
+        assert abs(hand.u - target) <= math.ulp(target)
+        assert abs(calcium - target) < limit
+        assert abs(calcium - hand.u) < limit
+
+
+def test_calibrated_d_requires_thirteen_signed_integer_bits() -> None:
+    """The disclosed Eq. 4.13 scale needs at least thirteen bits including the sign."""
     d = MedvedevMapNeuron().d
     q88 = Q88(data_width=16, fraction=8)
     q1616 = Q88(data_width=32, fraction=16)
+    assert Q88(data_width=32, fraction=20).max_value < d
+    assert Q88(data_width=32, fraction=19).check_range(d, label="d") == []
     assert d > q88.max_value
     assert d < q1616.max_value
     assert q88.check_range(d, label="d")

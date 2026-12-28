@@ -10,6 +10,10 @@
 
 from __future__ import annotations
 
+import math
+
+import pytest
+
 from sc_neurocore.compiler.deployment import (
     generate_cocotb_testbench,
 )
@@ -55,3 +59,51 @@ class TestCocotbGen:
         """Custom module name should propagate."""
         tb = generate_cocotb_testbench("sc_izh_loihi")
         assert "test_sc_izh_loihi_spikes" in tb
+
+    @pytest.mark.parametrize(
+        "current",
+        [
+            128.0,
+            -129.0,
+            math.nextafter(127.99609375, math.inf),
+            math.nextafter(-128.0, -math.inf),
+            math.nan,
+            math.inf,
+            -math.inf,
+        ],
+    )
+    def test_unrepresentable_drive_is_rejected(self, current: float) -> None:
+        """Reject invalid values even when rounding would hide an excursion."""
+        with pytest.raises(ValueError, match="input_current"):
+            generate_cocotb_testbench("sc_lif", input_current=current)
+
+    @pytest.mark.parametrize(
+        "width, fraction, current, code",
+        [
+            (16, 8, -128.0, -32768),
+            (16, 8, 127.99609375, 32767),
+            (16, 8, 1.5 / 256, 2),
+            (16, 8, -2.5 / 256, -2),
+            (64, 63, math.nextafter(1.0, 0.0), (1 << 63) - 1024),
+        ],
+    )
+    def test_drive_uses_the_selected_signed_word(
+        self, width: int, fraction: int, current: float, code: int
+    ) -> None:
+        """Both current-driven tests must use the correct signed integer code."""
+        source = generate_cocotb_testbench(
+            "sc_lif", data_width=width, fraction=fraction, input_current=current
+        )
+        compile(source, "test_sc_lif.py", "exec")
+        assert source.splitlines().count(f"    dut.I_t.value = {code}") == 2
+        assert f"len(dut.I_t) == {width}" in source
+
+    def test_wide_rail_does_not_round_up(self) -> None:
+        """The exact positive Q1.63 limit is below the float 1.0."""
+        with pytest.raises(ValueError, match=r"input_current=1.0.*Q1\.63"):
+            generate_cocotb_testbench("sc_lif", data_width=64, fraction=63, input_current=1.0)
+
+    def test_word_geometry(self) -> None:
+        """Refuse an impossible binary point even for a zero drive."""
+        with pytest.raises(ValueError, match="fraction"):
+            generate_cocotb_testbench("sc_lif", data_width=8, fraction=9, input_current=0.0)

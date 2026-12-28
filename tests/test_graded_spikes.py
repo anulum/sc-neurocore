@@ -29,6 +29,7 @@ from sc_neurocore.compiler.hardware_numeric_contract import hardware_numeric_con
 from sc_neurocore.compiler.intelligence.bit_true_kernel import generate_bittrue_kernel_from_neuron
 from sc_neurocore.compiler.q_format import QFormat
 from sc_neurocore.compiler.verilog_compiler import compile_to_datapath, compile_to_verilog
+from sc_neurocore.compiler.verilog_compiler_config import Q88
 from sc_neurocore.neurons.equation_builder import EquationNeuron
 from sc_neurocore.neurons.equation_refusals import EquationRefusal
 from tests.bit_true_cosim_support import HAS_COSIM, HAS_RUST, _c_main, _rows, _rust_main, _testbench
@@ -233,7 +234,7 @@ def test_rust_kernel_equals_c() -> None:
 def test_folded_pe_sends_the_module_value() -> None:
     """The folded PE's combinational spike_value_out equals the module's, cycle for cycle."""
     neuron = _ramp()
-    tb = _dual_testbench(neuron, "inst", "pe_mod", 0.0, 60)
+    tb = _dual_testbench(neuron, "inst", "pe_mod", 0.0, 60, Q88())
     tb = _replace_once(
         tb,
         "wire inst_spike;",

@@ -95,7 +95,7 @@ def compile_to_datapath(
         neuron, q=q, param_ports=normalised_param_ports
     )  # draws -> rand()/randn()
 
-    if neuron.dt != 0.0:
+    if neuron.method != "map" and neuron.dt != 0.0:
         q.check_time_step(neuron.dt, neuron.method)  # a wrapped dt runs another step
         dt_quantised = q.exact_code(neuron.dt)
         if dt_quantised == 0:

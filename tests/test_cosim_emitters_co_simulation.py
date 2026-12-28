@@ -10,7 +10,12 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
+
+from sc_neurocore.neurons.universal_dsl import UniversalNeuron
+from tests.bit_true_cosim_support import _verilog_trace
 from tests.cosim_emitters_support import (
     _COSIM_MODELS,
     _INPUT_CURRENT,
@@ -19,8 +24,15 @@ from tests.cosim_emitters_support import (
 from tests.cosim_support import (
     _python_spike_count,
     _verilog_spike_count,
+    _verilog_spike_count_q1616,
     HAS_IVERILOG,
 )
+
+
+def _baseline_count(model: str, steps: int, current: float) -> int:
+    """Use the wider word required by the Izhikevich voltage equation."""
+    count = _verilog_spike_count_q1616 if model == "izhikevich" else _verilog_spike_count
+    return count(model, steps, current)
 
 
 @pytest.mark.skipif(not HAS_IVERILOG, reason="Icarus Verilog not available")
@@ -31,7 +43,7 @@ class TestCoSimulation:
     def test_both_produce_spikes(self, model_name: str) -> None:
         """Verify both implementations produce non-zero spike output."""
         py_spikes = _python_spike_count(model_name, _N_STEPS, _INPUT_CURRENT)
-        vlog_spikes = _verilog_spike_count(model_name, _N_STEPS, _INPUT_CURRENT)
+        vlog_spikes = _baseline_count(model_name, _N_STEPS, _INPUT_CURRENT)
 
         # Both should spike (model is being driven with sufficient current)
         assert py_spikes > 0, f"Python {model_name} produced 0 spikes"
@@ -39,15 +51,9 @@ class TestCoSimulation:
 
     @pytest.mark.parametrize("model_name", _COSIM_MODELS)
     def test_spike_count_accuracy(self, model_name: str) -> None:
-        """Q8.8 is exact except for the declared Izhikevich one-spike boundary.
-
-        Candidate-first reset semantics expose a single marginal Izhikevich
-        crossing at this coarse precision: float64 reports 25 spikes and Q8.8
-        reports 24. The same model is exact at Q16.16 below. Every other baseline
-        model retains exact Q8.8 parity.
-        """
+        """Check the 200-step spike count at the documented operating point."""
         py_spikes = _python_spike_count(model_name, _N_STEPS, _INPUT_CURRENT)
-        vlog_spikes = _verilog_spike_count(model_name, _N_STEPS, _INPUT_CURRENT)
+        vlog_spikes = _baseline_count(model_name, _N_STEPS, _INPUT_CURRENT)
 
         assert py_spikes > 0, f"Python {model_name} must spike"
         assert vlog_spikes > 0, f"Verilog {model_name} must spike"
@@ -59,25 +65,16 @@ class TestCoSimulation:
             f"gap={gap} ({gap_pct:.1f}%)"
         )
 
-        if model_name == "izhikevich":
-            assert (py_spikes, vlog_spikes) == (25, 24)
-        else:
-            assert gap == 0, (
-                f"Q8.8 co-simulation must be exact: {gap_pct:.1f}% "
-                f"(model={model_name}, Python={py_spikes}, Verilog={vlog_spikes})"
-            )
+        assert gap == 0, (
+            f"Spike count differs by {gap_pct:.1f}% "
+            f"(model={model_name}, Python={py_spikes}, Verilog={vlog_spikes})"
+        )
 
-    @pytest.mark.parametrize("model_name", [m for m in _COSIM_MODELS if m != "izhikevich"])
+    @pytest.mark.parametrize("model_name", _COSIM_MODELS)
     def test_no_current_no_spikes(self, model_name: str) -> None:
-        """With zero input current, linear models should not spike.
-
-        Izhikevich is excluded: its +140 constant term drives intrinsic dynamics,
-        and Q8.8 quantization of 0.04*v^2 (-65^2=4225, overflows 16-bit product)
-        causes divergent behaviour at zero current. Use Q16.16 for Izhikevich
-        if zero-current silence is required.
-        """
+        """Check spontaneous events at the same precision used for driven runs."""
         py_spikes = _python_spike_count(model_name, 50, 0.0)
-        vlog_spikes = _verilog_spike_count(model_name, 50, 0.0)
+        vlog_spikes = _baseline_count(model_name, 50, 0.0)
 
         assert py_spikes == 0, f"Python {model_name} spiked with zero current"
         assert vlog_spikes == 0, f"Verilog {model_name} spiked with zero current"
@@ -93,3 +90,75 @@ class TestCoSimulation:
         a = _verilog_spike_count("lif", _N_STEPS, _INPUT_CURRENT)
         b = _verilog_spike_count("lif", _N_STEPS, _INPUT_CURRENT)
         assert a == b
+
+
+@pytest.mark.parametrize(
+    ("profile", "fraction", "mode"),
+    [
+        ("lif", 8, None),
+        ("lapicque", 8, None),
+        ("sc_lapicque_lif", 8, None),
+        ("quadratic_if", 8, None),
+        ("izhikevich", 16, None),
+        ("resonate_fire", 8, None),
+        ("perfect_integrator", 8, None),
+        ("perfect_integrator", 16, None),
+        ("resonate_fire", 16, None),
+        ("resonate_fire", 16, "v2"),
+    ],
+)
+def test_guide_event_vectors(profile: str, fraction: int, mode: str | None, tmp_path: Path) -> None:
+    """Reproduce each published count and event mismatch from independently reset runs."""
+    guide = Path(__file__).resolve().parents[1] / "docs/guides/cosimulation_guide.md"
+    lines = guide.read_text(encoding="utf-8").splitlines()
+    currents = (0, 1, 5, 10, 20, 50)
+    assert "| Schema | Format | " + " | ".join(f"I={i}" for i in currents) + " |" in lines
+    label = f"Q{fraction}.{fraction}" + (f" {mode}" if mode else "")
+    cells = [f"`{profile}`", label]
+    for current in currents:
+        model = UniversalNeuron.from_schema(profile)
+        rows = _verilog_trace(
+            model.to_equation_neuron(),
+            "guide",
+            current,
+            200,
+            2 * fraction,
+            fraction,
+            tmp_path,
+            function_lowering=mode,
+        )
+        expected = [model.step(I=current) for _ in range(200)]
+        observed = [int(row[0]) for row in rows]
+        differences = sum(a != b for a, b in zip(expected, observed, strict=True))
+        if mode == "v2":
+            assert observed == expected
+        cells.append(f"{sum(expected)}/{sum(observed)}/{differences}")
+    assert "| " + " | ".join(cells) + " |" in lines
+
+
+@pytest.mark.parametrize(
+    ("profile", "current", "steps"),
+    [
+        ("escape_rate", 40, 64),
+        ("fitzhugh_rinzel", 1, 512),
+        ("glif", 40, 64),
+        ("pernarowski", 1, 64),
+        ("poisson", 100, 128),
+    ],
+)
+def test_guide_lowering(profile: str, current: int, steps: int, tmp_path: Path) -> None:
+    """Check the published Q16.16 differences and every v2 event position."""
+    model = UniversalNeuron.from_schema(profile)
+    expected = [model.step(I=current) for _ in range(steps)]
+    cells = [f"`{profile}`", str(current), str(steps), str(sum(expected))]
+    for mode in ("lut-v1", "v2"):
+        neuron = UniversalNeuron.from_schema(profile).to_equation_neuron()
+        rows = _verilog_trace(
+            neuron, "guide", current, steps, 32, 16, tmp_path, function_lowering=mode
+        )
+        observed = [int(row[0]) for row in rows]
+        if mode == "v2":
+            assert observed == expected
+        cells.append(str(sum(a != b for a, b in zip(expected, observed, strict=True))))
+    guide = Path(__file__).resolve().parents[1] / "docs/guides/cosimulation_guide.md"
+    assert "| " + " | ".join(cells) + " |" in guide.read_text(encoding="utf-8").splitlines()

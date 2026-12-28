@@ -38,7 +38,7 @@ class TestOutputConsistency:
 
     def test_state_vars_preserved(self, izhikevich_neuron: EquationNeuron) -> None:
         """All state variables must appear in pipelined output."""
-        v = compile_to_verilog(izhikevich_neuron, pipeline_stages=1)
+        v = compile_to_verilog(izhikevich_neuron, data_width=32, fraction=16, pipeline_stages=1)
         assert "v_reg" in v
         assert "u_reg" in v
         assert "v_out" in v

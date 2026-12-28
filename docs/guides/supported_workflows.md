@@ -143,9 +143,10 @@ module lif_from_equation #
 63 lines, ends with 'endmodule'
 ```
 
-Boundary: this is generated fixed-point RTL text (Q16.16 here). It is not a
-synthesis result, a timing result or a device measurement; those have their own
-committed reports and are stated per model in the
+This example generates fixed-point RTL text in Q16.16. If an operand
+would wrap or a named nonzero value would disappear, compilation reports
+the offending field. Check intermediate results in simulation. For synthesis,
+timing and device measurements, see the
 [per-model evidence table](../api/model_fidelity_status.md).
 
 ## What each way of installing gives you

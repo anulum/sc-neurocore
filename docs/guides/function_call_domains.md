@@ -188,13 +188,13 @@ the table gives the median of seven samples.
 
 | Model | First collector call (ms) | Cached median per call (µs) |
 | --- | ---: | ---: |
-| Paired exponentials | 7.88 | 132.13 |
-| Clipped hypot | 267.74 | 240.70 |
-| Literal and dynamic powers | 956.53 | 301.87 |
-| Exponential Euler with events | 5.90 | 261.66 |
+| Paired exponentials | 5.17 | 94.72 |
+| Clipped hypot | 78.50 | 138.49 |
+| Literal and dynamic powers | 787.93 | 199.09 |
+| Exponential Euler with events | 25.91 | 470.58 |
 
-These are local measurements on a shared host, with CPU, memory, affinity,
-versions and load recorded in the result. Source hashes are checked before and
+The collector ran on one logical CPU of a shared host. The record lists
+the CPU, memory, affinity, versions and host load. Source hashes are checked before and
 after capture and bound to the committed result by the benchmark evidence gate.
 They measure Python analysis cost, not generated hardware throughput. No native
 implementation of this metadata analysis is asserted; generated C, Rust and RTL
@@ -238,12 +238,12 @@ describe compiler output. Circuit size and timing require synthesis.
 
 | Q32.32 workload | Native graph operations | Median (ms) |
 | --- | ---: | ---: |
-| Cube-root map | 2,016 | 39.45 |
-| SC Lapicque LIF with `exprel` | 1,035 | 25.40 |
-| Sigmoid Rate with `sigmoid` | 1,420 | 33.42 |
-| Terman–Wang with `tanh` | 2,148 | 57.21 |
-| Natural logarithm map | 539 | 12.52 |
-| Morris–Lecar with `cosh` | 5,767 | 148.58 |
+| Cube-root map | 2,016 | 12.57 |
+| SC Lapicque LIF with `exprel` | 1,035 | 9.06 |
+| Sigmoid Rate with `sigmoid` | 1,420 | 11.19 |
+| Terman–Wang with `tanh` | 2,148 | 19.41 |
+| Natural logarithm map | 539 | 4.25 |
+| Morris–Lecar with `cosh` | 5,767 | 48.61 |
 
 Wide `sigmoid` and `tanh` share a stable exponential and an exact rounded
 quotient. Q32.32 simulations match state and event codes across native and
@@ -282,9 +282,9 @@ hardware emissions on the shared host.
 
 | Medvedev format | Native graph operations | Median transaction (ms) |
 | --- | ---: | ---: |
-| Q16.16 with `lut-v1` | 2,023 | 48.17 |
-| Q16.16 with `v2` | 6,698 | 107.98 |
-| Q32.32 with `v2` | 1,312 | 42.27 |
+| Q16.16 with `lut-v1` | 2,023 | 17.61 |
+| Q16.16 with `v2` | 6,698 | 34.04 |
+| Q32.32 with `v2` | 1,312 | 16.12 |
 
 The proof starts from the whole signed word for each live state and input.
 It intersects bounds when conditions must hold together and takes a
@@ -321,9 +321,9 @@ graphs yielded the same 8,000 state and event rows across both lowering modes.
 
 | Model and format | LUT median (ms) | Structured median (ms) |
 | --- | ---: | ---: |
-| Lapicque Q32.32 | 31.27 | 20.68 |
-| ResonateAndFire Q32.32 | 102.18 | 76.06 |
-| Brunel–Wang Q16.16 | 78.60 | 138.78 |
+| Lapicque Q32.32 | 10.61 | 7.82 |
+| ResonateAndFire Q32.32 | 32.47 | 25.62 |
+| Brunel–Wang Q16.16 | 31.07 | 51.76 |
 
 For table-based `exp` and `exprel`, the compiler examines every cell
 between the two endpoint indices after clamping. In structured Q8.8 it
@@ -374,11 +374,11 @@ wraps lets the compiler exclude that code.
 | Q16.16 | 16960 | 21845 |
 | Q32.32 | 1000000 | 1431655765 |
 
-These are decoded register values. The authored bound of one million
-wraps during parameter encoding in the two narrower formats. In Q8.8
-the recovery coefficient `beta = 0.001` also rounds to zero. A successful
-division check establishes safety of the encoded quotient only. Use
-Q32.32 to retain the authored clip limit and a nonzero recovery term.
+The Q8.8 and Q16.16 rows use explicit `clip_bound` overrides of 64 and
+16960 respectively. The Q8.8 replay also sets `beta = 1/256` because
+the default 0.001 rounds to zero. The compiler rejects the original
+million-unit limit in both narrower formats. Q32.32 retains the authored
+parameters. The division proof applies to each configured recurrence.
 
 ### Fourth powers in Connor–Stevens
 
@@ -452,7 +452,7 @@ and that each interval starts one code after the previous interval ends.
 
 | Model and format | Native graph operations | Median transaction (ms) |
 | --- | ---: | ---: |
-| Connor–Stevens Q16.16 | 91,655 | 2329.34 |
-| Connor–Stevens Q32.32 | 30,123 | 921.12 |
-| Wang–Buzsáki Q16.16 | 14,227 | 312.30 |
-| Wang–Buzsáki Q32.32 | 4,439 | 217.83 |
+| Connor–Stevens Q16.16 | 91,655 | 795.09 |
+| Connor–Stevens Q32.32 | 30,123 | 350.97 |
+| Wang–Buzsáki Q16.16 | 14,227 | 99.47 |
+| Wang–Buzsáki Q32.32 | 4,439 | 80.52 |

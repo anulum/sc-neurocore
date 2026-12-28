@@ -15,6 +15,7 @@ import math
 from dataclasses import dataclass, field
 
 from ...neurons.equation_builder import EquationNeuron
+from ...refusals import AuthoredRefusal
 from ..equation_lowering import equation_expressions
 from ..fixed_expression_ranges import Bounds, native_denominator_range
 from ..narrow_exponential_ranges import (
@@ -24,6 +25,10 @@ from ..narrow_exponential_ranges import (
 from ..signed_literals import signed_numeric_literal
 from ..verilog_compiler_config import Q88
 from ..wide_exponential_ranges import q3232_offset_exp_fourth_power_excludes_zero
+
+
+class DivisorProofError(AuthoredRefusal):
+    """The native graph cannot exclude a zero word on a reachable division path."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -354,7 +359,7 @@ def validate_division(neuron: EquationNeuron, q: Q88, *, correlate_products: boo
                 if (interval is None or interval[0] <= 0 <= interval[1]) and not (
                     finite_fourth_power(denominator) or prove_nonlinear(denominator, facts, where)
                 ):
-                    raise ValueError(
+                    raise DivisorProofError(
                         f"{where}: divisor {ast.unparse(denominator)!r} may encode zero; "
                         "provide an encoded nonzero denominator or preserve an explicit nonzero branch"
                     )

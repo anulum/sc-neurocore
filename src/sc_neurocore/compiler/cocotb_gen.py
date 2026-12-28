@@ -14,6 +14,8 @@ open-source simulators like Icarus Verilog.
 
 from __future__ import annotations
 
+from .verilog_compiler_config import Q88
+
 
 def generate_cocotb_testbench(
     module_name: str,
@@ -41,9 +43,17 @@ def generate_cocotb_testbench(
     Returns
     -------
     str
-        Complete Cocotb Python testbench.
+        Complete Cocotb Python testbench for a module with control ports.
+
+    Raises
+    ------
+    ValueError
+        If the word geometry is invalid or the current is nonfinite or
+        outside the signed fixed-point range.
     """
-    i_encoded = int(round(input_current * (1 << fraction)))
+    q = Q88(data_width=data_width, fraction=fraction)
+    q.require_in_range(input_current, "input_current")
+    i_encoded = q.exact_code(input_current)
     lines = [
         f'"""Auto-generated Cocotb testbench for {module_name}.',
         "",
@@ -51,6 +61,7 @@ def generate_cocotb_testbench(
         f"Run: make SIM=icarus TOPLEVEL={module_name} MODULE=test_{module_name}",
         '"""',
         "",
+        "from fractions import Fraction",
         "import cocotb",
         "from cocotb.clock import Clock",
         "from cocotb.triggers import RisingEdge, Timer",
@@ -58,7 +69,13 @@ def generate_cocotb_testbench(
         "",
         f"def encode_q(value: float, frac: int = {fraction}) -> int:",
         '    """Encode float to Q-format."""',
-        "    return int(round(value * (1 << frac)))",
+        f"    if not 0 <= frac <= {data_width}:",
+        "        raise ValueError('invalid fraction')",
+        "    scaled = Fraction(value) * (1 << frac)",
+        f"    limit = 1 << {data_width - 1}",
+        "    if not -limit <= scaled <= limit - 1:",
+        "        raise ValueError('current outside signed input range')",
+        "    return round(scaled)",
         "",
         "",
         "@cocotb.test()",
@@ -66,7 +83,8 @@ def generate_cocotb_testbench(
         f'    """Verify that {module_name} produces spikes with constant current."""',
         "",
         "    # Start clock (10 ns period = 100 MHz)",
-        "    clock = Clock(dut.clk, 10, units='ns')",
+        f"    assert len(dut.I_t) == {data_width}, 'I_t width differs from testbench'",
+        "    clock = Clock(dut.clk, 10, 'ns')",
         "    cocotb.start_soon(clock.start())",
         "",
         "    # Reset",
@@ -86,7 +104,7 @@ def generate_cocotb_testbench(
         "    spike_count = 0",
         f"    for cycle in range({n_steps}):",
         "        await RisingEdge(dut.clk)",
-        "        await Timer(1, units='ns')  # Combinational settling",
+        "        await Timer(1, 'ns')  # Combinational settling",
         "        if dut.spike_out.value == 1:",
         "            spike_count += 1",
         "",
@@ -98,7 +116,8 @@ def generate_cocotb_testbench(
         f"async def test_{module_name}_no_spike_zero_current(dut):",
         '    """Verify no spikes with zero current."""',
         "",
-        "    clock = Clock(dut.clk, 10, units='ns')",
+        f"    assert len(dut.I_t) == {data_width}, 'I_t width differs from testbench'",
+        "    clock = Clock(dut.clk, 10, 'ns')",
         "    cocotb.start_soon(clock.start())",
         "",
         "    dut.rst.value = 1",
@@ -116,7 +135,7 @@ def generate_cocotb_testbench(
         "    spike_count = 0",
         "    for _ in range(100):",
         "        await RisingEdge(dut.clk)",
-        "        await Timer(1, units='ns')",
+        "        await Timer(1, 'ns')",
         "        if dut.spike_out.value == 1:",
         "            spike_count += 1",
         "",
@@ -128,7 +147,8 @@ def generate_cocotb_testbench(
         f"async def test_{module_name}_reset_clears_state(dut):",
         '    """Verify reset returns to initial state."""',
         "",
-        "    clock = Clock(dut.clk, 10, units='ns')",
+        f"    assert len(dut.I_t) == {data_width}, 'I_t width differs from testbench'",
+        "    clock = Clock(dut.clk, 10, 'ns')",
         "    cocotb.start_soon(clock.start())",
         "",
         "    # Drive some current",
@@ -138,7 +158,8 @@ def generate_cocotb_testbench(
         "    for _ in range(50):",
         "        await RisingEdge(dut.clk)",
         "",
-        "    # Assert reset",
+        "    # Release reset at zero drive so a valid new spike cannot mask the reset.",
+        "    dut.I_t.value = 0",
         "    dut.rst.value = 1",
         "    await RisingEdge(dut.clk)",
         "    await RisingEdge(dut.clk)",
@@ -146,7 +167,7 @@ def generate_cocotb_testbench(
         "    await RisingEdge(dut.clk)",
         "",
         "    # After reset, no spike should fire immediately",
-        "    await Timer(1, units='ns')",
+        "    await Timer(1, 'ns')",
         "    assert dut.spike_out.value == 0, 'Spike immediately after reset'",
         "",
     ]

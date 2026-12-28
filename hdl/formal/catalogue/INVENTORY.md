@@ -29,8 +29,8 @@ Jobs: **49**
 | EscapeRateNeuron | escape_rate | `sc_escaperateneuron` | `v_out` | Q24.24 | 4 |
 | ExpIFNeuron | exp_if | `sc_exponential_if` | `v_out` | Q32.32 | 4 |
 | FitzHughNagumoNeuron | fitzhugh_nagumo | `sc_fitzhugh_nagumo` | `v_out` | Q16.16 | 4 |
-| FitzHughRinzelNeuron | fitzhugh_rinzel | `sc_fitzhugh_rinzel` | `v_out` | Q8.8 | 4 |
-| HindmarshRoseNeuron | hindmarsh_rose | `sc_hindmarsh_rose` | `x_out` | Q8.8 | 4 |
+| FitzHughRinzelNeuron | fitzhugh_rinzel | `sc_fitzhugh_rinzel` | `v_out` | Q16.16 | 4 |
+| HindmarshRoseNeuron | hindmarsh_rose | `sc_hindmarsh_rose` | `x_out` | Q16.16 | 4 |
 | HodgkinHuxleyNeuron | hodgkin_huxley | `sc_hodgkin_huxley` | `v_out` | Q16.16 | 4 |
 | IbarzTanakaMapNeuron | ibarz_tanaka_map | `sc_ibarz_tanaka_rulkov_map` | `v_out` | Q16.16 | 4 |
 | IntegerQIFNeuron | iqif | `sc_integerqifneuron` | `v_out` | Q32.0 | 4 |
@@ -45,7 +45,7 @@ Jobs: **49**
 | NagumoSatoMapNeuron | nagumo_sato_map | `sc_nagumo_sato_map` | `y_out` | Q16.16 | 12 |
 | NonResettingLIFNeuron | non_resetting_lif | `sc_non_resetting_lif` | `v_out` | Q32.32 | 12 |
 | PerfectIntegratorNeuron | perfect_integrator | `sc_perfect_integrator_naud_gerstner_2012` | `v_out` | Q8.8 | 20 |
-| PernarowskiNeuron | pernarowski | `sc_pernarowski` | `v_out` | Q8.8 | 4 |
+| PernarowskiNeuron | pernarowski | `sc_pernarowski` | `v_out` | Q16.16 | 4 |
 | PoissonNeuron | poisson | `sc_poissonneuron` | — | Q24.24 | 4 |
 | QuadraticIFNeuron | quadratic_if | `sc_quadratic_if_latham_2000` | `v_out` | Q16.16 | 20 |
 | ResonateAndFireNeuron | resonate_fire | `sc_resonate_and_fire` | `x_out` | Q32.32 | 4 |

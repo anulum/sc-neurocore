@@ -432,6 +432,12 @@ def test_clipped_recovery_map_native_replay(
 ) -> None:
     """Compare every state and spike at both encoded limits and in the interior."""
     model = UniversalNeuron.from_schema("sc_clipped_rational_recovery_map").to_equation_neuron()
+    # Exercise the same two rails explicitly. The stock million-unit limit
+    # requires Q32.32 and must never wrap into a smaller positive bound.
+    if fraction < 32:
+        model.parameters["clip_bound"] = float(limit)
+    if fraction == 8:
+        model.parameters["beta"] = 1 / 256
     module, width, steps = "recovery", 2 * fraction, 128
     graphs = [_native_rtl(model, module, width, fraction, mode) for mode in ("lut-v1", "v2")]
     for current in (drive, -drive, 0):

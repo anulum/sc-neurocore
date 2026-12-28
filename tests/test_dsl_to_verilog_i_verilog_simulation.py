@@ -41,14 +41,17 @@ class TestIVerilogSimulation:
     def test_iverilog_compiles_and_runs(self, model_name: str) -> None:
         """End-to-end: schema → Verilog → Icarus → simulation."""
         neuron = UniversalNeuron.from_schema(model_name)
+        bits = 16 if model_name == "izhikevich" else 8
         eq_neuron = neuron.to_equation_neuron()
         module_name = f"sc_{model_name}"
 
-        verilog = neuron.to_verilog(module_name=module_name)
+        verilog = neuron.to_verilog(module_name=module_name, data_width=2 * bits, fraction=bits)
         tb = generate_testbench(
             eq_neuron,
             module_name=module_name,
             n_steps=50,
+            data_width=2 * bits,
+            fraction=bits,
             input_current=5.0,
         )
 

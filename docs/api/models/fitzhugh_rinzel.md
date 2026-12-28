@@ -163,8 +163,9 @@ tests/test_cosim_fitzhugh_rinzel_q1616_precision.py::TestQ1616Precision::test_fi
 tests/test_reference_fitzhugh_rinzel.py
 ```
 
-The committed Q16.16 RTL passes real Yosys coarse synthesis. Its paired Q8.8
-catalogue formal harness passes depth-4 SymbiYosys/Z3 reset and output safety.
+The committed Q16.16 RTL passes real Yosys coarse synthesis. Its paired Q16.16
+catalogue harness checks that reset clears the spike output over four steps
+with SymbiYosys and cvc5.
 This establishes bounded H2 evidence; it does not claim timing closure, PPA,
 target-device execution, physical silicon, or universal real-number
 equivalence.

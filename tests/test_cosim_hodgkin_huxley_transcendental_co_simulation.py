@@ -38,6 +38,9 @@ class TestTranscendentalCoSimulation:
         be too coarse for the dedicated Q16.16 behavioural claims, so this assertion
         covers valid synthesisable RTL rather than spike parity.
         """
-        verilog = UniversalNeuron.from_schema(model_name).to_verilog(module_name=f"sc_{model_name}")
+        neuron = UniversalNeuron.from_schema(model_name)
+        with pytest.raises(ValueError, match="time step dt/6=.*rounds to zero"):
+            neuron.to_verilog(module_name=f"sc_{model_name}")
+        verilog = neuron.to_verilog(module_name=f"sc_{model_name}", data_width=32, fraction=16)
         assert "'sd-" not in verilog  # no malformed negative literals
-        assert _verilog_compiles(model_name)
+        assert _verilog_compiles(model_name, verilog)

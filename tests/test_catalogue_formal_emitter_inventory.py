@@ -164,6 +164,24 @@ def test_catalogue_formal_rtl_is_equation_compiler_output(emitter: ModuleType) -
         assert "module " in text
 
 
+@pytest.mark.parametrize(
+    ("schema", "parameter", "word"),
+    [
+        ("fitzhugh_rinzel", "MU", 7),
+        ("hindmarsh_rose", "R", 66),
+        ("pernarowski", "EPS2", 66),
+    ],
+)
+def test_slow_dynamics_survive_formal_emission(
+    emitter: ModuleType, schema: str, parameter: str, word: int
+) -> None:
+    """Keep the slow coefficient nonzero in each committed Q16.16 circuit."""
+    assert emitter.PRECISION_BY_SCHEMA[schema] == (32, 16)
+    rtl = (CATALOGUE / f"sc_{schema}.v").read_text(encoding="utf-8")
+    expected = f"parameter signed [31:0] P_{parameter} = 32'sd{word}"
+    assert expected in {line.strip().rstrip(",") for line in rtl.splitlines()}
+
+
 def test_a_second_emission_changes_no_file(checkout: Path) -> None:
     """The committed sources, solvers, inventory and header years are what the emitter writes."""
     committed = _files(CATALOGUE)

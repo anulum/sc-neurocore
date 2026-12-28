@@ -13572,6 +13572,53 @@ Write the selected fields as a single NPY array or a bounded-memory NPZ archive.
 
 ---
 
+## Module `cli.commands._equation_rtl`
+
+### Function `checked_format(args, neuron, param_ports)`
+Validate the signed operands of each datapath before generating any files.
+
+Parameters
+----------
+args : argparse.Namespace
+    Precision, lowering and adaptive mode requested on the command line.
+neuron : EquationNeuron
+    Model built from the supplied equations.
+param_ports : list&#91;str&#93;
+    Parameters supplied through input ports.
+
+Returns
+-------
+tuple&#91;int, int&#93;
+    Word width and fractional width of the external interface.
+
+Raises
+------
+ValueError
+    A port, format or encoded operand is invalid for a selected datapath.
+
+### Function `compile_rtl(args, neuron, param_ports, pipeline_stages, pipeline_points_list)`
+Resolve automatic pipeline stages and emit the selected hardware.
+
+Parameters
+----------
+args : argparse.Namespace
+    Command line options for the hardware target.
+neuron : EquationNeuron
+    Model whose operands fit the requested formats.
+param_ports : list&#91;str&#93;
+    Parameters to expose as input ports in the fixed datapath.
+pipeline_stages : int
+    Requested number of register stages, or minus one for automatic selection.
+pipeline_points_list : list&#91;str&#93; | None
+    Optional names of intermediate values at which to insert registers.
+
+Returns
+-------
+str | None
+    Generated Verilog, or None for an incompatible adaptive pipeline request.
+
+---
+
 ## Module `cli.commands.codec`
 
 ### Function `add_codec_commands(subparsers)`
@@ -15221,7 +15268,13 @@ input_current : float
 Returns
 -------
 str
-    Complete Cocotb Python testbench.
+    Complete Cocotb Python testbench for a module with control ports.
+
+Raises
+------
+ValueError
+    If the word geometry is invalid or the current is nonfinite or
+    outside the signed fixed-point range.
 
 ---
 
@@ -15691,6 +15744,28 @@ ImportError
 
 ## Module `compiler.equation_lowering`
 
+### Class `EquationOperandError`
+Keep the first rejected operand's origin alongside the full diagnostic.
+
+Parameters
+----------
+message : str
+    Diagnostic shown to the author.
+location : str, default=""
+    Source field to highlight, or an empty string when unknown.
+kind : str, default="divisor"
+    Operand category for clients that distinguish range and divisor errors.
+
+- **__init__**(message, \*, location, kind)
+
+### Class `ZeroDivisorError`
+An emitted divide would consume a known zero code.
+
+
+### Class `OperandRangeError`
+An authored operand cannot be represented by the selected signed word.
+
+
 ### Function `equation_expressions(neuron)`
 Yield model expressions and their locations in the hardware contract.
 
@@ -15701,7 +15776,7 @@ neuron : EquationNeuron
 
 Yields
 ------
-tuple of str
+tuple&#91;str, str&#93;
     Location and expression, including exponential-Euler Jacobians and events.
 
 ### Function `prepare_neuron(neuron, *, q, param_ports)`
@@ -15711,10 +15786,10 @@ Parameters
 ----------
 neuron : EquationNeuron
     Original model supplied to a compiler entry point.
-q : Q88 or None, optional
+q : Q88 | None, default=None
     Direct emission format. Analysis clients omit it to inspect unsafe
     expressions. Native IR performs its own branch-sensitive proof.
-param_ports : tuple of str, optional
+param_ports : tuple&#91;str, ...&#93;, default=()
     Parameters supplied through live folded datapath ports.
 
 Returns
@@ -15728,7 +15803,7 @@ Raises
 ValueError
     If an authored call names a numeric binding.
 AuthoredRefusal
-    If a divisor is proven to encode zero in the requested emission format.
+    If an operand cannot be represented or a divisor encodes zero.
 
 Notes
 -----
@@ -17951,6 +18026,8 @@ function_calls : tuple&#91;FunctionCallContract, ...&#93;, default=()
     and separate measurements on each call's mathematical-domain interval hull.
 cycles_per_step : int, default=1
     Clock cycles of one model step: the neuron's inner integration steps.
+divisor_refusal : str, default=""
+    A proven zero hardware denominator, even without a finite real reference.
 
 - **resolution**()
   - Return the value of one least-significant bit.
@@ -21681,6 +21758,10 @@ Wide bounds use actual word constants, without an i64-literal restriction.
 
 ## Module `compiler.native_equation.division`
 
+### Class `DivisorProofError`
+The native graph cannot exclude a zero word on a reachable division path.
+
+
 ### Function `validate_division(neuron, q, *, correlate_products)`
 Require a denominator whose encoded value excludes zero.
 
@@ -23746,7 +23827,9 @@ Returns
 str
     Complete RISC-V C driver with optional RTOS integration. Its setters round a
     value as the compiler does; for one that the register cannot hold they return
-    -1 and leave the register as it was.
+    -1 and leave the register as it was. For 26 to 32 data bits, override
+    the double-precision ``<module>_read_current_wide`` sensor function to
+    supply every code. Its default delegates to the original float hook.
 
 Raises
 ------

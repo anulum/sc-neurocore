@@ -42,7 +42,7 @@ def test_stochastic_compilation_rejects_mutated_missing_rate() -> None:
     neuron.rate_expression = None
 
     with pytest.raises(ValueError, match="requires a rate expression"):
-        compile_to_verilog(neuron)
+        compile_to_verilog(neuron, data_width=32, fraction=16)
 
 
 def test_stochastic_compilation_rejects_mutated_missing_rng() -> None:
@@ -51,4 +51,4 @@ def test_stochastic_compilation_rejects_mutated_missing_rng() -> None:
     neuron._stochastic_rng = None
 
     with pytest.raises(ValueError, match="has no initial RNG seed"):
-        compile_to_verilog(neuron)
+        compile_to_verilog(neuron, data_width=32, fraction=16)

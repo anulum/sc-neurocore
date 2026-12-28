@@ -26,7 +26,8 @@ class TestDSLToVerilogCompilation:
     def test_simple_model_compiles(self, model_name: str) -> None:
         """Simple (polynomial) models should compile without errors."""
         neuron = UniversalNeuron.from_schema(model_name)
-        verilog = neuron.to_verilog()
+        bits = 16 if model_name == "izhikevich" else 8
+        verilog = neuron.to_verilog(data_width=2 * bits, fraction=bits)
 
         assert "module sc_" in verilog
         assert "endmodule" in verilog
@@ -38,7 +39,8 @@ class TestDSLToVerilogCompilation:
     def test_simple_model_has_state_outputs(self, model_name: str) -> None:
         """Each state variable should have a corresponding output port."""
         neuron = UniversalNeuron.from_schema(model_name)
-        verilog = neuron.to_verilog()
+        bits = 16 if model_name == "izhikevich" else 8
+        verilog = neuron.to_verilog(data_width=2 * bits, fraction=bits)
 
         for var in neuron.list_state_variables():
             assert f"{var}_out" in verilog, f"Missing output port for {var}"
@@ -47,7 +49,8 @@ class TestDSLToVerilogCompilation:
     def test_simple_model_has_parameters(self, model_name: str) -> None:
         """Parameters should appear as Verilog parameters."""
         neuron = UniversalNeuron.from_schema(model_name)
-        verilog = neuron.to_verilog()
+        bits = 16 if model_name == "izhikevich" else 8
+        verilog = neuron.to_verilog(data_width=2 * bits, fraction=bits)
 
         assert "parameter" in verilog
 
@@ -60,7 +63,7 @@ class TestDSLToVerilogCompilation:
     def test_izhikevich_module_name(self) -> None:
         """An Izhikevich model compiles to its named module."""
         neuron = UniversalNeuron.from_schema("izhikevich")
-        verilog = neuron.to_verilog()
+        verilog = neuron.to_verilog(data_width=32, fraction=16)
         assert "module sc_izhikevich" in verilog
 
     def test_custom_module_name(self) -> None:

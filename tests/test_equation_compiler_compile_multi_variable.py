@@ -56,7 +56,7 @@ class TestCompileMultiVariable:
             reset={"v": "c", "u": "u + d"},
             dt=1.0,
         )
-        verilog = compile_to_verilog(neuron, module_name="izh_neuron")
+        verilog = compile_to_verilog(neuron, module_name="izh_neuron", data_width=32, fraction=16)
         assert "module izh_neuron" in verilog
         assert "v_reg" in verilog
         assert "u_reg" in verilog

@@ -30,9 +30,12 @@ TraceRow = tuple[int, float, float]
 
 
 def _rtl_trace(*, steps: int, data_width: int, fraction: int) -> list[TraceRow]:
-    """Read the clipped map trajectory from a clocked Verilog simulation."""
+    """Simulate the selected format with a representable clip limit."""
     assert HAS_IVERILOG
-    neuron = UniversalNeuron.from_schema("sc_clipped_rational_recovery_map")
+    overrides = {"clip_bound": 16960.0} if fraction == 16 else None
+    neuron = UniversalNeuron.from_schema(
+        "sc_clipped_rational_recovery_map", parameter_overrides=overrides
+    )
     module = f"sc_rational_recovery_q{data_width - fraction}_{fraction}_trace"
     verilog = neuron.to_verilog(
         module_name=module,
@@ -115,6 +118,14 @@ def test_paired_schemas_preserve_the_complete_retained_receipt() -> None:
     assert trace[-1][1:] == (-1_000_000.0, 304058.694830129)
 
 
+@pytest.mark.parametrize("fraction", [8, 16])
+def test_original_limit_cannot_wrap_into_a_smaller_bound(fraction: int) -> None:
+    """Both narrow formats must reject the authored million-unit clip limit."""
+    neuron = UniversalNeuron.from_schema("sc_clipped_rational_recovery_map")
+    with pytest.raises(ValueError, match="parameter clip_bound=1000000.0 outside"):
+        neuron.to_verilog(data_width=2 * fraction, fraction=fraction)
+
+
 @pytest.mark.parametrize(
     ("data_width", "fraction", "x_tolerance", "y_tolerance"),
     ((32, 16, 0.0009, 0.00046), (64, 32, 0.00000005, 0.00000003)),
@@ -126,8 +137,9 @@ def test_bounded_rtl_trajectory(
     x_tolerance: float,
     y_tolerance: float,
 ) -> None:
-    """Bound simulation errors over the specified recovery trajectory."""
+    """Compare the interior trace while both limits leave the recurrence unchanged."""
     expected = _hand_schema_trace(128)
+    assert max(max(abs(x), abs(y)) for _, x, y in expected) < 16960
     observed = _rtl_trace(steps=128, data_width=data_width, fraction=fraction)
     assert [row[0] for row in observed] == [row[0] for row in expected]
     assert sum(row[0] for row in observed) == 0

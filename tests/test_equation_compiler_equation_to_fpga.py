@@ -75,7 +75,8 @@ class TestEquationToFPGA:
             },
             dt=1.0 * UNIT_REGISTRY.millisecond,
             module_name="strict_oneliner_lif",
-            fraction=16,
+            data_width=64,
+            fraction=32,
             units="strict",
             input_unit=1.0 * UNIT_REGISTRY.nanoampere,
         )

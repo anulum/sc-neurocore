@@ -17,7 +17,6 @@ import shutil
 import pytest
 
 from sc_neurocore.compiler.equation_compiler import equation_to_fpga
-from sc_neurocore.neurons.equation_refusals import EquationRefusal
 from tests.cli_test_support import run_cli
 
 
@@ -291,6 +290,7 @@ def test_compile_equation_system_matches_fpga_api(tmp_path: Path, separator: str
     ("source", "options", "reason"),
     [
         (" ; ; ", (), "at least one"),
+        ("dv/dt = I**9", ("--method", "map"), "other powers require v2"),
         ("dv/dt=I; du/dt=v", ("--params", "=1"), "params"),
         ("dv/dt=I; du/dt=v", ("--init", "v=bad"), "number"),
         ("dv/dt=I; du/dt=v", ("--init", "u=nan"), "finite"),
@@ -303,12 +303,19 @@ def test_compile_equation_system_matches_fpga_api(tmp_path: Path, separator: str
     ],
 )
 def test_compile_rejects_ambiguous_system_before_emission(
-    tmp_path: Path, source: str, options: tuple[str, ...], reason: str
+    tmp_path: Path,
+    source: str,
+    options: tuple[str, ...],
+    reason: str,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     """Invalid declarations must not silently drop or overwrite part of a system."""
     output = tmp_path / "invalid"
-    with pytest.raises(EquationRefusal, match=reason):
-        run_cli("compile", source, *options, "--testbench", "--emit-hls", "-o", str(output))
+    assert run_cli("compile", source, *options, "--testbench", "--emit-hls", "-o", str(output)) == 1
+    captured = capsys.readouterr()
+    assert not captured.err
+    assert len(captured.out.splitlines()) == 1
+    assert reason in captured.out
     assert not output.exists()
 
 
@@ -436,6 +443,7 @@ def test_hls_threshold_accepts_signed_endpoints(tmp_path: Path, threshold: str) 
         ("I", ("--threshold", "v > 1", "--spike-value", "150"), "Q8.8", "150.0"),
         ("I", ("--method", "rk4", "--dt", "0.01"), "Q8.8", "dt/6"),
         ("I / 1024", (), "Q8.8", "literal divisor"),
+        ("I / (1 - 0.999)", (), "Q8.8", "divisor"),
         ("10", ("--adaptive-precision", "--lp-precision", "Q4.4"), "LP Q4.4", "10.0"),
         (
             "1",
@@ -482,6 +490,11 @@ def test_cli_refuses_unrepresentable_equations(
     )
     diagnostic = capsys.readouterr().out
     assert format_label in diagnostic and quantity in diagnostic
+    assert len(diagnostic.splitlines()) == 1
+    if expression == "140":
+        assert "Q9.0 (9 bits)" in diagnostic
+    if expression == "I / (1 - 0.999)":
+        assert "Smallest signed format" not in diagnostic
     assert list(tmp_path.iterdir()) == [previous]
     assert previous.read_text() == "existing RTL"
 

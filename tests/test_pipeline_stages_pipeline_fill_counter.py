@@ -41,7 +41,7 @@ class TestPipelineFillCounter:
 
     def test_valid_period_matches_latency(self, izhikevich_neuron: EquationNeuron) -> None:
         """The valid strobe compares the counter against the reported latency (period = lat+1)."""
-        v = compile_to_verilog(izhikevich_neuron, pipeline_stages=1)
+        v = compile_to_verilog(izhikevich_neuron, data_width=32, fraction=16, pipeline_stages=1)
         import re
 
         match = re.search(r"Pipeline latency: (\d+) cycle", v)

@@ -108,7 +108,7 @@ def test_wide_exprel_admits_a_proven_nonzero_native_divisor(tmp_path: Path) -> N
     "profile", ("hodgkin_huxley", "wang_buzsaki", "connor_stevens", "wong_wang")
 )
 @pytest.mark.parametrize(
-    "width,lowering", ((16, "lut-v1"), (16, "v2"), (32, "lut-v1"), (64, "lut-v1"))
+    "width,lowering", ((16, "lut-v1"), (16, "v2"), (32, "lut-v1"), (32, "v2"), (64, "lut-v1"))
 )
 def test_catalogue_exprel_quotients_replay(
     profile: str, width: int, lowering: str, tmp_path: Path
@@ -116,9 +116,15 @@ def test_catalogue_exprel_quotients_replay(
     """Check every newly admitted graph against independent RTL and available mirrors."""
     model = UniversalNeuron.from_schema(profile).to_equation_neuron()
     fraction = width // 2
-    if profile == "wong_wang" and width == 16:
-        with pytest.raises(ValueError, match="dt underflows"):
-            compile_to_ir(model, "rate", width, fraction, function_lowering=lowering)
+    if width == 16 and profile != "wang_buzsaki":
+        reason = (
+            "parameter dt=0.0001 rounds to zero.*parameter a=270.0 outside"
+            if profile == "wong_wang"
+            else "time step dt/6=.*rounds to zero"
+        )
+        for emit in (compile_to_ir, compile_to_verilog):
+            with pytest.raises(ValueError, match=reason):
+                emit(model, "rate", width, fraction, function_lowering=lowering)
         return
     module = "rate"
     steps = 12 if profile == "wong_wang" else 1

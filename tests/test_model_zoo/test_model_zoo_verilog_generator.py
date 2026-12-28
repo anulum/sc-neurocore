@@ -22,6 +22,7 @@ import numpy as np
 import pytest
 
 from sc_neurocore.compiler.equation_compiler import compile_to_verilog
+from sc_neurocore.compiler.verilog_compiler_config import Q88
 from sc_neurocore.model_zoo.model_zoo import (
     AdExPlugin,
     HodgkinHuxleyPlugin,
@@ -164,6 +165,21 @@ def test_one_integer_bit_fewer_is_refused_and_would_be_wrong(tmp_path: Path, cas
     assert _stated(case.plugin).integer_bits == case.integer_bits
     with pytest.raises(ValueError, match=f"at least {bits + 1} integer bits and Q{bits}"):
         VerilogGenerator(bits + case.frac_bits, case.frac_bits).generate(case.plugin)
+    if isinstance(case.plugin, LIFPlugin):
+        # Both negative voltages would be positive if the circuit kept the low bits.
+        q = Q88(bits + case.frac_bits, case.frac_bits)
+        neuron = _stated(case.plugin).neuron()
+        for name, wrapped in (("V_rest", 58), ("V_reset", 53)):
+            assert q.encode(neuron.parameters[name]) == wrapped << case.frac_bits
+        with pytest.raises(ValueError, match="V_rest=-70.0 outside.*V_reset=-75.0 outside"):
+            compile_to_verilog(
+                neuron,
+                "dut",
+                bits + case.frac_bits,
+                case.frac_bits,
+                function_lowering="v2",
+            )
+        return
     verilog = compile_to_verilog(
         _stated(case.plugin).neuron(),
         "dut",

@@ -11,6 +11,9 @@
 from __future__ import annotations
 
 import pytest
+
+from sc_neurocore.compiler.equation_compiler import compile_to_verilog, generate_testbench
+from sc_neurocore.neurons.equation_builder import EquationNeuron
 from tests.cosim_emitters_support import (
     _ALL_MODES,
     _INPUT_CURRENT,
@@ -22,6 +25,7 @@ from tests.cosim_support import (
     _python_spike_count,
     _verilog_spike_count_generic,
     HAS_IVERILOG,
+    simulate,
 )
 
 
@@ -118,10 +122,20 @@ class TestMultiPrecision:
     )
     def test_narrow_range_compile_smoke(self, mode_name: str, dw: int, frac: int) -> None:
         """Refuse the out-of-range drive and simulate a representable current."""
+        with pytest.raises(ValueError, match="parameter omega=10.0 outside"):
+            _verilog_spike_count_generic("resonate_fire", 50, 0.5, dw, frac)
+        # Isolate input validation from the oscillator's out-of-range frequency.
+        neuron = EquationNeuron({"v": "I"}, threshold="v > 0.25", reset={"v": "0"}, method="map")
+        name = "narrow_map"
+        rtl = compile_to_verilog(neuron, name, data_width=dw, fraction=frac)
         with pytest.raises(ValueError, match="input_current"):
-            _verilog_spike_count_generic("resonate_fire", 50, 10.0, dw, frac)
-        spikes = _verilog_spike_count_generic("resonate_fire", 50, 0.5, dw, frac)
-        assert 0 <= spikes <= 50, mode_name
+            generate_testbench(
+                neuron, name, n_steps=50, input_current=10.0, data_width=dw, fraction=frac
+            )
+        tb = generate_testbench(
+            neuron, name, n_steps=50, input_current=0.5, data_width=dw, fraction=frac
+        )
+        assert simulate(rtl, tb, name) == 50, mode_name
 
     # ── Angle 7: Precision Report API ────────────────────────────────
     def test_q88_class_all_modes(self) -> None:

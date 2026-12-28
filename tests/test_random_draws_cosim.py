@@ -32,6 +32,7 @@ from sc_neurocore.compiler.hardware_numeric_contract import hardware_numeric_con
 from sc_neurocore.compiler.intelligence.bit_true_kernel import generate_bittrue_kernel_from_neuron
 from sc_neurocore.compiler.q_format import QFormat
 from sc_neurocore.compiler.verilog_compiler import compile_to_datapath, compile_to_verilog
+from sc_neurocore.compiler.verilog_compiler_config import Q88
 from sc_neurocore.neurons.equation_builder import EquationNeuron
 from sc_neurocore.neurons.equation_random import RandomDraws
 from tests.bit_true_cosim_support import HAS_COSIM, HAS_RUST, _c_main, _rows, _rust_main, _testbench
@@ -215,7 +216,7 @@ def test_folded_pe_draws_what_the_module_draws() -> None:
         rng_seed=4242,
         random_stream=3,
     )
-    tb = _dual_testbench(neuron, "inst", "pe_mod", 0.0, 200)
+    tb = _dual_testbench(neuron, "inst", "pe_mod", 0.0, 200, Q88())
     for old, new in (
         ("reg pe_spike;", "reg pe_spike; reg [63:0] pe_step;"),
         ("pe_mod pe (", "pe_mod pe (\n    .rng_step(pe_step),\n    .P_RNG_STREAM(32'd3),"),

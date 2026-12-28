@@ -635,28 +635,28 @@ governor, and host load.
 
 | Workload | Median compile time |
 | --- | ---: |
-| Euler registered | 0.297220 ms |
-| Euler folded with parameter port | 0.359756 ms |
-| RK4 registered | 0.691291 ms |
-| Four-substep RK4 registered | 1.454113 ms |
-| Escape-rate registered | 2.600564 ms |
-| Square-root map registered | 0.263673 ms |
-| Negative half-LSB nearest map registered | 0.187832 ms |
-| Quadrant-aware angle map registered | 2.495085 ms |
-| Softplus exponential Euler registered | 12.110178 ms |
-| DPI Neuron Q32.32, Verilog | 6.195536 ms |
-| Medvedev Map Q32.32, Verilog | 4.724459 ms |
-| Morris–Lecar Q32.32, Verilog | 16.194380 ms |
-| Escape Rate Q32.32, Verilog | 5.326275 ms |
-| Escape Rate Q32.32, C | 6.286481 ms |
-| Escape Rate Q32.32, Rust | 6.325754 ms |
-| Poisson Q32.32, Verilog | 1.623070 ms |
-| Poisson Q32.32, C | 1.814735 ms |
-| Poisson Q32.32, Rust | 1.807459 ms |
+| Euler registered | 0.188325 ms |
+| Euler folded with parameter port | 0.185695 ms |
+| RK4 registered | 0.384478 ms |
+| Four-substep RK4 registered | 0.741376 ms |
+| Escape-rate registered | 1.208633 ms |
+| Square-root map registered | 0.138358 ms |
+| Negative half-LSB nearest map registered | 0.117559 ms |
+| Quadrant-aware angle map registered | 0.981484 ms |
+| Softplus exponential Euler registered | 4.661612 ms |
+| DPI Neuron Q32.32, Verilog | 2.948762 ms |
+| Medvedev Map Q32.32, Verilog | 2.315671 ms |
+| Morris–Lecar Q32.32, Verilog | 6.357219 ms |
+| Escape Rate Q32.32, Verilog | 2.262300 ms |
+| Escape Rate Q32.32, C | 2.558276 ms |
+| Escape Rate Q32.32, Rust | 2.532919 ms |
+| Poisson Q32.32, Verilog | 0.729785 ms |
+| Poisson Q32.32, C | 0.796067 ms |
+| Poisson Q32.32, Rust | 0.775712 ms |
 
 The run used an Intel Core i5-11600K processor with 12 logical CPUs, 31.13 GiB RAM
-and Python 3.14.11. The affinity mask allowed all 12 logical CPUs. The workload
-ran on the shared host. The record holds the hardware, the governor, the
+and Python 3.14.11. The compiler ran on one logical CPU of the shared host.
+The record holds the hardware, the governor, the
 frequency and the load of the host before and after the run.
 These measurements serve as local regression evidence.
 
@@ -678,7 +678,10 @@ sc-neurocore compile "dv/dt = -(v - E_L)/tau_m + I/C" \
 If the CLI reports `Q8.8: literal equation v=140.0 becomes -116.0`,
 increase the integer range before generating hardware. Try
 `--data-width 32 --fraction 16` and check the simulated trajectory.
-A successful format check does not bound the trajectory.
+For the Izhikevich equation the constant 140 alone rules out Q8.8.
+In Python use `compile_to_verilog(izh, data_width=32, fraction=16)`.
+Check spike times as well as counts. A successful format check does not
+bound intermediate results such as the square of the voltage.
 
 To compile coupled states, pass one quoted model such as
 `"dv/dt = I; du/dt = v - u"` and supply initial values with `--init "v=1,u=0"`.
@@ -694,6 +697,11 @@ lowering, `--rng-seed` and `--random-stream` the key and stream of `rand()`,
 `randn()` and `poisson()`, `--random-precision exact` the exact `randn()`
 unit, and `--spike-value` a graded spike output. `--control-ports` and
 `--param-ports` write the [ports of a wrapper](../api/compiler.md#ports-for-a-wrapper).
+For `I / (gain * gain)`, the CLI checks the encoded product when `gain` is
+fixed. With `--param-ports gain`, drive `P_GAIN` so that the product stays
+nonzero after rounding. A fixed zero divisor stops compilation before
+the command writes RTL, a testbench or an HLS companion.
+
 With `--adaptive-precision`
 both datapaths are compiled with the given `--function-lowering` and
 `--random-precision` (recorded in the manifest); `--pipeline` is refused there,

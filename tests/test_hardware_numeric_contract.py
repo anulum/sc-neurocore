@@ -17,10 +17,15 @@ from __future__ import annotations
 
 import math
 import re
+from pathlib import Path
 
 import pytest
 
 from sc_neurocore.compiler.lut_accuracy import measure
+from sc_neurocore.compiler.intelligence.bit_true_kernel import generate_bittrue_kernel_from_neuron
+from sc_neurocore.compiler.equation_compiler import compile_to_datapath
+from sc_neurocore.refusals import AuthoredRefusal
+from tests.test_native_equation_division import _word_trace
 
 from sc_neurocore.compiler.hardware_numeric_contract import (
     HARDWARE_NUMERIC_CONTRACT_SCHEMA_VERSION,
@@ -90,14 +95,19 @@ class TestEncodedValues:
     """Parameters, constants, states and steps as the RTL encodes them."""
 
     def test_each_value_holds_in_the_contract_what_it_holds_in_the_rtl(self) -> None:
-        """Every encoded value in the contract equals the value written into the RTL."""
+        """Report wrapped words for diagnosis while refusing to write the unsafe RTL."""
         neuron = _lif()
         contract = hardware_numeric_contract(neuron, Q88)
         named = {(q.kind, q.name): q for q in contract.quantities}
 
-        rtl = _rtl_parameters(_rtl(neuron, Q88), fraction=8)
-        for name in ("a", "tau", "g", "b"):
-            assert named[("parameter", name)].rtl_value == rtl[name.upper()]
+        with pytest.raises(ValueError, match="parameter tau=200.0 outside signed Q8.8"):
+            _rtl(neuron, Q88)
+        assert [named[("parameter", name)].rtl_value for name in ("a", "tau", "g", "b")] == [
+            26 / 256,
+            -56.0,
+            0.0,
+            0.5,
+        ]
 
         assert [
             (q.status, q.blocking)
@@ -153,7 +163,10 @@ class TestEncodedValues:
         )
         contract = hardware_numeric_contract(neuron, Q88)
         (constant,) = [q for q in contract.quantities if q.kind == "constant"]
-        assert constant.rtl_value == _rtl_parameters(_rtl(neuron, Q88), fraction=8)["K"] == 44.0
+        assert constant.rtl_value == 44.0
+        with pytest.raises(ValueError, match="constant k=300.0 outside signed Q8.8"):
+            _rtl(neuron, Q88)
+        assert _rtl_parameters(_rtl(neuron, Q1616), fraction=16)["K"] == 300.0
         assert (constant.status, constant.blocking) == ("out_of_range", True)
         assert not [q for q in contract.quantities if q.kind == "time_step"]
 
@@ -190,7 +203,9 @@ class TestLiterals:
             ("literal", 0.0, "exact", False),
         ]
         # The reciprocal word the RTL multiplies by is the one the contract names.
-        assert re.search(r"= \S+ \* 16'sd0;", _rtl(neuron, Q88))
+        with pytest.raises(ValueError, match="equation v reciprocal=0.001 rounds to zero"):
+            _rtl(neuron, Q88)
+        assert re.search(r"= \S+ \* 32'sd66;", _rtl(neuron, Q1616))
         assert contract.refusal().endswith("literal divisor equation v=0.001 becomes 0.0")
 
     def test_signed_minimum_and_signed_divisor_are_exact_words(self) -> None:
@@ -435,6 +450,38 @@ class TestDerivedDivisors:
             for q in divisors
         )
 
+    def test_named_constant_in_a_quantized_divisor(self) -> None:
+        """Only the built-in pi and 3.14 collapse to the same Q8.8 word."""
+        equation = {"v": "I / (pi - 3.14)"}
+        model = EquationNeuron(equation, method="map")
+        with pytest.raises(ValueError, match="divisor .* encodes zero"):
+            compile_to_verilog(model)
+        report = hardware_numeric_contract(model, Q88)
+        assert not report.representable
+        (divisor,) = [q for q in report.blocking if q.kind == "divisor"]
+        assert divisor.value == pytest.approx(math.pi - 3.14)
+        assert divisor.rtl_value == 0.0
+        assert hardware_numeric_contract(model, Q1616).representable
+        assert compile_to_verilog(model, data_width=32, fraction=16)
+        bound = EquationNeuron(equation, parameters={"pi": 2.0}, method="map")
+        assert hardware_numeric_contract(bound, Q88).representable
+        live = EquationNeuron({**equation, "pi": "I"}, method="map")
+        assert hardware_numeric_contract(live, Q88).representable
+
+    def test_power_divisor_uses_the_bound_exponent(self) -> None:
+        """A state named pi must not turn a varying exponent into a constant."""
+        equation = {"v": "I / (0.125 ** pi)"}
+        builtin = EquationNeuron(equation, method="map")
+        report = hardware_numeric_contract(builtin, Q88, function_lowering="v2")
+        (divisor,) = [q for q in report.blocking if q.kind == "divisor"]
+        assert divisor.value == pytest.approx(0.125**math.pi)
+        assert divisor.rtl_value == 0.0
+        parameter = EquationNeuron(equation, parameters={"pi": 2.0}, method="map")
+        live = EquationNeuron({**equation, "pi": "I"}, state={"pi": 2.0}, method="map")
+        for model in (parameter, live):
+            report = hardware_numeric_contract(model, Q88, function_lowering="v2")
+            assert not [q for q in report.quantities if q.kind == "divisor"]
+
     def test_the_product_rounding_is_the_compiled_one(self) -> None:
         """(1/20 - 1/10)**2 = 0.0025: -13 * -13 = 169 LSB**2 truncates to 0, rounds to 1."""
         neuron = EquationNeuron(
@@ -457,8 +504,7 @@ def test_a_huge_finite_parameter_is_out_of_range_not_an_overflow() -> None:
 
     RIGOR review 281 (NEURO-EXPORT-REFUSAL-01): the contract, the kernel and the RTL
     literal raised OverflowError for a finite parameter. The contract reports it as
-    out of range and blocking, and the compiler encodes it (wrapped) as any value
-    outside the format.
+    out of range and blocking. The compiler must report the offending parameter.
     """
     neuron = EquationNeuron(
         equations={"v": "v - v * leak + I"},
@@ -473,7 +519,8 @@ def test_a_huge_finite_parameter_is_out_of_range_not_an_overflow() -> None:
     assert not contract.representable
     blocking = {quantity.name: quantity.status for quantity in contract.blocking}
     assert blocking == {"v_threshold": "out_of_range"}
-    assert "module m" in compile_to_verilog(neuron, "m", 16, 8)
+    with pytest.raises(ValueError, match="parameter v_threshold=.*outside signed Q8.8"):
+        compile_to_verilog(neuron, "m", 16, 8)
 
 
 @pytest.mark.parametrize("expression", ["round(I)", "heaviside(I, v)"])
@@ -489,3 +536,66 @@ def test_discrete_contract_carries_exact_bound_and_binary_domain(expression: str
         assert len(unit.accuracy.operand_ranges) == 2
         assert not unit.accuracy.exhaustive
     assert "module" in compile_to_verilog(model, function_lowering="v2")
+
+
+@pytest.mark.parametrize(
+    "mode,expression",
+    [
+        (mode, form.format(base))
+        for mode, base in [("lut-v1", "g"), ("v2", "(g*g)")]
+        for form in [
+            "sqrt({})",
+            "{} ** 0.5",
+            "{} ** (1/3)",
+            "sin({})",
+            "tanh({})",
+            "sin({0}) + tanh({0})",
+            "expit(10 * ({0} - 1))",
+        ]
+    ]
+    + [("v2", "hypot(g*g, g*g)")],
+)
+def test_function_divisor_matches_simulated_word(
+    mode: str, expression: str, tmp_path: Path
+) -> None:
+    """A table entry or a rounded argument can erase a positive function result."""
+    parameters = {"g": 1 / 64}
+    operand = EquationNeuron({"v": expression}, parameters=parameters, method="map")
+    source = compile_to_verilog(operand, "unit_top", function_lowering=mode)
+    words = _word_trace(source, operand, "unit_top", 0.0, 2, 16, 8, tmp_path)
+    assert words == [["0", "0"]] * 2
+
+    ratio = EquationNeuron({"v": f"I / ({expression})"}, parameters=parameters, method="map")
+    report = hardware_numeric_contract(ratio, Q88, function_lowering=mode)
+    divisor = next(item for item in report.quantities if item.kind == "divisor")
+    assert divisor.value > 0 and divisor.rtl_value == 0 and divisor.blocking
+    assert not report.representable
+    for emit in (compile_to_verilog, compile_to_datapath):
+        with pytest.raises(AuthoredRefusal, match="divisor .* encodes zero"):
+            emit(ratio, function_lowering=mode)
+    for language in ("c", "rust"):
+        with pytest.raises(AuthoredRefusal, match="divisor .* encodes zero"):
+            generate_bittrue_kernel_from_neuron(ratio, language=language, function_lowering=mode)
+
+    safe = EquationNeuron({"v": f"I / ({expression})"}, parameters={"g": 1.0}, method="map")
+    assert hardware_numeric_contract(safe, Q88, function_lowering=mode).representable
+    compile_to_datapath(ratio, param_ports=("g",), function_lowering=mode)
+
+
+@pytest.mark.parametrize("expr", ["abs(I)", "1 if I > 0 else 2", "sqrt(-1)", "log(-1)"])
+def test_no_invented_real_divisor(expr: str) -> None:
+    """Dynamic or nonreal operands have no fixed real value to report as rounded."""
+    report = hardware_numeric_contract(EquationNeuron({"v": f"I / ({expr})"}, method="map"), Q88)
+    assert not [item for item in report.quantities if item.kind == "divisor"]
+    if expr in {"sqrt(-1)", "log(-1)"}:
+        accuracy = report.function_calls[0].accuracy
+        assert accuracy is not None and accuracy.domain_cardinality == 0
+        assert accuracy.excluded_domain_codes == 1 and accuracy.max_error is None
+
+
+@pytest.mark.parametrize("expr", ["g**1.5", "sinh(g)"])
+def test_legacy_divisor_keeps_lowering_diagnostic(expr: str) -> None:
+    """A missing unit must still identify the required lowering."""
+    model = EquationNeuron({"v": f"I / ({expr})"}, parameters={"g": 1 / 64}, method="map")
+    with pytest.raises(ValueError, match="v2"):
+        compile_to_verilog(model)

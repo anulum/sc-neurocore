@@ -40,4 +40,4 @@ class TestTranscendentalCoSimulation:
         """
         verilog = UniversalNeuron.from_schema(model_name).to_verilog(module_name=f"sc_{model_name}")
         assert "'sd-" not in verilog  # no malformed negative literals
-        assert _verilog_compiles(model_name)
+        assert _verilog_compiles(model_name, verilog)

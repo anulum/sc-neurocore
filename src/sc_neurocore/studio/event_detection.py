@@ -24,7 +24,6 @@ from __future__ import annotations
 
 from typing import Literal
 
-from sc_neurocore.neurons.equation_text import read_reset
 from sc_neurocore.refusals import AuthoredRefusal
 
 EventDetection = Literal["level", "crossing"]
@@ -61,6 +60,9 @@ def read_event_detection(value: object, reset: str | None) -> EventDetection:
         return "level"
     if value != "crossing":
         raise EventDetectionRefusal(f"{value!r} is no event rule; write level or crossing")
+    # The info command loads this module even when NumPy is absent.
+    from sc_neurocore.neurons.equation_text import read_reset
+
     if read_reset(reset):
         raise EventDetectionRefusal(
             "crossing counts the spikes of equations without a reset; "

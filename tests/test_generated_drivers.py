@@ -246,3 +246,99 @@ def test_the_guide_lists_the_header_that_is_generated() -> None:
     _, _, example = guide.read_text(encoding="utf-8").partition("### 6.1 Bare-Metal Driver Example")
     listing = example.split("```c\n", 1)[1].split("```", 1)[0]
     assert listing == generate_riscv_driver("sc_lif", {"E_L": 16, "tau_m": 16, "C": 16})
+
+
+@needs_icarus
+@needs_cc
+@pytest.mark.parametrize("target", ["python", "c", "riscv"])
+@pytest.mark.parametrize(
+    "width,fraction", [(1, FRACTION), (2, FRACTION), (3, FRACTION), (4, FRACTION), (32, 31)]
+)
+def test_register_rounding_at_both_limits(
+    tmp_path: Path, target: str, width: int, fraction: int
+) -> None:
+    """Check quarter steps on small registers and binary64 neighbours at both rounding ties."""
+    model = EquationNeuron({"v": "I + rest"}, parameters={"rest": 0.0}, method="map")
+    step = 2.0**-fraction
+    limit = 1 << (width - 1)
+    low, high = (-limit - 0.5) * step, (limit - 0.5) * step
+    values = [
+        -step,
+        low,
+        math.nextafter(low, 0.0),
+        math.nextafter(low, -math.inf),
+        (limit - 1) * step,
+        high,
+        math.nextafter(high, math.inf),
+        math.nextafter(high, 0.0),
+        -0.5 * step,
+    ]
+    if width <= 4:
+        edge = 4 * (limit + 1)
+        values.extend(quarter * step / 4 for quarter in range(-edge, edge + 1))
+    params = {"rest": width}
+    data_width = max(WIDTH, width)
+    with WrappedNeuron(tmp_path, model, model, ("rest",), data_width, fraction) as cell:
+        observed: list[int] = []
+        if target == "python":
+            source = _HOST("cell", params, data_width=data_width, fraction=fraction)
+            driver = python_driver(source, cell)
+            for value in values:
+                try:
+                    driver.set_rest(value)
+                except ValueError:
+                    observed.append(-1)
+                else:
+                    observed.append(0)
+                observed.append(cell.read(12))
+        else:
+            header = (
+                _HOST("cell", params, language="c", data_width=data_width, fraction=fraction)
+                if target == "c"
+                else _CORE("cell", params, data_width=data_width, fraction=fraction)
+            )
+            body = [f"SHOW(cell_set_rest({value.hex()})); SHOW(mmio_read(12));" for value in values]
+            observed = run_c(tmp_path, cell, header, body)
+        expected: list[int] = []
+        register = 0
+        for value in values:
+            word = round(Fraction(value) * (1 << fraction))
+            fits = -limit <= word < limit
+            if fits:
+                register = word % (1 << 32)
+            expected.extend((0 if fits else -1, register))
+        assert observed == expected
+
+
+@needs_icarus
+@needs_cc
+@pytest.mark.parametrize("width", [25, 26, 32])
+def test_riscv_sensor_current_preserves_last_word(tmp_path: Path, width: int) -> None:
+    """The sensor sample type must carry the highest legal code to the bus."""
+    fraction = 16
+    maximum = (1 << (width - 1)) - 1
+    model = _leaky(0.25, 4.0, 2.0)
+    header = _CORE("cell", dict.fromkeys(NAMES, width), data_width=width, fraction=fraction)
+    high = (maximum / (1 << fraction)).hex()
+    reader = "cell_read_current_wide" if width > 25 else "cell_read_current"
+    sample_type = "double" if width > 25 else "float"
+    board = f"{sample_type} {reader}(void) {{ return {high}; }}"
+    body = [f"SHOW(cell_set_current({reader}()));", "SHOW(mmio_read(4));"]
+    with WrappedNeuron(tmp_path, model, model, NAMES, width, fraction) as cell:
+        assert run_c(tmp_path, cell, header, body, board_source=board) == [0, maximum]
+        if width > 25:
+            legacy = "float cell_read_current(void) { return -1.5f; }"
+            expected = (-3 << (fraction - 1)) % (1 << 32)
+            assert run_c(tmp_path, cell, header, body, board_source=legacy) == [0, expected]
+
+
+@pytest.mark.parametrize("width", [25, 26, 32])
+def test_sensor_current_type_reaches_both_rtos_loops(width: int) -> None:
+    """Both task templates must carry the selected sample without narrowing."""
+    reader = "cell_read_current_wide" if width > 25 else "cell_read_current"
+    sample_type = "double" if width > 25 else "float"
+    freertos = _CORE("cell", {}, data_width=width, fraction=16, rtos="freertos")
+    zephyr = _CORE("cell", {}, data_width=width, fraction=16, rtos="zephyr")
+    assert f"{sample_type} I = {reader}();" in freertos
+    assert "cell_set_current(I);" in freertos
+    assert f"cell_set_current({reader}());" in zephyr

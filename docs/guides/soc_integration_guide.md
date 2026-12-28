@@ -253,8 +253,12 @@ sc_lif_enable();
 uint32_t spikes = sc_lif_get_spikes();
 ```
 
-Each setter returns 0, or -1 for a value that has no word of the register's width.
-The register then keeps its former word. The Python methods raise `ValueError`.
+The generated Python, C and RISC-V setters round to the nearest integer code,
+choosing the even code on a tie. They check the result against the signed width
+of the destination register. A one-bit parameter holds codes −1 and 0.
+In units of one quantisation step, +0.5 rounds to 0 and −1.5 rounds to −2.
+Only the first write succeeds. On rejection the register keeps its previous
+word. Python raises `ValueError`. C returns −1 on rejection and 0 on success.
 
 ---
 

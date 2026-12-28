@@ -29,9 +29,12 @@ class TestTestbenchGeneration:
     def test_testbench_generates(self, model_name: str) -> None:
         """A testbench is generated with a dump and spike count."""
         neuron = UniversalNeuron.from_schema(model_name)
+        bits = 16 if model_name == "izhikevich" else 8
         eq_neuron = neuron.to_equation_neuron()
         module_name = f"sc_{model_name}"
-        tb = generate_testbench(eq_neuron, module_name=module_name)
+        tb = generate_testbench(
+            eq_neuron, module_name=module_name, data_width=2 * bits, fraction=bits
+        )
 
         assert f"module tb_{module_name}" in tb
         assert "$dumpfile" in tb
@@ -42,8 +45,11 @@ class TestTestbenchGeneration:
     def test_testbench_has_state_monitors(self, model_name: str) -> None:
         """The testbench monitors each state variable."""
         neuron = UniversalNeuron.from_schema(model_name)
+        bits = 16 if model_name == "izhikevich" else 8
         eq_neuron = neuron.to_equation_neuron()
-        tb = generate_testbench(eq_neuron, module_name=f"sc_{model_name}")
+        tb = generate_testbench(
+            eq_neuron, module_name=f"sc_{model_name}", data_width=2 * bits, fraction=bits
+        )
 
         for var in neuron.list_state_variables():
             assert f"{var}_out" in tb

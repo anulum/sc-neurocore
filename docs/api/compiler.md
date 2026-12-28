@@ -130,11 +130,24 @@ $$
 
 The range is $[-2^{m-1}, 2^{m-1} - 2^{-f}]$ with precision $2^{-f}$.
 
+Verilog, bit-true C and Rust, and native IR generation reject source operands
+outside this range. Parameters, constants and initial states must also retain
+a nonzero encoding when nonzero. A small ordinary literal can round to zero.
+For a literal divisor the stored operand is its reciprocal. A successful
+check does not guarantee that intermediate results fit. Compare the state
+and event traces as described in the [co-simulation guide](../guides/cosimulation_guide.md).
+
 | Format | Total Bits | Integer | Fraction | Range | Precision |
 |--------|:----------:|:-------:|:--------:|:-----:|:---------:|
 | Q8.8 | 16 | 8 | 8 | $[-128,127.99609375]$ | 0.00390625 |
 | Q16.16 | 32 | 16 | 16 | $[-32768,32767.9999847412]$ | 0.0000152588 |
 | Q12.20 | 32 | 12 | 20 | $[-2048,2047.9999990463]$ | 0.000000953674 |
+
+A discrete map updates state directly. For example, `v + I` with
+`method="map"` uses no integration word for `dt`. An escape-rate threshold
+still stores `dt` to convert the rate into a spike probability. Both LFSR
+and Philox trials reject a step that wraps or rounds from nonzero to zero.
+Diffusion noise uses its own derived scale, which is checked as a literal.
 
 #### Signed numeric literals
 
@@ -142,6 +155,12 @@ A chain of unary signs is evaluated before fixed-point encoding. In Q8.8,
 `-128.0`, `-(128.0)` and `---128.0` all encode as the signed word `-32768`.
 The hardware numeric contract and Studio precision validation check that signed
 value. A positive `128.0` remains outside the format.
+
+The compiler checks the signed interval before rounding. For example, the
+Q8.8 upper endpoint `127.99609375` is valid. The parameter `127.997` would
+round to that same word, but the numeric contract reports `out_of_range`
+and compilation refuses it. A parameter of `127.996` rounds to the endpoint
+and remains valid.
 
 Binary operands keep their own encoding. For example, `0 - 128.0` still has
 an out-of-range positive operand. Division by a bare numeric literal retains
@@ -1016,6 +1035,12 @@ beside `rst_n`: a clock without it changes no register, so the outputs of a step
 the spike among them, stay until the next one. The network compiler uses this form
 for its neurons, whose spikes other neurons read in the next step.
 
+The CLI option `--param-ports gain` and the Python argument
+`param_ports=("gain",)` make `gain` a runtime input. Its declared default
+must fit the word for register initialization. A divisor that reads the port
+uses the supplied word even when the default would yield a zero divisor.
+The wrapper must ensure the encoded denominator remains nonzero at each step.
+
 Both forms call the same `_verilog_neuron_core` arithmetic builder. Registered
 modules may insert multiply pipeline registers. Folded processing elements are
 combinational and expose an `rng_sample` input for stochastic models.
@@ -1029,6 +1054,38 @@ For example, a parameter set to 0.001 rounds to zero in Q8.8. Writing
 the right of `/` uses reciprocal multiplication.
 An expression divisor uses a double-width intermediate and retains the
 rounding and narrowing of each product in that expression.
+For example, the numeric contract rejects `I / (pi - 3.14)` in Q8.8
+because both terms encode as 804. Q16.16 keeps them distinct. A model
+parameter or state named `pi` takes precedence over the built-in constant.
+The contract uses the parameter value and leaves a live state for runtime
+evaluation.
+
+With `function_lowering="v2"`, the direct RTL and bit-true generators
+also check fixed power expressions. For example, `I / (16 ** -3)` has
+a denominator of 1/4096, which rounds to zero in Q8.8. If the base or
+exponent comes from a datapath port, the caller must ensure that the
+actual denominator stays nonzero after quantization.
+
+For fixed function arguments, the numeric report and direct generators
+evaluate the selected table or arithmetic unit before allowing division.
+For example, the first positive inputs of the `lut-v1` sine and hyperbolic
+tangent tables can still select the zero entry. Check the denominator
+after quantization when supplying live arguments.
+
+Root divisors use the selected implementation. At Q8.8 with `g = 1/64`,
+the `lut-v1` square-root table returns zero for `sqrt(g)`. With `v2`,
+`sqrt(g)` survives, but `sqrt(g*g)` receives zero because the product
+rounds to zero first. The same input rounding applies to cube roots.
+
+A real-domain error such as `sqrt(-1)` has no finite real value to round.
+Inspect `function_calls` for excluded argument codes. A call with
+`domain_cardinality = 0` has no valid input in its reported range, even
+when the fixed-point format can store all authored operands.
+A fixed denominator that evaluates to the hardware zero sentinel still
+blocks emission. For example, `I / sqrt(-1)` sets `representable` to
+`false` and explains the zero in `refusal` without inventing a rounded
+real quantity. In `I / (sqrt(-1) + 1)` the hardware denominator is one.
+The domain error remains visible in the call report.
 
 Studio also returns HTTP 422 before queuing RTL when a literal reciprocal
 overflows, a modulo period cannot be encoded, or a floor division cannot
@@ -1040,15 +1097,23 @@ variable cannot replace either literal.
 A parameter streamed through a folded input port can differ from its
 declared default. The caller must exclude zero divisors for live inputs,
 including those ports. Native equation IR additionally requires proof
-that the selected branch excludes zero.
+that the selected branch excludes zero. For example, use
+`1 / I if I < 0 or I > 0 else 0` to return zero at zero input. The
+comparison operators supported here are `<`, `<=`, `>` and `>=`.
+When this proof fails,
+`POST /api/ir/build` returns HTTP 422 with `invalid_input` at the
+`lowering` stage. The completed job receipt records the check. Direct
+requests to `/api/compile` and `/api/ir/emit-sv-direct` reject a known
+zero denominator before admitting a job.
 
 For `exprel` divisors, the native graph uses the encoded lookup cells
 in `lut-v1` and the integer program in structured Q8.8. For example,
-`compile_to_ir` accepts the Hodgkin–Huxley, Wang–Buzsáki and
-Connor–Stevens equations in both modes at Q8.8. Wong–Wang needs
-more fractional bits because its default time step rounds to zero
-there. Admission checks arithmetic safety for the quotient. It does
-not certify model fidelity at that precision. See the
+`compile_to_ir` accepts Wang–Buzsáki in both modes at Q8.8.
+Hodgkin–Huxley and Connor–Stevens require more fractional bits because
+`dt/6` rounds to zero. In Wong–Wang, `dt` itself rounds to zero and
+`a=270` exceeds the signed range. All four equations compile in both
+modes at Q16.16. After proving the divisor stays nonzero, check the
+model trajectory against a reference. See the
 [function-domain proofs](../guides/function_call_domains.md#fourth-powers-in-connorstevens).
 
 For Poisson and escape-rate detection, the registered module and generated
@@ -1586,7 +1651,8 @@ xdc = generate_constraints(
     "sc_lif", target_freq_mhz=200, reset_port="rst_n", verilog=verilog
 )
 
-# Cocotb testbench
+# For RTL compiled with control_ports=True. Match its signed input format.
+# Currents outside the representable interval raise ValueError before emission.
 tb = generate_cocotb_testbench("sc_lif", data_width=16, fraction=8)
 
 # Python/C MMIO host drivers
@@ -1744,41 +1810,41 @@ per case plus source/output hashes, affinity, governor, and load context.
 
 | Workload | Median compile time | Output lines |
 | --- | ---: | ---: |
-| Euler registered | 0.297220 ms | 50 |
-| Euler folded with parameter port | 0.359756 ms | 38 |
-| RK4 registered | 0.691291 ms | 92 |
-| Four-substep RK4 registered | 1.454113 ms | 136 |
-| Escape-rate registered | 2.600564 ms | 902 |
-| Square-root map registered | 0.263673 ms | 65 |
-| Negative half-LSB nearest map registered | 0.187832 ms | 45 |
-| Quadrant-aware angle map registered | 2.495085 ms | 1875 |
-| Softplus exponential Euler registered | 12.110178 ms | 11290 |
-| Ties-to-even round map registered | 0.283543 ms | 64 |
-| Heaviside map registered | 0.310230 ms | 62 |
-| Euclidean norm map registered | 0.641848 ms | 210 |
-| Reciprocal square-root map registered | 1.132925 ms | 410 |
-| Constant power map registered | 4.129824 ms | 1692 |
-| Dynamic power map registered | 3.992748 ms | 1698 |
-| Partial initial state with powers, registered | 8.256928 ms | 3356 |
-| Partial initial state with powers, folded | 8.273021 ms | 3342 |
-| Held-state RK4 registered | 1.062708 ms | 100 |
-| DPI Neuron Q32.32, Verilog | 6.195536 ms | 1730 |
-| DPI Neuron Q32.32, C | 7.118943 ms | 1671 |
-| DPI Neuron Q32.32, Rust | 7.264299 ms | 1656 |
-| Medvedev Map Q32.32, Verilog | 4.724459 ms | 918 |
-| Medvedev Map Q32.32, C | 5.501590 ms | 866 |
-| Medvedev Map Q32.32, Rust | 5.397087 ms | 851 |
-| Morris–Lecar Q32.32, Verilog | 16.194380 ms | 5689 |
-| Morris–Lecar Q32.32, C | 19.559613 ms | 5508 |
-| Morris–Lecar Q32.32, Rust | 18.415362 ms | 5493 |
-| Escape Rate Q32.32, Verilog | 5.326275 ms | 1873 |
-| Escape Rate Q32.32, C | 6.286481 ms | 1846 |
-| Escape Rate Q32.32, Rust | 6.325754 ms | 1831 |
-| Poisson Q32.32, Verilog | 1.623070 ms | 512 |
-| Poisson Q32.32, C | 1.814735 ms | 519 |
-| Poisson Q32.32, Rust | 1.807459 ms | 504 |
+| Euler registered | 0.188325 ms | 50 |
+| Euler folded with parameter port | 0.185695 ms | 38 |
+| RK4 registered | 0.384478 ms | 92 |
+| Four-substep RK4 registered | 0.741376 ms | 136 |
+| Escape-rate registered | 1.208633 ms | 902 |
+| Square-root map registered | 0.138358 ms | 65 |
+| Negative half-LSB nearest map registered | 0.117559 ms | 45 |
+| Quadrant-aware angle map registered | 0.981484 ms | 1875 |
+| Softplus exponential Euler registered | 4.661612 ms | 11290 |
+| Ties-to-even round map registered | 0.137984 ms | 64 |
+| Heaviside map registered | 0.176232 ms | 62 |
+| Euclidean norm map registered | 0.291778 ms | 210 |
+| Reciprocal square-root map registered | 0.475001 ms | 410 |
+| Constant power map registered | 1.536024 ms | 1692 |
+| Dynamic power map registered | 1.598519 ms | 1698 |
+| Partial initial state with powers, registered | 3.261151 ms | 3356 |
+| Partial initial state with powers, folded | 3.306849 ms | 3342 |
+| Held-state RK4 registered | 0.559842 ms | 100 |
+| DPI Neuron Q32.32, Verilog | 2.948762 ms | 1730 |
+| DPI Neuron Q32.32, C | 3.154052 ms | 1671 |
+| DPI Neuron Q32.32, Rust | 3.165055 ms | 1656 |
+| Medvedev Map Q32.32, Verilog | 2.315671 ms | 918 |
+| Medvedev Map Q32.32, C | 2.411912 ms | 866 |
+| Medvedev Map Q32.32, Rust | 2.349863 ms | 851 |
+| Morris–Lecar Q32.32, Verilog | 6.357219 ms | 5689 |
+| Morris–Lecar Q32.32, C | 7.288138 ms | 5508 |
+| Morris–Lecar Q32.32, Rust | 7.359408 ms | 5493 |
+| Escape Rate Q32.32, Verilog | 2.262300 ms | 1873 |
+| Escape Rate Q32.32, C | 2.558276 ms | 1846 |
+| Escape Rate Q32.32, Rust | 2.532919 ms | 1831 |
+| Poisson Q32.32, Verilog | 0.729785 ms | 512 |
+| Poisson Q32.32, C | 0.796067 ms | 519 |
+| Poisson Q32.32, Rust | 0.775712 ms | 504 |
 
-The run used an Intel Core i5-11600K processor with 12 logical CPUs and Python 3.14.11. The affinity mask allowed all 12 logical CPUs. The records capture the shared host's load before and after the run. These are local regression measurements.
+The run used an Intel Core i5-11600K processor with 12 logical CPUs and Python 3.14.11. The compiler ran on one logical CPU. The records capture the shared host's load before and after the run. These are local regression measurements.
 
 The [native equation IR measurement](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_native_denominator_equation_ir.json)
 records eleven transactions after two warmups for each of 34 workloads.

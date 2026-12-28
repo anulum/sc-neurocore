@@ -8,14 +8,10 @@
 
 """State what a neuron's generated RTL holds at one fixed-point format.
 
-The equation compiler encodes every parameter, constant, initial state, the
-time step and every numeric literal as ``round(value * 2**fraction)`` wrapped
-to the word width. A value outside the format's range therefore changes sign
-or magnitude without an error, and a non-zero value below its resolution
-becomes zero. :func:`hardware_numeric_contract` reads the neuron the compiler
-would lower and reports, for one format, the value each of those quantities
-actually takes in the RTL, the look-up tables the datapath uses, and whether
-the generated bit-true C kernel mirrors the RTL.
+The contract reports the signed word that each source value would occupy,
+including the result of wrapping a value outside the format. The equation
+emitters reject blocking operands before generation. The report also describes
+the look-up tables and whether the bit-true C kernel mirrors the RTL.
 
 A format is *representable* for a neuron when no quantity leaves the format's
 range and no parameter, constant, initial state, time step, literal divisor or
@@ -43,13 +39,17 @@ from typing import Literal
 
 from ..neurons.equation_builder import EquationNeuron
 from . import expr_lut_tables
+from ._fixed_divisor import _FixedValue
 from .signed_literals import literal_reciprocal, signed_numeric_literal
-from .equation_lowering import equation_expressions as _expressions, prepare_neuron
+from .equation_lowering import (
+    ZeroDivisorError,
+    equation_expressions as _expressions,
+    prepare_neuron,
+)
 from .lut_accuracy import LutAccuracy, measure
 from .q_format import QFormat
 from .verilog_compiler_config import Q88
 from .power_accuracy import measure_power
-from .power_units import power_code
 from .function_call_domains import FunctionCallContract, function_call_contracts
 
 HARDWARE_NUMERIC_CONTRACT_SCHEMA_VERSION = "sc-neurocore.hardware-numeric-contract.v1"
@@ -242,6 +242,8 @@ class HardwareNumericContract:
         and separate measurements on each call's mathematical-domain interval hull.
     cycles_per_step : int, default=1
         Clock cycles of one model step: the neuron's inner integration steps.
+    divisor_refusal : str, default=""
+        A proven zero hardware denominator, even without a finite real reference.
 
     """
 
@@ -260,6 +262,7 @@ class HardwareNumericContract:
     random_precision: str = "standard"
     function_calls: tuple[FunctionCallContract, ...] = ()
     cycles_per_step: int = 1
+    divisor_refusal: str = ""
 
     @property
     def resolution(self) -> float:
@@ -284,13 +287,13 @@ class HardwareNumericContract:
     @property
     def representable(self) -> bool:
         """Return whether every blocking check passes."""
-        return not self.blocking
+        return not self.blocking and not self.divisor_refusal
 
     def refusal(self) -> str:
         """Return why the format is unrepresentable, or ``""``."""
         blocking = self.blocking
         if not blocking:
-            return ""
+            return self.divisor_refusal
         return (
             f"{self.q_format} cannot hold this neuron (range [{self.min_value!r}, "
             f"{self.max_value!r}], resolution {self.resolution!r}): "
@@ -395,12 +398,14 @@ def hardware_numeric_contract(
     quantities = _deduplicated(
         _quantities(
             neuron,
+            authored=authored_neuron,
             data_width=data_width,
             fraction=fraction,
             rounding=rounding,
             function_lowering=function_lowering,
         )
     )
+    divisor_refusal = ""
     try:
         generate_bittrue_kernel_from_neuron(
             authored_neuron,
@@ -414,6 +419,8 @@ def hardware_numeric_contract(
     except (ValueError, NotImplementedError) as exc:
         arithmetic: dict[str, object] | None = None
         mirror_refusal = str(exc)
+        if isinstance(exc, ZeroDivisorError):
+            divisor_refusal = mirror_refusal
     else:
         arithmetic = kernel_arithmetic_contract(
             data_width=data_width,
@@ -438,6 +445,7 @@ def hardware_numeric_contract(
         rounding=rounding,
         arithmetic=arithmetic,
         mirror_refusal=mirror_refusal,
+        divisor_refusal=divisor_refusal,
         quantities=quantities,
         lookup_tables=(
             _lookup_tables(neuron, data_width=data_width, fraction=fraction)
@@ -523,15 +531,17 @@ def _literals(
         yield from _literals(child, bound)
 
 
-def _quantities(
-    neuron: EquationNeuron,
-    *,
-    data_width: int,
-    fraction: int,
-    rounding: str,
-    function_lowering: str,
+def _bound_names(neuron: EquationNeuron) -> frozenset[str]:
+    """Identify model names that shadow built-in numeric constants."""
+    return frozenset(
+        {*neuron.parameters, *neuron.constants, *neuron.initial_state, *neuron.equations}
+    )
+
+
+def _source_quantities(
+    neuron: EquationNeuron, *, authored: EquationNeuron, data_width: int, fraction: int
 ) -> Iterator[EncodedQuantity]:
-    """Yield every encoded value of ``neuron`` in declaration order."""
+    """Enumerate stored operands for both emission and preflight diagnostics."""
     for name, value in neuron.parameters.items():
         yield _encoded("parameter", name, float(value), data_width=data_width, fraction=fraction)
     for name, value in neuron.constants.items():
@@ -540,7 +550,9 @@ def _quantities(
         yield _encoded(
             "initial_state", name, float(value), data_width=data_width, fraction=fraction
         )
-    if neuron.dt != 0.0:
+    # A map only stores dt for an escape-rate trial. Philox lowering has
+    # already replaced the rate by its probability expression at this point.
+    if neuron.dt != 0.0 and (authored.method != "map" or authored.rate_expression is not None):
         # RK4 also scales its stages by dt/2 and its weighted sum by dt/6.
         steps = {"dt": 1.0, "dt/2": 2.0, "dt/6": 6.0} if neuron.method == "rk4" else {"dt": 1.0}
         for name, divisor in steps.items():
@@ -551,15 +563,62 @@ def _quantities(
                 data_width=data_width,
                 fraction=fraction,
             )
-    bound = frozenset(
-        {*neuron.parameters, *neuron.constants, *neuron.initial_state, *neuron.equations}
-    )
+    bound = _bound_names(neuron)
     for where, expression in _expressions(neuron):
         for kind, value in _literals(ast.parse(expression, mode="eval"), bound):
             yield _encoded(kind, where, value, data_width=data_width, fraction=fraction)
+
+
+def _operand_format_hint(
+    neuron: EquationNeuron, *, authored: EquationNeuron, data_width: int, fraction: int
+) -> str:
+    """Find the shortest signed word for the stored values, independent of trajectory accuracy.
+
+    A required nonzero word must exceed half an LSB in magnitude, since
+    ties round to even. At that minimum fractional precision the two
+    rails determine the minimum width. Extra fractional bits cannot
+    reduce the required word length. Prefer the coarser split on ties.
+    """
+    low = high = 0.0
+    frac = 0
+    for item in _source_quantities(
+        neuron, authored=authored, data_width=data_width, fraction=fraction
+    ):
+        low = min(low, item.value)
+        high = max(high, item.value)
+        if item.kind != "literal" and item.value != 0.0:
+            mantissa, exponent = math.frexp(abs(item.value))
+            frac = max(frac, int(mantissa == 0.5) - exponent)
+
+    scale = 1 << frac
+    # The negative rail includes -2**(width-1), the positive rail stops one code short.
+    largest = max(math.ceil(Fraction(high) * scale), math.ceil(-Fraction(low) * scale) - 1)
+    width = max(frac + 1, largest.bit_length() + 1)
+    if width > 64:
+        return "No signed format up to 64 bits holds all stored operands. Rescale the model."
+    return f"Smallest signed format for stored operands: Q{width - frac}.{frac} ({width} bits)."
+
+
+def _quantities(
+    neuron: EquationNeuron,
+    *,
+    authored: EquationNeuron,
+    data_width: int,
+    fraction: int,
+    rounding: str,
+    function_lowering: str,
+    param_ports: tuple[str, ...] = (),
+) -> Iterator[EncodedQuantity]:
+    """Check stored defaults but never fold a runtime port into a fixed divisor."""
+    yield from _source_quantities(
+        neuron, authored=authored, data_width=data_width, fraction=fraction
+    )
     values = {**neuron.parameters, **neuron.constants}
+    for name in param_ports:
+        values.pop(name)
     fixed = _FixedValue(
         values,
+        bound=_bound_names(neuron),
         data_width=data_width,
         fraction=fraction,
         rounding=rounding,
@@ -574,7 +633,7 @@ def _quantities(
             if isinstance(denominator, (ast.Name, ast.Constant)):
                 continue
             evaluated = fixed.evaluate(denominator)
-            if evaluated is None or evaluated[0] != 0:
+            if evaluated is None or evaluated[0] != 0 or evaluated[1] is None:
                 continue
             try:
                 real = float(evaluated[1])
@@ -592,148 +651,6 @@ def _quantities(
             )
 
 
-class _FixedValue:
-    """Evaluate a parameter-only expression as the RTL datapath computes it.
-
-    Sums are exact; products and quotients are narrowed to the word as the
-    bit-true kernel narrows them, under the selected rounding (truncate,
-    nearest, or bankers' half-to-even exactly as the RTL's guard bit does it).
-    A rational real value accompanies each word; nonintegral general powers
-    use the model's finite floating real result. An expression reading state,
-    inputs or unsupported calls is not folded. In v2, parameter exponents
-    use their encoded words while literal powers retain independent precision.
-    """
-
-    def __init__(
-        self,
-        values: dict[str, float],
-        *,
-        data_width: int,
-        fraction: int,
-        rounding: str,
-        function_lowering: str = "lut-v1",
-    ) -> None:
-        self._values = values
-        self._dw = data_width
-        self._frac = fraction
-        self._rounding = rounding if fraction > 0 else "truncate"
-        self._function_lowering = function_lowering
-
-    def _wrap(self, value: int, bits: int) -> int:
-        value &= (1 << bits) - 1
-        return value - (1 << bits) if value >= 1 << (bits - 1) else value
-
-    def _encode(self, value: float | Fraction) -> int:
-        return self._wrap(round(Fraction(value) * (1 << self._frac)), self._dw)
-
-    def _mul(self, left: int, right: int) -> int:
-        product = self._wrap(left * right, 2 * self._dw)
-        if self._frac == 0:
-            return self._wrap(product, self._dw)
-        half = 1 << (self._frac - 1)
-        if self._rounding == "nearest":
-            product = self._wrap(product + (half - 1 if product < 0 else half), 2 * self._dw)
-        elif self._rounding == "bankers":
-            # The RTL adds half, shifts, and clears the LSB on an exact tie.
-            tie = product & ((1 << self._frac) - 1) == half
-            word = self._wrap(self._wrap(product + half, 2 * self._dw) >> self._frac, self._dw)
-            return word & ~1 if tie else word
-        return self._wrap(product >> self._frac, self._dw)
-
-    def evaluate(self, node: ast.AST) -> tuple[int, Fraction] | None:
-        """Return RTL word and rational/model-float value, or None outside the foldable subset."""
-        literal = signed_numeric_literal(node)
-        if literal is not None:
-            value_as_float = float(literal)
-            return self._encode(value_as_float), Fraction(value_as_float)
-        if isinstance(node, ast.Name):
-            value = self._values.get(node.id)
-            return None if value is None else (self._encode(float(value)), Fraction(float(value)))
-        if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd)):
-            operand = self.evaluate(node.operand)
-            if operand is None or isinstance(node.op, ast.UAdd):
-                return operand
-            return -operand[0], -operand[1]
-        if not isinstance(node, ast.BinOp):
-            return None
-        left = self.evaluate(node.left)
-        if left is None:
-            return None
-        if isinstance(node.op, ast.Pow):
-            if self._function_lowering == "v2":
-                kind, folded_exponent = expr_lut_tables.classify_power(
-                    node.right, "v2", self._values
-                )
-                if kind == "power":
-                    return self._power(left, node.right, folded_exponent)
-                if kind == "multiply":
-                    assert folded_exponent is not None
-                    word = left[0]
-                    for _ in range(int(folded_exponent) - 1):
-                        word = self._mul(word, left[0])
-                    return word, left[1] ** int(folded_exponent)
-            exponent = node.right
-            if not (
-                isinstance(exponent, ast.Constant)
-                and type(exponent.value) is int
-                and 2 <= exponent.value <= 8
-            ):
-                return None
-            word = left[0]
-            for _ in range(exponent.value - 1):
-                word = self._mul(word, left[0])
-            return word, left[1] ** exponent.value
-        right = self.evaluate(node.right)
-        if right is None:
-            return None
-        if isinstance(node.op, ast.Add):
-            return left[0] + right[0], left[1] + right[1]
-        if isinstance(node.op, ast.Sub):
-            return left[0] - right[0], left[1] - right[1]
-        if isinstance(node.op, ast.Mult):
-            return self._mul(left[0], right[0]), left[1] * right[1]
-        if not isinstance(node.op, ast.Div) or right[1] == 0:
-            return None
-        if isinstance(node.right, ast.Constant) and signed_numeric_literal(node.right) is not None:
-            # The compiler multiplies by the float reciprocal of the literal.
-            word = self._mul(left[0], self._encode(1.0 / float(right[1])))
-        elif right[0] == 0:
-            return None
-        else:
-            shifted = self._wrap(left[0] * (1 << self._frac), 2 * self._dw)
-            quotient = abs(shifted) // abs(right[0])
-            word = self._wrap(quotient if (shifted < 0) == (right[0] < 0) else -quotient, self._dw)
-        return word, left[1] / right[1]
-
-    def _power(
-        self, base: tuple[int, Fraction], node: ast.AST, literal: float | None
-    ) -> tuple[int, Fraction] | None:
-        """Detect a constant power divisor lost to final word rounding."""
-        if literal is None:
-            exponent = self.evaluate(node)
-            if exponent is None:
-                return None
-            real_exponent = exponent[1]
-            exponent_code = self._wrap(exponent[0], self._dw)
-        else:
-            real_exponent, exponent_code = Fraction(literal), None
-        code = power_code(
-            self._wrap(base[0], self._dw),
-            self._dw,
-            self._frac,
-            exponent=literal,
-            exponent_code=exponent_code,
-        )
-        try:
-            if real_exponent.denominator == 1 and abs(real_exponent) <= 64:
-                real = base[1] ** int(real_exponent)
-            else:
-                real = Fraction(math.pow(float(base[1]), float(real_exponent)))
-        except (ValueError, OverflowError, ZeroDivisionError):
-            return None
-        return code, real
-
-
 def _encoded(
     kind: QuantityKind, name: str, value: float, *, data_width: int, fraction: int
 ) -> EncodedQuantity:
@@ -743,13 +660,17 @@ def _encoded(
     scale = 1 << fraction
     # Exact: value * scale is a float product that overflows to inf for a large
     # finite value (1e308 at fraction 8); the rational product rounds the same way.
-    raw = round(Fraction(value) * scale)
+    scaled = Fraction(value) * scale
+    raw = round(scaled)
+    limit = 1 << (data_width - 1)
     word = raw & ((1 << data_width) - 1)
-    if word >= 1 << (data_width - 1):
+    if word >= limit:
         word -= 1 << data_width
     rtl_value = word / scale
     status: EncodingStatus
-    if word != raw:
+    # An input just beyond either endpoint can still round to the endpoint.
+    # Keep the projected word for diagnostics, but check the authored value.
+    if not -limit <= scaled <= limit - 1:
         status = "out_of_range"
     elif raw == 0 and value != 0.0:
         status = "underflows_to_zero"

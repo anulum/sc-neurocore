@@ -8,18 +8,45 @@
 # Hardware Numeric Contract
 
 The equation compiler turns a catalogue model into fixed-point RTL. Every
-parameter, constant, initial state value, the time step and every numeric
-literal is stored as `round(value * 2**fraction)` in a signed word of the
-chosen width. Nothing in that encoding raises an error:
+encoded operand maps to a signed word using `round(value * 2**fraction)`.
+The compiler checks the original value against the inclusive range before
+rounding. The report shows the projected word even for rejected formats.
 
-- a value outside the format's range wraps and can change sign. In Q8.8 the
+- a value outside the format's range can wrap and change sign. In Q8.8 the
   AdEx capacitance `C = 200` becomes `-56`;
-- a non-zero value below the format's resolution becomes zero. In Q8.8 a
+- a small non-zero value can round to zero. In Q8.8 a
   conductance of `0.000381` disappears.
 
-In either case the RTL describes a different neuron. The hardware numeric
-contract shows what the RTL actually holds, so Studio can offer only the
-formats that keep the model intact.
+The equation emitters reject both examples before generating hardware.
+For an out-of-range operand, add integer bits. For a nonzero operand that
+rounds to zero, add fractional bits. If both occur, widen both parts of the
+word. Changing the input current cannot repair a fixed model constant.
+The compiler reports the smallest signed word that passes the stored operand
+checks for the whole model. It counts the sign bit in the integer part. If
+several splits have the same width, it reports the one with the fewest
+fractional bits. For example, a map with a gain of 128 and a bias of 1/512
+needs at least Q9.9. Q9.8 rounds the bias to zero, and Q8.9 cannot hold 128.
+
+This is a lower bound. The selected target must also support the format,
+and input currents, intermediate products and divisions need their own
+checks. Keep at least the current precision when widening a working model
+and check the trajectory separately.
+
+## Regenerating a circuit after an operand refusal
+
+Choose a format that also works for the operations in the model. For example,
+Q8.9 holds the stored values of the bundled Connor–Stevens and Hodgkin–Huxley
+models. The native compiler still cannot rule out division by zero in
+`v2` at that precision. The same issue affects the Medvedev map at Q13.9.
+Q16.16 allows all three models to generate Verilog, native IR and bit-true
+C and Rust source in both function modes.
+
+For `sc_clipped_rational_recovery_map`, the clip bound of 1,000,000 needs
+21 integer bits including the sign. To retain 16 fractional bits, select
+`v2` with `data_width=37` and `fraction=16`. For a 32-bit target, Q21.11
+fits across both modes but loses five fractional bits compared with Q16.16.
+Compare the new state trace and spike times with the reference model before
+using the generated circuit.
 
 ## What the contract states
 
@@ -32,7 +59,14 @@ takes the neuron the compiler lowers and one Q-format. It returns:
   - Values are read the way the Verilog emitter reads them.
   - A literal divisor is stored as its reciprocal.
   - A modulo period is stored as it stands.
-  - Integer exponents and floor divisors are not stored.
+  - Small integer powers and constant root exponents select the operation.
+    In Q2.14, `I**2` multiplies the input by itself and `I**(2/4)` selects
+    the square root. Neither expression stores the number 2 in a state word.
+    The base of `2**2` would require that word and is rejected.
+  - A floor divisor selects a shift and must be a positive power of two
+    within the format's range.
+  - A discrete map omits the integration step. A map with an escape-rate
+    threshold still encodes `dt` for the spike probability.
   - RK4 adds its `dt/2` and `dt/6` scales.
   - Exponential Euler adds the literals of its Jacobian terms.
 - **Whether the format is representable.** It is not when any value falls out
@@ -44,6 +78,14 @@ takes the neuron the compiler lowers and one Q-format. It returns:
   Q8.8, so the RTL would divide by zero. A plain literal below the
   resolution, such as a `1e-12` floating-point round-off guard, is reported
   but does not block, because the fixed-point comparison it guards is exact.
+  Both `/api/precision` and `/api/ir/cosim` identify the field containing a
+  fixed zero divisor in the HTTP 422 response. Check `detail.field` for
+  `equations`, `threshold` or `reset`. For example, with `g = 1/64`, the
+  reset `v = 1/(g*g)` divides by zero in Q8.8. In Q16.16 the product
+  retains 1/4096 and the reset writes 4096.
+  Parameters and initial states use paths such as `params.g` and `init.v`.
+  When the compiler reports several operands together, `detail.field`
+  points to the first and `detail.reason` lists the rejected operands.
 - **The look-up tables the datapath uses.** Each table comes with its sample
   grid. Arguments outside the grid are clamped to the first or last entry.
 - **Timing.** Studio compiles without pipeline stages, so every state register
@@ -138,7 +180,7 @@ no value of the kernel equals.
 The first two phases drive the saturating commit in both directions. The
 report's `bit_exact` holds only when both traces agree. `stress` records the
 schedule, its trace digests and its first mismatch, if any. The current must
-lie inside the format's range, because an input word outside it would wrap.
+lie inside the format's range before rounding.
 
 Studio checks that each reported run has matching reference and RTL trace
 digests and no recorded mismatch before accepting a pass. Older reports

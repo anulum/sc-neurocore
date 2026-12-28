@@ -37,6 +37,9 @@ class TestTranscendentalCoSimulation:
         GLIF5 uses its dedicated committed Q32.32 lane; this generic compiler check
         therefore covers the retained four-state project schema.
         """
-        verilog = UniversalNeuron.from_schema(model_name).to_verilog(module_name=f"sc_{model_name}")
+        neuron = UniversalNeuron.from_schema(model_name)
+        with pytest.raises(ValueError, match="parameter tau_asc2=200.0 outside"):
+            neuron.to_verilog(module_name=f"sc_{model_name}")
+        verilog = neuron.to_verilog(module_name=f"sc_{model_name}", data_width=32, fraction=16)
         assert "'sd-" not in verilog  # no malformed negative literals
-        assert _verilog_compiles(model_name)
+        assert _verilog_compiles(model_name, verilog)

@@ -47,6 +47,20 @@ def test_native_power_replays_and_runs_against_the_clocked_compiler(
         reset={"v": "(I*I+1)**-3/8"},
         spike_value="(v*v+1)**1.5",
     )
+    if width - fraction == 1:
+        for emit in (compile_to_ir, compile_to_verilog):
+            with pytest.raises(ValueError, match="literal=1.0 outside signed Q1.30"):
+                emit(model, "power", width, fraction, function_lowering="v2")
+        # Exercise dynamic, fractional and negative powers beneath the Q1.30 rail.
+        model = EquationNeuron(
+            {"v": "(v*v+.25)**(I+.5)"},
+            state={"v": -0.25},
+            method=method,
+            dt=1.0,
+            threshold="(v*v+.25)**1.5>.2",
+            reset={"v": "(I*I+.25)**-3/8"},
+            spike_value="(v*v+.25)**1.5",
+        )
     native = compile_to_ir(model, "power_native", width, fraction, function_lowering="v2")
     assert recompile_ir(native.graph.to_text()).graph.to_text() == native.graph.to_text()
     legacy = compile_to_verilog(model, "power_legacy", width, fraction, function_lowering="v2")

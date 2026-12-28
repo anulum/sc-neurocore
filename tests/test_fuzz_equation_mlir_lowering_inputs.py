@@ -100,9 +100,23 @@ def test_fuzz_equation_to_fpga_rejects_invalid_module_names(module_name: str) ->
     ),
 )
 @example(param_name="local", value=1.0)
+@example(param_name="A", value=1 / 512)
+@example(param_name="A", value=-1 / 512)
 @settings(max_examples=80, deadline=None)
 def test_fuzz_equation_to_fpga_accepts_valid_parameter_names(param_name: str, value: float) -> None:
     """A name that is free becomes a parameter, also ``local``, which is written ``P_LOCAL``."""
+    # Tie-to-even sends both half-LSB endpoints to zero in Q8.8.
+    if 0 < abs(value) <= 1 / 512:
+        with pytest.raises(ValueError, match="rounds to zero") as rejected:
+            equation_to_fpga(
+                f"dv/dt = {param_name}",
+                params={param_name: value},
+                init={"v": 0.0},
+                dt=1.0,
+                module_name="param_lowering",
+            )
+        assert f"parameter {param_name}=" in str(rejected.value)
+        value = 1 / 256
     _, verilog = equation_to_fpga(
         f"dv/dt = {param_name}",
         params={param_name: value},

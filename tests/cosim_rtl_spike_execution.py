@@ -193,11 +193,9 @@ def _verilog_spike_count_generic(
     ).run()
 
 
-def _verilog_compiles(model_name: str) -> bool:
-    """Return whether a model's generated Verilog is accepted by iverilog."""
-    neuron = UniversalNeuron.from_schema(model_name)
+def _verilog_compiles(model_name: str, verilog: str) -> bool:
+    """Run Icarus on the exact module inspected by the caller."""
     module_name = f"sc_{model_name}"
-    verilog = neuron.to_verilog(module_name=module_name)
     with tempfile.TemporaryDirectory() as tmpdir:
         rtl_path = Path(tmpdir) / f"{module_name}.v"
         out_path = Path(tmpdir) / f"{module_name}.out"

@@ -53,7 +53,9 @@ def generate_riscv_driver(
     str
         Complete RISC-V C driver with optional RTOS integration. Its setters round a
         value as the compiler does; for one that the register cannot hold they return
-        -1 and leave the register as it was.
+        -1 and leave the register as it was. For 26 to 32 data bits, override
+        the double-precision ``<module>_read_current_wide`` sensor function to
+        supply every code. Its default delegates to the original float hook.
 
     Raises
     ------
@@ -120,6 +122,23 @@ def generate_riscv_driver(
         ]
     )
 
+    reader = f"{module_name}_read_current"
+    sample_type = "float"
+    # A binary32 sample carries 24 significant bits plus the sign. Preserve
+    # the existing weak symbol's ABI even when the board needs a wider sample.
+    if data_width > 25:
+        sample_type = "double"
+        reader = f"{module_name}_read_current_wide"
+        lines.extend(
+            [
+                "",
+                "/* Override in board code for full precision. Old float readers still work. */",
+                f"__attribute__((weak)) double {reader}(void) {{",
+                f"    return {module_name}_read_current();",
+                "}",
+            ]
+        )
+
     for pname, width in params.items():
         lines.extend(
             [
@@ -145,7 +164,7 @@ def generate_riscv_driver(
                 f"    {module_name}_reset();",
                 f"    {module_name}_enable();",
                 "    for (;;) {",
-                f"        float I = {module_name}_read_current();",
+                f"        {sample_type} I = {reader}();",
                 f"        {module_name}_set_current(I);",
                 "        vTaskDelay(pdMS_TO_TICKS(1));",
                 "    }",
@@ -170,7 +189,7 @@ def generate_riscv_driver(
                 f"    {module_name}_reset();",
                 f"    {module_name}_enable();",
                 "    while (1) {",
-                f"        {module_name}_set_current({module_name}_read_current());",
+                f"        {module_name}_set_current({reader}());",
                 "        k_msleep(1);",
                 "    }",
                 "}",

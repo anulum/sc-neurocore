@@ -40,7 +40,7 @@ class TestTranscendentalCoSimulation:
         """
         verilog = UniversalNeuron.from_schema(model_name).to_verilog(module_name=f"sc_{model_name}")
         assert "'sd-" not in verilog  # no malformed negative literals
-        assert _verilog_compiles(model_name)
+        assert _verilog_compiles(model_name, verilog)
 
     def test_morris_lecar_lowers_cosh_to_a_lut(self) -> None:
         """Morris-Lecar's cosh is lowered to a LUT, not left as an unsupported call."""

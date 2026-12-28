@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from sc_neurocore.neurons.equation_builder import EquationNeuron
 from sc_neurocore.compiler.adaptive_runtime_precision import compile_adaptive_precision
 from tests.adaptive_runtime_precision_support import izhikevich_neuron as izhikevich_neuron
@@ -20,7 +22,16 @@ class TestMultiStateVariable:
 
     def test_izhikevich_both_vars_present(self, izhikevich_neuron: EquationNeuron) -> None:
         """Both v and u must appear in all three modules."""
-        v = compile_adaptive_precision(izhikevich_neuron, module_name="sc_izh_adapt")
+        with pytest.raises(ValueError, match="literal=140.0 outside"):
+            compile_adaptive_precision(izhikevich_neuron, module_name="sc_izh_adapt")
+        v = compile_adaptive_precision(
+            izhikevich_neuron,
+            module_name="sc_izh_adapt",
+            lp_width=32,
+            lp_frac=16,
+            hp_width=48,
+            hp_frac=24,
+        )
         assert "v_reg" in v
         assert "u_reg" in v
         assert "lp_v_out" in v
@@ -33,10 +44,10 @@ class TestMultiStateVariable:
         v = compile_adaptive_precision(
             izhikevich_neuron,
             module_name="sc_izh_adapt",
-            lp_width=16,
-            lp_frac=8,
-            hp_width=32,
-            hp_frac=16,
+            lp_width=32,
+            lp_frac=16,
+            hp_width=48,
+            hp_frac=24,
         )
         assert "v_out <= hp_v_out;" in v
         assert "u_out <= hp_u_out;" in v

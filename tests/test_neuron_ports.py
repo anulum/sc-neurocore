@@ -338,3 +338,72 @@ def test_the_command_refuses_companions_of_the_standalone_module(
     assert run_cli(*_MODEL, *ports, *other, "-o", str(target)) == 1
     assert "write a module for a wrapper" in capsys.readouterr().out
     assert not target.exists()
+
+
+def test_live_parameter_must_have_a_representable_default() -> None:
+    """A generated driver starts with the declared value of each live port."""
+    model = _leaky(gain=128.0)
+    with pytest.raises(ValueError, match="parameter gain=128.0 outside signed Q8.8"):
+        neuron_ports(model, param_ports=("gain",))
+    assert list(neuron_ports(model, 32, 16, param_ports=("gain",)).parameters.values()) == [
+        128 << 16
+    ]
+
+
+@pytest.mark.parametrize("expression", ["gain * gain", "sin(gain)"])
+def test_cli_live_divisor_uses_the_port_word(tmp_path: Path, expression: str) -> None:
+    """A fixed zero denominator may be replaced by a live input in a wrapper."""
+    args = [
+        "compile",
+        f"dv/dt = I / ({expression})",
+        "--method",
+        "map",
+        "--control-ports",
+        "--data-width",
+        str(WIDTH),
+        "--fraction",
+        str(FRACTION),
+        "--module-name",
+        "neuron",
+        "--params",
+        "gain=0.0078125",
+        "-o",
+        str(tmp_path),
+    ]
+    assert run_cli(*args) == 1
+    assert not list(tmp_path.iterdir())
+    assert run_cli(*args, "--param-ports", " gain ") == 0
+    live = (tmp_path / "neuron.v").read_text()
+    chosen = EquationNeuron({"v": f"I / ({expression})"}, parameters={"gain": 1.0}, method="map")
+    baked = compile_to_verilog(chosen, "neuron", WIDTH, FRACTION, control_ports=True)
+    steps = [f"en = 1; drive = {drive};" for drive in (4096, -2048, 512)]
+    control = ".rst(reset), .en(en), "
+    expected = simulate(tmp_path, _bench(baked, control, steps), baked)
+    seen = simulate(tmp_path, _bench(live, control + ".P_GAIN(24'sd4096), ", steps), live)
+    assert seen == expected
+
+
+@pytest.mark.parametrize("options", [(), ("--adaptive-precision",), ("--pipeline", "1")])
+def test_cli_zero_sentinel_preserves_outputs(
+    tmp_path: Path, options: tuple[str, ...], capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Reject a hardware zero before overwriting RTL or writing any companion."""
+    previous = tmp_path / "neuron.v"
+    previous.write_text("previous RTL")
+    result = run_cli(
+        "compile",
+        "dv/dt = I / sqrt(-1)",
+        "--method",
+        "map",
+        "--module-name",
+        "neuron",
+        "--testbench",
+        "--emit-hls",
+        *options,
+        "-o",
+        str(tmp_path),
+    )
+    assert result == 1
+    assert "divisor 'sqrt(-1)' encodes zero" in capsys.readouterr().out
+    assert list(tmp_path.iterdir()) == [previous]
+    assert previous.read_text() == "previous RTL"

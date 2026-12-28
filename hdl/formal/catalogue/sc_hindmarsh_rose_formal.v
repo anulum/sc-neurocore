@@ -13,13 +13,13 @@
 module sc_hindmarsh_rose_formal (
     input wire clk,
     input wire rst_n,
-    input wire signed [15:0] I_t
+    input wire signed [31:0] I_t
 );
 
     wire spike_out;
-    wire signed [15:0] x_out;
-    wire signed [15:0] y_out;
-    wire signed [15:0] z_out;
+    wire signed [31:0] x_out;
+    wire signed [31:0] y_out;
+    wire signed [31:0] z_out;
 
     sc_hindmarsh_rose uut (
         .clk(clk),

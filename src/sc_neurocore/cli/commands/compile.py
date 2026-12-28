@@ -437,48 +437,6 @@ def _numeric_assignments(source: str | None, option: str) -> dict[str, float] | 
     return result
 
 
-def _checked_format(args: argparse.Namespace, neuron: Any) -> tuple[int, int]:
-    """Check encoded quantities for each datapath and return the external word format.
-
-    ``neuron`` is the ``EquationNeuron`` built from the request. Its class is not imported
-    here: this module loads with the command line, and the equation builder does not.
-    """
-    from sc_neurocore.compiler.equation_lowering import prepare_neuron
-    from sc_neurocore.compiler.hardware_numeric_contract import _quantities
-    from sc_neurocore.compiler.validation import _coerce_precision
-
-    formats: list[tuple[str, int, int]] = [("", args.data_width, args.fraction)]
-    if args.adaptive_precision:
-        formats = []
-        for tag, precision, width, fraction in (
-            ("lp", args.lp_precision, args.lp_width, args.lp_frac),
-            ("hp", args.hp_precision, args.hp_width, args.hp_frac),
-        ):
-            bits, frac, *_ = _coerce_precision(
-                precision, default_width=width, default_frac=fraction, tag=tag
-            )
-            formats.append((tag.upper() + " ", bits, frac))
-
-    # Use only the encoding pass. Generating kernels and measuring function
-    # approximation errors is unnecessary for checking the input words.
-    lowered = prepare_neuron(neuron)
-    for label, bits, frac in formats:
-        if bits < 1 or not 0 <= frac <= bits:
-            raise ValueError("Expected a positive data width and 0 <= fraction <= data width")
-        for quantity in _quantities(
-            lowered,
-            data_width=bits,
-            fraction=frac,
-            rounding="truncate",
-            function_lowering=args.function_lowering,
-        ):
-            if quantity.kind == "time_step" and neuron.method == "map":
-                continue
-            if quantity.blocking:
-                raise ValueError(f"{label}Q{bits - frac}.{frac}: {quantity.describe()}")
-    return formats[-1][1:]
-
-
 def _hls_companion(
     args: argparse.Namespace, equations: dict[str, str], width: int, fraction: int
 ) -> str:
@@ -570,17 +528,28 @@ def run_compile(args: argparse.Namespace) -> int:
        ``--lp-width`` / ``--lp-frac`` and ``--hp-width`` / ``--hp-frac`` or
        precision strings via ``--lp-precision`` / ``--hp-precision``.
     """
+    from sc_neurocore.refusals import AuthoredRefusal
+
+    try:
+        return _emit_equation(args)
+    except AuthoredRefusal as exc:
+        print(f"Error: equation format: {' '.join(str(exc).splitlines())}")
+        return 1
+
+
+def _emit_equation(args: argparse.Namespace) -> int:
+    """Validate the authored model and emit the requested artifacts after admission."""
     wants_bench = args.testbench or args.testbench_current is not None
     param_ports = _statements((args.param_ports or "").replace(",", ";"))
     refusal = _refused_options(args, bool(args.control_ports or param_ports), wants_bench)
     if refusal is not None:
         print(refusal)
         return 1
-    import os
-
-    from sc_neurocore.compiler.equation_compiler import compile_to_verilog, generate_testbench
+    from sc_neurocore.compiler.equation_compiler import generate_testbench
     from sc_neurocore.neurons.equation_builder import from_equations
     from sc_neurocore.neurons.equation_refusals import EquationRefusal
+
+    from ._equation_rtl import checked_format, compile_rtl
 
     # One text may hold the whole system; the builder takes one text for each equation.
     equations = _statements(args.model)
@@ -590,20 +559,7 @@ def run_compile(args: argparse.Namespace) -> int:
     params = _numeric_assignments(args.params, "params")
     init = _numeric_assignments(args.init, "init")
 
-    # Pipeline configuration
-    pipeline_stages = 0
-    pipeline_points_list = None
-    if args.pipeline:
-        if args.pipeline.lower() == "auto":
-            # Will compute after neuron is built
-            pipeline_stages = -1  # sentinel for "auto"
-        else:
-            pipeline_stages = int(args.pipeline)
-    if args.pipeline_points and pipeline_stages <= 0:
-        pipeline_points_list = [p.strip() for p in args.pipeline_points.split(",")]
-
-    print(f"[1/4] Parsing ODE: {args.model}")
-
+    stages, points = _pipeline_options(args)
     random_options: dict[str, Any] = {"random_stream": args.random_stream}
     if args.rng_seed is not None:
         random_options["rng_seed"] = args.rng_seed
@@ -620,63 +576,15 @@ def run_compile(args: argparse.Namespace) -> int:
     )
 
     try:
-        width, fraction = _checked_format(args, neuron)
+        width, fraction = checked_format(args, neuron, param_ports)
     except ValueError as exc:
         print(f"Error: equation format: {exc}")
         return 1
 
-    # Auto pipeline: compute from ODE critical path
-    if pipeline_stages == -1:
-        from sc_neurocore.compiler.static_analysis import (
-            critical_path_depth,
-            pipeline_stages_needed,
-        )
-
-        max_depth = max(
-            (critical_path_depth(expr) for expr in neuron.equations.values()), default=0
-        )
-        # Default Artix-7 100 MHz — use profile if available
-        freq = 100
-        pipeline_stages = pipeline_stages_needed(max_depth, freq)
-        print(f"  Auto-pipeline: depth={max_depth}, stages={pipeline_stages}")
-
-    # Adaptive precision or standard compile
-    if getattr(args, "adaptive_precision", False):
-        from sc_neurocore.compiler.adaptive_runtime_precision import (
-            compile_adaptive_precision,
-        )
-
-        if pipeline_stages != 0 or pipeline_points_list:
-            # The wrapper times its LP/HP datapaths as single-cycle modules.
-            print("Error: --adaptive-precision does not support --pipeline/--pipeline-points")
-            return 1
-
-        verilog = compile_adaptive_precision(
-            neuron,
-            module_name=args.module_name,
-            lp_width=args.lp_width,
-            lp_frac=args.lp_frac,
-            hp_width=args.hp_width,
-            hp_frac=args.hp_frac,
-            lp_precision=getattr(args, "lp_precision", None),
-            hp_precision=getattr(args, "hp_precision", None),
-            function_lowering=args.function_lowering,
-            random_precision=args.random_precision,
-        )
-    else:
-        verilog = compile_to_verilog(
-            neuron,
-            module_name=args.module_name,
-            data_width=args.data_width,
-            fraction=args.fraction,
-            pipeline_stages=pipeline_stages,
-            pipeline_points=pipeline_points_list,
-            function_lowering=args.function_lowering,
-            random_precision=args.random_precision,
-            control_ports=args.control_ports,
-            param_ports=param_ports,
-        )
-
+    verilog = compile_rtl(args, neuron, param_ports, stages, points)
+    if verilog is None:
+        return 1
+    print(f"[1/4] Parsed ODE: {args.model}")
     print(f"  State variables: {list(neuron.equations.keys())}")
     print(f"  Parameters: {list(neuron.parameters.keys())}")
 
@@ -707,6 +615,58 @@ def run_compile(args: argparse.Namespace) -> int:
             print(f"Error: --testbench-current: {exc}")
             return 1
 
+    return _write_outputs(args, verilog, hls_src, tb_src)
+
+
+def _pipeline_options(args: argparse.Namespace) -> tuple[int, list[str] | None]:
+    """Parse stage requests and optional explicit pipeline boundaries."""
+    # Pipeline configuration
+    pipeline_stages = 0
+    pipeline_points_list = None
+    if args.pipeline:
+        if args.pipeline.lower() == "auto":
+            # Will compute after neuron is built
+            pipeline_stages = -1  # sentinel for "auto"
+        else:
+            pipeline_stages = int(args.pipeline)
+    if args.pipeline_points and pipeline_stages <= 0:
+        pipeline_points_list = [p.strip() for p in args.pipeline_points.split(",")]
+    return pipeline_stages, pipeline_points_list
+
+
+def _synthesize_equation(args: argparse.Namespace, out_dir: str) -> bool:
+    """Return false on synthesis failure and report skipped targets separately."""
+    # Synthesis
+    if args.synthesize:
+        cfg = TARGET_CONFIGS.get(args.target)
+        if cfg and cfg["tool"] == "yosys":
+            if shutil.which("yosys") is None:
+                print("[4/4] Synthesis skipped (Yosys not found)")
+            elif run_auto_synthesis(
+                out_dir,
+                args.target,
+                args.module_name,
+                cfg,
+                sources=[f"{args.module_name}.v"],
+                timeout_s=args.timeout_seconds,
+            ):
+                print("[4/4] Synthesis complete")
+            else:
+                print("[4/4] Synthesis flow failed (errors above)")
+                return False
+        else:
+            print(f"[4/4] Synthesis skipped (target '{args.target}' requires Vivado)")
+    else:
+        print("[4/4] Synthesis skipped (use --synthesize to run Yosys)")
+    return True
+
+
+def _write_outputs(
+    args: argparse.Namespace, verilog: str, hls_src: str | None, tb_src: str | None
+) -> int:
+    """Write the admitted artifacts and report optional synthesis results."""
+    import os
+
     # Write output
     out_dir = args.output
     os.makedirs(out_dir, exist_ok=True)
@@ -730,29 +690,8 @@ def run_compile(args: argparse.Namespace) -> int:
     else:
         print("[3/4] Testbench skipped (use --testbench to generate)")
 
-    # Synthesis
-    if args.synthesize:
-        cfg = TARGET_CONFIGS.get(args.target)
-        if cfg and cfg["tool"] == "yosys":
-            if shutil.which("yosys") is None:
-                print("[4/4] Synthesis skipped (Yosys not found)")
-            elif run_auto_synthesis(
-                out_dir,
-                args.target,
-                args.module_name,
-                cfg,
-                sources=[f"{args.module_name}.v"],
-                timeout_s=args.timeout_seconds,
-            ):
-                print("[4/4] Synthesis complete")
-            else:
-                print("[4/4] Synthesis flow failed (errors above)")
-                return 1
-        else:
-            print(f"[4/4] Synthesis skipped (target '{args.target}' requires Vivado)")
-    else:
-        print("[4/4] Synthesis skipped (use --synthesize to run Yosys)")
-
+    if not _synthesize_equation(args, out_dir):
+        return 1
     print()
     print(f"Output: {out_dir}/")
     print(f"  {args.module_name}.v — synthesizable Verilog RTL")

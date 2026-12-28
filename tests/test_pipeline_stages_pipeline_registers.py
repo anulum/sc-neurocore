@@ -46,7 +46,7 @@ class TestPipelineRegisters:
 
     def test_pipeline_2_stages_izh(self, izhikevich_neuron: EquationNeuron) -> None:
         """Izhikevich has multiple multiplies — all should be pipelined."""
-        v = compile_to_verilog(izhikevich_neuron, pipeline_stages=1)
+        v = compile_to_verilog(izhikevich_neuron, data_width=32, fraction=16, pipeline_stages=1)
         # Izhikevich has v*v, 5*v, a*(b*v - u) → multiple _mul regs
         reg_count = v.count("_r;")
         assert reg_count >= 3, f"Expected >=3 pipeline regs, got {reg_count}"

@@ -16,6 +16,8 @@ from typing import TYPE_CHECKING, Any, Literal, TypeVar
 from pydantic import BaseModel, ConfigDict, Field
 
 from sc_neurocore.compiler.equation_ir_compiler import compile_to_ir, recompile_ir
+from sc_neurocore.compiler.equation_lowering import OperandRangeError
+from sc_neurocore.compiler.native_equation.division import DivisorProofError
 from sc_neurocore.exceptions import SCDependencyError
 from sc_neurocore.neurons.equation_builder import EquationNeuron
 from sc_neurocore.studio.equation_ir_schema import (
@@ -322,6 +324,15 @@ def _admit(stage: IRStage, operation: Callable[[], T]) -> T:
         raise EquationIRRefusal(
             stage, "unsupported_request", "The compiler does not support this request."
         ) from exc
+    except DivisorProofError as exc:
+        raise EquationIRRefusal(
+            stage,
+            "invalid_input",
+            "A divisor may encode zero. Use a nonzero encoded value or guard the division "
+            "with an explicit nonzero branch such as 1 / I if I < 0 or I > 0 else 0.",
+        ) from exc
+    except OperandRangeError as exc:
+        raise EquationIRRefusal(stage, "invalid_input", str(exc)) from exc
     except (ValueError, TypeError, OverflowError) as exc:
         raise EquationIRRefusal(
             stage, "invalid_input", "The authored source or compiler input is invalid."

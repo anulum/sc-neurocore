@@ -316,7 +316,12 @@ FLATTEN_FORMAL_SCHEMAS: frozenset[str] = frozenset({"wilson_cowan"})
 # update, compared at 64 bits, passes in seconds under cvc5 1.1.2 and z3 4.16
 # but runs for over ten minutes under z3 4.8.12, the Ubuntu 24.04 package CI
 # installs.
-CVC5_FORMAL_SCHEMAS: frozenset[str] = frozenset({"dpi_neuron", "iqif", "terman_wang"})
+# Use a bit-vector state for the wide RK4 jobs. This changes only the SMT
+# encoding, preserving the full input space, reset assertion and proof depth.
+BIT_VECTOR_STATE_SCHEMAS = frozenset({"fitzhugh_rinzel", "hindmarsh_rose", "pernarowski"})
+CVC5_FORMAL_SCHEMAS: frozenset[str] = (
+    frozenset({"dpi_neuron", "iqif", "terman_wang"}) | BIT_VECTOR_STATE_SCHEMAS
+)
 
 # Keep the repaired committed Wang-Buzsaki job on its enrolled Yices backend.
 YICES_FORMAL_SCHEMAS: frozenset[str] = frozenset({"wang_buzsaki"})
@@ -357,6 +362,9 @@ PRECISION_BY_SCHEMA: dict[str, tuple[int, int]] = {
     "escape_rate": (48, 24),
     "exp_if": (64, 32),
     "fitzhugh_nagumo": (32, 16),
+    # Q8.8 rounds the slow coefficients mu, r and eps2 to zero.
+    "fitzhugh_rinzel": (32, 16),
+    "hindmarsh_rose": (32, 16),
     "hodgkin_huxley": (32, 16),
     "ibarz_tanaka_map": (32, 16),
     "iqif": (32, 0),
@@ -369,6 +377,7 @@ PRECISION_BY_SCHEMA: dict[str, tuple[int, int]] = {
     "morris_lecar": (32, 16),
     "nagumo_sato_map": (32, 16),
     "non_resetting_lif": (64, 32),
+    "pernarowski": (32, 16),
     "poisson": (48, 24),
     "quadratic_if": (32, 16),
     "resonate_fire": (64, 32),
@@ -695,11 +704,18 @@ def _sby_script(
     depth: int,
     *,
     flatten: bool = False,
+    bit_vector_state: bool = False,
     evidence_label: str = "dual-axis perfect model",
     solver: str = "z3",
     title: str | None = None,
     licensed: bool = True,
 ) -> str:
+    """Render the bounded job with its selected SMT state encoding.
+
+    Bit-vector state changes the representation of the transition relation.
+    Both encodings retain the original RTL, harness and bound.
+    """
+    engine = "smtbmc --stbv" if bit_vector_state else "smtbmc"
     prep = f"prep -top {module}_formal" + (" -flatten" if flatten else "")
     sby_evidence_label = evidence_label[:1].upper() + evidence_label[1:]
     header = (
@@ -720,7 +736,7 @@ def _sby_script(
         f"depth {depth}\n"
         "\n"
         "[engines]\n"
-        f"smtbmc {solver}\n"
+        f"{engine} {solver}\n"
         "\n"
         "[script]\n"
         f"read -formal {module}_formal.v\n"
@@ -828,6 +844,7 @@ def _emit_schema(
             module,
             depth,
             flatten=schema in FLATTEN_FORMAL_SCHEMAS,
+            bit_vector_state=schema in BIT_VECTOR_STATE_SCHEMAS,
             evidence_label=evidence_label,
             solver=solver,
             title=sby_title,
