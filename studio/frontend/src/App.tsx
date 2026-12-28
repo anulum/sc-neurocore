@@ -77,6 +77,7 @@ import { buildStudioReadinessModel } from "./studioReadiness";
 import {
   studioGuidedFlowInputs,
   studioSynthesisComplete,
+  synthesisAttemptFailure,
 } from "./studioGuidedFlowInputs";
 import { Btn, CapabilityUnavailable, DataDownloads } from "./appChrome";
 import ViewTabs from "./components/ViewTabs";
@@ -338,19 +339,8 @@ export default function App() {
     runSimulation: evidenceSession.runSimulationIntoCart,
     runSynthesis: async () => {
       await s.runSynthesis();
-      const latest = useStudioStore.getState();
-      if (latest.sourceMode === "model") {
-        const terminal = latest.synthResult?.silicon_terminal;
-        if (terminal?.success !== true) {
-          throw new Error(
-            terminal?.place_and_route?.error
-              ?? latest.error
-              ?? "Selected RTL synthesis/PnR terminal did not complete.",
-          );
-        }
-      } else if (latest.synthResult?.success !== true) {
-        throw new Error(latest.synthResult?.error ?? latest.error ?? "Synthesis did not complete.");
-      }
+      const failure = synthesisAttemptFailure(useStudioStore.getState());
+      if (failure !== null) throw new Error(failure);
     },
     skipTraining: () => {
       setGuidedTrainingSkipped(true);

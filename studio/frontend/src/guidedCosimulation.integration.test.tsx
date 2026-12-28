@@ -4,7 +4,7 @@
 // © Code 2020–2026 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
-// SC-NeuroCore — The guided run compiles and co-simulates a catalogue model on the live service
+// SC-NeuroCore — The guided run takes a catalogue model to a routed design on the live service
 // @vitest-environment happy-dom
 // Name the DOM engine: its default WebKit token makes the code editor wait for the clipboard at every click.
 // @vitest-environment-options {"settings":{"navigator":{"userAgent":"HappyDOM"}}}
@@ -21,12 +21,15 @@ import { hostTime } from "./hostTime";
 import { drawPageCanvases } from "./plots/plotTestSupport";
 import { useStudioStore } from "./stores/studio";
 
-// The co-simulation runs the RTL in Icarus Verilog against the generated kernel, so iverilog, vvp and a C compiler must be installed.
+// The RTL runs in Icarus Verilog against the generated kernel, and is synthesised and routed for an iCE40, so all these tools must be installed.
 const dom = window as unknown as Window;
 const settings = dom.happyDOM.settings.fetch;
-const original = { headers: settings.requestHeaders, url: dom.location.href, canvas: dom.happyDOM.settings.canvasAdapter };
+const original = { headers: settings.requestHeaders, url: dom.location.href, canvas: dom.happyDOM.settings.canvasAdapter,
+  navigation: { ...dom.happyDOM.settings.navigation } };
 const get = useStudioStore.getState;
 let server: CandidateTestServer | undefined;
+/** The same service where it finds no synthesis tool. */
+let bare: CandidateTestServer | undefined;
 /** An address where a service has stopped, so that a request to it fails. */
 let gone = "";
 
@@ -36,8 +39,10 @@ beforeAll(async () => {
   // The page loads the installed editor from its own address; here it comes from the same package.
   const { loader } = await import("@monaco-editor/react");
   loader.config({ monaco: await import("monaco-editor") });
-  server = await startCandidateTestServer();
-  const stopped = await startCandidateTestServer();
+  let stopped: CandidateTestServer;
+  [server, bare, stopped] = await Promise.all([
+    startCandidateTestServer(), startCandidateTestServer(undefined, undefined, "empty"), startCandidateTestServer(),
+  ]);
   gone = stopped.origin;
   await stopped.stop();
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
@@ -47,10 +52,10 @@ afterAll(async () => {
   settings.requestHeaders = original.headers;
   dom.happyDOM.settings.canvasAdapter = original.canvas;
   dom.happyDOM.setURL(original.url);
-  await server?.stop();
+  await Promise.all([server?.stop(), bare?.stop()]);
 });
 
-it("reports a co-simulation that could not run as failed, and completes the step when it agrees", async () => {
+it("says of each step that failed why, and completes it when it is tried again", async () => {
   dom.happyDOM.setURL(server?.origin ?? "");
   const detail = await fetchModelDetail("PerfectIntegratorNeuron");
   const host = document.body.appendChild(document.createElement("div"));
@@ -67,6 +72,13 @@ it("reports a co-simulation that could not run as failed, and completes the step
     act(() => { button()?.click(); });
     await idle();
   };
+  const saved: string[] = [];
+  const watch = (event: Event) => {
+    if (event.target instanceof HTMLAnchorElement && event.target.download !== "") saved.push(event.target.download);
+  };
+  // A download link saves a file and leaves the page where it is; this DOM would otherwise follow it.
+  Object.assign(dom.happyDOM.settings.navigation, { disableMainFrameNavigation: true, disableFallbackToSetURL: true });
+  document.addEventListener("click", watch, true);
   try {
     useStudioStore.setState({ sourceMode: "model", selectedModelName: detail.name, modelDetail: detail,
       modelParams: { v_threshold: 1 }, modelIntegrator: "map", modelQFormat: "Q8.8", dt: detail.dt, duration: 20, current: 0.5 });
@@ -87,7 +99,26 @@ it("reports a co-simulation that could not run as failed, and completes the step
     await press("Retry: Run RTL co-sim");
     expect(get()).toMatchObject({ cosimResult: { bit_exact: true }, stageFailure: null, error: null });
     expect(step("cosim")).toContain("done");
+
+    dom.happyDOM.setURL(gone);
+    await press("Run synthesis");
+    expect(get()).toMatchObject({ synthResult: null, stageFailure: { stage: "synthesise", message: get().error } });
+    dom.happyDOM.setURL(bare?.origin ?? "");
+    await press("Retry: Run synthesis");
+    expect(step("synthesise")).toContain("failed: yosys not found");
+    expect(get().stageFailure).toMatchObject({ stage: "synthesise", message: get().synthResult?.error });
+    dom.happyDOM.setURL(server?.origin ?? "");
+    await press("Retry: Run synthesis");
+    expect(get().synthResult?.silicon_terminal).toMatchObject({ success: true, target: "ice40" });
+    expect(step("synthesise")).toContain("done");
+
+    await press("Export evidence");
+    await act(async () => { await expect.poll(() => step("export"), { timeout: hostTime(60_000) }).toContain("done"); });
+    expect(saved).toHaveLength(1);
+    expect(host.querySelector('[aria-label="Guided flow"] button')?.textContent).toBe("Run next step: Workflow complete");
   } finally {
+    document.removeEventListener("click", watch, true);
+    Object.assign(dom.happyDOM.settings.navigation, original.navigation);
     await idle();
     act(() => { root.unmount(); });
     host.remove();

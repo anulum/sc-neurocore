@@ -17,7 +17,7 @@ import {
   studioExperimentKey,
   studioTrainingKey,
 } from "./studioExperimentKey";
-import { studioGuidedFlowInputs } from "./studioGuidedFlowInputs";
+import { studioGuidedFlowInputs, synthesisAttemptFailure } from "./studioGuidedFlowInputs";
 import { trainingConfigUpdatedState } from "./trainingStoreState";
 import type { StudioGuidedFlowSource } from "./studioGuidedFlowSource";
 import { studioInitialData } from "./stores/studioInitialState";
@@ -548,7 +548,7 @@ describe("stage failures", () => {
     const failed = {
       silicon_terminal: { success: false, place_and_route: { error: "nextpnr: placement failed" } },
     } as unknown as SynthResult;
-    const unexplained = { silicon_terminal: { success: false, place_and_route: null } } as unknown as SynthResult;
+    const unexplained = { silicon_terminal: { success: false, place_and_route: null, synthesis: {} } } as unknown as SynthResult;
 
     expect(derive(source({ synthResult: failed })).failures)
       .toEqual({ synthesise: "nextpnr: placement failed" });
@@ -565,6 +565,17 @@ describe("stage failures", () => {
     expect(derive(source({ sourceMode: "ode", synthResult: synth(false) })).failures)
       .toEqual({ synthesise: "Synthesis did not complete" });
     expect(derive(source({ sourceMode: "ode", synthResult: synth(true) })).failures).toEqual({});
+  });
+
+  it("gives the reason of the report before the error of the workspace, and none for a finished synthesis", () => {
+    const attempt = (synthResult: SynthResult | null, error: string | null) =>
+      synthesisAttemptFailure({ ...source({ sourceMode: "ode", synthResult }), error });
+
+    expect(attempt(synth(true), "Another action failed.")).toBeNull();
+    expect(attempt({ ...synth(false), error: "yosys: syntax error" }, "Another action failed.")).toBe("yosys: syntax error");
+    expect(attempt(null, "The service cannot be reached.")).toBe("The service cannot be reached.");
+    // A run withdrawn for changed settings leaves neither.
+    expect(attempt(null, null)).toBe("Synthesis did not complete.");
   });
 
   it("reads a multi-target run in which no target succeeded as failed", () => {

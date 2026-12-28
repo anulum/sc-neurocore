@@ -157,13 +157,25 @@ export function studioSynthesisFailure(state: StudioGuidedFlowSource): string | 
     const terminal = state.synthResult?.silicon_terminal;
     return terminal === undefined
       ? null
-      : terminal.place_and_route?.error ?? "Synthesis/PnR terminal did not complete";
+      : terminal.place_and_route?.error ?? terminal.synthesis.error ?? "Synthesis/PnR terminal did not complete";
   }
   if (state.synthResult !== null) {
     return state.synthResult.error ?? "Synthesis did not complete";
   }
   const targets = Object.keys(state.multiTargetResult?.targets ?? {});
   return targets.length > 0 ? "No synthesis target succeeded" : null;
+}
+
+/**
+ * Say why a synthesis that has just ended did not complete the step.
+ *
+ * @param state - The store as the run left it.
+ * @returns The reason of the run's report, else the error that the run left in
+ *   the workspace, or `null` when the synthesis succeeded.
+ */
+export function synthesisAttemptFailure(state: StudioGuidedFlowSource & { error: string | null }): string | null {
+  return studioSynthesisComplete(state)
+    ? null : studioSynthesisFailure(state) ?? state.error ?? "Synthesis did not complete.";
 }
 
 /**
