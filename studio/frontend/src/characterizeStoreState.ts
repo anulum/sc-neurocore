@@ -20,6 +20,7 @@ import type { SimulationSeedInput } from "./simulationSeed";
 import { intervalStatisticsFit, type DecodedSpikeStats } from "./analysisResponseReader";
 import type { CharacterizeResponse, ProgressMessage, SpikeStats, StudioTrialMode } from "./api/client";
 import { detailText } from "./api/http";
+import { errorText } from "./failureText";
 
 /** What a characterisation is asked to run over. */
 export interface CharacterizeRequestInput {
@@ -148,7 +149,7 @@ export function characterizeFailureState(
   fallbackMessage = "Characterisation failed",
 ): CharacterizeFailureStatePatch {
   return {
-    error: errorMessage(error, fallbackMessage),
+    error: errorText(typeof error === "string" ? new Error(error) : error, fallbackMessage),
     isSimulating: false,
     progressMsg: "",
     progressPct: 0,
@@ -187,18 +188,6 @@ export function characterizeProgressMessageState(
 function percentValue(value: unknown): number {
   if (typeof value !== "number" || !Number.isFinite(value)) return 0;
   return Math.max(0, Math.min(100, Math.round(value)));
-}
-
-/**
- * The message to show for a thrown value.
- *
- * @param error - Whatever was thrown.
- * @param fallbackMessage - What to show when it carries no message.
- * @returns The message.
- */
-function errorMessage(error: unknown, fallbackMessage: string): string {
-  if (error instanceof Error && error.message.length > 0) return error.message;
-  return typeof error === "string" && error.length > 0 ? error : fallbackMessage;
 }
 
 /**

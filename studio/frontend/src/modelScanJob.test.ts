@@ -328,9 +328,9 @@ describe("catalogue scan guards", () => {
       },
     });
     await session.startScan();
-    expect(session.getState().error).toBe("model_scan_submit_failed");
+    expect(session.getState().error).toBe("The scan could not be started.");
     await session.startScan();
-    expect(session.getState().error).toBe("model_scan_poll_failed");
+    expect(session.getState().error).toBe("The state of the scan could not be read.");
     await session.startScan();
     expect(session.getState().error).toBe(jobWithoutResultText("The scan", "failed"));
   });

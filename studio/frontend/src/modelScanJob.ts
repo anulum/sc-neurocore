@@ -39,6 +39,7 @@ import {
 } from "./modelScanJobValidation";
 import { lostPollText, nextPollWait, pollWasLost } from "./jobPolling";
 import { jobWithoutResultText } from "./jobWithoutResult";
+import { errorText } from "./failureText";
 
 export { validateModelScanJobResult } from "./modelScanJobValidation";
 
@@ -430,7 +431,7 @@ export function createModelScanJobSession(
     try {
       event = { type: "poll", record: await options.api.fetchJob(route) };
     } catch (error: unknown) {
-      const reason = error instanceof Error ? error.message : "model_scan_poll_failed";
+      const reason = errorText(error, "The state of the scan could not be read.");
       event = pollWasLost(error) ? { type: "poll_lost", message: lostPollText(reason) } : { type: "poll_failed", message: reason };
     }
     if (!owns(gen)) return;
@@ -463,7 +464,7 @@ export function createModelScanJobSession(
         receipt = await options.api.submit();
       } catch (error: unknown) {
         if (owns(gen)) {
-          const message = error instanceof Error ? error.message : "model_scan_submit_failed";
+          const message = errorText(error, "The scan could not be started.");
           apply({ type: "submit_failed", message });
         }
         return;

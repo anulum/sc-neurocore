@@ -32,6 +32,7 @@ import type { StudioTrainingTerminalStatus } from "./studioTrainingStream";
 import type { TrainingStopStatus } from "./studioTrainingRecovery";
 import type { TrainingWeightRestoreVerification } from "./trainingRestore";
 import type { TrainingConversionResult } from "./trainingConversion";
+import { errorText } from "./failureText";
 
 /** The surrogate gradients and cell types arrived. */
 export interface TrainingSurrogatesLoadedStatePatch {
@@ -507,9 +508,7 @@ export function trainingFailureState(
   options: { markFailed?: boolean } = {},
 ): TrainingFailureStatePatch {
   return {
-    error: error instanceof Error && error.message.length > 0
-      ? error.message
-      : fallbackMessage,
+    error: errorText(error, fallbackMessage),
     ...(options.markFailed ? { trainingStatus: "failed" as const } : {}),
   };
 }

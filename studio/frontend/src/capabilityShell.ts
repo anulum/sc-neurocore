@@ -22,6 +22,7 @@
  */
 
 import type { StudioCapability } from "./api/client";
+import { errorText } from "./failureText";
 
 /** The states the backend registry gives a capability. */
 export type CapabilityStatus =
@@ -218,9 +219,7 @@ export function capabilityLoadedState(
  */
 export function capabilityFailureState(error: unknown): CapabilityLoadStatePatch {
   return {
-    capabilitiesError: error instanceof Error && error.message.length > 0
-      ? error.message
-      : "Capability check failed",
+    capabilitiesError: errorText(error, "Capability check failed"),
     capabilitiesLoading: false,
   };
 }

@@ -630,7 +630,7 @@ it("keeps an abort reason private when a caller cancels before sending an analys
   try {
     controller.abort("private operator note");
     await session.startJob(curve);
-    expect(session.getState()).toMatchObject({ phase: "failed", error: "analysis_submit_failed" });
+    expect(session.getState()).toMatchObject({ phase: "failed", error: "The analysis could not be started." });
     expect(await serviceJobs(bench.server.origin)).toEqual([]);
     expect(polls(bench.requests)).toEqual([]);
   } finally {

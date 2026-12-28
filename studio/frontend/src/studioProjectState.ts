@@ -37,6 +37,7 @@ import type {
   TrainingPreregistration,
 } from "./api/client";
 import type { StudioSimulationSourceMode, StudioSimulationTrial } from "./studioSimulationConfig";
+import { errorText } from "./failureText";
 
 /** The training settings a workspace carries. */
 export interface StudioProjectTrainingConfig {
@@ -388,9 +389,7 @@ export function studioProjectFailureState(
   fallbackMessage: string,
 ): { error: string } {
   return {
-    error: error instanceof Error && error.message.length > 0
-      ? error.message
-      : fallbackMessage,
+    error: errorText(error, fallbackMessage),
   };
 }
 

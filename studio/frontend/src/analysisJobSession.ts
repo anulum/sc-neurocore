@@ -39,6 +39,7 @@ import {
   type AnalysisJobViewState,
 } from "./analysisJob";
 import { lostPollText, nextPollWait, pollWasLost } from "./jobPolling";
+import { errorText } from "./failureText";
 
 /** The two routes a session needs: submit one job, then ask about it. */
 export interface AnalysisJobApi {
@@ -104,9 +105,6 @@ export function createAnalysisJobSession(
     }
   };
 
-  const message = (error: unknown, fallback: string) =>
-    error instanceof Error ? error.message : fallback;
-
   // Both the first read and every scheduled read cross the same two boundaries.
   // Disposal advances the generation, including during a synchronous notification.
   const poll = async (gen: number, route: string, lostBefore = 0): Promise<void> => {
@@ -115,7 +113,7 @@ export function createAnalysisJobSession(
     try {
       event = { type: "poll", record: await options.api.fetchJob(route) };
     } catch (error: unknown) {
-      const reason = message(error, "analysis_poll_failed");
+      const reason = errorText(error, "The state of the analysis could not be read.");
       event = pollWasLost(error) ? { type: "poll_lost", message: lostPollText(reason) } : { type: "poll_failed", message: reason };
     }
     if (gen !== generation) return;
@@ -147,7 +145,7 @@ export function createAnalysisJobSession(
       try {
         event = { type: "submit_succeeded", receipt: await options.api.submit(request) };
       } catch (error: unknown) {
-        event = { type: "submit_failed", message: message(error, "analysis_submit_failed") };
+        event = { type: "submit_failed", message: errorText(error, "The analysis could not be started.") };
       }
       if (gen !== generation) return;
       // Only a validated receipt supplies a route. A refusal or malformed

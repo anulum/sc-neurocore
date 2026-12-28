@@ -34,6 +34,7 @@ import type {
   StudioAuditStatus,
   StudioOperatorStatus,
 } from "./api/client";
+import { errorText } from "./failureText";
 
 /**
  * What the panel says about an audit export: totals, the two categories
@@ -297,9 +298,7 @@ export function auditFailureState(
   fallbackMessage: string,
 ): AuditFailureStatePatch {
   return {
-    auditError: error instanceof Error && error.message.length > 0
-      ? error.message
-      : fallbackMessage,
+    auditError: errorText(error, fallbackMessage),
     auditLoading: false,
   };
 }

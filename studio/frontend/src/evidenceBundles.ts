@@ -19,23 +19,10 @@
  * an artefact, and refusing when none does, is separable from fetching it — so
  * the decision is tested without a network and the fetch has nothing to decide.
  */
-
-/**
- * Evidence bundles: which surface a bundle is about, and how one is fetched.
- *
- * Four surfaces gather evidence — the admin panel and three scoped ones
- * (project, compile, synthesis) — and each keeps its own bundle, its own
- * loading flag and its own error. They are deliberately not one shared slot: a
- * failed synthesis export must not blank the compile bundle a reader is
- * looking at, and two exports may be in flight at once.
- *
- * The download half is a *plan* rather than an action. Deciding which job holds
- * an artefact, and refusing when none does, is separable from fetching it — so
- * the decision is tested without a network and the fetch has nothing to decide.
- */
 import type { StudioEvidenceBundleResponse } from "./api/client";
 import { artefactDownloadName, downloadBrowserArtefact } from "./browserArtefactDownload";
 import { sha256Blob } from "./trainingRestore";
+import { errorText } from "./failureText";
 
 /** Which part of the Studio a bundle is about. */
 export type EvidenceBundleSurface = "admin" | "project" | "compile" | "synthesis";
@@ -255,7 +242,7 @@ export function adminEvidenceBundleFailureState(
   error: unknown,
 ): AdminEvidenceBundleFailureStatePatch {
   return {
-    evidenceBundleError: errorMessage(error, "Evidence bundle export failed"),
+    evidenceBundleError: errorText(error, "Evidence bundle export failed"),
     evidenceBundleLoading: false,
   };
 }
@@ -308,7 +295,7 @@ export function scopedEvidenceBundleFailureState(
 ): EvidenceBundleSurfaceStatePatch {
   const keys = evidenceBundleSurfaceKeys(surface);
   return {
-    [keys.error]: errorMessage(error, "Evidence bundle export failed"),
+    [keys.error]: errorText(error, "Evidence bundle export failed"),
     [keys.loading]: false,
   };
 }
@@ -353,7 +340,7 @@ export function evidenceBundleArtifactDownloadFailureState(
 ): EvidenceBundleDownloadStatePatch {
   return evidenceBundleDownloadErrorState(
     surface,
-    errorMessage(error, "Evidence artefact download failed"),
+    errorText(error, "Evidence artefact download failed"),
   );
 }
 
@@ -483,15 +470,4 @@ function evidenceBundleDownloadErrorState(
     synthesisEvidenceBundle: null,
   });
   return { [error]: message };
-}
-
-/**
- * The message to show for a thrown value.
- *
- * @param error - Whatever was thrown.
- * @param fallbackMessage - What to show when it carries no message.
- * @returns The message.
- */
-function errorMessage(error: unknown, fallbackMessage: string): string {
-  return error instanceof Error && error.message.length > 0 ? error.message : fallbackMessage;
 }

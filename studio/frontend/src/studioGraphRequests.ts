@@ -34,6 +34,7 @@ import type {
   ProjectionRule,
   StudioNeuronType,
 } from "./api/client";
+import { errorText } from "./failureText";
 
 export type { StudioNeuronType } from "./api/client";
 
@@ -431,9 +432,7 @@ export function studioGraphFailureState(
   options: { clearBusy?: boolean } = {},
 ): StudioGraphFailureStatePatch {
   return {
-    error: error instanceof Error && error.message.length > 0
-      ? error.message
-      : fallbackMessage,
+    error: errorText(error, fallbackMessage),
     ...(options.clearBusy ? { isSimulating: false } : {}),
   };
 }

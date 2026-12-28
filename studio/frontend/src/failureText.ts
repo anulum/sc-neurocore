@@ -7,6 +7,27 @@
 // SC-NeuroCore — the text shown for a caught failure
 
 /**
+ * Whether a text shows a reader anything: not only blanks, line breaks and invisible characters.
+ *
+ * @param text - The text.
+ * @returns Whether it does.
+ */
+function visible(text: string): boolean {
+  return /[^\s\p{Cc}\p{Cf}]/u.test(text);
+}
+
+/**
+ * The text to show for a failed piece of work that has a sentence of its own.
+ *
+ * @param failure - What was thrown or rejected.
+ * @param sentence - Names the work that failed, for a failure that says nothing itself.
+ * @returns The Error's message as it stands, or the sentence for an Error without one and for any other value.
+ */
+export function errorText(failure: unknown, sentence: string): string {
+  return failure instanceof Error && visible(failure.message) ? failure.message : sentence;
+}
+
+/**
  * The text to show for a caught failure.
  *
  * JavaScript can throw or reject with any value, not only an Error. An Error
@@ -24,7 +45,7 @@ export function failureText(failure: unknown): string {
   const undescribed = "The failure has no printable description.";
   try {
     const text = failure instanceof Error ? failure.message : String(failure);
-    return /[^\s\p{Cc}\p{Cf}]/u.test(text) ? text : undescribed;
+    return visible(text) ? text : undescribed;
   } catch {
     return undescribed;
   }

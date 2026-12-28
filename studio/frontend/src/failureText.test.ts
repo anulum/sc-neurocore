@@ -7,7 +7,7 @@
 // SC-NeuroCore — the text shown for a caught failure, for every kind of thrown value
 
 import { describe, expect, it } from "vitest";
-import { failureText } from "./failureText";
+import { errorText, failureText } from "./failureText";
 
 /** A refusal class of the kind the clients define, to show subclasses keep their message. */
 class Refusal extends Error {}
@@ -58,5 +58,21 @@ describe("failureText", () => {
     const bare: unknown = Object.create(null);
     expect(() => String(bare)).toThrow(TypeError);
     expect(failureText(bare)).toBe("The failure has no printable description.");
+  });
+});
+
+describe("errorText", () => {
+  it("shows the message of an Error as it stands", () => {
+    expect(errorText(new Refusal("The draft is not JSON"), "Import failed")).toBe("The draft is not JSON");
+    expect(errorText(new Error("  0\n"), "Import failed")).toBe("  0\n");
+  });
+
+  it.each([
+    ["an Error without a message", new Error("")],
+    ["an Error whose message shows nothing", new Error(" \u200b\n")],
+    ["a value that is no Error", "write denied"],
+    ["no value", undefined],
+  ])("names the work that failed for %s", (_name, failure) => {
+    expect(errorText(failure, "Import failed")).toBe("Import failed");
   });
 });

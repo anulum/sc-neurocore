@@ -30,6 +30,7 @@ import type {
   StudioJobStatus,
   StudioOperatorStatus,
 } from "./api/client";
+import { errorText } from "./failureText";
 
 /** Administration, readiness and evidence results belonging to one browser session. */
 export const studioAdminSessionState = {
@@ -116,9 +117,7 @@ export function adminFailureState(
   fallbackMessage: string,
 ): AdminFailureStatePatch {
   return {
-    auditError: error instanceof Error && error.message.length > 0
-      ? error.message
-      : fallbackMessage,
+    auditError: errorText(error, fallbackMessage),
     auditLoading: false,
   };
 }

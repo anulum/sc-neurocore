@@ -20,6 +20,7 @@
  */
 
 import type { StudioAuthSession } from "./api/client";
+import { errorText } from "./failureText";
 
 /** Where the token lives in the browser's session storage. */
 export const STUDIO_AUTH_STORAGE_KEY = "sc-neurocore-studio-auth-token";
@@ -43,17 +44,6 @@ export interface StudioAuthStatePatch {
   authError?: string | null;
   authLoading?: boolean;
   authSession?: StudioAuthSession;
-}
-
-/**
- * Read a thrown value's message, or fall back.
- *
- * @param error - What was thrown, which need not be an `Error`.
- * @param fallback - What to say when it carries no message.
- * @returns The message to show.
- */
-function errorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error && error.message.length > 0 ? error.message : fallback;
 }
 
 /**
@@ -136,7 +126,7 @@ export function studioAuthFailureState(
   fallback: string,
 ): StudioAuthStatePatch {
   return {
-    authError: errorMessage(error, fallback),
+    authError: errorText(error, fallback),
     authLoading: false,
     authSession: unauthenticatedStudioAuthSession(),
   };
@@ -154,7 +144,7 @@ export function studioAuthFailureState(
  */
 export function studioAuthLogoutFailureState(error: unknown): StudioAuthStatePatch {
   return {
-    authError: errorMessage(error, "Logout failed"),
+    authError: errorText(error, "Logout failed"),
   };
 }
 

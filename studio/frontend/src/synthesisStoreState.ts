@@ -20,6 +20,7 @@ import type {
   SynthToolInfo,
 } from "./api/client";
 import { synthesisJobIdFromReceipt } from "./evidenceBundles";
+import { errorText } from "./failureText";
 
 /** A synthesis has begun. */
 export interface SynthesisRunStartStatePatch {
@@ -176,7 +177,7 @@ export function multiTargetSynthesisRunCompletedState(
  */
 export function synthesisFailureState(error: unknown): SynthesisFailureStatePatch {
   return {
-    error: synthesisErrorMessage(error, "Synthesis failed"),
+    error: errorText(error, "Synthesis failed"),
     isSimulating: false,
   };
 }
@@ -192,7 +193,7 @@ export function synthesisErrorState(
   error: unknown,
   fallbackMessage: string,
 ): SynthesisErrorStatePatch {
-  return { error: synthesisErrorMessage(error, fallbackMessage) };
+  return { error: errorText(error, fallbackMessage) };
 }
 
 /**
@@ -246,17 +247,4 @@ export function synthesisToolStatusLoadedState(
   toolsAvailable: Record<string, SynthToolInfo>,
 ): SynthesisToolStatusLoadedStatePatch {
   return { toolsAvailable };
-}
-
-/**
- * The message to show for a thrown value.
- *
- * @param error - Whatever was thrown.
- * @param fallbackMessage - What to show when it carries no message.
- * @returns The message.
- */
-function synthesisErrorMessage(error: unknown, fallbackMessage: string): string {
-  return error instanceof Error && error.message.length > 0
-    ? error.message
-    : fallbackMessage;
 }
