@@ -22,6 +22,8 @@ from pathlib import Path
 
 import pytest
 
+from tools.benchmark_evidence_gate import tracked_files
+
 ROOT = Path(__file__).resolve().parents[1]
 # The SVG rights comment opens with this file's own licence line, so the text has one source.
 LICENCE_LINE = Path(__file__).read_text(encoding="utf-8").splitlines()[0].removeprefix("# ")
@@ -40,19 +42,19 @@ FORBIDDEN = re.compile(
 def _published() -> list[Path]:
     """Return the published images and PDFs under the scoped folders, in path order.
 
+    Git names them: a toolchain installed inside the package brings pictures of its own, which
+    this repository does not publish. Without Git every file is walked.
+
     Returns
     -------
     list of Path
         Every file with an image or PDF suffix below the scoped folders.
     """
-    found = [
-        path
-        for scope in SCOPES
-        if (ROOT / scope).is_dir()
-        for path in (ROOT / scope).rglob("*")
-        if path.suffix.lower() in SUFFIXES and path.is_file()
-    ]
-    return sorted(found)
+    found: list[Path] = []
+    for scope in SCOPES:
+        tracked = tracked_files(ROOT, scope)
+        found += (ROOT / scope).rglob("*") if tracked is None else (ROOT / n for n in tracked)
+    return sorted(path for path in found if path.suffix.lower() in SUFFIXES and path.is_file())
 
 
 def _png_text(data: bytes) -> tuple[list[str], dict[str, str]]:
