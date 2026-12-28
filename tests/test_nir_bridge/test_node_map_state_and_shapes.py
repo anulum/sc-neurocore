@@ -28,12 +28,14 @@ from sc_neurocore.nir_bridge.node_map import (
     SCConv2dNode,
     SCCubaLIFNode,
     SCCubaLINode,
+    SCDelayNode,
     SCIFNode,
     SCIntegratorNode,
     SCLIFNode,
     SCLINode,
     map_node,
 )
+from sc_neurocore.nir_bridge.refusals import NirRefusal
 from tests.studio_reduced_interpreter import reduced_interpreter, run_in_reduced_interpreter
 
 WITHOUT_NIR = """
@@ -189,6 +191,30 @@ def test_a_delay_of_many_channels_takes_room_for_their_history_when_it_runs() ->
         tracemalloc.stop()
     assert delay.forward(np.ones(100_000)).tolist() == [0.0] * 100_000
     assert peak < 100 * many.delay.size
+
+
+@pytest.mark.parametrize("steps", [np.array([0.0, 2.0]), np.array([0, 2], np.uint8), [0, 2]])
+def test_a_delay_node_takes_whole_steps_of_any_number_type(steps: Any) -> None:
+    """The first channel answers at once and the second one two steps later."""
+    node = SCDelayNode("dly", steps)
+    assert node.delay_steps.dtype == np.int64
+    drive = [np.array([value, value]) for value in (1.0, 2.0, 3.0)]
+    assert [node.forward(x).tolist() for x in drive] == [[1.0, 0.0], [2.0, 0.0], [3.0, 1.0]]
+
+
+@pytest.mark.parametrize(
+    ("steps", "reason"),
+    [
+        (1.7, "be whole numbers of steps, got 1.7"),
+        (np.nan, "be whole numbers of steps, got nan"),
+        (np.inf, "be whole numbers of steps, got inf"),
+        (-1, "not be negative, got -1"),
+    ],
+)
+def test_a_delay_node_refuses_other_delays_by_its_name(steps: float, reason: str) -> None:
+    """A delay of 1.7 steps held a value back for one step, and a negative one for none."""
+    with pytest.raises(NirRefusal, match=rf"^Delay node 'dly': delay_steps must {reason}"):
+        SCDelayNode("dly", np.array([3, steps]))
 
 
 @pytest.mark.parametrize(("kind", "area"), [("SumPool2d", 1.0), ("AvgPool2d", 4.0)])

@@ -15,6 +15,7 @@ from typing import Any
 import numpy as np
 
 from sc_neurocore.nir_bridge.neuron_graph_contracts import DelaySteps
+from .delay_steps import whole_delay_steps
 from .refusals import NirRefusal
 
 
@@ -23,7 +24,8 @@ def _delay_steps(node: Any, node_name: str) -> DelaySteps:
     raw_steps = getattr(node, "delay_steps", None)
     if raw_steps is None:
         raise NirRefusal(f"Delay node {node_name!r} does not expose delay_steps")
-    steps = np.atleast_1d(np.asarray(raw_steps, dtype=np.int64)).reshape(-1)
+    given = whole_delay_steps(np.atleast_1d(raw_steps).reshape(-1), f"Delay node {node_name!r}")
+    steps = np.asarray(given, dtype=np.int64)
     if steps.size == 0:
         raise NirRefusal(f"Delay node {node_name!r} must contain at least one delay value")
     if np.any(steps < 0):

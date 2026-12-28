@@ -72,11 +72,12 @@ def _metadata_network(
         (cast(Any, None), "does not expose delay_steps"),
         (np.array([], dtype=np.int64), "at least one delay"),
         (np.array([-1], dtype=np.int64), "negative delay_steps"),
+        (np.array([1.7]), "whole numbers of steps, got 1.7"),
         (np.array([1, 2, 3], dtype=np.int64), "does not match source width"),
     ],
 )
 def test_delay_metadata_rejects_invalid_public_networks(steps: Any, message: str) -> None:
-    """Reject missing, empty, negative, or width-incompatible delay metadata."""
+    """Reject missing, empty, negative, fractional, or width-incompatible delay metadata."""
     delay = SCDelayNode("delay", np.array([0], dtype=np.int64))
     delay.delay_steps = steps
     with pytest.raises(ValueError, match=message):

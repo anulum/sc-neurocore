@@ -23,6 +23,7 @@ from typing import Any
 
 import numpy as np
 
+from .delay_steps import whole_delay_steps
 from .node_parameters import require_usable_parameters
 from .refusals import NirRefusal, UnsupportedNirNode
 
@@ -469,8 +470,10 @@ class SCIntegratorNode:
 class SCDelayNode:
     """Temporal delay: output = input(t - delay).
 
-    NIR Delay: I(t - tau). Delay values are rounded to integer timesteps. Each channel
-    keeps the values that it still has to return, and returns zero until its delay is over.
+    NIR Delay: I(t - tau). :meth:`from_nir` rounds the delay times to integer timesteps. A node
+    that is built directly takes whole numbers of steps from zero on, of any number type. Each
+    channel keeps the values that it still has to return, and returns zero until its delay is
+    over.
     """
 
     name: str
@@ -490,9 +493,22 @@ class SCDelayNode:
         return cls(name=name, delay_steps=steps.astype(int), delay_time=delay.copy())
 
     def __post_init__(self) -> None:
-        """Start without history; a channel gets room for it with its first value."""
+        """Count the steps as integers and start without history.
+
+        A channel gets room for its history with its first value.
+
+        Raises
+        ------
+        NirRefusal
+            A delay is negative or no whole number of steps.
+        """
+        node = f"Delay node {self.name!r}"
+        steps = np.atleast_1d(np.asarray(whole_delay_steps(self.delay_steps, node), np.int64))
+        if (steps < 0).any():
+            raise NirRefusal(f"{node}: delay_steps must not be negative, got {steps.min()}")
+        self.delay_steps = steps
         if self._buffers is None:
-            self._buffers = [None for _ in self.delay_steps]
+            self._buffers = [None for _ in steps]
 
     def forward(self, x: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
         """Return each channel from its declared historical timestep."""

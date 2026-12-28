@@ -52372,13 +52372,15 @@ Pure integrator: dv/dt = R*I (no leak, no threshold). Euler: v += R*I*dt.
 ### Class `SCDelayNode`
 Temporal delay: output = input(t - delay).
 
-NIR Delay: I(t - tau). Delay values are rounded to integer timesteps. Each channel
-keeps the values that it still has to return, and returns zero until its delay is over.
+NIR Delay: I(t - tau). :meth:`from_nir` rounds the delay times to integer timesteps. A node
+that is built directly takes whole numbers of steps from zero on, of any number type. Each
+channel keeps the values that it still has to return, and returns zero until its delay is
+over.
 
 - **from_nir**(name, node, dt)
   - Convert NIR delay times to rounded per-channel timestep counts.
 - **__post_init__**()
-  - Start without history; a channel gets room for it with its first value.
+  - Count the steps as integers and start without history.
 - **forward**(x)
   - Return each channel from its declared historical timestep.
 - **reset**()
