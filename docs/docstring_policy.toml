@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6874
+expected_file_count = 6875
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -27555,3 +27555,7 @@ rationale = "Filter on hosts that have none, one or an unusable one of the kerne
 [[file]]
 path = "tests/test_world_model/test_kalman_filter_with_foreign_kernels.py"
 rationale = "Filter on hosts whose kernel hands back something else than the moments of a filter."
+
+[[file]]
+path = "tests/test_world_model/test_kalman_filter_without_an_answer.py"
+rationale = "Ask every backend of the Kalman filter for models that have no finite answer."

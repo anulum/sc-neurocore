@@ -110,7 +110,12 @@ function kalman_filter(
 
         # Symmetrise (defensive — round-off can break Cholesky on tight PSD)
         S_sym = 0.5 .* (S_mat .+ transpose(S_mat))
-        S_chol = cholesky(Symmetric(S_sym))
+        S_chol = cholesky(Symmetric(S_sym); check = false)
+        if !issuccess(S_chol)
+            # As in the other kernels, a likelihood that is no number says that there is no answer.
+            log_lik = NaN
+            break
+        end
         s_inv_innov = S_chol \ innov
 
         # Log-determinant via Cholesky: 2 sum log diag(L)

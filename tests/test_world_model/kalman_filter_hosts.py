@@ -25,6 +25,7 @@ import pytest
 from sc_neurocore.accel.host_isa import at_least, host_level
 from sc_neurocore.accel.mojo.isa_baseline import MOJO_TARGET_CPU
 from tests.engine_requirement import require_engine
+from tests.julia_requirement import require_julia
 from tests.studio_linked_installation import SOURCE_PACKAGE, linked_installation
 from tests.studio_linked_installation import run_in_installation
 from tests.studio_reduced_interpreter import reduced_interpreter
@@ -78,6 +79,23 @@ report = {
 }
 print(json.dumps({**report, "engine": [*engine, module._HAS_RUST_LGSSM]}))
 """
+
+
+def require_kernel(name: str) -> None:
+    """Skip a test whose kernel is not on this host.
+
+    Parameters
+    ----------
+    name : str
+        ``python``, ``rust``, ``julia``, ``go`` or ``mojo``.
+    """
+    if name == "rust":
+        require_engine()
+    elif name == "julia":
+        require_julia()
+    elif name in LIBRARIES and not (SOURCE_PACKAGE / LIBRARIES[name]).is_file():
+        pytest.skip(f"{name}: {LIBRARIES[name]} not built")
+    require_processor(name)
 
 
 def require_processor(name: str) -> None:
@@ -213,5 +231,6 @@ __all__ = [
     "give_engine",
     "host",
     "report",
+    "require_kernel",
     "require_processor",
 ]

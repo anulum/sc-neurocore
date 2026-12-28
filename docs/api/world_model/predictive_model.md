@@ -76,7 +76,11 @@ P_{t|t} = (I-K_t C)P_{t|t-1}(I-K_t C)^T + K_t R K_t^T.
 \]
 
 A non-positive-definite innovation covariance fails closed with
-`numpy.linalg.LinAlgError`.
+`numpy.linalg.LinAlgError`, and a model whose moments leave the range of
+`float64` with `ValueError`. Both are the same with every backend: when a kernel
+returns no valid moments, the Python path filters once more and names the
+reason. If it has an answer, the kernel is at fault and the call ends with
+`RuntimeError`.
 
 ## Native forward-filter chain
 
@@ -232,21 +236,21 @@ reserved. These numbers are regression evidence for this host only.
 
 | Backend | Probe (ms) | Median (ms) | Min (ms) | Max (ms) | Python / median | Max array delta | Likelihood delta |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Python | 0.005459 | 26.971688 | 17.963314 | 47.984142 | 1.000000 | 0 | 0 |
-| Rust | 0.003319 | 6.112134 | 3.489286 | 27.842639 | 4.412810 | 4.44e-15 | 1.14e-13 |
-| Julia | 7224.523864 | 4.554686 | 3.042425 | 199.539607 | 5.921745 | 4.00e-15 | 0 |
-| Go | 3.897876 | 3.525877 | 2.445142 | 9.550877 | 7.649640 | 4.44e-15 | 5.68e-14 |
-| Mojo | 22.326100 | 3.181071 | 2.042482 | 5.081345 | 8.478807 | 3.55e-15 | 8.52e-08 |
+| Python | 0.009727 | 17.040280 | 12.575479 | 25.622894 | 1.000000 | 0 | 0 |
+| Rust | 0.004240 | 4.275171 | 2.705827 | 8.284974 | 3.985871 | 4.44e-15 | 1.14e-13 |
+| Julia | 4247.818846 | 3.576694 | 2.313862 | 94.351578 | 4.764254 | 4.00e-15 | 0 |
+| Go | 0.392578 | 2.529568 | 1.865242 | 3.661379 | 6.736439 | 4.44e-15 | 5.68e-14 |
+| Mojo | 8.963508 | 2.090720 | 1.662221 | 3.149677 | 8.150436 | 3.55e-15 | 8.52e-08 |
 
 The exact warm ranking was Mojo, Go, Julia, Rust, Python. The stable dispatch
 remains Mojo, Go, Rust, Julia, Python: the artifact records Rust-before-Julia
 as the sole declared warm-order exception because Rust is already imported and
-the Julia probe incurred 7.22 seconds of runtime initialisation. All parity
+the Julia probe incurred 4.25 seconds of runtime initialisation. All parity
 deltas remain inside the committed `1e-9` array and `1e-7` likelihood limits.
 
-Python-only RTS smoothing measured 12.256887 ms median
-(7.904727–15.983151 ms). Ten EM iterations measured 382.723230 ms median
-(273.401104–631.349152 ms). The artifact records every raw sample, so timing
+Python-only RTS smoothing measured 7.857044 ms median
+(6.322397–12.439990 ms). Ten EM iterations measured 281.534974 ms median
+(218.524858–602.855902 ms). The artifact records every raw sample, so timing
 dispersion remains visible rather than being discarded.
 
 ## Verification surfaces
@@ -257,6 +261,8 @@ dispersion remains visible rather than being discarded.
 - `test_linear_gaussian_smooth_result.py`: smoothing-result contracts.
 - `test_kalman_filter.py`: analytic updates, controls, covariance stability,
   validation, and installed-backend parity.
+- `test_kalman_filter_without_an_answer.py`: the same refusal from every backend
+  for a singular innovation covariance and for moments beyond `float64`.
 - `test_rts_smoother.py`: exact multivariate batch conditioning and lag
   orientation.
 - `test_em_learner.py`: controlled sufficient statistics, monotonicity,

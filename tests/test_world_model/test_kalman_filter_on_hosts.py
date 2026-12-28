@@ -15,14 +15,13 @@ from pathlib import Path
 import pytest
 
 from sc_neurocore.world_model._lgssm_backends import filter_native
-from tests.studio_linked_installation import SOURCE_PACKAGE
 from tests.test_world_model.kalman_filter_hosts import (
     LIBRARIES,
     bare_interpreter,
     give_engine,
     host,
     report,
-    require_processor,
+    require_kernel,
 )
 from tests.test_world_model.linear_gaussian_ssm_support import model
 
@@ -114,9 +113,7 @@ def test_the_automatic_choice_takes_the_library_of_the_host(
     interpreter: Path, tmp_path: Path, name: str
 ) -> None:
     """A host that has one library filters with it."""
-    if not (SOURCE_PACKAGE / LIBRARIES[name]).is_file():
-        pytest.skip(f"{name}: {LIBRARIES[name]} not built")
-    require_processor(name)
+    require_kernel(name)
     seen = report(host(tmp_path, libraries={name: None}), interpreter, name)
     assert seen["choice"] == name
     assert seen["alone"] == UNLOADED[name]

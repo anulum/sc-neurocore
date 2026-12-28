@@ -69,11 +69,14 @@ class KalmanFilter:
         Raises
         ------
         ValueError
-            If sequence shapes, values, or the backend name are invalid.
+            If sequence shapes, values, or the backend name are invalid, or if the
+            moments of the model leave the range of ``float64``.
         RuntimeError
-            If an explicitly requested native backend is unavailable.
+            If an explicitly requested native backend is unavailable, or if it
+            returns invalid moments for a model that the Python path can filter.
         numpy.linalg.LinAlgError
-            If an innovation covariance is not positive definite.
+            If an innovation covariance is not positive definite. Every backend
+            reports it in the same way.
 
         """
         observation_array = _normalise_observations(
@@ -88,7 +91,13 @@ class KalmanFilter:
         selected_backend = resolve_backend(backend)
         if selected_backend == "python":
             return self._filter_python(observation_array, control_array)
-        return filter_native(selected_backend, self.model, observation_array, control_array)
+        try:
+            return filter_native(selected_backend, self.model, observation_array, control_array)
+        except RuntimeError:
+            # A kernel only says that its numbers are none. If the model has no answer, the Python
+            # path has none either and names the reason; otherwise the kernel is at fault.
+            self._filter_python(observation_array, control_array)
+            raise
 
     def _filter_python(
         self,

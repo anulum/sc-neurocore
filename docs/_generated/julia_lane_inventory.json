@@ -8242,7 +8242,7 @@
     },
     {
       "path": "src/sc_neurocore/accel/julia/world_model/predictive_model.jl",
-      "sha256": "9125448c41ecabaaf0debebf4273024b624d3557a94ddffdee33f0e0b9b7b69c",
+      "sha256": "847ac94f57b86c89984abd46965219fd93858d9d7a494f67b0e921d45c7bc78a",
       "parses": true,
       "authoritative": true,
       "loaded": true,

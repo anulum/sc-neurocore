@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6107
+    "test_files": 6108
   },
   "documentation": {
     "public_pages": [
@@ -9477,6 +9477,7 @@
       "tests/test_world_model/test_kalman_filter.py",
       "tests/test_world_model/test_kalman_filter_on_hosts.py",
       "tests/test_world_model/test_kalman_filter_with_foreign_kernels.py",
+      "tests/test_world_model/test_kalman_filter_without_an_answer.py",
       "tests/test_world_model/test_linear_gaussian_filter_result.py",
       "tests/test_world_model/test_linear_gaussian_smooth_result.py",
       "tests/test_world_model/test_linear_gaussian_ssm_parameters.py",

@@ -2743,9 +2743,9 @@
       "@id": "bench_predictive_model.json",
       "@type": "File",
       "name": "bench_predictive_model.json",
-      "contentSize": "12294",
+      "contentSize": "12266",
       "encodingFormat": "application/json",
-      "sha256": "8faf5e442fdc5ef5b05f96cee08c17b7d7dfe0266fbe157ab9fd6502a6e3145b"
+      "sha256": "374cc7eb37aa644b6b26834753dd4fc5a60194e6a84a48e410ce698ec2ab5f23"
     },
     {
       "@id": "bench_prescott.json",
