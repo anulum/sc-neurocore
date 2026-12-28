@@ -37,7 +37,7 @@ _MODULE_PATHS = {
 }
 _EXPECTED_DEPENDENCIES = {
     "__init__": {"uvm_gen"},
-    "_benchmark": set(),
+    "_benchmark": {"_config"},
     "_component_emitters": {"_config", "_rtl"},
     "_config": set(),
     "_generator": {
@@ -145,12 +145,12 @@ endmodule
 """,
 }
 _EXPECTED_PAYLOAD_DIGESTS = {
-    "dense:configured": "81dd54881ffb8415d45aabf9f959c790afb09ee65384db6b5273ab88fcfa4d94",
-    "dense:default": "2f53ba795be23d719088c0deccd9d88476ad5e77c522b2773b95a9fb3d565dd7",
-    "empty_data:configured": "2afe248e1e394e68c185cfaea29f83c44d37346790a786d82fec362737306480",
-    "empty_data:default": "5734ec9525684a3a2d645b359f329807e9c46f54b66cbd469a68af284e134c6f",
-    "lif:configured": "5eae9c3cfa6725f82739d515af57d6aedf5553890d759aed42b1c60501e029b1",
-    "lif:default": "79d103b54a6190b3c1cbb570309508f0741df8c3f03d69226d32330946d4580b",
+    "dense:configured": "d3e626cb0e83a7ea043e5f0d142ae56a8f61694a5989268602dc5d89dc87a4c8",
+    "dense:default": "9f88a01c0b833ec9f4620163d77a0d6d08a5cc0781f9de57b81e08246f86d8c9",
+    "empty_data:configured": "d393dfb2314c45a5c84f87f31445e35de1b15db03a946e51a29b5090a84f5f56",
+    "empty_data:default": "298c601309f8c07c985c99fb04b43208f823f73a2d4c26770dd4bc264a813628",
+    "lif:configured": "d060271e70aaa4067f834290f4d177983e806cf45463742f889963806e02f944",
+    "lif:default": "efa4f327a890f5b3c453db6c355ab6918616d834c6f2405ae254d6746d643d5a",
 }
 
 

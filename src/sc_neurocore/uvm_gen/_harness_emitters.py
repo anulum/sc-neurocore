@@ -14,12 +14,42 @@ import textwrap
 from typing import List
 
 from sc_neurocore.uvm_gen._config import FormalLink, SIM_TARGETS, SPDX_HEADER
-from sc_neurocore.uvm_gen._rtl import RTLModule
+from sc_neurocore.uvm_gen._rtl import ModulePort, PortDirection, RTLModule
 
 
-def _max_bound_sv(width: int) -> str:
-    upper = (1 << width) - 1
-    return str(upper) if width <= 32 else f"{width}'h{upper:x}"
+def _checked_outputs(rtl: RTLModule) -> List[ModulePort]:
+    """Return the outputs that the generated properties can check.
+
+    Parameters
+    ----------
+    rtl : RTLModule
+        Module under test.
+
+    Returns
+    -------
+    List[ModulePort]
+        Outputs of at least one bit that are no arrays; none for a module without a clock or a
+        reset, because every property is about a clock edge in reset.
+    """
+    if rtl.clock_port is None or rtl.reset_port is None:
+        return []
+    return [port for port in rtl.output_ports if port.width >= 1 and not port.is_array]
+
+
+def _in_reset(reset: ModulePort) -> str:
+    """Return the expression that is true while ``reset`` is active.
+
+    Parameters
+    ----------
+    reset : ModulePort
+        Reset of the module under test.
+
+    Returns
+    -------
+    str
+        The name of the port, negated for an active-low reset.
+    """
+    return f"!{reset.name}" if reset.is_active_low else reset.name
 
 
 def _emit_top(rtl: RTLModule) -> str:
@@ -28,6 +58,7 @@ def _emit_top(rtl: RTLModule) -> str:
     reset = rtl.reset_port
     clock_name = clock.name if clock else "clk"
     reset_name = reset.name if reset else "rst_n"
+    active = 1 if reset and not reset.is_active_low else 0
 
     interface_signals = []
     for port in rtl.ports:
@@ -63,7 +94,7 @@ endinterface
 
 module tb_{module_name}_top;
     logic {clock_name} = 0;
-    logic {reset_name} = 0;
+    logic {reset_name} = {active};
 
     always #5 {clock_name} = ~{clock_name};
 
@@ -75,9 +106,9 @@ module tb_{module_name}_top;
 
     initial begin
         uvm_config_db #(virtual {module_name}_if)::set(null, "*", "vif", intf);
-        {reset_name} = 0;
+        {reset_name} = {active};
         #20;
-        {reset_name} = 1;
+        {reset_name} = {1 - active};
     end
 
     class {module_name}_test extends uvm_test;
@@ -110,6 +141,20 @@ endmodule
 
 
 def _emit_sby(rtl: RTLModule) -> str:
+    """Return the SymbiYosys job that proves the generated properties.
+
+    Parameters
+    ----------
+    rtl : RTLModule
+        Module under test. Its source is expected beside the folder of the generated files.
+
+    Returns
+    -------
+    str
+        The job, or an empty string when the module has no output to check.
+    """
+    if not _checked_outputs(rtl):
+        return ""
     module_name = rtl.name
     return textwrap.dedent(f"""\
 [options]
@@ -120,18 +165,21 @@ depth 25
 smtbmc
 
 [script]
-read -formal tb_{module_name}_top.sv
-read -formal ../{module_name}.v
-prep -top tb_{module_name}_top
+read -formal {module_name}.v
+read -formal {module_name}_bind.sv
+prep -top {module_name}_formal
+# A proof without an assertion would pass and say nothing.
+select -assert-min 1 t:$assert t:$check r:FLAVOR=assert %i %u
 
 [files]
-tb_{module_name}_top.sv
 ../{module_name}.v
+{module_name}_bind.sv
 """)
 
 
 def _filelist(rtl: RTLModule) -> List[str]:
     module_name = rtl.name
+    checked = [f"{module_name}_verify.sby", f"{module_name}_bind.sv"]
     return [
         f"{module_name}_transaction.sv",
         f"{module_name}_sequence.sv",
@@ -142,75 +190,119 @@ def _filelist(rtl: RTLModule) -> List[str]:
         f"{module_name}_agent.sv",
         f"{module_name}_env.sv",
         f"tb_{module_name}_top.sv",
-        f"{module_name}_verify.sby",
-        f"{module_name}_bind.sv",
+        *(checked if _checked_outputs(rtl) else ()),
+    ]
+
+
+def _width(port: ModulePort) -> str:
+    """Return the packed range of a port with a space before it, or nothing for one bit."""
+    return f" [{port.width - 1}:0]" if port.width > 1 else ""
+
+
+def _held_property(port: ModulePort, clock: str, reset: ModulePort) -> str:
+    """Return the property that an output keeps its value while the reset holds."""
+    active = _in_reset(reset)
+    return f"@(posedge {clock}) {active} && $past({active}) |=> $stable({port.name})"
+
+
+def _reached_property(port: ModulePort, clock: str, reset: ModulePort) -> str:
+    """Return the property that an output is not 0 at some clock edge outside reset."""
+    running = reset.name if reset.is_active_low else f"!{reset.name}"
+    return f"@(posedge {clock}) {running} && {port.name} != 0"
+
+
+def _simulator_checks(outputs: List[ModulePort], clock: str, reset: ModulePort) -> List[str]:
+    """Return the concurrent properties that a simulator runs."""
+    running = reset.name if reset.is_active_low else f"!{reset.name}"
+    lines = []
+    for port in outputs:
+        lines += [
+            f"    a_{port.name}_held: assert property({_held_property(port, clock, reset)});",
+            f"    a_{port.name}_known: assert property("
+            f"@(posedge {clock}) {running} |-> !$isunknown({port.name}));",
+            f"    c_{port.name}_nonzero: cover property({_reached_property(port, clock, reset)});",
+        ]
+    return lines
+
+
+def _yosys_checks(outputs: List[ModulePort], clock: str, reset: ModulePort) -> List[str]:
+    """Return the first of these properties as immediate assertions, which Yosys reads."""
+    return [
+        "    // Whether the reset was active at the last clock edge and at the one before.",
+        "    reg [1:0] in_reset = 2'b00;",
+        f"    always @(posedge {clock}) begin",
+        f"        in_reset <= {{in_reset[0], {_in_reset(reset)}}};",
+        *(
+            f"        if (&in_reset) a_{port.name}_held: assert ({port.name} == $past({port.name}));"
+            for port in outputs
+        ),
+        "    end",
     ]
 
 
 def _emit_bind(rtl: RTLModule) -> str:
+    """Return the properties of the outputs and what attaches them to the module.
+
+    An output keeps its value while the reset holds, whatever that value is. A simulator also
+    checks that no output is unknown outside reset. For Yosys, which attaches nothing with
+    ``bind``, a module holds the design and the properties.
+
+    Parameters
+    ----------
+    rtl : RTLModule
+        Module under test.
+
+    Returns
+    -------
+    str
+        SystemVerilog, or an empty string when the module has no output to check.
+    """
+    outputs = _checked_outputs(rtl)
+    clock, reset = rtl.clock_port, rtl.reset_port
+    if not outputs or clock is None or reset is None:
+        return ""
     module_name = rtl.name
-    reset = rtl.reset_port
-    clock = rtl.clock_port
-    reset_name = reset.name if reset else "rst_n"
-    clock_name = clock.name if clock else "clk"
-
-    assertions = []
-    for port in rtl.output_ports:
-        if port.is_array:
-            continue
-        if port.width == 1:
-            assertions.append(
-                f"    // Reset assertion for {port.name}\n"
-                f"    property p_{port.name}_resets;\n"
-                f"        @(posedge {clock_name}) !{reset_name} |-> {port.name} == 0;\n"
-                f"    endproperty\n"
-                f"    a_{port.name}_rst: assert property(p_{port.name}_resets);\n"
-                f"    c_{port.name}_active: cover property(\n"
-                f"        @(posedge {clock_name}) {reset_name} |-> {port.name} == 1);"
-            )
-        elif port.width > 1:
-            assertions.append(
-                f"    // Bounded output for {port.name}\n"
-                f"    a_{port.name}_bounded: assert property(\n"
-                f"        @(posedge {clock_name}) {reset_name} |-> ({port.name} <= {_max_bound_sv(port.width)}));\n"
-                f"    c_{port.name}_nonzero: cover property(\n"
-                f"        @(posedge {clock_name}) {reset_name} |-> ({port.name} != 0));"
-            )
-
-    assertion_block = "\n\n".join(assertions) if assertions else "    // No assertions generated"
-    bind_port_decls = [
-        f"    input logic {clock_name}",
-        f"    input logic {reset_name}",
+    watched = [clock, reset, *outputs]
+    declared = ",\n".join(f"    input logic{_width(port)} {port.name}" for port in watched)
+    checks = f"{module_name}_assertions checks (" + ", ".join(
+        f".{port.name}({port.name})" for port in watched
+    )
+    inputs = [port for port in rtl.ports if port.direction is not PortDirection.OUTPUT]
+    free = ",\n".join(
+        f"    {port.direction.value} wire{' signed' if port.is_signed else ''}{_width(port)} "
+        f"{port.name}{f' [0:{port.array_size - 1}]' if port.is_array else ''}"
+        for port in inputs
+    )
+    lines = [
+        SPDX_HEADER,
+        f"// SC-NeuroCore UVM — Properties of the outputs of {module_name}",
+        "",
+        f"module {module_name}_assertions (",
+        declared,
+        ");",
+        "`ifdef YOSYS",
+        *_yosys_checks(outputs, clock.name, reset),
+        "`else",
+        *_simulator_checks(outputs, clock.name, reset),
+        "`endif",
+        "endmodule",
+        "",
+        "`ifdef YOSYS",
+        "// Yosys attaches no module with bind, so this one holds the design and its properties.",
+        f"module {module_name}_formal (",
+        free,
+        ");",
+        *(f"    wire{_width(port)} {port.name};" for port in outputs),
+        f"    {module_name} dut ("
+        + ", ".join(f".{port.name}({port.name})" for port in [*inputs, *outputs])
+        + ");",
+        f"    {checks});",
+        "endmodule",
+        "`else",
+        f"bind {module_name} {checks});",
+        "`endif",
     ]
-    for port in rtl.output_ports:
-        width = f" [{port.width - 1}:0]" if port.width > 1 else ""
-        arr = f" [0:{port.array_size - 1}]" if port.is_array else ""
-        bind_port_decls.append(f"    input logic{width} {port.name}{arr}")
-    bind_conns = [
-        f"    .{clock_name}({clock_name})",
-        f"    .{reset_name}({reset_name})",
-        *(f"    .{port.name}({port.name})" for port in rtl.output_ports),
-    ]
-
-    port_decl_block = ",\n".join(bind_port_decls)
-    conn_block = ",\n".join(bind_conns)
-
-    return textwrap.dedent(f"""\
-{SPDX_HEADER}
-// SC-NeuroCore UVM — Assertion Bind Module for {module_name}
-
-module {module_name}_assertions (
-{port_decl_block}
-);
-
-{assertion_block}
-
-endmodule
-
-bind {module_name} {module_name}_assertions {module_name}_assert_inst (
-{conn_block}
-);
-""")
+    return "\n".join(lines) + "\n"
 
 
 def _emit_makefile(rtl: RTLModule, sim: str = "vcs") -> str:
@@ -265,28 +357,21 @@ def _emit_regression_list(rtl: RTLModule) -> str:
 
 
 def _generate_formal_links(rtl: RTLModule) -> List[FormalLink]:
-    links = []
-    clock = rtl.clock_port
-    reset = rtl.reset_port
-    clock_name = clock.name if clock else "clk"
-    reset_name = reset.name if reset else "rst_n"
-
-    for port in rtl.output_ports:
-        if port.width == 1 and not port.is_array:
-            links.append(
-                FormalLink(
-                    property_name=f"{port.name}_reset_check",
-                    sby_module=f"{rtl.name}_formal",
-                    assertion_sv=(
-                        f"property p_{port.name}_rst;\n"
-                        f"    @(posedge {clock_name}) !{reset_name} |-> {port.name} == 0;\n"
-                        f"endproperty\n"
-                        f"assert property(p_{port.name}_rst);"
-                    ),
-                    cover_sv=(
-                        f"cover property(@(posedge {clock_name}) {reset_name} |-> {port.name} == 1);"
-                    ),
-                )
-            )
-
-    return links
+    clock, reset = rtl.clock_port, rtl.reset_port
+    if clock is None or reset is None:
+        return []
+    return [
+        FormalLink(
+            property_name=f"{port.name}_reset_check",
+            sby_module=f"{rtl.name}_formal",
+            assertion_sv=(
+                f"property p_{port.name}_rst;\n"
+                f"    {_held_property(port, clock.name, reset)};\n"
+                f"endproperty\n"
+                f"assert property(p_{port.name}_rst);"
+            ),
+            cover_sv=f"cover property({_reached_property(port, clock.name, reset)});",
+        )
+        for port in _checked_outputs(rtl)
+        if port.width == 1
+    ]

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6739
+expected_file_count = 6740
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -723,6 +723,10 @@ rationale = "Drift, seeds and bounds of the learning layer"
 [[file]]
 path = "tests/test_quantum_qec_contracts.py"
 rationale = "What the repetition code corrects and refuses"
+
+[[file]]
+path = "tests/test_uvm_gen/test_uvm_gen_formal_run.py"
+rationale = "The generated proof job run with SymbiYosys"
 
 [[file]]
 path = "tests/test_viz_plots.py"

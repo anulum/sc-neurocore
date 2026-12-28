@@ -298,8 +298,8 @@ class TestRTLModuleParsing:
         )
         bench = UVMGenerator(scoreboard=sb).generate(rtl)
         assert "560'h" in bench.coverage_sv
-        assert "560'h" in bench.bind_sv
-        assert "input logic [7:0] hist_out [0:5]" in bench.bind_sv
+        assert "input logic [559:0] frame_out" in bench.bind_sv
+        assert "hist_out" not in bench.bind_sv
 
         arr_only_rtl = RTLModule(
             name="arr_only_mod",

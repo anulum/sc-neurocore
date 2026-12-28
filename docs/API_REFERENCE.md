@@ -84271,6 +84271,8 @@ Parsed RTL port metadata used by generated UVM components.
   - Return whether the port name matches a supported clock convention.
 - **is_reset**()
   - Return whether the port name matches a supported reset convention.
+- **is_active_low**()
+  - Return whether the name marks a signal that acts at 0, as in ``rst_n`` or ``aresetn``.
 
 ### Class `ModuleParam`
 RTL module parameter.

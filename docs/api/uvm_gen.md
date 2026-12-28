@@ -24,18 +24,26 @@ unrecognised or interface port items, constant function calls, and unsupported
 compiler directives (`define`, `include`, and macro invocations) inside the
 parsed parameter and port declarations.
 
-The focused UVM cohort contains 90 tests. All 774 statements and 278 branches
-across the eight governed package modules are covered, including six pinned
-deterministic bundle SHA-256 digests for default and configured LIF, dense, and
-port-less inputs plus a Git-tracked repository RTL header corpus check. Strict
-typing and NumPy-docstring policy cover the complete split surface.
+## Proof job
+
+`<module>_verify.sby` proves with SymbiYosys that every output keeps its value while the reset
+holds. That is true for a register with a reset value and false for one that the reset misses. The
+job expects the module as `../<module>.v` and reads the properties from `<module>_bind.sv`. In a
+simulator the same file binds them to the module and also checks that no output is unknown outside
+reset. The tests run the job on a shipped neuron, on a module with an active-high reset and on
+faulty copies, which it must refuse.
+
+- An output that follows an input without a register changes during reset, so its property fails.
+  Take that one out.
+- Outputs that are unpacked arrays are not checked. A module without a clock, a reset or any other
+  output gets no job.
+- A job whose properties were all removed ends with an error and does not pass.
 
 !!! warning "Draft verification-IP surface"
     The repository architecture map continues to classify `uvm_gen` as a draft
     stub surface. This modularisation proves Python API and deterministic-text
     compatibility; it does not claim that every emitted bundle compiles under
-    a vendor UVM installation or that the generated SymbiYosys harness is
-    promotion-ready. The auto-generated Go, Rust, Julia, and Mojo placeholder
+    a vendor UVM installation. The auto-generated Go, Rust, Julia, and Mojo placeholder
     mirrors are not wired runtime counterparts and remain separate backlog
     debt. No cross-language or throughput claim applies to this static text
     generator.

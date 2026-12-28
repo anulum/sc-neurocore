@@ -186,6 +186,17 @@ class ModulePort:
             and (lower in _RESET_NAMES or lower.endswith("_aresetn"))
         )
 
+    @property
+    def is_active_low(self) -> bool:
+        """Return whether the name marks a signal that acts at 0, as in ``rst_n`` or ``aresetn``.
+
+        Returns
+        -------
+        bool
+            True for a name that ends in ``_n``, ``_ni`` or ``resetn``.
+        """
+        return self.name.lower().endswith(("_n", "_ni", "resetn"))
+
 
 @dataclass
 class ModuleParam:

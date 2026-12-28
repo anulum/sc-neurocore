@@ -13,6 +13,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Dict, List
 
+from sc_neurocore.uvm_gen._config import SPDX_HEADER
+
 
 @dataclass
 class UVMBenchmark:
@@ -35,7 +37,13 @@ class UVMBenchmark:
     filelist: List[str] = field(default_factory=list)
 
     def to_dict(self) -> Dict[str, str]:
-        """Return generated artefacts keyed by their output filenames."""
+        """Return generated artefacts keyed by their output filenames.
+
+        Returns
+        -------
+        Dict[str, str]
+            Text of each file. A part that is empty has no file.
+        """
         artifacts = {
             f"{self.module_name}_transaction.sv": self.transaction_sv,
             f"{self.module_name}_sequence.sv": self.sequence_sv,
@@ -46,12 +54,18 @@ class UVMBenchmark:
             f"{self.module_name}_agent.sv": self.agent_sv,
             f"{self.module_name}_env.sv": self.env_sv,
             f"tb_{self.module_name}_top.sv": self.top_sv,
-            f"{self.module_name}_verify.sby": self.sby_config,
         }
+        if self.sby_config:
+            artifacts[f"{self.module_name}_verify.sby"] = self.sby_config
         if self.bind_sv:
             artifacts[f"{self.module_name}_bind.sv"] = self.bind_sv
         if self.makefile:
             artifacts["Makefile"] = self.makefile
+        if self.filelist:
+            # What the simulator reads through the Makefile; the module itself lies one folder up.
+            sources = [SPDX_HEADER, f"../{self.module_name}.v"]
+            sources += [name for name in self.filelist if name.endswith(".sv")]
+            artifacts[f"{self.module_name}.f"] = "\n".join(sources) + "\n"
         if self.regression_list:
             artifacts["regression.list"] = self.regression_list
         return artifacts
