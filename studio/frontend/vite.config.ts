@@ -4,7 +4,7 @@
 // © Code 2020–2026 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
-// SC-NeuroCore — Source/config provenance header
+// SC-NeuroCore — Build configuration: federation, editor notices and the bundled icon font
 
 import { federation } from "@module-federation/vite";
 import react from "@vitejs/plugin-react";
