@@ -80,8 +80,10 @@ describe("retained Training Monitor recovery", () => {
   const attached = { source_job_id: source, job_id: begun, status: "running", architecture_fingerprint: "0f" };
 
   it.each([
-    ["warm_start", attached], ["warm_start", { ...attached, mode: "warm_start" }], ["exact_resume", { ...attached, mode: "exact_resume" }],
-  ] as const)("reads a weight attachment that answers a %s", (mode, answer) => {
+    ["a legacy warm start without a mode", "warm_start", attached],
+    ["an explicit warm start", "warm_start", { ...attached, mode: "warm_start" }],
+    ["an exact resume", "exact_resume", { ...attached, mode: "exact_resume" }],
+  ] as const)("reads a weight attachment for %s", (_, mode, answer) => {
     expect(decodeTrainingAttachment(answer, source, mode)).toEqual(answer);
   });
 

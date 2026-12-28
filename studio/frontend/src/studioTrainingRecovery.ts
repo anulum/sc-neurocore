@@ -130,7 +130,7 @@ function cellSettingsMatchKind(data: Record<string, unknown>): boolean {
  * @param value - Candidate configuration.
  * @returns Verified configuration or null.
  */
-function resolvedConfig(value: unknown): ResolvedTrainingConfig | null {
+export function readResolvedTrainingConfig(value: unknown): ResolvedTrainingConfig | null {
   const data = record(value);
   if (data?.schema_version !== "studio.training-config.v1"
     || !nonemptyString(data.dataset)
@@ -175,7 +175,7 @@ export function decodeTrainingJobSummaries(value: unknown): TrainingJobSummary[]
       || !statusOf(data.status, TRAINING_STATUSES)) {
       throw new Error("Training job list contains an invalid record");
     }
-    const config = data.config === null ? null : resolvedConfig(data.config);
+    const config = data.config === null ? null : readResolvedTrainingConfig(data.config);
     if (data.config !== null && config === null) {
       throw new Error("Training job list contains an invalid configuration");
     }

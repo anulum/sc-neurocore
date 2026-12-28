@@ -231,10 +231,17 @@ The imported `source_status` describes the training run at export time.
 For example, a task that finished by recording a stopped trainer exports
 `stopped`. Importing its file into another Studio does not create a job.
 
-Import restores settings for a later run. It clears the previously observed
+Import restores settings for a later run. A versioned checkpoint replaces the
+whole form. For example, importing a spiking run clears a conversion target
+left over from a different run. Older unversioned settings update only the
+fields they contain. Import clears the previously observed
 run's metrics, verdict, conversion and weight evidence. To export a retained
 run again, select it in **Retained run**. A failed import leaves the current
-settings intact. If you choose another file before an import finishes, only
+settings intact. If the service rejects the checkpoint as invalid, a banner
+suggests using the original JSON export. Choose **Dismiss** to close the
+banner or import the original file to restore its settings.
+
+If you choose another file before an import finishes, only
 the latest selection can update the monitor.
 
 Completed process-backed training jobs also publish binary model weights as

@@ -12,6 +12,7 @@ import type {
   TrainingEpochMetrics,
   TrainingWeightRestorePlan,
 } from "./api/client";
+import { trainingRequestBody } from "./trainingRequest";
 import { studioTrainingKey } from "./studioExperimentKey";
 import { readEventTrainingData } from "./studioEventTrainingData";
 import eventData from "./studioEventTrainingData.fixture.json";
@@ -150,6 +151,40 @@ describe("training store state helpers", () => {
       trainingStatus: "failed",
     });
     expect(trainingStreamDisconnectedState()).toEqual({ trainingStatus: "disconnected" });
+  });
+
+  it("starts a checkpoint's spiking run even after a conversion with a target and criterion", () => {
+    const current: StudioProjectTrainingConfig = {
+      ...trainingConfig, model_kind: "qcfs_conversion", target_profile: "ice40_up5k",
+      preregistration: { metric: "conversion_accuracy_drop", threshold: 0.1, rationale: "conversion" },
+    };
+    const expected = { ...trainingConfig, epochs: 2, seed: 0, max_grad_norm: 1 };
+    const config = { ...expected, schema_version: "studio.training-config.v1" };
+    const patch = trainingCheckpointImportedState(current, { ...importedCheckpoint(), config });
+    expect(trainingRequestBody(patch.trainingConfig)).toStrictEqual(expected);
+    expect(studioTrainingKey(patch.trainingConfig)).toBe(studioTrainingKey(expected));
+    expect(current.model_kind).toBe("qcfs_conversion");
+  });
+
+  it("rejects an incomplete snapshot instead of filling gaps from the active form", () => {
+    const config = { schema_version: "studio.training-config.v1", epochs: 2 };
+    expect(() => trainingCheckpointImportedState(trainingConfig, { ...importedCheckpoint(), config }))
+      .toThrow("Training checkpoint configuration is invalid");
+  });
+
+  it("restores a conversion without inheriting event data or the previous cell settings", () => {
+    const applied = readEventTrainingData(eventData, "nmnist", 4);
+    if (applied === undefined) throw new Error("the event fixture no longer reads");
+    const current = { ...trainingConfig, dataset: "nmnist", timesteps: 4, event_data: applied, learn_beta: true };
+    const expected = {
+      model_kind: "qcfs_conversion" as const, target_profile: "ice40_up5k", dataset: "synthetic",
+      epochs: 2, batch_size: 32, lr: 0.002, hidden: [16], timesteps: 4, seed: 1, max_grad_norm: 0,
+    };
+    const config = { ...expected, schema_version: "studio.training-config.v1" };
+    const patch = trainingCheckpointImportedState(current, { ...importedCheckpoint(), config });
+    expect(trainingRequestBody(patch.trainingConfig)).toStrictEqual(expected);
+    expect(patch.trainingConfig.learn_beta).toBe(false);
+    expect(patch.trainingConfig.hidden).not.toBe(config.hidden);
   });
 
   it("builds checkpoint import and restore-verification patches", () => {

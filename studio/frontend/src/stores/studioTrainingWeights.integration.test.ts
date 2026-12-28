@@ -95,6 +95,10 @@ beforeEach(() => { requests.length = 0; saved.length = 0; dom.happyDOM.setURL(or
 afterEach(async () => {
   holds.clear();
   for (const release of releases.splice(0)) release();
+  // Signing out closes the active stream. Let pending reads finish before clearing the next page.
+  await get().logoutBrowserUser();
+  await dom.happyDOM.waitUntilComplete();
+  expect(get().trainingJobId).toBeNull();
   await dom.happyDOM.abort();
   useStudioStore.setState(initial, true);
 });
@@ -160,7 +164,13 @@ describe("the checkpoint of a run", () => {
 
   it("brings its settings and the plan of its weights back into the form", async () => {
     get().setTrainingConfig("epochs", 7);
+    get().setTrainingConfig("model_kind", "qcfs_conversion");
+    get().setTrainingConfig("target_profile", "ice40_up5k");
+    expect(trainingRequestBody(get().trainingConfig).model_kind).toBe("qcfs_conversion");
     await get().importTrainingCheckpointText(checkpoint);
+    expect(trainingRequestBody(get().trainingConfig)).toStrictEqual(
+      trainingRequestBody({ ...initial.trainingConfig, epochs: 1, seed: 0, max_grad_norm: 1 }),
+    );
     expect(get()).toMatchObject({ error: null, activeTab: "train", trainingJobId: finished, trainingStatus: "checkpoint:completed",
       trainingConfig: { epochs: 1 }, trainingWeightRestorePlan: { source_job_id: finished } });
   });

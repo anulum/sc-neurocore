@@ -29,7 +29,7 @@ import type {
 } from "./api/client";
 import type { StudioProjectTrainingConfig } from "./studioProjectState";
 import type { StudioTrainingTerminalStatus } from "./studioTrainingStream";
-import type { TrainingStopStatus } from "./studioTrainingRecovery";
+import { observedTrainingConfig, readResolvedTrainingConfig, type TrainingStopStatus } from "./studioTrainingRecovery";
 import type { TrainingWeightRestoreVerification } from "./trainingRestore";
 import type { TrainingConversionResult } from "./trainingConversion";
 import { errorText } from "./failureText";
@@ -380,7 +380,10 @@ export function trainingStopResultState(status: TrainingStopStatus): TrainingSto
 }
 
 /**
- * Adopt an imported checkpoint's configuration.
+ * Restore a complete snapshot, including the absence of optional settings.
+ * Only legacy unversioned imports contain partial form updates.
+ *
+ * @throws {Error} If the versioned configuration cannot be restored.
  *
  * @param currentConfig - The configuration as it stands.
  * @param imported - What the import returned.
@@ -390,10 +393,14 @@ export function trainingCheckpointImportedState(
   currentConfig: StudioProjectTrainingConfig,
   imported: TrainingCheckpointImportResponse,
 ): TrainingCheckpointImportedStatePatch {
+  const trainingConfig = "schema_version" in imported.config
+    ? observedTrainingConfig(readResolvedTrainingConfig(imported.config))
+    : { ...currentConfig, ...imported.config };
+  if (trainingConfig === null) throw new Error("Training checkpoint configuration is invalid");
   return {
     ...trainingRecoveredState(imported.source_job_id, `checkpoint:${imported.source_status}`, null),
     activeTab: "train",
-    trainingConfig: { ...currentConfig, ...imported.config },
+    trainingConfig,
     trainingWeightMaterialization: null,
     trainingWeightRestorePlan: imported.weight_restore_plan,
   };

@@ -7,6 +7,7 @@
 // SC-NeuroCore — Studio training actions
 
 import {
+  StudioRequestError,
   fetchStudioJobArtifact,
   fetchSurrogates as apiFetchSurrogates,
   fetchTargetProfiles as apiFetchTargetProfiles,
@@ -360,12 +361,20 @@ export function createStudioTrainingActions(
       parseTrainingCheckpointPayload(text);
       const imported = await apiImportTrainingCheckpoint(text);
       if (!current()) return;
+      const patch = trainingCheckpointImportedState(get().trainingConfig, imported);
       trainingSelectionVersion++;
       trainingStream?.close();
       trainingStream = null;
-      set((s) => trainingCheckpointImportedState(s.trainingConfig, imported));
+      set(patch);
     } catch (e) {
-      if (current()) set(trainingFailureState(e, "Training checkpoint import failed"));
+      if (!current()) return;
+      if (e instanceof StudioRequestError && e.status === 422) {
+        set(trainingPreconditionErrorState(
+          "Studio could not validate this checkpoint. Your settings are unchanged. Try the original JSON file exported by Studio.",
+        ));
+        return;
+      }
+      set(trainingFailureState(e, "Training checkpoint import failed"));
     }
   },
 

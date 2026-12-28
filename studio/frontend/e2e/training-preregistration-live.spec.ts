@@ -6,6 +6,8 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Preregistered training criterion against the live Studio
 
+import { readFileSync, writeFileSync } from "node:fs";
+
 import { expect, test, type Page } from "@playwright/test";
 
 test.describe.configure({ mode: "serial" });
@@ -49,6 +51,21 @@ async function trainWithCriterion(page: Page, metric: "val_accuracy" | "val_loss
     return (await status.json() as { status: string }).status;
   }).toBe("completed");
   return start.job_id;
+}
+
+/**
+ * Submit a file through the monitor and wait for the service's decision.
+ *
+ * @param page - The open Training Monitor.
+ * @param path - Local checkpoint selected in the file chooser.
+ * @returns The import response status.
+ */
+async function importCheckpoint(page: Page, path: string): Promise<number> {
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Import checkpoint", exact: true }).click();
+  const response = page.waitForResponse(r => new URL(r.url()).pathname === "/api/training/checkpoint/import");
+  await (await chooser).setFiles(path);
+  return (await response).status();
 }
 
 test("a met criterion is reported as met after the live run", async ({ page }) => {
@@ -98,4 +115,39 @@ test("a missed criterion is reported as missed and survives selecting the retain
   await page.getByLabel("Retained run", { exact: true }).selectOption(jobId);
   await expect(page.getByRole("status", { name: "Preregistered verdict" }))
     .toContainText("Criterion missed: validation loss ≤ 0, observed");
+});
+
+test("a refused checkpoint leaves the edited criterion intact until the original is imported", async ({ page }, testInfo) => {
+  const job = await trainWithCriterion(page, "val_loss", "1");
+  const verdict = page.getByRole("status", { name: "Preregistered verdict" });
+  await expect(verdict).toBeVisible();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export checkpoint", exact: true }).click();
+  const original = await (await download).path();
+  const text = readFileSync(original, "utf-8");
+  const changed = testInfo.outputPath("edited.json");
+  const edited = text.replace(/"epochs"\s*:\s*1\b/, '"epochs":2');
+  expect(edited).not.toBe(text);
+  writeFileSync(changed, edited);
+
+  const threshold = page.getByLabel("Criterion threshold", { exact: true });
+  const rationale = page.getByLabel("Criterion rationale", { exact: true });
+  await threshold.fill("2");
+  await rationale.fill("next experiment");
+  expect(await importCheckpoint(page, changed)).toBe(422);
+  const error = page.getByRole("alert").filter({ hasText: "Studio could not validate this checkpoint." });
+  await expect(error).toBeVisible();
+  await expect(error).toContainText("Your settings are unchanged. Try the original JSON file exported by Studio.");
+  await expect(error.getByRole("button", { name: "Dismiss" })).toBeVisible();
+  await expect(threshold).toHaveValue("2");
+  await expect(rationale).toHaveValue("next experiment");
+  await expect(page.getByLabel("Retained run", { exact: true })).toHaveValue(job);
+  await expect(verdict).toBeVisible();
+
+  expect(await importCheckpoint(page, original)).toBe(200);
+  await expect(page.getByText("checkpoint:completed", { exact: true }).first()).toBeVisible();
+  await expect(error).toHaveCount(0);
+  await expect(verdict).toHaveCount(0);
+  await expect(threshold).toHaveValue("1");
+  await expect(rationale).toHaveValue("declared before the run: val_loss 1");
 });

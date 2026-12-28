@@ -48,6 +48,10 @@ beforeEach(async () => {
 
 afterEach(async () => {
   root.unmount();
+  // Signing out closes the active stream. Let pending reads finish before clearing the next page.
+  await useStudioStore.getState().logoutBrowserUser();
+  await dom.happyDOM.waitUntilComplete();
+  expect(useStudioStore.getState().trainingJobId).toBeNull();
   await dom.happyDOM.abort();
   host.remove();
   useStudioStore.setState(initial, true);
