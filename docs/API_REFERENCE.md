@@ -5875,32 +5875,39 @@ NeuroBench-compatible benchmark result.
 - **to_neurobench_json**()
   - Export as NeuroBench-compatible JSON.
 - **summary**()
+  - Return the metrics as text, one in a line; energy only when it is known.
 
 ### Function `compute_metrics(predictions, targets, spike_counts, weights, timesteps, latency_ms, task, model)`
 Compute NeuroBench-compatible metrics from model outputs.
 
 Parameters
 ----------
-predictions : ndarray
+predictions : np.ndarray&#91;Any, Any&#93;
     Model predictions (class indices for classification).
-targets : ndarray
-    Ground truth labels.
-spike_counts : ndarray, optional
-    Per-sample total spike counts.
-weights : list of ndarray, optional
+targets : np.ndarray&#91;Any, Any&#93;
+    Ground truth labels, in the shape of the predictions.
+spike_counts : np.ndarray&#91;Any, Any&#93; | None, default=None
+    Total number of spikes of each sample.
+weights : list&#91;np.ndarray&#91;Any, Any&#93;&#93; | None, default=None
     Weight matrices for parameter counting.
-timesteps : int
+timesteps : int, default=1
     Number of simulation timesteps.
-latency_ms : float
+latency_ms : float, default=0.0
     Inference latency in milliseconds.
-task : str
+task : str, default="classification"
     Task name for the report.
-model : str
+model : str, default="sc_neurocore"
     Model name for the report.
 
 Returns
 -------
 BenchmarkResult
+    The metrics of these outputs.
+
+Raises
+------
+ValueError
+    Predictions and targets differ in their shape, or there are none.
 
 ---
 

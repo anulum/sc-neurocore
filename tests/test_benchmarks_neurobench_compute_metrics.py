@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 from sc_neurocore.benchmarks import (
     compute_metrics,
 )
@@ -32,6 +33,28 @@ class TestComputeMetrics:
         targets = np.array([0, 1, 2, 3])
         r = compute_metrics(preds, targets)
         assert r.accuracy == 0.0
+
+    @pytest.mark.parametrize(
+        ("predictions", "targets"), [((3, 1), (3,)), ((3,), (1, 3)), ((3,), (1,)), ((4,), (3,))]
+    )
+    def test_other_shapes_are_refused(
+        self, predictions: tuple[int, ...], targets: tuple[int, ...]
+    ) -> None:
+        """A column beside a row would be compared as a table: right answers got 1/3."""
+        with pytest.raises(ValueError, match="give one target per prediction") as refused:
+            compute_metrics(np.zeros(predictions), np.zeros(targets))
+        assert str(predictions) in str(refused.value)
+        assert str(targets) in str(refused.value)
+
+    def test_no_predictions_are_refused(self) -> None:
+        """The mean of nothing is no accuracy."""
+        with pytest.raises(ValueError, match="no predictions are given"):
+            compute_metrics(np.array([]), np.array([]))
+
+    def test_a_table_of_predictions(self) -> None:
+        """Predictions per sample and step are compared one by one."""
+        r = compute_metrics(np.array([[0, 1], [2, 3]]), np.array([[0, 1], [2, 0]]))
+        assert r.accuracy == 0.75
 
     def test_with_spike_counts(self) -> None:
         """Spike counts give a total and a sparsity in [0, 1]."""

@@ -68,6 +68,7 @@ class BenchmarkResult:
         return json.dumps(result, indent=2)
 
     def summary(self) -> str:
+        """Return the metrics as text, one in a line; energy only when it is known."""
         lines = [
             f"NeuroBench Result: {self.task} / {self.model}",
             f"  Accuracy:          {self.accuracy:.4f}",
@@ -97,27 +98,41 @@ def compute_metrics(
 
     Parameters
     ----------
-    predictions : ndarray
+    predictions : np.ndarray[Any, Any]
         Model predictions (class indices for classification).
-    targets : ndarray
-        Ground truth labels.
-    spike_counts : ndarray, optional
-        Per-sample total spike counts.
-    weights : list of ndarray, optional
+    targets : np.ndarray[Any, Any]
+        Ground truth labels, in the shape of the predictions.
+    spike_counts : np.ndarray[Any, Any] | None, default=None
+        Total number of spikes of each sample.
+    weights : list[np.ndarray[Any, Any]] | None, default=None
         Weight matrices for parameter counting.
-    timesteps : int
+    timesteps : int, default=1
         Number of simulation timesteps.
-    latency_ms : float
+    latency_ms : float, default=0.0
         Inference latency in milliseconds.
-    task : str
+    task : str, default="classification"
         Task name for the report.
-    model : str
+    model : str, default="sc_neurocore"
         Model name for the report.
 
     Returns
     -------
     BenchmarkResult
+        The metrics of these outputs.
+
+    Raises
+    ------
+    ValueError
+        Predictions and targets differ in their shape, or there are none.
     """
+    predictions, targets = np.asarray(predictions), np.asarray(targets)
+    if predictions.shape != targets.shape:
+        raise ValueError(
+            f"predictions of the shape {predictions.shape} cannot be compared with targets of the "
+            f"shape {targets.shape}; give one target per prediction"
+        )
+    if predictions.size == 0:
+        raise ValueError("no predictions are given, so there is no accuracy")
     accuracy = float(np.mean(predictions == targets))
 
     total_params = sum(w.size for w in weights) if weights else 0
