@@ -41,6 +41,7 @@ from tests.studio_storage_launcher_support import (
     start,
 )
 from tests.studio_storage_supervision_support import JOB, Clock
+from tools.host_limits import time_limit
 
 
 SIMULATE: dict[str, object] = {
@@ -177,14 +178,14 @@ class Background:
 
     def wait(self) -> StorageFinishResponse | BaseException:
         """Join the supervising thread and return its response or the exception it raised."""
-        self._thread.join(timeout=120.0)
+        self._thread.join(timeout=time_limit(120))
         assert not self._thread.is_alive()
         return self.result[0]
 
 
 def await_running(ledger: StudioJobLedger) -> None:
     """Wait until the authority registered the launched worker."""
-    deadline = time.monotonic() + 90.0
+    deadline = time.monotonic() + time_limit(90)
     while workers(ledger) == 0:
         assert time.monotonic() < deadline, "worker was never registered"
         time.sleep(0.05)

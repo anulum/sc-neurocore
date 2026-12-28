@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import math
 import stat
 import time
 from collections.abc import Iterator
@@ -70,6 +71,10 @@ from tests.test_studio_graph_jobs_isolated import (
 from tests.studio_storage_generation_runs import api_runtime
 from tests.studio_storage_generation_support import FRAME, Authority
 from tests.test_studio_recordings import _JOBS, _begin, _completed, _upload
+from tools.host_limits import time_limit
+
+#: Long enough to upload a few bytes on a loaded host, short enough to wait for its end.
+SHORT_LIFETIME = math.ceil(time_limit(4))
 
 
 @pytest.fixture
@@ -208,7 +213,7 @@ def test_storage_refuses_undeclared_or_corrupted_recording_downloads(
                 ),
                 expected_service_uid=authority.services.api_uid,
                 max_bytes=FRAME,
-                deadline=time.monotonic() + 10,
+                deadline=time.monotonic() + time_limit(10),
             )
     sealed = ledger.path.parent / job_id / RECORDING_CODEC_ARTIFACT
     changed = bytearray(sealed.read_bytes())
@@ -321,7 +326,7 @@ def admitted_recording(
 def _await_upload_expiry(client: TestClient, upload_id: str) -> None:
     """Observe the real upload route until it refuses the expired capability."""
     url = f"/api/recordings/uploads/{upload_id}/seal"
-    deadline = time.monotonic() + 8
+    deadline = time.monotonic() + SHORT_LIFETIME + time_limit(8)
     while time.monotonic() < deadline:
         response = client.post(url)
         if response.status_code == 404:
@@ -332,7 +337,7 @@ def _await_upload_expiry(client: TestClient, upload_id: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "staging_limits", [RecordingLimits(actor_uploads=1, ttl_seconds=2)], indirect=True
+    "staging_limits", [RecordingLimits(actor_uploads=1, ttl_seconds=SHORT_LIFETIME)], indirect=True
 )
 def test_pending_recording_seed_survives_upload_expiry(
     isolated_recordings: TestClient,
@@ -357,7 +362,7 @@ def test_pending_recording_seed_survives_upload_expiry(
 
 
 @pytest.mark.parametrize(
-    "staging_limits", [RecordingLimits(actor_uploads=1, ttl_seconds=2)], indirect=True
+    "staging_limits", [RecordingLimits(actor_uploads=1, ttl_seconds=SHORT_LIFETIME)], indirect=True
 )
 def test_cancelled_recording_releases_expired_seed_quota(
     isolated_recordings: TestClient, admitted_recording: tuple[str, RecordingTask]
@@ -438,7 +443,7 @@ def test_pinned_seed_refuses_mismatch_before_confined_worker_staging(
         source=declared,
     )
     expected_peer_refusals.append(refusal)
-    deadline = time.monotonic() + 10
+    deadline = time.monotonic() + time_limit(10)
     uid = authority.services.api_uid
     with authority.connect() as channel:
         write_verified_frame(
@@ -495,7 +500,7 @@ def test_isolated_recording_finish_refuses_its_dedicated_over_limit_declaration(
     )
     expected_peer_refusals.append(ValueError)
     uid = authority.services.api_uid
-    deadline = time.monotonic() + 10
+    deadline = time.monotonic() + time_limit(10)
     with authority.connect() as channel:
         write_verified_frame(
             channel,

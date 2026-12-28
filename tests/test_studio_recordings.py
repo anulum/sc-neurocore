@@ -108,7 +108,7 @@ def _terminal(client: TestClient, spec: dict[str, object]) -> dict[str, Any]:
     reply = client.post(_JOBS, json=spec)
     assert reply.status_code == 202, reply.text
     job: dict[str, Any] = reply.json()
-    deadline = time.monotonic() + 30
+    deadline = time.monotonic() + time_limit(30)
     while job["status"] in {"pending", "running"} and time.monotonic() < deadline:
         time.sleep(0.05)
         observed = client.get(f"{_JOBS}/{job['job_id']}")

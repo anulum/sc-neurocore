@@ -35,6 +35,7 @@ from tests.studio_graph_worker_probe import (
     GraphWorkerProbe,
     graph_worker_probe as graph_worker_probe,
 )
+from tools.host_limits import time_limit
 
 
 @pytest.fixture
@@ -110,7 +111,7 @@ def graph() -> dict[str, Any]:
 
 def terminal_record(client: TestClient, route: str) -> dict[str, Any]:
     """Observe a real process to its actual success, failure or cancellation outcome."""
-    deadline = time.monotonic() + 90.0
+    deadline = time.monotonic() + time_limit(90)
     while time.monotonic() < deadline:
         response = client.get(route)
         assert response.status_code == 200, response.text

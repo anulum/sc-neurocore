@@ -22,6 +22,7 @@ from pathlib import Path
 import pytest
 
 from sc_neurocore.studio.graph_job import GRAPH_REQUEST_SEED
+from tools.host_limits import time_limit
 
 
 @dataclass(frozen=True)
@@ -44,7 +45,7 @@ class GraphWorkerProbe:
         int
             The PID of the stopped worker whose start time matches the observation.
         """
-        deadline = time.monotonic() + 30.0
+        deadline = time.monotonic() + time_limit(30)
         while not self.marker.exists():
             if time.monotonic() >= deadline:
                 pytest.fail(f"Graph worker never reached its loop barrier. Job: {job_snapshot()}")

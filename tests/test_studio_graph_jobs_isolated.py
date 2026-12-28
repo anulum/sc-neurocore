@@ -45,6 +45,7 @@ from tests.studio_graph_worker_probe import (
     graph_worker_probe as graph_worker_probe,
 )
 from tests.test_studio_graph_jobs import graph, terminal_record
+from tools.host_limits import time_limit
 
 
 @pytest.fixture
@@ -86,7 +87,7 @@ def boundary(base: Path) -> StorageBoundaryConfiguration:
 @pytest.fixture
 def graph_timeout() -> float:
     """Use a trusted operator deadline, overridden explicitly by the real timeout case."""
-    return 120.0
+    return time_limit(120)
 
 
 @pytest.fixture
