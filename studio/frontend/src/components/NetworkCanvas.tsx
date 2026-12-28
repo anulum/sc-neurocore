@@ -43,6 +43,7 @@ import {
   studioProjectionLabel,
 } from "../studioGraphRequests";
 import { studioProjectionEnds } from "../studioProjectionEditor";
+import { projectionLanes } from "../projectionLines";
 import type { GraphSimResult } from "../api/client";
 import { saturatedPopulations, saturationWarning } from "../networkSaturation";
 import { markRender } from "../renderTiming";
@@ -52,6 +53,7 @@ import NetworkGraphConnect from "./NetworkGraphConnect";
 import NetworkGraphTable from "./NetworkGraphTable";
 import PopulationEditor from "./PopulationEditor";
 import ProjectionEditor from "./ProjectionEditor";
+import ProjectionLine from "./ProjectionLine";
 import GraphJobsPanel from "./GraphJobsPanel";
 
 /**
@@ -178,6 +180,7 @@ export function GraphResultSummary({ result }: { result: GraphSimResult }) {
 }
 
 const nodeTypes = { population: PopulationNodeContent };
+const edgeTypes = { projection: ProjectionLine };
 
 /**
  * What a pipeline run is, stated beside its outcome.
@@ -265,24 +268,31 @@ export default function NetworkCanvas() {
   const populationLabels = JSON.stringify(graphPopulations.map(({ id, label }) => [id, label]));
   const edges: Edge[] = useMemo(() => {
     const labels = new Map(JSON.parse(populationLabels) as [string, string][]);
-    return graphProjections.map((e) => ({
-      id: e.id,
-      // The name of its editor. The library would say the internal identifiers of both populations.
-      ariaLabel: `Projection ${studioProjectionEnds(e, labels)}`,
-      selected: e.id === selectedProjectionId,
-      source: e.source,
-      target: e.target,
-      label: studioProjectionLabel(e),
-      // The line itself is coloured in the style sheet, which knows the focus.
-      markerEnd: {
-        type: MarkerType.ArrowClosed,
-        color: e.id === selectedProjectionId ? "var(--accent)" : "var(--text-muted)",
-      },
-      labelStyle: { fontSize: "var(--fs-meta)", fill: "var(--text-secondary)" },
-      // The default label plate is white, which left the muted label text
-      // unreadable on it.
-      labelBgStyle: { fill: "var(--bg-secondary)" },
-    }));
+    const lanes = projectionLanes(graphProjections);
+    return graphProjections.map((e) => {
+      const lane = lanes.get(e.id);
+      const name = `Projection ${studioProjectionEnds(e, labels)}`;
+      return {
+        id: e.id,
+        // The name of its editor. The library would say the internal identifiers of both populations.
+        ariaLabel: name,
+        selected: e.id === selectedProjectionId,
+        source: e.source,
+        target: e.target,
+        label: studioProjectionLabel(e),
+        // The line itself is coloured in the style sheet, which knows the focus.
+        markerEnd: {
+          type: MarkerType.ArrowClosed,
+          color: e.id === selectedProjectionId ? "var(--accent)" : "var(--text-muted)",
+        },
+        labelStyle: { fontSize: "var(--fs-meta)", fill: "var(--text-secondary)" },
+        // The default label plate is white, which left the muted label text
+        // unreadable on it.
+        labelBgStyle: { fill: "var(--bg-secondary)" },
+        // Alone between its populations it is the library's own line.
+        ...(lane !== undefined && { type: "projection", data: { ...lane, name } }),
+      };
+    });
   }, [graphProjections, populationLabels, selectedProjectionId]);
 
   // The render timing spec reads this mark: the network view, as canvas or as
@@ -555,6 +565,7 @@ export default function NetworkCanvas() {
             onNodeClick={onNodeClick}
             onPaneClick={onPaneClick}
             nodeTypes={nodeTypes}
+            edgeTypes={edgeTypes}
             fitView
             fitViewOptions={CANVAS_FIT}
             style={{ background: "var(--bg-primary)" }}

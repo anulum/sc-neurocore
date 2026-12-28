@@ -46,6 +46,9 @@ the picture:
   it with Tab and press Enter: its line turns blue and thicker, and its editor
   opens. Escape lets go of it. A frame drawn with Shift held down chooses
   populations; the projections between them go with them.
+- **Each projection has its own line and label.** Projections between the same
+  two populations, in either direction, are drawn one below the other; one of a
+  population to itself runs above that population.
 - **Moving a node changes the layout only.** A position travels with the graph
   so a saved workspace reopens as you left it, but the run resolves the same
   specification wherever the node sits: dragging never changes what is

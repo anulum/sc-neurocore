@@ -493,6 +493,10 @@
       "statements": 100,
       "branches": 100
     },
+    "src/components/ProjectionLine.tsx": {
+      "statements": 100,
+      "branches": 100
+    },
     "src/components/PropheseeRecordingDetails.tsx": {
       "statements": 100,
       "branches": 100
@@ -886,6 +890,10 @@
       "branches": 100
     },
     "src/projectListControl.ts": {
+      "statements": 100,
+      "branches": 100
+    },
+    "src/projectionLines.ts": {
       "statements": 100,
       "branches": 100
     },

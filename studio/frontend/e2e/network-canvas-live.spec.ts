@@ -90,6 +90,30 @@ function graphTable(page: Page) {
   return page.getByRole("table", { name: /^Network topology: / });
 }
 
+/** The label of a projection on the canvas. The sign of the weight in it tells which population sends. */
+function projectionLabel(page: Page, from: "excitatory" | "inhibitory"): Locator {
+  return page.locator(".react-flow").getByText(from === "excitatory" ? /w=\d/ : /w=-/);
+}
+
+/** Tell whether two things on the page are drawn clear of each other. */
+async function drawnApart(one: Locator, other: Locator): Promise<boolean> {
+  const a = await one.boundingBox(), b = await other.boundingBox();
+  if (a === null || b === null) return false;
+  return a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
+}
+
+/** Read the numbers of a drawn line, in the order of its path. */
+async function pathNumbers(line: Locator): Promise<number[]> {
+  return (await line.getAttribute("d") ?? "").match(/-?\d+(?:\.\d+)?(?:e-?\d+)?/g)?.map(Number) ?? [];
+}
+
+/** Tell how far a drawn line is from the numbers of another one, in canvas pixels. */
+async function farthestFrom(line: Locator, other: readonly number[]): Promise<number> {
+  const drawn = await pathNumbers(line);
+  if (drawn.length !== other.length) return Infinity;
+  return Math.max(...drawn.map((value, i) => Math.abs(value - (other[i] ?? Infinity))));
+}
+
 /** Switch to the table view and wait for the topology table itself. */
 async function openTableView(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Table view", exact: true }).click();
@@ -893,14 +917,63 @@ test("a projection chosen on the canvas is marked, edited and deleted alone", as
   await expect(edges).toHaveCount(2);
 
   // A click on its label chooses it as well; typing in its editor deletes figures, not the projection.
-  // The labels of both directions lie halfway between the populations, the one drawn last on top.
-  await edges.last().locator(".react-flow__edge-textwrapper").click();
+  await projectionLabel(page, "inhibitory").click();
   await expect(chosen).toHaveCount(1);
   await page.locator("#projection-weight").press("Backspace");
   await expect(edges).toHaveCount(2);
   await edges.last().focus();
   await page.keyboard.press("Delete");
   await expect(edges).toHaveCount(1);
+});
+
+test("both labels of a projection each way can be read and clicked", async ({ page }) => {
+  await openCanvas(page);
+  await addTwoConnectedPopulations(page);
+  const nodes = page.locator(".react-flow__node");
+  const edges = page.locator(".react-flow__edge");
+  const lines = page.locator(".react-flow__edge-path");
+  const editor = page.getByRole("region", { name: /^Projection / });
+  const node = (label: string) => nodes.filter({ hasText: label });
+  // The steep line from left to right is drawn last, over the place of the other one's label.
+  await node("Inh 1").locator(".react-flow__handle.source").dragTo(node("Exc 0").locator(".react-flow__handle.target"));
+  await expect(edges).toHaveCount(1);
+  const alone = await pathNumbers(lines);
+  // Two ends and two control points.
+  expect(alone).toHaveLength(8);
+  await node("Exc 0").locator(".react-flow__handle.source").dragTo(node("Inh 1").locator(".react-flow__handle.target"));
+  await expect(edges).toHaveCount(2);
+
+  const there = projectionLabel(page, "excitatory"), back = projectionLabel(page, "inhibitory");
+  await expect(there).toHaveCount(1);
+  await expect(back).toHaveCount(1);
+  await expect.poll(() => drawnApart(there, back)).toBe(true);
+  for (const [label, name] of [
+    [there, "Projection Exc 0 → Inh 1"], [back, "Projection Inh 1 → Exc 0"], [there, "Projection Exc 0 → Inh 1"],
+  ] as const) {
+    await label.click();
+    await expect(editor).toHaveAccessibleName(name);
+    await expect(page.locator(".react-flow__edge.selected")).toHaveAttribute("aria-label", name);
+  }
+
+  // Without its counterpart a projection has the line that it had before. The canvas measures the populations
+  // again, so the last decimals may differ; a lane of its own would be many pixels away.
+  await page.getByLabel("Undo the last graph edit").click();
+  await expect(edges).toHaveCount(1);
+  await expect.poll(() => farthestFrom(lines, alone)).toBeLessThan(0.01);
+});
+
+test("the label of a projection of a population to itself stands clear of the population", async ({ page }) => {
+  await openCanvas(page);
+  await page.getByRole("button", { name: "+ Exc", exact: true }).click();
+  const node = page.locator(".react-flow__node");
+  await expect(node).toHaveCount(1);
+  await node.locator(".react-flow__handle.source").dragTo(node.locator(".react-flow__handle.target"));
+  await expect(page.locator(".react-flow__edge")).toHaveCount(1);
+  const label = projectionLabel(page, "excitatory");
+  await expect(label).toHaveCount(1);
+  await expect.poll(() => drawnApart(label, node)).toBe(true);
+  await label.click();
+  await expect(page.getByRole("region", { name: "Projection Exc 0 → Exc 0", exact: true })).toBeVisible();
 });
 
 test("a frame around populations chooses them and opens no projection", async ({ page }) => {
