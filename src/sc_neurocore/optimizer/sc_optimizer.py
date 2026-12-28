@@ -384,9 +384,9 @@ class SCOptimizer:
     ) -> Optional[OptimizerReport]:
         """Search larger design spaces by simulated annealing.
 
-        Delegates to Rust engine when available (1000×+ speedup).
-        Falls back to pure-Python implementation otherwise, and when the designs to choose from
-        were changed: the engine knows only the list that a new optimiser has.
+        Delegates to the Rust engine when it is available. Falls back to the Python
+        implementation otherwise, and when the designs to choose from were changed: the engine
+        knows only the list that a new optimiser has.
 
         Parameters
         ----------
