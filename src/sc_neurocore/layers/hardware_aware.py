@@ -107,8 +107,21 @@ class HardwareAwareSCLayer:
 
     @property
     def weights(self) -> np.ndarray[Any, Any]:
-        """Return the current defect-affected weight matrix."""
+        """Return the weights that the devices show; assigned weights are programmed into them."""
         return self._layer.weights
+
+    @weights.setter
+    def weights(self, values: np.ndarray[Any, Any]) -> None:
+        """Program weights of the shape of the layer, each between 0 and 1."""
+        programmed = np.array(values, dtype=np.float64)
+        if programmed.shape != self.stuck_mask.shape:
+            raise ValueError(
+                f"weights must have shape {self.stuck_mask.shape}, got {programmed.shape}."
+            )
+        if not np.all((programmed >= 0.0) & (programmed <= 1.0)):
+            raise ValueError("weights must lie between 0 and 1.")
+        self._programmed = programmed
+        self._apply_defects()
 
     @property
     def n_stuck(self) -> int:

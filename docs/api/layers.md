@@ -130,6 +130,9 @@ synapses, each defective synapse is forced to a sampled stuck-at value
 locations so training can only adapt the remaining synapses. Every other
 synapse shows its programmed weight plus an error of standard deviation
 `variability` that belongs to the device and does not change during training.
+Weights trained elsewhere are assigned to `weights`, also by
+`SCBridge.load_from_state_dict`; they are programmed into the devices, which show
+them with their defects and errors.
 
 The public contract is tested as follows:
 
@@ -138,7 +141,7 @@ The public contract is tested as follows:
 - stuck weights remain unchanged after gradient updates;
 - non-stuck weights update when gradients are applied;
 - the error of a device stays the same however often weights are updated;
-- all weights stay clipped to `[0, 1]`;
+- all weights stay clipped to `[0, 1]`, and an assignment outside is refused;
 - `stuck_rate=0.0` produces no stuck synapses.
 
 ::: sc_neurocore.layers.hardware_aware.HardwareAwareSCLayer

@@ -802,7 +802,7 @@ rationale = "Follows the formal verification guide with the real tools."
 
 [[file]]
 path = "tests/test_hardware_aware.py"
-rationale = "Defect injection of the hardware-aware layer: stuck synapses, the constant error of a device, exact steps without errors, and training around defects."
+rationale = "Defect injection of the hardware-aware layer: stuck synapses, the constant error of a device, exact steps without errors, assigned weights, and training around defects."
 
 [[file]]
 path = "tests/test_hdf5_members.py"

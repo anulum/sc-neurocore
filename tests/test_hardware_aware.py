@@ -10,10 +10,13 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 import pytest
 
 from sc_neurocore.layers.hardware_aware import HardwareAwareSCLayer
+from sc_neurocore.utils.model_bridge import SCBridge
 
 
 def test_forward_gives_one_value_per_neuron() -> None:
@@ -79,3 +82,63 @@ def test_healthy_synapses_make_up_for_stuck_ones() -> None:
     for _ in range(100):
         layer.update_weights(np.outer(layer.forward(inputs) - target, inputs), lr=0.1)
     np.testing.assert_allclose(layer.weights @ inputs, target, atol=0.05)
+
+
+def test_the_variability_is_the_deviation_of_the_devices() -> None:
+    """Two layers from the same draw differ by the stated deviation."""
+    weights = []
+    for variability in (0.0, 0.01):
+        np.random.seed(5)
+        layer = HardwareAwareSCLayer(
+            n_inputs=60, n_neurons=60, length=64, stuck_rate=0.0, variability=variability
+        )
+        weights.append(layer.weights)
+    inner = (weights[0] > 0.05) & (weights[0] < 0.95)
+    deviation = (weights[1] - weights[0])[inner]
+    assert deviation.std() == pytest.approx(0.01, rel=0.1)
+    assert abs(deviation.mean()) < 0.001
+
+
+def test_assigned_weights_are_programmed_into_the_healthy_devices() -> None:
+    """Healthy devices show them with their own error, and the output is computed with them."""
+    layer = HardwareAwareSCLayer(n_inputs=8, n_neurons=4, length=4096, stuck_rate=0.25)
+    given, stuck = np.full((4, 8), 0.25), layer.stuck_mask
+    layer.weights = given
+    first = layer.weights.copy()
+    np.testing.assert_array_equal(first[stuck], layer.stuck_values[stuck])
+    np.testing.assert_allclose(first[~stuck], 0.25, atol=5 * layer.variability)
+    np.testing.assert_allclose(layer.forward([1.0] * 8), first.sum(axis=1), atol=0.15)
+    np.testing.assert_array_equal(given, 0.25)
+    layer.weights = np.full((4, 8), 0.5)
+    np.testing.assert_allclose((layer.weights - first)[~stuck], 0.25, rtol=1e-12)
+
+
+@pytest.mark.parametrize(
+    ("weights", "reason"),
+    [
+        (np.zeros((8, 4)), r"shape \(4, 8\), got \(8, 4\)"),
+        (np.full((4, 8), 1.5), "between 0 and 1"),
+        (np.full((4, 8), np.nan), "between 0 and 1"),
+    ],
+)
+def test_weights_that_no_device_can_hold_are_refused(
+    weights: np.ndarray[Any, Any], reason: str
+) -> None:
+    """A refused assignment leaves the weights as they were."""
+    layer = HardwareAwareSCLayer(n_inputs=8, n_neurons=4)
+    before = layer.weights.copy()
+    with pytest.raises(ValueError, match=reason):
+        layer.weights = weights
+    layer.update_weights(np.zeros((4, 8)))
+    np.testing.assert_array_equal(layer.weights, before)
+
+
+def test_the_bridge_writes_and_reads_the_weights() -> None:
+    """A state dictionary reaches the healthy devices, and the export holds what they show."""
+    layer = HardwareAwareSCLayer(n_inputs=8, n_neurons=4, stuck_rate=0.25, variability=0.0)
+    given = np.linspace(0.0, 1.0, 32).reshape(4, 8)
+    SCBridge.load_from_state_dict({"device.weight": given}, {"device": layer})
+    held = np.where(layer.stuck_mask, layer.stuck_values, given)
+    np.testing.assert_allclose(layer.weights, held, rtol=1e-12)
+    exported = SCBridge.export_to_numpy({"device": layer})["device.weight"]
+    np.testing.assert_array_equal(exported, layer.weights)

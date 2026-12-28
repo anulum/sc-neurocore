@@ -37145,7 +37145,9 @@ seed : int
 - **update_weights**(gradient, lr)
   - Program new weights: one step of ``lr`` times ``gradient`` down from the old ones.
 - **weights**()
-  - Return the current defect-affected weight matrix.
+  - Return the weights that the devices show; assigned weights are programmed into them.
+- **weights**(values)
+  - Program weights of the shape of the layer, each between 0 and 1.
 - **n_stuck**()
   - Return the number of stuck-at synapses.
 - **stuck_fraction**()
