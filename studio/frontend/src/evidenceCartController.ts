@@ -43,6 +43,8 @@ import { analysisResultIdentity, holdsAnalysis } from "./evidenceCartIdentity";
 export interface SimulationQueueInput {
   /** True when the store reports the last run completed successfully. */
   runSucceeded: boolean;
+  /** True when the settings changed during the run, so the page dropped its outcome. */
+  outdated?: boolean;
   sourceMode: "model" | "ode";
   selectedModelName: string;
   result: SimulateResponse | null;
@@ -62,6 +64,7 @@ export interface AnalysisQueueInput {
 /** Every reason a finished run is not queued, as a stable code a test can name. */
 export const QUEUE_SKIP_REASONS = [
   "simulation_run_failed",
+  "simulation_outdated",
   "simulation_in_cart",
   "simulation_result_identity_invalid",
   "analysis_run_failed",
@@ -107,6 +110,9 @@ export function queueSkipMessage(skip: QueueSkip): string | null {
     case "simulation_run_failed":
     case "analysis_run_failed":
       return null;
+    case "simulation_outdated":
+      return "The settings changed during the run, so its result was not added to the evidence cart. "
+        + "Start it again for the settings now on the page.";
     case "simulation_in_cart":
       return `The run finished. ${HELD_RESULT}`;
     case "analysis_in_cart":
@@ -166,7 +172,7 @@ export function decideSimulationEnqueue(
   input: SimulationQueueInput,
 ): QueueDecision {
   if (!input.runSucceeded || input.result === null) {
-    return { action: "skip", reason: "simulation_run_failed", cart };
+    return { action: "skip", reason: input.outdated === true ? "simulation_outdated" : "simulation_run_failed", cart };
   }
   const digest = simulationResultIdentity(input.result);
   if (digest === null) {

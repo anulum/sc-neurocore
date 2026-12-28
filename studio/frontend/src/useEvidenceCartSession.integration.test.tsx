@@ -262,6 +262,46 @@ describe.each(RUNS)("a finished $kind", ({ kind, action, slot, finished }) => {
   });
 });
 
+describe("a run whose settings change before it ends", () => {
+  /**
+   * Ask for a run, change the duration while its request waits, and let it end.
+   *
+   * @param action - The way into the cart.
+   */
+  async function overtaken(action: (typeof RUNS)[number]["action"]): Promise<void> {
+    let go: () => void = () => undefined;
+    departure = new Promise((settle) => { go = settle; });
+    const running = cart()[action]();
+    expect(get().isSimulating).toBe(true);
+    get().setDuration(get().duration * 2);
+    go();
+    await running;
+  }
+
+  it("does not reach the cart, the page says so, and the next one is added", async () => {
+    await overtaken("runSimulationIntoCart");
+    await shown(said).toBe("The settings changed during the run, so its result was not added to the evidence cart. "
+      + "Start it again for the settings now on the page.");
+    expect(get().error).toBeNull();
+    expect(cart().cart.items).toEqual([]);
+
+    // The page runs the new settings by itself, and that run is nobody's evidence.
+    await shown(() => get().result?.experiment?.steps.duration_requested_ms).toBe(get().duration);
+    expect(cart().cart.items).toEqual([]);
+    await cart().runSimulationIntoCart();
+    await shown(() => cart().cart.items.length).toBe(1);
+    expect(said()).toBeNull();
+  });
+
+  it("is told by the view itself when it is an analysis", async () => {
+    await overtaken("runAnalysisIntoCart");
+    await drawn();
+    expect(get().withdrawnRuns).toContain("fi-curve");
+    expect(cart().cart.items).toEqual([]);
+    expect(said()).toBeNull();
+  });
+});
+
 describe("the file of the cart", () => {
   it("holds every entry in order, can be checked, and is out of date with the next entry", async () => {
     await cart().runSimulationIntoCart();

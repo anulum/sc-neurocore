@@ -122,6 +122,13 @@ describe("decideSimulationEnqueue", () => {
     expect(failed).toEqual({ action: "skip", reason: "simulation_run_failed", cart });
   });
 
+  it("tells a run that the page dropped from one that failed", () => {
+    const cart = emptyEvidenceCart();
+    const run = { runSucceeded: false, sourceMode: "model", selectedModelName: "LIFNeuron", result: null } as const;
+    expect(decideSimulationEnqueue(cart, { ...run, outdated: true })).toEqual({ action: "skip", reason: "simulation_outdated", cart });
+    expect(decideSimulationEnqueue(cart, { ...run, outdated: false })).toEqual({ action: "skip", reason: "simulation_run_failed", cart });
+  });
+
   it("queues a run of a model without a name as one of an unknown model", () => {
     const queued = decideSimulationEnqueue(emptyEvidenceCart(), {
       runSucceeded: true, sourceMode: "model", selectedModelName: "  ", result: simulateResult({ model_name: undefined }),
@@ -430,7 +437,7 @@ describe("why a finished run did not reach the cart", () => {
 
   it("gives every reason a sentence, or silence for a failed run, and never a code", () => {
     const silent = new Set<QueueSkipReason>(["simulation_run_failed", "analysis_run_failed"]);
-    expect(QUEUE_SKIP_REASONS).toHaveLength(7);
+    expect(QUEUE_SKIP_REASONS).toHaveLength(8);
     for (const reason of QUEUE_SKIP_REASONS) {
       const message = queueSkipMessage({ reason, detail: "Evidence cart label must not be empty" });
       if (silent.has(reason)) {
@@ -447,6 +454,10 @@ describe("why a finished run did not reach the cart", () => {
     expect(queueSkipMessage({ reason: "simulation_result_identity_invalid" })).toBe(
       "The run finished, but its result carries no readable digest, so it was not added to the "
       + "evidence cart: an entry the cart cannot identify could not be verified.",
+    );
+    expect(queueSkipMessage({ reason: "simulation_outdated" })).toBe(
+      "The settings changed during the run, so its result was not added to the evidence cart. "
+      + "Start it again for the settings now on the page.",
     );
     expect(queueSkipMessage({ reason: "analysis_in_cart" })).toBe(
       "The analysis finished. The evidence cart holds its result already, so it was not added again.",

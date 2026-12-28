@@ -101,9 +101,12 @@ export function useEvidenceCartSession(): EvidenceCartSession {
     const afterState = useStudioStore.getState();
     // A run succeeded when it left a new result; whether that result can be
     // identified, and whether the cart holds it, is the decision's to say.
+    // A failed run leaves its reason; one without either was dropped for settings that changed meanwhile.
+    const runSucceeded = afterState.result !== null && afterState.result !== beforeState.result;
     applyDecision(decideSimulationEnqueue(cartRef.current, {
         result: afterState.result,
-        runSucceeded: afterState.result !== null && afterState.result !== beforeState.result,
+        runSucceeded,
+        outdated: !runSucceeded && afterState.error === null,
         selectedModelName,
         sourceMode,
     }));
