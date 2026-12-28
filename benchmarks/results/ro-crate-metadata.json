@@ -5509,9 +5509,9 @@
       "@id": "waveform_container_quality.json",
       "@type": "File",
       "name": "waveform_container_quality.json",
-      "contentSize": "105270",
+      "contentSize": "105177",
       "encodingFormat": "application/json",
-      "sha256": "26a8f298c26353e6d81152a56e1bcffb75dc90da1a8a87f3f4dc7450204537a6",
+      "sha256": "581fc3295ba008ba517c0b32c351a3094537a1a4e8823b22304cf92d6a5debf1",
       "description": "Record of the benchmark Whole WFC2 packets for mono PCM and 64-channel EEG",
       "dateCreated": "2026-12-28T06:20:23.745952+00:00"
     },
@@ -5527,9 +5527,9 @@
       "@id": "waveform_example.json",
       "@type": "File",
       "name": "waveform_example.json",
-      "contentSize": "35359",
+      "contentSize": "35266",
       "encodingFormat": "application/json",
-      "sha256": "7e55c71775fe7dcc1caeaa36ac61dc79d8ef8b4a0ccf3943d77b30632bdd4dbe",
+      "sha256": "313694021a313b0475109ba388d6dabb1e1fdd8b6e4834fcce4bec3671f8649b",
       "description": "Record of the benchmark Complete electrode packet sizes and reconstruction errors",
       "dateCreated": "2026-12-28T08:09:15.990965+00:00"
     },
