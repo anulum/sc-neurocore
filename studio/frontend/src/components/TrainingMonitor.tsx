@@ -72,11 +72,13 @@ function MetricChart({ data, xKey, yKeys, colors, height, yLabel }: {
   yLabel: string;
 }) {
   if (data.length === 0) return null;
-  // One epoch has no range. Its points stand in the middle of the width and inside the height, clear of both axes,
-  // and where all its values are the same, the other end of the scale is zero.
+  // One epoch has no range, so its points stand in the middle of the width. They, and lines that never leave one
+  // value, stand inside the height, clear of the axis below: a full score must not look like none. Where all values
+  // are the same, the other end of the scale is zero.
   const single = data.length === 1;
   const values = yKeys.flatMap((k) => data.map((d) => d[k] as number));
-  const allYVals = single && new Set(values).size === 1 ? [0, ...values] : values;
+  const level = new Set(values).size === 1;
+  const allYVals = level ? [0, ...values] : values;
   const yMin = Math.min(...allYVals);
   const yMax = Math.max(...allYVals);
   const yRange = yMax - yMin || 1;
@@ -90,7 +92,7 @@ function MetricChart({ data, xKey, yKeys, colors, height, yLabel }: {
   const pw = w - pad.left - pad.right;
   const ph = height - pad.top - pad.bottom;
 
-  const inset = single ? ph / 4 : 0;
+  const inset = single || level ? ph / 4 : 0;
 
   const toX = (v: number) => pad.left + (single ? pw / 2 : ((v - xMin) / xRange) * pw);
   const toY = (v: number) => pad.top + inset + (1 - (v - yMin) / yRange) * (ph - 2 * inset);
@@ -142,7 +144,9 @@ function MetricChart({ data, xKey, yKeys, colors, height, yLabel }: {
           return pts.map(({ x, y }) => <circle key={key} cx={toX(x)} cy={toY(y)} r={r} fill={colors[ki]} />);
         }
         const path = pts.map((p, i) => `${i === 0 ? "M" : "L"}${toX(p.x).toFixed(1)},${toY(p.y).toFixed(1)}`).join(" ");
-        return <path key={key} d={path} fill="none" stroke={colors[ki]} strokeWidth={1.5} />;
+        // Level lines lie on one another, so an earlier one is wider and shows on both sides of a later one.
+        const width = 1.5 + (level ? 2 * (yKeys.length - 1 - ki) : 0);
+        return <path key={key} d={path} fill="none" stroke={colors[ki]} strokeWidth={width} />;
       })}
       {/* Legend, each entry placed after the previous one's text */}
       {legend.map(({ key, label, x }, ki) => (

@@ -199,3 +199,41 @@ it("draws two epochs as lines from one axis to the other end", async () => {
     "loss by epoch: train loss from 2.000 to 1.000; val loss from 1.500 to 1.250, over epochs 3–4.",
   );
 });
+
+it.each([
+  ["a full score", 1],
+  ["one value", 0.5],
+  ["zero", 0],
+])("draws lines that never leave their value off the axis and at the height of its number: %s", async (_case, value) => {
+  await open(1);
+  await show(epochOf(3, value, value), epochOf(4, value, value), epochOf(5, value, value));
+  for (const name of ["loss", "accuracy"]) {
+    const svg = chart(name);
+    const [upright, level] = [...svg.children].filter(({ localName }) => localName === "line");
+    if (upright === undefined || level === undefined) throw new Error("The chart has no axes.");
+    const [top = Number.NaN] = numbers(upright, "y1");
+    const [axisY = Number.NaN] = numbers(level, "y1");
+    const [low, high] = marks(svg);
+    if (low === undefined || high === undefined) throw new Error("The axis has fewer than two numbers.");
+
+    const lines = [...svg.querySelectorAll("path")];
+    expect(lines).toHaveLength(2);
+    for (const line of lines) {
+      const heights = [...(line.getAttribute("d") ?? "").matchAll(/,([\d.]+)/g)].map(([, y]) => Number(y));
+      expect(heights).toHaveLength(3);
+      expect(new Set(heights).size).toBe(1);
+      const [y = Number.NaN] = heights;
+      expect(y).toBeGreaterThan(top + 5);
+      expect(y).toBeLessThan(axisY - 5);
+      expect(Number(low.text) + ((low.y - y) / (low.y - high.y)) * (Number(high.text) - Number(low.text))).toBeCloseTo(value, 2);
+    }
+    // Both lie on one another, so the first is wider and shows on both sides of the second.
+    const [first = Number.NaN, second = Number.NaN] = lines.flatMap((line) => numbers(line, "stroke-width"));
+    expect(first).toBeGreaterThan(second);
+    // Neither a loss nor an accuracy goes below zero, and no accuracy above one.
+    for (const { text } of marks(svg)) {
+      expect(Number(text)).toBeGreaterThanOrEqual(0);
+      expect(Number(text)).toBeLessThanOrEqual(1);
+    }
+  }
+});
