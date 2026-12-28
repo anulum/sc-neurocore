@@ -53866,12 +53866,34 @@ This non-linearity is useful for classification.
 ## Module `quantum.hybrid_pipeline`
 
 ### Class `HybridQuantumClassicalPipeline`
+A parameterised circuit and a gradient descent on its expectation value.
+
+Each layer rotates every qubit by a parameter of its own and then applies CNOT gates from
+each qubit to the next. The value of the circuit is the mean of the product of Z on all qubits.
+
+Parameters
+----------
+n_qubits : int, default=2
+    Number of qubits.
+n_layers : int, default=1
+    Number of layers.
+noise_model : HeronR2NoiseModel | None, default=None
+    Errors of the gates and of the readout. ``params.single_qubit_error`` is the probability
+    of an error after a rotation, ``params.cx_error`` the probability that a CNOT disturbs
+    at least one of its two qubits. ``None`` simulates the circuit without errors.
+
+Raises
+------
+TypeError
+    If ``noise_model`` is neither ``None`` nor a ``HeronR2NoiseModel``.
+
 - **__init__**(n_qubits, n_layers, noise_model)
 - **circuit**(params)
-  - Parameterized Ry-CNOT circuit → ⟨Z⊗Z⟩ expectation.
+  - Return the mean of the product of Z on all qubits.
 - **train**(n_steps, lr)
-  - VQE-style optimization: minimize ⟨Z⊗Z⟩.
+  - Minimise the value of the circuit by gradient descent from small random angles.
 - **evaluate**(params)
+  - Return the value of the circuit, as ``circuit`` does.
 
 ---
 

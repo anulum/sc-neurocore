@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6732
+expected_file_count = 6733
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -543,6 +543,10 @@ rationale = "Set rough numbers for a network on a processor and on FPGAs side by
 [[file]]
 path = "src/sc_neurocore/profiling/spike_profiler.py"
 rationale = "Watch the spikes, voltages and gradients of a training and name what looks wrong."
+
+[[file]]
+path = "src/sc_neurocore/quantum/hybrid_pipeline.py"
+rationale = "Trainable circuit with and without a noise model"
 
 [[file]]
 path = "src/sc_neurocore/quantum/param_shift.py"

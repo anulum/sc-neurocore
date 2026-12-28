@@ -290,10 +290,19 @@ energy = pipe.evaluate(optimal_params)
 print(f"Ground state energy estimate: {energy:.4f}")
 ```
 
+Give the pipeline a `HeronR2NoiseModel` as `noise_model` to include the errors of gates and readout:
+
+```python
+from sc_neurocore.quantum.noise_models import HeronR2NoiseModel
+
+noisy = HybridQuantumClassicalPipeline(n_qubits=2, n_layers=1, noise_model=HeronR2NoiseModel())
+print(f"The same angles with noise: {noisy.evaluate(optimal_params):.4f}")
+```
+
 ## Next steps
 
 - Implement quantum kernel estimation → SC classification
 - Compare quantum-SC vs classical-SC on XOR / iris datasets
 - Use IBM Qiskit backend instead of PennyLane simulator
 - Explore quantum error mitigation for noisy SC bitstreams
-- Run VQE with Heron r2 noise model to study fidelity degradation
+- Raise the errors in `HeronR2NoiseParams` and watch how the lowest reachable value rises
