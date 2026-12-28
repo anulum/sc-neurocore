@@ -95,7 +95,7 @@ def test_the_registers_of_the_guide_start_with_its_model(tmp_path: Path, bus: Bu
         driver = python_driver(_written(tmp_path, "sc_lif_driver.py"), cell)
         driver.set_current(2.0)
         driver.enable()
-        cell.wait(200)
+        cell.wait(clocks=200)
         driver.disable()
         count, seen = driver.get_spike_count(), cell.seen
     assert (seen.differences, seen.spikes) == (0, count)
@@ -111,7 +111,7 @@ def test_the_python_usage_of_the_guide_runs(
     names, usage = _integration_guide(tmp_path)
     with _cell(tmp_path, names, bus) as cell, _importable(tmp_path, "sc_lif_driver"):
         _run(tmp_path, [usage], {"mmio": cell})
-        seen = cell.wait(20)
+        seen = cell.wait(clocks=20)
     assert capsys.readouterr().out.startswith("Spikes: ")
     assert (seen.differences, seen.spikes > 10) == (0, True)
 
@@ -129,7 +129,7 @@ def test_the_c_usage_of_the_guide_runs(tmp_path: Path, bus: BusProtocol) -> None
         shown = run_c(
             tmp_path, cell, _written(tmp_path, "sc_lif_driver.h"), [*statements, "SHOW(spikes);"]
         )
-        seen = cell.wait(20)
+        seen = cell.wait(clocks=20)
     assert len(shown) == 1
     assert (seen.differences, seen.spikes > 10) == (0, True)
 
@@ -151,7 +151,7 @@ def test_the_deployment_workflow_writes_files_that_work_together(tmp_path: Path)
         driver.reset()
         driver.set_current(2.0)
         driver.enable()
-        cell.wait(200)
+        cell.wait(clocks=200)
         driver.disable()
         count, seen = driver.get_spike_count(), cell.seen
     assert (seen.differences, seen.spikes) == (0, count)
@@ -171,7 +171,7 @@ def test_the_wrappers_of_the_profile_guide_fit_its_neuron(tmp_path: Path, bus: B
     ) as cell:
         cell.write(4, 2 << 8)
         cell.write(0, 1)
-        seen = cell.wait(200)
+        seen = cell.wait(clocks=200)
     assert (seen.differences, seen.spikes > 10) == (0, True)
 
 
@@ -212,6 +212,6 @@ def test_the_full_example_for_a_risc_v_core_writes_files_that_work_together(
             20 << 8,
             names["ports"].parameters["P_C"],
         ]
-        seen = cell.wait(0)
+        seen = cell.wait(clocks=0)
     assert (accepted, seen.differences, seen.spikes) == ([0, 0], 0, count)
     assert count > 10

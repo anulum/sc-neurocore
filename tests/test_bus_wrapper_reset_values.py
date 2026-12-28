@@ -53,7 +53,7 @@ def test_a_neuron_runs_its_model_when_software_only_enables_it(
         assert words == list(cell.ports.parameters.values())
         cell.write(CURRENT, 3 << (fraction - 1))
         cell.write(CONTROL, ENABLE)
-        seen = cell.wait(200)
+        seen = cell.wait(clocks=200)
     assert (seen.differences, seen.steps > 200, seen.spikes > 20) == (0, True, True)
 
 

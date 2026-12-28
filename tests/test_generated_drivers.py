@@ -50,7 +50,7 @@ def _python(directory: Path, cell: WrappedNeuron, steps: list[Step]) -> list[int
     answers = []
     for name, *values in steps:
         if name == "wait":
-            cell.wait(int(values[0]))
+            cell.wait(clocks=int(values[0]))
         elif name == "get_spikes":
             answers.append(driver.get_spike_count())
         elif not values:
@@ -109,7 +109,7 @@ def test_the_start_of_the_guide_runs_the_model_with_its_parameters(
     steps = [("reset",), *_PARAMETERS, ("enable",), ("set_current", 1.5), ("wait", 200)]
     with WrappedNeuron(tmp_path, model, model, NAMES, WIDTH, FRACTION, bus) as cell:
         *accepted, count = take(tmp_path, cell, [*steps, ("get_spikes",)])
-        seen = cell.wait(0)
+        seen = cell.wait(clocks=0)
     assert seen.steps > 200
     assert (accepted, seen.differences) == ([0, 0, 0, 0], 0)
     assert 20 < count <= seen.spikes <= count + 2
@@ -125,8 +125,8 @@ def test_a_reset_leaves_the_neuron_at_its_start_until_it_is_enabled(
     running = [*_PARAMETERS, ("set_current", 1.5), ("enable",), ("wait", 50), ("get_spikes",)]
     with WrappedNeuron(tmp_path, model, model, NAMES, WIDTH, FRACTION) as cell:
         answers = take(tmp_path, cell, [*running, ("reset",), ("wait", 50), ("get_spikes",)])
-        stopped = cell.wait(0)
-        assert cell.wait(20) == stopped
+        stopped = cell.wait(clocks=0)
+        assert cell.wait(clocks=20) == stopped
         # Neither held in reset nor enabled: the control register is clear.
         assert cell.read(0) == 0
     assert answers[-2] > 5
