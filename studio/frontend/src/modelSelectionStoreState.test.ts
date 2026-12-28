@@ -105,7 +105,7 @@ function modelSummary(overrides: Partial<ModelSummary> = {}): ModelSummary {
     n_params: 2,
     n_state_vars: 1,
     state_var_names: ["v"],
-    dt: 0.1,
+    dt: 0.1, source_dt: 0.1,
     description: "LIF",
     intended_use: [],
     hardware_fit: [],

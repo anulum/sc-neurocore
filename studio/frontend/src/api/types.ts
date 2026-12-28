@@ -417,7 +417,11 @@ export interface ModelSummary {
   category_slug: string; category_source: string; family: string;
   maturity: string; biophysical_detail: string;
   n_state_vars: number; n_params: number; state_var_names: string[];
-  dt: number; description: string;
+  /** The step a run of the model starts with here. */
+  dt: number;
+  /** The step the model's descriptor declares, or `null` for a model without one; it need not be `dt`. */
+  source_dt: number | null;
+  description: string;
   intended_use: string[]; hardware_fit: string[]; behavior_tags: string[];
   provenance: ModelProvenance | null;
 }

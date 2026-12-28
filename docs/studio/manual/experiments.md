@@ -76,7 +76,9 @@ record when a UI default and a model default might differ.
   step conflicts with a fixed clock. The model detail API describes the
   native unit in `clock.unit` and the control in `clock.mode` (adjustable,
   fixed or display). A macro step can contain several fixed sub-steps.
-  Models with a fixed clock use their declared step. For a discrete model
+  Models with a fixed clock use their declared step. Where a run starts with
+  another step than the model's descriptor declares, the panel of the model
+  shows both, the second one as **declared dt**. For a discrete model
   without a constructor timestep or a fixed clock, Studio schedules one
   iteration per 0.1 ms. This interval sets the displayed time axis. The
   model still advances by one discrete update per call. Compilation and

@@ -104,6 +104,19 @@ describe("the contract of the open model", () => {
     expect([host.textContent.includes(model.family), host.textContent.includes(model.maturity)]).toEqual([true, true]);
   });
 
+  it("names the declared step beside the one a run starts with, where they differ", async () => {
+    const step = async (name: string) => {
+      const { dt, source_dt } = await open(name);
+      return [dt, source_dt, lines()["dt:"], lines()["declared dt:"]];
+    };
+    expect(await step("LapicqueNeuron")).toEqual([1, 0.01, "1", "0.01"]);
+    expect(await step("ChialvoMapNeuron")).toEqual([0.1, 1, "0.1", "1"]);
+    expect(await step("AdExNeuron")).toEqual([0.1, 0.1, "0.1", undefined]);
+    // The service sends no declared step for a model that has no descriptor.
+    act(() => { useStudioStore.setState(({ modelDetail }) => ({ modelDetail: modelDetail && { ...modelDetail, source_dt: null } })); });
+    expect([lines()["dt:"], lines()["declared dt:"]]).toEqual(["0.1", undefined]);
+  });
+
   it("calls a perfection that no receipt verifies a declared one", async () => {
     const { readiness } = await open("AdExNeuron");
     expect([readiness?.is_perfect, readiness?.is_perfect_verified]).toEqual([true, false]);

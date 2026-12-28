@@ -73,7 +73,7 @@ function modelDetail(overrides: Partial<ModelDetail> = {}): ModelDetail {
     provenance: null,
     docstring: "Leaky integrate-and-fire neuron.",
     display_name: "",
-    dt: 0.05,
+    dt: 0.05, source_dt: 0.05,
     params: [
       { default: 10, name: "tau_m", unit: "", range: null, biological_range: null, meaning: "" },
       { default: -65, name: "E_L", unit: "", range: null, biological_range: null, meaning: "" },

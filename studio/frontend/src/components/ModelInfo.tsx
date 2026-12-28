@@ -149,6 +149,12 @@ export default function ModelInfo() {
             <span className="info-label">dt:</span>
             <span className="info-value">{modelDetail.dt}</span>
           </div>
+          {modelDetail.source_dt !== null && modelDetail.source_dt !== modelDetail.dt && (
+            <div className="info-item" title="The step in the description of the model; a run starts with the dt beside it">
+              <span className="info-label">declared dt:</span>
+              <span className="info-value">{modelDetail.source_dt}</span>
+            </div>
+          )}
           <div className="info-item" data-testid="model-validation-metric">
             <span className="info-label">validation:</span>
             <span className="info-value">{modelDetail.validation_metric}</span>
