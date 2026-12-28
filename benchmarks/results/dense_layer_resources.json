@@ -22,12 +22,12 @@
   "hdl/sc_aer_priority_queue.v": "abafc7fc8bd23b355b7184462127d1dd9e2401b901e24ec30c42da2e48942c07",
   "hdl/sc_aer_router.v": "a38def2400c561cec70199c4518667f68d4a63b95f489f0ac0f57ca9247a5b11",
   "hdl/sc_axil_cfg.v": "db9b65db94279b9120f79c6353535e63f583107e227f5f038babf60a8a0207df",
-  "hdl/sc_bitstream_encoder.v": "c6516d22ac4fa396ed344fa05e2f3a2c4668c65f87f02e171fe081d708f3f733",
+  "hdl/sc_bitstream_encoder.v": "85acc5a836a1edbdd0e707191a0db5182cad4511582b680dd2d079f05eb844f9",
   "hdl/sc_bitstream_synapse.v": "5627c0f5c360e36c6f0ddf9464c51f9abc8169c9da2530384de288b3da0b5036",
   "hdl/sc_dense_matrix_layer.v": "02678dbe8e1d8a96090ea94991f0b260107a52ff67c5ebd6e3406ec0e8faf199",
   "hdl/sc_dotproduct_to_current.v": "0d851419ad84a49281f24f9857ac27e47fa475a2e39bec0a1e2dbdb9c01708b0",
   "hdl/sc_event_neuron.v": "210a1f10223ac176f9e1309af01cab6b148eede2e52615d5228ab2b576328fd7",
-  "hdl/sc_lif_neuron.v": "ecdc2a2aef608999904d8139e7e8dc09b92165ca2be66a4188f0a2d48bffdd31"
+  "hdl/sc_lif_neuron.v": "3f833b705e45e2e0b62f4fe19ff4f3fe69c30a8041506e2a34750d007925b759"
  },
  "layers": [
   {
@@ -53,7 +53,7 @@
     "L6MUX21": 144,
     "LUT4": 5192,
     "MULT18X18D": 64,
-    "PFUMX": 237,
+    "PFUMX": 239,
     "TRELLIS_FF": 10066
    }
   },
@@ -88,7 +88,7 @@
     "SB_DFFER": 353,
     "SB_DFFR": 1784,
     "SB_DFFS": 1379,
-    "SB_LUT4": 20135
+    "SB_LUT4": 20101
    }
   },
   {
@@ -98,10 +98,10 @@
    "cells": {
     "$scopeinfo": 356,
     "CCU2C": 2169,
-    "L6MUX21": 66,
-    "LUT4": 2056,
+    "L6MUX21": 58,
+    "LUT4": 2032,
     "MULT18X18D": 40,
-    "PFUMX": 123,
+    "PFUMX": 112,
     "TRELLIS_FF": 3516
    }
   },
@@ -136,7 +136,7 @@
     "SB_DFFER": 161,
     "SB_DFFR": 786,
     "SB_DFFS": 643,
-    "SB_LUT4": 8266
+    "SB_LUT4": 8307
    }
   },
   {
@@ -146,10 +146,10 @@
    "cells": {
     "$scopeinfo": 152,
     "CCU2C": 969,
-    "L6MUX21": 24,
-    "LUT4": 871,
+    "L6MUX21": 20,
+    "LUT4": 856,
     "MULT18X18D": 16,
-    "PFUMX": 46,
+    "PFUMX": 40,
     "TRELLIS_FF": 1590
    }
   },
@@ -184,7 +184,7 @@
     "SB_DFFER": 289,
     "SB_DFFR": 420,
     "SB_DFFS": 329,
-    "SB_LUT4": 12847
+    "SB_LUT4": 12860
    }
   },
   {
@@ -197,7 +197,7 @@
     "L6MUX21": 1,
     "LUT4": 1005,
     "MULT18X18D": 32,
-    "PFUMX": 83,
+    "PFUMX": 84,
     "TRELLIS_FF": 1038
    }
   },
@@ -243,9 +243,9 @@
     "$scopeinfo": 80,
     "CCU2C": 553,
     "L6MUX21": 2,
-    "LUT4": 624,
+    "LUT4": 626,
     "MULT18X18D": 16,
-    "PFUMX": 53,
+    "PFUMX": 54,
     "TRELLIS_FF": 910
    }
   },
@@ -290,10 +290,10 @@
    "cells": {
     "$scopeinfo": 44,
     "CCU2C": 329,
-    "L6MUX21": 17,
-    "LUT4": 384,
+    "L6MUX21": 3,
+    "LUT4": 356,
     "MULT18X18D": 8,
-    "PFUMX": 48,
+    "PFUMX": 34,
     "TRELLIS_FF": 540
    }
   },
@@ -341,7 +341,7 @@
     "L6MUX21": 1,
     "LUT4": 537,
     "MULT18X18D": 16,
-    "PFUMX": 44,
+    "PFUMX": 43,
     "TRELLIS_FF": 570
    }
   },
@@ -389,7 +389,7 @@
     "L6MUX21": 1,
     "LUT4": 493,
     "MULT18X18D": 16,
-    "PFUMX": 40,
+    "PFUMX": 39,
     "TRELLIS_FF": 400
    }
   },
@@ -434,10 +434,10 @@
    "cells": {
     "$scopeinfo": 24,
     "CCU2C": 233,
-    "L6MUX21": 1,
-    "LUT4": 303,
+    "L6MUX21": 18,
+    "LUT4": 337,
     "MULT18X18D": 8,
-    "PFUMX": 24,
+    "PFUMX": 39,
     "TRELLIS_FF": 336
    }
   },
@@ -485,7 +485,7 @@
     "L6MUX21": 1,
     "LUT4": 279,
     "MULT18X18D": 8,
-    "PFUMX": 22,
+    "PFUMX": 21,
     "TRELLIS_FF": 234
    }
   },
@@ -578,9 +578,9 @@
    "cells": {
     "CCU2C": 37,
     "L6MUX21": 9,
-    "LUT4": 155,
+    "LUT4": 153,
     "MULT18X18D": 2,
-    "PFUMX": 30,
+    "PFUMX": 29,
     "TRELLIS_FF": 49
    }
   },
@@ -810,37 +810,37 @@
    "family": "ice40",
    "n_inputs": 1,
    "n_neurons": 1,
-   "clock_mhz": 35.58
+   "clock_mhz": 34.15
   },
   {
    "family": "ice40",
    "n_inputs": 2,
    "n_neurons": 2,
-   "clock_mhz": 31.75
+   "clock_mhz": 32.24
   },
   {
    "family": "ice40",
    "n_inputs": 4,
    "n_neurons": 2,
-   "clock_mhz": 27.68
+   "clock_mhz": 27.75
   },
   {
    "family": "ecp5",
    "n_inputs": 1,
    "n_neurons": 1,
-   "clock_mhz": 38.17
+   "clock_mhz": 39.11
   },
   {
    "family": "ecp5",
    "n_inputs": 4,
    "n_neurons": 4,
-   "clock_mhz": 32.04
+   "clock_mhz": 30.85
   },
   {
    "family": "ecp5",
    "n_inputs": 16,
    "n_neurons": 10,
-   "clock_mhz": 15.82
+   "clock_mhz": 16.75
   }
  ]
 }
