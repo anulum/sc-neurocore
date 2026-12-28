@@ -48,7 +48,8 @@ required to import or step the reference MAT model. The measured install smoke
 checks this model as well as the root package import.
 
 The metadata audit identifies packaged event-dataset, ANN/QCFS conversion and
-adaptive-threshold neuron adapter resources. Its fourteen bounded Julia, Go
+adaptive-threshold neuron adapter resources, the Mojo kernel suite with its Pixi
+files, and the Julia script of the fusion solver. Its eighteen bounded Julia, Go
 and Mojo runtime patterns follow the installed wheel contract; other native
 neuron research sources remain outside that boundary. Broader native patterns,
 undeclared runtime patterns and missing matching files fail the audit. The

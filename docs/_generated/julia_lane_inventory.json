@@ -22,11 +22,11 @@
     "transcription_rule_ambiguous": 0,
     "transcription_rule_none": 0,
     "transcription_rule_not_a_transcript": 293,
-    "references": 232,
+    "references": 233,
     "references_resolved": 120,
     "references_named": 109,
     "references_missing": 0,
-    "references_unresolved": 3
+    "references_unresolved": 4
   },
   "sources": [
     {
@@ -9641,6 +9641,12 @@
     {
       "python": "tools/install_profile_audit.py",
       "line": 58,
+      "status": "unresolved",
+      "target": null
+    },
+    {
+      "python": "tools/install_profile_audit.py",
+      "line": 59,
       "status": "unresolved",
       "target": null
     },

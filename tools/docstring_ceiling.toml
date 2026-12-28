@@ -1125,7 +1125,6 @@
 "tools/hardware_path_support.py" = { DOC105 = 3, DOC203 = 1 }
 "tools/ice40_up5k_calibration.py" = { DOC101 = 3, DOC103 = 3, DOC105 = 6, DOC203 = 7 }
 "tools/install_baseline_rust_toolchain.py" = { DOC105 = 2, DOC203 = 2 }
-"tools/install_profile_audit.py" = { DOC105 = 2, DOC203 = 2 }
 "tools/installed_codec_wire.py" = { DOC105 = 1, DOC203 = 1 }
 "tools/julia_lane_inventory.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 5, DOC201 = 1, DOC203 = 7 }
 "tools/license_matrix.py" = { D202 = 7 }

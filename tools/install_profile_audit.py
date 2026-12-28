@@ -49,13 +49,14 @@ HEAVY_BASE_DEPENDENCIES = frozenset(
     }
 )
 POLYGLOT_PACKAGE_PREFIXES = ("accel/julia/", "accel/go/", "accel/mojo/")
-# Installed dataset, conversion and adaptive-threshold adapters require these
-# resources; the real wheel resource test independently guards the boundary.
+# Installed dataset, conversion and adaptive-threshold adapters, the runner of the Mojo kernels and
+# the fusion solver read these files; the test of the built wheel guards the boundary on its own.
 POLYGLOT_RUNTIME_PATTERNS = frozenset(
     {
         "accel/julia/datasets/*.jl",
         "accel/julia/conversion/*.jl",
         "accel/julia/neurons/adaptive_threshold_if.jl",
+        "accel/julia/solvers/fusion_solver.jl",
         "accel/go/go.mod",
         "accel/go/adaptive_threshold_if/*.go",
         "accel/go/adaptive_threshold_if/abi.h",
@@ -63,6 +64,9 @@ POLYGLOT_RUNTIME_PATTERNS = frozenset(
         "accel/go/conversion/cshared/*.go",
         "accel/go/conversion/cshared/abi.h",
         "accel/go/conversion/qcfscshared/*.go",
+        "accel/mojo/kernels.mojo",
+        "accel/mojo/pixi.toml",
+        "accel/mojo/pixi.lock",
         "accel/mojo/kernels/ann_to_snn*.mojo",
         "accel/mojo/kernels/qcfs.mojo",
         "accel/mojo/kernels/adaptive_threshold_if.mojo",
@@ -117,7 +121,7 @@ def conda_run_dependencies(requires_python: str, dependencies: Sequence[str]) ->
 
     Returns
     -------
-    tuple of str
+    tuple[str, ...]
         The interpreter row followed by one row per requirement, formatted the
         way ``conda/meta.yaml`` writes them.
 
@@ -191,14 +195,14 @@ def build_install_profile_audit(
 
     Parameters
     ----------
-    repo : pathlib.Path
+    repo : Path
         Source checkout whose committed metadata and resources are audited.
-    measure_install : bool
+    measure_install : bool, default=False
         Whether to additionally install and import the package in a fresh venv.
 
     Returns
     -------
-    dict of str to Any
+    dict[str, Any]
         Deterministic metadata and resource findings, with ``passed`` false for
         heavy base dependencies, unapproved native patterns, missing runtime
         patterns or files, or misaligned offline HDL packaging.
@@ -532,7 +536,7 @@ def main(argv: list[str] | None = None) -> int:
 
     Parameters
     ----------
-    argv : list of str or None
+    argv : list[str] | None, default=None
         Audit arguments, or the process arguments when omitted.
 
     Returns
