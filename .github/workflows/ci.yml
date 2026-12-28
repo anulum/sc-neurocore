@@ -1047,6 +1047,33 @@ jobs:
             echo "SC_NEUROCORE_TEST_JULIA_RELEASE=$release"
           } >> "$GITHUB_ENV"
 
+      - name: Check the Julia, Mojo and Python source inventories
+        if: matrix.primary
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          # Python loaders and tests refer to these sources by name. A move or
+          # deletion on either side can change the inventory even without a build.
+          if [ -n "${BASE//0/}" ] && [ "$BASE" != "$GITHUB_SHA" ]; then
+            changes=$(git diff --no-renames --name-only "$BASE" HEAD -- \
+              ':(glob)src/sc_neurocore/**/*.py' ':(glob)src/sc_neurocore/**/*.jl' \
+              'src/sc_neurocore/accel/mojo' ':(glob)benchmarks/**/*.py' \
+              ':(glob)tools/**/*.py' ':(glob)tests/**/*.py' \
+              docs/_generated/{julia_lane_inventory,mojo_lane_inventory,accel_stub_triage}.json \
+              .github/workflows/ci.yml)
+            if [ -z "$changes" ]; then
+              echo "No source inventory inputs changed."
+              exit 0
+            fi
+          fi
+          test -x "$SC_NEUROCORE_TEST_JULIA_RELEASE"
+          PATH="$(dirname "$SC_NEUROCORE_TEST_JULIA_RELEASE"):$PATH" \
+            python tools/julia_lane_inventory.py --check --require-julia
+          python tools/mojo_lane_inventory.py --check
+          python tools/accel_stub_triage.py --check
+
       # Go toolchain for the c-shared accel backends. Must match accel/go/go.mod's
       # `go 1.27.5` (and release.yml / security-scanners.yml). A mismatched
       # version makes `go build` reject the module under GOTOOLCHAIN=local.
