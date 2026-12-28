@@ -21,6 +21,7 @@ import pytest
 
 from sc_neurocore.studio.platform.jobs_ledger_supervisor import supervisor_identity
 from sc_neurocore.studio.platform.jobs_reaper import reap_process_group
+from sc_neurocore.studio.platform.jobs_worker_registration import REGISTRATION_GRANT_SECONDS
 from sc_neurocore.studio.platform.storage_worker_grant import (
     ExpectedWorker,
     GrantEndpointPathTooLong,
@@ -35,6 +36,7 @@ from tests.studio_storage_grant_support import (
     spawn_worker,
     task_module,
 )
+from tools.host_limits import time_limit
 
 
 @pytest.fixture
@@ -226,6 +228,46 @@ def test_process_worker_imports_task_only_after_socket_grant(
     else:
         # The worker's result file is private custody and keeps the fault's own text.
         assert evidence["error"] == "Worker registration was not confirmed."
+
+
+def test_a_worker_that_started_slowly_waits_longer_for_its_socket_grant(
+    grant_dir: tuple[int, Path],
+) -> None:
+    """A grant that comes after the least wait still admits a worker of a busy host.
+
+    Parameters
+    ----------
+    grant_dir : tuple[int, Path]
+        Held descriptor and path of the endpoint's directory.
+    """
+    descriptor, path = grant_dir
+    module = task_module(path)
+    (path / "work").mkdir()
+
+    def register(identity: str) -> None:
+        """Commit as late as behind another writer of the ledger on a slow host."""
+        time.sleep(REGISTRATION_GRANT_SECONDS + 1.0)
+
+    with WorkerGrantEndpoint(descriptor, path, NAME) as endpoint:
+        child = process_worker(
+            path,
+            ["--grant-socket", str(endpoint.path), "--grant-server-uid", str(os.getuid())],
+            slow_start=2.0,
+        )
+        try:
+            endpoint.grant(
+                expected_for(child),
+                deadline=time.monotonic() + time_limit(90),
+                max_refusals=1,
+                register=register,
+            )
+            _, stderr = child.communicate(timeout=time_limit(60))
+        finally:
+            assert reap_process_group(child, owned_group_id=child.pid).reaped
+    assert child.returncode == 0, stderr
+    evidence = json.loads((path / "result.json").read_text())
+    assert (evidence["status"], evidence["result"]) == ("completed", {"granted_execution": 7})
+    assert module.with_suffix(".imported").exists()
 
 
 @pytest.mark.parametrize(

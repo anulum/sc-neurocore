@@ -71972,10 +71972,27 @@ The supervisor continues timeout/cancellation monitoring while SQLite may
 wait for its writer lock. EOF is refusal. Identity arguments are observations
 of the trusted parent, not an interface for untrusted network assertions.
 
-### Function `await_worker_registration(descriptor)`
-Require the exact parent grant before :data:`REGISTRATION_GRANT_SECONDS` elapse.
+### Function `await_worker_registration(descriptor, *, allowance)`
+Require the exact parent grant in the time that the host gets for it.
 
 EOF, a malformed token or trailing bytes refuse at once; silence refuses at the deadline.
+
+Parameters
+----------
+descriptor : int
+    Readable end of the channel on which the parent grants.
+allowance : float, default=0.0
+    How long this host may take for a step of the start, as
+    :func:`~sc_neurocore.studio.platform.worker_host.worker_start_allowance` measured it
+    before the wait. It comes on top of the wait for the ledger. The whole wait never
+    lasts less than :data:`REGISTRATION_GRANT_SECONDS`.
+
+Raises
+------
+WorkerStartLate
+    The parent said nothing in that time.
+RuntimeError
+    The channel ended without the grant or carried something else.
 
 ---
 
@@ -75948,7 +75965,7 @@ Raises
 ValueError
     The name has any other value.
 
-### Function `receive_socket_grant(path, *, expected_server_uid)`
+### Function `receive_socket_grant(path, *, expected_server_uid, allowance)`
 Connect to the API grant endpoint and require the exact ``ready`` grant.
 
 Parameters
@@ -75957,6 +75974,10 @@ path : Path
     Absolute endpoint path supplied by the trusted launcher descriptor.
 expected_server_uid : int
     Configured API identity that must own the accepting socket.
+allowance : float, default=0.0
+    How long this host may take for a step of the start, as
+    :func:`~sc_neurocore.studio.platform.worker_host.worker_start_allowance` measured it
+    before the wait.
 
 Raises
 ------
@@ -75965,8 +75986,8 @@ ValueError
 PermissionError
     The connected server is not the configured API identity.
 RuntimeError
-    EOF, a malformed token, trailing bytes or the registration grant
-    deadline (``REGISTRATION_GRANT_SECONDS``) refuses the grant; no task
+    EOF, a malformed token, trailing bytes or the end of the time for the
+    grant (at least ``REGISTRATION_GRANT_SECONDS``) refuses it; no task
     may be imported.
 OSError
     The endpoint is missing or refuses the connection.

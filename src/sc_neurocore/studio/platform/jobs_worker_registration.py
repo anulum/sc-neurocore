@@ -27,12 +27,16 @@ if TYPE_CHECKING:
 
 _LOG = logging.getLogger(__name__)
 
-#: How long a worker waits for its parent's grant, in seconds. The parent writes ``ready``
-#: only after its registration commits, and that commit may first wait up to the ledger's
-#: busy timeout for the writer lock; the margin covers the commit itself and scheduling.
-#: A shorter wait would turn a slow but successful registration into a failed job. A
-#: refusing or dead parent closes the channel, and that EOF still ends the wait at once.
-REGISTRATION_GRANT_SECONDS = DEFAULT_BUSY_TIMEOUT_MS / 1000 + 5.0
+#: How long the registration may first wait for the writer lock of the ledger, in seconds.
+_LEDGER_WAIT_SECONDS = DEFAULT_BUSY_TIMEOUT_MS / 1000
+
+#: How long a worker waits at least for its parent's grant, in seconds. The parent writes
+#: ``ready`` only after its registration commits, and that commit may first wait up to the
+#: ledger's busy timeout for the writer lock; the margin covers the commit itself and
+#: scheduling. A host that was slow to start the worker gets a longer margin. A shorter wait
+#: would turn a slow but successful registration into a failed job. A refusing or dead parent
+#: closes the channel, and that EOF still ends the wait at once.
+REGISTRATION_GRANT_SECONDS = _LEDGER_WAIT_SECONDS + 5.0
 
 
 def start_worker_registration(
@@ -78,14 +82,31 @@ def start_worker_registration(
     return thread
 
 
-def await_worker_registration(descriptor: int) -> None:
-    """Require the exact parent grant before :data:`REGISTRATION_GRANT_SECONDS` elapse.
+def await_worker_registration(descriptor: int, *, allowance: float = 0.0) -> None:
+    """Require the exact parent grant in the time that the host gets for it.
 
     EOF, a malformed token or trailing bytes refuse at once; silence refuses at the deadline.
+
+    Parameters
+    ----------
+    descriptor : int
+        Readable end of the channel on which the parent grants.
+    allowance : float, default=0.0
+        How long this host may take for a step of the start, as
+        :func:`~sc_neurocore.studio.platform.worker_host.worker_start_allowance` measured it
+        before the wait. It comes on top of the wait for the ledger. The whole wait never
+        lasts less than :data:`REGISTRATION_GRANT_SECONDS`.
+
+    Raises
+    ------
+    WorkerStartLate
+        The parent said nothing in that time.
+    RuntimeError
+        The channel ended without the grant or carried something else.
     """
     expected = b"ready\n"
     received = b""
-    deadline = time.monotonic() + REGISTRATION_GRANT_SECONDS
+    deadline = time.monotonic() + max(REGISTRATION_GRANT_SECONDS, _LEDGER_WAIT_SECONDS + allowance)
     while True:
         remaining = deadline - time.monotonic()
         if remaining <= 0 or not select.select([descriptor], [], [], remaining)[0]:

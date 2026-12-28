@@ -66,14 +66,16 @@ def main(argv: Sequence[str] | None = None) -> int:
                 )
 
                 with sys.stdin.buffer:
-                    await_worker_registration(sys.stdin.buffer.fileno())
+                    await_worker_registration(sys.stdin.buffer.fileno(), allowance=allowance)
             else:
                 from sc_neurocore.studio.platform.storage_worker_grant import (
                     receive_socket_grant,
                 )
 
                 receive_socket_grant(
-                    Path(args.grant_socket), expected_server_uid=args.grant_server_uid
+                    Path(args.grant_socket),
+                    expected_server_uid=args.grant_server_uid,
+                    allowance=allowance,
                 )
             guard = arm_worker_guard(args.supervisor, allowance=allowance)
             if guard.poll() is not None:

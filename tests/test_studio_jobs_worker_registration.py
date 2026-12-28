@@ -31,11 +31,12 @@ from sc_neurocore.studio.platform.jobs_worker_registration import (
     start_worker_registration,
 )
 from tests.studio_worker_guard_support import end_ready_guard
+from tools.host_limits import time_limit
 
-#: The longest a worker subprocess of these tests may take to start, wait for its grant (which it
-#: abandons after ``REGISTRATION_GRANT_SECONDS``), write its evidence and exit. Coverage runners are loaded and slow, and the
+#: The longest a worker subprocess of these tests may take to start, wait for its grant, write
+#: its evidence and exit. The wait grows with the time that the host took for the start. The
 #: tests assert what the worker did, not how fast, so the budget only stops a hung worker.
-WORKER_PROCESS_BUDGET_S = 60.0
+WORKER_PROCESS_BUDGET_S = time_limit(150)
 
 #: How long another writer holds the ledger while a worker waits for its grant: longer than the
 #: three seconds a worker used to wait, shorter than the busy timeout of the registration commit.
@@ -144,6 +145,7 @@ def test_managed_worker_registers_before_task_import(tmp_path: Path, case: str) 
             "        measured.append('start measured')\n"
             "    if event == 'call' and frame.f_code is wait:\n"
             "        sys.setprofile(None)\n"
+            "        measured.append(str(frame.f_locals['allowance'] >= 3.0))\n"
             "        marker.write_text(' '.join(measured))\n"
             "sys.setprofile(observe)\n"
             "raise SystemExit(main())\n",
@@ -225,7 +227,7 @@ def test_managed_worker_registers_before_task_import(tmp_path: Path, case: str) 
             assert b"sqlite3.connect events: 0" in stderr
         if case in {"grant-silent", "registration-behind-held-lock"}:
             # A measure taken after the wait would count the wait as the host's slowness.
-            assert grant_wait.read_text() == "start measured"
+            assert grant_wait.read_text() == "start measured True"
         evidence = json.loads(result.read_text())
         assert evidence["status"] == ("completed" if valid else "failed")
         # Only a start that took too long is told to the caller as a busy host.
@@ -349,6 +351,26 @@ def test_registration_silent_pipe_times_out_without_closing_callers_descriptor()
     finally:
         os.close(reader)
         os.close(writer)
+
+
+def test_a_slow_host_gives_the_parent_more_time_for_the_grant() -> None:
+    """A grant that comes after the least wait still admits a worker that started slowly."""
+    reader, writer = os.pipe()
+
+    def grant() -> None:
+        time.sleep(REGISTRATION_GRANT_SECONDS + 1.0)
+        os.write(writer, b"ready\n")
+        os.close(writer)
+
+    parent = threading.Thread(target=grant)
+    parent.start()
+    try:
+        started = time.monotonic()
+        await_worker_registration(reader, allowance=time_limit(60))
+        assert time.monotonic() - started >= REGISTRATION_GRANT_SECONDS
+    finally:
+        parent.join()
+        os.close(reader)
 
 
 def test_grant_wait_outlasts_the_ledger_lock_wait_of_the_registration_commit() -> None:

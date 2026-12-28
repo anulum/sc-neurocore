@@ -363,7 +363,7 @@ class WorkerGrantEndpoint:
         self.close()
 
 
-def receive_socket_grant(path: Path, *, expected_server_uid: int) -> None:
+def receive_socket_grant(path: Path, *, expected_server_uid: int, allowance: float = 0.0) -> None:
     """Connect to the API grant endpoint and require the exact ``ready`` grant.
 
     Parameters
@@ -372,6 +372,10 @@ def receive_socket_grant(path: Path, *, expected_server_uid: int) -> None:
         Absolute endpoint path supplied by the trusted launcher descriptor.
     expected_server_uid : int
         Configured API identity that must own the accepting socket.
+    allowance : float, default=0.0
+        How long this host may take for a step of the start, as
+        :func:`~sc_neurocore.studio.platform.worker_host.worker_start_allowance` measured it
+        before the wait.
 
     Raises
     ------
@@ -380,8 +384,8 @@ def receive_socket_grant(path: Path, *, expected_server_uid: int) -> None:
     PermissionError
         The connected server is not the configured API identity.
     RuntimeError
-        EOF, a malformed token, trailing bytes or the registration grant
-        deadline (``REGISTRATION_GRANT_SECONDS``) refuses the grant; no task
+        EOF, a malformed token, trailing bytes or the end of the time for the
+        grant (at least ``REGISTRATION_GRANT_SECONDS``) refuses it; no task
         may be imported.
     OSError
         The endpoint is missing or refuses the connection.
@@ -395,4 +399,4 @@ def receive_socket_grant(path: Path, *, expected_server_uid: int) -> None:
         channel.connect(str(path))
         require_storage_peer(channel, expected_uid=expected_server_uid)
         channel.setblocking(True)
-        await_worker_registration(channel.fileno())
+        await_worker_registration(channel.fileno(), allowance=allowance)

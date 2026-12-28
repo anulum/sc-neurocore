@@ -85,7 +85,7 @@ def spawn_worker(endpoint: Path, server_uid: int) -> subprocess.Popen[str]:
     return child
 
 
-def expected_for(child: subprocess.Popen[str]) -> ExpectedWorker:
+def expected_for(child: subprocess.Popen[str] | subprocess.Popen[bytes]) -> ExpectedWorker:
     """Identify the child using its live process start token."""
     _, pid, token = supervisor_identity(child.pid).split(":", 2)
     return ExpectedWorker(uid=os.getuid(), pid=int(pid), start_token=token)
@@ -119,17 +119,42 @@ def task_module(root: Path) -> Path:
 
 
 def process_worker(
-    root: Path, extra: list[str], *, supervisor: bool = True
+    root: Path, extra: list[str], *, supervisor: bool = True, slow_start: float = 0.0
 ) -> subprocess.Popen[bytes]:
-    """Launch the real worker with the probe task and optional supervisor."""
+    """Launch the real worker with the probe task and optional supervisor.
+
+    Parameters
+    ----------
+    root : Path
+        Directory of the probe task, its payload, its result and its work directory.
+    extra : list[str]
+        Further options of the worker, such as those of its grant.
+    supervisor : bool, default=True
+        Whether the worker is told who supervises it.
+    slow_start : float, default=0.0
+        Seconds that pass in the worker's process before its entry point runs, as they
+        do on a busy host.
+
+    Returns
+    -------
+    subprocess.Popen[bytes]
+        The running worker, the leader of its own session.
+    """
     payload = root / "payload.json"
     payload.write_text(json.dumps({"value": 7}))
     environment = _process_worker_environment()
     environment["PYTHONPATH"] = str(root) + os.pathsep + environment["PYTHONPATH"]
+    module = "sc_neurocore.studio.platform.process_worker"
+    entrypoint = ["-m", module]
+    if slow_start > 0.0:
+        entrypoint = [
+            "-c",
+            f"import time\ntime.sleep({slow_start})\n"
+            f"from {module} import main\nraise SystemExit(main())\n",
+        ]
     command = [
         sys.executable,
-        "-m",
-        "sc_neurocore.studio.platform.process_worker",
+        *entrypoint,
         "--task",
         "grant_probe:run",
         "--payload",

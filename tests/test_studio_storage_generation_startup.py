@@ -34,6 +34,7 @@ import pytest
 from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
 from sc_neurocore.studio.platform.jobs_ledger_supervisor import supervisor_identity
 from sc_neurocore.studio.platform.jobs_process_state import process_exited
+from sc_neurocore.studio.platform.jobs_worker_refusals import HOST_TOO_BUSY
 from sc_neurocore.studio.platform.storage_generation_supervisor import supervise_generation
 from sc_neurocore.studio.platform.storage_launcher_protocol import LauncherResponse
 from sc_neurocore.studio.platform.storage_worker_grant import GRANT_ENDPOINT_NAME
@@ -234,7 +235,8 @@ def test_a_worker_that_never_asks_is_waited_for_until_the_grant_deadline(
     assert record.error == (
         "Studio worker grant failed: launched worker did not request its grant in time"
     )
-    assert record.public_error == "Studio worker grant failed."
+    # The caller learns that nothing ran and that the same request may succeed.
+    assert record.public_error == HOST_TOO_BUSY
     assert (record.started_at_utc, workers(ledger), reservations(ledger)) == (None, 0, [])
     assert relay.seen.count("status") > 1
     assert process_exited(suspended[0])

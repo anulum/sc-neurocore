@@ -581,11 +581,12 @@ Do not delete those reservations or equate `interrupted` with a stopped worker.
 Version 3 adds `job_workers`. The trusted parent registers its observed child's
 supervisor, host/PID/start token, boot identity and session group before permitting
 task import. It captures the PID generation before its monitoring loop can reap
-the child. The managed worker receives a fixed grant over its private stdin pipe;
+the child. The managed worker receives one fixed text as its grant over its private stdin pipe;
 it does not open a ledger based on its work directory. EOF or malformed input refuses
-execution before task import at once; silence refuses it after
-`REGISTRATION_GRANT_SECONDS` (15 s): the ledger's 10 s busy timeout, which the
-registration commit may spend waiting for the writer lock, plus 5 s. Managed
+execution before task import at once. Silence refuses it after the ledger's 10 s busy
+timeout, which the registration commit may spend waiting for the writer lock, and a
+margin. The margin is ten times as long as the worker's own start, and never less than
+5 s, so the wait lasts at least `REGISTRATION_GRANT_SECONDS` (15 s). Managed
 stdin is closed after this handshake and is not an interactive task input stream.
 
 Registration runs in a separate parent thread so a SQLite writer-lock wait does
@@ -855,6 +856,8 @@ The operator starts `python -m sc_neurocore.studio.platform.storage_service
 --configuration PATH` (the boundary plus `max_concurrent`, `max_queued`,
 `audit_log_path` and `reconcile_seconds`) and `python -m
 sc_neurocore.studio.platform.storage_launcher_service --configuration PATH`.
+A worker that lives and has not asked for its grant within `grant_timeout_seconds` ends its
+job as one that the host was too busy to start, so the caller may try again.
 A service that cannot use its file ends with exit code 1 and one line that
 names the file and every missing or wrong entry.
 Unknown or empty mode values are configuration errors.

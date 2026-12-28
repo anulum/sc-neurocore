@@ -34,6 +34,7 @@ from sc_neurocore.studio.platform.jobs_failures import (
     public_job_error,
 )
 from sc_neurocore.studio.platform.jobs_ledger_supervisor import supervisor_identity
+from sc_neurocore.studio.platform.jobs_worker_refusals import HOST_TOO_BUSY
 from sc_neurocore.studio.platform.storage_finish_client import FinishPayload, spool_finish_request
 from sc_neurocore.studio.platform.storage_finish_protocol import (
     FINISH_SCHEMA_VERSION,
@@ -224,6 +225,13 @@ class GenerationSupervisor:
                 "failed",
                 authored_job_error(f"Studio process worker exited with {gone.exit_status} {when}."),
                 gone.exit_status,
+            )
+        except TimeoutError as late:
+            # The worker lives and did not come this far: its host was too slow for it.
+            return (
+                "failed",
+                StudioJobError(f"Studio worker grant failed: {late}", public_message=HOST_TOO_BUSY),
+                None,
             )
         except (OSError, ValueError) as exc:
             return (
