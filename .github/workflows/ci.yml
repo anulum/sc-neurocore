@@ -1035,7 +1035,8 @@ jobs:
           set -euo pipefail
           release="${{ steps.julia-release.outputs.julia-bindir }}/julia"
           lts="${{ steps.julia-1-11.outputs.julia-bindir }}/julia"
-          test -x "$release" && test -x "$lts"
+          test -x "$release"
+          test -x "$lts"
           case "$("$release" --startup-file=no -e 'print(VERSION)')" in 1.13.*) ;; *) exit 1 ;; esac
           test "$("$lts" --startup-file=no -e 'print(VERSION)')" = "1.11.9"
           {

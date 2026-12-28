@@ -58,7 +58,8 @@ cat "$RESULTS_DIR/scaling_system_info.md"
 
 # ---- Install dependencies ----
 log 1 "Installing dependencies"
-apt-get update -qq && apt-get install -y -qq build-essential pkg-config curl git python3 python3-pip python3-venv > /dev/null
+apt-get update -qq
+apt-get install -y -qq build-essential pkg-config curl git python3 python3-pip python3-venv > /dev/null
 
 if ! command -v cargo &>/dev/null; then
   curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable

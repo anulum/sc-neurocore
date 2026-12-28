@@ -50,7 +50,8 @@ cat "$RESULTS_DIR/system_info.md"
 
 # ---- Install dependencies ----
 log "Installing system packages"
-apt-get update -qq && apt-get install -y -qq build-essential pkg-config curl git python3 python3-pip python3-venv > /dev/null
+apt-get update -qq
+apt-get install -y -qq build-essential pkg-config curl git python3 python3-pip python3-venv > /dev/null
 
 # Rust
 if ! command -v cargo &>/dev/null; then
