@@ -67,7 +67,9 @@ module tb_vmin_lif_neuron;
         .step_en (1'b1),
         .x_in  (x_in),
         .spike (spike),
-        .v_out (v_out)
+        .v_out (v_out),
+        .spike_comb (),
+        .v_next_comb ()
     );
 
     // 100 MHz clock (10 ns period)
@@ -91,19 +93,21 @@ module tb_vmin_lif_neuron;
             output_file = "tb_vmin_lif_output.txt";
         end
 
-        if (n_samples <= 0 || n_samples > MAX_SAMPLES) begin
-            $display("ERROR: invalid +N=%0d (must be 1..%0d)", n_samples, MAX_SAMPLES);
-            $finish;
+        if (^n_samples === 1'bx || n_samples <= 0 || n_samples > MAX_SAMPLES) begin
+            $fatal(1, "ERROR: invalid +N=%0d (must be 1..%0d)", n_samples, MAX_SAMPLES);
         end
 
         // Load stimulus
         $readmemh(input_file, stim_mem, 0, n_samples - 1);
+        // Icarus can return success after a missing file or a short read.
+        for (i = 0; i < n_samples; i = i + 1)
+            if (^stim_mem[i] === 1'bx)
+                $fatal(1, "Missing or unknown sample %0d in %0s", i, input_file);
 
         // Open output file
         out_fd = $fopen(output_file, "w");
         if (out_fd == 0) begin
-            $display("ERROR: cannot open output file %0s", output_file);
-            $finish;
+            $fatal(1, "ERROR: cannot open output file %0s", output_file);
         end
         $fwrite(out_fd, "# step spike v_out\n");
 

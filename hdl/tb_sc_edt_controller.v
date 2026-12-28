@@ -62,7 +62,7 @@ module tb_sc_edt_controller;
         accumulator = 16'sd256;  // clearly above threshold
         repeat (20) @(posedge clk);
         if (decision_ready !== 1'b0)
-            $display("FAIL: decision_ready asserted while EDT disabled");
+            $fatal(1, "FAIL: decision_ready asserted while EDT disabled");
         else
             $display("PASS: EDT disabled, no premature decision");
 
@@ -77,7 +77,7 @@ module tb_sc_edt_controller;
         if (decision_ready && decision_value === 1'b1)
             $display("PASS: EDT decided positive after %0d cycles", cycle_count);
         else
-            $display("FAIL: EDT did not decide positive (ready=%b, value=%b)",
+            $fatal(1, "FAIL: EDT did not decide positive (ready=%b, value=%b)",
                      decision_ready, decision_value);
 
         // Test 3: Reset and try accumulator below threshold
@@ -92,7 +92,7 @@ module tb_sc_edt_controller;
         if (decision_ready && decision_value === 1'b0)
             $display("PASS: EDT decided negative after %0d cycles", cycle_count);
         else
-            $display("FAIL: EDT did not decide negative (ready=%b, value=%b)",
+            $fatal(1, "FAIL: EDT did not decide negative (ready=%b, value=%b)",
                      decision_ready, decision_value);
 
         // Test 4: Accumulator near threshold — should NOT decide quickly
@@ -103,21 +103,20 @@ module tb_sc_edt_controller;
         if (decision_ready === 1'b0)
             $display("PASS: EDT correctly deferred near-threshold decision");
         else
-            $display("FAIL: EDT decided prematurely near threshold");
+            $fatal(1, "FAIL: EDT decided prematurely near threshold");
 
         // Test 5: Freeze holds
         rst_n = 0; #20; rst_n = 1; #10;
         enable = 1;
         accumulator = 16'sd512;
         repeat (20) @(posedge clk);
-        if (freeze) begin
-            accumulator = -16'sd512;  // flip input after freeze
-            repeat (10) @(posedge clk);
-            if (freeze && decision_value === 1'b1)
-                $display("PASS: Freeze holds decision despite input change");
-            else
-                $display("FAIL: Freeze did not hold");
-        end
+        if (freeze !== 1'b1)
+            $fatal(1, "FAIL: No freeze before changing the input");
+        accumulator = -16'sd512;
+        repeat (10) @(posedge clk);
+        if (freeze !== 1'b1 || decision_value !== 1'b1)
+            $fatal(1, "FAIL: Freeze did not hold");
+        $display("PASS: Freeze holds decision despite input change");
 
         $display("All EDT tests complete.");
         $finish;

@@ -53,6 +53,7 @@ module tb_sc_dense_int8_sparse;
     integer n_samples;
     integer scale_int;
     integer scale_fd;
+    integer scale_fields;
     integer out_fd;
     integer i;
     integer j;
@@ -68,7 +69,8 @@ module tb_sc_dense_int8_sparse;
         .rst_n          (rst_n),
         .scale_q16_16   (scale_q16_16),
         .spikes_in      (spikes_in),
-        .out_q88_packed (out_q88_packed)
+        .out_q88_packed (out_q88_packed),
+        .out_q88_packed_comb ()
     );
 
     initial clk = 1'b0;
@@ -77,34 +79,28 @@ module tb_sc_dense_int8_sparse;
     initial begin
         n_samples = 0;
         if (!$value$plusargs("N=%d", n_samples)) n_samples = 0;
-        if (n_samples <= 0 || n_samples > MAX_SAMPLES) begin
-            $display("ERROR: invalid +N=%0d (must be 1..%0d)",
+        if (^n_samples === 1'bx || n_samples <= 0 || n_samples > MAX_SAMPLES) begin
+            $fatal(1, "ERROR: invalid +N=%0d (must be 1..%0d)",
                      n_samples, MAX_SAMPLES);
-            $finish;
         end
 
         // Read scale from a small text file (one decimal int)
         scale_fd = $fopen("scale.txt", "r");
         if (scale_fd == 0) begin
-            $display("ERROR: cannot open scale.txt");
-            $finish;
+            $fatal(1, "ERROR: cannot open scale.txt");
         end
-        if ($fscanf(scale_fd, "%d", scale_int) != 1) begin
-            $display("ERROR: cannot parse scale.txt");
-            $finish;
+        scale_fields = $fscanf(scale_fd, "%d", scale_int);
+        if (scale_fields != 1 || ^scale_int === 1'bx) begin
+            $fatal(1, "ERROR: cannot parse scale.txt");
         end
         $fclose(scale_fd);
 
         // Load stimulus
         $readmemh("spikes.hex", stim_mem, 0, n_samples - 1);
-
-        // Open output file
-        out_fd = $fopen("outputs.txt", "w");
-        if (out_fd == 0) begin
-            $display("ERROR: cannot open outputs.txt");
-            $finish;
-        end
-        $fwrite(out_fd, "# step out0 out1 ... out%0d\n", OUT_F - 1);
+        // Icarus can return success after a missing file or a short read.
+        for (i = 0; i < n_samples; i = i + 1)
+            if (^stim_mem[i] === 1'bx)
+                $fatal(1, "Missing or unknown sample %0d in spikes.hex", i);
 
         // Reset hold + first-sample handover (same race-free idiom as
         // the Vmin_LIF testbench).
@@ -112,6 +108,19 @@ module tb_sc_dense_int8_sparse;
         rst_n        = 1'b0;
         spikes_in    = {IN_F{1'b0}};
         repeat (3) @(posedge clk);
+
+        // Check the memories loaded at time zero while reset is still active.
+        // An unknown weight can otherwise produce an entirely numeric result.
+        for (i = 0; i < $size(dut.weights); i = i + 1)
+            if (^dut.weights[i] === 1'bx)
+                $fatal(1, "Missing or unknown byte %0d in weights.hex", i);
+
+        // Open output file
+        out_fd = $fopen("outputs.txt", "w");
+        if (out_fd == 0) begin
+            $fatal(1, "ERROR: cannot open outputs.txt");
+        end
+        $fwrite(out_fd, "# step out0 out1 ... out%0d\n", OUT_F - 1);
 
         @(negedge clk);
         rst_n     = 1'b1;

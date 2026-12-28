@@ -66,6 +66,7 @@ module tb_sc_shd_top;
 
     integer t_in;
     integer scale_fd;
+    integer scale_fields;
     integer s1_int, s2_int, s3_int;
     integer out_fd;
     integer i;
@@ -78,20 +79,18 @@ module tb_sc_shd_top;
     initial begin
         t_in = 0;
         if (!$value$plusargs("T=%d", t_in)) t_in = 0;
-        if (t_in <= 0 || t_in > MAX_INPUT_LEN) begin
-            $display("ERROR: invalid +T=%0d (must be 1..%0d)",
+        if (^t_in === 1'bx || t_in <= 0 || t_in > MAX_INPUT_LEN) begin
+            $fatal(1, "ERROR: invalid +T=%0d (must be 1..%0d)",
                      t_in, MAX_INPUT_LEN);
-            $finish;
         end
 
         scale_fd = $fopen("scales.txt", "r");
         if (scale_fd == 0) begin
-            $display("ERROR: cannot open scales.txt");
-            $finish;
+            $fatal(1, "ERROR: cannot open scales.txt");
         end
-        if ($fscanf(scale_fd, "%d %d %d", s1_int, s2_int, s3_int) != 3) begin
-            $display("ERROR: cannot parse scales.txt");
-            $finish;
+        scale_fields = $fscanf(scale_fd, "%d %d %d", s1_int, s2_int, s3_int);
+        if (scale_fields != 3 || ^{s1_int, s2_int, s3_int} === 1'bx) begin
+            $fatal(1, "ERROR: cannot parse scales.txt");
         end
         $fclose(scale_fd);
         scale_l1_q16_16 = s1_int;
@@ -99,6 +98,10 @@ module tb_sc_shd_top;
         scale_l3_q16_16 = s3_int;
 
         $readmemh("spikes.hex", stim_mem, 0, t_in - 1);
+        // Icarus can return success after a missing file or a short read.
+        for (i = 0; i < t_in; i = i + 1)
+            if (^stim_mem[i] === 1'bx)
+                $fatal(1, "Missing or unknown sample %0d in spikes.hex", i);
 
         // Initialise control signals
         rst_n    = 1'b0;
@@ -108,6 +111,24 @@ module tb_sc_shd_top;
 
         // Reset hold
         repeat (3) @(posedge clk);
+
+        // Check the memories loaded at time zero while reset is still active.
+        // An unknown weight can otherwise produce an entirely numeric result.
+        for (i = 0; i < $size(dut.delays_l1_mem); i = i + 1)
+            if (^dut.delays_l1_mem[i] === 1'bx)
+                $fatal(1, "Missing or unknown byte %0d in delays_layer1.hex", i);
+        for (i = 0; i < $size(dut.delays_l2_mem); i = i + 1)
+            if (^dut.delays_l2_mem[i] === 1'bx)
+                $fatal(1, "Missing or unknown byte %0d in delays_layer2.hex", i);
+        for (i = 0; i < $size(dut.dense1.weights); i = i + 1)
+            if (^dut.dense1.weights[i] === 1'bx)
+                $fatal(1, "Missing or unknown byte %0d in weights_layer1.hex", i);
+        for (i = 0; i < $size(dut.dense2.weights); i = i + 1)
+            if (^dut.dense2.weights[i] === 1'bx)
+                $fatal(1, "Missing or unknown byte %0d in weights_layer2.hex", i);
+        for (i = 0; i < $size(dut.dense3.weights); i = i + 1)
+            if (^dut.dense3.weights[i] === 1'bx)
+                $fatal(1, "Missing or unknown byte %0d in weights_layer3.hex", i);
 
         // Release reset between posedges
         @(negedge clk);
@@ -138,14 +159,14 @@ module tb_sc_shd_top;
             @(negedge clk);
         end
 
-        // Wait for done strobe
-        wait (done);
+        // The last falling edge observes the registered completion strobe.
+        if (done !== 1'b1)
+            $fatal(1, "Missing done after %0d input samples and the pipeline drain", t_in);
         @(posedge clk);
 
         out_fd = $fopen("outputs.txt", "w");
         if (out_fd == 0) begin
-            $display("ERROR: cannot open outputs.txt");
-            $finish;
+            $fatal(1, "ERROR: cannot open outputs.txt");
         end
         $fwrite(out_fd, "# class output_v_sum\n");
         for (j = 0; j < N_OUTPUT; j = j + 1) begin

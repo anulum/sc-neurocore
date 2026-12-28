@@ -66,6 +66,9 @@ module tb_sc_lif_neuron;
     integer stim_file;
     integer result_file;
     integer scan_ret;
+    integer line_length;
+    reg [2047:0] line;
+    reg [7:0] extra;
     integer step;
 
     // Stimulus values (read as 32-bit, then cast)
@@ -75,14 +78,12 @@ module tb_sc_lif_neuron;
         // Open files
         stim_file = $fopen("stimuli.txt", "r");
         if (stim_file == 0) begin
-            $display("ERROR: Cannot open stimuli.txt");
-            $finish;
+            $fatal(1, "ERROR: Cannot open stimuli.txt");
         end
 
         result_file = $fopen("results_verilog.txt", "w");
         if (result_file == 0) begin
-            $display("ERROR: Cannot open results_verilog.txt for writing");
-            $finish;
+            $fatal(1, "ERROR: Cannot open results_verilog.txt for writing");
         end
 
         // Reset
@@ -100,24 +101,28 @@ module tb_sc_lif_neuron;
         rst_n = 1;
 
         // Process each stimulus line
-        for (step = 0; step < NUM_STEPS; step = step + 1) begin
-            scan_ret = $fscanf(stim_file, "%d %d %d %d\n",
-                               stim_leak, stim_gain, stim_it, stim_noise);
-            if (scan_ret != 4) begin
-                $display("INFO: End of stimuli at step %0d", step);
-                step = NUM_STEPS; // break
-            end else begin
-                leak_k   = stim_leak[DATA_WIDTH-1:0];
-                gain_k   = stim_gain[DATA_WIDTH-1:0];
-                I_t      = stim_it[DATA_WIDTH-1:0];
-                noise_in = stim_noise[DATA_WIDTH-1:0];
+        step = 0;
+        line_length = $fgets(line, stim_file);
+        while (step < NUM_STEPS && line_length > 0) begin
+            if (line_length >= 256)
+                $fatal(1, "Overlong stimuli.txt row %0d", step + 1);
+            scan_ret = $sscanf(line, "%d %d %d %d %s",
+                               stim_leak, stim_gain, stim_it, stim_noise, extra);
+            if (scan_ret != 4 || ^{stim_leak, stim_gain, stim_it, stim_noise} === 1'bx)
+                $fatal(1, "Invalid stimuli.txt row %0d", step + 1);
+            leak_k   = stim_leak[DATA_WIDTH-1:0];
+            gain_k   = stim_gain[DATA_WIDTH-1:0];
+            I_t      = stim_it[DATA_WIDTH-1:0];
+            noise_in = stim_noise[DATA_WIDTH-1:0];
 
-                @(posedge clk);
-                // Sample outputs after the rising edge
-                #1;
-                $fwrite(result_file, "%0d %0d\n", spike_out, v_out);
-            end
+            @(posedge clk);
+            #1;
+            $fwrite(result_file, "%0d %0d\n", spike_out, v_out);
+            step = step + 1;
+            if (step < NUM_STEPS) line_length = $fgets(line, stim_file);
         end
+        if (step == 0 || (step < NUM_STEPS && !$feof(stim_file)))
+            $fatal(1, "Cannot read stimuli.txt");
 
         $fclose(stim_file);
         $fclose(result_file);

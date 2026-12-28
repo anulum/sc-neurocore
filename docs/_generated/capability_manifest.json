@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6099
+    "test_files": 6100
   },
   "documentation": {
     "public_pages": [
@@ -5672,6 +5672,7 @@
       "tests/test_guide_constraints.py",
       "tests/test_guide_formal_verification.py",
       "tests/test_guide_neuron_wrappers.py",
+      "tests/test_handwritten_bench_verdicts.py",
       "tests/test_hardware_aware.py",
       "tests/test_hardware_constraint_checker.py",
       "tests/test_hardware_deployer.py",

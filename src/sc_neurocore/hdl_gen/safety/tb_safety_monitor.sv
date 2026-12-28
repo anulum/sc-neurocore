@@ -52,7 +52,7 @@ module tb_safety_monitor;
     integer pass_count;
     integer fail_count;
 
-    task assert_no_halt(input [127:0] label);
+    task assert_no_halt(input string label);
         begin
             @(posedge clk); #1;
             if (hardware_halt !== 0) begin
@@ -65,13 +65,13 @@ module tb_safety_monitor;
         end
     endtask
 
-    task assert_halt(input [127:0] label, input [5:0] expected_flag);
+    task assert_halt(input string label, input [5:0] expected_flag);
         begin
             @(posedge clk); #1;
             if (hardware_halt !== 1) begin
                 $display("FAIL [%0s]: halt NOT asserted, flags=%b", label, violation_flags);
                 fail_count = fail_count + 1;
-            end else if ((violation_flags & expected_flag) == 0) begin
+            end else if ((violation_flags & expected_flag) !== expected_flag) begin
                 $display("FAIL [%0s]: wrong flag, expected %b got %b", label, expected_flag, violation_flags);
                 fail_count = fail_count + 1;
             end else begin
@@ -191,7 +191,7 @@ module tb_safety_monitor;
         $display("========================================");
 
         if (fail_count > 0) begin
-            $display("FAIL: %0d tests failed", fail_count);
+            $fatal(1, "FAIL: %0d tests failed", fail_count);
         end else begin
             $display("ALL PASS");
         end

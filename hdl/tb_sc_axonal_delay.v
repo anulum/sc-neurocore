@@ -74,22 +74,23 @@ module tb_sc_axonal_delay;
         if (!$value$plusargs("OUTPUT_FILE=%s", output_file))
             output_file = "tb_axdelay_output.txt";
 
-        if (n_samples <= 0 || n_samples > MAX_SAMPLES) begin
-            $display("ERROR: invalid +N=%0d", n_samples);
-            $finish;
+        if (^n_samples === 1'bx || n_samples <= 0 || n_samples > MAX_SAMPLES) begin
+            $fatal(1, "ERROR: invalid +N=%0d", n_samples);
         end
-        if (offset_arg < 0 || offset_arg >= DEPTH) begin
-            $display("ERROR: invalid +READ_OFFSET=%0d (must be 0..%0d)",
+        if (^offset_arg === 1'bx || offset_arg < 0 || offset_arg >= DEPTH) begin
+            $fatal(1, "ERROR: invalid +READ_OFFSET=%0d (must be 0..%0d)",
                      offset_arg, DEPTH - 1);
-            $finish;
         end
 
         $readmemh(input_file, stim_mem, 0, n_samples - 1);
+        // Icarus can return success after a missing file or a short read.
+        for (i = 0; i < n_samples; i = i + 1)
+            if (^stim_mem[i] === 1'bx)
+                $fatal(1, "Missing or unknown sample %0d in %0s", i, input_file);
 
         out_fd = $fopen(output_file, "w");
         if (out_fd == 0) begin
-            $display("ERROR: cannot open output file %0s", output_file);
-            $finish;
+            $fatal(1, "ERROR: cannot open output file %0s", output_file);
         end
         $fwrite(out_fd, "# step spike_out\n");
 

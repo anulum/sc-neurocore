@@ -33,6 +33,10 @@ module tb_sc_lif_neuron;
     // File I/O
     integer input_file, output_file;
     integer scan_status;
+    integer line_length;
+    reg [2047:0] line;
+    reg [7:0] extra;
+    integer samples;
 
     // Instantiate the Unit Under Test (UUT)
     sc_lif_neuron #(
@@ -71,28 +75,35 @@ module tb_sc_lif_neuron;
         // Open files
         input_file = $fopen("stimuli.txt", "r");
         if (input_file == 0) begin
-            $display("Error: Could not open stimuli.txt");
-            $finish;
+            $fatal(1, "Error: Could not open stimuli.txt");
         end
 
         output_file = $fopen("results_verilog.txt", "w");
+        if (output_file == 0)
+            $fatal(1, "Cannot open results_verilog.txt for writing");
 
         // Reset
         #20;
         rst_n = 1;
 
         // Read and Apply Loop
-        while (!$feof(input_file)) begin
-            @(negedge clk); // Apply inputs on negedge to be stable at posedge
-            scan_status = $fscanf(input_file, "%d %d %d %d\n", leak_k, gain_k, I_t, noise_in);
-            if (scan_status == 4) begin
-                // Capture output just before next rising edge (or at posedge)
-                // We'll write output corresponding to the result of THIS cycle
-                @(posedge clk);
-                #1; // Wait a tiny bit for propagation
-                $fwrite(output_file, "%d %d\n", spike_out, v_out);
-            end
+        samples = 0;
+        line_length = $fgets(line, input_file);
+        while (line_length > 0) begin
+            if (line_length >= 256)
+                $fatal(1, "Overlong stimuli.txt row %0d", samples + 1);
+            @(negedge clk);
+            scan_status = $sscanf(line, "%d %d %d %d %s", leak_k, gain_k, I_t, noise_in, extra);
+            if (scan_status != 4 || ^{leak_k, gain_k, I_t, noise_in} === 1'bx)
+                $fatal(1, "Invalid stimuli.txt row %0d", samples + 1);
+            @(posedge clk);
+            #1;
+            $fwrite(output_file, "%d %d\n", spike_out, v_out);
+            samples = samples + 1;
+            line_length = $fgets(line, input_file);
         end
+        if (samples == 0 || !$feof(input_file))
+            $fatal(1, "Cannot read stimuli.txt");
 
         $fclose(input_file);
         $fclose(output_file);

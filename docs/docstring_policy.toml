@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6834
+expected_file_count = 6835
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -796,6 +796,9 @@ rationale = "The state of a folded network: same spikes after a reset, a pause a
 path = "tests/test_fpga_compilation_result.py"
 rationale = "Result of a compilation for an FPGA: files, module names and resources."
 
+[[file]]
+path = "tests/test_handwritten_bench_verdicts.py"
+rationale = "Checks simulator exit status for incorrect comparisons and unreadable inputs."
 [[file]]
 path = "tests/test_layers/test_sc_learning_layer.py"
 rationale = "Drift, seeds and bounds of the learning layer"

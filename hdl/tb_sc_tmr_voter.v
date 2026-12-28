@@ -102,7 +102,9 @@ module tb_sc_tmr_voter;
         end
 
         $display("TMR Voter: %0d passed, %0d failed", pass_count, fail_count);
-        if (fail_count == 0) $display("ALL TESTS PASSED");
+        if (fail_count != 0)
+            $fatal(1, "%0d test(s) failed", fail_count);
+        $display("ALL TESTS PASSED");
         $finish;
     end
 

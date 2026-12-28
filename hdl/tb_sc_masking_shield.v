@@ -106,12 +106,15 @@ module tb_sc_masking_shield;
         // Test 5: Sweep 100 random values — recombination always correct
         begin
             reg all_correct;
+            reg [31:0] sample_word;
             all_correct = 1;
 
             for (i = 0; i < 100; i = i + 1) begin
                 // Pseudo-random test vectors
-                data_in  = $random;
-                mask_rng = $random;
+                sample_word = $random;
+                data_in = sample_word[DATA_WIDTH-1:0];
+                sample_word = $random;
+                mask_rng = sample_word[DATA_WIDTH-1:0];
                 @(posedge clk);
                 @(posedge clk);
                 if (recombined !== data_in) begin
@@ -157,7 +160,9 @@ module tb_sc_masking_shield;
         end
 
         $display("Masking Shield: %0d passed, %0d failed", pass_count, fail_count);
-        if (fail_count == 0) $display("ALL TESTS PASSED");
+        if (fail_count != 0)
+            $fatal(1, "%0d test(s) failed", fail_count);
+        $display("ALL TESTS PASSED");
         $finish;
     end
 

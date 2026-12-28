@@ -189,7 +189,7 @@ module tb_sc_dense_matrix_layer;
         if (fail_count == 0)
             $display("[PASS] All tests passed");
         else
-            $display("[FAIL] %0d test(s) failed", fail_count);
+            $fatal(1, "[FAIL] %0d test(s) failed", fail_count);
         $finish;
     end
 
