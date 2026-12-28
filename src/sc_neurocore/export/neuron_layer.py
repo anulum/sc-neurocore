@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 from sc_neurocore.compiler.equivalence_miter import MiterPort, parse_module_interface
+from sc_neurocore.hdl_gen._ident import sanitize_ident
 
 _SHARED = ("clk", "rst_n")
 # IEEE 1800-2017, 6.9.1: a tool may limit the length of a vector, but not below this.
@@ -52,11 +53,13 @@ def neuron_layer(neuron_verilog: str, neuron: str, layer: str, count: int) -> st
     ------
     ValueError
         If ``count`` is not a positive integer, if a vector would be longer than
-        the 65536 bits that every tool has to accept, or if both modules have
-        one name.
+        the 65536 bits that every tool has to accept, if both modules have one
+        name, or if a name is not a Verilog identifier or is reserved.
     """
     if type(count) is not int or count < 1:
         raise ValueError(f"the number of neurons must be a positive integer, got {count!r}")
+    sanitize_ident(neuron, context="neuron name")
+    sanitize_ident(layer, context="layer name")
     if layer == neuron:
         raise ValueError(f"the layer and its neuron need different names, both are {layer!r}")
     ports = parse_module_interface(neuron_verilog, neuron)

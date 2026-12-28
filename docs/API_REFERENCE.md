@@ -26946,8 +26946,8 @@ Raises
 ------
 ValueError
     If ``count`` is not a positive integer, if a vector would be longer than
-    the 65536 bits that every tool has to accept, or if both modules have
-    one name.
+    the 65536 bits that every tool has to accept, if both modules have one
+    name, or if a name is not a Verilog identifier or is reserved.
 
 ---
 

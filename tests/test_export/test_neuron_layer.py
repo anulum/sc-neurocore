@@ -66,3 +66,12 @@ def test_one_name_for_both_modules_is_refused() -> None:
     """The second definition would replace the neuron."""
     with pytest.raises(ValueError, match="need different names, both are 'cell_0'"):
         neuron_layer(_NEURON, "cell_0", "cell_0", 2)
+
+
+@pytest.mark.parametrize("name", ["", "2nd", "two words", "layer; endmodule module other", "wire"])
+def test_a_name_that_verilog_cannot_hold_is_refused(name: str) -> None:
+    """The names go into the source as they are, so both have to be plain identifiers."""
+    with pytest.raises(ValueError, match="layer name"):
+        neuron_layer(_NEURON, "cell_0", name, 2)
+    with pytest.raises(ValueError, match="neuron name"):
+        neuron_layer(_NEURON, name, "layer", 2)
