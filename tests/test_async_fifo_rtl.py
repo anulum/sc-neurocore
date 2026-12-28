@@ -16,6 +16,8 @@ import subprocess
 
 import pytest
 
+from tools.host_limits import time_limit
+
 HDL = Path(__file__).resolve().parents[1] / "hdl"
 PRIMITIVES = HDL / "sc_cdc_primitives.v"
 
@@ -115,10 +117,10 @@ def _run(folder: Path, source: Path, **values: int) -> subprocess.CompletedProce
         ["iverilog", "-g2012", *parameters, "-s", "bench", "-o", "sim", str(source), "bench.sv"],
         cwd=folder,
         check=True,
-        timeout=60,
+        timeout=time_limit(60),
     )
     return subprocess.run(
-        ["vvp", "-n", "sim"], cwd=folder, capture_output=True, text=True, timeout=120
+        ["vvp", "-n", "sim"], cwd=folder, capture_output=True, text=True, timeout=time_limit(120)
     )
 
 
@@ -193,7 +195,9 @@ def test_a_depth_below_two_words_is_refused_by_name(
         f"module outer; sc_async_fifo #(.DEPTH_LOG2({exponent})) dut (); endmodule\n",
         encoding="utf-8",
     )
-    done = subprocess.run(TOOLS[tool], cwd=tmp_path, capture_output=True, text=True, timeout=120)
+    done = subprocess.run(
+        TOOLS[tool], cwd=tmp_path, capture_output=True, text=True, timeout=time_limit(120)
+    )
     refusal = "sc_async_fifo_requires_DEPTH_LOG2_at_least_one"
     assert (refusal in done.stdout + done.stderr) == (exponent < 1)
     if exponent < 1:
@@ -216,7 +220,7 @@ def _prove(folder: Path, task: str, right: str = "", wrong: str = "") -> tuple[i
         cwd=formal,
         capture_output=True,
         text=True,
-        timeout=240,
+        timeout=time_limit(240),
     )
     return done.returncode, done.stdout + done.stderr
 

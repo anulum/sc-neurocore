@@ -21,6 +21,8 @@ import pytest
 from sc_neurocore.compiler.intelligence import generate_cdc_synchroniser
 from tests.clock_crossing_netlist import Netlist
 
+from tools.host_limits import time_limit
+
 needs_yosys = pytest.mark.skipif(not shutil.which("yosys"), reason="Yosys is not installed")
 needs_icarus = pytest.mark.skipif(not shutil.which("iverilog"), reason="Icarus is not installed")
 
@@ -153,10 +155,10 @@ def _simulate(
         ["iverilog", "-g2012", *parameters, "-s", "bench", "-o", "sim", "sync.v", "bench.sv"],
         cwd=folder,
         check=True,
-        timeout=60,
+        timeout=time_limit(60),
     )
     return subprocess.run(
-        ["vvp", "-n", "sim"], cwd=folder, capture_output=True, text=True, timeout=120
+        ["vvp", "-n", "sim"], cwd=folder, capture_output=True, text=True, timeout=time_limit(120)
     )
 
 
@@ -323,6 +325,8 @@ def test_the_modules_of_the_deployment_guide_elaborate(tmp_path: Path) -> None:
     exec(compile(example, str(guide), "exec"), names)
     modules = {name: names[name] for name in ("enable", "spike", "voltage")}
     (tmp_path / "all.v").write_text("\n".join(modules.values()), encoding="utf-8")
-    subprocess.run(["iverilog", "-g2012", "-tnull", "all.v"], cwd=tmp_path, check=True, timeout=60)
+    subprocess.run(
+        ["iverilog", "-g2012", "-tnull", "all.v"], cwd=tmp_path, check=True, timeout=time_limit(60)
+    )
     for port in re.findall(r"`(v_reg_\w+)`", section):
         assert re.search(rf"^    (?:input |output) wire .*\b{port},?$", modules["voltage"], re.M)

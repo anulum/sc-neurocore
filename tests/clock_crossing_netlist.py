@@ -17,6 +17,8 @@ from pathlib import Path
 import subprocess
 from typing import Any
 
+from tools.host_limits import time_limit
+
 
 @dataclass(frozen=True)
 class Crossing:
@@ -40,7 +42,11 @@ class Netlist:
             " proc; flatten; memory_collect; opt_clean; write_json design.json"
         )
         done = subprocess.run(
-            ["yosys", "-q", "-p", script], cwd=folder, capture_output=True, text=True, timeout=300
+            ["yosys", "-q", "-p", script],
+            cwd=folder,
+            capture_output=True,
+            text=True,
+            timeout=time_limit(300),
         )
         assert done.returncode == 0, done.stdout + done.stderr
         design = json.loads((folder / "design.json").read_text(encoding="utf-8"))["modules"]

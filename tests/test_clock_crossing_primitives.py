@@ -30,6 +30,8 @@ from sc_neurocore.chiplet import (
 )
 from tests.clock_crossing_netlist import Netlist
 
+from tools.host_limits import time_limit
+
 HDL = Path(__file__).resolve().parents[1] / "hdl"
 PRIMITIVES = HDL / "sc_cdc_primitives.v"
 
@@ -187,9 +189,15 @@ def test_the_code_follows_the_count_in_the_same_cycle(tmp_path: Path, width: int
     bench = tmp_path / "bench.sv"
     bench.write_text(COUNTER_BENCH, encoding="utf-8")
     build = ["iverilog", "-g2012", f"-Pbench.WIDTH={width}", "-o", "bench.vvp"]
-    subprocess.run([*build, str(PRIMITIVES), str(bench)], cwd=tmp_path, check=True, timeout=60)
+    subprocess.run(
+        [*build, str(PRIMITIVES), str(bench)], cwd=tmp_path, check=True, timeout=time_limit(60)
+    )
     done = subprocess.run(
-        ["vvp", "-n", "bench.vvp"], cwd=tmp_path, capture_output=True, text=True, timeout=60
+        ["vvp", "-n", "bench.vvp"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=time_limit(60),
     )
     assert done.returncode == 0, done.stdout + done.stderr
     assert done.stdout.splitlines()[-1] == "PASS"
