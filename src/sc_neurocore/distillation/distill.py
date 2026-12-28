@@ -8,8 +8,6 @@
 
 """Knowledge distillation for SNNs with temporal spike alignment.
 
-No SNN library ships distillation utilities. Every paper has its own script.
-
 Reference: CVPR 2025 — temporal separation + entropy regularization
 """
 

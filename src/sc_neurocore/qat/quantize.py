@@ -8,8 +8,8 @@
 
 """Train SNNs through quantization using straight-through estimators.
 
-Missing link between training and hardware deployment.
-No SNN library ships QAT as a reusable module.
+The forward pass sees the rounded weights that the hardware will hold, and the gradient passes
+the rounding unchanged.
 
 Reference: QP-SNN (ICLR 2025), SpikeFit (EurIPS 2025)
 """

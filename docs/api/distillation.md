@@ -1,6 +1,6 @@
 # Knowledge Distillation — Temporal Spike Transfer
 
-SNN-to-SNN and ANN-to-SNN knowledge transfer with temporal spike alignment. No SNN library ships distillation as a reusable module.
+SNN-to-SNN and ANN-to-SNN knowledge transfer with temporal spike alignment.
 
 ## TemporalDistillationLoss
 

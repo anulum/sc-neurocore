@@ -123,8 +123,7 @@ of the layer names, and the stored training metadata. It does not retrain the ne
 SC-NeuroCore's accuracy is competitive. The key differentiator is not
 raw MNIST accuracy (which saturates across all frameworks) but the
 end-to-end pathway: **train in PyTorch → export `to_sc_weights()` →
-SC bitstream simulation → Verilog RTL synthesis**. No other framework
-provides this pipeline.
+SC bitstream simulation → Verilog RTL synthesis**.
 
 ```text
     MNIST Accuracy (%) — SNN frameworks

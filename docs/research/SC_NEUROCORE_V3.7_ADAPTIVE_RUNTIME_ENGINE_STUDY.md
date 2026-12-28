@@ -308,8 +308,8 @@ result = BitStreamTensor.bundle([a, b, c])
 
 ### 5.1 Unified Substrate
 
-No existing framework provides neural, symbolic, and logical computation
-through a single SIMD-accelerated bitstream engine. Existing approaches:
+We found no framework that computes neural, symbolic and logical models
+through a single SIMD-accelerated bitstream engine. The ones we looked at:
 
 - **Torchhd** (Python): HDC library using PyTorch tensors. No SNN, no Petri nets.
   Dense float operations, not native bitstream.

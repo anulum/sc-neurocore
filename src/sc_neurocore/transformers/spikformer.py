@@ -13,8 +13,6 @@ and Spatial-Temporal Attention (STAA) from CVPR 2025. Key insight: SSA
 replaces softmax with spike-based masking, eliminating all multiplications
 in attention — natural match for stochastic computing AND gates.
 
-No SNN framework provides these as reusable building blocks.
-
 Reference:
   Zhou et al. 2023 — "Spikformer: When Spiking Neural Network Meets Transformer"
   Lee et al. 2025 — "Spiking Transformer with Spatial-Temporal Attention" (CVPR)
