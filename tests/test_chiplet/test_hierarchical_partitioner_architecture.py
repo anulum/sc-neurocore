@@ -181,6 +181,7 @@ OWNED_DEFINITIONS: dict[str, frozenset[str]] = {
     "hierarchical_refinement": frozenset(
         {
             "RefinementMixin",
+            "_neighbours",
         }
     ),
     "hierarchical_reporting": frozenset(

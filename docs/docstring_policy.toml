@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6879
+expected_file_count = 6882
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -27575,3 +27575,15 @@ rationale = "Facade integration, backend resolution, and cross-language parity c
 [[file]]
 path = "tests/test_topology_curvature_on_hosts.py"
 rationale = "Ask for the curvature of a graph on hosts that lack its kernels."
+
+[[file]]
+path = "tests/test_chiplet/test_hierarchical_partitioner_core_own_edges.py"
+rationale = "A neuron with an edge to itself is partitioned as if it had none."
+
+[[file]]
+path = "src/sc_neurocore/chiplet/hierarchical_refinement.py"
+rationale = "Refinement of the hierarchical partitioner: moves along the edges, before and after a change."
+
+[[file]]
+path = "src/sc_neurocore/chiplet/hierarchical_core.py"
+rationale = "The hierarchical partitioner itself: levels, parts and the change of a finished partition."

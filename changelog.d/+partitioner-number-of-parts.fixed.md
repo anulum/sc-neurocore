@@ -9,5 +9,5 @@ SC-NeuroCore — changelog fragment
 -->
 
 `HierarchicalPartitioner.partition` returns as many parts as were requested. Of a graph with more vertices than
-`coarsen_threshold` it returned one part too few when almost as many parts as vertices were requested, for example 97
-instead of 98 parts of 100 vertices.
+`coarsen_threshold` it returned one part too few, or an empty one, when almost as many parts as vertices were
+requested, for example 97 instead of 98 parts of 100 vertices.

@@ -284,30 +284,30 @@ PYTHONPATH=src taskset -c 10 .venv/bin/python benchmarks/bench_chiplet.py \
 
 The committed run of 28 December 2026 used Python 3.14.11, NumPy 2.5.5,
 Linux 7.0.0-44, 30 repeats per cell, and scheduler affinity `[10]`. One-minute
-load was 16.92, so the numbers are diagnostic and are not isolated-core
+load was 12.65, so the numbers are diagnostic and are not isolated-core
 throughput claims. The JSON includes the runner hash and every imported chiplet
 source hash.
 
 | Operation | Size | Median (ms) | Minimum (ms) |
 |---|---:|---:|---:|
-| `make_torus` | 2×2 | 0.019 | 0.017 |
-| `make_torus` | 4×4 | 0.066 | 0.062 |
-| `make_torus` | 8×8 | 0.251 | 0.242 |
-| `compute_decorrelation_seeds` | 16 links | 0.004 | 0.004 |
-| `compute_decorrelation_seeds` | 64 links | 0.016 | 0.015 |
-| `compute_decorrelation_seeds` | 256 links | 0.069 | 0.065 |
-| `estimate_package_energy` | 4 dies | 0.002 | 0.001 |
-| `estimate_package_energy` | 16 dies | 0.006 | 0.006 |
-| `estimate_package_energy` | 64 dies | 0.026 | 0.024 |
-| `simulate_thermal` | 4 dies | 0.046 | 0.043 |
-| `simulate_thermal` | 16 dies | 0.096 | 0.087 |
-| `simulate_thermal` | 64 dies | 0.313 | 0.262 |
-| `ChipletGenerator.generate` | 2 dies | 0.200 | 0.187 |
-| `ChipletGenerator.generate` | 8 dies | 1.264 | 0.944 |
-| `ChipletGenerator.generate` | 32 dies | 25.641 | 21.507 |
-| `HierarchicalPartitioner.partition` | V=50, P=2 | 0.994 | 0.603 |
-| `HierarchicalPartitioner.partition` | V=100, P=4 | 1.551 | 1.311 |
-| `HierarchicalPartitioner.partition` | V=200, P=4 | 5.338 | 2.611 |
+| `make_torus` | 2×2 | 0.020 | 0.017 |
+| `make_torus` | 4×4 | 0.073 | 0.047 |
+| `make_torus` | 8×8 | 0.351 | 0.275 |
+| `compute_decorrelation_seeds` | 16 links | 0.008 | 0.005 |
+| `compute_decorrelation_seeds` | 64 links | 0.032 | 0.028 |
+| `compute_decorrelation_seeds` | 256 links | 0.102 | 0.063 |
+| `estimate_package_energy` | 4 dies | 0.003 | 0.002 |
+| `estimate_package_energy` | 16 dies | 0.008 | 0.007 |
+| `estimate_package_energy` | 64 dies | 0.021 | 0.021 |
+| `simulate_thermal` | 4 dies | 0.047 | 0.044 |
+| `simulate_thermal` | 16 dies | 0.112 | 0.105 |
+| `simulate_thermal` | 64 dies | 0.336 | 0.196 |
+| `ChipletGenerator.generate` | 2 dies | 0.280 | 0.158 |
+| `ChipletGenerator.generate` | 8 dies | 1.321 | 0.949 |
+| `ChipletGenerator.generate` | 32 dies | 5.973 | 4.555 |
+| `HierarchicalPartitioner.partition` | V=50, P=2 | 0.764 | 0.650 |
+| `HierarchicalPartitioner.partition` | V=100, P=4 | 1.578 | 1.380 |
+| `HierarchicalPartitioner.partition` | V=200, P=4 | 3.355 | 2.856 |
 
 A same-process, alternating-order comparison against the pre-refactor source
 showed topology construction 26–33% faster, seed and energy operations within
@@ -333,11 +333,11 @@ busier host, and is not part of that comparison:
 
 | Backend | Parent (ms) | Candidate (ms) | Committed run (ms) | Exact membership parity |
 |---|---:|---:|---:|:---:|
-| Python | 287.309 | 113.720 | 109.049 | yes |
-| Rust | 0.275 | 0.180 | 0.335 | yes |
-| Julia | 0.473 | 0.260 | 0.355 | yes |
-| Go | 0.767 | 0.360 | 0.411 | yes |
-| Mojo | 0.495 | 0.240 | 0.253 | yes |
+| Python | 287.309 | 113.720 | 81.716 | yes |
+| Rust | 0.275 | 0.180 | 0.342 | yes |
+| Julia | 0.473 | 0.260 | 0.371 | yes |
+| Go | 0.767 | 0.360 | 0.485 | yes |
+| Mojo | 0.495 | 0.240 | 0.295 | yes |
 
 The committed result hashes the benchmark runner, all eleven Python
 partitioner modules, every maintained kernel source, and the available compiled
@@ -347,11 +347,11 @@ throughput claim.
 
 ## Verification
 
-The partitioner-owning exact cohort contains 123 tests and covers all 674
+The partitioner-owning exact cohort contains 136 tests and covers all 676
 statements and 192 branches across the eleven `hierarchical*.py` modules, with
 no misses or partial branches. The broader public-API, architecture, and
 benchmark cohort held 134 passing tests when the partitioner was split in July
-2026. The complete chiplet package contains 282 tests (including Icarus Verilog
+2026. The complete chiplet package contains 305 tests (including Icarus Verilog
 multi-die AER delivery, contention/backpressure, heterogeneous-die routing-table,
 and end-to-end link scrambling/descrambling co-simulations).
 Architecture tests enforce the

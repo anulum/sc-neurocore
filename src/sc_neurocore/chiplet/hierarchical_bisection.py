@@ -66,7 +66,11 @@ class BisectionMixin:
         coarsened: list[int] = []
         vertex_set = set(vertices)
         sorted_edges = sorted(
-            (edge for edge in graph.edges if edge.u in vertex_set and edge.v in vertex_set),
+            (
+                edge
+                for edge in graph.edges
+                if edge.u != edge.v and edge.u in vertex_set and edge.v in vertex_set
+            ),
             key=lambda edge: abs(edge.scc_weight),
         )
 

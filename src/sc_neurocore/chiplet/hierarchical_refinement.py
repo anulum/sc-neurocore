@@ -13,6 +13,14 @@ from __future__ import annotations
 from sc_neurocore.chiplet.hierarchical_graph import CorrelationAwareGraph
 
 
+def _neighbours(graph: CorrelationAwareGraph) -> dict[int, list[int]]:
+    """Return the other vertices beside each vertex; its edge to itself moves along with it."""
+    return {
+        vertex: [neighbour for neighbour in listed if neighbour != vertex]
+        for vertex, listed in graph.adjacency().items()
+    }
+
+
 class RefinementMixin:
     """Private reference-refinement behaviour for the public partitioner."""
 
@@ -113,7 +121,7 @@ class RefinementMixin:
         max_moves: int = 50,
     ) -> tuple[list[list[int]], int]:
         """Move the best boundary vertex repeatedly until no gain remains."""
-        adjacency = graph.adjacency()
+        adjacency = _neighbours(graph)
         part_map = {
             vertex: partition_index
             for partition_index, partition in enumerate(partitions)

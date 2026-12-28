@@ -4,9 +4,9 @@
   "numpy": "2.5.5",
   "n_repeats": 30,
   "load_average": [
-    16.91650390625,
-    20.44775390625,
-    21.3076171875
+    12.64697265625,
+    10.88525390625,
+    14.32763671875
   ],
   "cpu_affinity": [
     10
@@ -14,138 +14,139 @@
   "benchmark_sha256": "26b67647ace24eb0930a636e2a9879604f087a949b55899a47c8227af9193085",
   "source_sha256": {
     "__init__.py": "457c69214eab1895b2dcc4e9966a169873af61038bd0ea587364d0d2c6b26dea",
+    "_paths.py": "7da2c8d8d783e0530bf46bb8d16d17c8daf5ff2db1c2d70ee23ea53e451c8732",
     "_rtl_die.py": "2466062b89fa82156298e21a81ee2af20e2d02a5ebf3f60e2edcb72523523ff6",
-    "_rtl_links.py": "cfebec53a0c732a8c9b71067cb64fec48d306d68a8bc1b5f12db6a6310b48f15",
+    "_rtl_links.py": "b681a69713dd50c93a3cd1b62e49dc0bd38f599fe34b8180554b85d4888c0654",
     "_rtl_top.py": "0892fe9bfd00968804c1763a1b799a46915cb1d951c7382aba5d4f18f6900095",
     "_sv.py": "0181b93bf7eaa3af16543af679c8a0628802d11eae768ea4f5bbffc0e79ae3d8",
     "chiplet_gen.py": "8be94148ea1667b0b4467434fbd68ce74bb61c6fa3a3268b3e286e8f123b25c7",
     "hierarchical_backend_runtime.py": "d8381a927de0dba677bf2938fbfe16870a84818486ea1900820f4702dd08fa8f",
     "hierarchical_backends.py": "162ab20fd4bee5b25a56c0088ca0b8a9186729433c25524d1258d88f7100823d",
     "hierarchical_balancing.py": "328fe9648aa94fb2f80333878a4f821327b89d36fe1b594f8b274ccc2d9445ed",
-    "hierarchical_bisection.py": "4b6b36233825e3307cd5e2283a2267945ffbc46bcabef34650a2dd2c67ca5c22",
+    "hierarchical_bisection.py": "33928538e04e513346f236d53289251fa2bca739300147025ba70ea84b660f0d",
     "hierarchical_boundary.py": "c1f6fa11925ed4d2a506e1888b14cef6fd6ba00feda1fcc5301418933da0d26b",
-    "hierarchical_core.py": "a29cf3afdc41b6691d78fdd9424171cfdf847f51419eb751b5ec1cdab30dd81c",
+    "hierarchical_core.py": "9383d6ed21ce1483929627243edd219283935134fa8cf178e65f846de66107da",
     "hierarchical_graph.py": "9c3ca36fc47f7cac5ca874fb42ffb45beafd6f7e8ab52cffba1b04da794ac741",
     "hierarchical_metrics.py": "58d853d5fad65ae6ad20061b0dd8d8d532795d1c8ab419d1203223fc97aab8b1",
     "hierarchical_partitioner.py": "042931099911c3a223fee2308902755d34961973c20374663cd43468651df13d",
-    "hierarchical_refinement.py": "4e40e99ce66fdb24261761456c1407fed1e69259ba72e125f1cb8e5cecb88fb9",
+    "hierarchical_refinement.py": "f03e30934f4cb248c0d171c9b4e3906907855cff7534bbe5d868dbbb88a94ddd",
     "hierarchical_reporting.py": "af975cdad834eb3414a705640c236b69090e7332e51e7ba7d990fe24ecd5a271",
-    "link_protocols.py": "c02303b3de2cb69ffb73ad6267dc87ac79f00eeb354a202d1dd0cbaa9d36bbca",
+    "link_protocols.py": "9d71cbb343e529ac0b0d2b9cb69a0dc03cffa14f54ee5f3b621a0c6c304a85fc",
     "partition.py": "bb61ef29d62dbb3ff9f8716725a658f2ce80702da7c1a5b69c21922217e707b7",
     "power.py": "af6c76a291469d11deb6f4fac1519f37b716e2663dbb2782f0a337d0895852db",
-    "routing.py": "8ee96895df7c1459f62675991c0aae718ccfebbeae83d4adaf514d27d8cb604d",
-    "rtl.py": "a33a8a67ed9c6750a6e8c6e01ee72bfe6fbe7e129d5e41c67b15fed0fc4550d2",
+    "routing.py": "35d95fc7c0c6e63222f9bf1c82f7d4b37622725f8db597b41e3313059209c4c7",
+    "rtl.py": "5722cef234b234adfa7bc34a37032bd1dd9e5701fbbf11230d3a21d13eefa8b8",
     "thermal.py": "5f73a15f71c60bf725f2e44deaa608ea4caf179e3367a80c757a170e2e811802",
-    "topology.py": "63b15a71fae87a7d359d4da17b503cd8687c33553ff0a9849cf56c5f547689c5"
+    "topology.py": "a055c6365460405a485760349e9c296d26be0551fcbcec68ac565a0e2102739b"
   },
   "rows": [
     {
       "suite": "chiplet_gen",
       "op": "make_torus(2, 2)",
-      "median_ms": 0.019286060705780983,
-      "min_ms": 0.01723412424325943
+      "median_ms": 0.02025696448981762,
+      "min_ms": 0.016667181625962257
     },
     {
       "suite": "chiplet_gen",
       "op": "make_torus(4, 4)",
-      "median_ms": 0.06627594120800495,
-      "min_ms": 0.06170920096337795
+      "median_ms": 0.07311184890568256,
+      "min_ms": 0.046801986172795296
     },
     {
       "suite": "chiplet_gen",
       "op": "make_torus(8, 8)",
-      "median_ms": 0.25100097991526127,
-      "min_ms": 0.24222698993980885
+      "median_ms": 0.35074795596301556,
+      "min_ms": 0.2752370201051235
     },
     {
       "suite": "chiplet_gen",
       "op": "compute_decorrelation_seeds (n_links=16)",
-      "median_ms": 0.00410713255405426,
-      "min_ms": 0.0038801226764917374
+      "median_ms": 0.007613096386194229,
+      "min_ms": 0.005403999239206314
     },
     {
       "suite": "chiplet_gen",
       "op": "compute_decorrelation_seeds (n_links=64)",
-      "median_ms": 0.016351928934454918,
-      "min_ms": 0.015456927940249443
+      "median_ms": 0.03198790363967419,
+      "min_ms": 0.02759997732937336
     },
     {
       "suite": "chiplet_gen",
       "op": "compute_decorrelation_seeds (n_links=256)",
-      "median_ms": 0.06882008165121078,
-      "min_ms": 0.0647569540888071
+      "median_ms": 0.10151509195566177,
+      "min_ms": 0.0625781249254942
     },
     {
       "suite": "chiplet_gen",
       "op": "estimate_package_energy (n_dies=4)",
-      "median_ms": 0.001751817762851715,
-      "min_ms": 0.0014691613614559174
+      "median_ms": 0.002562999725341797,
+      "min_ms": 0.002088025212287903
     },
     {
       "suite": "chiplet_gen",
       "op": "estimate_package_energy (n_dies=16)",
-      "median_ms": 0.006268033757805824,
-      "min_ms": 0.0057371798902750015
+      "median_ms": 0.008209841325879097,
+      "min_ms": 0.007315073162317276
     },
     {
       "suite": "chiplet_gen",
       "op": "estimate_package_energy (n_dies=64)",
-      "median_ms": 0.025721034035086632,
-      "min_ms": 0.024143140763044357
+      "median_ms": 0.02149096690118313,
+      "min_ms": 0.021141953766345978
     },
     {
       "suite": "chiplet_gen",
       "op": "simulate_thermal (n_dies=4)",
-      "median_ms": 0.04587508738040924,
-      "min_ms": 0.04250300116837025
+      "median_ms": 0.04732096567749977,
+      "min_ms": 0.04436890594661236
     },
     {
       "suite": "chiplet_gen",
       "op": "simulate_thermal (n_dies=16)",
-      "median_ms": 0.09564985521137714,
-      "min_ms": 0.0874609686434269
+      "median_ms": 0.1115291379392147,
+      "min_ms": 0.10548392310738564
     },
     {
       "suite": "chiplet_gen",
       "op": "simulate_thermal (n_dies=64)",
-      "median_ms": 0.3134889993816614,
-      "min_ms": 0.26233005337417126
+      "median_ms": 0.3363438881933689,
+      "min_ms": 0.19629509188234806
     },
     {
       "suite": "chiplet_gen",
       "op": "ChipletGenerator.generate (n_dies=2)",
-      "median_ms": 0.20009581930935383,
-      "min_ms": 0.18690782599151134
+      "median_ms": 0.27951598167419434,
+      "min_ms": 0.15771714970469475
     },
     {
       "suite": "chiplet_gen",
       "op": "ChipletGenerator.generate (n_dies=8)",
-      "median_ms": 1.2636040337383747,
-      "min_ms": 0.9441038127988577
+      "median_ms": 1.3205399736762047,
+      "min_ms": 0.9493720717728138
     },
     {
       "suite": "chiplet_gen",
       "op": "ChipletGenerator.generate (n_dies=32)",
-      "median_ms": 25.640676962211728,
-      "min_ms": 21.50682220235467
+      "median_ms": 5.972996819764376,
+      "min_ms": 4.555074963718653
     },
     {
       "suite": "partitioner",
       "op": "partition (V=50, P=2)",
-      "median_ms": 0.9941400494426489,
-      "min_ms": 0.6033368408679962
+      "median_ms": 0.7636391092091799,
+      "min_ms": 0.6501069292426109
     },
     {
       "suite": "partitioner",
       "op": "partition (V=100, P=4)",
-      "median_ms": 1.551297027617693,
-      "min_ms": 1.3113529421389103
+      "median_ms": 1.5783109702169895,
+      "min_ms": 1.3797038700431585
     },
     {
       "suite": "partitioner",
       "op": "partition (V=200, P=4)",
-      "median_ms": 5.337940063327551,
-      "min_ms": 2.611034084111452
+      "median_ms": 3.3554108813405037,
+      "min_ms": 2.8556399047374725
     }
   ],
   "backends": {

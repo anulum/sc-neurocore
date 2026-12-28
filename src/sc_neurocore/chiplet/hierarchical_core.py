@@ -20,7 +20,7 @@ from sc_neurocore.chiplet.hierarchical_graph import (
     CorrelationAwareGraph,
     LFSRSeedAllocator,
 )
-from sc_neurocore.chiplet.hierarchical_refinement import RefinementMixin
+from sc_neurocore.chiplet.hierarchical_refinement import RefinementMixin, _neighbours
 
 
 class HierarchicalPartitioner(BisectionMixin, RefinementMixin):
@@ -63,7 +63,7 @@ class HierarchicalPartitioner(BisectionMixin, RefinementMixin):
             partitions.extend([] for _ in range(self.num_partitions - len(partitions)))
             return partitions, self.seed_allocator.allocate(len(partitions))
 
-        adjacency = graph.adjacency()
+        adjacency = _neighbours(graph)
         partitions = self._recursive_bisect(
             vertices,
             adjacency,
