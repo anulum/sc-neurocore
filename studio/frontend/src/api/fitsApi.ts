@@ -119,7 +119,7 @@ export interface LaboratorySubmission { job_id: string; status_route: string }
 /** Existing process supervisor status, scoped to the signed-in caller. */
 export interface LaboratoryJob<T> {
   job_id: string;
-  status: "pending" | "running" | "cancelling" | "completed" | "failed" | "cancelled" | "timed_out";
+  status: "pending" | "running" | "cancelling" | "completed" | "failed" | "cancelled" | "timed_out" | "interrupted" | "unknown";
   error: string | null;
   result: T | null;
   admission: { laboratory_task?: string };

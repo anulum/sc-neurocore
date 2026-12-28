@@ -10,6 +10,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { StudioRequestError } from "./api/http";
 import { cancelLaboratoryJob, laboratoryJob, type LaboratorySubmission } from "./api/fitsApi";
 import { failureText } from "./failureText";
+import { jobWithoutResultText } from "./jobWithoutResult";
 
 const TERMINAL_JOB_STATUSES = new Set([
   "completed",
@@ -17,9 +18,26 @@ const TERMINAL_JOB_STATUSES = new Set([
   "cancelled",
   "timed_out",
   "interrupted",
-  "unknown",
 ]);
 
+/** The state of a job whose supervisor the service cannot reach; it may still come to any end. */
+const UNKNOWN = "unknown";
+
+/** Milliseconds between two questions about a job. */
+const ASK_AGAIN_MS = 400;
+
+/** The same for a job of an unknown state, which can last until another machine is back. */
+const ASK_AGAIN_UNKNOWN_MS = 5_000;
+
+/**
+ * Whether a job is known to be under way, so that it can be cancelled and holds back the next one.
+ *
+ * @param status - Its last observed state.
+ * @returns Whether it is; a job of an unknown state would hold back the laboratory for as long as nobody knows more.
+ */
+function isUnderWay(status: string): boolean {
+  return !TERMINAL_JOB_STATUSES.has(status) && status !== UNKNOWN;
+}
 
 /** Admission shared by every mount of the same workbench. */
 interface LaboratorySubmissionState {
@@ -61,6 +79,9 @@ interface LaboratoryState<T> {
 /**
  * Poll one submitted task and recover its identity when the panel is reopened.
  *
+ * A task that has ended is asked about no more. One whose state the service cannot tell may still end well: it is
+ * asked about at longer intervals, and does not keep a person from starting another one.
+ *
  * @param storageKey - Session-specific key for this independent workbench.
  * @returns Actual job status, result and submission/cancellation operations.
  */
@@ -90,12 +111,18 @@ export function useLaboratoryJob<T>(storageKey: string): LaboratoryState<T> {
     let disposed = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const poll = async () => {
+      let pause = ASK_AGAIN_MS;
       try {
         const record = await laboratoryJob<T>(id);
         if (disposed) return;
         if (record.job_id !== id) throw new Error("The response belongs to a different job.");
-        setObservedJob({ id, status: record.status, result: record.result, error: record.error });
+        const unknown = record.status === UNKNOWN;
+        setObservedJob({
+          id, status: record.status, result: record.result,
+          error: unknown ? jobWithoutResultText("The job", UNKNOWN) : record.error,
+        });
         if (TERMINAL_JOB_STATUSES.has(record.status)) return;
+        if (unknown) pause = ASK_AGAIN_UNKNOWN_MS;
       } catch (caught) {
         if (disposed) return;
         const unavailable = caught instanceof StudioRequestError && [401, 403, 404].includes(caught.status);
@@ -107,7 +134,7 @@ export function useLaboratoryJob<T>(storageKey: string): LaboratoryState<T> {
         });
         if (unavailable) return;
       }
-      timer = setTimeout(() => { void poll(); }, 400);
+      timer = setTimeout(() => { void poll(); }, pause);
     };
     void poll();
     return () => { disposed = true; if (timer !== undefined) clearTimeout(timer); };
@@ -141,14 +168,14 @@ export function useLaboratoryJob<T>(storageKey: string): LaboratoryState<T> {
   const current = observedJob?.id === id ? observedJob : null;
   const status = current?.status ?? (id === null ? "idle" : "recovering");
   const admissionError = submission.error?.receipt === id ? submission.error.message : null;
-  const hasActiveJob = id !== null && !TERMINAL_JOB_STATUSES.has(status) && status !== "unavailable";
+  const hasActiveJob = id !== null && isUnderWay(status) && status !== "unavailable";
 
   /** Let the status reader report progress and preserve any terminal observation. */
   const cancel = !submission.pending && hasActiveJob && current !== null ? async () => {
     try {
       await cancelLaboratoryJob(current.id);
     } catch (caught) {
-      setObservedJob((job) => job?.id === current.id && !TERMINAL_JOB_STATUSES.has(job.status)
+      setObservedJob((job) => job?.id === current.id && isUnderWay(job.status)
         ? { ...job, error: failureText(caught) } : job);
     }
   } : null;

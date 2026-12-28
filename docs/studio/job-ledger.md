@@ -286,6 +286,9 @@ The Studio analysis and catalogue-scan controls show these recovery states
 without treating them as successful results. They keep polling an `unknown`
 record and block another submission from that control while its outcome remains
 unverified. An `interrupted` record stops the poll and retains no result.
+The fit and cohort laboratories ask about an `unknown` job every five seconds
+and show its result once it ends. They do not hold back another submission,
+since the state can last as long as the other machine is away.
 
 A question that gets no answer says nothing about the job: the connection was
 refused or cut, or a gateway or a busy service answered with `408`, `429`,

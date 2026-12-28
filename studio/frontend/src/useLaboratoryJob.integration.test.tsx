@@ -8,12 +8,14 @@
 
 // @vitest-environment happy-dom
 
+import { execFile } from "node:child_process";
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
 import { createServer, request as httpRequest } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { promisify } from "node:util";
 
 import type { Window } from "happy-dom";
 import { act, useEffect } from "react";
@@ -158,7 +160,27 @@ afterEach(async () => {
   await last?.stop();
 });
 
-it("tells that the service lost a job or cannot know its outcome, and asks no more", async () => {
+/**
+ * Finish a job as the other machine does that has it: through the ledger, in the name of the supervisor that holds it.
+ *
+ * @param root - The files of the service.
+ * @param id - The job.
+ * @param result - What it brought.
+ */
+async function finishElsewhere(root: string, id: string, result: object): Promise<void> {
+  const repo = join(import.meta.dirname, "../../..");
+  await promisify(execFile)(process.env.SC_NEUROCORE_STUDIO_CANDIDATE_PYTHON ?? "python", ["-c", [
+    "import json, sys",
+    "from pathlib import Path",
+    "from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger",
+    "root, job, result = Path(sys.argv[1]), sys.argv[2], json.loads(sys.argv[3])",
+    "(owner,) = (row['lease_owner'] for row in StudioJobLedger(root=root).live_rows() if row['job_id'] == job)",
+    "ledger = StudioJobLedger(root=root, supervisor=owner)",
+    "ledger.transition(job, 'completed', finished_at_utc=ledger.timestamp(), result=result, actor=owner)",
+  ].join("\n"), join(root, "jobs"), id, JSON.stringify(result)], { env: { ...process.env, PYTHONPATH: join(repo, "src") } });
+}
+
+it("tells that the service lost a job, and goes on asking about one that may still end elsewhere", async () => {
   const lost = server = await startCandidateTestServer();
   dom.happyDOM.setURL(lost.origin);
   const here = await runningFit(), elsewhere = await runningFit();
@@ -173,17 +195,23 @@ it("tells that the service lost a job or cannot know its outcome, and asks no mo
   act(() => { root.render(<><Laboratory storageKey="lost-here" /><Laboratory storageKey="lost-elsewhere" /></>); });
   expect(laboratories().map(({ status, busy }) => [status, busy])).toEqual([["recovering", "true"], ["recovering", "true"]]);
   await until(() => laboratories().every(({ status }) => status !== "recovering"));
-  // One question for each job is all the page has asked, before this case asks for itself.
-  expect(await asked()).toBe(0);
-  expect([...requests].sort()).toEqual([here, elsewhere].map((job) => `GET /api/fits/jobs/${job}`).sort());
+  const questions = (id: string) => requests.filter((request) => request === `GET /api/fits/jobs/${id}`).length;
+  await until(() => questions(elsewhere) >= 2);
+  // One question is all the page has asked about the job that is over, before this case asks for itself.
+  expect(questions(here)).toBe(1);
   const { error: reason } = await laboratoryJob(here);
   expect(reason).toMatch(/\S/);
   // The service gives no reason for a job that may still end well where it is.
   expect((await laboratoryJob(elsewhere)).error).toBeNull();
   expect(laboratories()).toEqual([
     { status: "interrupted", busy: "false", result: "false", error: reason },
-    { status: "unknown", busy: "false", result: "false", error: "" },
+    { status: "unknown", busy: "false", result: "false", error: "The job may still be running: the service cannot tell its state at the moment." },
   ]);
+
+  await finishElsewhere(lost.root, elsewhere, { fitted: { v_rest: -65 } });
+  await until(() => laboratories()[1]?.status !== "unknown");
+  expect(laboratories()[1]).toEqual({ status: "completed", busy: "false", result: "true", error: "" });
+  expect(await asked()).toBe(0);
 });
 
 it("asks no more for a job once the person's session has ended elsewhere", async () => {
