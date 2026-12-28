@@ -4,8 +4,9 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — Self-model kept by observing an orchestrator
 
+"""What an agent notes about itself by looking at its orchestrator."""
 
 import logging
 from dataclasses import dataclass, field
@@ -16,6 +17,20 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class SelfModel:
+    """Hold the notes of an agent about itself.
+
+    Parameters
+    ----------
+    capabilities : list of str
+        Names of its modules.
+    current_goals : list of str
+        Its goals.
+    performance_history : list of float
+        Room for results; nothing here fills it.
+    confidence : float
+        Falls with the number of modules, from 1.
+    """
+
     capabilities: List[str] = field(default_factory=list)
     current_goals: List[str] = field(default_factory=list)
     performance_history: List[float] = field(default_factory=list)
@@ -24,16 +39,25 @@ class SelfModel:
 
 @dataclass
 class MetaCognitionLoop:
-    """
-    Implements Computational Self-Awareness.
-    Observes the Orchestrator and maintains a dynamic Self-Model.
+    """Keep a self-model up to date.
+
+    Parameters
+    ----------
+    self_model : SelfModel
+        The notes that are renewed.
     """
 
     self_model: SelfModel = field(default_factory=SelfModel)
 
     def observe(self, orchestrator):
-        """
-        Introspection step. Reads internal state of the executive.
+        """Note the modules and goals of an orchestrator.
+
+        The confidence becomes ``1 / (1 + 0.1 * modules)``. It measures no performance.
+
+        Parameters
+        ----------
+        orchestrator : object
+            Has a mapping ``modules`` and may have a list ``active_goals``.
         """
         # 1. Update Capabilities
         self.self_model.capabilities = list(orchestrator.modules.keys())
@@ -55,7 +79,11 @@ class MetaCognitionLoop:
         )
 
     def reflect(self) -> str:
-        """
-        Returns a linguistic summary of the self-state.
+        """Describe the self-model in two sentences.
+
+        Returns
+        -------
+        str
+            Number of modules and the goals.
         """
         return f"I am an agent with {len(self.self_model.capabilities)} capabilities. My primary goal is {self.self_model.current_goals}."

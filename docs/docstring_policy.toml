@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6648
+expected_file_count = 6704
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -69,24 +69,152 @@ path = "hdl/formal/timing/nuXmv_emit.py"
 rationale = "Bounded timing properties as input of the model checker nuXmv."
 
 [[file]]
+path = "hdl/formal/timing/sby_orchestrator.py"
+rationale = "Runs timing proofs with SymbiYosys and says when a tool is missing."
+
+[[file]]
 path = "research/eschaton/__init__.py"
 rationale = "sc_neurocore.eschaton -- Tier: contrib (speculative / theoretical)."
+
+[[file]]
+path = "research/eschaton/heat_death.py"
+rationale = "Layer that passes bits on until its energy is used up."
+
+[[file]]
+path = "research/eschaton/holographic.py"
+rationale = "Parity projection of a cube of bits onto a square."
+
+[[file]]
+path = "research/eschaton/simulation.py"
+rationale = "Tree of simulations that share the resources of their parent."
 
 [[file]]
 path = "research/exotic/__init__.py"
 rationale = "sc_neurocore.exotic -- Tier: contrib (speculative / theoretical)."
 
 [[file]]
+path = "research/exotic/anyon.py"
+rationale = "Phases of a state vector sized after Fibonacci anyons."
+
+[[file]]
+path = "research/exotic/chemical.py"
+rationale = "Gray-Scott reaction and diffusion on a periodic grid."
+
+[[file]]
+path = "research/exotic/constructor.py"
+rationale = "Cell that copies itself and flips bits of its blueprint."
+
+[[file]]
+path = "research/exotic/dyson_grid.py"
+rationale = "Share of a random demand that a swarm of collectors covers."
+
+[[file]]
+path = "research/exotic/fungal.py"
+rationale = "Network whose busy connections grow and idle ones fade."
+
+[[file]]
+path = "research/exotic/matrioshka.py"
+rationale = "Shells that pass a signal outwards and lose a fifth of it each time."
+
+[[file]]
+path = "research/exotic/mechanical.py"
+rationale = "Nodes joined by springs whose stiffness learns from strain."
+
+[[file]]
+path = "research/exotic/space.py"
+rationale = "Layer whose weights suffer bit flips, averaged over three runs."
+
+[[file]]
 path = "research/meta/__init__.py"
 rationale = "sc_neurocore.meta -- Tier: contrib (speculative / theoretical)."
+
+[[file]]
+path = "research/meta/black_hole.py"
+rationale = "Mix of bitstreams through a random orthogonal matrix."
+
+[[file]]
+path = "research/meta/dao.py"
+rationale = "Proposals and the weighted votes of an agent on them."
+
+[[file]]
+path = "research/meta/fermi_game.py"
+rationale = "Rule of an agent that answers a signal from afar."
+
+[[file]]
+path = "research/meta/hyper_turing.py"
+rationale = "Finite stand-ins for an oracle that knows the future of a stream."
+
+[[file]]
+path = "research/meta/omega.py"
+rationale = "Normalised sum of state vectors."
+
+[[file]]
+path = "research/meta/singularity.py"
+rationale = "Weights raised where they change most from cell to cell."
+
+[[file]]
+path = "research/meta/time_crystal.py"
+rationale = "Driven spins that answer with twice the period of the drive."
+
+[[file]]
+path = "research/meta/time_travel.py"
+rationale = "Search for a state that a function leaves unchanged."
+
+[[file]]
+path = "research/meta/vacuum.py"
+rationale = "Slightly biased random bits with correlated neighbours."
 
 [[file]]
 path = "research/post_silicon/__init__.py"
 rationale = "sc_neurocore.post_silicon -- Tier: contrib (speculative / theoretical)."
 
 [[file]]
+path = "research/post_silicon/claytronics.py"
+rationale = "Units in a row that swap places by their load."
+
+[[file]]
+path = "research/post_silicon/reversible.py"
+rationale = "Toffoli gate on bitstreams and an AND built from it."
+
+[[file]]
+path = "research/post_silicon/synthetic_cell.py"
+rationale = "Two substances that react in proportion to their amounts."
+
+[[file]]
 path = "research/speculative/__init__.py"
 rationale = "Speculative modules extracted from the main sc_neurocore package."
+
+[[file]]
+path = "research/speculative/analysis_consciousness.py"
+rationale = "Entropy of bitstreams and the total correlation between them."
+
+[[file]]
+path = "research/speculative/analysis_kardashev.py"
+rationale = "Type on the Kardashev scale by the power that is used."
+
+[[file]]
+path = "research/speculative/analysis_qualia.py"
+rationale = "Test whether a described state is an association of its concept."
+
+[[file]]
+path = "research/speculative/bio_uploading.py"
+rationale = "Randomly connected leaky integrate-and-fire neurons."
+
+[[file]]
+path = "research/speculative/core_self_awareness.py"
+rationale = "What an agent notes about its own modules and goals."
+
+[[file]]
+path = "research/speculative/interfaces_interstellar.py"
+rationale = "Node that stores packets until its link is up."
+
+[[file]]
+path = "research/speculative/interfaces_planetary.py"
+rationale = "Mean of several measurements, each scaled to its own range."
+
+[[file]]
+path = "research/speculative/interfaces_symbiosis.py"
+rationale = "Vectors turned into random bits, and bits into one of four phrases."
 
 [[file]]
 path = "research/tests/__init__.py"
@@ -127,6 +255,10 @@ rationale = "Tests for TimeCrystalLayer dynamics."
 [[file]]
 path = "research/tests/test_meta/test_vacuum.py"
 rationale = "Tests for VacuumNoiseSource zero-point computation."
+
+[[file]]
+path = "research/tests/test_meta_computing.py"
+rationale = "Quick tests of the time crystal, vacuum, oracle and event horizon models."
 
 [[file]]
 path = "research/transcendent/__init__.py"
@@ -21877,6 +22009,22 @@ path = "research/tests/test_zero_coverage_a_spin_network.py"
 rationale = "Exercise SC-NeuroCore research: zero coverage a spin network."
 
 [[file]]
+path = "research/transcendent/multiverse.py"
+rationale = "Search for the shortest series of yes and no choices."
+
+[[file]]
+path = "research/transcendent/noetic.py"
+rationale = "Signs whose meaning moves along learnt associations."
+
+[[file]]
+path = "research/transcendent/spacetime.py"
+rationale = "Ring of spins that grows by a move of its graph."
+
+[[file]]
+path = "research/transcendent/vacuum_decay.py"
+rationale = "Bubbles that spread over a periodic grid by one cell a step."
+
+[[file]]
 path = "tests/test_extended_neurons_mat.py"
 rationale = "Exercise SC-NeuroCore: extended neurons mat."
 
@@ -26177,6 +26325,10 @@ path = "benchmarks/bench_cortical_column.py"
 rationale = "Measure the backends of the cortical column and record which are absent."
 
 [[file]]
+path = "benchmarks/py_vs_rust_benchmark.py"
+rationale = "Times the compiled engine against Python and writes the results."
+
+[[file]]
 path = "benchmarks/snn_comparison.py"
 rationale = "Program that compares the variants with Brian2."
 
@@ -26513,6 +26665,22 @@ path = "tests/nir_circuit_runs.py"
 rationale = "Runs of compiled networks in Icarus Verilog for circuit comparisons."
 
 [[file]]
+path = "tests/test_bench_benda_herz_dual_identity.py"
+rationale = "Keeps the benchmarks of two adaptation models apart."
+
+[[file]]
+path = "tests/test_benda_herz_backend_dispatch.py"
+rationale = "Compares the compiled Benda-Herz backends with Python."
+
+[[file]]
+path = "tests/test_benda_herz_rtl.py"
+rationale = "Synthesises two catalogue units of rate adaptation."
+
+[[file]]
+path = "tests/test_benda_herz_schema_parity.py"
+rationale = "Compares both forms of two model schemas."
+
+[[file]]
 path = "tests/test_nir_bridge/test_circuit_connections.py"
 rationale = "Circuit connections compared with the simulated graph, with refusals and real circuits."
 
@@ -26625,8 +26793,48 @@ path = "examples/codec_benchmark_realistic.py"
 rationale = "Explain sorted units, sample indices, silence and the input clock for the generated raster comparison."
 
 [[file]]
+path = "examples/norse_nir_roundtrip.py"
+rationale = "Example of a recurrent Norse network that goes through NIR and back."
+
+[[file]]
+path = "examples/spikingjelly_nir_roundtrip.py"
+rationale = "Example that compares the spikes of a SpikingJelly network with ours."
+
+[[file]]
+path = "examples/train_mnist.py"
+rationale = "Example that trains a spiking network on MNIST."
+
+[[file]]
 path = "tests/test_codec_raster_benchmarks.py"
 rationale = "Explain the reference byte counts, bit padding, paired readers and rejection of invalid event trains."
+
+[[file]]
+path = "tests/test_dcls_q88_cosim.py"
+rationale = "Checks the fixed-point reference of learnable delays by hand and against PyTorch."
+
+[[file]]
+path = "tests/test_digital_twin_fpga.py"
+rationale = "Checks the rounding, spread and jitter of the FPGA mismatch model."
+
+[[file]]
+path = "tests/test_model_benda_herz_source_fidelity.py"
+rationale = "Holds the Benda-Herz model to the equations of its paper."
+
+[[file]]
+path = "tests/test_sc_compte_wm_go_network.py"
+rationale = "Runs the Go network's own tests and checks its documentation and record."
+
+[[file]]
+path = "tests/test_sc_compte_wm_mojo_network.py"
+rationale = "Compares the Mojo network with the single cell, a fixed value and the Python record."
+
+[[file]]
+path = "tests/test_sc_compte_wm_network_schema.py"
+rationale = "Holds the network's schema to its public specification."
+
+[[file]]
+path = "tests/test_sc_stochastic_rate_adaptation_backend_dispatch.py"
+rationale = "Compares the compiled backends of the stochastic model with Python."
 
 [[file]]
 path = "tests/test_waveform_codec_example.py"
@@ -26651,3 +26859,19 @@ rationale = "Compare saved model, optimiser and random number generator states a
 [[file]]
 path = "tests/test_studio_event_training_startup.py"
 rationale = "Exercise event training from a fresh process, a warm start and an exact resume."
+
+[[file]]
+path = "tests/test_tools/test_validate_mnist_sc_checkpoint.py"
+rationale = "Checks which data files and checkpoints the validator accepts."
+
+[[file]]
+path = "tests/test_ultrascale_plus_flow.py"
+rationale = "Checks the UltraScale+ build files and, with Vivado, a bitstream."
+
+[[file]]
+path = "tests/test_ultrascale_plus_resource_budget.py"
+rationale = "Checks the resources of both devices and two estimates against them."
+
+[[file]]
+path = "tests/test_ultrascale_plus_target.py"
+rationale = "Runs the Rust tests of the target and checks the generated project."

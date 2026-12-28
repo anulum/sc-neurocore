@@ -4,26 +4,41 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — Agent that hides, broadcasts or strikes by the dark forest theory
 
+"""An agent that decides how to answer a signal from afar, after the dark forest theory."""
 
 from dataclasses import dataclass
 
 
 @dataclass
 class DarkForestAgent:
-    """
-    Game Theoretic Agent for the Fermi Paradox (Dark Forest Theory).
-    Decides whether to Broadcast or Hide.
+    """Decide between hiding, broadcasting and striking by two thresholds.
+
+    Parameters
+    ----------
+    hostility_factor : float
+        Estimated probability that others are hostile.
+    detection_threshold : float
+        Strength of a signal above which the agent takes itself for detected.
     """
 
     hostility_factor: float = 0.9  # Probability that other civs are hostile
     detection_threshold: float = 0.5
 
     def decide(self, alien_signal_strength: float) -> str:
-        """
-        Input: Strength of detected alien signal [0, 1].
-        Output: 'HIDE', 'BROADCAST', 'STRIKE'
+        """Choose an answer to a signal.
+
+        Parameters
+        ----------
+        alien_signal_strength : float
+            Strength of the signal, from 0 to 1.
+
+        Returns
+        -------
+        str
+            "HIDE" up to the threshold. Above it "STRIKE" when others are hostile with a probability
+            of more than one half, else "BROADCAST".
         """
         # If signal is strong, we are detected.
         if alien_signal_strength > self.detection_threshold:

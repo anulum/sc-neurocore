@@ -4,8 +4,9 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — Oracle layer for hyper-computation
 
+"""Finite stand-ins for an oracle: they look at recorded values, not at an endless future."""
 
 import numpy as np
 from dataclasses import dataclass
@@ -13,15 +14,20 @@ from dataclasses import dataclass
 
 @dataclass
 class OracleLayer:
-    """
-    Simulates a Hyper-Turing Oracle.
-    Accesses future stream statistics to solve otherwise uncomputable tasks.
-    """
+    """Answer questions about a stream from values that are already there."""
 
     def solve_halting(self, bitstream: np.ndarray) -> bool:
-        """
-        Oracle function: Determines if a bitstream will eventually 'settle'
-        to a fixed state (halting) or continue fluctuating.
+        """Tell whether the end of a stream is constant.
+
+        Parameters
+        ----------
+        bitstream : np.ndarray
+            Values in the order of time.
+
+        Returns
+        -------
+        bool
+            True when the last 100 values, or all of a shorter stream, are equal.
         """
         # In this simulation, we check the tail of the stream
         # This represents 'infinite time' access in a finite model.
@@ -32,8 +38,19 @@ class OracleLayer:
         return bool(variance == 0)
 
     def predictive_compute(self, current_data: np.ndarray, future_data: np.ndarray) -> np.ndarray:
-        """
-        Uses future knowledge to adjust current processing.
+        """Average values with the mean of later ones.
+
+        Parameters
+        ----------
+        current_data : np.ndarray
+            Values to adjust.
+        future_data : np.ndarray
+            Later values, of which only the mean counts.
+
+        Returns
+        -------
+        np.ndarray
+            Half of each value plus half of the mean.
         """
         future_prob = np.mean(future_data)
         # Influence current result with 'future' trend

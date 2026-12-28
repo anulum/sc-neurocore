@@ -5,7 +5,7 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — SpikingJelly to NIR to SC-NeuroCore round trip
 
 # SC-NeuroCore -- SpikingJelly -> NIR -> SC-NeuroCore roundtrip
 #
@@ -54,16 +54,37 @@ DT = 1e-4
 
 
 class SpikingJellyNet(nn.Module):
+    """One linear layer that drives six leaky integrate-and-fire cells.
+
+    Parameters
+    ----------
+    tau : float
+        Membrane time constant in steps.
+    """
+
     def __init__(self, tau: float = 2.0):
         super().__init__()
         self.fc1 = layer.Linear(4, 6)
         self.lif1 = neuron.LIFNode(tau=tau)
 
     def forward(self, x):
+        """Run one step.
+
+        Parameters
+        ----------
+        x : torch.Tensor
+            Input with four values in its last axis.
+
+        Returns
+        -------
+        torch.Tensor
+            Spikes of the six cells.
+        """
         return self.lif1(self.fc1(x))
 
 
 def main():
+    """Export the network, import it here and count the steps on which the spikes differ."""
     print("SC-NeuroCore <- SpikingJelly NIR Roundtrip")
     print("=" * 50)
 

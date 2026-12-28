@@ -4,21 +4,30 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — Integrated information of bitstream networks
 
+"""Entropy of bitstreams, and their total correlation as a stand-in for integrated information."""
 
 import numpy as np
 
 
 class PhiEvaluator:
-    """
-    Evaluates Integrated Information (Phi) for SC Networks.
-    Based on 'PyPhi' principles but adapted for bitstreams.
-    """
+    """Measure how far several bitstreams depend on each other."""
 
     @staticmethod
     def entropy(bitstream: np.ndarray) -> float:
-        """Shannon entropy of a bitstream distribution."""
+        """Return the entropy of a bitstream from its share of ones.
+
+        Parameters
+        ----------
+        bitstream : np.ndarray
+            Zeros and ones.
+
+        Returns
+        -------
+        float
+            Entropy for each bit, from 0 to 1.
+        """
         p1 = np.mean(bitstream)
         p0 = 1.0 - p1
         if p0 <= 0 or p1 <= 0:
@@ -27,20 +36,21 @@ class PhiEvaluator:
 
     @staticmethod
     def calculate_phi(layer_outputs: np.ndarray) -> float:
-        """
-        Approximates Phi for a layer state.
-        Phi ~ Integration - Differentiation.
-        Phi = H(Whole) - Sum(H(Parts)) ??
+        """Return the total correlation of several bitstreams.
 
-        IT 3.0 is complex. We use a simple heuristic:
-        Phi = Total Correlation - Integration?
+        It is the sum of the entropies of the single streams minus the entropy of their joint
+        states. It is zero for independent streams. Integrated information theory defines its Phi
+        differently.
 
-        We use 'Interaction Information':
-        I(X;Y) = H(X) + H(Y) - H(X,Y)
+        Parameters
+        ----------
+        layer_outputs : np.ndarray
+            Zeros and ones with the shape ``(n_neurons, length)``, for up to 64 neurons.
 
-        Phi ~ Sum(H(Neurons)) - H(System)
-        If system is fully independent, H(System) = Sum(H). Phi = 0.
-        If system is integrated, H(System) < Sum(H). Phi > 0.
+        Returns
+        -------
+        float
+            Total correlation in bits, at least zero. A one-dimensional array gives zero.
         """
         # layer_outputs: (n_neurons,) probabilities or bitstreams
         # We need bitstreams to calculate joint entropy.

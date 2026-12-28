@@ -4,8 +4,9 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — Discrete time crystal layer
 
+"""Classical spins under a periodic drive, after a discrete time crystal."""
 
 import numpy as np
 from dataclasses import dataclass
@@ -13,9 +14,19 @@ from dataclasses import dataclass
 
 @dataclass
 class TimeCrystalLayer:
-    """
-    Simulates a Discrete Time Crystal (DTC).
-    Exhibits stable sub-harmonic oscillations (Period Doubling).
+    """Flip spins in a ring and turn them by the field of their neighbours.
+
+    A spin is a number from -1 to 1, and a turn changes the angle whose cosine it is. This map is
+    classical; it does not solve the quantum model.
+
+    Parameters
+    ----------
+    n_spins : int
+        Number of spins in the ring.
+    interaction_strength : float
+        Angle by which a neighbour with the value 1 turns a spin, in radians.
+    disorder_strength : float
+        Largest size of the fixed angle that each spin adds, in radians.
     """
 
     n_spins: int
@@ -23,6 +34,7 @@ class TimeCrystalLayer:
     disorder_strength: float = 0.5
 
     def __post_init__(self):
+        """Draw the spins as -1 or 1 and the fixed angle of each."""
         # Initial states {-1, 1}
         self.spins = np.random.choice([-1, 1], self.n_spins).astype(np.float32)
         # Random disorder (static)
@@ -31,10 +43,17 @@ class TimeCrystalLayer:
         )
 
     def drive(self, flip_pulse: bool = True):
-        """
-        One cycle of the DTC drive:
-        1. Discrete Flip (Pi-pulse)
-        2. Interaction & Disorder (Unitary evolution)
+        """Run one cycle: the flip, then the turn by the local field.
+
+        Parameters
+        ----------
+        flip_pulse : bool
+            Whether the spins are flipped first.
+
+        Returns
+        -------
+        np.ndarray
+            Values of the spins after the cycle.
         """
         # Step 1: Flip (approximate Pi-pulse)
         if flip_pulse:
@@ -61,9 +80,17 @@ class TimeCrystalLayer:
         return self.spins
 
     def get_bitstream(self, cycles: int) -> np.ndarray:
-        """
-        Generates bitstream over multiple drive cycles.
-        Should show 1, -1, 1, -1 (2T period) even with disorder.
+        """Run cycles and record the sign of the first spin.
+
+        Parameters
+        ----------
+        cycles : int
+            Number of cycles.
+
+        Returns
+        -------
+        np.ndarray
+            For each cycle one if the first spin is above zero, else zero.
         """
         history = []
         for i in range(cycles):

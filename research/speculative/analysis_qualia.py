@@ -4,8 +4,9 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — Qualia Turing test
 
+"""A test that asks whether an agent describes a state by an association and not literally."""
 
 import logging
 import numpy as np
@@ -16,9 +17,12 @@ logger = logging.getLogger(__name__)
 
 
 class QualiaTuringTest:
-    """
-    Test for subjective experience (or simulation thereof).
-    Can the agent describe a novel internal state using meaningful metaphors?
+    """Test the associations of an agent.
+
+    Parameters
+    ----------
+    semiotics : SemioticTriad
+        Associations that the agent has learnt.
     """
 
     def __init__(self, semiotics: SemioticTriad):
@@ -26,10 +30,21 @@ class QualiaTuringTest:
         self.art_gen = NeuroArtGenerator()
 
     def administer_test(self, state_vector: np.ndarray) -> bool:
-        """
-        1. Generate Art from state (The 'Qualia').
-        2. Ask agent to describe it (The 'Report').
-        3. Check if report is a valid metaphor.
+        """Let the agent describe a state and check its description.
+
+        The largest value of the state picks the concept: "Fire", "Ocean" and "Void" for the first
+        three positions, "Chaos" for any other. The description is the first association of
+        "Emotion".
+
+        Parameters
+        ----------
+        state_vector : np.ndarray
+            State to describe.
+
+        Returns
+        -------
+        bool
+            True when associations lead from the concept to a description that differs from it.
         """
         # 1. Internal Representation
         # img = self.art_gen.generate_visual(state_vector)

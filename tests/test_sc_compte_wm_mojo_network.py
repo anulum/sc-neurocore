@@ -4,7 +4,7 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — Tests of the Mojo Compte working-memory network
 
 """Focused parity and custody tests for the complete Mojo network lane."""
 
@@ -40,6 +40,7 @@ def _zero_events() -> tuple[npt.NDArray[np.int64], npt.NDArray[np.int64]]:
 
 
 def test_mojo_library_and_documented_complete_abi_exist() -> None:
+    """The library is built, and its source exports and describes the three entry points."""
     assert _HAS_MOJO_SC_COMPTE_WM_NETWORK
     assert LIBRARY_PATH.is_file() and LIBRARY_PATH.stat().st_size > 0
     source = SOURCE_PATH.read_text(encoding="utf-8")
@@ -55,6 +56,7 @@ def test_mojo_library_and_documented_complete_abi_exist() -> None:
 
 
 def test_mojo_counter_fixture_and_preserved_scalar_cell_parity() -> None:
+    """The input events are the known ones, and one cell moves like the single-cell model."""
     network = SCCompteWMMojoNetwork()
     counts, receipt = network._counter_events(64, 0, 0)
     assert np.flatnonzero(counts).tolist() == [49, 61]
@@ -71,6 +73,7 @@ def test_mojo_counter_fixture_and_preserved_scalar_cell_parity() -> None:
 
 
 def test_mojo_recurrent_fft_matches_cross_runtime_dense_anchor() -> None:
+    """The recurrent input gives the voltage that the other runtimes give."""
     zeros_exc: npt.NDArray[np.float64] = np.zeros(2048, dtype=np.float64)
     zeros_inh: npt.NDArray[np.float64] = np.zeros(512, dtype=np.float64)
     state = SCCompteWMNetworkState(
@@ -95,6 +98,7 @@ def test_mojo_recurrent_fft_matches_cross_runtime_dense_anchor() -> None:
 
 
 def test_mojo_seed_determinism_and_full_population_refractory() -> None:
+    """A seed repeats its run, and after a common spike all cells rest at the reset voltage."""
     first = SCCompteWMMojoNetwork().run(0.1, statistics_window_ms=0.1)
     second = SCCompteWMMojoNetwork().run(0.1, statistics_window_ms=0.1)
     third = SCCompteWMMojoNetwork(SCCompteWMNetworkSpec(seed=43)).run(0.1, statistics_window_ms=0.1)
@@ -113,6 +117,7 @@ def test_mojo_seed_determinism_and_full_population_refractory() -> None:
 
 
 def test_mojo_native_rejection_is_atomic_and_fixed_spec_fails_closed() -> None:
+    """A refused step changes nothing, and another time step is refused at the start."""
     state = SCCompteWMMojoNetwork().state()
     state.external_ampa_exc[0] = 1.0e6
     network = SCCompteWMMojoNetwork(state=state)
@@ -127,6 +132,7 @@ def test_mojo_native_rejection_is_atomic_and_fixed_spec_fails_closed() -> None:
 
 
 def test_mojo_benchmark_is_source_bound_and_matches_python_events() -> None:
+    """The recorded run has the spikes of the Python run and the digests of the committed files."""
     payload = json.loads(RESULT.read_text(encoding="utf-8"))
     python = json.loads(PYTHON_RESULT.read_text(encoding="utf-8"))
     assert payload["model"] == "SC-COMPTE-WM-NETWORK"

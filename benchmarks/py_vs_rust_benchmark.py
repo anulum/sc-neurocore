@@ -5,7 +5,7 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — Python against Rust benchmark suite
 
 """SC-NEUROCORE Python vs Rust Benchmark Suite.
 
@@ -31,6 +31,20 @@ sys.path.insert(0, "src")
 
 @dataclass
 class BenchResult:
+    """Hold the median times of one benchmark.
+
+    Parameters
+    ----------
+    name : str
+        What was measured.
+    python_ms, rust_ms : float
+        Median times in milliseconds. Both are equal when only Python ran.
+    speedup : float
+        Python time divided by the time of the engine.
+    n : int
+        Size of the problem.
+    """
+
     name: str
     python_ms: float
     rust_ms: float
@@ -38,6 +52,13 @@ class BenchResult:
     n: int = 0
 
     def row_rust(self) -> str:
+        """Return the table row with both times.
+
+        Returns
+        -------
+        str
+            Row of a Markdown table.
+        """
         return (
             f"| {self.name:<48} | {self.n:>8} | "
             f"{self.python_ms:>10.2f} | {self.rust_ms:>10.2f} | "
@@ -45,12 +66,35 @@ class BenchResult:
         )
 
     def row_py(self) -> str:
+        """Return the table row of a benchmark that has no compiled version.
+
+        Returns
+        -------
+        str
+            Row of a Markdown table.
+        """
         return (
             f"| {self.name:<48} | {self.n:>8} | {self.python_ms:>10.2f} | {'—':>10} | {'—':>10} |"
         )
 
 
 def bench(fn, warmup=2, repeats=5):
+    """Time a function by the clock on the wall.
+
+    Parameters
+    ----------
+    fn : callable
+        Function without arguments.
+    warmup : int
+        Calls before the measurement.
+    repeats : int
+        Calls that are timed.
+
+    Returns
+    -------
+    float
+        Median time of a call in milliseconds.
+    """
     for _ in range(warmup):
         fn()
     times = []
@@ -160,6 +204,7 @@ if HAS_RUST:
 
         # ── Batch mutate ──
         def py_mutate():
+            """Add normal noise to about half of the genes of every genome."""
             out = []
             for g in pop:
                 m = [w + rng.normal(0, 0.1) if rng.random() < 0.5 else w for w in g]
@@ -180,6 +225,7 @@ if HAS_RUST:
 
         # ── Tournament select ──
         def py_tournament():
+            """Pick the best of three random candidates, once for each member of the population."""
             selected = []
             for _ in range(pop_size):
                 idx = rng.choice(len(fitness), size=3, replace=False)
@@ -203,6 +249,7 @@ if HAS_RUST:
         n_div = min(50, pop_size)
 
         def py_diversity():
+            """Add up the squared distances between all pairs of genomes."""
             total = 0.0
             for i in range(n_div):
                 for j in range(i + 1, n_div):
@@ -227,6 +274,7 @@ if HAS_RUST:
         pop_b = pop_b[:min_len]
 
         def py_crossover():
+            """Join the first half of one parent and the second half of the other."""
             children = []
             for a, b in zip(pop_a, pop_b):
                 cx = len(a) // 2
@@ -337,6 +385,7 @@ pattern = np.random.default_rng(42).integers(0, 2, size=256).astype(np.float64)
 for n_steps in [50, 200, 500]:
 
     def run_loop():
+        """Run the adaptive controller for ``n_steps`` and return the number of its adaptations."""
         ctrl = AdaptiveController(budget_c, layer_specs, cfg)
         for _ in range(n_steps):
             ctrl.step(pattern, pattern)
@@ -416,6 +465,7 @@ from sc_neurocore.nas.sc_nas_engine import NASVerilogEmitter
 
 
 def e2e_small():
+    """Search, optimise and emit a network with 10 candidates over 5 generations."""
     r = run_nas(population_size=10, num_generations=5, seed=42)
     best = max(r.pareto_front, key=lambda c: c.accuracy)
     net = [LayerProfile(id=f"L{i}", mac_count=l.neurons) for i, l in enumerate(best.layers)]
@@ -426,6 +476,7 @@ def e2e_small():
 
 
 def e2e_medium():
+    """Search, optimise and emit a network with 30 candidates over 15 generations."""
     r = run_nas(population_size=30, num_generations=15, seed=42)
     best = max(r.pareto_front, key=lambda c: c.accuracy)
     net = [LayerProfile(id=f"L{i}", mac_count=l.neurons) for i, l in enumerate(best.layers)]
@@ -436,6 +487,7 @@ def e2e_medium():
 
 
 def e2e_large():
+    """Search, optimise and emit a network with 50 candidates over 25 generations."""
     r = run_nas(population_size=50, num_generations=25, seed=42)
     best = max(r.pareto_front, key=lambda c: c.accuracy)
     net = [LayerProfile(id=f"L{i}", mac_count=l.neurons) for i, l in enumerate(best.layers)]

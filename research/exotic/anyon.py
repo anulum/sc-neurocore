@@ -4,8 +4,9 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — Fibonacci anyon braiding layer
 
+"""A state vector sized after the fusion space of Fibonacci anyons, and the phases of a swap."""
 
 import numpy as np
 from dataclasses import dataclass
@@ -13,14 +14,22 @@ from dataclasses import dataclass
 
 @dataclass
 class AnyonBraidLayer:
-    """
-    Simulates Topological Quantum Computing using Fibonacci Anyons.
-    Information is encoded in the 'braid' of world-lines.
+    """Apply the phases of a swap to a small state vector.
+
+    The model is reduced: the vector has about ``phi ** (n_anyons - 2)`` entries, where ``phi`` is
+    the golden ratio, and a swap multiplies its first two entries by fixed phases. Phases alone
+    never change what :meth:`measure` returns.
+
+    Parameters
+    ----------
+    n_anyons : int
+        Number of anyons, which decides the length of the vector.
     """
 
     n_anyons: int
 
     def __post_init__(self):
+        """Start in the first basis state and set the two phases."""
         # State vector in the fusion space
         # Dimension scales with Fibonacci sequence
         phi = (1 + np.sqrt(5)) / 2
@@ -35,9 +44,12 @@ class AnyonBraidLayer:
         )
 
     def braid(self, i: int):
-        """
-        Swaps anyon i and i+1.
-        Applies the R-matrix to the local subspace.
+        """Multiply the first two amplitudes by the phases of a swap.
+
+        Parameters
+        ----------
+        i : int
+            Position of the pair. It has no effect: the model does the same for every pair.
         """
         # In this simplified model, we rotate the state vector
         # using the braiding generator logic.
@@ -46,8 +58,12 @@ class AnyonBraidLayer:
             self.state[:2] = self.R @ subspace
 
     def measure(self) -> np.ndarray:
-        """
-        Collapses topological state to bitstream probabilities.
+        """Return how probable each basis state is.
+
+        Returns
+        -------
+        np.ndarray
+            Squared magnitudes of the amplitudes, with a sum of one.
         """
         probs = np.abs(self.state) ** 2
         return probs / np.sum(probs)

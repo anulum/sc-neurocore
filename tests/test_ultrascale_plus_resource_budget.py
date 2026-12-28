@@ -4,7 +4,7 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — Tests of the UltraScale+ resource budgets
 
 """UltraScale+ SKU budget and resource-estimate contract."""
 
@@ -20,6 +20,7 @@ from gen_vivado_project import SUPPORTED_SKUS, sku_baseline
 
 
 def test_zu3eg_and_zu9eg_budget_baselines_are_nonzero_and_dsp48e2() -> None:
+    """Both devices have the part number, multipliers and memory of their data sheet."""
     baseline = sku_baseline()
     assert baseline["zu3eg"]["part"] == "xczu3eg-sbva484-1-e"
     assert baseline["zu3eg"]["dsp_budget"] == 360
@@ -32,6 +33,7 @@ def test_zu3eg_and_zu9eg_budget_baselines_are_nonzero_and_dsp48e2() -> None:
 
 
 def test_dense_shd_scale_estimate_fits_zu3eg_budget_boundary() -> None:
+    """A layer of 64 by 32 needs more multipliers than the small device has, but not more memory."""
     sku = SUPPORTED_SKUS["zu3eg"]
     n_inputs = 64
     n_outputs = 32
@@ -42,6 +44,7 @@ def test_dense_shd_scale_estimate_fits_zu3eg_budget_boundary() -> None:
 
 
 def test_small_control_dense_estimate_fits_zu3eg_budget() -> None:
+    """A layer of 8 by 8 fits the small device."""
     sku = SUPPORTED_SKUS["zu3eg"]
     n_inputs = 8
     n_outputs = 8

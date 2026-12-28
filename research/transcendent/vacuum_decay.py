@@ -4,8 +4,9 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — False vacuum decay field
 
+"""Bubbles of true vacuum that spread over a grid, as a cellular automaton."""
 
 import numpy as np
 from dataclasses import dataclass
@@ -13,9 +14,18 @@ from dataclasses import dataclass
 
 @dataclass
 class FalseVacuumField:
-    """
-    Simulates Scalar Field Vacuum Decay.
-    Computing via Phase Transition Bubbles.
+    """Hold a square grid that starts in the false vacuum.
+
+    Parameters
+    ----------
+    size : int
+        Side length of the grid in cells.
+    false_vacuum_val : float
+        Value of a cell in the false vacuum.
+    true_vacuum_val : float
+        Value of a cell in the true vacuum.
+    barrier_height : float
+        Value that a neighbour has to exceed to turn a cell.
     """
 
     size: int
@@ -24,21 +34,23 @@ class FalseVacuumField:
     barrier_height: float = 0.5
 
     def __post_init__(self):
+        """Fill the grid with the false vacuum."""
         # Initialize in False Vacuum
         self.field = np.full((self.size, self.size), self.false_vacuum_val)
 
     def nucleate(self, x: int, y: int):
-        """
-        Injects a True Vacuum bubble (Logic Input 1).
+        """Put one cell into the true vacuum.
+
+        Parameters
+        ----------
+        x, y : int
+            Column and row of the cell. A cell outside the grid is ignored.
         """
         if 0 <= x < self.size and 0 <= y < self.size:
             self.field[y, x] = self.true_vacuum_val
 
     def step(self):
-        """
-        Propagate bubbles (Phase Transition).
-        True Vacuum expands into False Vacuum (Lower Energy).
-        """
+        """Turn each cell with one of its four neighbours above the barrier; edges are periodic."""
         # Simple Cellular Automaton rule for expansion
         # If neighbor is True, become True (Speed of Light expansion)
 
@@ -59,7 +71,11 @@ class FalseVacuumField:
         self.field[mask] = self.true_vacuum_val
 
     def measure_energy(self) -> float:
-        """
-        Total energy released (Proportional to True Vacuum area).
+        """Count the cells in the true vacuum.
+
+        Returns
+        -------
+        float
+            Number of cells, which stands for the energy set free.
         """
         return np.sum(self.field == self.true_vacuum_val)

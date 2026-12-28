@@ -4,7 +4,9 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — SymbiYosys runner for timing proofs
+
+"""Timing properties of the hardware, and a runner that proves them with SymbiYosys."""
 
 from __future__ import annotations
 
@@ -33,6 +35,13 @@ class TimingProperty:
     description: str = ""
 
     def __post_init__(self) -> None:
+        """Refuse a property that could not be written as Verilog.
+
+        Raises
+        ------
+        ValueError
+            If a name is no plain identifier, the bound is negative or the kind is unknown.
+        """
         if not self.name.replace("_", "").isalnum():
             raise ValueError("property name must be alphanumeric or underscore")
         if self.bound_cycles < 0:
@@ -91,6 +100,13 @@ class TimingProofOrchestrator:
         return Path.cwd()
 
     def unavailable_tools(self) -> tuple[str, ...]:
+        """Name the programs that the proof needs and the search path lacks.
+
+        Returns
+        -------
+        tuple of str
+            Names of the missing programs, empty when the proof can run.
+        """
         missing: list[str] = []
         if shutil.which(self.executable) is None:
             missing.append(self.executable)
@@ -103,6 +119,26 @@ class TimingProofOrchestrator:
         return "\n".join(text.splitlines()[-max_lines:])
 
     def prove(self, *, timeout_s: int = 120) -> ProofResult:
+        """Run the proof in a temporary folder.
+
+        Parameters
+        ----------
+        timeout_s : int
+            Seconds after which the run is stopped.
+
+        Returns
+        -------
+        ProofResult
+            Outcome with the last lines of the output. A proof counts as passed only when the
+            program ends with status 0 and says so. A missing program gives status 127 and no pass.
+
+        Raises
+        ------
+        FileNotFoundError
+            If the script does not exist.
+        subprocess.TimeoutExpired
+            If the run takes longer than ``timeout_s``.
+        """
         missing = self.unavailable_tools()
         if missing:
             return ProofResult(

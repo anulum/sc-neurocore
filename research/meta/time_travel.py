@@ -4,8 +4,9 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — Closed timelike curve layer
 
+"""The search for a message that a closed timelike curve sends back unchanged."""
 
 import logging
 import numpy as np
@@ -16,18 +17,31 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class CTCLayer:
-    """
-    Closed Timelike Curve (Time Travel) Simulation.
-    Finds a self-consistent state where Output(T) == Input(0).
+    """Look for a fixed point of a function on bits.
+
+    Parameters
+    ----------
+    n_bits : int
+        Number of bits of the message.
+    max_iterations : int
+        Number of times that the function is applied at most.
     """
 
     n_bits: int
     max_iterations: int = 100
 
     def compute_self_consistency(self, transform_func):
-        """
-        Iterates the feedback loop until the state stabilizes
-        (Resolving the Grandfather Paradox).
+        """Apply a function to random bits until they stay the same.
+
+        Parameters
+        ----------
+        transform_func : callable
+            Takes and returns an array of ``n_bits`` zeros and ones.
+
+        Returns
+        -------
+        np.ndarray
+            The bits that the function leaves unchanged, or its last result if none were found.
         """
         # Initial guess for the 'future' message
         state = np.random.randint(0, 2, self.n_bits).astype(np.uint8)

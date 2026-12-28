@@ -4,8 +4,9 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — Radiation-hardened layer with triple redundancy
 
+"""A layer whose weights suffer upsets from radiation, and the mean of three runs against them."""
 
 from dataclasses import dataclass
 import numpy as np
@@ -14,15 +15,35 @@ from sc_neurocore.layers.vectorized_layer import VectorizedSCLayer
 
 @dataclass
 class RadHardLayer(VectorizedSCLayer):
-    """
-    Space-Hardened Layer with TMR (Triple Modular Redundancy) logic.
-    Simulates radiation effects (SEU) and correction.
+    """Run a layer with disturbed weights, three times when redundancy is on.
+
+    An upset replaces a weight ``w`` by ``|w - 0.5|`` for one run. The three runs are averaged; no
+    vote between them is taken.
+
+    Parameters
+    ----------
+    seu_rate : float
+        Probability that a run disturbs a weight.
+    tmr_enabled : bool
+        Whether three runs are averaged; otherwise there is one.
     """
 
     seu_rate: float = 0.001  # Probability of bit flip per step
     tmr_enabled: bool = True
 
     def forward(self, input_values):
+        """Run the layer with disturbed weights and restore them.
+
+        Parameters
+        ----------
+        input_values : array-like
+            Input of the underlying layer.
+
+        Returns
+        -------
+        np.ndarray
+            Mean output of three runs, or the output of one without redundancy.
+        """
         # 1. Run 3 parallel instances (TMR)
         if self.tmr_enabled:
             out1 = self._noisy_forward(input_values)

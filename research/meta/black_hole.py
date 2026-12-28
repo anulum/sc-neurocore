@@ -4,8 +4,9 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — Event horizon scrambling layer
 
+"""Bitstreams mixed by a random orthogonal matrix, after scrambling at an event horizon."""
 
 import numpy as np
 from dataclasses import dataclass
@@ -13,15 +14,21 @@ from dataclasses import dataclass
 
 @dataclass
 class EventHorizonLayer:
-    """
-    Simulates information scrambling at a Black Hole Event Horizon.
-    Maps volume information to surface area bits (Holographic Principle).
+    """Mix the rates of several bitstreams and draw new ones from the result.
+
+    Parameters
+    ----------
+    n_inputs : int
+        Number of bitstreams that enter.
+    n_outputs : int
+        Number of bitstreams that leave.
     """
 
     n_inputs: int
     n_outputs: int  # Represents Surface Area (Entropy S = A/4G)
 
     def __post_init__(self):
+        """Draw a random matrix with orthonormal rows or columns."""
         # Scrambling Matrix: Random Unitary (approximated by Orthogonal)
         # Fast Scrambler: spreading information maximally
         self.scrambler = np.random.normal(0, 1, (self.n_outputs, self.n_inputs))
@@ -30,11 +37,20 @@ class EventHorizonLayer:
         self.unitary_scrambler = u @ vh
 
     def scramble(self, input_bitstream: np.ndarray) -> np.ndarray:
-        """
-        Input: (n_inputs, length)
-        Output: (n_outputs, length)
+        """Mix the rates of the inputs and draw the outputs.
 
-        Information is 'smeared' across the output surface.
+        Only the rate of an input counts, not the order of its bits.
+
+        Parameters
+        ----------
+        input_bitstream : np.ndarray
+            Zeros and ones with the shape ``(n_inputs, length)``.
+
+        Returns
+        -------
+        np.ndarray
+            Bytes with the shape ``(n_outputs, length)``. Their rates are the magnitudes of the
+            mixed values divided by the largest of them.
         """
         # Decode to probabilities
         p_in = np.mean(input_bitstream, axis=1)

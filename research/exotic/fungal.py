@@ -4,8 +4,9 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — Mycelium computing layer
 
+"""A network whose busy connections grow and whose idle ones fade, after a mycelium."""
 
 from dataclasses import dataclass
 import numpy as np
@@ -13,9 +14,16 @@ import numpy as np
 
 @dataclass
 class MyceliumLayer:
-    """
-    Fungal Computing Layer.
-    Simulates a dynamic mycelial network that reinforces active paths.
+    """Pass activity on through connections that adapt to their use.
+
+    Parameters
+    ----------
+    n_nodes : int
+        Number of nodes, each connected to every other one.
+    growth_rate : float
+        Growth of a connection for each unit of its flow in a step.
+    decay_rate : float
+        Share of a connection that fades in a step.
     """
 
     n_nodes: int
@@ -23,15 +31,24 @@ class MyceliumLayer:
     decay_rate: float = 0.05
 
     def __post_init__(self):
+        """Draw the connections between different nodes from 0.1 to 0.5."""
         # Conductance Matrix (Weights)
         self.conductance = np.random.uniform(0.1, 0.5, (self.n_nodes, self.n_nodes))
         # Remove self-loops
         np.fill_diagonal(self.conductance, 0)
 
     def step(self, inputs: np.ndarray) -> np.ndarray:
-        """
-        inputs: Activity at nodes.
-        Returns: Propagated activity.
+        """Pass the activity on and adapt the connections to it.
+
+        Parameters
+        ----------
+        inputs : np.ndarray
+            Activity of each node.
+
+        Returns
+        -------
+        np.ndarray
+            Activity that reaches each node, through the connections as they were before the step.
         """
         # Flux = Input * Conductance
         flux = np.dot(inputs, self.conductance)

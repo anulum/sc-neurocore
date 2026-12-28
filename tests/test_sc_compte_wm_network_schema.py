@@ -4,7 +4,7 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — Tests of the Compte working-memory network specification
 
 """Paired schema and public-contract proof for SC-COMPTE-WM-NETWORK."""
 
@@ -33,10 +33,12 @@ def _schemas() -> tuple[dict[str, Any], dict[str, Any]]:
 
 
 def test_sc_network_paired_schemas_are_identical() -> None:
+    """Both forms of the schema hold the same values."""
     assert _schemas()[0] == _schemas()[1]
 
 
 def test_sc_network_schema_matches_public_specification() -> None:
+    """The sizes, rates and conductances are those of the specification."""
     schema, _ = _schemas()
     spec = SCCompteWMNetworkSpec()
     assert schema["metadata"]["identity"] == spec.identity
@@ -50,6 +52,7 @@ def test_sc_network_schema_matches_public_specification() -> None:
 
 
 def test_sc_network_schema_enrols_every_runtime_state_array() -> None:
+    """All nine state arrays are listed with their length and type."""
     arrays = _schemas()[0]["state_arrays"]
     assert set(arrays) == {
         "v_exc_mv",
@@ -67,6 +70,7 @@ def test_sc_network_schema_enrols_every_runtime_state_array() -> None:
 
 
 def test_sc_network_schema_matches_behavior_protocol() -> None:
+    """Cue, distractor and response are those of the behaviour protocol."""
     encoded = _schemas()[0]["behavior_protocol"]
     protocol = SCCompteWMBehaviorProtocol()
     cue, distractor, response = protocol.stimuli()
@@ -85,6 +89,7 @@ def test_sc_network_schema_matches_behavior_protocol() -> None:
 
 
 def test_sc_network_schema_states_honest_hardware_boundary() -> None:
+    """The schema claims no equal hardware and lists what a report has to disclose."""
     hardware = _schemas()[0]["hardware_boundary"]
     assert hardware["full_network_binary64_equivalence_claimed"] is False
     assert hardware["representative_required"] is True

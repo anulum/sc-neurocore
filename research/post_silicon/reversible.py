@@ -4,7 +4,9 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — Reversible Toffoli layer
+
+"""The Toffoli gate on bitstreams, and an AND gate that loses no information."""
 
 from __future__ import annotations
 
@@ -14,19 +16,27 @@ from dataclasses import dataclass
 
 @dataclass
 class ReversibleLayer:
-    """
-    Simulates Reversible (Adiabatic) Logic.
-    Uses Toffoli (CCNOT) gates which are universal and reversible.
-    (a, b, c) -> (a, b, c XOR (a AND b))
+    """Compute with the gate ``(a, b, c) -> (a, b, c XOR (a AND b))``.
+
+    The gate is its own inverse.
     """
 
     def toffoli_gate(
         self, a: np.ndarray, b: np.ndarray, c: np.ndarray
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """
-        Applies Toffoli gate to bitstreams.
-        Input: Control a, Control b, Target c
-        Output: a, b, c'
+        """Apply the gate to three bitstreams.
+
+        Parameters
+        ----------
+        a, b : np.ndarray
+            Controls, as whole numbers or booleans.
+        c : np.ndarray
+            Target.
+
+        Returns
+        -------
+        tuple of np.ndarray
+            Both controls as they came, and the new target.
         """
         # c' = c XOR (a AND b)
         and_ab = np.bitwise_and(a, b)
@@ -36,17 +46,34 @@ class ReversibleLayer:
     def reverse_toffoli(
         self, a: np.ndarray, b: np.ndarray, c_prime: np.ndarray
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """
-        Reverses the Toffoli gate.
-        Toffoli is its own inverse!
+        """Undo the gate by applying it again.
+
+        Parameters
+        ----------
+        a, b : np.ndarray
+            Controls.
+        c_prime : np.ndarray
+            Target that the gate returned.
+
+        Returns
+        -------
+        tuple of np.ndarray
+            Both controls and the original target.
         """
         return self.toffoli_gate(a, b, c_prime)
 
     def forward(self, input_a: np.ndarray, input_b: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        """
-        Simulates an AND gate reversibly.
-        We need a 'c' ancilla initialized to 0.
-        Output is (a, b, result). We return result and garbage (a,b).
+        """Compute ``a AND b`` with a target that starts at zero.
+
+        Parameters
+        ----------
+        input_a, input_b : np.ndarray
+            Bitstreams of the same shape.
+
+        Returns
+        -------
+        tuple
+            The result, and the pair of inputs that is needed to undo the step.
         """
         # Ancilla 'c' is 0
         c = np.zeros_like(input_a)

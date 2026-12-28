@@ -4,8 +4,9 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — Matrioshka brain network
 
+"""Nested shells that pass a signal outwards, after the idea of a Matrioshka brain."""
 
 import numpy as np
 from dataclasses import dataclass
@@ -13,21 +14,36 @@ from dataclasses import dataclass
 
 @dataclass
 class DysonSwarmNet:
-    """
-    Simulates a Matrioshka Brain (Dyson Swarm Computing).
-    Hierarchical nested shells processing at different 'temperatures'.
+    """Pass a signal through shells, each of which hands on four fifths of its result.
+
+    Parameters
+    ----------
+    n_shells : int
+        Number of shells, at least one.
+    n_nodes_per_shell : int
+        Number of values that a shell holds.
     """
 
     n_shells: int
     n_nodes_per_shell: int
 
     def __post_init__(self):
+        """Start with every shell at zero."""
         # Each shell has its own compute field
         self.shells = [np.zeros(self.n_nodes_per_shell) for _ in range(self.n_shells)]
 
     def process(self, input_energy: np.ndarray) -> np.ndarray:
-        """
-        Energy (data) flows from Inner Shell (Hot) to Outer Shell (Cold).
+        """Send values from the innermost shell to the outermost one.
+
+        Parameters
+        ----------
+        input_energy : np.ndarray
+            Values that enter the innermost shell.
+
+        Returns
+        -------
+        np.ndarray
+            Hyperbolic tangent that the outermost shell holds.
         """
         data = input_energy
         for i in range(self.n_shells):

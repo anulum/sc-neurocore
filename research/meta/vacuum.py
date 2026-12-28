@@ -4,8 +4,9 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — Vacuum fluctuation noise source
 
+"""Random bits whose neighbouring channels are correlated, after the Casimir effect."""
 
 import numpy as np
 from dataclasses import dataclass
@@ -13,17 +14,32 @@ from dataclasses import dataclass
 
 @dataclass
 class VacuumNoiseSource:
-    """
-    Simulates harvesting computation from Vacuum Fluctuations (Zero Point Energy).
-    Uses the Casimir effect logic to correlate noise streams.
+    """Draw bits from noise in which each channel also hears the one before it.
+
+    Parameters
+    ----------
+    dimension : int
+        Number of channels.
+    plate_distance : float
+        The share of the neighbour is ``0.1 / plate_distance ** 4``.
     """
 
     dimension: int
     plate_distance: float = 1.0  # Smaller distance -> higher energy/correlation
 
     def generate_virtual_bits(self, length: int) -> np.ndarray:
-        """
-        Produces bitstreams derived from simulated quantum fluctuations.
+        """Draw the bits of all channels.
+
+        Parameters
+        ----------
+        length : int
+            Number of bits of a channel.
+
+        Returns
+        -------
+        np.ndarray
+            Bytes with the shape ``(dimension, length)``. The probability of a one lies between 0.4
+            and 0.6 and is one half on average.
         """
         # 1. Generate Raw Vacuum Noise (Gaussian White Noise)
         noise = np.random.normal(0, 1.0, (self.dimension, length))

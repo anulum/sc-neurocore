@@ -4,8 +4,9 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — Planetary sensor grid
 
+"""Measurements of a planet brought together on one grid of nodes."""
 
 import numpy as np
 from dataclasses import dataclass
@@ -14,17 +15,29 @@ from typing import Dict
 
 @dataclass
 class PlanetarySensorGrid:
-    """
-    Planetary-Scale Computing (Gaia Interface).
-    Aggregates global telemetry into an SC computational field.
+    """Average measurements node by node.
+
+    Parameters
+    ----------
+    n_nodes : int
+        Number of nodes.
     """
 
     n_nodes: int = 1000000  # Default 1M nodes
 
     def aggregate_field(self, telemetry_data: Dict[str, np.ndarray]) -> np.ndarray:
-        """
-        Fuses multi-regional telemetry (e.g. Temperature, CO2, Humidity)
-        into a global probability field for the SC processor.
+        """Scale each measurement to its own range and average them.
+
+        Parameters
+        ----------
+        telemetry_data : dict of str to np.ndarray
+            Values by quantity, for the first nodes of the grid. There are at most ``n_nodes`` of
+            each.
+
+        Returns
+        -------
+        np.ndarray
+            A value from 0 to 1 for each node. A node without a value counts as zero in the average.
         """
         field = np.zeros(self.n_nodes)
         count = 0

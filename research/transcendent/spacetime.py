@@ -4,8 +4,9 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — Spin network
 
+"""A graph of spins that grows by one kind of move, after loop quantum gravity."""
 
 import numpy as np
 from dataclasses import dataclass, field
@@ -14,6 +15,18 @@ from typing import List
 
 @dataclass
 class SpinNode:
+    """Hold a node of the graph.
+
+    Parameters
+    ----------
+    id : int
+        Position of the node in the network.
+    spin : float
+        Spin number ``j``, a multiple of one half.
+    links : list of int
+        Numbers of the nodes to which it leads.
+    """
+
     id: int
     spin: float = 0.5  # j value (volume quantum)
     links: List[int] = field(default_factory=list)
@@ -21,23 +34,32 @@ class SpinNode:
 
 @dataclass
 class SpinNetwork:
-    """
-    Loop Quantum Gravity Spin Network.
-    Computing via topological evolution of spacetime graph.
+    """Start as a ring of nodes with spin one half.
+
+    Parameters
+    ----------
+    n_nodes : int
+        Number of nodes at the start.
     """
 
     n_nodes: int
 
     def __post_init__(self):
+        """Link each node to the next one and the last to the first."""
         # Create a simple connected graph
         self.nodes = [
             SpinNode(i, spin=0.5, links=[(i + 1) % self.n_nodes]) for i in range(self.n_nodes)
         ]
 
     def pachner_move_1_3(self, node_idx: int):
-        """
-        Simulates 1->3 Pachner move (Vertex subdivision).
-        Increases volume/complexity.
+        """Add two nodes that form a loop with an existing one.
+
+        The move is reduced: the links that the node already has stay with it.
+
+        Parameters
+        ----------
+        node_idx : int
+            Number of the existing node.
         """
         # Create 2 new nodes
         n1_id = len(self.nodes)
@@ -54,9 +76,12 @@ class SpinNetwork:
         self.nodes[n2_id].links.append(node_idx)
 
     def calculate_volume(self) -> float:
-        """
-        Volume of space = Sum of contributions from nodes.
-        V ~ Sum( sqrt(j(j+1)) )
+        """Add up the contributions of all nodes.
+
+        Returns
+        -------
+        float
+            Sum of ``sqrt(j * (j + 1))``, without a unit.
         """
         total_vol = 0.0
         for node in self.nodes:

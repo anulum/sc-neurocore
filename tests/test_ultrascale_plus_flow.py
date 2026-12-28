@@ -4,7 +4,7 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — Tests of the UltraScale+ batch flow
 
 """Vivado-gated UltraScale+ batch-flow contract."""
 
@@ -27,6 +27,7 @@ ZU9EG_XDC = REPO_ROOT / "hdl" / "targets" / "ultrascale_plus" / "zu9eg.xdc"
 
 
 def test_ultrascale_plus_flow_files_avoid_unverified_pin_locations() -> None:
+    """The constraints set a clock and no pins, and the build scripts read the project."""
     for path in [ZU3EG_XDC, ZU9EG_XDC]:
         text = path.read_text(encoding="utf-8")
         assert "create_clock" in text
@@ -38,6 +39,7 @@ def test_ultrascale_plus_flow_files_avoid_unverified_pin_locations() -> None:
 
 
 def test_ultrascale_plus_vivado_ci_builds_zu3eg_bitstream(tmp_path: Path) -> None:
+    """Vivado builds a bitstream of a small design, on a machine that has it."""
     if os.environ.get("MIF_VIVADO_CI") != "1":
         pytest.skip("NEU-C.1 Vivado-CI gated: set MIF_VIVADO_CI=1 on a Vivado 2024.2 runner")
     vivado = shutil.which("vivado")

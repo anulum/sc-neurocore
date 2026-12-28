@@ -4,8 +4,9 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — Delay-tolerant interstellar network
 
+"""A network node that stores packets until its link is up."""
 
 import logging
 import numpy as np
@@ -17,6 +18,18 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class Packet:
+    """Hold data on its way.
+
+    Parameters
+    ----------
+    id : int
+        Number of the packet.
+    data : np.ndarray
+        What it carries.
+    ttl : int
+        Hops that are left. Nothing here drops a packet whose hops are used up.
+    """
+
     id: int
     data: np.ndarray
     ttl: int = 1000  # Time To Live (Years)
@@ -24,9 +37,16 @@ class Packet:
 
 @dataclass
 class InterstellarDTN:
-    """
-    Delay-Tolerant Networking (DTN) for Interstellar Communication.
-    Uses 'Store-and-Forward' architecture.
+    """Store packets and forward them in the order of their arrival.
+
+    Parameters
+    ----------
+    node_id : str
+        Name of the node.
+    buffer : list of Packet
+        Packets that wait.
+    link_availability : float
+        Probability that the link is up in a step.
     """
 
     node_id: str
@@ -34,13 +54,23 @@ class InterstellarDTN:
     link_availability: float = 0.1  # Probability of link up
 
     def receive(self, packet: Packet):
-        """Store packet in non-volatile memory."""
+        """Add a packet to those that wait.
+
+        Parameters
+        ----------
+        packet : Packet
+            The packet.
+        """
         self.buffer.append(packet)
         logger.debug("DTN Node %s: Packet %d buffered.", self.node_id, packet.id)
 
     def step(self) -> Optional[Packet]:
-        """
-        Attempt to forward a packet.
+        """Forward the oldest packet if the link is up.
+
+        Returns
+        -------
+        Packet or None
+            The packet with one hop less, or None when the link is down or no packet waits.
         """
         if not self.buffer:
             return None

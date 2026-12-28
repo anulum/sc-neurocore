@@ -4,17 +4,23 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — Synthetic cell computer
 
+"""Two substances in a cell that react to a third one."""
 
 from dataclasses import dataclass
 
 
 @dataclass
 class CellularComputer:
-    """
-    Simulates computing inside a Synthetic Cell.
-    Logic is driven by Brownian motion collisions between molecules and enzymes.
+    """Count the molecules of two reactants.
+
+    Parameters
+    ----------
+    n_molecules_a, n_molecules_b : int
+        Molecules of each reactant in the cell.
+    reaction_rate : float
+        Reactions in a step for each pair of molecules.
     """
 
     n_molecules_a: int = 0
@@ -22,9 +28,18 @@ class CellularComputer:
     reaction_rate: float = 0.1
 
     def step(self, inject_a: int, inject_b: int) -> int:
-        """
-        Inject reactants, simulate collisions, release product C.
-        Returns amount of C produced (Spike output).
+        """Add molecules and let them react.
+
+        Parameters
+        ----------
+        inject_a, inject_b : int
+            Molecules that are added.
+
+        Returns
+        -------
+        int
+            Molecules of the product, ``reaction_rate * a * b`` rounded down and at most as many as
+            the scarcer reactant has.
         """
         self.n_molecules_a += inject_a
         self.n_molecules_b += inject_b

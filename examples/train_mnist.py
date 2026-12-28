@@ -5,16 +5,18 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — SNN training on MNIST with surrogate gradients
 
-# SC-NeuroCore — Train SNN on MNIST with surrogate gradients
-#
-# Usage:
-#   python examples/train_mnist.py              # feedforward SNN
-#   python examples/train_mnist.py --conv       # convolutional SNN
-#   python examples/train_mnist.py --epochs 10  # more epochs
-#
-# Requires: pip install sc-neurocore[research] torchvision
+"""Train a spiking network on MNIST with surrogate gradients.
+
+Usage::
+
+    python examples/train_mnist.py              # feedforward network
+    python examples/train_mnist.py --conv       # convolutional network
+    python examples/train_mnist.py --epochs 10  # more epochs
+
+It needs ``pip install sc-neurocore[research] torchvision`` and downloads the data once.
+"""
 
 from __future__ import annotations
 
@@ -37,6 +39,7 @@ from sc_neurocore.training import (
 
 
 def main():
+    """Read the options, train the network and print its accuracy after each epoch."""
     parser = argparse.ArgumentParser(description="SC-NeuroCore MNIST SNN training")
     parser.add_argument("--epochs", type=int, default=5)
     parser.add_argument("--batch-size", type=int, default=128)

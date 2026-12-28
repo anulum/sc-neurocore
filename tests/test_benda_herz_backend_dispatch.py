@@ -4,7 +4,9 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — Tests of the Benda-Herz backend dispatch
+
+"""Every backend of the Benda-Herz model gives the result of the Python reference."""
 
 from __future__ import annotations
 import numpy as np
@@ -15,6 +17,7 @@ DRIVE = np.tile(np.array([0.0, 1.0, 4.0, 9.0]), 64)
 
 
 def test_python_reference_receipt() -> None:
+    """The Python reference keeps its events and final state for a fixed drive."""
     result = simulate_benda_herz(np.tile(DRIVE, 2), backend="python")
     assert int(np.sum(result["events"])) == 3
     assert result["a_final"] == pytest.approx(2.6220722275910986, abs=1e-14)
@@ -23,6 +26,7 @@ def test_python_reference_receipt() -> None:
 
 @pytest.mark.parametrize("backend", ["rust", "julia", "go", "mojo"])
 def test_native_backend_matches_python(backend: str) -> None:
+    """A compiled backend spikes at the same steps and stays within its tolerance."""
     if not backend_available(backend):
         pytest.skip(f"{backend} unavailable")
     expected = simulate_benda_herz(DRIVE, backend="python")
@@ -37,5 +41,6 @@ def test_native_backend_matches_python(backend: str) -> None:
 
 
 def test_unknown_backend_fails() -> None:
+    """A backend that does not exist is refused by name."""
     with pytest.raises(ValueError, match="unknown"):
         simulate_benda_herz([1.0], backend="cuda")

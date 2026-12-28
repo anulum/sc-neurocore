@@ -4,8 +4,9 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — Recursive self-improvement model
 
+"""A rule that raises the weights of a layer where they change most from cell to cell."""
 
 import numpy as np
 from dataclasses import dataclass
@@ -13,14 +14,21 @@ from dataclasses import dataclass
 
 @dataclass
 class RecursiveSelfImprover:
-    """
-    Simulates a Singularity Architecture.
-    The network analyzes its own weights and generates improvements.
-    """
+    """Raise the weights of a layer by one per cent of their local slope."""
 
     def improve(self, layer):
-        """
-        Analyzes weights and applies a 'intelligence explosion' gradient.
+        """Raise the weights of a layer in place.
+
+        Parameters
+        ----------
+        layer : object
+            A layer with a two-dimensional array ``weights``. Its packed copy is renewed if it has
+            one.
+
+        Returns
+        -------
+        float or None
+            Mean rise before the weights are kept from 0 to 1, or None for a layer without weights.
         """
         if not hasattr(layer, "weights"):
             return

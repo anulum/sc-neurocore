@@ -4,7 +4,7 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — Tests of the UltraScale+ target and its Vivado project generator
 
 """UltraScale+ target compiler and Vivado-project generator contract."""
 
@@ -21,11 +21,13 @@ from gen_vivado_project import generate_tcl, load_manifest
 
 
 def test_ultrascale_plus_rust_target_contracts(cargo_lib_test) -> None:
+    """The Rust tests of the target pass."""
     completed = cargo_lib_test("ultrascale_plus")
     assert completed.returncode == 0
 
 
 def test_gen_vivado_project_emits_zu3eg_tcl_without_unverified_dsp_claims(tmp_path: Path) -> None:
+    """The project names the part and the clock and claims no number of multipliers."""
     source = tmp_path / "top.sv"
     source.write_text(
         "module top(input wire clk, input wire rst_n, output wire out); assign out = clk & rst_n; endmodule\n",
@@ -63,6 +65,7 @@ def test_gen_vivado_project_emits_zu3eg_tcl_without_unverified_dsp_claims(tmp_pa
 
 
 def test_gen_vivado_project_rejects_unknown_sku(tmp_path: Path) -> None:
+    """A device that is not supported is refused with the list of those that are."""
     source = tmp_path / "top.sv"
     source.write_text("module top; endmodule\n", encoding="utf-8")
     xdc = tmp_path / "base.xdc"

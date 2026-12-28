@@ -4,7 +4,9 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — Sum of several system states, normalised to one vector
+
+"""Several state vectors brought together in one of unit length."""
 
 from __future__ import annotations
 
@@ -14,14 +16,22 @@ from dataclasses import dataclass
 
 @dataclass
 class OmegaIntegrator:
-    """
-    Simulates Omega Point Integration.
-    Final state where all information is unified.
-    """
+    """Add state vectors and scale the sum to unit length."""
 
     def unify(self, system_states: list[np.ndarray]) -> np.ndarray:
-        """
-        Losslessly integrates multiple bitstreams into a single 'God Qubit' state.
+        """Add the states and divide by the length of the sum.
+
+        The single states cannot be recovered from the result.
+
+        Parameters
+        ----------
+        system_states : list of np.ndarray
+            States of the same shape.
+
+        Returns
+        -------
+        np.ndarray
+            The scaled sum, or an empty array without states.
         """
         if not system_states:
             return np.array([])

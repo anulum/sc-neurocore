@@ -4,7 +4,7 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — Tests of the Go Compte working-memory network: parity, docs and record
 
 """Custody tests for the complete documented Go SC Compte network lane."""
 
@@ -42,6 +42,7 @@ def _environment() -> dict[str, str]:
 
 
 def test_go_network_native_parity_suite() -> None:
+    """The package's own tests pass when Go runs them afresh."""
     executed = subprocess.run(
         ["go", "test", "./sc_compte_wm_network", "-count=1"],
         cwd=GO_ROOT,
@@ -56,6 +57,7 @@ def test_go_network_native_parity_suite() -> None:
 
 
 def test_go_network_public_surface_has_godoc() -> None:
+    """Each public name has a comment, and the package page names the model."""
     source = SOURCE.read_text(encoding="utf-8")
     for declaration in (
         "type Spec struct",
@@ -84,6 +86,7 @@ def test_go_network_public_surface_has_godoc() -> None:
 
 
 def test_go_benchmark_receipt_is_source_bound_and_matches_python() -> None:
+    """The recorded run has the spikes of the Python run and the digests of the committed files."""
     payload = json.loads(RESULT.read_text(encoding="utf-8"))
     python = json.loads(PYTHON_RESULT.read_text(encoding="utf-8"))
     assert payload["model"] == "SC-COMPTE-WM-NETWORK"

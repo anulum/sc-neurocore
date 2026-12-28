@@ -5,7 +5,7 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — Norse to NIR to SC-NeuroCore round trip
 
 # SC-NeuroCore -- Norse -> NIR -> SC-NeuroCore roundtrip
 #
@@ -84,6 +84,20 @@ class NorseRecurrentSNN(nn.Module):
         self.lif2 = norse.LIFCell()
 
     def forward(self, x):
+        """Run one step without the recurrent weights.
+
+        They belong to the NIR graph, where they lead from the first cell back to itself.
+
+        Parameters
+        ----------
+        x : torch.Tensor
+            Input with four values in its last axis.
+
+        Returns
+        -------
+        torch.Tensor
+            Spikes of the two output cells.
+        """
         z = self.fc1(x)
         z, _ = self.lif1(z)
         z = self.fc2(z)
@@ -151,6 +165,7 @@ def build_norse_nir_graph():
 
 
 def main():
+    """Build the graph, save and load it, simulate it, export it again and compare both graphs."""
     print("SC-NeuroCore <- Norse NIR Roundtrip")
     print("=" * 50)
 
