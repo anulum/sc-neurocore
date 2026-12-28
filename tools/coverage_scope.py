@@ -99,11 +99,12 @@ def read_scope(root: Path) -> Scope:
     omitted: set[str] = set()
     rows: list[Omission] = []
     anchor = root.resolve()
+    located = {name: str(anchor / name) for name in sizes}
     for pattern in patterns:
         read = portable(pattern)
         rooted = read if read.startswith(("*", "?")) else str(anchor / read)
         matcher = GlobMatcher([rooted], "omit")
-        matched = [name for name in sizes if matcher.match(str(anchor / name))]
+        matched = [name for name, path in located.items() if matcher.match(path)]
         omitted.update(matched)
         rows.append(Omission(pattern, len(matched), sum(sizes[name] for name in matched)))
     return Scope(
