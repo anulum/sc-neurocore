@@ -252,6 +252,27 @@ describe("buildGuidedRunController", () => {
     );
   });
 
+  it("blocks a co-simulation whose integrator has no bit-exact path", async () => {
+    const calls: GuidedRunActionKey[] = [];
+    const controller = buildGuidedRunController({
+      cosimConfigured: false,
+      exportReady: false,
+      flow: flow({
+        analysisComplete: true,
+        compileComplete: true,
+        cosimApplicable: true,
+        simulationComplete: true,
+        trainingSkipped: true,
+      }),
+      sourceMode: "model",
+    }, actions(calls));
+
+    const reason = "Selected integrator has no bit-exact co-simulation path.";
+    expect(controller).toMatchObject({ blockerReason: reason, nextActionKey: "blocked" });
+    await expect(controller.runNextStep()).resolves.toEqual({ error: reason, ok: false });
+    expect(calls).toEqual([]);
+  });
+
   it("reports failed actions without claiming progress", async () => {
     const controller = buildGuidedRunController({
       exportReady: false,

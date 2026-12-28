@@ -260,6 +260,15 @@ describe("receipt identity in the cart", () => {
     expect(bundle.entries[0]?.receipt_id).toBe("simulation.abc123");
   });
 
+  it("exports an entry without a class or a source as unclassified and from no source", async () => {
+    const queued = enqueueEvidenceCartArtefact(emptyEvidenceCart(), {
+      classification: "  ", kind: "other", label: "A note", payload: { text: "seen" }, sourceName: "  ",
+    });
+    expect(await buildEvidenceCartExport(queued.cart)).toMatchObject({
+      entries: [{ classification: "unclassified", label: "A note", source_name: null }],
+    });
+  });
+
   it("reports no identity for a payload that carries none", () => {
     expect(evidenceCartReceiptId({ spikes: [1] })).toBeNull();
     expect(evidenceCartReceiptId(null)).toBeNull();

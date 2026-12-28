@@ -122,6 +122,16 @@ describe("multiModelDriveNote", () => {
     );
   });
 
+  it("says the frequency of a drive that has one", () => {
+    const sine = run({
+      model_name: "LIF",
+      experiment: { protocol: { kind: "sine", current: 10, frequency_hz: 37.5 } },
+    } as unknown as Partial<SimulateResponse>);
+    expect(multiModelDriveNote([sine, sine])).toBe(
+      "Every model had the same drive (sine, I = 10 at 37.5 Hz), read in each model's own current units.",
+    );
+  });
+
   it("says nothing it cannot read from the runs", () => {
     expect(multiModelDriveNote([run()])).toBeNull();
     expect(multiModelDriveNote([])).toBeNull();

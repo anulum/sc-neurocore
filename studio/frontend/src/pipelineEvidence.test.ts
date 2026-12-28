@@ -41,6 +41,13 @@ describe("pipeline evidence model", () => {
       target: "GOWIN",
     });
   });
+
+  it("says that the step is unknown when a failed run names none", () => {
+    expect(buildPipelineEvidenceModel({ error: "Refused", success: false, target: "ecp5" })).toMatchObject({
+      status: "failed",
+      step: "unknown",
+    });
+  });
 });
 
 describe("pipeline stop reasons", () => {

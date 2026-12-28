@@ -122,6 +122,13 @@ describe("decideSimulationEnqueue", () => {
     expect(failed).toEqual({ action: "skip", reason: "simulation_run_failed", cart });
   });
 
+  it("queues a run of a model without a name as one of an unknown model", () => {
+    const queued = decideSimulationEnqueue(emptyEvidenceCart(), {
+      runSucceeded: true, sourceMode: "model", selectedModelName: "  ", result: simulateResult({ model_name: undefined }),
+    });
+    expect(queued.cart.items).toMatchObject([{ sourceName: "unknown-model", payload: { model_name: "unknown-model" } }]);
+  });
+
   it("refuses a second copy of an entry, also when another one stands between, and takes every other result", () => {
     const run = (digest: string) => {
       const result = simulateResult();

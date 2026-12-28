@@ -110,6 +110,12 @@ describe("simulation raw-trace accessors", () => {
     expect(rawStepAtTime(legacyResult, 0.2)).toBe(1);
     expect(rawStepAtTime(legacyResult, 0.0)).toBe(0);
   });
+
+  it("maps every cursor time to the start of a run that shows no point", () => {
+    const empty: SimulateResponse = { ...custodyResult, time: [], states: { v: [] }, current_trace: [] };
+    expect(displayPositionAtTime(empty, 0.4)).toBe(0);
+    expect(rawStepAtTime(empty, 0.4)).toBe(0);
+  });
 });
 
 it("keeps an explicit raw omission separate from legacy complete traces", () => {

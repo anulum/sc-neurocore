@@ -345,4 +345,8 @@ describe("the key a colour pair is recorded under", () => {
 
     expect(small).not.toBe(large);
   });
+
+  it("says that the ground is unknown instead of naming a colour for it", () => {
+    expect(contrastKey(judge(sample({ background: null, foreground: { a: 0.5, b: 3, g: 2, r: 1 } })))).toBe("1,2,3 on ? @4.5");
+  });
 });

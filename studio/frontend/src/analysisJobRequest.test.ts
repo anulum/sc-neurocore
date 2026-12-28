@@ -142,6 +142,12 @@ describe("buildAnalysisJobRequest fail-closed conditions", () => {
         { analysis: "sensitivity" },
       ),
     ).toEqual({ ok: false, error: "analysis_request_model_params_invalid" });
+    expect(
+      buildAnalysisJobRequest({ ...odeInput, odeParams: { tau: Number.NaN } }, { analysis: "sensitivity" }),
+    ).toEqual({ ok: false, error: "analysis_request_ode_params_invalid" });
+    expect(
+      buildAnalysisJobRequest({ ...odeInput, odeInit: { v: Number.NEGATIVE_INFINITY } }, { analysis: "sensitivity" }),
+    ).toEqual({ ok: false, error: "analysis_request_ode_init_invalid" });
     expect(validateStudioSimulationCoreNumerics(modelInput)).toBeNull();
   });
 
@@ -169,6 +175,14 @@ describe("buildAnalysisJobRequest fail-closed conditions", () => {
         },
       }),
     ).toEqual({ ok: false, error: "analysis_request_heatmap_param_blank" });
+    for (const values of [[Number.NaN, 2], [1, Number.POSITIVE_INFINITY]] as const) {
+      expect(
+        buildAnalysisJobRequest(modelInput, {
+          analysis: "heatmap",
+          sweep: { sweepParamX: "tau", parameterValueX: values[0], sweepParamY: "capacitance", parameterValueY: values[1] },
+        }),
+      ).toEqual({ ok: false, error: "analysis_request_heatmap_value_invalid" });
+    }
   });
 
   it("rejects identical heatmap axes", () => {

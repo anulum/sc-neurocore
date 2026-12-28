@@ -107,6 +107,13 @@ describe("locating a failure", () => {
     expect(located.attribute).toBe("params.tau");
   });
 
+  it("keeps the message of a population the graph no longer holds", () => {
+    const field = "populations[5].count";
+    expect(studioGraphIssueLocations([{ field, message: COUNT_ISSUE.message }], POPULATIONS, PROJECTIONS)).toMatchObject([
+      { id: null, kind: "graph", message: COUNT_ISSUE.message, subject: field },
+    ]);
+  });
+
   it("keeps an index the graph no longer holds instead of dropping the message", () => {
     // The graph can change between the request and the answer. A message that
     // cannot be placed still has to be read.

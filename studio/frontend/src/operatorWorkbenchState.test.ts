@@ -289,6 +289,18 @@ describe("buildOperatorWorkbenchState", () => {
     });
   });
 
+  it("shows the message of the run under way, and names a run it does not know", () => {
+    const card = (overrides: Partial<OperatorWorkbenchInputs>) =>
+      buildOperatorWorkbenchState(inputs({ isSimulating: true, ...overrides })).cards.find(({ key }) => key === "simulation");
+
+    expect(card({ busyWith: "Simulation", progressMessage: "Step 40 of 100" })).toMatchObject({
+      detail: "Step 40 of 100", value: "Running",
+    });
+    expect(card({})).toMatchObject({
+      detail: "Another run is running; a simulation can start when it ends", value: "Waiting",
+    });
+  });
+
   it("warns when operator evidence health is degraded", () => {
     const degraded = operatorStatus({
       audit: {

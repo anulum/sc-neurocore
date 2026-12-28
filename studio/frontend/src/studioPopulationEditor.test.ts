@@ -186,6 +186,16 @@ describe("the parameters the model contract declares", () => {
     expect(fieldOf(fields, "params.v").help).toContain("no default");
   });
 
+  it("says so for a whole number too", () => {
+    const contract: PopulationModelContract = {
+      ...CONTRACT, parameters: [{ default: null, kind: "int", name: "refractory_steps" }],
+    };
+    expect(fieldOf(studioPopulationParameterFields(population(), contract), "params.refractory_steps")).toMatchObject({
+      help: "Whole number; the model declares no default.",
+      value: "",
+    });
+  });
+
   it("says a whole-number parameter is one", () => {
     expect(
       fieldOf(studioPopulationParameterFields(population(), CONTRACT), "params.refractory_steps")
@@ -282,6 +292,17 @@ describe("a validation failure on a field", () => {
       "Population Inh 0 count must be a positive integer",
     ]);
     expect(studioPopulationFieldErrors(located, "p1").get("count")).toHaveLength(1);
+  });
+
+  it("keeps every failure of one input, in the order the server named them", () => {
+    const second: StudioGraphIssueLocation = {
+      attribute: "count", field: "populations[0].count", id: "p1", kind: "population",
+      message: "Population Exc 0 count is above the limit", subject: "Exc 0",
+    };
+    expect(studioPopulationFieldErrors([...located, second], "p1").get("count")).toEqual([
+      "Population Exc 0 count must be a positive integer",
+      "Population Exc 0 count is above the limit",
+    ]);
   });
 });
 
