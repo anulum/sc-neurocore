@@ -2057,7 +2057,7 @@
       "@id": "https://github.com/anulum/sc-neurocore",
       "@type": "SoftwareApplication",
       "name": "SC-NeuroCore: A Deterministic Stochastic Computing Framework for Neuromorphic Hardware Design",
-      "version": "4.3.0",
+      "version": "5.0.0",
       "url": "https://github.com/anulum/sc-neurocore",
       "identifier": "https://doi.org/10.5281/zenodo.18881374"
     },
@@ -3687,7 +3687,7 @@
       "name": "install_profile_audit.json",
       "contentSize": "7939",
       "encodingFormat": "application/json",
-      "sha256": "37723ccf2c1a247387cd680a497a289c51ed4560319fe3e0020e94458d4f45b2"
+      "sha256": "6683445791c4149a0785bc6c49f84820028d744836edbb2ce095cb1936c758a2"
     },
     {
       "@id": "installed_codec_backends.json",

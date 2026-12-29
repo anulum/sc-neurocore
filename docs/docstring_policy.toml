@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6895
+expected_file_count = 6896
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -946,6 +946,10 @@ rationale = "Drift, seeds and bounds of the learning layer"
 [[file]]
 path = "tests/test_quantum_qec_contracts.py"
 rationale = "What the repetition code corrects and refuses"
+
+[[file]]
+path = "tests/test_release_surface_consistency.py"
+rationale = "Hold the public pages, the changelog and the engine manifests to the version of the package."
 
 [[file]]
 path = "tests/test_row_order_engine_binding.py"

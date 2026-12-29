@@ -137,7 +137,7 @@
       ],
       "name": "sc-neurocore",
       "type": "application",
-      "version": "4.3.0"
+      "version": "5.0.0"
     },
     "properties": [
       {
@@ -194,7 +194,7 @@
           ],
           "name": "cyclonedx-py",
           "type": "application",
-          "version": "8.0.1"
+          "version": "9.0.2"
         },
         {
           "description": "Python library for CycloneDX",
@@ -243,7 +243,7 @@
           ],
           "name": "cyclonedx-python-lib",
           "type": "library",
-          "version": "11.12.0"
+          "version": "11.14.0"
         }
       ]
     }

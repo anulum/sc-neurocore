@@ -38,7 +38,7 @@
 
 **Stochastic computing and neuromorphic hardware co-design toolkit**
 
-**Version:** 4.3.0
+**Version:** 5.0.0, in preparation on `main`. The latest release is 4.3.0.
 
 SC-NeuroCore is a research-to-hardware software stack for designing spiking and stochastic neural systems, validating their numerical behaviour, and moving selected models toward FPGA, ASIC, and embedded neuromorphic deployment. It combines a Python public API, an optional Rust acceleration engine, SystemVerilog generation paths, benchmark evidence, and polyglot research mirrors for selected kernels.
 
@@ -162,7 +162,7 @@ SC-NeuroCore is positioned for neuromorphic R&D, stochastic accelerator design, 
 
 | Surface | Current status |
 | --- | --- |
-| Public Python package | Version 4.3.0 package surface with base NumPy/SciPy dependency boundary. |
+| Public Python package | Version 5.0.0 package surface with base NumPy/SciPy dependency boundary. |
 | Optional acceleration | Rust engine and optional heavy backends are opt-in; Python fallbacks remain available. |
 | Hardware evidence | Committed synthesis and report artefacts exist for selected flows, including the bounded SC Compte ring-connectivity representative; power/energy and physical-device claims require matching committed reports. |
 | Benchmarks | Only committed JSON/CSV/report artefacts are public evidence. Local exploratory runs must not be promoted without raw artefacts. |
@@ -186,7 +186,7 @@ SC-NeuroCore is positioned for neuromorphic R&D, stochastic accelerator design, 
 
 | Surface | Current inventory |
 |---|---:|
-| Package version | 4.3.0 |
+| Package version | 5.0.0 |
 | Public API exports | 45 |
 | Python model source modules | 176 |
 | Python model classes | 183 |

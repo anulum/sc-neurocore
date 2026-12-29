@@ -4273,6 +4273,8 @@
     },
     {
       "changed": [
+        "Cargo.lock",
+        "engine/Cargo.toml",
         "src/sc_neurocore/compiler/certification_gen.py",
         "src/sc_neurocore/compiler/cocotb_gen.py",
         "src/sc_neurocore/compiler/constraint_gen.py",
@@ -4435,6 +4437,8 @@
     },
     {
       "changed": [
+        "Cargo.lock",
+        "engine/Cargo.toml",
         "src/sc_neurocore/compiler/certification_gen.py",
         "src/sc_neurocore/compiler/cocotb_gen.py",
         "src/sc_neurocore/compiler/constraint_gen.py",
@@ -4766,6 +4770,8 @@
     },
     {
       "changed": [
+        "Cargo.lock",
+        "engine/Cargo.toml",
         "hdl/sc_bitstream_encoder.v",
         "src/sc_neurocore/hdl/primitives/sc_bitstream_encoder.v"
       ],
@@ -4856,6 +4862,7 @@
     {
       "changed": [
         "Cargo.lock",
+        "bridge/pyproject.toml",
         "engine/Cargo.toml",
         "engine/src/address_events/bindings.rs",
         "engine/src/bindings/delta.rs",
@@ -4895,6 +4902,7 @@
     {
       "changed": [
         "Cargo.lock",
+        "bridge/pyproject.toml",
         "engine/Cargo.toml",
         "engine/src/bindings/isi.rs",
         "engine/src/bindings/waveform_codec.rs",
@@ -4927,6 +4935,7 @@
     {
       "changed": [
         "Cargo.lock",
+        "bridge/pyproject.toml",
         "engine/Cargo.toml",
         "engine/src/bindings/isi.rs",
         "engine/src/bindings/waveform_codec.rs",
@@ -4947,6 +4956,7 @@
     {
       "changed": [
         "Cargo.lock",
+        "bridge/pyproject.toml",
         "engine/Cargo.toml",
         "engine/src/address_events/bindings.rs",
         "engine/src/analysis/waveform.rs",
