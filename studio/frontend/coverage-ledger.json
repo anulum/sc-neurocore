@@ -288,9 +288,9 @@
       "branches": 100
     },
     "src/components/CandidateCatalogueStart.tsx": {
-      "statements": 92.59,
-      "branches": 68.42,
-      "reason": "The startup test covers all but 2 statements and 6 branch outcomes. The focused candidate cohort covers both measures in full.",
+      "statements": 100,
+      "branches": 88.88,
+      "reason": "The focused candidate cohort covers both measures in full. The default run leaves two outcomes to it: a draft that is ready only after another model was chosen, and one that would replace a draft already begun.",
       "todo": "Launch an installed catalogue job from the real workbench and verify the start control during successful admission and refusal."
     },
     "src/components/CandidateJobHistory.tsx": {

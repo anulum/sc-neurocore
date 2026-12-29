@@ -15,7 +15,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 
-import { simulateCandidate } from "../api/candidatesApi";
+import { candidateFromCatalogue, simulateCandidate } from "../api/candidatesApi";
 import { failureText } from "../failureText";
 import { useStudioStore } from "../stores/studio";
 import CandidatePanel from "./CandidatePanel";
@@ -45,12 +45,19 @@ function type(id: string, value: string): void {
   });
 }
 
-/** Press the button that simulates the draft. */
-function simulate(): void {
-  const button = [...host.querySelectorAll("button")].find(({ textContent }) => textContent === "Simulate");
-  if (button === undefined) throw new Error("The panel has no button Simulate.");
+/**
+ * Press a button of the panel.
+ *
+ * @param label - What stands on it.
+ */
+function press(label: string): void {
+  const button = [...host.querySelectorAll("button")].find(({ textContent }) => textContent === label);
+  if (button === undefined) throw new Error(`The panel has no button ${label}.`);
   act(() => { button.click(); });
 }
+
+/** Press the button that simulates the draft. */
+const simulate = () => { press("Simulate"); };
 
 beforeAll(async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -102,4 +109,23 @@ it("asks for the numbers, then for the draft, and only then says that the servic
     await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
     return status();
   }).toBe(refusal);
+});
+
+it("says why no catalogue draft could be prepared, and only beside the model it was asked for", async () => {
+  const refusal = await candidateFromCatalogue("AdExNeuron").then(() => "", failureText);
+  expect(refusal).not.toBe("");
+  const start = () => host.querySelector('[aria-label="Start candidate from catalogue"]')?.textContent;
+  const choose = (selectedModelName: string) => { act(() => { useStudioStore.setState({ selectedModelName }); }); };
+  const answered = () => act(async () => { await dom.happyDOM.waitUntilComplete(); });
+  const idle = "Prepare catalogue draft", busy = "Preparing catalogue draft…";
+  choose("AdExNeuron");
+  press(idle);
+  expect(start()).toBe(`Selected catalogue model: AdExNeuron${busy}`);
+  await answered();
+  expect(start()).toBe(`Selected catalogue model: AdExNeuron${idle}${refusal}`);
+
+  press(idle);
+  choose("HodgkinHuxleyNeuron");
+  await answered();
+  expect(start()).toBe(`Selected catalogue model: HodgkinHuxleyNeuron${idle}`);
 });
