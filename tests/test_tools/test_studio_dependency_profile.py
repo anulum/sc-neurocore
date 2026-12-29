@@ -17,7 +17,7 @@ from typing import Any, cast
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-STARLETTE_TESTCLIENT_TRANSPORT = "httpx2>=2.18.2,<3"
+STARLETTE_TESTCLIENT_TRANSPORT = "httpx2>=2.18.4,<3"
 
 
 def _optional_dependencies() -> dict[str, list[str]]:
