@@ -1,6 +1,6 @@
 {
  "schema_version": "sc-neurocore.dense-layer-resources.v1",
- "measured": "2026-12-28",
+ "measured": "2026-12-29",
  "toolchain": {
   "yosys": "Yosys 0.70+post (git sha1 0c11ea098be065e585a90a06e7b7da49936cf231, Release, GNU /usr/bin/g++-13 13.3.0)",
   "sv2v": "sv2v v0.0.13",
@@ -22,7 +22,7 @@
   "hdl/sc_aer_priority_queue.v": "abafc7fc8bd23b355b7184462127d1dd9e2401b901e24ec30c42da2e48942c07",
   "hdl/sc_aer_router.v": "a38def2400c561cec70199c4518667f68d4a63b95f489f0ac0f57ca9247a5b11",
   "hdl/sc_axil_cfg.v": "db9b65db94279b9120f79c6353535e63f583107e227f5f038babf60a8a0207df",
-  "hdl/sc_bitstream_encoder.v": "85acc5a836a1edbdd0e707191a0db5182cad4511582b680dd2d079f05eb844f9",
+  "hdl/sc_bitstream_encoder.v": "bba1f3ffb602ac62cca51ad54210dddd34d421de895508f1ad6ed1a9e5e33d7d",
   "hdl/sc_bitstream_synapse.v": "5627c0f5c360e36c6f0ddf9464c51f9abc8169c9da2530384de288b3da0b5036",
   "hdl/sc_dense_matrix_layer.v": "02678dbe8e1d8a96090ea94991f0b260107a52ff67c5ebd6e3406ec0e8faf199",
   "hdl/sc_dotproduct_to_current.v": "0d851419ad84a49281f24f9857ac27e47fa475a2e39bec0a1e2dbdb9c01708b0",
@@ -88,7 +88,7 @@
     "SB_DFFER": 353,
     "SB_DFFR": 1784,
     "SB_DFFS": 1379,
-    "SB_LUT4": 20101
+    "SB_LUT4": 20135
    }
   },
   {
@@ -98,10 +98,10 @@
    "cells": {
     "$scopeinfo": 356,
     "CCU2C": 2169,
-    "L6MUX21": 58,
-    "LUT4": 2032,
+    "L6MUX21": 66,
+    "LUT4": 2056,
     "MULT18X18D": 40,
-    "PFUMX": 112,
+    "PFUMX": 125,
     "TRELLIS_FF": 3516
    }
   },
@@ -136,7 +136,7 @@
     "SB_DFFER": 161,
     "SB_DFFR": 786,
     "SB_DFFS": 643,
-    "SB_LUT4": 8307
+    "SB_LUT4": 8266
    }
   },
   {
@@ -146,10 +146,10 @@
    "cells": {
     "$scopeinfo": 152,
     "CCU2C": 969,
-    "L6MUX21": 20,
-    "LUT4": 856,
+    "L6MUX21": 24,
+    "LUT4": 871,
     "MULT18X18D": 16,
-    "PFUMX": 40,
+    "PFUMX": 46,
     "TRELLIS_FF": 1590
    }
   },
@@ -184,7 +184,7 @@
     "SB_DFFER": 289,
     "SB_DFFR": 420,
     "SB_DFFS": 329,
-    "SB_LUT4": 12860
+    "SB_LUT4": 12847
    }
   },
   {
@@ -197,7 +197,7 @@
     "L6MUX21": 1,
     "LUT4": 1005,
     "MULT18X18D": 32,
-    "PFUMX": 84,
+    "PFUMX": 83,
     "TRELLIS_FF": 1038
    }
   },
@@ -242,10 +242,10 @@
    "cells": {
     "$scopeinfo": 80,
     "CCU2C": 553,
-    "L6MUX21": 2,
+    "L6MUX21": 3,
     "LUT4": 626,
     "MULT18X18D": 16,
-    "PFUMX": 54,
+    "PFUMX": 53,
     "TRELLIS_FF": 910
    }
   },
@@ -290,10 +290,10 @@
    "cells": {
     "$scopeinfo": 44,
     "CCU2C": 329,
-    "L6MUX21": 3,
-    "LUT4": 356,
+    "L6MUX21": 17,
+    "LUT4": 384,
     "MULT18X18D": 8,
-    "PFUMX": 34,
+    "PFUMX": 48,
     "TRELLIS_FF": 540
    }
   },
@@ -341,7 +341,7 @@
     "L6MUX21": 1,
     "LUT4": 537,
     "MULT18X18D": 16,
-    "PFUMX": 43,
+    "PFUMX": 44,
     "TRELLIS_FF": 570
    }
   },
@@ -389,7 +389,7 @@
     "L6MUX21": 1,
     "LUT4": 493,
     "MULT18X18D": 16,
-    "PFUMX": 39,
+    "PFUMX": 40,
     "TRELLIS_FF": 400
    }
   },
@@ -434,10 +434,10 @@
    "cells": {
     "$scopeinfo": 24,
     "CCU2C": 233,
-    "L6MUX21": 18,
-    "LUT4": 337,
+    "L6MUX21": 1,
+    "LUT4": 303,
     "MULT18X18D": 8,
-    "PFUMX": 39,
+    "PFUMX": 24,
     "TRELLIS_FF": 336
    }
   },
@@ -485,7 +485,7 @@
     "L6MUX21": 1,
     "LUT4": 279,
     "MULT18X18D": 8,
-    "PFUMX": 21,
+    "PFUMX": 22,
     "TRELLIS_FF": 234
    }
   },
@@ -810,37 +810,37 @@
    "family": "ice40",
    "n_inputs": 1,
    "n_neurons": 1,
-   "clock_mhz": 34.15
+   "clock_mhz": 35.58
   },
   {
    "family": "ice40",
    "n_inputs": 2,
    "n_neurons": 2,
-   "clock_mhz": 32.24
+   "clock_mhz": 31.75
   },
   {
    "family": "ice40",
    "n_inputs": 4,
    "n_neurons": 2,
-   "clock_mhz": 27.75
+   "clock_mhz": 27.68
   },
   {
    "family": "ecp5",
    "n_inputs": 1,
    "n_neurons": 1,
-   "clock_mhz": 39.11
+   "clock_mhz": 38.17
   },
   {
    "family": "ecp5",
    "n_inputs": 4,
    "n_neurons": 4,
-   "clock_mhz": 30.85
+   "clock_mhz": 33.28
   },
   {
    "family": "ecp5",
    "n_inputs": 16,
    "n_neurons": 10,
-   "clock_mhz": 16.75
+   "clock_mhz": 15.96
   }
  ]
 }

@@ -19,10 +19,10 @@
  ],
  "exit_status": 0,
  "timed_out": false,
- "wall_seconds": 466.8,
+ "wall_seconds": 1058.3,
  "vivado_version": "vivado v2025.2 (64-bit)\nTool Version Limit: 2025.11\nSW Build 6299465 on Fri Nov 14 12:34:56 MST 2025\nIP Build 6300035 on Fri Nov 14 10:48:45 MST 2025\nSharedData Build 6298862 on Thu Nov 13 04:50:51 MST 2025\nCopyright 1986-2022 Xilinx, Inc. All Rights Reserved.\nCopyright 2022-2025 Advanced Micro Devices, Inc. All Rights Reserved.",
  "host": "Linux x86_64 build host",
- "recorded_utc": "2026-12-28T03:35:41Z",
+ "recorded_utc": "2026-12-29T00:46:14Z",
  "files": {
   "route.tcl": {
    "sha256": "72550dfbe2a231d14139562ad447ecbad150cadb7b7164955d11d7efd800b29b",
@@ -34,11 +34,11 @@
    "normalised": "SPDX header prepended"
   },
   "target.sv": {
-   "sha256": "e9217bcc4be9581c4c02aab6faa38b7e2238e70caa0769ff2f174bfc6495a830",
-   "bytes": 28264,
+   "sha256": "6e4cc2ef02230efa9fb7e493f371c64bb9e323389a4a468a2a3798111a773c87",
+   "bytes": 28133,
    "recorded": {
-    "sha256": "44c7a8dbaccfde9c2862a194b564ff47ef1a535f9eaf4c47d0ded055c52c4da4",
-    "bytes": 27891
+    "sha256": "d7fcac97f16619253ca27cd5253eb4374689555aee39385bd81c4fd24236480f",
+    "bytes": 27760
    },
    "normalised": "SPDX header prepended"
   },
@@ -47,19 +47,19 @@
    "bytes": 40
   },
   "vivado_synthesis.txt": {
-   "sha256": "1ebbf8feb9a69f5610887d922b328f1662fa8a41dc4c8d13e5da81c3c1aaf66d",
+   "sha256": "20e97ce2470d0e38361cdfd9534ab3c573f13c8d670c9abea8ad18d4ce6fb084",
    "bytes": 8703,
    "recorded": {
-    "sha256": "96e39bbb63eed508a9c09b9661bc909b24b7254778d02e5d487d5de731bf3b7b",
+    "sha256": "5342b2de2652a4ad1fdd787af8f6ab208b07e0baf8243ff40e292f12cde080a5",
     "bytes": 8716
    },
    "normalised": "report header Host line; trailing blank lines"
   },
   "vivado_utilization.txt": {
-   "sha256": "b60c0d9cca0f866bfd4e8fffb7315ac853e03a6ed8bbc50886fe3a59e0a45868",
+   "sha256": "b05a8aa6a651497fafeb31e29148e15f49d65bfb8bd0c04a5fd161f1b857ff27",
    "bytes": 10883,
    "recorded": {
-    "sha256": "64df7d8783ca05971fdfbc009cf5907d1c6625282a34952d351a1e978280a706",
+    "sha256": "77445aa5a32bc14919b1a553df62c4393837efcda9d705734055e7d838e42540",
     "bytes": 10896
    },
    "normalised": "report header Host line; trailing blank lines"
@@ -80,9 +80,9 @@
  },
  "retained_outside_the_repository": {
   "vivado.log": {
-   "sha256": "4755729048b81208a2f8e5806de0ac103d051909c0274a86871dcdada7fea1bf",
-   "bytes": 127397
+   "sha256": "cfa72db9a008405275ef0d71b73206209e76cd7b54055f7ea51517d610323bd9",
+   "bytes": 125920
   }
  },
- "recorded_by": "SC-NeuroCore's Vivado runner with the emitted target RTL and the route script"
+ "recorded_by": "The command of SC-NeuroCore's Vivado runner, started directly, with the emitted target RTL and the route script"
 }

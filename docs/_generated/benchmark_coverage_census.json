@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 25,
-    "outdated": 155,
+    "current": 24,
+    "outdated": 156,
     "reviewed": 0,
     "unbound": 177
   },
@@ -4700,7 +4700,11 @@
       "name": "local_rust_2026-10-29_compound_ir.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "hdl/sc_bitstream_encoder.v",
+        "src/sc_neurocore/hdl/primitives/sc_bitstream_encoder.v"
+      ],
+      "currency": "outdated",
       "name": "local_rust_2026-11-20_fpga_compound_ir.json"
     },
     {

@@ -39,7 +39,7 @@ SNN Architecture Doctor — target: ecp5
   1 critical, 1 warning, 1 info, 0 ok
 
   [critical] hardware_fit: Network exceeds the multiplier budget of ecp5: 123% of its multipliers
-    Fix: Reduce layer widths or use a larger FPGA. Current: 34757 LUTs, 192 multipliers
+    Fix: Reduce layer widths or use a larger FPGA. Current: 34973 LUTs, 192 multipliers
   [warning] architecture_bottleneck: Layer 0→1: 5.0x width reduction (40→8)
     Fix: Add intermediate layer or increase bottleneck width
   [info] coding_overprovisioned: L=512 with only 48 neurons — precision may be wasted

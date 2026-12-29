@@ -18,14 +18,14 @@ python tools/folded_network_resources.py --check
 
 | Part of a layer | iCE40 HX | ECP5 | Artix-7, Zynq |
 |---|---|---|---|
-| The layer itself | 108.6 | 160.5 | 46.2 |
-| An input | 37.5 | 14.8 | 16.9 |
-| A weight | 31.3 | 24.9 | 15.8 |
-| A neuron | 1,430.7 | 178.6 | 100.5 |
+| The layer itself | 104.3 | 159.5 | 46.2 |
+| An input | 39.6 | 15.5 | 16.9 |
+| A weight | 30.1 | 25.2 | 15.8 |
+| A neuron | 1,433.9 | 176.3 | 100.5 |
 | Multipliers of a neuron | 0 | 4 | 4 |
-| Error, fitted sizes | −2% to +2% | −3% to +3% | −2% to +1% |
-| Error, two larger sizes that the fit has not seen | 0% to +1% | −9% to −3% | −7% to −3% |
-| Fastest routed layer | 34 MHz | 39 MHz | not routed |
+| Error, fitted sizes | −2% to +2% | −3% to +4% | −2% to +1% |
+| Error, two larger sizes that the fit has not seen | −1% to 0% | −8% to −3% | −7% to −3% |
+| Fastest routed layer | 36 MHz | 38 MHz | not routed |
 
 An iCE40 HX has no multipliers; its look-up tables compute the products. The flip-flops follow exactly
 from the size on every device: 34 for a layer, 17 for each input and each weight, 49 for each neuron.

@@ -617,16 +617,11 @@ assign rnd_value = {{(DATA_WIDTH-LFSR_WIDTH){1'b0}}, lfsr_reg};
 // A run index decorrelates resets modulo the width of the LFSR.
 // In particular the upper half of a 32-bit index does not affect a
 // 16-bit encoder, and a 32-bit encoder uses the whole index.
-wire [LFSR_WIDTH-1:0] reset_index;
 generate
     if (LFSR_WIDTH < 32) begin : NARROW_INDEX
-        wire [31:LFSR_WIDTH] unused_index_high;
-        assign {unused_index_high, reset_index} = t_index;
-    end else begin : FULL_INDEX
-        assign reset_index = t_index[LFSR_WIDTH-1:0];
+        wire [31:LFSR_WIDTH] unused_index_high = t_index[31:LFSR_WIDTH];
     end
 endgenerate
-wire [LFSR_WIDTH-1:0] indexed_seed = SEED_INIT ^ reset_index;
 
 // ----------------------------------------------------------------
 // Sequential logic
@@ -634,7 +629,9 @@ wire [LFSR_WIDTH-1:0] indexed_seed = SEED_INIT ^ reset_index;
 always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
         // The all-zero state would stop the LFSR.
-        lfsr_reg <= indexed_seed != {LFSR_WIDTH{1'b0}} ? indexed_seed : SEED_INIT;
+        lfsr_reg <= (SEED_INIT ^ t_index[LFSR_WIDTH-1:0]) != {LFSR_WIDTH{1'b0}}
+                  ? (SEED_INIT ^ t_index[LFSR_WIDTH-1:0])
+                  : SEED_INIT;
         bit_out <= 1'b0;
     end else begin
         // Advance LFSR

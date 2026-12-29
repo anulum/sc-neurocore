@@ -52,8 +52,8 @@ for target in ("ice40", "ecp5", "artix7", "zynq"):
 ```
 
 ```text
-ice40   138514 LUTs  1803.6 %    0 multipliers  257.3 nJ  fits: False
-ecp5     69337 LUTs    82.9 %  168 multipliers   86.6 nJ  fits: False
+ice40   135999 LUTs  1770.8 %    0 multipliers  252.6 nJ  fits: False
+ecp5     70016 LUTs    83.7 %  168 multipliers   87.4 nJ  fits: False
 artix7   43622 LUTs    68.8 %  168 multipliers   39.4 nJ  fits: True
 zynq     43622 LUTs    82.0 %  168 multipliers   39.4 nJ  fits: True
 ```
@@ -150,8 +150,8 @@ print(f"{slow.total_latency_cycles / slow.clock_freq_mhz:.1f} µs, "
 ```
 
 ```text
-39 MHz
-13.2 µs, 6.56 mW, 86.6 nJ
+38 MHz
+13.5 µs, 6.47 mW, 87.4 nJ
 ```
 
 A slower clock needs less power for a longer time, so the energy stays the same.
