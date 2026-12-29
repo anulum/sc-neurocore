@@ -6,7 +6,7 @@ mode bmc
 depth 4
 
 [engines]
-smtbmc z3
+smtbmc yices
 
 [script]
 read -formal sc_clipped_rational_recovery_map_formal.v

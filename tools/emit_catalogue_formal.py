@@ -242,7 +242,7 @@ DEPTH_BY_SCHEMA: dict[str, int] = {
     "resonate_fire": 4,
     "sigmoid_rate": 4,
     "sigma_delta": 12,
-    "theta": 110,
+    "theta": 112,
     "terman_wang": 4,
     "threshold_linear_rate": 4,
     "wilson_hr": 4,
@@ -323,8 +323,28 @@ CVC5_FORMAL_SCHEMAS: frozenset[str] = (
     frozenset({"dpi_neuron", "iqif", "terman_wang"}) | BIT_VECTOR_STATE_SCHEMAS
 )
 
-# Keep the repaired committed Wang-Buzsaki job on its enrolled Yices backend.
-YICES_FORMAL_SCHEMAS: frozenset[str] = frozenset({"wang_buzsaki"})
+# Yices ends each of these jobs within the limits of the hosted run. Z3 4.8.12
+# needs more memory or time for them. The solver changes no property, depth or
+# assumption.
+YICES_FORMAL_SCHEMAS: frozenset[str] = frozenset(
+    {
+        "adaptive_threshold_if",
+        "connor_stevens",
+        "ermentrout_kopell_map_neuron",
+        "escape_rate",
+        "hodgkin_huxley",
+        "izhikevich2007",
+        "jansen_rit",
+        "medvedev_map",
+        "mihalas_niebur",
+        "morris_lecar",
+        "sc_clipped_rational_recovery_map",
+        "sc_four_state_glif",
+        "sc_scaled_reset_adaptive_if",
+        "wang_buzsaki",
+        "wong_wang",
+    }
+)
 
 # Width overrides are additive: every pre-existing catalogue job retains Q8.8.
 # Medvedev needs Q16.16 because its calibrated d=2271.19 cannot fit Q8.8.

@@ -48,7 +48,7 @@ Paired TOML/JSON schemas and the committed project-spec trace preserve the
 simultaneous recurrence. Q8.24 RTL uses a 256-entry sigmoid LUT. Its committed
 32-cycle `I=0.4` co-simulation has exact event decisions, `x` error below
 `0.07`, and `theta` error below `2e-6`. Yosys synthesis and a depth-12
-SymbiYosys/Z3 induction proof cover bounded reset/state/crossing properties.
+SymbiYosys/Yices induction proof cover bounded reset/state/crossing properties.
 This is H1 evidence, not formal real-number equivalence or device timing/PPA.
 
 ## Evidence

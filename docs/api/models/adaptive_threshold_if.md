@@ -106,7 +106,7 @@ grid-exact operating point (`-dt/tau == -0.125` on the 0.125-step lookup
 grid): the measured maximum state error over a 256-step sign-changing drive
 is `1.22e-8` (declared envelope `0.01`), with the complete event vector
 identical, every RTL spike resetting `v` to `v_reset` and shifting `theta`
-by exactly `delta_theta`. A depth-4 Z3 bounded job proves reset safety only.
+by exactly `delta_theta`. A depth-4 Yices bounded job proves reset safety only.
 No formal equivalence, synthesis timing, device, or PPA claim is made; the
 silicon tier is H1.
 

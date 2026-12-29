@@ -31,4 +31,4 @@ sets `theta_reset=1.3`, `tau_theta=40`, `tau_1=15`, `tau_2=80`, `a=b=0.1`,
 
 Python, production Rust/PyO3, Rust safety, Julia, Go, and Mojo preserve the recurrence and failure-atomic validation. The independent 1,600-step mixed-drive receipt records 168 events and SHA-256 `6d2aadb7…e78cf`; the focused 200,000-step benchmark is exact across all five runtime traces and events.
 
-Committed Q16.16 RTL preserves the complete 250-step `I=3` event vector (31 events) and keeps all four states within `0.001`. Icarus compilation, Yosys coarse synthesis, and the source-profile depth-2 SymbiYosys/Z3 reset-spike safety job pass. Timing, PPA, device, board, physical silicon, and universal real-number equivalence remain open.
+Committed Q16.16 RTL preserves the complete 250-step `I=3` event vector (31 events) and keeps all four states within `0.001`. Icarus compilation, Yosys coarse synthesis, and the source-profile depth-2 SymbiYosys/Yices reset-spike safety job pass. Timing, PPA, device, board, physical silicon, and universal real-number equivalence remain open.

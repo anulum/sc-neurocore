@@ -95,4 +95,4 @@ synthesised = true
 synth_report = "hdl/reports/yosys_theta_q1616_2026-08-30.json"
 target_device = "generic RTL (Yosys coarse synthesis)"
 target_tier = "H2"
-terminal_reason = "Source-labelled Q16.16 Euler synthesis and depth-110 receipt-drive phase/event safety close H2; timing, PPA, board, physical-silicon, and universal exact-flow equivalence remain open."
+terminal_reason = "Source-labelled Q16.16 Euler synthesis and depth-112 receipt-drive phase/event safety close H2; timing, PPA, board, physical-silicon, and universal exact-flow equivalence remain open."

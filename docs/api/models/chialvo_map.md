@@ -170,7 +170,7 @@ oscillatory trajectory identity are explicitly outside the claim.
 The descriptor reaches science S5 and silicon H2 on that bounded evidence.
 The tracked Q8.8 core synthesizes to 117 coarse Yosys cells, including three
 asynchronous-reset flip-flops and four multipliers. The generated
-`sc_chialvo_map.sby` job passes depth-4 Z3 bounded model checking of exact reset
+`sc_chialvo_map.sby` job passes depth-4 Yices bounded model checking of exact reset
 state and the maintained public upward-crossing event relation. Neither result
 is presented as timing, PPA, device, physical-silicon, or universal float64
 equivalence evidence.

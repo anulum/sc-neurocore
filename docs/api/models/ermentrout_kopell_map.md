@@ -135,7 +135,7 @@ words cycle-for-cycle over 240 steps for both negative and positive input cases.
 fixed-point implementation check; it is not a claim that the fixed-point phase
 trajectory equals the float64 trajectory.
 
-The catalogue job `sc_ermentrout_kopell_map_neuron.sby` passes a depth-4 Z3
+The catalogue job `sc_ermentrout_kopell_map_neuron.sby` passes a depth-4 Yices
 bounded model check over its public reset/spike safety property. That check is
 formal safety evidence, not Python-to-RTL formal equivalence.
 

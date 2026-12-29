@@ -3,14 +3,17 @@
 
 [options]
 mode bmc
-depth 110
+depth 112
 
 [engines]
-smtbmc z3
+smtbmc yices
 
 [script]
 read -formal sc_theta_formal.v
 read -formal sc_theta.v
+hierarchy -top sc_theta_formal
+# Keep the cosine table as logic. As a memory it slows every step of the audit.
+proc -norom
 prep -top sc_theta_formal
 
 [files]

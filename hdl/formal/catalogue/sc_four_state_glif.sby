@@ -6,7 +6,7 @@ mode bmc
 depth 6
 
 [engines]
-smtbmc z3
+smtbmc yices
 
 [script]
 read -formal sc_four_state_glif_formal.v

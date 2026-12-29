@@ -88,7 +88,7 @@ The independent Euler receipt at `I=1000 pA` covers both state variables for
 
 Generated Q16.16 RTL preserves the enrolled event vector against the hand and
 schema paths. The tracked Q8.8 catalogue object passes Yosys coarse synthesis
-and its depth-20 Z3 job proves bounded reset/output safety. These establish H2,
+and its depth-20 Yices job proves bounded reset/output safety. These establish H2,
 not timing closure, PPA, device/board execution, physical silicon, or universal
 real-number equivalence.
 

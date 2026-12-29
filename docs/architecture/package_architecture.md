@@ -153,9 +153,8 @@ statements (456 assert, 127 assume, 80 cover)** in `hdl/formal/` and the inline
 top-wrapper properties (23 non-catalogue jobs + **72 catalogue jobs** under
 `hdl/formal/catalogue/`). This counts unique job configurations and statements,
 including the inline `FORMAL` block in `hdl/sc_neurocore_top.v`; it is not a
-count of qualified passing results. Full qualification remains incomplete,
-so `formal-all` is expected to remain red, and full formal qualification is
-not claimed until it is honestly green. See [external formal evidence](../formal/external_results.md).
+count of qualified passing results. Full formal qualification is not claimed
+until a complete run of `formal-all` is green. See [external formal evidence](../formal/external_results.md).
 Re-emit catalogue harnesses with `tools/emit_catalogue_formal.py`.
 
 ## GPU Acceleration

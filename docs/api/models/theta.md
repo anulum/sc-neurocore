@@ -126,9 +126,11 @@ only; no bounded trajectory claim is made for those rapidly rotating traces.
 
 The committed `sc_theta` Q16.16 design synthesizes with Yosys 0.33 to 6,203
 coarse cells, including 33 negative-reset DFF bits and 381 multiplexers. Its
-source-labelled depth-110 Z3 job reaches the first receipt-drive event and
-proves reset, the declared bounded phase envelope, and negative-side wrap on
-an event under the enrolled `I=2` fixed-drive formal contract.
+source-labelled depth-112 Yices job reaches the first receipt-drive event at
+step 110 and proves reset, the phase range of the schema's rule, and
+negative-side wrap on an event under the enrolled `I=2` fixed-drive formal
+contract. After an event the phase is at least -207958 in Q16.16, a little
+below `-pi`, because the schema fires above `3.11` and subtracts `6.2832`.
 This is H2 evidence, not timing, PPA, board, physical-silicon, or universal
 equivalence evidence.
 

@@ -6,7 +6,7 @@ mode bmc
 depth 2
 
 [engines]
-smtbmc z3
+smtbmc yices
 
 [script]
 read -formal sc_scaled_reset_adaptive_if_formal.v

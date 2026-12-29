@@ -72,6 +72,28 @@ def test_each_job_names_committed_artefacts_and_its_reachability_honestly() -> N
             assert any("vacuously" in str(item) for item in reasons)
 
 
+def test_a_model_page_names_the_solver_that_proved_its_job() -> None:
+    """A page that says which solver proved the job names the one of the job or of its receipt."""
+    external = json.loads(
+        (ROOT / "benchmarks" / "results" / "formal" / "index.json").read_text(encoding="utf-8")
+    )["jobs"]
+    names = {"z3": "Z3", "yices": "Yices", "yices-smt2": "Yices", "cvc5": "cvc5"}
+    compared = set()
+    for job in _jobs():
+        page = ROOT / "docs" / "api" / "models" / f"{job['profile']}.md"
+        if not page.is_file():
+            continue
+        stated = set(re.findall(r"\b(Z3|Yices|cvc5)\b", page.read_text(encoding="utf-8")))
+        solver = str(job["solver"])
+        entry = external.get(f"hdl/formal/catalogue/{job['module']}.sby")
+        if entry is not None:
+            receipt = json.loads((ROOT / entry["receipt"]).read_text(encoding="utf-8"))
+            solver = receipt["toolchain"]["solver"]["name"]
+        assert stated <= {names[solver]}, f"{page.name} names {stated}, the job {solver}"
+        compared.update(stated)
+    assert compared == {"Z3", "Yices", "cvc5"}
+
+
 def test_no_harness_asserts_that_a_word_lies_in_its_own_range() -> None:
     """``$signed(x) >= -2**(w-1)`` on a signed w-bit port cannot fail."""
     tautology = re.compile(r">= -(\d+)'sd(\d+)\);")

@@ -41,7 +41,7 @@ The independent panel-M receipt uses `I=0.002`, `A1/C=0.01`, and `A2/C=-0.0006` 
 
 ## Hardware evidence
 
-The paired TOML/JSON schemas match the public class state and complete event sequence. Committed Q32.32 RTL preserves the complete 2,000-step, 14-event panel-M vector and keeps all four states within `1.3e-6` of binary64. The RTL compiles in Icarus, synthesises for Xilinx 7-series in Yosys, and its source-profile depth-2 SymbiYosys/Z3 job proves the public reset-spike safety property. This is H2 evidence, not timing closure, formal numerical equivalence, PPA, board, device, or physical-silicon evidence.
+The paired TOML/JSON schemas match the public class state and complete event sequence. Committed Q32.32 RTL preserves the complete 2,000-step, 14-event panel-M vector and keeps all four states within `1.3e-6` of binary64. The RTL compiles in Icarus, synthesises for Xilinx 7-series in Yosys, and its source-profile depth-2 SymbiYosys/Yices job proves the public reset-spike safety property. This is H2 evidence, not timing closure, formal numerical equivalence, PPA, board, device, or physical-silicon evidence.
 
 ## Usage
 

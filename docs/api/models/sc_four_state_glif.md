@@ -86,7 +86,7 @@ The paired schemas and generated Q16.16 `sc_four_state_glif` RTL are enrolled
 across six constant-current co-simulation regimes with exact event vectors.
 Yosys `synth_xilinx` passes; the committed report records 32,474 LUTs, 65
 flip-flops, and eight DSP48E1 cells in the coarse mapping. The depth-6
-SymbiYosys/Z3 job proves bounded reset-output safety.
+SymbiYosys/Yices job proves bounded reset-output safety.
 
 This is H2 compile, co-simulation, synthesis, and bounded-safety evidence.
 Timing, PPA, placement, board, physical silicon, long-window fixed-point

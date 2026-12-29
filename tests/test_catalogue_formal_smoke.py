@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import re
 import shutil
 import subprocess
 
@@ -32,6 +33,9 @@ from tools.host_limits import time_limit
         "sc_integerqifneuron.sby",
         "sc_mccullochpittsneuron.sby",
         "sc_poissonneuron.sby",
+        "sc_glif.sby",
+        "sc_medvedev_map.sby",
+        "sc_wongwangunit.sby",
     ],
 )
 def test_catalogue_formal_smoke_pass(sby_name: str, tmp_path: Path) -> None:
@@ -44,7 +48,9 @@ def test_catalogue_formal_smoke_pass(sby_name: str, tmp_path: Path) -> None:
     sby_path = CATALOGUE / sby_name
     assert sby_path.is_file()
     sby_text = sby_path.read_text(encoding="utf-8")
-    solver = "cvc5" if "smtbmc cvc5" in sby_text else "z3"
+    engine = re.search(r"^smtbmc (z3|yices|cvc5)$", sby_text, re.MULTILINE)
+    assert engine is not None, "the job names no solver"
+    solver = "yices-smt2" if engine[1] == "yices" else engine[1]
     if shutil.which(solver) is None:
         pytest.skip(f"{solver} not on PATH")
     # The DPI job's wider saturating datapath needs about 8 minutes of cvc5

@@ -68,7 +68,7 @@ and JSON schema reproduce all 400 states and events with zero tolerance.
 | TOML/JSON DSL | `method="map"`, derived branch point, strict level event | all 400 ticks exact |
 | Registered RTL | state-owning signed Q32.0 equation-compiler module | all 400 ticks exact |
 | Folded RTL | combinational signed Q32.0 datapath with caller-owned state | all 400 ticks exact |
-| SymbiYosys | depth-4 Z3 reset and signed-state bounded safety | `PASS` |
+| SymbiYosys | depth-4 cvc5 reset and signed-state bounded safety | `PASS` |
 
 Boundary tests separately prove that a candidate equal to `v_max` survives,
 `v_max+1` emits and hard-resets, negative candidates clamp at `v_min`, invalid

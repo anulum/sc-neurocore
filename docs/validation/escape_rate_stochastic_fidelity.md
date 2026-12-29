@@ -39,7 +39,7 @@ coprime with 65,535, so the decimated stream retains the full non-zero period.
 | Generated RTL | registered and folded 48-bit Q24.24 seeded datapaths | full-period event vector and state exact at enrolled point |
 | Independent statistical artefact | exhaustive polynomial/comparator re-derivation plus five seeds | hashes, counts, final RNG, rate, and ISI statistics pass |
 | Catalogue descriptor | DOI, complete state/parameter/backend/reproducibility/silicon evidence | S5/H1 terminal descriptor; perfect under declared policy |
-| SymbiYosys | depth-4 Z3 bounded safety property | `PASS` |
+| SymbiYosys | depth-4 Yices bounded safety property | `PASS` |
 
 The configured native parity protocol uses `v=-64`, `v_rest=-68`,
 `v_reset=-66`, `v_threshold=-52`, `tau_m=12.5`, `rho_0=0.02`,
@@ -118,7 +118,7 @@ evaluation satisfies that condition. No repository-wide pass is claimed.
 
 ## Formal boundary
 
-`sc_escaperateneuron.sby` runs a depth-4 Z3 bounded safety check against the
+`sc_escaperateneuron.sby` runs a depth-4 Yices bounded safety check against the
 generated Q24.24 module. It proves only the stated generated safety properties
 over that bound. It does not prove floating-point/native equivalence, LFSR
 period, statistical quality, synthesis timing, place-and-route, or hardware

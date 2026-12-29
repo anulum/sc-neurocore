@@ -2116,9 +2116,9 @@
       "@id": "bench_adex.json",
       "@type": "File",
       "name": "bench_adex.json",
-      "contentSize": "6939",
+      "contentSize": "6950",
       "encodingFormat": "application/json",
-      "sha256": "1b5359f406bb5ee4fe5af7ba4a6c7926ee95e48122dbc124db4ff6a527d7e25e"
+      "sha256": "c3b3f4e721b63c8fb7227cc304361de1dfdae89455446f85a5b8884ecaf6e76c"
     },
     {
       "@id": "bench_aihara_map.json",
@@ -3346,9 +3346,9 @@
       "@id": "formal/index.json",
       "@type": "File",
       "name": "formal/index.json",
-      "contentSize": "11540",
+      "contentSize": "5087",
       "encodingFormat": "application/json",
-      "sha256": "2ee5886c777bcede20238e418cab22d63ceff320985fb0fac181b90b25a1719c"
+      "sha256": "df4bcd204bf7d3e96a1127518d962c6fdb7d5f6e3fc3c84275bb8a11143a8a8e"
     },
     {
       "@id": "formal/public_identity_conversion.json",

@@ -313,6 +313,24 @@ def test_cli_hosted_classification_and_refused_local_result(case: NativeEvidence
     assert main(args) == 2
 
 
+def test_no_job_waits_on_the_external_list_for_its_result(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Each listed receipt holds for the present sources; a job without one belongs to the runner."""
+    repository = Path(__file__).resolve().parents[2]
+    yosys = shutil.which("yosys")
+    assert yosys is not None, "The shared formal SDK must provide Yosys."
+    provenance = Path(yosys).resolve().parents[1] / "PROVENANCE.txt"
+    index = read_object(repository / "benchmarks/results/formal/index.json")
+    jobs = object_fields(index["jobs"])
+    assert jobs
+    for job in jobs:
+        status = main([str(repository / job), "--provenance", str(provenance)])
+        output = capsys.readouterr()
+        assert status == 0, f"{job}: {output.err}"
+        assert json.loads(output.out)["location"] == "ML350, attested"
+
+
 def test_actual_other_solver_cannot_attest_z3_job(case: NativeEvidence) -> None:
     """A real available Yices identity cannot attest a job whose native engine is Z3."""
     name = "yices-smt2"

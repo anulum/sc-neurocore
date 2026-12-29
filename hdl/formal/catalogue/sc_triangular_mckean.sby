@@ -3,7 +3,7 @@
 mode bmc
 depth 2
 [engines]
-smtbmc z3
+smtbmc yices
 [script]
 read -formal sc_triangular_mckean_formal.v
 read -formal sc_triangular_mckean.v

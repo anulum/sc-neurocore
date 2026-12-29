@@ -102,7 +102,7 @@ unchanged.
 | Mojo | two-pass atomic C ABI | exact trajectory |
 | TOML/JSON schema | map semantics with derived branch point | all 400 ticks exact |
 | Registered/folded RTL | signed Q32.0 datapaths | all 400 ticks and 26 events exact |
-| SymbiYosys | port-only depth-4 Z3 bounded safety | `PASS` |
+| SymbiYosys | port-only depth-4 cvc5 bounded safety | `PASS` |
 
 The source implementation reference lives at
 `src/sc_neurocore/neurons/reference_trace_data/iqif_a8752eb_tutorial.json`.

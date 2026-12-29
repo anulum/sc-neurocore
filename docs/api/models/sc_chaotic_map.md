@@ -43,7 +43,7 @@ TOML/JSON schemas reproduce the hand states and events exactly.
 Generated Q8.24 RTL is bit-exact to its quantized oracle across a 32-step
 alternating-drive trace and preserves all 16 upward crossings. Against the
 binary64 project recurrence, maximum observed errors stay below `0.009` for
-`x` and `0.0016` for `y`. Yosys synthesis and depth-12 Z3 induction establish
+`x` and `0.0016` for `y`. Yosys synthesis and depth-12 Yices induction establish
 the enrolled bounded-state and crossing-safety properties; they are not claims
 of formal real-number equivalence, timing closure, device validation, or PPA.
 

@@ -11,7 +11,7 @@
 mode bmc
 depth 2
 [engines]
-smtbmc z3
+smtbmc yices
 [script]
 read -formal mckean_formal.v
 read -formal mckean.v

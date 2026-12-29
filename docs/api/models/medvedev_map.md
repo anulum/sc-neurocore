@@ -147,7 +147,7 @@ The schema compiler uses Q16.16 for this model because `d=2271.19` cannot fit a
 signed Q8.8 word. The shared positive-domain log LUT has 256 points over
 `[1/256, 8 + 1/256)` at step `1/32`. At `current=2` over 100 iterations,
 generated Q16.16 RTL preserves the complete 75-event vector with maximum state
-error below `0.007813`. The corresponding depth-4 Z3 BMC proves reset-spike
+error below `0.007813`. The corresponding depth-4 Yices BMC proves reset-spike
 safety for the generated `sc_medvedev_map` job.
 
 The pinned 500,000-iteration benchmark is recorded in

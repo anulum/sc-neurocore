@@ -5,7 +5,7 @@ mode prove
 depth 12
 
 [engines]
-smtbmc z3
+smtbmc yices
 
 [script]
 read -formal sc_adaptive_threshold_map_formal.v

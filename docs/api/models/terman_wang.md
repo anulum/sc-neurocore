@@ -170,7 +170,7 @@ re-derives the two-state recurrence at `I=0.5` and checks state statistics,
 first event at step 29, and the three-event total.
 
 The committed RTL passes real Yosys coarse synthesis. The paired Q8.8 RTL and
-port-only harness pass a depth-4 SymbiYosys/Z3 reset/output safety check. This
+port-only harness pass a depth-4 SymbiYosys/cvc5 reset/output safety check. This
 is the declared H2 boundary. It does not establish timing closure, PPA,
 target-device execution, physical silicon, universal real-number equivalence,
 or formal functional equivalence.

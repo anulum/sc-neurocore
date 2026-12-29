@@ -102,7 +102,7 @@ arguments land exactly on the 0.125-step lookup grid):
 - the complete 256-entry event vector is identical to the Python golden;
 - every RTL spike resets `v` to `v_reset` and shifts `theta` by exactly
   `delta_theta`;
-- a depth-4 Z3 bounded job proves reset safety only
+- a depth-4 Yices bounded job proves reset safety only
   (`hdl/formal/catalogue/sc_adaptive_threshold_if.sby`, PASS);
 - Yosys `synth` completes the generated module.
 

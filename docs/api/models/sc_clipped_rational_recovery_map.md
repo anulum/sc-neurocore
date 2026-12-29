@@ -90,7 +90,7 @@ with errors below `0.0009` and `0.00046`. The 512-step default trajectory
 reaches the original limit and requires a wider format.
 
 The generated Q32.32 module synthesises in Yosys to 35 coarse cells, including
-the retained rational division. A depth-4 SymbiYosys/Z3 job proves the bounded
+the retained rational division. A depth-4 SymbiYosys/Yices job proves the bounded
 reset/event port-safety assertions. This is H2 coarse-synthesis evidence, not
 timing closure, PPA, board deployment, or physical silicon.
 

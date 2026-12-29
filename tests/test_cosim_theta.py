@@ -215,13 +215,26 @@ def test_committed_yosys_report_proves_nontrivial_q1616_synthesis() -> None:
 
 
 def test_curated_formal_job_reaches_and_checks_receipt_drive_event() -> None:
-    """Pin the model-specific proof depth, drive, phase envelope, and wrap."""
+    """The proof runs past the first event at its drive and allows the phase that follows it."""
     formal_dir = _REPOSITORY / "hdl/formal/catalogue"
     job = (formal_dir / "sc_theta.sby").read_text(encoding="utf-8")
     harness = (formal_dir / "sc_theta_formal.v").read_text(encoding="utf-8")
-    assert "depth 110" in job
+    depth_line = re.search(r"^depth (\d+)$", job, re.MULTILINE)
+    assert depth_line is not None
+    depth = int(depth_line[1])
+    schema = json.loads((_SCHEMA_DIR / "theta.json").read_text(encoding="utf-8"))
+    codec = Q88(data_width=32, fraction=16)
+    threshold = codec.encode(float(schema["threshold"]["condition"].removeprefix("theta > ")))
+    turn = codec.encode(float(schema["reset"]["theta"].removeprefix("theta - ")))
+    lowest = threshold + 1 - turn
     assert "32'sd131072" in harness
-    assert "assert ($signed(theta_out) >= -32'sd205888);" in harness
-    assert "assert ($signed(theta_out) <= 32'sd203817);" in harness
+    assert f"assert ($signed(theta_out) >= -32'sd{-lowest});" in harness
+    assert f"assert ($signed(theta_out) <= 32'sd{threshold});" in harness
     assert "if (spike_out)" in harness
+
+    trace = _q1616_rtl_trace(2.0, depth)
+    first = next(step for step, (event, _phase) in enumerate(trace) if event)
+    # The job asserts at a clock edge on the values from before it, after one reset step.
+    assert first + 2 < depth
+    assert lowest <= round(trace[first][1] * (1 << 16)) < -round(math.pi * (1 << 16))
     assert "assert ($signed(theta_out) < 32'sd0);" in harness

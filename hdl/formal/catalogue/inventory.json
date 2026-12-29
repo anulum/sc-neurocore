@@ -23,7 +23,7 @@
       ],
       "q_format": "Q16.16",
       "reachability_asserted": false,
-      "solver": "z3"
+      "solver": "yices"
     },
     {
       "assumptions": [
@@ -46,7 +46,7 @@
       ],
       "q_format": "Q32.32",
       "reachability_asserted": false,
-      "solver": "z3"
+      "solver": "yices"
     },
     {
       "assumptions": [
@@ -164,7 +164,7 @@
       ],
       "q_format": "Q24.24",
       "reachability_asserted": true,
-      "solver": "z3"
+      "solver": "yices"
     },
     {
       "assumptions": [
@@ -260,7 +260,7 @@
       ],
       "q_format": "Q16.16",
       "reachability_asserted": false,
-      "solver": "z3"
+      "solver": "yices"
     },
     {
       "assumptions": [
@@ -356,7 +356,7 @@
       ],
       "q_format": "Q8.8",
       "reachability_asserted": false,
-      "solver": "z3"
+      "solver": "yices"
     },
     {
       "assumptions": [
@@ -403,7 +403,7 @@
       ],
       "q_format": "Q24.24",
       "reachability_asserted": false,
-      "solver": "z3"
+      "solver": "yices"
     },
     {
       "assumptions": [
@@ -427,7 +427,7 @@
       ],
       "q_format": "Q32.32",
       "reachability_asserted": false,
-      "solver": "z3"
+      "solver": "yices"
     },
     {
       "assumptions": [
@@ -520,7 +520,7 @@
       ],
       "q_format": "Q16.16",
       "reachability_asserted": false,
-      "solver": "z3"
+      "solver": "yices"
     },
     {
       "assumptions": [
@@ -592,7 +592,7 @@
       ],
       "q_format": "Q8.8",
       "reachability_asserted": false,
-      "solver": "z3"
+      "solver": "yices"
     },
     {
       "assumptions": [
@@ -615,7 +615,7 @@
       ],
       "q_format": "Q32.32",
       "reachability_asserted": false,
-      "solver": "z3"
+      "solver": "yices"
     },
     {
       "assumptions": [
@@ -709,7 +709,7 @@
       ],
       "q_format": "Q16.16",
       "reachability_asserted": false,
-      "solver": "z3"
+      "solver": "yices"
     },
     {
       "assumptions": [
@@ -733,7 +733,7 @@
       ],
       "q_format": "Q32.32",
       "reachability_asserted": false,
-      "solver": "z3"
+      "solver": "yices"
     },
     {
       "assumptions": [
@@ -757,7 +757,7 @@
       ],
       "q_format": "Q16.16",
       "reachability_asserted": false,
-      "solver": "z3"
+      "solver": "yices"
     },
     {
       "assumptions": [
@@ -1024,12 +1024,12 @@
       ],
       "claim": "bounded safety",
       "class": "ThetaNeuron",
-      "depth": 110,
+      "depth": 112,
       "mode": "bmc",
       "module": "sc_theta",
       "not_established": [
         "equivalence with the model or with the bit-true kernel",
-        "any behaviour after 110 cycles",
+        "any behaviour after 112 cycles",
         "that the RTL is the current compiler's output: a curated job checks its committed RTL file, which this tool does not regenerate",
         "reachability of an event: a property guarded by a spike holds vacuously if no spike occurs within the depth"
       ],
@@ -1040,7 +1040,7 @@
       ],
       "q_format": "Q16.16",
       "reachability_asserted": false,
-      "solver": "z3"
+      "solver": "yices"
     },
     {
       "assumptions": [
@@ -1158,7 +1158,7 @@
       ],
       "q_format": "Q32.32",
       "reachability_asserted": false,
-      "solver": "z3"
+      "solver": "yices"
     }
   ],
   "retained_jobs": [
@@ -1256,7 +1256,7 @@
       ],
       "q_format": "Q16.16",
       "reachability_asserted": false,
-      "solver": "z3"
+      "solver": "yices"
     },
     {
       "assumptions": [
@@ -1280,7 +1280,7 @@
       ],
       "q_format": "Q16.16",
       "reachability_asserted": false,
-      "solver": "z3"
+      "solver": "yices"
     },
     {
       "assumptions": [
@@ -1303,7 +1303,7 @@
       ],
       "q_format": "Q32.32",
       "reachability_asserted": false,
-      "solver": "z3"
+      "solver": "yices"
     },
     {
       "assumptions": [

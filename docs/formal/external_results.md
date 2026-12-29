@@ -12,10 +12,14 @@ The formal workflow distinguishes native hosted proofs from independently
 attested external results. CI validates the external evidence and its bindings;
 it does not reproduce that external execution.
 
-Full formal qualification remains incomplete for 23 resource-intensive jobs.
-The `formal-all` gate is expected to fail until their results and required
-assertion-enable evidence qualify. Full formal qualification is not claimed until this gate
-is honestly green.
+Three jobs have an external result: the Amari field, the chaotic map and the
+Chialvo map. Every other job runs on the hosted runner. Full formal
+qualification is not claimed until a complete run of the `formal-all` gate is
+green. The last complete run, on version 4.1.0, refused 34 of 91 jobs. 23 of
+them had no external result. They name another solver now and run on the
+hosted runner, see [Solver placement](#solver-placement). The other 11 held a
+condition that no step within the bound reached. They are changed so that each
+condition is reached, see [What the hosted jobs observe](#what-the-hosted-jobs-observe).
 The indexed Amari primary PASS has a separate, independently reviewed
 assertion-enable audit over its retained prepared model. All six enables are
 reached at step 2 within the original prove depth 12. Timeouts, memory limits
@@ -162,6 +166,28 @@ options before the solver name.
 ```bash
 git grep -n -E '^[[:space:]]*smtbmc([[:space:]]|$)' -- 'hdl/formal/*.sby'
 ```
+
+23 jobs of the catalogue had no result with Z3 4.8.12, which needs more memory
+or time for them than a hosted job may use. They name `yices` now. Measured on
+29 December 2026 on an Intel Xeon server with Yosys 0.70 and Yices 2.7.0 of the
+pinned SDK, the proof and the audit of the assertion enables together took
+between 4 and 128 seconds for each job. The solver of the largest one,
+`sc_connor_stevens`, used 922 MB. cvc5 1.1.2 reached the same verdict for 21
+of the 23, each within 26 minutes, and did not end the other two. A fault put
+into the reset branch of each circuit made each of the 23 proofs fail.
+
+The audit also found that the theta job had ended one step before the first
+event of its drive. The job now runs to depth 112 and the event is at step 110.
+Its lower limit of the phase was wrong for that step and follows the threshold
+and the reset of the schema now. The job keeps the cosine table as logic with
+`proc -norom`, because the audit did not end in 15 minutes with the table as a
+memory.
+
+Three jobs keep the state in one bit vector with `--stbv`: `sc_fitzhugh_rinzel`,
+`sc_hindmarsh_rose` and `sc_pernarowski`. Do not use this form for a circuit
+with a table, such as the cosine of the theta model. It leaves the contents of
+the table free, so the solver can report a counterexample with values that the
+circuit never holds.
 
 The SDK Z3 package is Ubuntu Noble `4.8.12-3.1build1` for amd64. Its runtime
 requires libc6 >= 2.38, libgcc-s1 >= 3.4 and libstdc++6 >= 13.1. Ubuntu 24.04

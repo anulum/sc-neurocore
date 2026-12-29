@@ -155,7 +155,7 @@ event is within three steps of float; before the first event, the measured
 `i_mem` and `i_ahp` errors are at most `0.0032` and `0.0006`. The pulse reset,
 adaptation increase, and timer decay are also checked. Full Yosys coarse
 synthesis lowers the core to 112,953 cells with no remaining processes. A
-depth-8 Z3 job uses a deterministic Q16.16 `current=500` protocol that reaches
+depth-8 cvc5 job uses a deterministic Q16.16 `current=500` protocol that reaches
 an event and checks its reset packet plus the following refractory sample
 through public ports. This is bounded safety evidence, not formal equivalence.
 

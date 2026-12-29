@@ -51,11 +51,12 @@ module sc_theta_formal (
         end
     end
 
-    // Q16.16 phase remains on the schema's compact circle envelope. A source
-    // passage through pi wraps to the negative side of the circle.
+    // The schema fires above 3.11 and then subtracts 6.2832. In Q16.16 an event
+    // therefore leaves at least 203818 - 411776 = -207958, a little below -pi,
+    // and a step without an event at most 203817.
     always @(posedge clk) begin
         if (past_valid && rst_n) begin
-            assert ($signed(theta_out) >= -32'sd205888);
+            assert ($signed(theta_out) >= -32'sd207958);
             assert ($signed(theta_out) <= 32'sd203817);
             if (spike_out)
                 assert ($signed(theta_out) < 32'sd0);

@@ -112,7 +112,7 @@ hardware performance claims. See `benchmarks/results/bench_glif_simulate.json`.
   `I=0/15/22/30/45/50`.
 - Yosys `synth_xilinx` passes for `sc_glif`; the committed report records 2,129
   LUTs, 323 flip-flops, and 64 DSP48E1 cells in the coarse default mapping.
-- The depth-6 SymbiYosys/Z3 job proves bounded reset, refractory-range, and
+- The depth-6 SymbiYosys/Yices job proves bounded reset, refractory-range, and
   event-reset safety after an observed reset. It does not prove real-number
   equation equivalence.
 

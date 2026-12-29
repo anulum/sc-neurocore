@@ -135,7 +135,7 @@ case is exercised across Rust, Julia, Go, and Mojo.
 The Python-to-Verilog route is tracked separately. Q16.16 Icarus co-simulation
 preserves the exact 500-step event counts `0/2/6/12` at
 `I=0/200/500/1000`. The committed Q16.16 design passes Yosys coarse synthesis
-with 52,014 cells, and the generated Q8.8 catalogue RTL passes a depth-6 Z3
+with 52,014 cells, and the generated Q8.8 catalogue RTL passes a depth-6 Yices
 proof of exact reset state and `event => reset-voltage` safety. This establishes
 H2 only; it is not timing, PPA, device, physical-silicon, or universal numerical
 equivalence evidence.
@@ -154,22 +154,25 @@ feature receipt remains supplementary evidence rather than the primary oracle.
 governor, host load, exact event-vector parity, final states, complete packet
 digests, and both voltage/adaptation trace errors.
 
-The 13 December 2026 record measures 100,000 steps, seven repeats, and
-`I=500` on one logical CPU of an Intel Core i5-11600K. The Rust wheel was
-built from the measured source tree. The
-[31 August 2026 report](https://github.com/anulum/sc-neurocore/blob/b574fef5e5fdebf305babb1772aef05f84904af3/benchmarks/results/bench_adex.json)
-preserves the earlier run and its source hashes.
+The 29 December 2026 record measures 100,000 steps, seven repeats, and
+`I=500` on one logical CPU of an Intel Core i5-11600K under CPython 3.14.11.
+The Rust wheel was built from the measured engine sources. The
+[13 December](https://github.com/anulum/sc-neurocore/blob/256ca9be390bda1da4f7928fa16d43eb1656d1e3/benchmarks/results/bench_adex.json)
+and [31 August 2026](https://github.com/anulum/sc-neurocore/blob/b574fef5e5fdebf305babb1772aef05f84904af3/benchmarks/results/bench_adex.json)
+records preserve the earlier runs and their source hashes.
 
 | Backend | Median call time | Speed-up vs Python | Events |
 |---|---:|---:|---:|
-| Rust | `3.017 ms` | `166.38x` | `1065` |
-| Julia | `3.081 ms` | `162.94x` | `1065` |
-| Go | `5.312 ms` | `94.50x` | `1065` |
-| Mojo | `6.700 ms` | `74.93x` | `1065` |
-| Python | `502.029 ms` | `1.00x` | `1065` |
+| Julia | `4.104 ms` | `224.20x` | `1065` |
+| Rust | `4.315 ms` | `213.24x` | `1065` |
+| Mojo | `8.094 ms` | `113.67x` | `1065` |
+| Go | `8.917 ms` | `103.18x` | `1065` |
+| Python | `920.086 ms` | `1.00x` | `1065` |
 
-The host used the powersave governor and shared its cores with other work.
-The timing comparisons apply to that host and workload.
+The host used the powersave governor and was busy with other work, more than
+on 13 December, so every time is longer. It is the first of three runs. Julia
+was before Rust in all three, and Go and Mojo changed places. The timing
+comparisons apply to that host and workload.
 
 Reproduce it from a checkout with every optional runtime built:
 
