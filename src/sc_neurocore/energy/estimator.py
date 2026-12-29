@@ -64,6 +64,8 @@ class EnergyReport:
     fits_on_target: bool = field(init=False)
     utilization_pct: float = field(init=False)
     infra_ffs: int = 0
+    #: Hardware multipliers of the blocks that a design has once, such as the event router.
+    infra_multipliers: int = 0
     total_multipliers: int = field(init=False)
     #: Highest clock that a routed layer reached on this family; None where none was routed.
     routed_clock_mhz: float | None = field(init=False)
@@ -88,7 +90,7 @@ class EnergyReport:
             raise ValueError("clock_freq_mhz must be finite and positive")
         self.total_luts = sum(l.luts for l in self.layers) + self.infra_luts
         self.total_ffs = sum(l.ffs for l in self.layers) + self.infra_ffs
-        self.total_multipliers = sum(l.multipliers for l in self.layers)
+        self.total_multipliers = sum(l.multipliers for l in self.layers) + self.infra_multipliers
         bram_bits = sum(l.bram_bits for l in self.layers)
         self.total_bram_kb = bram_bits / 8192.0
         self.total_dynamic_power_mw = (
@@ -296,4 +298,5 @@ def estimate(
         infra_dynamic_power_mw=infra_power_mw,
         clock_freq_mhz=clock_mhz,
         infra_ffs=sum(block.ffs for block in blocks),
+        infra_multipliers=sum(block.multipliers for block in blocks),
     )

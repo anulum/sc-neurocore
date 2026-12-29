@@ -199,6 +199,24 @@ def test_the_event_driven_blocks_change_every_layer() -> None:
         assert change == 6 * difference + extra
 
 
+def test_the_multiplier_of_the_event_router_counts() -> None:
+    """Neurons that use up the multipliers of an ECP5 leave none for the router."""
+    held = TARGETS["ecp5"].total_dsp
+    router = costs_of(TARGETS["ecp5"]).event_router.multipliers
+    each = estimate(
+        [(1, 1)], target="ecp5", event_driven=True, include_infra=False
+    ).total_multipliers
+    alone, whole = (
+        estimate([(1, held // each)], target="ecp5", event_driven=True, include_infra=blocks)
+        for blocks in (False, True)
+    )
+    assert alone.total_multipliers == held
+    assert alone.fits_on_target
+    assert whole.total_multipliers == held + router
+    assert not whole.fits_on_target
+    assert whole.summary().endswith("Fits on target: NO — exceeds the multiplier budget")
+
+
 def test_the_old_kilobyte_field_name_is_refused() -> None:
     """``FPGATarget(total_bram_kb=...)`` fails: the field is ``total_bram_kbits``."""
     fields = {f.name: getattr(ICE40_HX8K, f.name) for f in dataclasses.fields(FPGATarget)}
