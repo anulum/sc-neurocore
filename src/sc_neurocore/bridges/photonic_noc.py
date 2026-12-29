@@ -729,6 +729,9 @@ class CrosstalkAnalyzer:
     def analyze(self, channels: list[WDMChannel]) -> Dict[str, Any]:
         """Analyze crosstalk between WDM channels.
 
+        A neighbour is a channel closer than three bandwidths. Each adds the crosstalk of one
+        neighbouring channel, so ``n`` of them give 10 log10(n) dB more than one.
+
         Parameters
         ----------
         channels : list[WDMChannel]
@@ -738,10 +741,12 @@ class CrosstalkAnalyzer:
         -------
         Dict[str, Any]
             ``per_channel`` (neighbours, crosstalk and power above it of each channel),
-            ``worst_xt_db`` and ``n_channels``.
+            ``worst_xt_db`` and ``n_channels``. A channel without a neighbour receives no
+            crosstalk: its ``crosstalk_db`` and ``osnr_db`` are None, and ``worst_xt_db`` is
+            None when no channel has a neighbour.
         """
         per_channel: list[Dict[str, Any]] = []
-        worst_xt = -math.inf
+        worst_xt: float | None = None
 
         for i, ch in enumerate(channels):
             n_adj = sum(
@@ -749,8 +754,7 @@ class CrosstalkAnalyzer:
                 for j, other in enumerate(channels)
                 if i != j and abs(ch.wavelength_nm - other.wavelength_nm) < ch.bandwidth_nm * 3
             )
-            xt = self._adjacent_xt_db + 10.0 * math.log10(max(n_adj, 1))
-            osnr = ch.power_dbm - xt
+            xt = self._adjacent_xt_db + 10.0 * math.log10(n_adj) if n_adj else None
 
             per_channel.append(
                 {
@@ -759,16 +763,16 @@ class CrosstalkAnalyzer:
                     "wavelength_nm": ch.wavelength_nm,
                     "n_adjacent": n_adj,
                     "crosstalk_db": xt,
-                    "osnr_db": osnr,
+                    "osnr_db": None if xt is None else ch.power_dbm - xt,
                 }
             )
 
-            if xt > worst_xt:
+            if xt is not None and (worst_xt is None or xt > worst_xt):
                 worst_xt = xt
 
         return {
             "per_channel": per_channel,
-            "worst_xt_db": worst_xt if per_channel else 0.0,
+            "worst_xt_db": worst_xt,
             "n_channels": len(channels),
         }
 

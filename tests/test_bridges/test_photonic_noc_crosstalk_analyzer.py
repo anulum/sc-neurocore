@@ -10,9 +10,15 @@
 
 from __future__ import annotations
 
+import json
+import math
+
+import pytest
+
 from sc_neurocore.bridges.photonic_noc import (
     CrosstalkAnalyzer,
     PhotonicCircuitDesign,
+    WDMChannel,
 )
 
 
@@ -33,8 +39,30 @@ class TestCrosstalkAnalyzer:
         for ch in result["per_channel"]:
             assert "osnr_db" in ch
 
-    def test_empty_channel_list_has_zero_worst_crosstalk(self) -> None:
-        """No channels give a worst crosstalk of 0."""
-        result = CrosstalkAnalyzer().analyze([])
-        assert result["n_channels"] == 0
-        assert result["worst_xt_db"] == 0.0
+    def test_neighbours_add_up_and_a_distant_channel_receives_nothing(self) -> None:
+        """Two neighbours give 3 dB more than one, and a channel without one gives None."""
+        lines = (1550.0, 1552.0, 1554.0, 1580.0)
+        channels = [
+            WDMChannel(channel_id=i, wavelength_nm=nm, power_dbm=2.0) for i, nm in enumerate(lines)
+        ]
+
+        result = CrosstalkAnalyzer(adjacent_xt_db=-30.0).analyze(channels)
+
+        rows = result["per_channel"]
+        assert [row["n_adjacent"] for row in rows] == [1, 2, 1, 0]
+        assert rows[0]["crosstalk_db"] == rows[2]["crosstalk_db"] == -30.0
+        assert rows[0]["osnr_db"] == 32.0
+        assert rows[1]["crosstalk_db"] == pytest.approx(-30.0 + 10.0 * math.log10(2.0))
+        assert rows[3]["crosstalk_db"] is None and rows[3]["osnr_db"] is None
+        assert result["worst_xt_db"] == rows[1]["crosstalk_db"]
+
+    @pytest.mark.parametrize("lines", [(), (1550.0,), (1550.0, 1600.0)])
+    def test_without_neighbours_there_is_no_worst_crosstalk(self, lines: tuple[float, ...]) -> None:
+        """No channel, one channel and two distant channels have no crosstalk to report."""
+        channels = [WDMChannel(channel_id=i, wavelength_nm=nm) for i, nm in enumerate(lines)]
+
+        result = CrosstalkAnalyzer().analyze(channels)
+
+        assert result["n_channels"] == len(lines)
+        assert result["worst_xt_db"] is None
+        assert json.loads(json.dumps(result, allow_nan=False)) == result

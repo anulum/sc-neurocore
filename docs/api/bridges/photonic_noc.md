@@ -176,8 +176,10 @@ over the gates. The model has no thermal time constant.
 
 `analyze(channels)` counts for each channel the neighbours closer than three bandwidths and
 returns `adjacent_xt_db + 10·log10(neighbours)` dB; `adjacent_xt_db` is −25 by default. The
-result holds `per_channel`, `worst_xt_db` and `n_channels`. No filter shape enters, and the
-caller compares the value with a limit.
+result holds `per_channel`, `worst_xt_db` and `n_channels`. A channel without such a neighbour
+receives no crosstalk: its `crosstalk_db` and `osnr_db` are `None`, and `worst_xt_db` is `None`
+when no channel has a neighbour. No filter shape enters, and the caller compares the value with
+a limit.
 
 ---
 

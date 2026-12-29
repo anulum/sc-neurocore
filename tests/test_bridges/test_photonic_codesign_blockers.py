@@ -14,6 +14,7 @@ from sc_neurocore.bridges import PhotonicCoDesignConfig, StochasticPhotonicCoDes
 
 
 def test_codesign_loop_reports_blockers_without_hiding_bad_margins() -> None:
+    """A margin and a crosstalk beyond their limits are both named as blockers."""
     adjacency = np.ones((4, 4), dtype=np.float64) - np.eye(4, dtype=np.float64)
     config = PhotonicCoDesignConfig(
         bitstream_length=256,
@@ -32,7 +33,18 @@ def test_codesign_loop_reports_blockers_without_hiding_bad_margins() -> None:
     assert any("worst crosstalk" in blocker for blocker in report.blockers)
 
 
+def test_a_single_channel_has_no_crosstalk_to_block() -> None:
+    """One channel has no neighbour, so the strictest crosstalk limit does not block it."""
+    config = PhotonicCoDesignConfig(bitstream_length=1024, max_crosstalk_db=-80.0, run_fdtd=False)
+
+    report = StochasticPhotonicCoDesignLoop(config).compile(np.zeros((1, 1)), probabilities=[0.5])
+
+    assert report.crosstalk["worst_xt_db"] is None
+    assert not any("crosstalk" in blocker for blocker in report.blockers)
+
+
 def test_codesign_loop_flags_density_outside_hoeffding_tolerance() -> None:
+    """A realised density outside its tolerance blocks the design."""
     adjacency = np.ones((4, 4), dtype=np.float64) - np.eye(4, dtype=np.float64)
     # A tight density_alpha over a long bitstream shrinks the Hoeffding tolerance
     # below the realised LFSR density error, forcing a density blocker.
@@ -45,6 +57,7 @@ def test_codesign_loop_flags_density_outside_hoeffding_tolerance() -> None:
 
 
 def test_codesign_loop_flags_optical_paths_below_detector_margin() -> None:
+    """A path that ends below the detector margin blocks the design."""
     # A densely connected 40-node fabric exhausts the WDM split budget, pushing
     # optical paths below the detector margin.
     n = 40
@@ -56,6 +69,7 @@ def test_codesign_loop_flags_optical_paths_below_detector_margin() -> None:
 
 
 def test_codesign_loop_flags_zero_energy_fdtd_pulse() -> None:
+    """A representative pulse without field energy blocks the design."""
     adjacency = np.ones((4, 4), dtype=np.float64) - np.eye(4, dtype=np.float64)
     config = PhotonicCoDesignConfig(bitstream_length=256, run_fdtd=True, fdtd_steps=4)
     # All-zero probabilities encode unmodulated streams, so the representative

@@ -399,10 +399,10 @@ class StochasticPhotonicCoDesignLoop:
                 f"worst optical margin {power_budget['worst_margin_db']:.3f} dB "
                 f"is below {self.config.min_power_margin_db:.3f} dB"
             )
-        if crosstalk["n_channels"] > 1 and crosstalk["worst_xt_db"] > self.config.max_crosstalk_db:
+        worst_xt = crosstalk["worst_xt_db"]
+        if worst_xt is not None and worst_xt > self.config.max_crosstalk_db:
             blockers.append(
-                f"worst crosstalk {crosstalk['worst_xt_db']:.3f} dB "
-                f"exceeds {self.config.max_crosstalk_db:.3f} dB"
+                f"worst crosstalk {worst_xt:.3f} dB exceeds {self.config.max_crosstalk_db:.3f} dB"
             )
         if fdtd["enabled"] and fdtd["energy"] <= 0.0:
             blockers.append("FDTD representative pulse produced zero field energy")
