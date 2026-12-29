@@ -41,7 +41,7 @@ expected_count = 1
 name = "model-reference-pages"
 rationale = "Generated per-model API pages; the navigable entry point is the curated model catalogue."
 patterns = ["api/models/*.md"]
-expected_count = 199
+expected_count = 202
 
 [[classification]]
 name = "supplemental-source-fidelity-validation"
