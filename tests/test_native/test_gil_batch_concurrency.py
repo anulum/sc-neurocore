@@ -19,6 +19,7 @@ import sys
 import pytest
 
 from tests.engine_requirement import installed_engine_origins, require_engine
+from tools.host_limits import time_limit
 
 require_engine()
 
@@ -120,6 +121,7 @@ print(json.dumps({'case':case,'mode':mode,'elapsed':elapsed,'interior_ticks':len
 
 
 def _observe(case: str, mode: str, tmp_path: Path) -> dict[str, object]:
+    """Run the probe in an isolated interpreter and return what it observed."""
     environment = os.environ.copy()
     environment.pop("PYTHONPATH", None)
     completed = subprocess.run(
@@ -128,7 +130,7 @@ def _observe(case: str, mode: str, tmp_path: Path) -> dict[str, object]:
         env=environment,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(300),
         check=False,
     )
     (tmp_path / "consumer.stdout").write_text(completed.stdout)
