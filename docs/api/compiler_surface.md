@@ -24,6 +24,7 @@ can change without a deprecation window.
 | --- | --- | --- |
 | `_cordic_pair_stages` | internal build tool | Emits phase decoding, split addition and final rounding for the paired Q8.8 rotations in `cordic_pair`. |
 | `_driver_words` | internal build tool | Checks the format of the generated drivers and writes the C functions that encode their words. |
+| `_fixed_divisor` | internal build tool | Evaluates constant denominators with the arithmetic of the generated targets, for the lowering and for the numeric contract. |
 | `_ir_equivalence_models` | internal build tool | Symbolic references for the bit-exact LFSR encoder, signed fixed-point LIF and Q8.8 DCLS transitions, plus the Q8.16 references for graph aggregation, Kuramoto phase updates and softmax attention with constant operands, and references for packed, temporal and arithmetic operations. |
 | `_ir_equivalence_reference` | internal build tool | Builds the independent reference of a verified canonical IR graph and its declared ports for the bounded IR equivalence proof. |
 | `_sby_runner` | internal build tool | Shared SymbiYosys task runner behind the equivalence and property proof runners. |
