@@ -27,12 +27,15 @@ that is provably useless may be removed, with the proof recorded first.
 
 ## Raw branch measurements
 
-Studio measures evidence bundle payloads, recording transfers, the pipeline process
-and storage peers in four groups. For each group the workflow sets
-`STUDIO_BRANCH_SOURCES` to the comma-separated source paths and disables line
-and partial branch exclusions. Staging and isolated recording tests produce
-separate traces. Both must contain executed code before combining. The
-`studio-raw-branches` artifact holds four raw JSON reports and five JUnit files.
+Studio measures five groups of branches. They cover evidence bundle payloads,
+recording transfers, training checkpoints, the pipeline process and storage
+peers. For each group the workflow sets `STUDIO_BRANCH_SOURCES` to the
+comma-separated source paths and disables line and partial branch exclusions.
+
+The staging and isolated recording tests run separately. Both traces must
+contain executed code before the workflow combines them into one recording
+report. When all six test runs finish, the `studio-raw-branches` artifact
+holds five raw JSON reports and six JUnit files.
 
 The workflow runs `tools/coverage_exception_gate.py` with `--coverage-json` and
 one `--branch-source` per measured file. It matches each registered condition
