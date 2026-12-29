@@ -17,9 +17,9 @@
     "unmapped_julia": 134
   },
   "variant_a_only": {
-    "compute": 264,
+    "compute": 263,
     "application": 1,
-    "unclear": 72,
+    "unclear": 73,
     "application_modules": [
       "src/sc_neurocore/studio/progress.py"
     ]
@@ -8827,18 +8827,17 @@
       "markers": {
         "app": [],
         "numeric": [
-          "numpy calls",
           "multiplicative operators"
         ],
-        "operators": 23,
-        "basis": "a"
+        "operators": 21,
+        "basis": "c"
       },
       "stubs": [
         {
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/report_generator.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "101/120",
+          "verbatim_line_share": "72/120",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -8847,7 +8846,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/sleep/report_generator.jl",
           "rule": "header",
-          "verbatim_line_share": "67/129",
+          "verbatim_line_share": "44/129",
           "loaders": [],
           "named_by": [],
           "declared": null
@@ -8866,7 +8865,7 @@
           "numpy calls",
           "multiplicative operators"
         ],
-        "operators": 10,
+        "operators": 11,
         "basis": "a"
       },
       "stubs": [
@@ -8874,7 +8873,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/sleep_optimizer.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "21/73",
+          "verbatim_line_share": "20/73",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -8883,7 +8882,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/sleep/sleep_optimizer.jl",
           "rule": "header",
-          "verbatim_line_share": "23/120",
+          "verbatim_line_share": "20/120",
           "loaders": [],
           "named_by": [],
           "declared": null
@@ -11563,7 +11562,6 @@
     "src/sc_neurocore/security/watermark.py",
     "src/sc_neurocore/sensors/dvs.py",
     "src/sc_neurocore/sleep/circadian_optimizer.py",
-    "src/sc_neurocore/sleep/report_generator.py",
     "src/sc_neurocore/sleep/sleep_optimizer.py",
     "src/sc_neurocore/sleep/sleep_stage_detector.py",
     "src/sc_neurocore/snn_optimizer/passes.py",
@@ -11711,6 +11709,7 @@
     "src/sc_neurocore/profiler/platform_profiler.py",
     "src/sc_neurocore/profiling/energy.py",
     "src/sc_neurocore/robotics/cpg.py",
+    "src/sc_neurocore/sleep/report_generator.py",
     "src/sc_neurocore/spike_codec/entropy.py",
     "src/sc_neurocore/synapses/r_stdp.py",
     "src/sc_neurocore/neurons/dendritic.py",

@@ -6,8 +6,6 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Post-session sleep quality report generator
 
-from __future__ import annotations
-
 """Post-session sleep quality report generator.
 
 Analyses the tick history from a :class:`SleepOptimizer` session and
@@ -15,14 +13,15 @@ produces a composite quality score, letter grade, and actionable
 recommendations.
 """
 
+from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass, field
+from fractions import Fraction
 from typing import Dict, List
 
-import numpy as np
-
-from .sleep_stage_detector import SleepStage
 from .sleep_optimizer import SleepOptimizer
+from .sleep_stage_detector import SleepStage
 
 # ---------------------------------------------------------------------------
 # Report data
@@ -35,29 +34,29 @@ class SleepReport:
 
     Attributes
     ----------
-    total_duration_min : float
+    total_duration_min : float, default=0.0
         Total session length in minutes.
-    sleep_onset_latency_min : float
+    sleep_onset_latency_min : float, default=0.0
         Minutes from session start until the first non-WAKE epoch.
-    sleep_efficiency_pct : float
+    sleep_efficiency_pct : float, default=0.0
         Percentage of total time spent asleep (non-WAKE).
-    quality_score : float
+    quality_score : float, default=0.0
         Composite quality score in ``[0, 100]``.
-    stage_durations_min : Dict[str, float]
+    stage_durations_min : Dict[str, float], default=field(default_factory=dict)
         Time (minutes) per stage.
-    stage_percentages : Dict[str, float]
+    stage_percentages : Dict[str, float], default=field(default_factory=dict)
         Percentage of total time per stage.
-    stage_targets : Dict[str, float]
+    stage_targets : Dict[str, float], default=field(default_factory=dict)
         Protocol target percentages for comparison.
-    hypnogram : List[int]
+    hypnogram : List[int], default=field(default_factory=list)
         Stage codes per epoch.
-    wakeups : int
-        Number of WAKE epochs that occurred after initial sleep onset.
-    reinductions : int
+    wakeups : int, default=0
+        Number of runs of consecutive WAKE epochs after the first non-WAKE epoch.
+    reinductions : int, default=0
         Number of re-induction sequences triggered.
-    recommendations : List[str]
+    recommendations : List[str], default=field(default_factory=list)
         Plain-language suggestions.
-    grade : str
+    grade : str, default="F"
         Letter grade (A-F).
     """
 
@@ -81,37 +80,53 @@ class SleepReport:
 
 
 class SleepReportGenerator:
-    """Generates a :class:`SleepReport` from a completed optimiser session."""
+    """Generate a :class:`SleepReport` from a completed optimiser session."""
 
     @staticmethod
     def generate(optimizer: SleepOptimizer) -> SleepReport:
-        """Analyse *optimizer*'s tick history and return a report."""
+        """Summarise the stages recorded over one session.
+
+        Parameters
+        ----------
+        optimizer : SleepOptimizer
+            Optimiser that collected the samples.
+
+        Returns
+        -------
+        SleepReport
+            Durations, stage shares and score. Efficiency earns up to 25 points,
+            reaching the maximum at 85 percent. An empty session has score zero.
+        """
         history = optimizer.get_history()
         if not history:
             return SleepReport()
 
         config = optimizer.config
-        interval_min = config.stage_check_interval / (config.sample_rate * 60.0)
+        samples_per_minute = config.sample_rate * 60
+        interval = config.stage_check_interval
 
         # --- basic metrics ---------------------------------------------------
-        total_min = len(history) * interval_min
+        total_min = len(history) * interval / samples_per_minute
         hypnogram = optimizer.get_hypnogram()
 
-        # sleep onset latency
-        sol_min = 0.0
-        for tick in history:
-            if tick.current_stage != SleepStage.WAKE:
+        # Count intervals before converting to minutes. Repeated additions of a
+        # fraction of a minute can move a session past an exact threshold.
+        onset_intervals = 0
+        for stage in hypnogram:
+            if stage != SleepStage.WAKE:
                 break
-            sol_min += interval_min
+            onset_intervals += 1
+        onset = Fraction(onset_intervals * interval) / Fraction(samples_per_minute)
+        sol_min = float(onset)
 
-        # stage durations
-        durations = optimizer.get_stage_durations()
-        dur_named: Dict[str, float] = {s.name: v for s, v in durations.items()}
-
-        # stage percentages
-        pct_named: Dict[str, float] = {}
-        for s, v in durations.items():
-            pct_named[s.name] = (v / total_min * 100.0) if total_min > 0 else 0.0
+        counts = Counter(hypnogram)
+        dur_named = {
+            stage.name: counts[stage] * interval / samples_per_minute for stage in SleepStage
+        }
+        pct_named = {
+            stage.name: (100.0 * counts[stage] / len(history)) if total_min > 0 else 0.0
+            for stage in SleepStage
+        }
 
         # target percentages from protocol
         target_named: Dict[str, float] = {
@@ -119,9 +134,8 @@ class SleepReportGenerator:
         }
 
         # sleep efficiency
-        wake_min = durations.get(SleepStage.WAKE, 0.0)
-        sleep_min = total_min - wake_min
-        efficiency = (sleep_min / total_min * 100.0) if total_min > 0 else 0.0
+        sleep_intervals = len(history) - counts[SleepStage.WAKE]
+        efficiency = Fraction(100 * sleep_intervals, len(history)) if total_min > 0 else Fraction(0)
 
         # wakeups after sleep onset
         sleep_started = False
@@ -140,34 +154,26 @@ class SleepReportGenerator:
             else:
                 in_wake = False
 
-        reinductions = optimizer._reinduction_count
+        reinductions = int(optimizer.get_state()["reinduction_count"])
 
-        # --- quality score (0-100) -------------------------------------------
-        # Component 1: stage match (40%)
+        # Add the four components in points. A score exactly at a grade boundary
+        # can fall just below it if we round the component ratios separately.
         match_count = sum(1 for t in history if t.stage_match)
-        stage_match_score = (match_count / len(history)) * 100.0 if history else 0.0
+        match_points = Fraction(40 * match_count, len(history)) if history else Fraction(0)
+        efficiency_points = min(Fraction(25), 25 * efficiency / 85)
+        wakeup_points = max(0, 15 - 3 * wakeups)
 
-        # Component 2: sleep efficiency (25%)
-        efficiency_score = min(100.0, efficiency / 0.85 * 100.0)  # 85% = perfect
-
-        # Component 3: sleep onset latency (20%) -- <15 min is ideal
-        if sol_min <= 15.0:
-            sol_score = 100.0
-        elif sol_min <= 30.0:
-            sol_score = 100.0 - (sol_min - 15.0) / 15.0 * 50.0
+        # The first 15 minutes earn all 20 points. The score falls to 10 at
+        # 30 minutes and to zero at an hour.
+        if onset <= 15:
+            onset_points = Fraction(20)
+        elif onset <= 30:
+            onset_points = 20 - (onset - 15) * 10 / 15
         else:
-            sol_score = max(0.0, 50.0 - (sol_min - 30.0) / 30.0 * 50.0)
+            onset_points = max(Fraction(0), 10 - (onset - 30) * 10 / 30)
 
-        # Component 4: wakeups (15%) -- 0 = perfect, >= 5 = 0
-        wakeup_score = max(0.0, 100.0 - wakeups * 20.0)
-
-        quality = (
-            stage_match_score * 0.40
-            + efficiency_score * 0.25
-            + sol_score * 0.20
-            + wakeup_score * 0.15
-        )
-        quality = float(np.clip(quality, 0.0, 100.0))
+        points = match_points + efficiency_points + onset_points + wakeup_points
+        quality = max(Fraction(0), min(Fraction(100), points))
 
         # --- grade -----------------------------------------------------------
         if quality >= 90:
@@ -219,8 +225,8 @@ class SleepReportGenerator:
         return SleepReport(
             total_duration_min=round(total_min, 2),
             sleep_onset_latency_min=round(sol_min, 2),
-            sleep_efficiency_pct=round(efficiency, 2),
-            quality_score=round(quality, 2),
+            sleep_efficiency_pct=round(float(efficiency), 2),
+            quality_score=round(float(quality), 2),
             stage_durations_min={k: round(v, 2) for k, v in dur_named.items()},
             stage_percentages={k: round(v, 2) for k, v in pct_named.items()},
             stage_targets={k: round(v, 2) for k, v in target_named.items()},

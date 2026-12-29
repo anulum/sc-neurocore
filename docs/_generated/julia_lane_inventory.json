@@ -7017,7 +7017,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/sleep/report_generator.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "67/129",
+      "verbatim_line_share": "44/129",
       "transcription_candidates": []
     },
     {
@@ -7031,7 +7031,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/sleep/sleep_optimizer.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "23/120",
+      "verbatim_line_share": "20/120",
       "transcription_candidates": []
     },
     {

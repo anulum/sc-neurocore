@@ -59307,37 +59307,37 @@ Aggregate report for a completed sleep session.
 
 Attributes
 ----------
-total_duration_min : float
+total_duration_min : float, default=0.0
     Total session length in minutes.
-sleep_onset_latency_min : float
+sleep_onset_latency_min : float, default=0.0
     Minutes from session start until the first non-WAKE epoch.
-sleep_efficiency_pct : float
+sleep_efficiency_pct : float, default=0.0
     Percentage of total time spent asleep (non-WAKE).
-quality_score : float
+quality_score : float, default=0.0
     Composite quality score in ``&#91;0, 100&#93;``.
-stage_durations_min : Dict&#91;str, float&#93;
+stage_durations_min : Dict&#91;str, float&#93;, default=field(default_factory=dict)
     Time (minutes) per stage.
-stage_percentages : Dict&#91;str, float&#93;
+stage_percentages : Dict&#91;str, float&#93;, default=field(default_factory=dict)
     Percentage of total time per stage.
-stage_targets : Dict&#91;str, float&#93;
+stage_targets : Dict&#91;str, float&#93;, default=field(default_factory=dict)
     Protocol target percentages for comparison.
-hypnogram : List&#91;int&#93;
+hypnogram : List&#91;int&#93;, default=field(default_factory=list)
     Stage codes per epoch.
-wakeups : int
-    Number of WAKE epochs that occurred after initial sleep onset.
-reinductions : int
+wakeups : int, default=0
+    Number of runs of consecutive WAKE epochs after the first non-WAKE epoch.
+reinductions : int, default=0
     Number of re-induction sequences triggered.
-recommendations : List&#91;str&#93;
+recommendations : List&#91;str&#93;, default=field(default_factory=list)
     Plain-language suggestions.
-grade : str
+grade : str, default="F"
     Letter grade (A-F).
 
 
 ### Class `SleepReportGenerator`
-Generates a :class:`SleepReport` from a completed optimiser session.
+Generate a :class:`SleepReport` from a completed optimiser session.
 
 - **generate**(optimizer)
-  - Analyse *optimizer*'s tick history and return a report.
+  - Summarise the stages recorded over one session.
 
 ---
 
@@ -59364,21 +59364,21 @@ Snapshot produced every ``stage_check_interval`` samples.
 
 Attributes
 ----------
-tick : int
+tick : int, default=0
     Monotonic tick counter.
-elapsed_min : float
-    Wall-clock minutes since session start.
-current_stage : SleepStage
+elapsed_min : float, default=0.0
+    Minutes of samples received since the session started.
+current_stage : SleepStage, default=SleepStage.WAKE
     Detected stage at this tick.
-target_stage : SleepStage
+target_stage : SleepStage, default=SleepStage.WAKE
     Protocol's ideal stage at this progress point.
-stage_match : bool
+stage_match : bool, default=True
     Whether current == target.
-audio_params : StageAudioParams
+audio_params : StageAudioParams, default=field(default_factory=StageAudioParams)
     Audio parameters being delivered.
-band_powers : Dict&#91;str, float&#93;
+band_powers : Dict&#91;str, float&#93;, default=field(default_factory=dict)
     Most recent EEG band-power decomposition.
-reinduction_active : bool
+reinduction_active : bool, default=False
     Whether a re-induction sequence is currently running.
 
 
@@ -59387,21 +59387,21 @@ Closed-loop sleep optimiser.
 
 Parameters
 ----------
-protocol : SleepProtocol or str
+protocol : SleepProtocol | str
     The protocol instance (or its registry name) to follow.
-config : SleepOptimizerConfig, optional
+config : Optional&#91;SleepOptimizerConfig&#93;, default=None
     Operational parameters.
 
-Example::
-
-    opt = SleepOptimizer("insomnia_relief")
-    opt.start_session()
-    for sample in eeg_stream:
-        opt.add_sample(sample)
-        tick = opt.check_and_adapt()
-        if tick is not None:
-            apply_audio(tick.audio_params)
-    report = opt.stop_session()
+Examples
+--------
+>>> from sc_neurocore.sleep import SleepOptimizer
+>>> import numpy as np
+>>> opt = SleepOptimizer("insomnia_relief")
+>>> opt.start_session()
+>>> opt.add_samples(np.zeros(256))
+>>> tick = opt.check_and_adapt()
+>>> len(opt.stop_session())
+1
 
 - **__init__**(protocol, config)
 - **start_session**()
@@ -59417,7 +59417,7 @@ Example::
 - **get_history**()
   - Return a copy of all recorded ticks.
 - **get_stage_durations**()
-  - Compute time (minutes) spent in each detected stage.
+  - Count complete intervals before converting their samples to minutes.
 - **get_hypnogram**()
   - Return the detected-stage sequence as a list of integer codes.
 - **get_state**()

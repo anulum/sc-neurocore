@@ -15,9 +15,9 @@ detects unwanted awakenings, and triggers re-induction sequences.
 
 from __future__ import annotations
 
-from typing import Any, Optional
+from collections import Counter
 from dataclasses import dataclass, field
-from typing import Dict, List
+from typing import Any, Dict, List, Optional
 
 import numpy as np
 
@@ -63,21 +63,21 @@ class SleepTick:
 
     Attributes
     ----------
-    tick : int
+    tick : int, default=0
         Monotonic tick counter.
-    elapsed_min : float
-        Wall-clock minutes since session start.
-    current_stage : SleepStage
+    elapsed_min : float, default=0.0
+        Minutes of samples received since the session started.
+    current_stage : SleepStage, default=SleepStage.WAKE
         Detected stage at this tick.
-    target_stage : SleepStage
+    target_stage : SleepStage, default=SleepStage.WAKE
         Protocol's ideal stage at this progress point.
-    stage_match : bool
+    stage_match : bool, default=True
         Whether current == target.
-    audio_params : StageAudioParams
+    audio_params : StageAudioParams, default=field(default_factory=StageAudioParams)
         Audio parameters being delivered.
-    band_powers : Dict[str, float]
+    band_powers : Dict[str, float], default=field(default_factory=dict)
         Most recent EEG band-power decomposition.
-    reinduction_active : bool
+    reinduction_active : bool, default=False
         Whether a re-induction sequence is currently running.
     """
 
@@ -101,21 +101,21 @@ class SleepOptimizer:
 
     Parameters
     ----------
-    protocol : SleepProtocol or str
+    protocol : SleepProtocol | str
         The protocol instance (or its registry name) to follow.
-    config : SleepOptimizerConfig, optional
+    config : Optional[SleepOptimizerConfig], default=None
         Operational parameters.
 
-    Example::
-
-        opt = SleepOptimizer("insomnia_relief")
-        opt.start_session()
-        for sample in eeg_stream:
-            opt.add_sample(sample)
-            tick = opt.check_and_adapt()
-            if tick is not None:
-                apply_audio(tick.audio_params)
-        report = opt.stop_session()
+    Examples
+    --------
+    >>> from sc_neurocore.sleep import SleepOptimizer
+    >>> import numpy as np
+    >>> opt = SleepOptimizer("insomnia_relief")
+    >>> opt.start_session()
+    >>> opt.add_samples(np.zeros(256))
+    >>> tick = opt.check_and_adapt()
+    >>> len(opt.stop_session())
+    1
     """
 
     def __init__(
@@ -247,12 +247,19 @@ class SleepOptimizer:
         return list(self._history)
 
     def get_stage_durations(self) -> Dict[SleepStage, float]:
-        """Compute time (minutes) spent in each detected stage."""
-        interval_min = self.config.stage_check_interval / (self.config.sample_rate * 60.0)
-        durations: Dict[SleepStage, float] = {s: 0.0 for s in SleepStage}
-        for tick in self._history:
-            durations[tick.current_stage] += interval_min
-        return durations
+        """Count complete intervals before converting their samples to minutes.
+
+        Returns
+        -------
+        Dict[SleepStage, float]
+            Minutes in each detected stage, including zero for absent stages.
+        """
+        counts = Counter(tick.current_stage for tick in self._history)
+        samples_per_minute = self.config.sample_rate * 60
+        return {
+            stage: counts[stage] * self.config.stage_check_interval / samples_per_minute
+            for stage in SleepStage
+        }
 
     def get_hypnogram(self) -> List[int]:
         """Return the detected-stage sequence as a list of integer codes."""

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7065
+expected_file_count = 7067
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -25683,6 +25683,14 @@ rationale = "Signals with the exact band shares of a stage are detected as this 
 [[file]]
 path = "src/sc_neurocore/sleep/sleep_optimizer.py"
 rationale = "Public loop of the sleep optimiser with one re-induction sequence per awakening."
+
+[[file]]
+path = "src/sc_neurocore/sleep/report_generator.py"
+rationale = "The session report counts samples before converting them to minutes and stage shares."
+
+[[file]]
+path = "tests/test_sleep_edge_contracts.py"
+rationale = "Exercise a silent recording, the protocol fallback and circadian windows."
 
 [[file]]
 path = "tests/test_sleep_optimizer_reinduction_sequences.py"
