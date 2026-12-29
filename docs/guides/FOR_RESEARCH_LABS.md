@@ -95,7 +95,7 @@ python tools/yosys_synth.py --markdown
 
 The recorded run gives 1,459 LUTs, 1,239 flip-flops and 37 DSP slices for `sc_neurocore_top` with 3 inputs and 7
 neurons ([comparison](../benchmarks/comparison.md)). That is an estimate before placement and routing. The modules have
-95 SymbiYosys proof jobs and 675 formal statements (456 assert, 139 assume, 80 cover). No result of a board is
+95 SymbiYosys proof jobs and 663 formal statements (456 assert, 127 assume, 80 cover). No result of a board is
 recorded in this project: plan the bring-up and the measurement of power and speed yourself, with the tools of the
 chip's maker.
 
