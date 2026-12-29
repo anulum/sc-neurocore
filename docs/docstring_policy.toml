@@ -27950,7 +27950,7 @@ rationale = "Leases, supervisor identity, and what recovery concludes from them.
 
 [[file]]
 path = "tests/test_studio_jobs_purge_recovery.py"
-rationale = "Storage failures during purge must not destroy a retained job's artifacts."
+rationale = "Storage failures during purge must not destroy a retained job's artefacts."
 
 [[file]]
 path = "tests/test_studio_jobs_purge_retry.py"

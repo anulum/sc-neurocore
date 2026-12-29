@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — CI Julia runtime export acceptance
 
-"""Exercise real Julia initialization and runner environment file publication."""
+"""Exercise real Julia initialisation and runner environment file publication."""
 
 import os
 import subprocess

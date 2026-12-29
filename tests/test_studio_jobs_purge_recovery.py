@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Purge failure custody
 
-"""Storage failures during purge must not destroy a retained job's artifacts."""
+"""Storage failures during purge must not destroy a retained job's artefacts."""
 
 from __future__ import annotations
 
