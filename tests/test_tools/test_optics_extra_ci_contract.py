@@ -16,6 +16,9 @@ from typing import Any, NamedTuple, cast
 from tools.ci_workflow_inventory import ci_job
 
 
+ENGINE_WHEEL = "test-engine-wheel-py3.14.11"
+
+
 class OptionalCiLane(NamedTuple):
     """Expected optional-extra CI matrix lane."""
 
@@ -97,6 +100,20 @@ def test_optics_extra_ci_job_installs_profile_and_runs_selector() -> None:
     assert "python tools/ci_install_editable_only.py" in run_text
     assert "python -m pip install --require-hashes -r requirements/ci-optics.txt" in run_text
     assert "python -m pytest tests/test_optics -q -rs" in run_text
+
+
+def test_optics_job_compares_with_the_engine_of_the_same_run() -> None:
+    """The crosstalk tests need the engine, and the workflow never lets them skip it."""
+    job = ci_job("test-optics-extra")
+    names = [step.get("name") for step in job["steps"]]
+    fetched = next(s for s in job["steps"] if s.get("with", {}).get("name") == ENGINE_WHEEL)
+
+    assert job["needs"] == ["test-engine-wheels"]
+    assert fetched["with"]["path"] == "${{ runner.temp }}/engine-wheel"
+    installed = names.index("Install the matching engine for the crosstalk")
+    assert names.index(fetched["name"]) < installed
+    assert installed < names.index("Run optics tests with gdsfactory")
+    assert "pip install --no-deps engine-wheel/" in job["steps"][installed]["run"]
 
 
 def test_optional_extra_ci_matrix_runs_import_skipped_selectors() -> None:
