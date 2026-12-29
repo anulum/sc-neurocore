@@ -10,7 +10,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 @dataclass
@@ -22,13 +22,17 @@ class FloorplanResult:
     die_assignment : dict[str, int]
         Block name → die index.
     die_utilization : dict[int, float]
-        Die index → utilization (0-1).
+        Die index → utilization; above 1 the die holds more than its capacity.
     total_dies : int
+        Number of dies in use.
+    overflow_blocks : list[str], default=field(default_factory=list)
+        Blocks that fitted on no die and were placed on the last one all the same.
     """
 
     die_assignment: dict[str, int]
     die_utilization: dict[int, float]
     total_dies: int
+    overflow_blocks: list[str] = field(default_factory=list)
 
 
 def plan_multi_die_floorplan(
@@ -45,18 +49,20 @@ def plan_multi_die_floorplan(
     ----------
     blocks : dict[str, int]
         Block name → neuron count.
-    die_capacity : int
+    die_capacity : int, default=1000
         Max neurons per die.
-    num_dies : int
+    num_dies : int, default=4
         Available dies.
 
     Returns
     -------
     FloorplanResult
+        The die of every block, the utilisation and the blocks that did not fit.
     """
     sorted_blocks = sorted(blocks.items(), key=lambda x: x[1], reverse=True)
     assignment: dict[str, int] = {}
     die_used = [0] * num_dies
+    overflow: list[str] = []
 
     for name, count in sorted_blocks:
         placed = False
@@ -67,6 +73,7 @@ def plan_multi_die_floorplan(
                 placed = True
                 break
         if not placed:
+            overflow.append(name)
             assignment[name] = num_dies - 1
             die_used[num_dies - 1] += count
 
@@ -76,4 +83,5 @@ def plan_multi_die_floorplan(
         die_assignment=assignment,
         die_utilization=util,
         total_dies=len(util),
+        overflow_blocks=overflow,
     )

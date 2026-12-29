@@ -52,7 +52,7 @@ $$
 
 `plan_multi_die_floorplan()` uses first-fit decreasing: the largest block comes
 first, and each block goes to the first die with room for it. A block that fits
-nowhere goes to the last die, whose utilisation is then above 1.
+nowhere goes to the last die and is named in `overflow_blocks`.
 
 ### 1.4 Network Partitioning (Inter-Chip Bandwidth)
 

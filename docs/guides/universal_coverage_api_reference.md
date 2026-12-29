@@ -303,8 +303,7 @@ using a bin-packing algorithm.
 | `die_assignment` | `dict[str, int]` | Block → die number |
 | `die_utilization` | `dict[int, float]` | Die → utilisation fraction |
 | `total_dies` | `int` | Number of dies in use |
-
-A block that fits on no die goes to the last one, whose utilisation is then above 1.
+| `overflow_blocks` | `list[str]` | Blocks that fitted on no die and lie on the last one |
 
 ```python
 from sc_neurocore.compiler.intelligence import plan_multi_die_floorplan

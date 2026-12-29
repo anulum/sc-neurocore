@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6938
+expected_file_count = 6939
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -502,6 +502,10 @@ rationale = "Describe how heat, time and voltage enter the two estimates."
 [[file]]
 path = "src/sc_neurocore/compiler/intelligence/supply_chain_risk.py"
 rationale = "Describe the score and the advice on export control."
+
+[[file]]
+path = "src/sc_neurocore/compiler/intelligence/multi_die_floorplan.py"
+rationale = "Describe the die utilisation and the blocks without room."
 
 [[file]]
 path = "src/sc_neurocore/compiler/intelligence/target_comparison.py"

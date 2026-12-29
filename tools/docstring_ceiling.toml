@@ -259,7 +259,6 @@
 "src/sc_neurocore/compiler/intelligence/hls_export.py" = { DOC105 = 1 }
 "src/sc_neurocore/compiler/intelligence/learning_export.py" = { DOC105 = 2, DOC501 = 1, DOC503 = 1 }
 "src/sc_neurocore/compiler/intelligence/memory_map.py" = { DOC105 = 1, DOC605 = 1 }
-"src/sc_neurocore/compiler/intelligence/multi_die_floorplan.py" = { DOC105 = 1 }
 "src/sc_neurocore/compiler/intelligence/mxfp_encoding.py" = { DOC501 = 1, DOC503 = 1, DOC605 = 1 }
 "src/sc_neurocore/compiler/intelligence/network_optimizer.py" = { DOC105 = 1 }
 "src/sc_neurocore/compiler/intelligence/nir_import.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC201 = 1, DOC203 = 1, DOC605 = 1 }

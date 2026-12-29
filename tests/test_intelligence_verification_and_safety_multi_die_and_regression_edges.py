@@ -26,6 +26,17 @@ class TestMultiDieAndRegressionEdges:
         # sweep, so it is forced onto the last die.
         fp = plan_multi_die_floorplan({"huge": 5000}, die_capacity=1000, num_dies=4)
         assert fp.die_assignment["huge"] == 3
+        assert fp.overflow_blocks == ["huge"]
+        assert fp.die_utilization == {3: 5.0}
+
+    def test_only_the_blocks_without_room_are_named(self) -> None:
+        """A full die is no overflow; the block after it is one."""
+        from sc_neurocore.compiler.intelligence import plan_multi_die_floorplan
+
+        full = plan_multi_die_floorplan({"a": 600, "b": 400}, die_capacity=1000, num_dies=1)
+        assert (full.die_utilization, full.overflow_blocks) == ({0: 1.0}, [])
+        over = plan_multi_die_floorplan({"a": 600, "b": 400, "c": 1}, die_capacity=1000, num_dies=1)
+        assert (over.die_assignment["c"], over.overflow_blocks) == (0, ["c"])
 
     def test_zero_baseline_reports_zero_delta(self) -> None:
         """A zero baseline reports no regression."""

@@ -19952,8 +19952,11 @@ Attributes
 die_assignment : dict&#91;str, int&#93;
     Block name → die index.
 die_utilization : dict&#91;int, float&#93;
-    Die index → utilization (0-1).
+    Die index → utilization; above 1 the die holds more than its capacity.
 total_dies : int
+    Number of dies in use.
+overflow_blocks : list&#91;str&#93;, default=field(default_factory=list)
+    Blocks that fitted on no die and were placed on the last one all the same.
 
 
 ### Function `plan_multi_die_floorplan(blocks, *, die_capacity, num_dies)`
@@ -19965,14 +19968,15 @@ Parameters
 ----------
 blocks : dict&#91;str, int&#93;
     Block name → neuron count.
-die_capacity : int
+die_capacity : int, default=1000
     Max neurons per die.
-num_dies : int
+num_dies : int, default=4
     Available dies.
 
 Returns
 -------
 FloorplanResult
+    The die of every block, the utilisation and the blocks that did not fit.
 
 ---
 
