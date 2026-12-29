@@ -119,13 +119,29 @@ class TestDriftCompensation:
         assert simulate(tmp_path, bench, d.verilog_controller) == ["3 1"]
 
     @pytest.mark.parametrize(
-        ("tolerance", "clock_mhz"), [(0.0, 100), (float("nan"), 100), (0.05, 0)]
+        ("tolerance", "clock_mhz"),
+        [(0.0, 100), (float("nan"), 100), (float("inf"), 100), (0.05, 0)],
     )
     def test_an_interval_without_length_is_refused(self, tolerance: float, clock_mhz: int) -> None:
-        """A tolerance or a clock that is not positive gives no interval."""
+        """A tolerance or a clock that is not positive and finite gives no interval."""
         from sc_neurocore.compiler.intelligence import generate_drift_compensator
 
-        with pytest.raises(ValueError, match="must be positive"):
+        with pytest.raises(ValueError, match="must be positive and finite"):
             generate_drift_compensator(
                 "timer", max_drift_tolerance=tolerance, clock_freq_mhz=clock_mhz
             )
+
+    @pytest.mark.parametrize("rate", [-0.02, float("nan"), float("inf")])
+    def test_a_drift_without_a_size_is_refused(self, rate: float) -> None:
+        """A negative or unknown drift was taken for none, an infinite one for a refresh a clock."""
+        from sc_neurocore.compiler.intelligence import generate_drift_compensator
+
+        with pytest.raises(ValueError, match="drift_rate_per_day must be zero or more and finite"):
+            generate_drift_compensator("timer", drift_rate_per_day=rate)
+
+    def test_an_interval_beyond_a_float_is_refused(self) -> None:
+        """The smallest drift asks for an interval that no float holds."""
+        from sc_neurocore.compiler.intelligence import generate_drift_compensator
+
+        with pytest.raises(ValueError, match="beyond the range of a float"):
+            generate_drift_compensator("timer", drift_rate_per_day=5e-324)

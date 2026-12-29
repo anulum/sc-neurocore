@@ -11,5 +11,6 @@ SC-NeuroCore — changelog fragment
 The refresh timer of `generate_drift_compensator` counts to its interval. The counter had 32 bits while the default
 interval of 50 days needs 49 at 100 MHz, so the refresh of the weights never came. The counter now has as many bits as
 the interval needs, and the refresh comes after exactly the stated number of clocks; it came one clock late. A
-tolerance or a clock that is not positive is refused. The three compensation methods share this timer, and the
-description says so.
+tolerance or a clock that is not positive and finite is refused, and so is a drift below zero, which was taken for
+none; the drift is a size without a direction. The three compensation methods share this timer, and the description
+says so.

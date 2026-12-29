@@ -19494,7 +19494,8 @@ Parameters
 module_name : str
     Name of the module that holds the weights; the timer is ``<name>_drift_ctrl``.
 drift_rate_per_day : float, default=0.001
-    Expected drift per day. Without drift the timer runs at the fixed longest interval.
+    Expected size of the drift per day, not its direction. Without drift the timer runs at a
+    fixed interval of 1e9 ms, about 11.6 days.
 max_drift_tolerance : float, default=0.05
     Drift at which a refresh is due.
 clock_freq_mhz : int, default=100
@@ -19512,7 +19513,8 @@ DriftCompensator
 Raises
 ------
 ValueError
-    If the tolerance or the clock is not positive.
+    If the tolerance or the clock is not positive and finite, the drift is negative or not
+    finite, or the interval is beyond the range of a float.
 
 ---
 
