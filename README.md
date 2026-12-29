@@ -194,7 +194,7 @@ SC-NeuroCore is positioned for neuromorphic R&D, stochastic accelerator design, 
 | Model documentation pages | 203 |
 | Rust PyO3 model wrappers | 208 |
 | Optional extras | 33 |
-| Python test files | 6116 |
+| Python test files | 6117 |
 | Public documentation pages | 699 |
 | GitHub Actions workflows | 33 |
 

@@ -16,9 +16,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
-from fastapi.middleware.cors import CORSMiddleware
 from starlette.exceptions import HTTPException as StarletteHTTPException
-from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from sc_neurocore.studio.api import build_studio_routers
 from sc_neurocore.studio.api.common import (
@@ -159,16 +157,6 @@ def create_app(runtime_settings: StudioRuntimeSettings | None = None) -> FastAPI
     settings = context.settings
     if settings.deployment_profile == "development":
         mount_studio_api_docs(application, security_headers=settings.http_security_headers)
-    application.add_middleware(
-        TrustedHostMiddleware,
-        allowed_hosts=list(settings.allowed_hosts),
-    )
-    application.add_middleware(
-        CORSMiddleware,
-        allow_origins=list(settings.cors_allowed_origins),
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
     install_studio_security_middleware(application, context)
     for router in build_studio_routers(context):
         application.include_router(router)

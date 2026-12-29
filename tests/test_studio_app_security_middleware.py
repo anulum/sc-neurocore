@@ -96,6 +96,10 @@ def test_studio_app_rejects_unconfigured_host() -> None:
     response = client.get("/api/health", headers={"host": "attacker.example.test"})
 
     assert response.status_code == 400
+    assert UUID(response.headers["x-request-id"]).version == 4
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["referrer-policy"] == "no-referrer"
+    assert response.headers["x-frame-options"] == "DENY"
 
 
 def test_studio_app_rejects_oversized_request_body() -> None:
@@ -144,7 +148,7 @@ def test_studio_app_cors_preflight_allows_configured_origin(enforce: bool) -> No
             enforce_route_policies=enforce,
         )
     )
-    client = TestClient(app, headers={"sec-fetch-site": "none"})
+    client = TestClient(app, base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"})
 
     response = client.options(
         "/api/health",
@@ -156,6 +160,8 @@ def test_studio_app_cors_preflight_allows_configured_origin(enforce: bool) -> No
 
     assert response.status_code == 200
     assert response.headers["access-control-allow-origin"] == "https://studio.example.test"
+    assert UUID(response.headers["x-request-id"]).version == 4
+    assert response.headers["x-content-type-options"] == "nosniff"
 
 
 @pytest.mark.parametrize("enforce", [False, True])
@@ -167,7 +173,7 @@ def test_studio_app_cors_preflight_rejects_unconfigured_origin(enforce: bool) ->
             enforce_route_policies=enforce,
         )
     )
-    client = TestClient(app, headers={"sec-fetch-site": "none"})
+    client = TestClient(app, base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"})
 
     response = client.options(
         "/api/health",
@@ -179,6 +185,61 @@ def test_studio_app_cors_preflight_rejects_unconfigured_origin(enforce: bool) ->
 
     assert response.status_code == 400
     assert "access-control-allow-origin" not in response.headers
+    assert UUID(response.headers["x-request-id"]).version == 4
+    assert response.headers["x-frame-options"] == "DENY"
+
+
+@pytest.mark.parametrize("enforce", [False, True])
+def test_host_validation_precedes_a_cors_preflight(enforce: bool) -> None:
+    """A browser preflight requires both a configured host and an allowed origin."""
+    origin = "https://studio.example.test"
+    app = create_app(
+        StudioRuntimeSettings(
+            allowed_hosts=("studio.example.test",),
+            cors_allowed_origins=(origin,),
+            enforce_route_policies=enforce,
+        )
+    )
+    client = TestClient(app, base_url="https://other.example.test")
+    response = client.options(
+        "/api/health", headers={"Origin": origin, "Access-Control-Request-Method": "GET"}
+    )
+    assert response.status_code == 400
+    assert "access-control-allow-origin" not in response.headers
+    assert UUID(response.headers["x-request-id"]).version == 4
+    assert response.headers["x-frame-options"] == "DENY"
+
+
+def test_cors_on_studio_refusals_preserves_request_headers() -> None:
+    """The configured page can read each refusal and correlate it with its request."""
+    origin = "https://studio.example.test"
+    app = create_app(
+        StudioRuntimeSettings(
+            cors_allowed_origins=(origin,),
+            enforce_route_policies=True,
+            request_id_header="X-Studio-Trace",
+            max_request_body_bytes=8,
+        )
+    )
+    client = TestClient(
+        app, base_url="http://127.0.0.1", headers={"Origin": origin, "X-Studio-Trace": "browser-41"}
+    )
+    denied = client.post("/api/simulate", json={})
+    unknown = client.get("/api/unclassified")
+    too_large = client.post("/api/simulate", json={"value": 123})
+    assert [denied.status_code, unknown.status_code, too_large.status_code] == [401, 403, 413]
+    assert denied.json()["detail"] == "missing_principal"
+    assert unknown.json()["detail"] == "unclassified_route"
+    for response in (denied, unknown, too_large):
+        assert response.headers["access-control-allow-origin"] == origin
+        assert "origin" in response.headers["vary"].lower()
+        assert response.headers["x-studio-trace"] == "browser-41"
+        exposed = response.headers["access-control-expose-headers"].lower().split(",")
+        assert {name.strip() for name in exposed} == {"retry-after", "x-studio-trace"}
+        assert response.headers["x-content-type-options"] == "nosniff"
+    other = client.get("/api/unclassified", headers={"Origin": "https://other.example.test"})
+    assert other.status_code == 403
+    assert "access-control-allow-origin" not in other.headers
 
 
 def test_studio_app_correlates_policy_audit_with_request_id(tmp_path: Path) -> None:

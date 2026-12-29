@@ -16,7 +16,10 @@ from typing import Any
 from uuid import uuid4
 
 from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.routing import APIRoute
+from starlette.datastructures import MutableHeaders
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import JSONResponse
 from starlette.routing import Match, Mount, Route
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -29,7 +32,10 @@ from sc_neurocore.studio.platform import (
     StudioIdentityAuthenticator,
     StudioIdentityResult,
 )
-from sc_neurocore.studio.platform.settings import DEFAULT_STUDIO_HTTP_SECURITY_HEADERS
+from sc_neurocore.studio.platform.settings import (
+    DEFAULT_STUDIO_HTTP_SECURITY_HEADERS,
+    StudioRuntimeSettings,
+)
 from sc_neurocore.studio.platform.storage_requester import delegated
 
 
@@ -325,11 +331,40 @@ def _studio_request_body_limit(app: ASGIApp, *, max_bytes: int) -> ASGIApp:
     return bounded_body
 
 
+def _studio_response_headers(app: ASGIApp, *, settings: StudioRuntimeSettings) -> ASGIApp:
+    """Correlate each HTTP response, including a host refusal or a CORS preflight."""
+    defaults = _effective_studio_security_headers(
+        settings.http_security_headers, deployment_profile=settings.deployment_profile
+    )
+
+    async def with_headers(scope: Scope, receive: Receive, send: Send) -> None:
+        """Give the audit and the response the same request identifier."""
+        if scope["type"] != "http":
+            await app(scope, receive, send)
+            return
+        request = Request(scope)
+        request_id = _studio_request_id(request.headers.get(settings.request_id_header))
+        request.state.studio_request_id = request_id
+
+        async def send_response(message: Message) -> None:
+            """Respect headers already specified by the route and pass body chunks through."""
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                for name, value in defaults.items():
+                    headers.setdefault(name, value)
+                headers.setdefault(settings.request_id_header, request_id)
+            await send(message)
+
+        await app(scope, receive, send_response)
+
+    return with_headers
+
+
 def install_studio_security_middleware(
     app: FastAPI,
     context: StudioApiContext,
 ) -> None:
-    """Install request limits, policy checks, and response security headers.
+    """Install host, origin, size and identity checks with common response headers.
 
     Parameters
     ----------
@@ -345,11 +380,9 @@ def install_studio_security_middleware(
     app.add_middleware(_studio_request_body_limit, max_bytes=settings.max_request_body_bytes)
 
     @app.middleware("http")
-    async def add_studio_security_headers(
-        request: Request, call_next: Callable[[Request], Any]
-    ) -> Any:
-        request_id = _studio_request_id(request.headers.get(settings.request_id_header))
-        request.state.studio_request_id = request_id
+    async def check_studio_request(request: Request, call_next: Callable[[Request], Any]) -> Any:
+        """Check the size and route policy of requests that reach Studio."""
+        request_id: str = request.state.studio_request_id
         request.state.studio_principal = None
         mutation_refusal = _studio_mutation_refusal(
             app, request, allowed_origins=settings.cors_allowed_origins
@@ -364,12 +397,6 @@ def install_studio_security_middleware(
                 {"detail": "Studio request body exceeds configured limit."},
                 status_code=413,
             )
-        elif (
-            request.method == "OPTIONS"
-            and "origin" in request.headers
-            and "access-control-request-method" in request.headers
-        ):
-            response = await call_next(request)
         elif mutation_refusal is not None:
             response = mutation_refusal
         elif settings.enforce_route_policies:
@@ -419,10 +446,16 @@ def install_studio_security_middleware(
                     )
         else:
             response = await call_next(request)
-        for name, value in _effective_studio_security_headers(
-            settings.http_security_headers,
-            deployment_profile=settings.deployment_profile,
-        ).items():
-            response.headers.setdefault(name, value)
-        response.headers.setdefault(settings.request_id_header, request_id)
         return response
+
+    # The last layer runs first. Check the host before CORS and let CORS
+    # answer preflights before Studio reads a body or asks who sent it.
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=list(settings.cors_allowed_origins),
+        allow_methods=["*"],
+        allow_headers=["*"],
+        expose_headers=["Retry-After", settings.request_id_header],
+    )
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(settings.allowed_hosts))
+    app.add_middleware(_studio_response_headers, settings=settings)

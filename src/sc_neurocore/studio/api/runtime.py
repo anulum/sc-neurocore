@@ -325,7 +325,11 @@ def _build_browser_guards(
     tuple[StudioBrowserSessionManager, StudioBrowserLoginThrottle]
         The session manager and the login throttle.
     """
-    sessions = StudioBrowserSessionManager(ttl_seconds=settings.browser_session_ttl_seconds)
+    sessions = StudioBrowserSessionManager(
+        ttl_seconds=settings.browser_session_ttl_seconds,
+        max_sessions=settings.browser_max_sessions,
+        max_sessions_per_principal=settings.browser_max_sessions_per_principal,
+    )
     throttle = StudioBrowserLoginThrottle(
         max_failed_attempts=settings.browser_login_max_failures,
         failure_window_seconds=settings.browser_login_failure_window_seconds,

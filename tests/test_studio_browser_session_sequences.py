@@ -21,7 +21,10 @@ from hypothesis import strategies as st
 from hypothesis.stateful import RuleBasedStateMachine, invariant, rule
 
 from sc_neurocore.studio.platform.policy import Principal
-from sc_neurocore.studio.platform.sessions import StudioBrowserSessionManager
+from sc_neurocore.studio.platform.sessions import (
+    StudioBrowserSessionCapacityError,
+    StudioBrowserSessionManager,
+)
 
 LIFETIME = 60
 PEOPLE = st.sampled_from(["anna", "boris", "cyril"])
@@ -33,7 +36,12 @@ class BrowserSessions(RuleBasedStateMachine):
     def __init__(self) -> None:
         super().__init__()
         self.now = datetime(2026, 1, 1, tzinfo=timezone.utc)
-        self.manager = StudioBrowserSessionManager(ttl_seconds=LIFETIME, clock=lambda: self.now)
+        self.manager = StudioBrowserSessionManager(
+            ttl_seconds=LIFETIME,
+            clock=lambda: self.now,
+            max_sessions=3,
+            max_sessions_per_principal=2,
+        )
         self.issued: list[tuple[str, str, datetime]] = []
         self.ended: set[str] = set()
 
@@ -47,8 +55,17 @@ class BrowserSessions(RuleBasedStateMachine):
 
     @rule(person=PEOPLE)
     def sign_in(self, person: str) -> None:
-        """Issue a session with a new token and the full lifetime."""
-        issue = self.manager.issue(Principal(principal_id=person, roles=frozenset({person})))
+        """Model expiry, replacement in issue order and refusal when no place is free."""
+        principal = Principal(principal_id=person, roles=frozenset({person}))
+        live = self.live()
+        owned = [token for token, owner in live.items() if owner == person]
+        if len(owned) == 2:
+            self.ended.add(owned[0])
+        elif len(live) == 3:
+            with pytest.raises(StudioBrowserSessionCapacityError):
+                self.manager.issue(principal)
+            return
+        issue = self.manager.issue(principal)
         assert issue.expires_at_utc == self.now + timedelta(seconds=LIFETIME)
         assert issue.bearer_token not in {token for token, _, _ in self.issued}
         self.issued.append((issue.bearer_token, person, issue.expires_at_utc))
@@ -104,10 +121,10 @@ def eager_threads() -> Iterator[None]:
 
 def test_many_people_sign_in_while_access_is_withdrawn(eager_threads: None) -> None:
     """Requests from several threads neither fail nor leave a withdrawn session behind."""
-    manager = StudioBrowserSessionManager(ttl_seconds=LIFETIME)
+    manager = StudioBrowserSessionManager(ttl_seconds=LIFETIME, max_sessions_per_principal=320)
     leaving = Principal(principal_id="leaving", roles=frozenset({"viewer"}))
     staying = Principal(principal_id="staying", roles=frozenset({"viewer"}))
-    for _ in range(300):  # the more sessions, the longer each request walks through them
+    for _ in range(300):  # keep the original load while leaving room for concurrent sign-ins
         manager.issue(staying)
     failures: list[BaseException] = []
     start = threading.Barrier(5)
@@ -134,6 +151,7 @@ def test_many_people_sign_in_while_access_is_withdrawn(eager_threads: None) -> N
     for thread in threads:
         thread.join()
     assert failures == []
+    assert manager.revoke_principal("staying") == 300
 
 
 @pytest.mark.parametrize("header", [None, "", "Bearer ", "Basic YTpi", "token"])

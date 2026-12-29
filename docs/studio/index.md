@@ -553,6 +553,16 @@ runtime features:
   `SC_NEUROCORE_STUDIO_BROWSER_SESSION_TTL_SECONDS`, defaulting to 12 hours.
   `/api/studio/auth/session` returns the current principal without token
   material, and `POST /api/studio/auth/logout` revokes the presented session.
+- Each process admits up to 1,024 live browser sessions
+  (`SC_NEUROCORE_STUDIO_BROWSER_MAX_SESSIONS`) and up to 16 per principal
+  (`SC_NEUROCORE_STUDIO_BROWSER_MAX_SESSIONS_PER_PRINCIPAL`). Both counts
+  must be positive integers. The second cannot exceed the first. At the
+  personal limit a new sign-in ends that principal's oldest session. If the
+  process is full and no such replacement applies, the login returns
+  `503 browser_session_capacity` with a `Retry-After` delay in seconds.
+  Studio records the refusal in the audit log. Existing sessions of other
+  accounts keep their places. If the audit write fails during replacement,
+  both the oldest session and its replacement end.
 - Browser login attempts are guarded by an in-memory, per-username lockout
   policy. Defaults allow five invalid password attempts within five minutes
   and then return `429 browser_login_throttled` with a `Retry-After` header for

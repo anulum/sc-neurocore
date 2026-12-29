@@ -12,17 +12,18 @@ from __future__ import annotations
 
 import hashlib
 import json
+import secrets
 import threading
 import time
-import secrets
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI
-import httpx
+from httpx2 import Response
 import pytest
 from starlette.testclient import TestClient
 
@@ -31,18 +32,19 @@ from sc_neurocore.studio.api.runtime import StudioApiContext, build_studio_api_c
 from sc_neurocore.studio.api.security import install_studio_security_middleware
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.platform import (
+    Principal,
     StudioBrowserLoginThrottle,
+    StudioBrowserSessionManager,
     StudioIdentityAuthenticator,
-    StudioIdentityResult,
     StudioRuntimeSettings,
     build_default_studio_runtime_settings,
     load_studio_identity_store,
     make_browser_user_password_verifier,
 )
 from sc_neurocore.studio.platform.auth_throttle import THROTTLED_BROWSER_LOGIN_REASON
-from sc_neurocore.studio.platform.identity_passwords import (
-    MIN_BROWSER_USER_PASSWORD_ITERATIONS,
-    verify_browser_user_password,
+from sc_neurocore.studio.setting_limits import (
+    DEFAULT_STUDIO_BROWSER_MAX_SESSIONS,
+    DEFAULT_STUDIO_BROWSER_MAX_SESSIONS_PER_PRINCIPAL,
 )
 from tests.studio_identity_admin_support import _admin_headers
 from tools.host_limits import time_limit
@@ -301,71 +303,11 @@ def test_settings_env_parsing_for_per_client_bucket_cap() -> None:
         )
 
 
-class _RotatingAuthenticator(StudioIdentityAuthenticator):
-    """Authenticator subclass invoking a hook inside authenticate_browser_user."""
-
-    def __init__(
-        self,
-        store: Any,
-        *,
-        on_authenticate: Callable[[], None],
-    ) -> None:
-        super().__init__(store)
-        self._on_authenticate = on_authenticate
-
-    def authenticate_browser_user(self, username: str, password: str) -> StudioIdentityResult:
-        result = super().authenticate_browser_user(username, password)
-        self._on_authenticate()
-        return result
-
-
-def _build_toctou_studio_app(
-    tmp_path: Path,
-) -> tuple[FastAPI, StudioApiContext, Path, Path, str]:
-    """Build a real Studio FastAPI app exposing its StudioApiContext for rotation witnesses."""
-    identity_path = tmp_path / "identities.json"
-    audit_path = tmp_path / "audit" / "studio.jsonl"
-    _, browser_password = _write_identity_file(identity_path)
-    settings = StudioRuntimeSettings(
-        allowed_hosts=("127.0.0.1", "testserver"),
-        allow_header_principal=False,
-        audit_log_path=str(audit_path),
-        enforce_route_policies=True,
-        identity_file_path=str(identity_path),
-    )
-    application = FastAPI(title="SC-NeuroCore Studio", version="1.0.0")
-    context = build_studio_api_context(application, settings)
-    install_studio_security_middleware(application, context)
-    for router in build_studio_routers(context):
-        application.include_router(router)
-    return application, context, identity_path, audit_path, browser_password
-
-
-#: Seconds one login's password verification lasts in the rotation tests.
-_VERIFICATION_SECONDS = 2.0
-
-
-def _costly_verifier(password: str, seconds: float) -> str:
-    """Return a real PBKDF2 verifier whose cost takes about ``seconds`` on this machine.
-
-    The verifier uses Studio's documented encoding; Studio's own verifier
-    accepts it, which the caller checks.
-    """
-    salt = secrets.token_hex(16)
-    began = time.monotonic()
-    hashlib.pbkdf2_hmac("sha256", b"calibration", bytes.fromhex(salt), 200_000)
-    per_iteration = (time.monotonic() - began) / 200_000
-    iterations = max(MIN_BROWSER_USER_PASSWORD_ITERATIONS, int(seconds / per_iteration))
-    digest = hashlib.pbkdf2_hmac(
-        "sha256", password.encode("utf-8"), bytes.fromhex(salt), iterations
-    ).hex()
-    return f"pbkdf2_sha256${iterations}${salt}${digest}"
-
-
 @dataclass(frozen=True)
 class _RotationApp:
-    """A real Studio app whose every login verifies for a known, long time."""
+    """A Studio with an expiring browser administrator and a separate service administrator."""
 
+    identity_path: Path
     context: StudioApiContext
     audit_path: Path
     login: TestClient
@@ -373,37 +315,35 @@ class _RotationApp:
     password: str
 
 
-@pytest.fixture(scope="module")
-def costly() -> str:
-    """Make one costly verifier for the module, checked by Studio's own verifier."""
-    verifier = _costly_verifier("CostlyUserPassword!2026", _VERIFICATION_SECONDS)
-    assert verify_browser_user_password("CostlyUserPassword!2026", verifier)
-    return verifier
-
-
-def _rotation_app(tmp_path: Path, costly: str) -> _RotationApp:
-    """Build a real Studio app whose identity store makes each login verify for seconds.
-
-    The store holds a service administrator, the browser administrator who
-    logs in, and a second browser user whose verifier was made at a high
-    cost. Studio verifies every login to the store's highest cost, so each
-    login of the administrator takes as long as that verifier.
-    """
+def _rotation_app(
+    tmp_path: Path,
+    *,
+    total: int = DEFAULT_STUDIO_BROWSER_MAX_SESSIONS,
+    personal: int = DEFAULT_STUDIO_BROWSER_MAX_SESSIONS_PER_PRINCIPAL,
+    token_factory: Callable[[], str] | None = None,
+) -> _RotationApp:
+    """Give the browser administrator a real expiry that verification must check."""
     identity_path = tmp_path / "identities.json"
     audit_path = tmp_path / "audit" / "studio.jsonl"
     service_token, password = _write_identity_file(identity_path)
     payload = json.loads(identity_path.read_text(encoding="utf-8"))
+    expiry = datetime.now(UTC) + timedelta(days=1)
+    payload["browser_users"][0]["expires_at_utc"] = expiry.isoformat()
     payload["browser_users"].append(
         {
-            "username": "costly",
-            "principal_id": "browser-costly",
+            "username": "colleague",
+            "principal_id": "browser-colleague",
             "roles": ["studio.admin"],
-            "password_pbkdf2_sha256": costly,
+            "password_pbkdf2_sha256": make_browser_user_password_verifier(
+                "SecondUserPassword!2026"
+            ),
             "active": True,
         }
     )
     identity_path.write_text(json.dumps(payload), encoding="utf-8")
     settings = StudioRuntimeSettings(
+        browser_max_sessions=total,
+        browser_max_sessions_per_principal=personal,
         allowed_hosts=("127.0.0.1", "testserver"),
         allow_header_principal=False,
         audit_log_path=str(audit_path),
@@ -412,10 +352,19 @@ def _rotation_app(tmp_path: Path, costly: str) -> _RotationApp:
     )
     application = FastAPI(title="SC-NeuroCore Studio", version="1.0.0")
     context = build_studio_api_context(application, settings)
+    if token_factory is not None:
+        context.studio_browser_session_manager = StudioBrowserSessionManager(
+            ttl_seconds=settings.browser_session_ttl_seconds,
+            token_factory=token_factory,
+            max_sessions=total,
+            max_sessions_per_principal=personal,
+        )
+        application.state.studio_browser_session_manager = context.studio_browser_session_manager
     install_studio_security_middleware(application, context)
     for router in build_studio_routers(context):
         application.include_router(router)
     return _RotationApp(
+        identity_path=identity_path,
         context=context,
         audit_path=audit_path,
         login=TestClient(
@@ -434,53 +383,53 @@ def _rotation_app(tmp_path: Path, costly: str) -> _RotationApp:
     )
 
 
-def _login_while(
-    app: _RotationApp, password: str, *rotations: tuple[float, Callable[[], None]]
-) -> tuple[httpx.Response, float, list[float]]:
-    """Log the administrator in and run each rotation at its delay after verification began.
+def _login_while(app: _RotationApp, *rotations: Callable[[], None]) -> Response:
+    """Finish a store change during each requested verification, in order.
 
-    Verification has begun once the login holds its throttle reservation,
-    which the throttle's public snapshot counts. Each rotation is a real
-    request to Studio's identity administration routes. Returns the
-    response, the seconds from the start of verification to the response,
-    and the seconds at which each rotation had returned.
+    The expiring administrator consults the clock after password verification.
+    At this point another thread can finish a real update before the login
+    continues. Give the new store the same clock only if another change is
+    due. The clock always returns the current UTC time.
     """
-    throttle = app.context.studio_browser_login_throttle
-    assert throttle.snapshot().active_bucket_count == 0
-    answer: dict[str, Any] = {}
+    context = app.context
+    assert context.studio_browser_login_throttle.snapshot().active_bucket_count == 0
+    rendezvous = threading.Barrier(2, timeout=time_limit(120))
 
-    def login() -> None:
-        """Send the login and note when it returned."""
-        answer["response"] = app.login.post(
-            "/api/studio/auth/login", json={"username": "admin", "password": password}
+    def expiry_time() -> datetime:
+        """Rendezvous with the writer before reading the wall clock."""
+        rendezvous.wait()
+        rendezvous.wait()
+        return datetime.now(UTC)
+
+    def prepare_read() -> StudioIdentityAuthenticator:
+        """Use the published identity records with a synchronised expiry check."""
+        authenticator = StudioIdentityAuthenticator(
+            load_studio_identity_store(app.identity_path), clock=expiry_time
         )
-        answer["returned"] = time.monotonic()
+        with context.app.state.studio_identity_runtime_guard:
+            context.studio_identity_authenticator = authenticator
+            context.app.state.studio_identity_authenticator = authenticator
+        return authenticator
 
-    thread = threading.Thread(target=login)
-    thread.start()
-    deadline = time.monotonic() + time_limit(30)
-    while throttle.snapshot().active_bucket_count == 0:
-        assert time.monotonic() < deadline, "the login never reached verification"
-        time.sleep(0.005)
-    began = time.monotonic()
-    finished = []
-    for delay, rotate in rotations:
-        time.sleep(max(0.0, began + delay - time.monotonic()))
-        rotate()
-        finished.append(time.monotonic() - began)
-    thread.join(timeout=time_limit(120))
-    assert not thread.is_alive()
-    return answer["response"], answer["returned"] - began, finished
-
-
-def _touch_costly_user(app: _RotationApp) -> None:
-    """Rotate the store cheaply: an administrator rewrites the costly user's unchanged metadata."""
-    updated = app.admin.request(
-        "PATCH",
-        "/api/studio/identity/browser-users/costly",
-        json={"roles": ["studio.admin"], "active": True},
-    )
-    assert updated.status_code == 200, updated.text
+    current = prepare_read()
+    with ThreadPoolExecutor(max_workers=1) as worker:
+        pending = worker.submit(
+            app.login.post,
+            "/api/studio/auth/login",
+            json={"username": "admin", "password": app.password},
+        )
+        try:
+            for number, rotate in enumerate(rotations, 1):
+                rendezvous.wait()
+                rotate()
+                assert context.studio_identity_authenticator is not current
+                assert not pending.done()
+                if number < len(rotations):
+                    current = prepare_read()
+                rendezvous.wait()
+            return pending.result(timeout=time_limit(120))
+        finally:
+            rendezvous.abort()
 
 
 def _create_user(app: _RotationApp, username: str) -> None:
@@ -508,17 +457,87 @@ def _deny_rows(audit_path: Path) -> list[dict[str, Any]]:
     ]
 
 
+def test_account_change_cannot_overtake_session_issuance(tmp_path: Path) -> None:
+    """A change to a verified account must still revoke the session being issued."""
+    issuing = threading.Barrier(2, timeout=time_limit(120))
+
+    def issue_token() -> str:
+        """Produce a real token once the writer has tried to enter the critical section."""
+        issuing.wait()
+        issuing.wait()
+        return secrets.token_urlsafe(32)
+
+    app = _rotation_app(tmp_path, token_factory=issue_token)
+    guard: threading.RLock = app.context.app.state.studio_identity_runtime_guard
+
+    def writer_can_enter() -> bool:
+        """Check from the writer thread without waiting for a change of scheduling."""
+        if guard.acquire(blocking=False):
+            guard.release()
+            return True
+        return False
+
+    assert writer_can_enter()
+    with ThreadPoolExecutor(max_workers=1) as worker:
+        login = worker.submit(
+            app.login.post,
+            "/api/studio/auth/login",
+            json={"username": "admin", "password": app.password},
+        )
+        try:
+            issuing.wait()
+            assert not writer_can_enter()
+            issuing.wait()
+            changed = app.admin.patch(
+                "/api/studio/identity/browser-users/admin",
+                json={"roles": ["studio.admin"], "active": False},
+            )
+            signed_in = login.result(timeout=time_limit(120))
+        finally:
+            issuing.abort()
+
+    assert signed_in.status_code == 200
+    assert changed.status_code == 200
+    assert changed.json()["active"] is False
+    assert writer_can_enter()
+    session = app.login.get(
+        "/api/studio/auth/session", headers=_admin_headers(signed_in.json()["access_token"])
+    )
+    assert session.status_code == 401
+    assert app.context.studio_browser_session_manager.revoke_principal("browser-admin") == 0
+
+
+def test_rechecked_sign_in_observes_session_capacity(tmp_path: Path) -> None:
+    """A successful recheck still needs a free place and records the refusal once."""
+    app = _rotation_app(tmp_path, total=1, personal=1)
+    sessions = app.context.studio_browser_session_manager
+    sessions.issue(Principal(principal_id="browser-colleague", roles=frozenset({"studio.admin"})))
+
+    def rotate_store() -> None:
+        """Publish a new identity store while the original login is being verified."""
+        _create_user(app, "rotation-witness")
+
+    response = _login_while(app, rotate_store)
+    assert response.status_code == 503
+    assert response.json() == {"detail": "browser_session_capacity"}
+    assert int(response.headers["Retry-After"]) > 0
+    (refusal,) = _deny_rows(app.audit_path)
+    assert refusal["reason"] == "browser_session_capacity"
+    assert refusal["principal_id"] == "browser-admin"
+    assert sessions.revoke_principal("browser-admin") == 0
+    assert sessions.revoke_principal("browser-colleague") == 1
+
+
 def test_login_rechecks_after_a_concurrent_store_rotation_and_records_success(
-    tmp_path: Path, costly: str
+    tmp_path: Path,
 ) -> None:
     """A store rotated during verification is checked again, and the success clears the bucket.
 
-    While the administrator's login verifies, another administrator creates
-    a user, which rotates the store; a failed login for the same key is
-    recorded meanwhile. The login verifies again against the rotated store,
-    so it takes two verifications, then succeeds and clears that failure.
+    Another administrator creates a user during verification. An incorrect
+    password then records a failure for the same key. The original login
+    succeeds after a fresh check and clears that failure.
     """
-    app = _rotation_app(tmp_path, costly)
+    app = _rotation_app(tmp_path)
     throttle = app.context.studio_browser_login_throttle
     intruder = TestClient(
         app.login.app,
@@ -536,9 +555,8 @@ def test_login_rechecks_after_a_concurrent_store_rotation_and_records_success(
         assert failed.status_code == 401
         assert throttle.snapshot().active_bucket_count == 1
 
-    response, elapsed, finished = _login_while(app, app.password, (0.0, rotate_then_fail_once))
+    response = _login_while(app, rotate_then_fail_once)
 
-    assert finished[0] < elapsed
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["principal_id"] == "browser-admin"
@@ -552,7 +570,7 @@ def test_login_rechecks_after_a_concurrent_store_rotation_and_records_success(
 
 @pytest.mark.parametrize("change", ["deactivated", "password_rotated"])
 def test_login_denies_401_when_a_concurrent_rotation_revokes_the_credentials(
-    tmp_path: Path, costly: str, change: str
+    tmp_path: Path, change: str
 ) -> None:
     """A store rotated during verification to disable the user, or change the password, denies.
 
@@ -560,7 +578,7 @@ def test_login_denies_401_when_a_concurrent_rotation_revokes_the_credentials(
     checked again against the rotated store, issues no session and is
     audited as a denial.
     """
-    app = _rotation_app(tmp_path, costly)
+    app = _rotation_app(tmp_path)
 
     def revoke() -> None:
         """Disable the administrator, or give the administrator a new password."""
@@ -577,9 +595,8 @@ def test_login_denies_401_when_a_concurrent_rotation_revokes_the_credentials(
             )
         assert changed.status_code == 200, changed.text
 
-    response, elapsed, finished = _login_while(app, app.password, (0.0, revoke))
+    response = _login_while(app, revoke)
 
-    assert finished[0] < elapsed
     assert response.status_code == 401
     assert response.json()["detail"] == "invalid_browser_login"
     assert app.context.studio_browser_session_manager.revoke_principal("browser-admin") == 0
@@ -587,66 +604,52 @@ def test_login_denies_401_when_a_concurrent_rotation_revokes_the_credentials(
 
 
 def test_login_denies_401_with_audit_when_the_store_rotates_during_both_verifications(
-    tmp_path: Path, costly: str
+    tmp_path: Path,
 ) -> None:
-    """A store that rotates again while the login re-verifies fails closed.
+    """An unchanged account stays valid, yet two successive store updates prevent issuance."""
+    app = _rotation_app(tmp_path)
 
-    The first rotation lands during the first verification and the second
-    halfway through the re-verification. Each rewrites the costly user's
-    unchanged metadata, which needs no password hashing, and the
-    administrator stays valid in every store, so only the second rotation
-    can deny the login. Password hashing speed varies with the machine's
-    load, so a calibration login with one rotation times the two
-    verifications first; an attempt whose second rotation landed outside the
-    re-verification succeeds instead and is timed again, at most three times.
-    """
-    app = _rotation_app(tmp_path, costly)
-    calibration, two_verifications, _finished = _login_while(
-        app, app.password, (0.0, lambda: _touch_costly_user(app))
-    )
-    assert calibration.status_code == 200, calibration.text
-    attempts: list[tuple[int, float, list[float]]] = []
-    for _attempt in range(3):
-        response, two_verifications, finished = _login_while(
-            app,
-            app.password,
-            (0.0, lambda: _touch_costly_user(app)),
-            (0.75 * two_verifications, lambda: _touch_costly_user(app)),
+    def update() -> None:
+        """Publish the same permissions for the other account through Studio."""
+        updated = app.admin.request(
+            "PATCH",
+            "/api/studio/identity/browser-users/colleague",
+            json={"roles": ["studio.admin"], "active": True},
         )
-        attempts.append((response.status_code, two_verifications, finished))
-        if response.status_code == 401:
-            break
-        assert response.status_code == 200, response.text
+        assert updated.status_code == 200, updated.text
 
-    assert response.status_code == 401, attempts
-    assert finished[-1] < two_verifications
+    response = _login_while(app, update, update)
+    assert response.status_code == 401
     assert response.json()["detail"] == "invalid_browser_login"
-    successes = 1 + sum(status == 200 for status, _seconds, _moments in attempts)
-    assert app.context.studio_browser_session_manager.revoke_principal("browser-admin") == successes
+    assert app.context.studio_browser_session_manager.revoke_principal("browser-admin") == 0
+    decisions = [
+        (row["action"], row["decision"])
+        for line in app.audit_path.read_text(encoding="utf-8").splitlines()
+        if (row := json.loads(line))["action"]
+        in {"studio.identity.browser_user.update", "studio.auth.login"}
+    ]
+    assert decisions == [
+        ("studio.identity.browser_user.update", "allow"),
+        ("studio.identity.browser_user.update", "allow"),
+        ("studio.auth.login", "deny"),
+    ]
     assert [row["reason"] for row in _deny_rows(app.audit_path)] == ["invalid_browser_login"]
 
 
 def test_login_returns_409_when_identity_store_removed_during_verification(
     tmp_path: Path,
 ) -> None:
-    """Removing the identity store while PBKDF2 runs returns 409 identity_store_unavailable."""
-    application, context, identity_path, _, browser_password = _build_toctou_studio_app(tmp_path)
-    store_v1 = load_studio_identity_store(identity_path)
-    context.studio_identity_authenticator = _RotatingAuthenticator(
-        store_v1,
-        on_authenticate=lambda: setattr(context, "studio_identity_authenticator", None),
-    )
+    """Withdrawing the identity store before verification finishes prevents issuance."""
+    app = _rotation_app(tmp_path)
+    context = app.context
 
-    client = TestClient(
-        application,
-        base_url="http://127.0.0.1",
-        client=("10.30.0.4", 52004),
-        headers={"sec-fetch-site": "none"},
-    )
-    response = client.post(
-        "/api/studio/auth/login",
-        json={"username": "admin", "password": browser_password},
-    )
+    def withdraw_store() -> None:
+        """Withdraw the running service's store under its writer lock."""
+        with context.app.state.studio_identity_runtime_guard:
+            context.studio_identity_authenticator = None
+            context.app.state.studio_identity_authenticator = None
+
+    response = _login_while(app, withdraw_store)
     assert response.status_code == 409
     assert response.json()["detail"] == "identity_store_unavailable"
     assert context.studio_browser_session_manager.revoke_principal("browser-admin") == 0

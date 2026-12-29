@@ -73,6 +73,21 @@ describe("a refusal by a code alone", () => {
     expect(last).toEqual([429, "browser_login_throttled", "Too many sign-ins have failed. Try again in 15 minutes."]);
   });
 
+  it("explains a full service and how long to wait for a session", async () => {
+    const limited = await startCandidateTestServer({ password, sessionLimit: 1 });
+    try {
+      dom.happyDOM.setURL(limited.origin);
+      await loginStudioBrowserUser("alice", password);
+      const [status, detail, message] = await refusal(loginStudioBrowserUser("bob", password));
+      expect([status, detail]).toEqual([503, "browser_session_capacity"]);
+      expect(message).toMatch(
+        /^All browser sessions are in use\. Try again in [1-9]\d* hours?(?: and [1-9]\d* minutes?)?\.$/,
+      );
+    } finally {
+      await limited.stop();
+    }
+  });
+
   it("says that a session has ended", async () => {
     const { access_token: token } = await loginStudioBrowserUser("alice", password);
     setStudioAuthToken(token);

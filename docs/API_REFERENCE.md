@@ -63954,7 +63954,7 @@ str
     cleartext loopback ``ws://`` endpoints in ``connect-src``.
 
 ### Function `install_studio_security_middleware(app, context)`
-Install request limits, policy checks, and response security headers.
+Install host, origin, size and identity checks with common response headers.
 
 Parameters
 ----------
@@ -72587,16 +72587,41 @@ Server-side browser session record stored without raw token material.
 Result of authenticating a browser bearer-session token.
 
 
+### Class `StudioBrowserSessionCapacityError`
+The process has no free place for another browser session.
+
+Parameters
+----------
+principal_id : str
+    Verified identifier for the login audit.
+retry_after_seconds : int
+    Whole seconds until the first scheduled expiry, rounded up.
+
+- **__init__**(principal_id, retry_after_seconds)
+
 ### Class `StudioBrowserSessionManager`
-Issue, authenticate, and revoke ephemeral browser bearer sessions.
+Issue, authenticate and revoke ephemeral browser sessions in one process.
 
-Requests are answered in several threads, and every one of them removes expired sessions
-first. One lock therefore guards the records: without it, a request that walked through them
-failed while another one changed them, and a revocation could end before its first session.
+One lock covers expiry, admission, replacement and revocation. At the
+personal limit, signing in replaces that principal's oldest live session.
+At the process limit, only such a replacement may proceed.
 
-- **__init__**(\*, ttl_seconds, clock, token_factory)
+Parameters
+----------
+ttl_seconds : float
+    Lifetime of each session, in seconds.
+clock : Callable&#91;&#91;&#93;, datetime&#93; | None, default=None
+    Source of timezone-aware timestamps. Defaults to the UTC clock.
+token_factory : Callable&#91;&#91;&#93;, str&#93; | None, default=None
+    Source of unique tokens. Defaults to a random URL-safe string.
+max_sessions : int, default=DEFAULT_STUDIO_BROWSER_MAX_SESSIONS
+    Maximum number of live sessions in the process. Defaults to 1,024.
+max_sessions_per_principal : int, default=DEFAULT_STUDIO_BROWSER_MAX_SESSIONS_PER_PRINCIPAL
+    Maximum number belonging to any one principal. Defaults to 16.
+
+- **__init__**(\*, ttl_seconds, clock, token_factory, max_sessions, max_sessions_per_principal)
 - **issue**(principal)
-  - Issue a new browser session for an authenticated principal.
+  - Issue a session for an authenticated principal.
 - **authenticate_authorization_header**(authorization)
   - Authenticate a bearer session from an HTTP ``Authorization`` header.
 - **revoke_authorization_header**(authorization)
@@ -78445,6 +78470,24 @@ Raises
 ------
 ValueError
     If the duration is not a number, not positive or longer than 100 years.
+
+### Function `require_browser_session_limits(ttl_seconds, max_sessions, max_sessions_per_principal)`
+Check the lifetime and both capacities before accepting browser logins.
+
+Parameters
+----------
+ttl_seconds : float
+    Lifetime of each sign-in in seconds.
+max_sessions : int
+    Number of live sessions the process may hold.
+max_sessions_per_principal : int
+    Number of live sessions one principal may hold.
+
+Raises
+------
+ValueError
+    If the lifetime is invalid, either count is not a positive integer
+    or the limit for one principal exceeds the process limit.
 
 ### Function `require_address_space(size_bytes, name)`
 Refuse an address-space ceiling outside the range of a signed 64-bit size.

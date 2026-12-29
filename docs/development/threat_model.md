@@ -61,7 +61,7 @@ format. No weight file of this repository needs it; retiring it is planned.
 | Threat | Control |
 |---|---|
 | S: an unauthenticated request | `src/sc_neurocore/studio/api/security.py` enforces identity and route policy on every HTTP and WebSocket request. Bearer tokens are stored only as SHA-256 digests, and the bootstrap file is written with `0600` permissions (`docs/studio/admin-identity.md`). |
-| S, T: a request from another site (CSRF, DNS rebinding) | `src/sc_neurocore/studio/app.py` installs `TrustedHostMiddleware` and an explicit `CORSMiddleware` origin list; cleartext WebSockets are accepted only from loopback origins. |
+| S, T: a request from another site (CSRF, DNS rebinding) | `src/sc_neurocore/studio/api/security.py` installs `TrustedHostMiddleware` and an explicit `CORSMiddleware` origin list. Cleartext WebSockets are accepted only from loopback origins. |
 | I: exposure to the network | The desktop runtime binds `127.0.0.1` only (`src/sc_neurocore/studio/desktop/runtime.py`), and the shipped deployment profiles allow loopback hosts only (`src/sc_neurocore/studio/platform/deployment_profiles.py`). |
 | R: an action no one can attribute | Authenticated actions are appended to the audit sink with their principal; when the append fails, the request is answered `503 audit_append_failed` instead of proceeding unaudited (`src/sc_neurocore/studio/api/security.py`). |
 | D: oversized WebSocket credentials | Bearer tokens over a fixed length are refused before they are parsed. |

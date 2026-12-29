@@ -42,7 +42,7 @@ it("knows what every code of the service means that the page can be answered wit
   const known = await codes();
   // As many as there were when this was written; a pattern that finds none would pass everything.
   expect(known.length).toBeGreaterThan(45);
-  expect(known).toEqual(expect.arrayContaining(["missing_principal", "missing_admin_role", "graph_job_not_found", "request_origin_refused"]));
+  expect(known).toEqual(expect.arrayContaining(["missing_principal", "missing_admin_role", "graph_job_not_found", "request_origin_refused", "browser_session_capacity"]));
   expect(known.filter((code) => refusalText(code) === code)).toEqual(FOR_PROGRAMS);
   const sentences = known.filter((code) => !FOR_PROGRAMS.includes(code)).map(refusalText);
   expect(sentences.filter((sentence) => !/^[A-Z].*[a-z]\.$/.test(sentence))).toEqual([]);
@@ -65,9 +65,17 @@ it("leaves a sentence of the service and a word it does not know as they are", (
   for (const said of ["Invalid input", "unsupported protocol", "some_later_code", "constructor", ""]) expect(refusalText(said)).toBe(said);
 });
 
-it("says a time to wait in seconds or minutes, and never less than the service asks for", () => {
+it("rounds short waits up to the next second or minute", () => {
   expect([0.2, 1, 1.5, 119, 119.5, 120, 121, 899.2, 900].map(tryAgainText)).toEqual([
     "Try again in 1 second.", "Try again in 1 second.", "Try again in 2 seconds.", "Try again in 119 seconds.", "Try again in 120 seconds.",
     "Try again in 2 minutes.", "Try again in 3 minutes.", "Try again in 15 minutes.", "Try again in 15 minutes.",
+  ]);
+});
+
+it("gives hours and the remaining minutes without asking anyone to return early", () => {
+  expect([3540, 3541, 3600, 3601, 7199, 7320, 43200].map(tryAgainText)).toEqual([
+    "Try again in 59 minutes.", "Try again in 1 hour.", "Try again in 1 hour.",
+    "Try again in 1 hour and 1 minute.", "Try again in 2 hours.",
+    "Try again in 2 hours and 2 minutes.", "Try again in 12 hours.",
   ]);
 });

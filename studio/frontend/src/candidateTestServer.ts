@@ -158,7 +158,7 @@ export async function loseServer(server: CandidateTestServer, elsewhere: string)
  * itself as `stop` would, so a start abandoned by a timed-out hook or a killed
  * test process leaves no server behind.
  *
- * @param browserPassword - Optional ephemeral password for two actual test accounts.
+ * @param browserPassword - A temporary password for two accounts, optionally with a shared limit on live sessions.
  * @param firstAccountRoles - The roles of the first account. The second remains a viewer.
  * @param toolPath - Use host tools, Yosys alone or an empty directory in the child process.
  * @param browserOrigin - Optional additional origin for the real browser client.
@@ -167,11 +167,14 @@ export async function loseServer(server: CandidateTestServer, elsewhere: string)
  * @returns The ready origin, the job root, the server's process id and its deterministic cleanup action.
  */
 export async function startCandidateTestServer(
-  browserPassword?: string, firstAccountRoles: readonly string[] = ["viewer"],
+  browserPassword?: string | { password: string; sessionLimit: number },
+  firstAccountRoles: readonly string[] = ["viewer"],
   toolPath: "host" | "yosys-only" | "empty" = "host", browserOrigin?: string, jobTimeoutSeconds = serviceJobSeconds(),
   takenOver?: string,
 ): Promise<CandidateTestServer> {
   const repo = resolve(import.meta.dirname, "../../..");
+  const password = typeof browserPassword === "string" ? browserPassword : browserPassword?.password;
+  const limit = typeof browserPassword === "object" ? String(browserPassword.sessionLimit) : "";
   const root = takenOver ?? await mkdtemp(join(tmpdir(), "candidate-ui-"));
   const code = [
     "import json, os, signal, socket, sys, threading, time, uvicorn",
@@ -205,6 +208,7 @@ export async function startCandidateTestServer(
     "    identities.write_text(json.dumps({'schema_version':'sc-neurocore.studio.identity.v1','service_accounts':[],'browser_users':[]})); identities.chmod(0o600)",
     "    for user, roles in (('alice', json.loads(sys.argv[3])), ('bob', ['viewer'])): add_studio_browser_user_record(identities, username=user, principal_id=user, roles=roles, password=password)",
     "    auth=dict(identity_file_path=str(identities), enforce_route_policies=True, allow_header_principal=False)",
+    "    if sys.argv[6]: auth.update(browser_max_sessions=int(sys.argv[6]), browser_max_sessions_per_principal=int(sys.argv[6]))",
     "sock=socket.socket(); sock.bind(('127.0.0.1',0)); sock.listen(128)",
     "origin='http://127.0.0.1:'+str(sock.getsockname()[1])",
     "origins=(origin, sys.argv[4]) if sys.argv[4] else (origin,)",
@@ -212,15 +216,15 @@ export async function startCandidateTestServer(
     "uvicorn.run(create_app(StudioRuntimeSettings(job_root_path=sys.argv[1]+'/jobs', audit_log_path=sys.argv[1]+'/audit.jsonl', benchmark_databank_path=sys.argv[1]+'/benchmarks.jsonl', cors_allowed_origins=origins, websocket_allowed_origins=origins, job_default_timeout_seconds=float(sys.argv[5]), **auth)), fd=sock.fileno(), log_level='warning')",
   ].join("\n");
   const child = spawn(process.env.SC_NEUROCORE_STUDIO_CANDIDATE_PYTHON ?? "python", [
-    "-u", "-c", code, root, browserPassword === undefined ? "local" : "users", JSON.stringify(firstAccountRoles), browserOrigin ?? "",
-    String(jobTimeoutSeconds),
+    "-u", "-c", code, root, password === undefined ? "local" : "users", JSON.stringify(firstAccountRoles), browserOrigin ?? "",
+    String(jobTimeoutSeconds), limit,
   ], {
     cwd: repo, env: { ...process.env, PYTHONPATH: `${repo}/src:${repo}/bridge:${repo}`,
       SC_NEUROCORE_STUDIO_PROJECT_ROOT: join(root, "projects"), PYTHONDONTWRITEBYTECODE: "1" },
     stdio: ["pipe", "pipe", "pipe"],
   });
   // Kept open: the server watches for its end to learn that this process has gone.
-  child.stdin.write(`${browserPassword ?? ""}\n`);
+  child.stdin.write(`${password ?? ""}\n`);
   let stderr = "";
   child.stderr.on("data", (chunk: Buffer) => { stderr += chunk.toString(); });
   try {

@@ -1583,7 +1583,33 @@ Origin, or no Origin and `Sec-Fetch-Site: same-origin` or `none`; JSON routes
 require `Content-Type: application/json`. These checks also apply to development.
 Native HTTP clients must send those caller headers explicitly. Studio does not
 use auth cookies for this session mode. Set `SC_NEUROCORE_STUDIO_BROWSER_SESSION_TTL_SECONDS` to tune the
-server-side session expiry; the default is 12 hours.
+server-side session expiry. The default is 12 hours.
+
+Each Studio process keeps at most 1,024 live browser sessions, with at most 16
+for one principal. For example, to allow 200 sessions in a process and four
+per account, set both variables before starting Studio.
+
+```sh
+export SC_NEUROCORE_STUDIO_BROWSER_MAX_SESSIONS=200
+export SC_NEUROCORE_STUDIO_BROWSER_MAX_SESSIONS_PER_PRINCIPAL=4
+```
+
+Use positive integers. The per-account limit cannot exceed the process limit.
+In this example the fifth sign-in ends the oldest of that account's four
+sessions, even when the process is full. The other three stay signed in.
+If no place is free and the account has fewer than four sessions, Studio
+returns `503 browser_session_capacity` and records the refusal in the audit
+log. Sign out on a device you no longer use, or wait the number of seconds
+in `Retry-After` before trying again. That interval runs to the next expected
+expiry. A place can become available sooner when someone signs out.
+
+If Studio cannot record the sign-in, it withdraws the new session. At the
+per-account limit the oldest session has already ended. Sign in again after
+the audit log is writable.
+
+Studio checks the requested host before processing a browser request.
+Pages on configured origins can read the retry delay and the request
+identifier on Studio's replies, including refusals.
 
 Repeated invalid browser-login attempts are throttled before another password
 check is performed. The default policy permits five invalid attempts within

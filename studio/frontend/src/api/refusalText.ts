@@ -21,6 +21,7 @@ const REFUSALS: ReadonlyMap<string, string> = new Map(Object.entries({
   missing_principal: "Sign in to do this.",
   invalid_browser_login: "The user name or the password is wrong, or the account is not active.",
   browser_login_throttled: "Too many sign-ins have failed.",
+  browser_session_capacity: "All browser sessions are in use.",
   // A session that ended is named by the store of accounts or, without one, by the store of sessions.
   invalid_identity_token: SESSION_ENDED,
   invalid_browser_session: SESSION_ENDED,
@@ -117,12 +118,29 @@ export function refusalText(said: string): string {
 }
 
 /**
+ * Write an amount of time with its unit.
+ *
+ * @param count - Whole units to wait.
+ * @param unit - Name of a single unit.
+ * @returns The count and the appropriate singular or plural unit.
+ */
+function duration(count: number, unit: string): string {
+  return `${String(count)} ${unit}${count === 1 ? "" : "s"}`;
+}
+
+/**
  * Say when a refused request may be sent again.
  *
  * @param seconds - How long the service asks to wait.
  * @returns The sentence; the time is rounded up, so that nobody comes back too early.
  */
 export function tryAgainText(seconds: number): string {
-  const [count, unit] = seconds < 120 ? [Math.ceil(seconds), "second"] : [Math.ceil(seconds / 60), "minute"];
-  return `Try again in ${String(count)} ${unit}${count === 1 ? "" : "s"}.`;
+  if (seconds < 120) return `Try again in ${duration(Math.ceil(seconds), "second")}.`;
+  const minutes = Math.ceil(seconds / 60);
+  if (minutes < 60) return `Try again in ${duration(minutes, "minute")}.`;
+  const hours = duration(Math.floor(minutes / 60), "hour");
+  const rest = minutes % 60;
+  return rest === 0
+    ? `Try again in ${hours}.`
+    : `Try again in ${hours} and ${duration(rest, "minute")}.`;
 }

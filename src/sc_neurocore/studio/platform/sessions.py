@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import math
 import secrets
 import threading
 from collections.abc import Callable
@@ -19,7 +20,11 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 from sc_neurocore.studio.platform.policy import Principal
-from sc_neurocore.studio.setting_limits import require_duration
+from sc_neurocore.studio.setting_limits import (
+    DEFAULT_STUDIO_BROWSER_MAX_SESSIONS,
+    DEFAULT_STUDIO_BROWSER_MAX_SESSIONS_PER_PRINCIPAL,
+    require_browser_session_limits,
+)
 
 UTC = timezone.utc
 
@@ -71,12 +76,42 @@ class StudioBrowserSessionResult:
     failure_reason: str | None = None
 
 
-class StudioBrowserSessionManager:
-    """Issue, authenticate, and revoke ephemeral browser bearer sessions.
+class StudioBrowserSessionCapacityError(RuntimeError):
+    """The process has no free place for another browser session.
 
-    Requests are answered in several threads, and every one of them removes expired sessions
-    first. One lock therefore guards the records: without it, a request that walked through them
-    failed while another one changed them, and a revocation could end before its first session.
+    Parameters
+    ----------
+    principal_id : str
+        Verified identifier for the login audit.
+    retry_after_seconds : int
+        Whole seconds until the first scheduled expiry, rounded up.
+    """
+
+    def __init__(self, principal_id: str, retry_after_seconds: int) -> None:
+        super().__init__("Studio browser session capacity reached.")
+        self.principal_id = principal_id
+        self.retry_after_seconds = retry_after_seconds
+
+
+class StudioBrowserSessionManager:
+    """Issue, authenticate and revoke ephemeral browser sessions in one process.
+
+    One lock covers expiry, admission, replacement and revocation. At the
+    personal limit, signing in replaces that principal's oldest live session.
+    At the process limit, only such a replacement may proceed.
+
+    Parameters
+    ----------
+    ttl_seconds : float
+        Lifetime of each session, in seconds.
+    clock : Callable[[], datetime] | None, default=None
+        Source of timezone-aware timestamps. Defaults to the UTC clock.
+    token_factory : Callable[[], str] | None, default=None
+        Source of unique tokens. Defaults to a random URL-safe string.
+    max_sessions : int, default=DEFAULT_STUDIO_BROWSER_MAX_SESSIONS
+        Maximum number of live sessions in the process. Defaults to 1,024.
+    max_sessions_per_principal : int, default=DEFAULT_STUDIO_BROWSER_MAX_SESSIONS_PER_PRINCIPAL
+        Maximum number belonging to any one principal. Defaults to 16.
     """
 
     def __init__(
@@ -85,22 +120,56 @@ class StudioBrowserSessionManager:
         ttl_seconds: float,
         clock: Callable[[], datetime] | None = None,
         token_factory: Callable[[], str] | None = None,
+        max_sessions: int = DEFAULT_STUDIO_BROWSER_MAX_SESSIONS,
+        max_sessions_per_principal: int = DEFAULT_STUDIO_BROWSER_MAX_SESSIONS_PER_PRINCIPAL,
     ) -> None:
-        require_duration(ttl_seconds, "Studio browser session TTL")
+        require_browser_session_limits(ttl_seconds, max_sessions, max_sessions_per_principal)
         self._ttl_seconds = ttl_seconds
+        self._max_sessions = max_sessions
+        self._max_sessions_per_principal = max_sessions_per_principal
+        self._next_expiry: datetime | None = None
         self._clock = clock or self._utc_now
         self._token_factory = token_factory or self._default_token
         self._records: dict[str, StudioBrowserSessionRecord] = {}
         self._lock = threading.Lock()
 
     def issue(self, principal: Principal) -> StudioBrowserSessionIssue:
-        """Issue a new browser session for an authenticated principal."""
+        """Issue a session for an authenticated principal.
+
+        Parameters
+        ----------
+        principal : Principal
+            Identity verified by the login route.
+
+        Returns
+        -------
+        StudioBrowserSessionIssue
+            The token and its expiry for this login.
+
+        Raises
+        ------
+        StudioBrowserSessionCapacityError
+            If all places are taken and this login cannot replace a session.
+        RuntimeError
+            If the configured factory returns a token already in use.
+        """
         token = self._token_factory()
         token_hash = _token_hash(token)
         with self._lock:
-            self._purge_expired()
-            now = self._now()
+            now = self._purge_expired()
             expires_at = now + timedelta(seconds=self._ttl_seconds)
+            if token_hash in self._records:
+                raise RuntimeError("The session factory must return a fresh token.")
+            owned = self._principal_sessions(principal.principal_id)
+            if len(owned) >= self._max_sessions_per_principal:
+                # Dict insertion order preserves issuance order even for equal timestamps.
+                del self._records[owned[0]]
+            elif len(self._records) >= self._max_sessions:
+                first_expiry = min(record.expires_at_utc for record in self._records.values())
+                delay = math.ceil((first_expiry - now).total_seconds())
+                raise StudioBrowserSessionCapacityError(principal.principal_id, delay)
+            if self._next_expiry is None or expires_at < self._next_expiry:
+                self._next_expiry = expires_at
             self._records[token_hash] = StudioBrowserSessionRecord(
                 created_at_utc=now,
                 expires_at_utc=expires_at,
@@ -146,11 +215,7 @@ class StudioBrowserSessionManager:
         """Revoke all browser sessions for one principal identifier."""
         with self._lock:
             self._purge_expired()
-            revoked = [
-                token_hash
-                for token_hash, record in self._records.items()
-                if record.principal.principal_id == principal_id
-            ]
+            revoked = self._principal_sessions(principal_id)
             for token_hash in revoked:
                 del self._records[token_hash]
         return len(revoked)
@@ -173,16 +238,27 @@ class StudioBrowserSessionManager:
             "roles": sorted(result.principal.roles),
         }
 
-    def _purge_expired(self) -> None:
-        """Remove the expired sessions; the caller holds the lock."""
-        now = self._now()
-        expired = [
-            token_hash
-            for token_hash, record in self._records.items()
-            if now >= record.expires_at_utc
+    def _principal_sessions(self, principal_id: str) -> list[str]:
+        """List the principal's live keys in issue order under the session lock."""
+        return [
+            key
+            for key, record in self._records.items()
+            if record.principal.principal_id == principal_id
         ]
-        for token_hash in expired:
-            del self._records[token_hash]
+
+    def _purge_expired(self) -> datetime:
+        """Drop expired records under the lock and return the time used for this decision."""
+        now = self._now()
+        # A revocation can make this bound early, never late. Ordinary requests
+        # need just a lookup until at least one session could have expired.
+        if self._next_expiry is not None and now >= self._next_expiry:
+            self._records = {
+                key: record for key, record in self._records.items() if record.expires_at_utc > now
+            }
+            self._next_expiry = min(
+                (record.expires_at_utc for record in self._records.values()), default=None
+            )
+        return now
 
     def _now(self) -> datetime:
         return self._clock().astimezone(UTC)
@@ -214,6 +290,7 @@ def _format_utc(value: datetime) -> str:
 
 
 __all__ = [
+    "StudioBrowserSessionCapacityError",
     "StudioBrowserSessionIssue",
     "StudioBrowserSessionManager",
     "StudioBrowserSessionRecord",

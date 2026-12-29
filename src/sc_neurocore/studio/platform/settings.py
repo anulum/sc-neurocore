@@ -52,7 +52,13 @@ from sc_neurocore.studio.platform.storage_launcher_client_settings import (
     parse_launcher_client,
 )
 from sc_neurocore.studio.platform.storage_mode import StudioStorageMode, parse_storage_mode
-from sc_neurocore.studio.setting_limits import require_address_space, require_duration
+from sc_neurocore.studio.setting_limits import (
+    DEFAULT_STUDIO_BROWSER_MAX_SESSIONS,
+    DEFAULT_STUDIO_BROWSER_MAX_SESSIONS_PER_PRINCIPAL,
+    require_address_space,
+    require_browser_session_limits,
+    require_duration,
+)
 
 StudioDeploymentProfile = Literal["development", "production"]
 
@@ -159,6 +165,8 @@ class StudioRuntimeSettings:
     storage_boundary: StorageBoundaryConfiguration | None = None
     storage_launcher: LauncherClientSettings | None = None
     job_end_seconds: float = DEFAULT_STUDIO_JOB_END_SECONDS
+    browser_max_sessions: int = DEFAULT_STUDIO_BROWSER_MAX_SESSIONS
+    browser_max_sessions_per_principal: int = DEFAULT_STUDIO_BROWSER_MAX_SESSIONS_PER_PRINCIPAL
 
     def __post_init__(self) -> None:
         """Validate settings that affect Studio security boundaries."""
@@ -230,7 +238,11 @@ class StudioRuntimeSettings:
             raise ValueError("Studio analysis total-steps budget must be positive.")
         if self.max_sync_analysis_simulations <= 0:
             raise ValueError("Studio analysis simulation-count budget must be positive.")
-        require_duration(self.browser_session_ttl_seconds, "Studio browser session TTL")
+        require_browser_session_limits(
+            self.browser_session_ttl_seconds,
+            self.browser_max_sessions,
+            self.browser_max_sessions_per_principal,
+        )
         if self.browser_login_max_failures <= 0:
             raise ValueError("Studio browser login max failures must be positive.")
         if self.browser_login_max_buckets <= 0:
@@ -552,6 +564,16 @@ def build_default_studio_runtime_settings(
         max_sync_analysis_total_steps=max_sync_analysis_total_steps,
         max_sync_analysis_simulations=max_sync_analysis_simulations,
         browser_session_ttl_seconds=browser_session_ttl_seconds,
+        browser_max_sessions=_parse_int_env(
+            source.get("SC_NEUROCORE_STUDIO_BROWSER_MAX_SESSIONS"),
+            default=DEFAULT_STUDIO_BROWSER_MAX_SESSIONS,
+            error_message="Studio browser max_sessions must be a positive integer.",
+        ),
+        browser_max_sessions_per_principal=_parse_int_env(
+            source.get("SC_NEUROCORE_STUDIO_BROWSER_MAX_SESSIONS_PER_PRINCIPAL"),
+            default=DEFAULT_STUDIO_BROWSER_MAX_SESSIONS_PER_PRINCIPAL,
+            error_message="Studio browser max_sessions_per_principal must be a positive integer.",
+        ),
         browser_login_max_failures=browser_login_max_failures,
         browser_login_failure_window_seconds=browser_login_failure_window_seconds,
         browser_login_cooldown_seconds=browser_login_cooldown_seconds,
