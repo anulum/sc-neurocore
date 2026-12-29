@@ -65,6 +65,7 @@ declared dependency or an import is a separate, reviewed change, listed under fo
 | `torch-hd` | `hdc-reference` | The reference implementation of the HDC parity tests. |
 | `dwave-neal` | `annealing` | The reference sampler of the annealing parity tests. |
 | `libNeuroML` | `neuroml` | The NeuroML importer uses only the standard library; the tests use `libNeuroML` to validate documents. Follow-up. |
+| `tables` | `neuroml` | A floor for the PyTables that libNeuroML loads: from 3.12 on it can open an HDF5 file without unpickling what stands in it. |
 | `networkx` | `full`, `research` | Not imported by the package; the install-profile audit lists it. Follow-up. |
 | `ase`, `basis-set-exchange`, `cclib`, `periodictable` | `chemistry` | Not imported anywhere in the repository. Follow-up. |
 

@@ -98,10 +98,17 @@ tests import documents that libNeuroML wrote and validated.
 
 libNeuroML also installs PyTables, which it uses for NeuroML in HDF5 form.
 Reading an attribute of a prepared HDF5 file with PyTables can run code
-([CVE-2026-134019](https://osv.dev/vulnerability/GHSA-3r7g-mq96-7hhc)), and on
-2026-12-22 no published version had a repair. The importer on this page reads XML
-only and does not use PyTables. Do not open an HDF5 file from a source that you
-do not trust with libNeuroML.
+([CVE-2026-134019](https://osv.dev/vulnerability/GHSA-3r7g-mq96-7hhc)). The importer
+on this page reads XML only and does not use PyTables. Do not open an HDF5 file from
+a source that you do not trust with libNeuroML as it is installed. PyTables 3.12.0,
+which the extra requires, can be told not to run such code, but does so by default.
+Turn it off before the file is opened:
+
+```python
+import tables
+
+tables.parameters.ALLOW_PICKLE = False
+```
 
 ## Reference
 

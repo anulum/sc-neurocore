@@ -8,7 +8,6 @@ Contact: www.anulum.li | protoscience@anulum.li
 SC-NeuroCore — changelog fragment
 -->
 
-`SECURITY.md` and the NeuroML guide now warn that the `neuroml` extra installs
-PyTables, for which CVE-2026-134019 has no repaired version. SC-NeuroCore does not
-import PyTables; the fault concerns HDF5 files opened with libNeuroML, PyTables or
-`pandas.read_hdf`.
+The `neuroml` extra requires PyTables 3.12 or newer, which can open an HDF5 file without running code that stands in it
+(CVE-2026-134019). It still runs such code by default. `SECURITY.md` and the NeuroML guide name the setting that turns
+it off for libNeuroML, PyTables and `pandas.read_hdf`. SC-NeuroCore itself does not import PyTables.

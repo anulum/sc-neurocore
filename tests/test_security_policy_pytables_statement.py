@@ -9,14 +9,17 @@
 """SECURITY.md and the NeuroML guide say truly how PyTables reaches a user.
 
 Both pages warn that the ``neuroml`` extra installs PyTables, that SC-NeuroCore does not import it
-and that no published version is repaired. Each statement is compared with its source: the extras
-in ``pyproject.toml``, the metadata of the installed libNeuroML and the imports of the package.
+and which setting of PyTables stops the code of a prepared file. Each statement is compared with
+its source: the extras in ``pyproject.toml``, the metadata of the installed libNeuroML, a file that
+libNeuroML opens and the imports of the package.
 """
 
 from __future__ import annotations
 
 import ast
 import re
+import subprocess
+import sys
 import tomllib
 from importlib import metadata
 from pathlib import Path
@@ -26,6 +29,7 @@ import pytest
 from packaging.requirements import Requirement
 
 from tests.shipped_modules_support import shipped_module_paths
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[1]
 ADVISORY = "https://osv.dev/vulnerability/GHSA-3r7g-mq96-7hhc"
@@ -68,6 +72,62 @@ def test_only_the_neuroml_extra_installs_the_library_that_needs_pytables() -> No
     assert affected == {"neuroml"}
 
 
+def test_the_neuroml_extra_requires_a_version_that_can_be_told_not_to_unpickle() -> None:
+    """The setting that both pages name came with PyTables 3.12."""
+    required = [Requirement(line) for line in _extras()["neuroml"]]
+    tables = next(item for item in required if item.name == "tables")
+    assert not tables.specifier.contains("3.11.1")
+    assert tables.specifier.contains("3.12.0")
+
+
+@pytest.mark.parametrize("page", PAGES)
+def test_the_setting_on_the_page_stops_the_code_of_a_prepared_file(
+    page: str, tmp_path: Path
+) -> None:
+    """The library runs the code of a file as it is installed and leaves it alone with the setting.
+
+    Parameters
+    ----------
+    page : str
+        Page that names the setting.
+    tmp_path : Path
+        Folder of the prepared file, whose code makes a second folder.
+    """
+    setting = "tables.parameters.ALLOW_PICKLE = False"
+    assert setting in " ".join((ROOT / page).read_text(encoding="utf-8").split())
+    program = f"""
+import os
+import sys
+import tables
+from neuroml.loaders import NeuroMLHdf5Loader
+
+class MakesAFolder:
+    def __reduce__(self):
+        return os.mkdir, ("made",)
+
+with tables.open_file("prepared.h5", mode="w") as prepared:
+    prepared.create_group("/", "neuroml")
+    prepared.root.neuroml._v_attrs.id = MakesAFolder()
+if sys.argv[1] == "set":
+    {setting}
+NeuroMLHdf5Loader.load("prepared.h5")
+print("made:", os.path.isdir("made"))
+"""
+    for choice, outcome in (("set", "made: False"), ("as-installed", "made: True")):
+        folder = tmp_path / choice
+        folder.mkdir()
+        answer = subprocess.run(
+            [sys.executable, "-c", program, choice],
+            cwd=folder,
+            capture_output=True,
+            text=True,
+            timeout=time_limit(60),
+            check=False,
+        )
+        assert answer.returncode == 0, answer.stderr
+        assert answer.stdout.splitlines()[-1] == outcome
+
+
 def test_the_installed_library_requires_pytables() -> None:
     """The metadata of the installed libNeuroML names PyTables as a dependency."""
     required = [Requirement(line) for line in metadata.requires("libNeuroML") or []]
@@ -89,7 +149,7 @@ def test_the_package_imports_neither_library() -> None:
 def test_the_installed_version_is_not_newer_than_the_stated_one() -> None:
     """A newer PyTables may hold the repair, and this test then asks for a review of both pages."""
     policy = " ".join((ROOT / "SECURITY.md").read_text(encoding="utf-8").split())
-    stated = re.search(r"every published version was affected, up to (\d+)\.(\d+)\.(\d+)", policy)
+    stated = re.search(r"every published version as affected, up to (\d+)\.(\d+)\.(\d+)", policy)
     assert stated is not None
     installed = re.match(r"(\d+)\.(\d+)\.(\d+)", metadata.version("tables"))
     assert installed is not None

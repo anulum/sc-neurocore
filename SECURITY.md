@@ -207,14 +207,16 @@ of every earlier version ended when it was released.
   run with the test suite, and the Rust `proptest` suites
   (`engine/tests/prop_*.rs`) run with `cargo test` in the engine workflow on
   pushes and pull requests that touch the engine.
-- **The `neuroml` extra installs PyTables, which has an unfixed fault.** Reading
-  an attribute of a prepared HDF5 file with PyTables can run code
-  ([CVE-2026-134019](https://osv.dev/vulnerability/GHSA-3r7g-mq96-7hhc)). On
-  2026-12-22 every published version was affected, up to 3.11.1. The extra
-  installs libNeuroML, and libNeuroML needs PyTables to read and write NeuroML in
-  HDF5 form. SC-NeuroCore itself imports neither of them: its importer reads XML
-  only. Until a fixed version exists, do not open an HDF5 file from a source that
-  you do not trust with libNeuroML, PyTables or `pandas.read_hdf`.
+- **The `neuroml` extra installs PyTables, which runs code from a prepared file by
+  default.** Reading an attribute of such an HDF5 file unpickles it
+  ([CVE-2026-134019](https://osv.dev/vulnerability/GHSA-3r7g-mq96-7hhc)). PyTables
+  3.12.0 of 2026-12-28, which the extra requires, can be told not to, but still
+  unpickles by default, and its authors count every published version as affected,
+  up to 3.12.0. The extra installs libNeuroML, and libNeuroML needs PyTables to
+  read and write NeuroML in HDF5 form. SC-NeuroCore itself imports neither of them:
+  its importer reads XML only. Do not open an HDF5 file from a source that you do
+  not trust with libNeuroML, PyTables or `pandas.read_hdf` before you have set
+  `tables.parameters.ALLOW_PICKLE = False` in the same process.
 - **No third-party security audit.** The codebase has not been reviewed by an
   external security firm.
 - **No CVE history.** Nobody has reported a vulnerability to us so far. Those in the
