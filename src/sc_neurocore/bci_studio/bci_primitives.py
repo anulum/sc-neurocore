@@ -385,7 +385,7 @@ class BCIClosedLoopPrimitive:
         noise_sigma = np.median(np.abs(samples), axis=0) / 0.6745
         noise_sigma = np.maximum(noise_sigma, 1e-6)
         thresholds = -self.config.threshold_sigma * noise_sigma
-        spikes = np.zeros(samples.shape, dtype=np.int8)
+        spikes = np.zeros((samples.shape[0], samples.shape[1]), dtype=np.int8)
         for channel in range(self.config.channels):
             last_spike = -self.config.refractory_samples - 1
             for sample_idx in range(1, samples.shape[0]):

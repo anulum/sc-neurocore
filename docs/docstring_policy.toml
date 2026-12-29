@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6902
+expected_file_count = 6903
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -567,6 +567,10 @@ rationale = "Packed connection masks for SC networks."
 [[file]]
 path = "src/sc_neurocore/energy/fpga_costs.py"
 rationale = "Costs of the FPGA estimates, fitted to two committed records of syntheses."
+
+[[file]]
+path = "src/sc_neurocore/ensembles/orchestrator.py"
+rationale = "A group of agents: who belongs to it, the mean of their answers and the goal that they share."
 
 [[file]]
 path = "src/sc_neurocore/event_driven/__init__.py"

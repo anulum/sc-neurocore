@@ -30834,14 +30834,16 @@ Usage::
 ## Module `ensembles.orchestrator`
 
 ### Class `EnsembleOrchestrator`
-Manages a collective of SC-NeuroCore Agents.
-Implements ensemble consensus and coordinated action.
+A group of agents that answer together and share one goal.
+
+``agents`` holds the agents by name.
 
 - **add_agent**(name, agent)
+  - Take an agent into the group; an agent of the same name is replaced.
 - **run_consensus**(pipeline, initial_input)
-  - Runs the same pipeline on all agents and averages results.
+  - Run the same pipeline on every agent and average what they answer.
 - **coordinated_mission**(goal)
-  - Assigns sub-tasks to agents based on their capabilities.
+  - Give every agent the same sub-task of one goal, in place of its former goals.
 
 ---
 

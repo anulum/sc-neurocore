@@ -395,7 +395,6 @@
 "src/sc_neurocore/edge/telemetry.py" = { D102 = 11 }
 "src/sc_neurocore/energy_accounting/sustainability_profiler.py" = { D101 = 2, D102 = 13, D105 = 2 }
 "src/sc_neurocore/energy_accounting/unified_reporter.py" = { DOC102 = 1, DOC103 = 1, DOC105 = 1, DOC110 = 1, DOC301 = 1 }
-"src/sc_neurocore/ensembles/orchestrator.py" = { D102 = 1, D200 = 2, D205 = 1, D401 = 2 }
 "src/sc_neurocore/evo_substrate/fitness.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC109 = 2, DOC110 = 2, DOC201 = 2, DOC203 = 2 }
 "src/sc_neurocore/evo_substrate/genome.py" = { DOC105 = 4, DOC109 = 4, DOC110 = 4, DOC201 = 4, DOC203 = 4 }
 "src/sc_neurocore/evo_substrate/selection.py" = { DOC101 = 1, DOC103 = 1, DOC201 = 1, DOC203 = 1 }
