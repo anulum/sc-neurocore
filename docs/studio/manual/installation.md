@@ -108,11 +108,12 @@ older processor, add the bundler's WebAssembly binary after `npm ci` and ask for
 cd studio/frontend
 npm ci
 version="$(node -p 'require("./package-lock.json").packages["node_modules/rolldown"].version')"
-npm install --no-save --ignore-scripts "@rolldown/binding-wasm32-wasi@$version"
+npm install --no-save --ignore-scripts --force "@rolldown/binding-wasm32-wasi@$version"
 NAPI_RS_FORCE_WASI=error npm run build
 ```
 
-The second installation changes neither `package.json` nor the lock file. With `error`, the build says so when the
+The package names WebAssembly as its processor, so npm refuses it with `EBADPLATFORM` unless `--force` is given. The
+second installation changes neither `package.json` nor the lock file. With `error`, the build says so when the
 WebAssembly binary cannot be loaded; it does not go back to the native one.
 
 The smaller `studio-desktop-linux-x86_64.txt` file pins Qt alone; it does not
