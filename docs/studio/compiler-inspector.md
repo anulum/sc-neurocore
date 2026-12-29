@@ -66,6 +66,10 @@ text drafts remain editable after reload, but cannot compile until valid.
 Projects without the compiler settings block receive explicit legacy defaults;
 an explicitly malformed or unknown settings block is refused.
 
+The Verilog preview also shows [arithmetic at reset](numeric-contract.md#read-the-arithmetic-report)
+when the compiler can analyse the model. It uses zero input even if the
+co-simulation panel specifies another stimulus.
+
 ## What the checks establish
 
 | Result | Meaning |

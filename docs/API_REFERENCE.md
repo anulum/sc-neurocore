@@ -13793,6 +13793,31 @@ Write the selected fields as a single NPY array or a bounded-memory NPZ archive.
 
 ---
 
+## Module `cli.commands._arithmetic`
+
+### Function `check_arithmetic(args, neuron, param_ports, formats, pipelined)`
+Warn on a concrete reset failure or check explicit ranges before compilation.
+
+Parameters
+----------
+args : argparse.Namespace
+    Parsed equation compiler arguments.
+neuron : EquationNeuron
+    Model after the source operand checks.
+param_ports : list&#91;str&#93;
+    Names carried by live inputs.
+formats : list&#91;tuple&#91;str, int, int&#93;&#93;
+    Datapath labels, word widths and fractional widths in telemetry order.
+pipelined : bool
+    Whether product registers may hold earlier input words.
+
+Raises
+------
+ValueError
+    A requested domain is invalid or strict mode lacks a proof.
+
+---
+
 ## Module `cli.commands._equation_rtl`
 
 ### Function `checked_format(args, neuron, param_ports)`
@@ -13838,6 +13863,19 @@ list&#91;str&#93;
     many values were tried where that is not every value that the argument can take.
     Advice follows when a fixed table is off by more than one LSB. A model without
     functions gives no line.
+
+### Function `pipeline_latency(verilog)`
+Read the number of product registers present in the emitted circuit.
+
+Parameters
+----------
+verilog : str
+    Module emitted by the equation compiler.
+
+Returns
+-------
+int
+    The latency exposed by the module, or zero when no product was registered.
 
 ### Function `compile_rtl(args, neuron, param_ports, pipeline_stages, pipeline_points_list)`
 Resolve automatic pipeline stages and emit the selected hardware.
@@ -13897,7 +13935,7 @@ Lower an imported NIR network to RTL artefacts, as ``compile-nir`` does.
 
 Parameters
 ----------
-network : SCNetwork
+network : Any
     The network ``from_nir`` imported; a graph the Python API accepts but
     no ``.nir`` file can express (a multi-port subgraph joined without port
     addressing) reaches the same pipeline this way.
@@ -15229,6 +15267,247 @@ Build a Verilog reference from the physical operand words.
 
 ### Function `register_update(name, next_word, width, initial, enable)`
 Commit the reset word or one pre-edge input to a declared register.
+
+---
+
+## Module `compiler.arithmetic_analysis._expressions`
+
+### Class `Expressions`
+Track one field at one stage, retaining the source of each conversion.
+
+- **site**(node)
+  - Attach a boundary to a subtree of this field.
+- **wide**(node, env)
+  - Evaluate a comparator operand or a full-width arithmetic input.
+- **value**(node, env, width)
+  - Evaluate one subtree in its consumer's signed context.
+- **unit**(name, args)
+  - Evaluate one fixed-word function and retain any unresolved bounds.
+
+---
+
+## Module `compiler.arithmetic_analysis._predicates`
+
+### Function `join(left, right)`
+Take the interval hull where two feasible paths meet.
+
+### Function `partition(node, env, wide, trace)`
+Return true and false environments, with an absent side for an infeasible branch.
+
+---
+
+## Module `compiler.arithmetic_analysis._transition`
+
+### Class `Transition`
+Evaluate derivatives, state commits and simultaneous event assignments.
+
+- **integrate**(env)
+  - Apply simultaneous maps or the selected numerical integrator.
+- **events**(env, \*, reset)
+  - Apply simultaneous resets and the graded output on firing paths only.
+
+### Function `step(neuron, inputs, trace, *, reset)`
+Follow substeps and evaluate the event once at the macro boundary.
+
+Stochastic draws require additional input histories. Limit the number of
+expressions unrolled in an interactive report. Neither case can establish
+fit or a concrete failure on the deterministic input words alone.
+
+---
+
+## Module `compiler.arithmetic_analysis._words`
+
+### Class `Trace`
+Accumulate observations for a single domain or concrete execution.
+
+- **word**()
+  - Return the rails of the signed state.
+- **constant**(value)
+  - Encode a validated constant with the compiler's nearest-even conversion.
+- **same**(left, right)
+  - Compare each pair of syntax trees once in this analysis.
+- **repeated**(site, operation, raw)
+  - Group repeated conversions while keeping interval and point evidence distinct.
+
+### Class `Site`
+Bind an expression and integration stage to the conversions it performs.
+
+- **narrow**(raw, width, operation, \*, policy, product)
+  - Track an actual conversion and return the interval available downstream.
+- **multiply**(left, right, \*, square, extra)
+  - Check full product, possible rounding carry and post-shift narrowing separately.
+- **divide**(left, right)
+  - Check the left shift before a signed quotient rounded towards zero.
+- **commit**(bounds)
+  - Apply the selected policy at state or event writeback.
+
+### Function `limits(width)`
+Return the signed rails of a word.
+
+### Function `hull(left, right)`
+Enclose either input interval.
+
+### Function `add(left, right)`
+Add without imposing a premature width.
+
+---
+
+## Module `compiler.arithmetic_analysis.api`
+
+### Function `analyze_arithmetic(neuron, q_format, *, bounds, param_ports, from_reset, pipelined, overflow, rounding, function_lowering, random_precision)`
+Check one enabled transition of an equation neuron for signed overflow.
+
+Parameters
+----------
+neuron : EquationNeuron
+    Model passed to the RTL compiler. Its runtime state is never advanced.
+q_format : QFormat
+    Signed state and input format, at most 64 bits.
+bounds : InputBounds | None, default=None
+    Inclusive real endpoints for states, drive I or named live ports. Omitted
+    inputs cover the entire signed word. Endpoints round to nearest, ties to
+    even. Call separately for each box of a disjoint or correlated domain.
+param_ports : Sequence&#91;str&#93;, default=()
+    Parameters or constants supplied as input words instead of fixed values.
+from_reset : bool, default=False
+    Check only the initial states, default parameter values and zero drive.
+    This choice excludes explicit bounds.
+pipelined : bool, default=False
+    Mark a circuit with delayed products. A single input box cannot prove
+    the contents of live pipeline registers, so its verdict is unknown.
+overflow : str, default="saturate"
+    Writeback policy of the selected datapath.
+rounding : str, default="truncate"
+    Product rounding before word narrowing.
+function_lowering : str, default="lut-v1"
+    Use the same lookup tables or structured function units as the circuit.
+random_precision : str, default="standard"
+    Precision of the random units. Their input history is outside the proof.
+
+Returns
+-------
+ArithmeticAnalysis
+    Inclusive encoded bounds and exact locations of possible or witnessed
+    loss. Call its ``require_fit()`` method to refuse an unproved domain.
+
+Notes
+-----
+Invalid domains, arithmetic choices and unrepresentable source operands raise ValueError.
+A proof concerns narrowing in one transition. It cannot establish model
+accuracy, the error inside a function unit or a trajectory invariant.
+
+### Function `analyze_ir_arithmetic(text, *, bounds, from_reset)`
+Verify and replay a source-bound native graph before diagnosing its arithmetic.
+
+Parameters
+----------
+text : str
+    Native equation IR with its original source payload.
+bounds : InputBounds | None, default=None
+    State and drive intervals in model units, as in `analyze_arithmetic`.
+from_reset : bool, default=False
+    Restrict the trial to the initial state and zero drive.
+
+Returns
+-------
+ArithmeticAnalysis
+    Report using the verified graph's format, policies and model.
+
+Notes
+-----
+Requires the native engine. A graph that cannot be reproduced raises ValueError.
+
+---
+
+## Module `compiler.arithmetic_analysis.report`
+
+### Class `ArithmeticLoss`
+First loss at a conversion site and statistics over the whole step.
+
+Attributes
+----------
+location : str
+    Model field containing the expression.
+stage : str
+    Integrator or event stage.
+substep : int
+    One-based integration substep of the first occurrence.
+expression : str
+    Expression responsible for the conversion, normalised from the syntax tree.
+line : int
+    First source line in the field, starting at one.
+column : int
+    First UTF-8 byte in that line, starting at zero.
+end_line : int
+    Last source line in the field.
+end_column : int
+    Exclusive end byte on the last line.
+operation : str
+    Arithmetic operation at the conversion.
+policy : str
+    Handling of an out-of-range value.
+width : int
+    Signed width of the destination.
+fraction : int
+    Binary point at this boundary. An unshifted product carries twice
+    the fractional precision of an input.
+before : Bounds
+    Inclusive signed codes before the first such conversion.
+after : Bounds
+    Resulting inclusive signed codes at that occurrence.
+occurrences : int
+    Number of conversions crossing the rails at this site in the step.
+peak_required_bits : int
+    Largest minimum signed width across these conversions.
+
+- **required_bits**()
+  - Return the minimum signed width holding this interval at this binary point.
+- **describe**()
+  - Describe the narrowing in model units, retaining exact codes in the report.
+- **to_public_dict**()
+  - Return a JSON-compatible loss with exact decimal codes for wide browser clients.
+
+### Class `ArithmeticAnalysis`
+Summarise one complete model step under the supplied input assumptions.
+
+Attributes
+----------
+data_width : int
+    Signed state width in bits.
+fraction : int
+    Number of fractional bits.
+scope : str
+    Either the reset state at zero drive or the requested ranges.
+rounding : str
+    Product rounding used before conversion to the destination word.
+overflow : str
+    Policy applied at state and event writeback.
+function_lowering : str
+    Implementation selected for the function calls.
+param_ports : tuple&#91;str, ...&#93;
+    Names of coefficients carried by live input words.
+inputs : dict&#91;str, Bounds&#93;
+    Inclusive code bounds of the live inputs.
+next_state : dict&#91;str, Bounds&#93;
+    Inclusive code bounds of the committed states.
+losses : tuple&#91;ArithmeticLoss, ...&#93;
+    Boundaries where the conservative interval can lose information.
+unknown : tuple&#91;str, ...&#93;
+    Operations that prevent a proof, including undefined division.
+witness : dict&#91;str, int&#93;
+    A concrete initial state, drive and any parameter ports exhibiting loss.
+witnessed_losses : tuple&#91;ArithmeticLoss, ...&#93;
+    Losses on that evaluation alone. An empty trial cannot prove a range.
+wider_bits : int | None
+    A wider signed word independently checked on the original code domain
+    at unchanged fractional precision, when one was found.
+
+- **verdict**()
+  - Classify the transition without generalising from a single execution.
+- **require_fit**()
+  - Reject a transition without a proof for the requested domain.
+- **to_public_dict**()
+  - Project signed codes as decimal strings so JSON clients preserve every bit.
 
 ---
 
@@ -16706,11 +16985,13 @@ list of int
 ### Class `CodeRange`
 Inclusive signed-code bounds and reasons for conservative widening.
 
-Parameters
+Attributes
 ----------
-minimum, maximum : int
-    Smallest and largest possible codes, including any unproved interior.
-notes : tuple of str, optional
+minimum : int
+    Smallest possible code, including any unproved interior.
+maximum : int
+    Largest possible code, including any unproved interior.
+notes : tuple&#91;str, ...&#93;, default=()
     Opaque expressions or potentially undefined arithmetic encountered.
 
 - **__post_init__**()
@@ -16725,16 +17006,18 @@ Parameters
 ----------
 expression : str
     Equation expression, evaluated with the fixed C/Rust/Verilog rules.
-data_width, fraction : int
-    Signed word width and binary fraction bits.
-values : mapping of str to float, optional
+data_width : int
+    Signed word width.
+fraction : int
+    Number of binary fraction bits.
+values : Mapping&#91;str, float&#93; | None, default=None
     Fixed parameters and constants, encoded before expression arithmetic.
-variables : iterable of str, optional
+variables : Iterable&#91;str&#93;, default=()
     State names. They take precedence over fixed values and named constants.
     Other unknown names are also unconstrained signed-word inputs.
-rounding : str, optional
+rounding : str, default='truncate'
     Product policy: ``truncate``, ``nearest`` or ``bankers``.
-function_lowering : str, optional
+function_lowering : str, default='v2'
     ``v2`` or ``lut-v1``; constant function calls follow the selected units.
 
 Returns
@@ -16746,8 +17029,10 @@ Raises
 ------
 ValueError
     For an invalid format, policy, or literal division/modulo operand.
-SyntaxError
-    If the expression cannot be parsed.
+
+Notes
+-----
+The expression parser raises SyntaxError for malformed source.
 
 ### Function `native_denominator_range(node, q, values, variables, *, variable_ranges)`
 Bound a native quotient operand at its full signed intermediate width.
@@ -16760,17 +17045,17 @@ node : ast.AST
     and exp and exprel calls.
 q : Q88
     Numeric configuration of the native graph.
-values : mapping of str to float
+values : Mapping&#91;str, float&#93;
     Fixed parameters and constants before Q encoding.
-variables : frozenset of str
+variables : frozenset&#91;str&#93;
     Live bindings, each initially bounded by the full signed word.
-variable_ranges : mapping of str to tuple of int, optional
+variable_ranges : Mapping&#91;str, Bounds&#93; | None, default=None
     Inclusive signed-code bounds established by the selected source branch
     for live bindings.
 
 Returns
 -------
-tuple of int or None
+Bounds | None
     Inclusive wide bounds, or None when the supported arithmetic cannot
     bound the expression. Nested quotients must have a defined denominator.
 
@@ -18271,6 +18556,8 @@ cycles_per_step : int, default=1
     Clock cycles of one model step: the neuron's inner integration steps.
 divisor_refusal : str, default=""
     A proven zero hardware denominator, even without a finite real reference.
+arithmetic_analysis : ArithmeticAnalysis | None, default=None
+    One zero-drive transition from reset for admissible RTL up to 64 bits.
 
 - **resolution**()
   - Return the value of one least-significant bit.
@@ -70024,9 +70311,9 @@ Compile one Studio ODE payload in an isolated process.
 
 Parameters
 ----------
-context:
+context : StudioJobContext
     Job sandbox used to write path-confined result and evidence artifacts.
-payload:
+payload : Mapping&#91;str, object&#93;
     JSON object matching the public ``/api/compile`` request contract.
 
 Returns
@@ -70034,16 +70321,15 @@ Returns
 dict&#91;str, object&#93;
     Path-free compile response payload.
 
-Raises
-------
-ValueError
-    If the payload does not match the JSON-serializable compile contract.
+Notes
+-----
+Request validation raises ValueError for payloads outside the compile contract.
 
 ### Function `compile_equation_payload(payload)`
 Validate a compile payload and compile it to RTL, as the compile task does.
 
-The task and the Studio's check before admission both call this, on the same
-payload, so the check refuses exactly what the task would refuse. The work
+The task and admission check share the same validation and emission path.
+Only the isolated task computes the additional arithmetic report. The work
 is bounded before the emitter runs, by
 :func:`~sc_neurocore.studio.compile_work_bound.refuse_compile_work_over_bound`.
 
@@ -70057,11 +70343,10 @@ Returns
 tuple&#91;EquationCompileRequest, str&#93;
     The validated request and the RTL compiled from it.
 
-Raises
-------
-ValueError
-    If the payload does not match the contract, or the parse or the RTL
-    compile refuses it; an authored refusal names the caller's input.
+Notes
+-----
+Validation, parsing or compilation can raise ValueError. The compiler names
+the input that caused an authored refusal.
 
 ---
 

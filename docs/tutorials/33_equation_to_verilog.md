@@ -650,27 +650,27 @@ governor, and host load.
 
 | Workload | Median compile time |
 | --- | ---: |
-| Euler registered | 0.188325 ms |
-| Euler folded with parameter port | 0.185695 ms |
-| RK4 registered | 0.384478 ms |
-| Four-substep RK4 registered | 0.741376 ms |
-| Escape-rate registered | 1.208633 ms |
-| Square-root map registered | 0.138358 ms |
-| Negative half-LSB nearest map registered | 0.117559 ms |
-| Quadrant-aware angle map registered | 0.981484 ms |
-| Softplus exponential Euler registered | 4.661612 ms |
-| DPI Neuron Q32.32, Verilog | 2.948762 ms |
-| Medvedev Map Q32.32, Verilog | 2.315671 ms |
-| Morris–Lecar Q32.32, Verilog | 6.357219 ms |
-| Escape Rate Q32.32, Verilog | 2.262300 ms |
-| Escape Rate Q32.32, C | 2.558276 ms |
-| Escape Rate Q32.32, Rust | 2.532919 ms |
-| Poisson Q32.32, Verilog | 0.729785 ms |
-| Poisson Q32.32, C | 0.796067 ms |
-| Poisson Q32.32, Rust | 0.775712 ms |
+| Euler registered | 0.836436 ms |
+| Euler folded with parameter port | 0.874971 ms |
+| RK4 registered | 1.958950 ms |
+| Four-substep RK4 registered | 3.577361 ms |
+| Escape-rate registered | 5.923318 ms |
+| Square-root map registered | 0.634265 ms |
+| Negative half-LSB nearest map registered | 0.536245 ms |
+| Quadrant-aware angle map registered | 5.209811 ms |
+| Softplus exponential Euler registered | 24.917728 ms |
+| DPI Neuron Q32.32, Verilog | 14.325104 ms |
+| Medvedev Map Q32.32, Verilog | 10.317484 ms |
+| Morris–Lecar Q32.32, Verilog | 30.403246 ms |
+| Escape Rate Q32.32, Verilog | 10.792632 ms |
+| Escape Rate Q32.32, C | 13.813693 ms |
+| Escape Rate Q32.32, Rust | 12.690498 ms |
+| Poisson Q32.32, Verilog | 3.571073 ms |
+| Poisson Q32.32, C | 4.300368 ms |
+| Poisson Q32.32, Rust | 3.962132 ms |
 
-The run used an Intel Core i5-11600K processor with 12 logical CPUs, 31.13 GiB RAM
-and Python 3.14.11. The compiler ran on one logical CPU of the shared host.
+The run used an Intel Xeon E5-2640 server with 24 logical CPUs, 251.85 GiB of RAM
+and Python 3.14.10. The compiler ran on one logical CPU of the shared host.
 The record holds the hardware, the governor, the
 frequency and the load of the host before and after the run.
 These measurements serve as local regression evidence.
@@ -695,8 +695,12 @@ increase the integer range before generating hardware. Try
 `--data-width 32 --fraction 16` and check the simulated trajectory.
 For the Izhikevich equation the constant 140 alone rules out Q8.8.
 In Python use `compile_to_verilog(izh, data_width=32, fraction=16)`.
-Check spike times as well as counts. A successful format check does not
-bound intermediate results such as the square of the voltage.
+Check spike times as well as counts. Try Q9.7 to see why the constant
+check alone is insufficient. The compiler warns that the voltage square
+at reset changes from 4225 to 129. To check other states, pass
+`--arithmetic-range v=-65:-50` and set the ranges of the other live
+inputs. Add `--require-arithmetic-fit` to stop before writing any files
+when the [proof](../api/compiler.md#check-intermediate-arithmetic) fails.
 
 To compile coupled states, pass one quoted model such as
 `"dv/dt = I; du/dt = v - u"` and supply initial values with `--init "v=1,u=0"`.

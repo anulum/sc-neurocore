@@ -55,4 +55,38 @@ export interface HardwareNumericContract {
   /** Older services supplied only the per-format contract. */
   function_lowering?: "lut-v1" | "v2";
   function_calls?: HardwareFunctionCall[];
+  /** Encoded operands, including any coefficient rounded by this format. */
+  quantities?: HardwareOperand[];
+  /** Absent on earlier services, null when the compiler cannot check the operands. */
+  arithmetic_analysis?: HardwareArithmeticAnalysis | null;
+}
+
+
+/** A stored value and the effect of encoding it at the selected binary point. */
+export interface HardwareOperand {
+  kind: string;
+  name: string;
+  value: number;
+  rtl_value: number;
+  relative_error: number | null;
+}
+
+/** Signed integer codes are decimal strings, including values wider than a JavaScript number. */
+export interface HardwareArithmeticLoss {
+  description: string;
+  line: number;
+  column: number;
+  before: [string, string];
+  after: [string, string];
+  occurrences: number;
+  peak_required_bits: number;
+}
+
+/** Arithmetic checked for the first zero-drive transition of the compiled circuit. */
+export interface HardwareArithmeticAnalysis {
+  verdict: "proven_fit" | "possible_loss" | "witnessed_loss" | "unknown";
+  fraction: number;
+  losses: HardwareArithmeticLoss[];
+  unknown: string[];
+  wider_bits: number | null;
 }

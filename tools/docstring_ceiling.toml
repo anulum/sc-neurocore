@@ -211,7 +211,6 @@
 "src/sc_neurocore/chiplet/topology.py" = { DOC101 = 2, DOC103 = 2, DOC109 = 1, DOC110 = 1, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/cli/codec/legacy_rle.py" = { DOC101 = 1, DOC103 = 1, DOC110 = 1 }
 "src/sc_neurocore/cli/codec/recording.py" = { DOC101 = 2, DOC103 = 2, DOC109 = 1, DOC110 = 2, DOC501 = 1, DOC503 = 1, DOC601 = 1, DOC603 = 1 }
-"src/sc_neurocore/cli/commands/compile.py" = { DOC105 = 1 }
 "src/sc_neurocore/cli/commands/formal.py" = { DOC501 = 1, DOC503 = 1 }
 "src/sc_neurocore/cli/commands/hardware_path.py" = { DOC105 = 1, DOC203 = 1 }
 "src/sc_neurocore/cli/commands/scnir.py" = { DOC501 = 1, DOC503 = 1 }
@@ -231,7 +230,6 @@
 "src/sc_neurocore/compiler/equivalence_miter.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC201 = 1, DOC203 = 1, DOC501 = 1, DOC503 = 1 }
 "src/sc_neurocore/compiler/exact_normal.py" = { DOC101 = 2, DOC103 = 2, DOC203 = 2 }
 "src/sc_neurocore/compiler/expr_lut_tables.py" = { DOC105 = 5, DOC203 = 15 }
-"src/sc_neurocore/compiler/fixed_expression_ranges.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/compiler/fixed_point_quantization.py" = { DOC105 = 1, DOC201 = 1, DOC203 = 1, DOC501 = 1, DOC503 = 1 }
 "src/sc_neurocore/compiler/formal_evidence.py" = { DOC105 = 1, DOC501 = 1, DOC503 = 1 }
 "src/sc_neurocore/compiler/fpga_wrapper.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1 }
@@ -837,7 +835,6 @@
 "src/sc_neurocore/studio/platform/backup_plan.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC601 = 2, DOC603 = 2 }
 "src/sc_neurocore/studio/platform/bootstrap.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/studio/platform/capabilities.py" = { DOC101 = 1, DOC103 = 1 }
-"src/sc_neurocore/studio/platform/compile_process.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1 }
 "src/sc_neurocore/studio/platform/deployment_profiles.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/studio/platform/equation_ir_process.py" = { DOC105 = 1, DOC203 = 1, DOC501 = 1, DOC503 = 1, DOC601 = 3, DOC602 = 1, DOC603 = 4 }
 "src/sc_neurocore/studio/platform/evidence_bundle.py" = { DOC601 = 1, DOC603 = 1 }

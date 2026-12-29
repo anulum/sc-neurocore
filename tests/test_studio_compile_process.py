@@ -62,6 +62,10 @@ def test_compile_process_task_writes_result_and_action_evidence(tmp_path: Path) 
     result_payload = json.loads((tmp_path / "job" / "compiler" / "result.json").read_text())
     evidence_payload = json.loads((tmp_path / "job" / "compiler" / "evidence.json").read_text())
     assert result_payload == result
+    contract = result_payload["numeric_contract"]
+    assert contract["q_format"] == "Q8.8"
+    assert contract["arithmetic_analysis"]["scope"] == "reset"
+    assert contract["arithmetic_analysis"]["verdict"] == "proven_fit"
     assert evidence_payload["schema_version"] == "studio.action-evidence.v1"
     assert evidence_payload["action_kind"] == "studio.compile"
     assert evidence_payload["evidence_classification"] == "compile"

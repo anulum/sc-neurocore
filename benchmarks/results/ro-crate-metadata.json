@@ -19,7 +19,7 @@
       "author": {
         "@id": "https://orcid.org/0009-0009-3560-0851"
       },
-      "datePublished": "2026-12-28",
+      "datePublished": "2026-12-29",
       "isPartOf": {
         "@id": "https://github.com/anulum/sc-neurocore"
       },
@@ -2443,10 +2443,10 @@
       "@id": "bench_function_call_domains.json",
       "@type": "File",
       "name": "bench_function_call_domains.json",
-      "contentSize": "38586",
+      "contentSize": "38603",
       "encodingFormat": "application/json",
-      "sha256": "9aa8103445acdba6423c5423c0973277b011a4ad00bf229f81c1844baf79ce42",
-      "dateCreated": "2026-12-28T16:40:13.614105+00:00"
+      "sha256": "54a9946d464877006791815edfb217acf75452c9d6d088fd174c695a2fddb84f",
+      "dateCreated": "2026-12-29T08:49:27.389483+00:00"
     },
     {
       "@id": "bench_gamma_oscillation.json",
@@ -3069,10 +3069,10 @@
       "@id": "bench_verilog_compiler.json",
       "@type": "File",
       "name": "bench_verilog_compiler.json",
-      "contentSize": "34182",
+      "contentSize": "34761",
       "encodingFormat": "application/json",
-      "sha256": "0fc8deeac1357965e139d03426c30b7d889a21d22c0a53697b88e47849262def",
-      "dateCreated": "2026-12-28T17:00:27.661552+00:00"
+      "sha256": "2df83db6aedaf4d73d33af0f5941aa78b031de16e6dd676f0f8137b785a3a7c7",
+      "dateCreated": "2026-12-29T08:52:01.570886+00:00"
     },
     {
       "@id": "bench_wang_buzsaki.json",
@@ -4794,10 +4794,10 @@
       "@id": "local_python_2026-12-10_graph_proof_call_domain_equation_ir.json",
       "@type": "File",
       "name": "local_python_2026-12-10_graph_proof_call_domain_equation_ir.json",
-      "contentSize": "64439",
+      "contentSize": "65404",
       "encodingFormat": "application/json",
-      "sha256": "09be68e5140d9a6cccad0ce2e618358d23def75b6d79cf1e03963c8acf9c64fe",
-      "dateCreated": "2026-12-28T16:46:04.979778+00:00"
+      "sha256": "f1f1017b30b0f5d5084496b1e9cf458cffc6db4457d4528e63b0c7987575534c",
+      "dateCreated": "2026-12-29T08:51:24.610989+00:00"
     },
     {
       "@id": "local_python_2026-12-10_graph_proof_equation_ir.json",
@@ -4812,10 +4812,10 @@
       "@id": "local_python_2026-12-10_native_denominator_equation_ir.json",
       "@type": "File",
       "name": "local_python_2026-12-10_native_denominator_equation_ir.json",
-      "contentSize": "141499",
+      "contentSize": "142651",
       "encodingFormat": "application/json",
-      "sha256": "3a02a04d8bb07b0f400d5232eb57cfc9e4eddf87b84c471ce7435ebcbc282e37",
-      "dateCreated": "2026-12-28T16:46:04.979778+00:00"
+      "sha256": "5c7bbfd142644ced66d0490f3c06acd84067396235cbb3964b08fc3acd1ccd7e",
+      "dateCreated": "2026-12-29T08:51:24.610989+00:00"
     },
     {
       "@id": "local_python_2026-12-10_wide_function_equation_ir.json",
@@ -7472,7 +7472,7 @@
       "result": {
         "@id": "bench_function_call_domains.json"
       },
-      "endTime": "2026-12-28T16:40:13.614105+00:00"
+      "endTime": "2026-12-29T08:49:27.389483+00:00"
     },
     {
       "@id": "#run-bench_hill_tononi.json",
@@ -7984,8 +7984,8 @@
       "result": {
         "@id": "bench_verilog_compiler.json"
       },
-      "description": "python benchmarks/bench_verilog_compiler.py --samples 25 --warmup 5 --json benchmarks/results/bench_verilog_compiler.json --other-heavy-jobs-running unknown --other-heavy-jobs-note 'Shared workstation. One logical CPU selected by affinity, one thread per numerical library. No exclusive reservation.'",
-      "endTime": "2026-12-28T17:00:27.661552+00:00"
+      "description": "python benchmarks/bench_verilog_compiler.py --samples 25 --warmup 5 --json benchmarks/results/bench_verilog_compiler.json --other-heavy-jobs-running yes --other-heavy-jobs-note 'Shared compute server. One logical CPU selected by affinity, one thread per numerical library. No exclusive reservation.'",
+      "endTime": "2026-12-29T08:52:01.570886+00:00"
     },
     {
       "@id": "#run-bench_wang_buzsaki.json",
@@ -8884,7 +8884,7 @@
         "@id": "local_python_2026-12-10_graph_proof_call_domain_equation_ir.json"
       },
       "description": "python benchmarks/bench_equation_ir.py --samples 11 --warmup 2 --json measurements/checked-equation-compilation.json",
-      "endTime": "2026-12-28T16:46:04.979778+00:00"
+      "endTime": "2026-12-29T08:51:24.610989+00:00"
     },
     {
       "@id": "#run-local_python_2026-12-10_graph_proof_equation_ir.json",
@@ -8920,7 +8920,7 @@
         "@id": "local_python_2026-12-10_native_denominator_equation_ir.json"
       },
       "description": "python benchmarks/bench_equation_ir.py --samples 11 --warmup 2 --json measurements/checked-equation-compilation.json",
-      "endTime": "2026-12-28T16:46:04.979778+00:00"
+      "endTime": "2026-12-29T08:51:24.610989+00:00"
     },
     {
       "@id": "#run-local_python_2026-12-10_wide_function_equation_ir.json",

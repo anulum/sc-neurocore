@@ -1850,6 +1850,8 @@ export interface CompileTraceability {
 /** Generated RTL, with the traceability that says where it came from. */
 export interface CompileResponse {
   chars: number;
+  /** The fixed-point contract for an equation compiled outside the model catalogue. */
+  numeric_contract?: HardwareNumericContract;
   compile_configuration?: ModelCompileResultConfiguration;
   compile_traceability: CompileTraceability;
   module_name: string;

@@ -14,6 +14,9 @@ import json
 from collections.abc import Mapping
 
 from sc_neurocore.compiler.equation_compiler import equation_to_fpga
+from sc_neurocore.compiler.hardware_numeric_contract import hardware_numeric_contract
+from sc_neurocore.compiler.q_format import QFormat
+from sc_neurocore.neurons.equation_builder import EquationNeuron
 from sc_neurocore.refusals import AuthoredRefusal
 from sc_neurocore.studio.compile_traceability import build_compile_traceability
 from sc_neurocore.studio.compile_work_bound import refuse_compile_work_over_bound
@@ -27,6 +30,7 @@ from sc_neurocore.studio.platform.action_evidence import (
 )
 from sc_neurocore.studio.platform.jobs import StudioJobContext
 
+_EQUATION_FORMAT = QFormat(8, 8)
 COMPILE_PROCESS_TASK = "sc_neurocore.studio.platform.compile_process:run_compile_process_task"
 
 
@@ -38,9 +42,9 @@ def run_compile_process_task(
 
     Parameters
     ----------
-    context:
+    context : StudioJobContext
         Job sandbox used to write path-confined result and evidence artifacts.
-    payload:
+    payload : Mapping[str, object]
         JSON object matching the public ``/api/compile`` request contract.
 
     Returns
@@ -48,14 +52,14 @@ def run_compile_process_task(
     dict[str, object]
         Path-free compile response payload.
 
-    Raises
-    ------
-    ValueError
-        If the payload does not match the JSON-serializable compile contract.
+    Notes
+    -----
+    Request validation raises ValueError for payloads outside the compile contract.
     """
-    request, verilog = compile_equation_payload(payload)
+    request, neuron, verilog = _compile_equations(payload)
     result: dict[str, object] = {
         "chars": len(verilog),
+        "numeric_contract": hardware_numeric_contract(neuron, _EQUATION_FORMAT).to_public_dict(),
         "compile_traceability": build_compile_traceability(
             equations=request.equations,
             threshold=request.threshold,
@@ -88,8 +92,8 @@ def run_compile_process_task(
 def compile_equation_payload(payload: Mapping[str, object]) -> tuple[EquationCompileRequest, str]:
     """Validate a compile payload and compile it to RTL, as the compile task does.
 
-    The task and the Studio's check before admission both call this, on the same
-    payload, so the check refuses exactly what the task would refuse. The work
+    The task and admission check share the same validation and emission path.
+    Only the isolated task computes the additional arithmetic report. The work
     is bounded before the emitter runs, by
     :func:`~sc_neurocore.studio.compile_work_bound.refuse_compile_work_over_bound`.
 
@@ -103,15 +107,22 @@ def compile_equation_payload(payload: Mapping[str, object]) -> tuple[EquationCom
     tuple[EquationCompileRequest, str]
         The validated request and the RTL compiled from it.
 
-    Raises
-    ------
-    ValueError
-        If the payload does not match the contract, or the parse or the RTL
-        compile refuses it; an authored refusal names the caller's input.
+    Notes
+    -----
+    Validation, parsing or compilation can raise ValueError. The compiler names
+    the input that caused an authored refusal.
     """
+    request, _, verilog = _compile_equations(payload)
+    return request, verilog
+
+
+def _compile_equations(
+    payload: Mapping[str, object],
+) -> tuple[EquationCompileRequest, EquationNeuron, str]:
+    """Keep the model that produced these bytes for the job's numeric contract."""
     request = _compile_request_from_payload(payload)
     refuse_compile_work_over_bound(request.equations, request.threshold, request.reset)
-    _, verilog = equation_to_fpga(
+    neuron, verilog = equation_to_fpga(
         *request.equations,
         threshold=request.threshold,
         reset=request.reset,
@@ -119,8 +130,10 @@ def compile_equation_payload(payload: Mapping[str, object]) -> tuple[EquationCom
         init=request.init,
         module_name=request.module_name,
         detection=request.detection,
+        data_width=_EQUATION_FORMAT.total_bits,
+        fraction=_EQUATION_FORMAT.fraction_bits,
     )
-    return request, verilog
+    return request, neuron, verilog
 
 
 class EquationCompileRequest:

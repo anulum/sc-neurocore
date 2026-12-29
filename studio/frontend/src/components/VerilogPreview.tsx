@@ -10,6 +10,7 @@ import Editor from "@monaco-editor/react";
 import { useStudioStore } from "../stores/studio";
 import { cosimVerdict, sameSha256 } from "../cosimVerdict";
 import CompileEvidenceBundle from "./CompileEvidenceBundle";
+import ArithmeticLoss from "./ArithmeticLoss";
 import FunctionAccuracy from "./FunctionAccuracy";
 
 /**
@@ -58,6 +59,7 @@ export default function VerilogPreview() {
       <div role="group" aria-label="Compiler evidence" style={{ overflowWrap: "anywhere" }}>
         <CompileEvidenceBundle />
       </div>
+      <ArithmeticLoss contract={compiledNumericContract} />
       <FunctionAccuracy contract={compiledNumericContract} />
       {sourceMode === "model" && (
         <div

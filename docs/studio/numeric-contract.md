@@ -33,6 +33,25 @@ and input currents, intermediate products and divisions need their own
 checks. Keep at least the current precision when widening a working model
 and check the trajectory separately.
 
+## Read the arithmetic report
+
+Open **Arithmetic** in the Verilog preview after compiling an equation or
+catalogue model. Studio checks one complete step at zero drive from the
+initial state. For each affected location it shows the expression,
+operation and signed codes before and after the first loss. If the
+conversion overflows again, the same row gives the total count and
+the largest width required at that location. Divide the codes
+by two raised to the reported fraction to recover their units. A wrapped
+product can change the sign even when the last register uses saturation.
+
+The compile response carries this result as `numeric_contract.arithmetic_analysis`.
+The check covers signed RTL through 64 bits, including formats the C and Rust
+kernels cannot emit. An unavailable report is `null`. A model that needs a
+random history can return `unknown`. A suggested word width retains the fractional bits and
+covers only that step. Check the rounding of stored coefficients separately.
+For later states or nonzero drives use the
+[compiler's range analysis](../api/compiler.md#check-intermediate-arithmetic).
+
 ## Regenerating a circuit after an operand refusal
 
 Choose a format that also works for the operations in the model. For example,

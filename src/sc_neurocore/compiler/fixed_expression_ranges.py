@@ -38,11 +38,13 @@ Bounds = tuple[int, int]
 class CodeRange:
     """Inclusive signed-code bounds and reasons for conservative widening.
 
-    Parameters
+    Attributes
     ----------
-    minimum, maximum : int
-        Smallest and largest possible codes, including any unproved interior.
-    notes : tuple of str, optional
+    minimum : int
+        Smallest possible code, including any unproved interior.
+    maximum : int
+        Largest possible code, including any unproved interior.
+    notes : tuple[str, ...], default=()
         Opaque expressions or potentially undefined arithmetic encountered.
     """
 
@@ -85,16 +87,18 @@ def expression_code_range(
     ----------
     expression : str
         Equation expression, evaluated with the fixed C/Rust/Verilog rules.
-    data_width, fraction : int
-        Signed word width and binary fraction bits.
-    values : mapping of str to float, optional
+    data_width : int
+        Signed word width.
+    fraction : int
+        Number of binary fraction bits.
+    values : Mapping[str, float] | None, default=None
         Fixed parameters and constants, encoded before expression arithmetic.
-    variables : iterable of str, optional
+    variables : Iterable[str], default=()
         State names. They take precedence over fixed values and named constants.
         Other unknown names are also unconstrained signed-word inputs.
-    rounding : str, optional
+    rounding : str, default='truncate'
         Product policy: ``truncate``, ``nearest`` or ``bankers``.
-    function_lowering : str, optional
+    function_lowering : str, default='v2'
         ``v2`` or ``lut-v1``; constant function calls follow the selected units.
 
     Returns
@@ -106,8 +110,10 @@ def expression_code_range(
     ------
     ValueError
         For an invalid format, policy, or literal division/modulo operand.
-    SyntaxError
-        If the expression cannot be parsed.
+
+    Notes
+    -----
+    The expression parser raises SyntaxError for malformed source.
     """
     if not 2 <= data_width <= 64 or not 0 <= fraction < data_width:
         raise ValueError("argument ranges need 2 <= data_width <= 64 and 0 <= fraction < width")
@@ -143,17 +149,17 @@ def native_denominator_range(
         and exp and exprel calls.
     q : Q88
         Numeric configuration of the native graph.
-    values : mapping of str to float
+    values : Mapping[str, float]
         Fixed parameters and constants before Q encoding.
-    variables : frozenset of str
+    variables : frozenset[str]
         Live bindings, each initially bounded by the full signed word.
-    variable_ranges : mapping of str to tuple of int, optional
+    variable_ranges : Mapping[str, Bounds] | None, default=None
         Inclusive signed-code bounds established by the selected source branch
         for live bindings.
 
     Returns
     -------
-    tuple of int or None
+    Bounds | None
         Inclusive wide bounds, or None when the supported arithmetic cannot
         bound the expression. Nested quotients must have a defined denominator.
     """
@@ -217,6 +223,38 @@ def _wrap(bounds: Bounds, width: int) -> Bounds:
     return (low - first * period, high - first * period) if first == last else (-half, half - 1)
 
 
+def _product_steps(
+    products: Bounds, width: int, fraction: int, rounding: str
+) -> tuple[Bounds, Bounds]:
+    """Return the biased wide codes and the shifted codes before either narrowing."""
+    low, high = _wrap(products, width)
+    if not fraction or rounding == "truncate":
+        return (low, high), (low >> fraction, high >> fraction)
+    half = 1 << (fraction - 1)
+    if rounding == "nearest":
+        biased = (low + half - int(low < 0), high + half - int(high < 0))
+    else:
+        biased = (low + half, high + half)
+    low, high = _wrap(biased, width)
+
+    def shift(value: int) -> int:
+        """Clear the low bit at a half tie for nearest-even rounding."""
+        code = value >> fraction
+        if rounding == "bankers" and value % (1 << fraction) == 0:
+            return code & ~1
+        return code
+
+    return biased, (shift(low), shift(high))
+
+
+def _quotient_bounds(shifted: Bounds, right: Bounds) -> Bounds:
+    """Bound signed integer division towards zero on a nonzero divisor interval."""
+    quotients = [
+        (-1 if (a < 0) != (b < 0) else 1) * (abs(a) // abs(b)) for a in shifted for b in right
+    ]
+    return (min(quotients), max(quotients))
+
+
 class _Ranges:
     """Carry wide sums until a real datapath narrowing point."""
 
@@ -244,28 +282,10 @@ class _Ranges:
 
     def multiply(self, left: Bounds, right: Bounds) -> Bounds:
         products = [a * b for a in left for b in right]
-        low, high = _wrap((min(products), max(products)), 2 * self.width)
-        if self.fraction and self.rounding != "truncate":
-            half = 1 << (self.fraction - 1)
-            if self.rounding == "nearest":
-                low += half - int(low < 0)
-                high += half - int(high < 0)
-            else:
-                # The tie clear is monotone before the wide addition wraps.
-                low += half
-                high += half
-            rounded = _wrap((low, high), 2 * self.width)
-            if self.rounding == "bankers":
-                lo, hi = rounded
-                low = (lo >> self.fraction) - int(
-                    lo % self.scale == 0 and (lo >> self.fraction) & 1
-                )
-                high = (hi >> self.fraction) - int(
-                    hi % self.scale == 0 and (hi >> self.fraction) & 1
-                )
-                return _wrap((low, high), self.width)
-            low, high = rounded
-        return _wrap((low >> self.fraction, high >> self.fraction), self.width)
+        _, shifted = _product_steps(
+            (min(products), max(products)), self.width * 2, self.fraction, self.rounding
+        )
+        return _wrap(shifted, self.width)
 
     def infer(self, node: ast.AST) -> Bounds | None:
         if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
@@ -359,12 +379,7 @@ class _Ranges:
                 self.notes.add("divisor may be zero; bound applies only to defined evaluations")
                 return None
             shifted = _wrap((left[0] * self.scale, left[1] * self.scale), 2 * self.width)
-            quotients = [
-                (-1 if (a < 0) != (b < 0) else 1) * (abs(a) // abs(b))
-                for a in shifted
-                for b in right
-            ]
-            return _wrap((min(quotients), max(quotients)), self.width)
+            return _wrap(_quotient_bounds(shifted, right), self.width)
         self.notes.add(f"opaque {type(node.op).__name__}; no narrower bound")
         return None
 
@@ -403,6 +418,10 @@ class _Ranges:
             self.notes.add(f"opaque {name} result; no narrower bound")
             return None
         args = [arg for arg in arguments if arg is not None]
+        return self.call_bounds(name, args)
+
+    def call_bounds(self, name: str, args: list[Bounds]) -> Bounds | None:
+        """Apply the same inline selection or function unit to evaluated arguments."""
         if name == "abs":
             low, high = args[0]
             return (0 if low <= 0 <= high else min(abs(low), abs(high)), max(abs(low), abs(high)))

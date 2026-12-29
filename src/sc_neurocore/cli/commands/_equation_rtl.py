@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import argparse
+import re
 
 from sc_neurocore.neurons.equation_builder import EquationNeuron
 
@@ -138,6 +139,23 @@ def function_error_lines(args: argparse.Namespace, neuron: EquationNeuron) -> li
     return list(lines)
 
 
+def pipeline_latency(verilog: str) -> int:
+    """Read the number of product registers present in the emitted circuit.
+
+    Parameters
+    ----------
+    verilog : str
+        Module emitted by the equation compiler.
+
+    Returns
+    -------
+    int
+        The latency exposed by the module, or zero when no product was registered.
+    """
+    latency = re.search(r"^assign latency = \d+'d(\d+);$", verilog, re.MULTILINE)
+    return int(latency[1]) if latency else 0
+
+
 def compile_rtl(
     args: argparse.Namespace,
     neuron: EquationNeuron,
@@ -217,4 +235,17 @@ def compile_rtl(
             control_ports=args.control_ports,
             param_ports=param_ports,
         )
+    from ._arithmetic import check_arithmetic
+
+    try:
+        check_arithmetic(
+            args,
+            neuron,
+            param_ports,
+            _datapath_formats(args),
+            pipeline_latency(verilog) > 0,
+        )
+    except ValueError as exc:
+        print(f"Error: equation format: {exc}")
+        return None
     return verilog

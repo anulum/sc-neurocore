@@ -288,6 +288,74 @@ sc_neurocore.compiler
 
 ## 3. CLI Interface
 
+### Check intermediate arithmetic
+
+A multiplier narrows its result after shifting the binary point. A sum can
+stay wide until the state register. In Q8.8, `(I + 100) - 100` therefore fits
+for every signed input, even though storing `I + 100` alone would saturate at
+the upper rail. Use the equation report to see where a value changes.
+
+```python
+from sc_neurocore.compiler.arithmetic_analysis import analyze_arithmetic
+from sc_neurocore.compiler.q_format import QFormat
+from sc_neurocore.neurons.equation_builder import EquationNeuron
+
+model = EquationNeuron({"v": "10 * I"}, method="map")
+word = QFormat(8, 8)
+safe = analyze_arithmetic(model, word, bounds={"I": (-12, 12)})
+safe.require_fit()
+assert safe.next_state["v"] == (-30720, 30720)
+
+bad = analyze_arithmetic(model, word, bounds={"I": (13, 13)})
+assert bad.verdict == "witnessed_loss"
+assert bad.witnessed_losses[0].before == (33280, 33280)
+assert bad.next_state["v"] == (-32256, -32256)
+```
+
+Pass inclusive bounds in model units for each state, drive `I` and live
+parameter named in `param_ports`. The compiler rounds endpoints to the
+nearest code, ties to even. Use `fractions.Fraction` for exact endpoints
+near a wide rail. An unspecified input spans the complete signed word.
+Fixed coefficients retain their stored values. For disjoint domains check
+each box separately. A box admits all combinations of the supplied inputs.
+Use `from_reset=True` without bounds for the initial states, parameter
+defaults and zero drive.
+
+Each result covers **one model step**, including internal substeps,
+integration stages, the threshold and selected event assignments.
+Match the circuit's `rounding`, `overflow`, `function_lowering` and pipeline
+settings. For a native graph, `analyze_ir_arithmetic(graph.to_text(), bounds=...)`
+uses the saved settings after verifying that the source reproduces the graph.
+
+| Verdict | Meaning |
+|---|---|
+| `proven_fit` | Every checked conversion fits the declared code box. |
+| `possible_loss` | A conservative bound crosses a rail. Correlations may prevent the loss. |
+| `witnessed_loss` | The input codes in `witness` cause the changes in `witnessed_losses`. |
+| `unknown` | A missing bound or execution history prevents a proof. See `unknown`. |
+
+`require_fit()` raises `ValueError` for any verdict other than `proven_fit`.
+Signed endpoints in `to_public_dict()` are decimal strings so a browser
+can read every bit. Each loss gives the source expression, stage, substep,
+operation, policy, scale and codes before and after the first such conversion.
+When a site crosses the limit repeatedly, `occurrences` counts the conversions
+and `peak_required_bits` gives the largest signed width they need. Identical
+expressions at different source offsets stay separate. For an interval,
+these counts describe the bounds that crossed a rail. They do not count
+failures in a simulation.
+The report also records live parameter names, rounding, writeback policy
+and function lowering.
+`required_bits` describes that value alone. A non-null `wider_bits` means
+that the compiler checked the entire step again and emitted a wider
+datapath at the same fractional precision for the original input box.
+It leaves the requested circuit unchanged.
+
+A proof at reset says nothing about later input words. For a trajectory
+check that the initial states and inputs satisfy the bounds and every
+possible next state stays inside them. Check coefficient rounding,
+[function approximation](../guides/function_call_domains.md) and agreement
+with the reference model separately.
+
 ### 3.1 Main Compilation Command
 
 ```bash
@@ -306,8 +374,9 @@ derivatives and repeated assignments within an option. See the
 The CLI rejects quantities that wrap when encoded, and nonzero parameters,
 initial states, reset constants, integration steps, literal reciprocals and
 modulo periods that quantise to zero. Ordinary small literals may round to
-zero. A map does not multiply by the timestep. These checks cover the
-encoded inputs only. Intermediate arithmetic can still overflow at runtime.
+zero. A map does not multiply by the timestep. The CLI also warns when
+it witnesses loss on the first step at zero drive. To check a larger
+input domain, use the [range options](cli.md#check-a-range-before-writing-rtl).
 The Python Verilog compiler also checks the integration step against the
 exact fixed-point interval. For example, Q1.63 admits `-1.0` and rejects
 `+1.0`, which would encode the same sign bit. For external inputs, call
@@ -318,6 +387,9 @@ encoder masks its result to the word width.
 
 | Flag | Default | Description |
 |------|---------|-------------|
+| `--arithmetic-range NAME=LOW:HIGH` | None | Declare an inclusive range. Repeat once per live name. |
+| `--arithmetic-report` | Off | Print a JSON object per datapath on standard error. |
+| `--require-arithmetic-fit` | Off | Refuse to write output unless conversions provably fit. |
 | `--threshold` | None | Spike condition (e.g. `"v > -50"`) |
 | `--reset` | None | Reset expression (e.g. `"v = -65; w = 0"`) |
 | `--params` | None | Comma-separated `key=val` pairs |
@@ -1813,46 +1885,47 @@ per case plus source/output hashes, affinity, governor, and load context.
 
 | Workload | Median compile time | Output lines |
 | --- | ---: | ---: |
-| Euler registered | 0.188325 ms | 50 |
-| Euler folded with parameter port | 0.185695 ms | 38 |
-| RK4 registered | 0.384478 ms | 92 |
-| Four-substep RK4 registered | 0.741376 ms | 136 |
-| Escape-rate registered | 1.208633 ms | 902 |
-| Square-root map registered | 0.138358 ms | 65 |
-| Negative half-LSB nearest map registered | 0.117559 ms | 45 |
-| Quadrant-aware angle map registered | 0.981484 ms | 1875 |
-| Softplus exponential Euler registered | 4.661612 ms | 11290 |
-| Ties-to-even round map registered | 0.137984 ms | 64 |
-| Heaviside map registered | 0.176232 ms | 62 |
-| Euclidean norm map registered | 0.291778 ms | 210 |
-| Reciprocal square-root map registered | 0.475001 ms | 410 |
-| Constant power map registered | 1.536024 ms | 1692 |
-| Dynamic power map registered | 1.598519 ms | 1698 |
-| Partial initial state with powers, registered | 3.261151 ms | 3356 |
-| Partial initial state with powers, folded | 3.306849 ms | 3342 |
-| Held-state RK4 registered | 0.559842 ms | 100 |
-| DPI Neuron Q32.32, Verilog | 2.948762 ms | 1730 |
-| DPI Neuron Q32.32, C | 3.154052 ms | 1671 |
-| DPI Neuron Q32.32, Rust | 3.165055 ms | 1656 |
-| Medvedev Map Q32.32, Verilog | 2.315671 ms | 918 |
-| Medvedev Map Q32.32, C | 2.411912 ms | 866 |
-| Medvedev Map Q32.32, Rust | 2.349863 ms | 851 |
-| Morris–Lecar Q32.32, Verilog | 6.357219 ms | 5689 |
-| Morris–Lecar Q32.32, C | 7.288138 ms | 5508 |
-| Morris–Lecar Q32.32, Rust | 7.359408 ms | 5493 |
-| Escape Rate Q32.32, Verilog | 2.262300 ms | 1873 |
-| Escape Rate Q32.32, C | 2.558276 ms | 1846 |
-| Escape Rate Q32.32, Rust | 2.532919 ms | 1831 |
-| Poisson Q32.32, Verilog | 0.729785 ms | 512 |
-| Poisson Q32.32, C | 0.796067 ms | 519 |
-| Poisson Q32.32, Rust | 0.775712 ms | 504 |
+| Euler registered | 0.836436 ms | 50 |
+| Euler folded with parameter port | 0.874971 ms | 38 |
+| RK4 registered | 1.958950 ms | 92 |
+| Four-substep RK4 registered | 3.577361 ms | 136 |
+| Escape-rate registered | 5.923318 ms | 902 |
+| Square-root map registered | 0.634265 ms | 65 |
+| Negative half-LSB nearest map registered | 0.536245 ms | 45 |
+| Quadrant-aware angle map registered | 5.209811 ms | 1875 |
+| Softplus exponential Euler registered | 24.917728 ms | 11290 |
+| Ties-to-even round map registered | 0.632726 ms | 64 |
+| Heaviside map registered | 0.826077 ms | 62 |
+| Euclidean norm map registered | 1.389837 ms | 210 |
+| Reciprocal square-root map registered | 2.362856 ms | 410 |
+| Constant power map registered | 7.996512 ms | 1692 |
+| Dynamic power map registered | 8.333487 ms | 1698 |
+| Partial initial state with powers, registered | 16.795340 ms | 3356 |
+| Partial initial state with powers, folded | 16.440148 ms | 3342 |
+| Held-state RK4 registered | 2.786050 ms | 100 |
+| DPI Neuron Q32.32, Verilog | 14.325104 ms | 1730 |
+| DPI Neuron Q32.32, C | 16.106687 ms | 1671 |
+| DPI Neuron Q32.32, Rust | 16.624342 ms | 1656 |
+| Medvedev Map Q32.32, Verilog | 10.317484 ms | 918 |
+| Medvedev Map Q32.32, C | 11.790379 ms | 866 |
+| Medvedev Map Q32.32, Rust | 11.697306 ms | 851 |
+| Morris–Lecar Q32.32, Verilog | 30.403246 ms | 5689 |
+| Morris–Lecar Q32.32, C | 37.226947 ms | 5508 |
+| Morris–Lecar Q32.32, Rust | 36.286941 ms | 5493 |
+| Escape Rate Q32.32, Verilog | 10.792632 ms | 1873 |
+| Escape Rate Q32.32, C | 13.813693 ms | 1846 |
+| Escape Rate Q32.32, Rust | 12.690498 ms | 1831 |
+| Poisson Q32.32, Verilog | 3.571073 ms | 512 |
+| Poisson Q32.32, C | 4.300368 ms | 519 |
+| Poisson Q32.32, Rust | 3.962132 ms | 504 |
 
-The run used an Intel Core i5-11600K processor with 12 logical CPUs and Python 3.14.11. The compiler ran on one logical CPU. The records capture the shared host's load before and after the run. These are local regression measurements.
+The run used an Intel Xeon E5-2640 server with 24 logical CPUs, 251.85 GiB of RAM
+and Python 3.14.10. The compiler ran on one logical CPU. The records capture the shared host's load before and after the run. These are local regression measurements.
 
 The [native equation IR measurement](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_native_denominator_equation_ir.json)
 records eleven transactions after two warmups for each of 34 workloads.
 Each transaction compiles the model, replays its source and emits SystemVerilog
-and MLIR. The run used a release build of the 4.3.0 engine. Each sample checks
+and MLIR. The run used a release build of the 5.0.0 engine. Each sample checks
 the graph and the emitted outputs.
 
 The C and Rust rows measure source emission from the same Python compiler

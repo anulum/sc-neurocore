@@ -174,7 +174,7 @@ export function compilerVerilogLoadedState(
   return {
     compileTraceability: response.compile_traceability,
     compiledRtlReplay: replay,
-    compiledNumericContract: response.compile_configuration?.numeric_contract ?? null,
+    compiledNumericContract: response.compile_configuration?.numeric_contract ?? response.numeric_contract ?? null,
     isSimulating: false,
     verilogSrc: response.verilog,
   };

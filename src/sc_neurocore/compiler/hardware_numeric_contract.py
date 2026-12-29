@@ -39,6 +39,7 @@ from typing import Literal
 
 from ..neurons.equation_builder import EquationNeuron
 from . import expr_lut_tables
+from .arithmetic_analysis import ArithmeticAnalysis, analyze_arithmetic
 from ._fixed_divisor import _FixedValue
 from .signed_literals import literal_reciprocal, signed_numeric_literal
 from .equation_lowering import (
@@ -67,8 +68,7 @@ QuantityKind = Literal[
 EncodingStatus = Literal["exact", "rounded", "underflows_to_zero", "out_of_range"]
 
 NOT_STATED: tuple[str, ...] = (
-    "the range the state reaches during a run: only encoded values and the initial "
-    "state are checked, so a run can still saturate or wrap",
+    "the states reached beyond the first zero-drive step, which can still saturate or wrap",
     "the inputs a call actually reaches during a run: per-call argument intervals "
     "are conservative fixed-arithmetic hulls with unconstrained state and inputs; "
     "they do not prove trajectory invariants or operand correlations",
@@ -244,6 +244,8 @@ class HardwareNumericContract:
         Clock cycles of one model step: the neuron's inner integration steps.
     divisor_refusal : str, default=""
         A proven zero hardware denominator, even without a finite real reference.
+    arithmetic_analysis : ArithmeticAnalysis | None, default=None
+        One zero-drive transition from reset for admissible RTL up to 64 bits.
 
     """
 
@@ -263,6 +265,7 @@ class HardwareNumericContract:
     function_calls: tuple[FunctionCallContract, ...] = ()
     cycles_per_step: int = 1
     divisor_refusal: str = ""
+    arithmetic_analysis: ArithmeticAnalysis | None = None
 
     @property
     def resolution(self) -> float:
@@ -339,6 +342,9 @@ class HardwareNumericContract:
                 "evidence": MIRROR_EVIDENCE if self.arithmetic is not None else "",
                 "arithmetic": None if self.arithmetic is None else dict(self.arithmetic),
             },
+            "arithmetic_analysis": (
+                self.arithmetic_analysis.to_public_dict() if self.arithmetic_analysis else None
+            ),
             "not_stated": list(NOT_STATED),
         }
 
@@ -467,6 +473,56 @@ def hardware_numeric_contract(
             function_lowering=function_lowering,
         ),
         cycles_per_step=neuron.substeps,
+        arithmetic_analysis=(
+            _reset_analysis(
+                authored_neuron,
+                q_format,
+                mirrored=arithmetic is not None,
+                overflow=overflow,
+                rounding=rounding,
+                function_lowering=function_lowering,
+                random_precision=random_precision,
+            )
+            if data_width <= 64 and not any(item.blocking for item in quantities)
+            else None
+        ),
+    )
+
+
+def _reset_analysis(
+    neuron: EquationNeuron,
+    q_format: QFormat,
+    *,
+    mirrored: bool,
+    overflow: str,
+    rounding: str,
+    function_lowering: str,
+    random_precision: str,
+) -> ArithmeticAnalysis | None:
+    """Check actual RTL admission when the integer mirror has narrower limits."""
+    if not mirrored:
+        from .verilog_compiler import compile_to_verilog
+
+        try:
+            compile_to_verilog(
+                neuron,
+                data_width=q_format.total_bits,
+                fraction=q_format.fraction_bits,
+                overflow=overflow,
+                rounding=rounding,
+                function_lowering=function_lowering,
+                random_precision=random_precision,
+            )
+        except (ValueError, NotImplementedError):
+            return None
+    return analyze_arithmetic(
+        neuron,
+        q_format,
+        from_reset=True,
+        overflow=overflow,
+        rounding=rounding,
+        function_lowering=function_lowering,
+        random_precision=random_precision,
     )
 
 

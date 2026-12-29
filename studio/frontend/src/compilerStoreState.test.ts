@@ -98,13 +98,23 @@ describe("Studio compiler state", () => {
     expect(response.verilog).toContain("module " + response.module_name);
     expect(response.compile_traceability.output.rtl_sha256)
       .toBe(createHash("sha256").update(response.verilog).digest("hex"));
-    expect(compilerVerilogLoadedState(response, replay)).toEqual({
+    const { numeric_contract: contract, ...earlierResponse } = response;
+    expect(contract?.q_format).toBe("Q8.8");
+    expect(contract?.arithmetic_analysis?.verdict).toBe("proven_fit");
+    const loaded = compilerVerilogLoadedState(response, replay);
+    expect(loaded).toEqual({
       compileTraceability: response.compile_traceability,
       compiledRtlReplay: replay,
-      compiledNumericContract: null,
+      compiledNumericContract: contract,
       isSimulating: false,
       verilogSrc: response.verilog,
     });
+
+    // Earlier equation jobs stored the same RTL and checksum without numeric_contract.
+    const restored = { ...loaded, ...compilerVerilogLoadedState(earlierResponse, replay) };
+    expect(restored.compiledNumericContract).toBeNull();
+    expect(restored.verilogSrc).toBe(response.verilog);
+    expect(restored.compileTraceability).toEqual(response.compile_traceability);
   });
 
   it("loads the measurements of the circuit whose signals were compared and clears stale evidence", async () => {

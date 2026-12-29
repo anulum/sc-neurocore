@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 24,
-    "outdated": 156,
+    "current": 28,
+    "outdated": 152,
     "reviewed": 0,
     "unbound": 177
   },
@@ -2641,21 +2641,7 @@
       "name": "bench_equation_program.json"
     },
     {
-      "changed": [
-        "src/sc_neurocore/compiler/block_floating_quantization.py",
-        "src/sc_neurocore/compiler/certification_gen.py",
-        "src/sc_neurocore/compiler/cocotb_gen.py",
-        "src/sc_neurocore/compiler/constraint_gen.py",
-        "src/sc_neurocore/compiler/length_planner.py",
-        "src/sc_neurocore/compiler/mixed_dense_quantization.py",
-        "src/sc_neurocore/compiler/operator_abstraction.py",
-        "src/sc_neurocore/compiler/precision_config.py",
-        "src/sc_neurocore/compiler/riscv_driver.py",
-        "src/sc_neurocore/compiler/sby_formal.py",
-        "src/sc_neurocore/compiler/testbench_gen.py",
-        "src/sc_neurocore/compiler/whitebox_taps.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "bench_function_call_domains.json"
     },
     {
@@ -2786,12 +2772,7 @@
       "name": "bench_sc_stochastic_rate_adaptation.json"
     },
     {
-      "changed": [
-        "src/sc_neurocore/compiler/intelligence/bit_true_kernel.py",
-        "src/sc_neurocore/compiler/testbench_gen.py",
-        "src/sc_neurocore/hdl_gen/_ident.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "bench_verilog_compiler.json"
     },
     {
@@ -4288,45 +4269,7 @@
       "name": "local_python_2026-12-10_equation_ir_signed_division.json"
     },
     {
-      "changed": [
-        "Cargo.lock",
-        "engine/Cargo.toml",
-        "src/sc_neurocore/compiler/block_floating_quantization.py",
-        "src/sc_neurocore/compiler/certification_gen.py",
-        "src/sc_neurocore/compiler/cocotb_gen.py",
-        "src/sc_neurocore/compiler/constraint_gen.py",
-        "src/sc_neurocore/compiler/intelligence/bit_true_kernel.py",
-        "src/sc_neurocore/compiler/intelligence/bitstream_encryption.py",
-        "src/sc_neurocore/compiler/intelligence/bitstream_flow.py",
-        "src/sc_neurocore/compiler/intelligence/compilation_report.py",
-        "src/sc_neurocore/compiler/intelligence/compilation_summary.py",
-        "src/sc_neurocore/compiler/intelligence/compliance_matrix.py",
-        "src/sc_neurocore/compiler/intelligence/debug_probes.py",
-        "src/sc_neurocore/compiler/intelligence/drift_compensation.py",
-        "src/sc_neurocore/compiler/intelligence/dvfs_controller.py",
-        "src/sc_neurocore/compiler/intelligence/equivalence_sketch.py",
-        "src/sc_neurocore/compiler/intelligence/fault_tree.py",
-        "src/sc_neurocore/compiler/intelligence/hil_calibration.py",
-        "src/sc_neurocore/compiler/intelligence/hls_export.py",
-        "src/sc_neurocore/compiler/intelligence/learning_export.py",
-        "src/sc_neurocore/compiler/intelligence/memory_map.py",
-        "src/sc_neurocore/compiler/intelligence/power_intent.py",
-        "src/sc_neurocore/compiler/intelligence/power_state_machine.py",
-        "src/sc_neurocore/compiler/intelligence/shadow_twin.py",
-        "src/sc_neurocore/compiler/intelligence/tcl_gen.py",
-        "src/sc_neurocore/compiler/intelligence/testbench_gen.py",
-        "src/sc_neurocore/compiler/intelligence/thermal_analysis.py",
-        "src/sc_neurocore/compiler/intelligence/vhdl_emitter.py",
-        "src/sc_neurocore/compiler/length_planner.py",
-        "src/sc_neurocore/compiler/mixed_dense_quantization.py",
-        "src/sc_neurocore/compiler/operator_abstraction.py",
-        "src/sc_neurocore/compiler/precision_config.py",
-        "src/sc_neurocore/compiler/riscv_driver.py",
-        "src/sc_neurocore/compiler/sby_formal.py",
-        "src/sc_neurocore/compiler/testbench_gen.py",
-        "src/sc_neurocore/compiler/whitebox_taps.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "local_python_2026-12-10_graph_proof_call_domain_equation_ir.json"
     },
     {
@@ -4456,45 +4399,7 @@
       "name": "local_python_2026-12-10_graph_proof_equation_ir.json"
     },
     {
-      "changed": [
-        "Cargo.lock",
-        "engine/Cargo.toml",
-        "src/sc_neurocore/compiler/block_floating_quantization.py",
-        "src/sc_neurocore/compiler/certification_gen.py",
-        "src/sc_neurocore/compiler/cocotb_gen.py",
-        "src/sc_neurocore/compiler/constraint_gen.py",
-        "src/sc_neurocore/compiler/intelligence/bit_true_kernel.py",
-        "src/sc_neurocore/compiler/intelligence/bitstream_encryption.py",
-        "src/sc_neurocore/compiler/intelligence/bitstream_flow.py",
-        "src/sc_neurocore/compiler/intelligence/compilation_report.py",
-        "src/sc_neurocore/compiler/intelligence/compilation_summary.py",
-        "src/sc_neurocore/compiler/intelligence/compliance_matrix.py",
-        "src/sc_neurocore/compiler/intelligence/debug_probes.py",
-        "src/sc_neurocore/compiler/intelligence/drift_compensation.py",
-        "src/sc_neurocore/compiler/intelligence/dvfs_controller.py",
-        "src/sc_neurocore/compiler/intelligence/equivalence_sketch.py",
-        "src/sc_neurocore/compiler/intelligence/fault_tree.py",
-        "src/sc_neurocore/compiler/intelligence/hil_calibration.py",
-        "src/sc_neurocore/compiler/intelligence/hls_export.py",
-        "src/sc_neurocore/compiler/intelligence/learning_export.py",
-        "src/sc_neurocore/compiler/intelligence/memory_map.py",
-        "src/sc_neurocore/compiler/intelligence/power_intent.py",
-        "src/sc_neurocore/compiler/intelligence/power_state_machine.py",
-        "src/sc_neurocore/compiler/intelligence/shadow_twin.py",
-        "src/sc_neurocore/compiler/intelligence/tcl_gen.py",
-        "src/sc_neurocore/compiler/intelligence/testbench_gen.py",
-        "src/sc_neurocore/compiler/intelligence/thermal_analysis.py",
-        "src/sc_neurocore/compiler/intelligence/vhdl_emitter.py",
-        "src/sc_neurocore/compiler/length_planner.py",
-        "src/sc_neurocore/compiler/mixed_dense_quantization.py",
-        "src/sc_neurocore/compiler/operator_abstraction.py",
-        "src/sc_neurocore/compiler/precision_config.py",
-        "src/sc_neurocore/compiler/riscv_driver.py",
-        "src/sc_neurocore/compiler/sby_formal.py",
-        "src/sc_neurocore/compiler/testbench_gen.py",
-        "src/sc_neurocore/compiler/whitebox_taps.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "local_python_2026-12-10_native_denominator_equation_ir.json"
     },
     {

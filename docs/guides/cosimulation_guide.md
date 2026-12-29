@@ -160,6 +160,21 @@ it produces a spurious spike on step 4. Q16.16 matches the reference spike seque
 through all 64 steps of that trial with both function lowerings. Use Q16.16
 for the cases above.
 
+To reproduce the first loss without a board, use the
+[one-step arithmetic report](../api/compiler.md#check-intermediate-arithmetic)
+at Q9.7. The square produces code 540800 and wraps to 16512, changing
+4225 to 129 before multiplication by the coefficient. A wider format can
+prevent that wrap while still rounding the coefficient. Compare every
+event in the simulation even after the arithmetic fits.
+
+The bundled Jansen–Rit model also loses an intermediate value on its first
+step at zero drive. In equation `y5`, the factors `b_exc`, `b_rate` and
+`c4` each fit Q16.16. Their product, 22 × 50 × 33.75 = 37125, wraps to
+−28411 before it multiplies the sigmoid. The first `y5` is negative in
+both circuits. Its signed code is −37117 with `lut-v1` and −33381 with
+`v2` because the exponential units differ. The same step fits Q32.32
+and gives a positive `y5`. This check covers one step at the model defaults.
+
 ### Choosing a function lowering for event timing
 
 With the same Q16.16 word, changing the function implementation can

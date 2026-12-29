@@ -140,6 +140,33 @@ and `P_TAU_M`. The [port table](compiler.md#ports-for-a-wrapper) describes every
 port. Both options exclude `--testbench` and `--adaptive-precision`, which drive
 the standalone module.
 
+### Check a range before writing RTL
+
+The equation compiler warns about loss it can demonstrate at zero input
+from the initial state. Requesting a report, an input range or a proof
+switches to range analysis. Any state, drive or parameter port left
+unspecified can then take any value of its signed word.
+
+```bash
+sc-neurocore compile 'dv/dt = 10 * I' --method map \
+    --arithmetic-range I=-12:12 --require-arithmetic-fit \
+    --arithmetic-report -o build/
+```
+
+In Q8.8 the product fits for this whole interval. Extend it to `I=-13:12`
+and the proof fails before any output file is replaced. Without the strict
+flag the compiler still writes RTL. Each report is one line of JSON on
+standard error, with separate entries for the two adaptive datapaths.
+For repeated losses at the same location, the first substep and codes
+appear with the count and the largest required width.
+The low-precision drive follows the wrapper's signed shift and saturation.
+A registered product needs the history of the pipeline, so its report is
+`unknown`. A pipeline request that inserts no registers still allows a proof.
+Rounded operands appear separately from overflow. See the
+[verdicts and examples](compiler.md#check-intermediate-arithmetic).
+
+### Datapath modes
+
 `compile` supports three explicit datapath modes:
 
 - Standard RTL (default).

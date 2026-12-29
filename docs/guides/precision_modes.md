@@ -466,6 +466,11 @@ Recommendation: Q8.8 (smallest compatible format)
 Precision modes can be combined with overflow and rounding settings. See the
 [Hardware Profiles Guide](hardware_profiles.md) for full details.
 
+The [equation arithmetic report](../api/compiler.md#check-intermediate-arithmetic)
+distinguishes a product that wraps after rounding from a final state that
+saturates. A wider word with the same fraction retains the same resolution.
+For example, at five fractional bits, 0.04 still rounds to 0.03125.
+
 For equation-to-Verilog products, `truncate` is a signed arithmetic right shift
 (negative non-integral values round towards negative infinity), `nearest`
 rounds half-way cases away from zero, and `bankers` rounds half-way cases to

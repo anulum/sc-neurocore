@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6905
+expected_file_count = 6917
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -27678,3 +27678,51 @@ rationale = "Refinement of the hierarchical partitioner: moves along the edges, 
 [[file]]
 path = "src/sc_neurocore/chiplet/hierarchical_core.py"
 rationale = "The hierarchical partitioner itself: levels, parts and the change of a finished partition."
+
+[[file]]
+path = "src/sc_neurocore/compiler/arithmetic_analysis/__init__.py"
+rationale = "Expose the fixed-point analysis entry points and result types."
+
+[[file]]
+path = "src/sc_neurocore/compiler/arithmetic_analysis/api.py"
+rationale = "Check a model or verified graph over a declared code domain and recheck wider words."
+
+[[file]]
+path = "src/sc_neurocore/compiler/arithmetic_analysis/_expressions.py"
+rationale = "Follow the consumer width of each fixed-point expression."
+
+[[file]]
+path = "src/sc_neurocore/compiler/arithmetic_analysis/_predicates.py"
+rationale = "Restrict live inputs to feasible predicate branches."
+
+[[file]]
+path = "src/sc_neurocore/compiler/arithmetic_analysis/_transition.py"
+rationale = "Trace integration stages, substeps and simultaneous event updates."
+
+[[file]]
+path = "src/sc_neurocore/compiler/arithmetic_analysis/_words.py"
+rationale = "Locate conversions that change signed codes before or after a shift."
+
+[[file]]
+path = "src/sc_neurocore/compiler/arithmetic_analysis/report.py"
+rationale = "Describe a proof, its assumptions and any concrete arithmetic loss."
+
+[[file]]
+path = "src/sc_neurocore/cli/commands/_arithmetic.py"
+rationale = "Report equation arithmetic at reset or enforce a declared range before writing files."
+
+[[file]]
+path = "tests/test_arithmetic_diagnostics.py"
+rationale = "Check range declarations, warnings and file preservation through the CLI."
+
+[[file]]
+path = "tests/test_equation_arithmetic_analysis.py"
+rationale = "Check fixed-point narrowing at the last fitting and first failing codes."
+
+[[file]]
+path = "tests/test_arithmetic_transitions.py"
+rationale = "Compare arithmetic reports across integrators, resets and thresholds."
+
+[[file]]
+path = "tests/test_equation_arithmetic_targets.py"
+rationale = "Compare every Q8.8 drive with emitted Verilog, native IR, C and Rust."

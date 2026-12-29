@@ -65,6 +65,11 @@ literal exponents from dynamic exponent words. Exponential Euler includes
 its implicit `exprel` call. Integration stages can replicate an authored call;
 the source interval covers their unconstrained state words.
 
+A function can receive an in-range word after a product has wrapped.
+Use the [arithmetic report](../api/compiler.md#check-intermediate-arithmetic)
+to locate that conversion. The function measurement below compares the
+selected implementation with a mathematical reference on its own inputs.
+
 ## Numerical evidence
 
 The measured domain is the Cartesian product of the inclusive argument
@@ -188,10 +193,10 @@ the table gives the median of seven samples.
 
 | Model | First collector call (ms) | Cached median per call (µs) |
 | --- | ---: | ---: |
-| Paired exponentials | 5.17 | 94.72 |
-| Clipped hypot | 78.50 | 138.49 |
-| Literal and dynamic powers | 787.93 | 199.09 |
-| Exponential Euler with events | 25.91 | 470.58 |
+| Paired exponentials | 10.74 | 476.98 |
+| Clipped hypot | 410.02 | 661.78 |
+| Literal and dynamic powers | 3392.79 | 905.21 |
+| Exponential Euler with events | 29.94 | 1230.59 |
 
 The collector ran on one logical CPU of a shared host. The record lists
 the CPU, memory, affinity, versions and host load. Source hashes are checked before and
@@ -200,7 +205,7 @@ They measure Python analysis cost, not generated hardware throughput. No native
 implementation of this metadata analysis is asserted; generated C, Rust and RTL
 remain separate numerical validation targets.
 
-The [native equation IR measurement](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_graph_proof_call_domain_equation_ir.json) records eleven transactions after two warmups for each of ten call-domain workloads from the [complete 34-workload result](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_native_denominator_equation_ir.json). It includes source replay, both native emitters and per-sample output checks. The capture binds the compiler source to the measured 4.3.0 native engine build.
+The [native equation IR measurement](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_graph_proof_call_domain_equation_ir.json) records eleven transactions after two warmups for each of ten call-domain workloads from the [complete 34-workload result](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_native_denominator_equation_ir.json). It includes source replay, both native emitters and per-sample output checks. The capture binds the compiler source to the measured 5.0.0 native engine build.
 
 The [earlier measurement before literal sharing](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_wide_function_equation_ir.json) kept the output checksums of the twelve existing workloads and added three
 Q32.32 workloads. AdaptiveThresholdIF produced 1,907 native graph operations
@@ -238,12 +243,12 @@ describe compiler output. Circuit size and timing require synthesis.
 
 | Q32.32 workload | Native graph operations | Median (ms) |
 | --- | ---: | ---: |
-| Cube-root map | 2,016 | 12.57 |
-| SC Lapicque LIF with `exprel` | 1,035 | 9.06 |
-| Sigmoid Rate with `sigmoid` | 1,420 | 11.19 |
-| Terman–Wang with `tanh` | 2,148 | 19.41 |
-| Natural logarithm map | 539 | 4.25 |
-| Morris–Lecar with `cosh` | 5,767 | 48.61 |
+| Cube-root map | 2,016 | 53.48 |
+| SC Lapicque LIF with `exprel` | 1,035 | 39.18 |
+| Sigmoid Rate with `sigmoid` | 1,420 | 49.07 |
+| Terman–Wang with `tanh` | 2,148 | 85.22 |
+| Natural logarithm map | 539 | 18.07 |
+| Morris–Lecar with `cosh` | 5,767 | 222.17 |
 
 Wide `sigmoid` and `tanh` share a stable exponential and an exact rounded
 quotient. Q32.32 simulations match state and event codes across native and
@@ -282,9 +287,9 @@ hardware emissions on the shared host.
 
 | Medvedev format | Native graph operations | Median transaction (ms) |
 | --- | ---: | ---: |
-| Q16.16 with `lut-v1` | 2,023 | 17.61 |
-| Q16.16 with `v2` | 6,698 | 34.04 |
-| Q32.32 with `v2` | 1,312 | 16.12 |
+| Q16.16 with `lut-v1` | 2,023 | 76.83 |
+| Q16.16 with `v2` | 6,698 | 159.53 |
+| Q32.32 with `v2` | 1,312 | 66.74 |
 
 The proof starts from the whole signed word for each live state and input.
 It intersects bounds when conditions must hold together and takes a
@@ -321,9 +326,9 @@ graphs yielded the same 8,000 state and event rows across both lowering modes.
 
 | Model and format | LUT median (ms) | Structured median (ms) |
 | --- | ---: | ---: |
-| Lapicque Q32.32 | 10.61 | 7.82 |
-| ResonateAndFire Q32.32 | 32.47 | 25.62 |
-| Brunel–Wang Q16.16 | 31.07 | 51.76 |
+| Lapicque Q32.32 | 45.49 | 27.55 |
+| ResonateAndFire Q32.32 | 153.05 | 113.39 |
+| Brunel–Wang Q16.16 | 128.59 | 217.31 |
 
 For table-based `exp` and `exprel`, the compiler examines every cell
 between the two endpoint indices after clamping. In structured Q8.8 it
@@ -452,7 +457,7 @@ and that each interval starts one code after the previous interval ends.
 
 | Model and format | Native graph operations | Median transaction (ms) |
 | --- | ---: | ---: |
-| Connor–Stevens Q16.16 | 91,655 | 795.09 |
-| Connor–Stevens Q32.32 | 30,123 | 350.97 |
-| Wang–Buzsáki Q16.16 | 14,227 | 99.47 |
-| Wang–Buzsáki Q32.32 | 4,439 | 80.52 |
+| Connor–Stevens Q16.16 | 91,655 | 3547.62 |
+| Connor–Stevens Q32.32 | 30,123 | 1377.65 |
+| Wang–Buzsáki Q16.16 | 14,227 | 458.51 |
+| Wang–Buzsáki Q32.32 | 4,439 | 354.84 |

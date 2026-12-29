@@ -115,6 +115,23 @@ def add_compile_commands(
         default=None,
         help="Comma-separated parameters to carry on inputs P_<NAME> of the module",
     )
+    equation.add_argument(
+        "--arithmetic-range",
+        action="append",
+        default=[],
+        metavar="NAME=LOW:HIGH",
+        help="Inclusive state, I or live parameter bounds for one transition (repeatable)",
+    )
+    equation.add_argument(
+        "--arithmetic-report",
+        action="store_true",
+        help="Print one JSON arithmetic report per datapath to stderr before emission",
+    )
+    equation.add_argument(
+        "--require-arithmetic-fit",
+        action="store_true",
+        help="Refuse unless one transition fits for every admitted input word",
+    )
     accept_tool_timeout(equation)
     equation.set_defaults(handler=run_compile)
 
@@ -201,7 +218,7 @@ def compile_loaded_nir_network(network: Any, args: argparse.Namespace) -> int:
 
     Parameters
     ----------
-    network : SCNetwork
+    network : Any
         The network ``from_nir`` imported; a graph the Python API accepts but
         no ``.nir`` file can express (a multi-port subgraph joined without port
         addressing) reaches the same pipeline this way.
@@ -549,7 +566,7 @@ def _emit_equation(args: argparse.Namespace) -> int:
     from sc_neurocore.neurons.equation_builder import from_equations
     from sc_neurocore.neurons.equation_refusals import EquationRefusal
 
-    from ._equation_rtl import checked_format, compile_rtl, function_error_lines
+    from ._equation_rtl import checked_format, compile_rtl, function_error_lines, pipeline_latency
 
     # One text may hold the whole system; the builder takes one text for each equation.
     equations = _statements(args.model)
@@ -600,8 +617,6 @@ def _emit_equation(args: argparse.Namespace) -> int:
 
     tb_src = None
     if wants_bench:
-        # The register count depends on the lowered products, not the stage request.
-        latency = re.search(r"^assign latency = \d+'d(\d+);$", verilog, re.MULTILINE)
         try:
             tb_src = generate_testbench(
                 neuron,
@@ -609,7 +624,7 @@ def _emit_equation(args: argparse.Namespace) -> int:
                 data_width=width,
                 fraction=fraction,
                 input_current=1.0 if args.testbench_current is None else args.testbench_current,
-                cycles_per_step=1 + (int(latency[1]) if latency else 0),
+                cycles_per_step=1 + pipeline_latency(verilog),
                 adaptive=args.adaptive_precision,
             )
         except ValueError as exc:

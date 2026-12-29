@@ -5674,7 +5674,7 @@
         "cross_language_comparison": false,
         "performance_promotion_claimed": false,
         "hardware_measurement_claimed": false,
-        "native_sha256": "6035e0128e519a81fae373a8c9bfbedd6d0efa694b403ab082602c9e1f8fa03f"
+        "native_sha256": "05d5fb08c94e4be02ec2a8bd16932b93a7ae213f55a391c14987579ad291c5d4"
       },
       "required_numbers": [
         "cases.bench_euler.median_ms",
@@ -5811,6 +5811,13 @@
         "src/sc_neurocore/compiler/adaptive_precision.py": "source_sha256.src/sc_neurocore/compiler/adaptive_precision.py",
         "src/sc_neurocore/compiler/adaptive_runtime_precision/__init__.py": "source_sha256.src/sc_neurocore/compiler/adaptive_runtime_precision/__init__.py",
         "src/sc_neurocore/compiler/adaptive_runtime_precision/validation.py": "source_sha256.src/sc_neurocore/compiler/adaptive_runtime_precision/validation.py",
+        "src/sc_neurocore/compiler/arithmetic_analysis/__init__.py": "source_sha256.src/sc_neurocore/compiler/arithmetic_analysis/__init__.py",
+        "src/sc_neurocore/compiler/arithmetic_analysis/_expressions.py": "source_sha256.src/sc_neurocore/compiler/arithmetic_analysis/_expressions.py",
+        "src/sc_neurocore/compiler/arithmetic_analysis/_predicates.py": "source_sha256.src/sc_neurocore/compiler/arithmetic_analysis/_predicates.py",
+        "src/sc_neurocore/compiler/arithmetic_analysis/_transition.py": "source_sha256.src/sc_neurocore/compiler/arithmetic_analysis/_transition.py",
+        "src/sc_neurocore/compiler/arithmetic_analysis/_words.py": "source_sha256.src/sc_neurocore/compiler/arithmetic_analysis/_words.py",
+        "src/sc_neurocore/compiler/arithmetic_analysis/api.py": "source_sha256.src/sc_neurocore/compiler/arithmetic_analysis/api.py",
+        "src/sc_neurocore/compiler/arithmetic_analysis/report.py": "source_sha256.src/sc_neurocore/compiler/arithmetic_analysis/report.py",
         "src/sc_neurocore/compiler/auto_tune.py": "source_sha256.src/sc_neurocore/compiler/auto_tune.py",
         "src/sc_neurocore/compiler/block_floating.py": "source_sha256.src/sc_neurocore/compiler/block_floating.py",
         "src/sc_neurocore/compiler/block_floating_quantization.py": "source_sha256.src/sc_neurocore/compiler/block_floating_quantization.py",
@@ -6066,7 +6073,7 @@
         "cross_language_comparison": false,
         "performance_promotion_claimed": false,
         "hardware_measurement_claimed": false,
-        "native_sha256": "6035e0128e519a81fae373a8c9bfbedd6d0efa694b403ab082602c9e1f8fa03f"
+        "native_sha256": "05d5fb08c94e4be02ec2a8bd16932b93a7ae213f55a391c14987579ad291c5d4"
       },
       "required_numbers": [
         "cases.bench_lapicque_lut.median_ms",
@@ -6308,6 +6315,13 @@
         "src/sc_neurocore/compiler/adaptive_precision.py": "source_sha256.src/sc_neurocore/compiler/adaptive_precision.py",
         "src/sc_neurocore/compiler/adaptive_runtime_precision/__init__.py": "source_sha256.src/sc_neurocore/compiler/adaptive_runtime_precision/__init__.py",
         "src/sc_neurocore/compiler/adaptive_runtime_precision/validation.py": "source_sha256.src/sc_neurocore/compiler/adaptive_runtime_precision/validation.py",
+        "src/sc_neurocore/compiler/arithmetic_analysis/__init__.py": "source_sha256.src/sc_neurocore/compiler/arithmetic_analysis/__init__.py",
+        "src/sc_neurocore/compiler/arithmetic_analysis/_expressions.py": "source_sha256.src/sc_neurocore/compiler/arithmetic_analysis/_expressions.py",
+        "src/sc_neurocore/compiler/arithmetic_analysis/_predicates.py": "source_sha256.src/sc_neurocore/compiler/arithmetic_analysis/_predicates.py",
+        "src/sc_neurocore/compiler/arithmetic_analysis/_transition.py": "source_sha256.src/sc_neurocore/compiler/arithmetic_analysis/_transition.py",
+        "src/sc_neurocore/compiler/arithmetic_analysis/_words.py": "source_sha256.src/sc_neurocore/compiler/arithmetic_analysis/_words.py",
+        "src/sc_neurocore/compiler/arithmetic_analysis/api.py": "source_sha256.src/sc_neurocore/compiler/arithmetic_analysis/api.py",
+        "src/sc_neurocore/compiler/arithmetic_analysis/report.py": "source_sha256.src/sc_neurocore/compiler/arithmetic_analysis/report.py",
         "src/sc_neurocore/compiler/auto_tune.py": "source_sha256.src/sc_neurocore/compiler/auto_tune.py",
         "src/sc_neurocore/compiler/block_floating.py": "source_sha256.src/sc_neurocore/compiler/block_floating.py",
         "src/sc_neurocore/compiler/block_floating_quantization.py": "source_sha256.src/sc_neurocore/compiler/block_floating_quantization.py",
