@@ -341,20 +341,25 @@ class StochasticDoctor:
         Raises
         ------
         ValueError
-            If ``word_size`` is not a positive integer, or the stream is not a
-            one-dimensional stream of zeros and ones.
+            If ``word_size`` is not a positive integer or has more bins than an
+            array can have, or the stream is not a one-dimensional stream of
+            zeros and ones.
+        MemoryError
+            If the memory cannot hold ``word_size + 1`` counts.
         """
         if isinstance(word_size, bool) or not isinstance(word_size, (int, np.integer)):
             raise ValueError(f"word_size must be a positive integer, got {word_size!r}")
         if word_size < 1:
             raise ValueError(f"word_size must be a positive integer, got {word_size!r}")
         bs = _binary_stream(bitstream, "bitstream")
+        hist = np.zeros(int(word_size) + 1, dtype=np.int64)
+        # No word holds more ones than the stream has values; the bins above stay zero.
+        longest = min(int(word_size), max(len(bs), 1))
         if _HAS_PYO3 and _sdc_rust is not None:
-            return np.asarray(_sdc_rust.py_histogram(bs, int(word_size)))
-        n = len(bs)
-        hist = np.zeros(word_size + 1, dtype=np.int64)
-        for start in range(0, n, word_size):
-            chunk = bs[start : start + word_size]
+            hist[: longest + 1] = _sdc_rust.py_histogram(bs, longest)
+            return hist
+        for start in range(0, len(bs), longest):
+            chunk = bs[start : start + longest]
             pc = int(np.sum(chunk))
             hist[pc] += 1
         return hist

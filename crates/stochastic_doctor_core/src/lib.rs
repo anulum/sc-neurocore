@@ -470,13 +470,17 @@ pub fn histogram_u64_vec(data: &[u64]) -> Vec<u64> {
 
 /// Count how many words of `word_size` bytes hold each number of observed bits.
 ///
-/// Returns `word_size + 1` bins, or `None` for words without a byte. The last word
-/// may be shorter; every nonzero byte counts as one observed bit.
+/// Returns `word_size + 1` bins, or `None` for words without a byte and for more bins
+/// than the memory can hold. The last word may be shorter; every nonzero byte counts as
+/// one observed bit.
 pub fn histogram_bytes(data: &[u8], word_size: usize) -> Option<Vec<i64>> {
     if word_size == 0 {
         return None;
     }
-    let mut hist = vec![0i64; word_size + 1];
+    let bins = word_size.checked_add(1)?;
+    let mut hist: Vec<i64> = Vec::new();
+    hist.try_reserve_exact(bins).ok()?;
+    hist.resize(bins, 0);
     for chunk in data.chunks(word_size) {
         let pc = popcount_bytes(chunk);
         if pc <= word_size {
@@ -868,6 +872,54 @@ mod tests {
     }
 
     #[test]
+    fn byte_histogram_refuses_more_bins_than_the_memory_can_hold() {
+        for word_size in [usize::MAX, usize::MAX >> 4, usize::MAX >> 20] {
+            assert_eq!(histogram_bytes(&[1, 0, 1], word_size), None);
+        }
+    }
+
+    #[test]
+    fn c_functions_refuse_buffers_they_must_not_read() {
+        let bytes = [1u8, 0];
+        let words = [1u64, 2];
+        let askew = words.as_ptr().cast::<u8>().wrapping_add(1).cast::<u64>();
+        let nothing: *mut u64 = std::ptr::null_mut();
+        let (mut p, mut v) = (3.0, 5.0);
+        let mut bins = [7u64; 65];
+        // SAFETY: Each call has a null or misaligned pointer or a length that differs from its
+        // confirmation, and has to return before it reads or writes.
+        unsafe {
+            assert!(compute_scc_f64(std::ptr::null(), bytes.as_ptr(), 2, 2).is_nan());
+            assert!(compute_scc_f64(bytes.as_ptr(), bytes.as_ptr(), 2, 3).is_nan());
+            assert!(compute_scc_packed(askew, words.as_ptr(), 2, 2, 64).is_nan());
+            assert!(compute_precision_f64(std::ptr::null(), 2, 2).is_nan());
+            assert!(compute_precision_f64(bytes.as_ptr(), 2, 1).is_nan());
+            assert!(!compute_precision_packed(askew, 2, 2, 64, &mut p, &mut v));
+            assert!(!compute_precision_packed(
+                words.as_ptr(),
+                2,
+                2,
+                64,
+                nothing.cast(),
+                &mut v
+            ));
+            assert!(!histogram_u64(askew, 2, 2, bins.as_mut_ptr(), 65));
+            assert!(!histogram_u64(words.as_ptr(), 2, 2, nothing, 65));
+            assert!(!histogram_u64(words.as_ptr(), 2, 2, bins.as_mut_ptr(), 64));
+        }
+        assert_eq!((p, v), (3.0, 5.0));
+        assert_eq!(bins, [7; 65]);
+    }
+
+    #[test]
+    fn c_histogram_without_words_clears_the_bins() {
+        let mut bins = [7u64; 65];
+        // SAFETY: The function reads no word, and `bins` holds the 65 values it writes.
+        assert!(unsafe { histogram_u64(std::ptr::null(), 0, 0, bins.as_mut_ptr(), 65) });
+        assert_eq!(bins, [0; 65]);
+    }
+
+    #[test]
     fn drift_detector_stable() {
         let mut dd = DriftDetector::new(0.1, 0.5);
         for _ in 0..100 {
@@ -1217,7 +1269,7 @@ mod tests {
 mod python {
     use super::*;
     use numpy::{PyArray1, PyReadonlyArray1, PyReadonlyArray2, PyUntypedArrayMethods};
-    use pyo3::exceptions::PyValueError;
+    use pyo3::exceptions::{PyMemoryError, PyValueError};
     use pyo3::prelude::*;
 
     /// Compute SCC between two 1D uint8 bitstreams.
@@ -1287,8 +1339,11 @@ mod python {
         data: PyReadonlyArray1<'py, u8>,
         word_size: usize,
     ) -> PyResult<Bound<'py, PyArray1<i64>>> {
+        if word_size == 0 {
+            return Err(PyValueError::new_err("word_size must be > 0"));
+        }
         let hist = histogram_bytes(data.as_slice()?, word_size)
-            .ok_or_else(|| PyValueError::new_err("word_size must be > 0"))?;
+            .ok_or_else(|| PyMemoryError::new_err("the memory cannot hold word_size + 1 counts"))?;
         Ok(PyArray1::from_vec(py, hist))
     }
 

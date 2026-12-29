@@ -9703,7 +9703,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/diagnostics.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "55/89",
+          "verbatim_line_share": "53/89",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -9712,7 +9712,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/stochastic_doctor/diagnostics.jl",
           "rule": "header",
-          "verbatim_line_share": "40/132",
+          "verbatim_line_share": "39/132",
           "loaders": [],
           "named_by": [],
           "declared": null

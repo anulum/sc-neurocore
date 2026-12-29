@@ -57,6 +57,23 @@ class TestStochasticDoctor(unittest.TestCase):
         self.assertEqual(hist[64], 2)
         self.assertEqual(hist[:64].sum(), 0)
 
+    def test_histogram_of_a_word_longer_than_the_stream(self) -> None:
+        """The whole stream is one word and the bins it cannot reach stay zero."""
+        bs = np.array([1, 0, 1], dtype=np.uint8)
+        self.assertEqual(
+            self.doc.compute_histogram(bs, word_size=6).tolist(), [0, 0, 1, 0, 0, 0, 0]
+        )
+        self.assertEqual(self.doc.compute_histogram(bs[:0], word_size=2).tolist(), [0, 0, 0])
+
+    def test_histogram_refuses_a_word_whose_bins_do_not_fit(self) -> None:
+        """An impossible result size raises and leaves the process running."""
+        bs = np.ones(5, dtype=np.uint8)
+        with self.assertRaises(MemoryError):
+            self.doc.compute_histogram(bs, word_size=2**44)
+        for word_size in (2**60, 2**64):
+            with self.subTest(word_size=word_size), self.assertRaises(ValueError):
+                self.doc.compute_histogram(bs, word_size=word_size)
+
     def test_audit_layer_critical_correlation(self) -> None:
         """A layer with two identical neurons is audited as critical with hot neurons."""
         a = np.zeros(1024, dtype=np.uint8)

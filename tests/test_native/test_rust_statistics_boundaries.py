@@ -116,3 +116,12 @@ def test_doctor_histogram_uses_boolean_observations(doctor_module: ModuleType) -
     """Byte histograms use the same nonzero normalisation as SCC and precision."""
     result = doctor_module.py_histogram(np.array([255, 0, 2, 0], dtype=np.uint8), 2)
     np.testing.assert_array_equal(result, [0, 2, 0])
+
+
+@pytest.mark.parametrize("word_size", [2**44, 2**60, 2**64 - 1])
+def test_doctor_histogram_raises_when_the_memory_cannot_hold_its_bins(
+    doctor_module: ModuleType, word_size: int
+) -> None:
+    """A failed native allocation reaches Python as MemoryError and the process goes on."""
+    with pytest.raises(MemoryError, match="word_size"):
+        doctor_module.py_histogram(np.ones(5, dtype=np.uint8), word_size)
