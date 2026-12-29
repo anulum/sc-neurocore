@@ -170,8 +170,28 @@ print("decoded:", shield.decode(copies))
 decoded: [[1 0 1 1]]
 ```
 
-`SurfaceCodeShield` keeps `distance`² copies and checks them with the stabilisers of a rotated
-surface code. Both classes work on classical bits.
+`SurfaceCodeShield` keeps `distance`² copies on the lattice of a rotated surface code. It decodes by
+majority too, so at distance 3 four of the nine copies may be wrong, and from the syndromes of its
+stabilisers it estimates how often a copy is flipped:
+
+```python
+from sc_neurocore.quantum.qec import SurfaceCodeShield
+
+lattice = SurfaceCodeShield(distance=3)
+stream = np.random.default_rng(1).integers(0, 2, size=(1, 20000), dtype=np.uint8)
+copies = lattice.encode(stream)
+copies ^= (np.random.default_rng(2).random(copies.shape) < 0.05).astype(np.uint8)
+print("wrong bits:", int(np.sum(lattice.decode(copies) != stream)))
+print(f"estimated flips: {lattice.get_error_rate(*lattice.measure_syndrome(copies)):.3f}")
+```
+
+```text
+wrong bits: 0
+estimated flips: 0.050
+```
+
+Both classes work on classical bits. A classical bit has no phase, so the X and the Z stabilisers
+compare the same copies.
 
 ## Further reading
 

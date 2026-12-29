@@ -13,6 +13,7 @@ Both classes work on classical bits. They model the bookkeeping of a code, not a
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 import numpy as np
@@ -111,14 +112,34 @@ class QecShield:
 
 
 class SurfaceCodeShield:
-    """
-    Distance-d rotated surface code for stochastic-quantum bitstreams.
+    """Copies of a bit on the lattice of a rotated surface code, checked by its stabilisers.
 
-    Encodes 1 logical qubit into d² physical data qubits. X and Z stabilizers
-    detect bit-flip and phase-flip errors. Decoding uses a lookup table for d=3.
+    A bit is kept in ``distance`` squared data bits on a square lattice. The stabilisers are
+    those of the rotated surface code: X on one half of the squares of a chessboard and Z on the
+    other, with pairs at the edges, X above and below, Z on the left and on the right. They are
+    as many as the data bits less one, and an X stabiliser shares an even number of data bits
+    with every Z stabiliser, so all of them can be measured together.
 
-    Ref: Fowler et al., "Surface codes: Towards practical large-scale quantum
-    computation", Phys. Rev. A 86, 032324 (2012).
+    A classical bit has no phase. Both kinds of stabilisers therefore compare the same data
+    bits, and their syndromes say how often the data bits disagree. Decoding takes the value of
+    the majority, which corrects up to (``distance`` squared - 1) / 2 flips of a bit. That is
+    more than the (``distance`` - 1) / 2 arbitrary errors that the quantum code corrects, whose
+    decoder knows the syndromes alone.
+
+    Parameters
+    ----------
+    distance : int, default=3
+        Side of the lattice, an odd number from 3.
+
+    Raises
+    ------
+    ValueError
+        If the distance is even or below 3.
+
+    References
+    ----------
+    .. [1] D. Horsman, A. G. Fowler, S. Devitt and R. Van Meter, "Surface code quantum
+       computing by lattice surgery", New J. Phys. 14, 123011 (2012).
     """
 
     def __init__(self, distance: int = 3):
@@ -126,127 +147,108 @@ class SurfaceCodeShield:
             raise ValueError("distance must be odd >= 3")
         self.distance = distance
         self.n_data = distance * distance
-        # Stabilizer generators: each is a list of data-qubit indices
+        # Every stabiliser is a list of the data bits it compares, numbered row by row.
         self.x_stabilizers, self.z_stabilizers = self._build_stabilizers(distance)
-        # d=3 lookup table: syndrome pattern -> correction qubit index
-        if distance == 3:
-            self._x_lut = self._build_d3_lut(self.x_stabilizers)
-            self._z_lut = self._build_d3_lut(self.z_stabilizers)
 
     @staticmethod
     def _build_stabilizers(d: int) -> tuple[list[list[int]], list[list[int]]]:
-        """Build X and Z stabilizer generators for rotated surface code."""
-        x_stabs: list[list[int]] = []
-        z_stabs: list[list[int]] = []
-        for r in range(d):
-            for c in range(d):
-                idx = r * d + c
-                # X stabilizers: plaquettes on even sublattice
-                if (r + c) % 2 == 0 and r < d - 1 and c < d - 1:
-                    x_stabs.append([idx, idx + 1, idx + d, idx + d + 1])
-                # Z stabilizers: plaquettes on odd sublattice
-                if (r + c) % 2 == 1 and r < d - 1 and c < d - 1:
-                    z_stabs.append([idx, idx + 1, idx + d, idx + d + 1])
-        # Boundary stabilizers (weight-2) for top/bottom/left/right edges
-        for c in range(0, d - 1, 2):
-            x_stabs.append([c, c + 1])  # top edge
-        for c in range(1 if d > 3 else 0, d - 1, 2):
-            if (d - 1) * d + c < d * d and (d - 1) * d + c + 1 < d * d:
-                x_stabs.append([(d - 1) * d + c, (d - 1) * d + c + 1])  # bottom edge
-        for r in range(0, d - 1, 2):
-            z_stabs.append([r * d, (r + 1) * d])  # left edge
-        for r in range(1 if d > 3 else 0, d - 1, 2):
-            if (r + 1) * d + d - 1 < d * d:
-                z_stabs.append([r * d + d - 1, (r + 1) * d + d - 1])  # right edge
+        """List the X and the Z stabilisers: the squares first, then the pairs at the edges."""
+        squares = [(r, c) for r in range(d - 1) for c in range(d - 1)]
+        corners = [
+            [r * d + c, r * d + c + 1, (r + 1) * d + c, (r + 1) * d + c + 1] for r, c in squares
+        ]
+        x_stabs = [bits for (r, c), bits in zip(squares, corners, strict=True) if (r + c) % 2 == 0]
+        z_stabs = [bits for (r, c), bits in zip(squares, corners, strict=True) if (r + c) % 2 == 1]
+        last = (d - 1) * d
+        # A pair lies beyond the edge of a square of the other kind and so continues the board.
+        x_stabs += [[c, c + 1] for c in range(1, d - 1, 2)]
+        x_stabs += [[last + c, last + c + 1] for c in range(0, d - 1, 2)]
+        z_stabs += [[r * d, (r + 1) * d] for r in range(0, d - 1, 2)]
+        z_stabs += [[r * d + d - 1, (r + 1) * d + d - 1] for r in range(1, d - 1, 2)]
         return x_stabs, z_stabs
 
-    @staticmethod
-    def _build_d3_lut(stabilizers: list[list[int]]) -> dict[tuple[int, ...], int]:
-        """Build syndrome → correction lookup for d=3 single-qubit errors."""
-        lut: dict[tuple[int, ...], int] = {}
-        n_stabs = len(stabilizers)
-        for qubit in range(9):
-            syndrome = [0] * n_stabs
-            for s_idx, stab in enumerate(stabilizers):
-                if qubit in stab:
-                    syndrome[s_idx] = 1
-            key = tuple(syndrome)
-            if key not in lut:
-                lut[key] = qubit
-        return lut
-
     def encode(self, bitstream: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
-        """
-        Encode logical bitstream into surface code physical qubits.
+        """Copy every bit to all data bits of a lattice.
 
-        Input: (n_logical, length) — each row is one logical qubit's bitstream.
-        Output: (n_logical, n_data, length) — repeated into d² data qubits.
+        Parameters
+        ----------
+        bitstream : np.ndarray[Any, Any]
+            Bits with the shape (streams, length).
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            Bits with the shape (streams, data bits, length).
         """
         return np.repeat(bitstream[:, np.newaxis, :], self.n_data, axis=1)
 
     def measure_syndrome(
         self, physical_bits: np.ndarray[Any, Any]
     ) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
-        """
-        Measure X and Z stabilizer syndromes.
+        """Compute the parity of the data bits of each stabiliser.
 
-        Input: (n_logical, n_data, length)
-        Returns: (x_syndrome, z_syndrome) each (n_logical, n_stabilizers, length)
+        Parameters
+        ----------
+        physical_bits : np.ndarray[Any, Any]
+            Bits with the shape (streams, data bits, length).
+
+        Returns
+        -------
+        tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]
+            The syndromes of the X and of the Z stabilisers, each with the shape
+            (streams, stabilisers, length). A 1 stands for an odd number of flips.
         """
-        n_logical, _, length = physical_bits.shape
-        x_syn = np.zeros((n_logical, len(self.x_stabilizers), length), dtype=np.uint8)
-        z_syn = np.zeros((n_logical, len(self.z_stabilizers), length), dtype=np.uint8)
-        for s_idx, stab in enumerate(self.x_stabilizers):
-            parity = np.zeros((n_logical, length), dtype=np.uint8)
-            for q in stab:
-                parity ^= physical_bits[:, q, :]
-            x_syn[:, s_idx, :] = parity
-        for s_idx, stab in enumerate(self.z_stabilizers):
-            parity = np.zeros((n_logical, length), dtype=np.uint8)
-            for q in stab:
-                parity ^= physical_bits[:, q, :]
-            z_syn[:, s_idx, :] = parity
+        x_syn, z_syn = (
+            np.stack(
+                [np.bitwise_xor.reduce(physical_bits[:, bits, :], axis=1) for bits in stabilisers],
+                axis=1,
+            ).astype(np.uint8)
+            for stabilisers in (self.x_stabilizers, self.z_stabilizers)
+        )
         return x_syn, z_syn
 
     def decode(self, physical_bits: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
+        """Take the value that most data bits of a lattice have.
+
+        Parameters
+        ----------
+        physical_bits : np.ndarray[Any, Any]
+            Bits with the shape (streams, data bits, length).
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            Bits with the shape (streams, length).
         """
-        Decode surface code: measure syndromes, correct single-qubit errors, majority vote.
-
-        Input: (n_logical, n_data, length)
-        Output: (n_logical, length)
-        """
-        corrected = physical_bits.copy()
-        x_syn, z_syn = self.measure_syndrome(corrected)
-        n_logical, _, length = corrected.shape
-
-        if self.distance == 3:
-            self._apply_lut_correction(corrected, x_syn, self._x_lut)
-            self._apply_lut_correction(corrected, z_syn, self._z_lut)
-        else:
-            # For d>3, apply majority vote per stabilizer neighbourhood
-            pass
-
-        # Majority vote across all data qubits
-        means = np.mean(corrected, axis=1)
-        result: np.ndarray[Any, Any] = (means > 0.5).astype(np.uint8)
-        return result
-
-    @staticmethod
-    def _apply_lut_correction(
-        physical: np.ndarray[Any, Any],
-        syndromes: np.ndarray[Any, Any],
-        lut: dict[tuple[int, ...], int],
-    ) -> None:
-        """Apply lookup-table correction for each bitstream position."""
-        n_logical, n_stab, length = syndromes.shape
-        for l_idx in range(n_logical):
-            for t in range(length):
-                syn_key = tuple(int(syndromes[l_idx, s, t]) for s in range(n_stab))
-                if any(syn_key):
-                    qubit = lut.get(syn_key)
-                    if qubit is not None:
-                        physical[l_idx, qubit, t] ^= 1
+        decoded: np.ndarray[Any, Any] = (np.mean(physical_bits, axis=1) > 0.5).astype(np.uint8)
+        return decoded
 
     def get_error_rate(self, x_syn: np.ndarray[Any, Any], z_syn: np.ndarray[Any, Any]) -> float:
-        """Estimated error rate from syndrome density."""
-        return float((np.mean(x_syn) + np.mean(z_syn)) / 2)
+        """Estimate how often a data bit is flipped from the share of ones among the syndromes.
+
+        A stabiliser of ``w`` data bits, each flipped with the probability ``p`` on its own,
+        shows a 1 with the probability (1 - (1 - 2 p)**w) / 2. The estimate is the ``p`` for
+        which the squares and the pairs of the lattice show the measured share.
+
+        Parameters
+        ----------
+        x_syn : np.ndarray[Any, Any]
+            Syndromes of the X stabilisers.
+        z_syn : np.ndarray[Any, Any]
+            Syndromes of the Z stabilisers.
+
+        Returns
+        -------
+        float
+            A value in [0, 0.5]. From a share of one half on, where the data bits say nothing
+            about each other, it is 0.5. Flips with the probability 1 - ``p`` give the same
+            syndromes as with ``p`` and therefore the same estimate.
+        """
+        share = float((np.mean(x_syn) + np.mean(z_syn)) / 2)
+        if share >= 0.5:
+            return 0.5
+        squares = (self.distance - 1) / (self.distance + 1)
+        pairs = 1.0 - squares
+        # The mean over all stabilisers gives squares * u**2 + pairs * u = 1 - 2 share.
+        u = (math.sqrt(pairs**2 + 4.0 * squares * (1.0 - 2.0 * share)) - pairs) / (2.0 * squares)
+        return (1.0 - math.sqrt(min(u, 1.0))) / 2.0

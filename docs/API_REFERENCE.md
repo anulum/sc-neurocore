@@ -54877,23 +54877,44 @@ ValueError
   - Return the share of ones among the syndromes.
 
 ### Class `SurfaceCodeShield`
-Distance-d rotated surface code for stochastic-quantum bitstreams.
+Copies of a bit on the lattice of a rotated surface code, checked by its stabilisers.
 
-Encodes 1 logical qubit into d² physical data qubits. X and Z stabilizers
-detect bit-flip and phase-flip errors. Decoding uses a lookup table for d=3.
+A bit is kept in ``distance`` squared data bits on a square lattice. The stabilisers are
+those of the rotated surface code: X on one half of the squares of a chessboard and Z on the
+other, with pairs at the edges, X above and below, Z on the left and on the right. They are
+as many as the data bits less one, and an X stabiliser shares an even number of data bits
+with every Z stabiliser, so all of them can be measured together.
 
-Ref: Fowler et al., "Surface codes: Towards practical large-scale quantum
-computation", Phys. Rev. A 86, 032324 (2012).
+A classical bit has no phase. Both kinds of stabilisers therefore compare the same data
+bits, and their syndromes say how often the data bits disagree. Decoding takes the value of
+the majority, which corrects up to (``distance`` squared - 1) / 2 flips of a bit. That is
+more than the (``distance`` - 1) / 2 arbitrary errors that the quantum code corrects, whose
+decoder knows the syndromes alone.
+
+Parameters
+----------
+distance : int, default=3
+    Side of the lattice, an odd number from 3.
+
+Raises
+------
+ValueError
+    If the distance is even or below 3.
+
+References
+----------
+.. &#91;1&#93; D. Horsman, A. G. Fowler, S. Devitt and R. Van Meter, "Surface code quantum
+   computing by lattice surgery", New J. Phys. 14, 123011 (2012).
 
 - **__init__**(distance)
 - **encode**(bitstream)
-  - Encode logical bitstream into surface code physical qubits.
+  - Copy every bit to all data bits of a lattice.
 - **measure_syndrome**(physical_bits)
-  - Measure X and Z stabilizer syndromes.
+  - Compute the parity of the data bits of each stabiliser.
 - **decode**(physical_bits)
-  - Decode surface code: measure syndromes, correct single-qubit errors, majority vote.
+  - Take the value that most data bits of a lattice have.
 - **get_error_rate**(x_syn, z_syn)
-  - Estimated error rate from syndrome density.
+  - Estimate how often a data bit is flipped from the share of ones among the syndromes.
 
 ---
 

@@ -7798,9 +7798,10 @@
         "app": [],
         "numeric": [
           "numpy calls",
+          "pure numeric calls with multiplicative operators",
           "multiplicative operators"
         ],
-        "operators": 16,
+        "operators": 19,
         "basis": "a"
       },
       "stubs": [
@@ -7808,7 +7809,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/qec.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "50/77",
+          "verbatim_line_share": "0/77",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -7817,7 +7818,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/quantum/qec.jl",
           "rule": "header",
-          "verbatim_line_share": "28/121",
+          "verbatim_line_share": "3/121",
           "loaders": [],
           "named_by": [],
           "declared": null
