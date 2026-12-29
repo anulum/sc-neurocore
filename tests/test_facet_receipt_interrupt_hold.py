@@ -16,7 +16,7 @@ process. The capture has to stop and reap the child.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 import os
 from pathlib import Path
@@ -94,6 +94,41 @@ def test_an_interrupt_during_the_start_stops_and_reaps_the_child(tmp_path: Path)
     assert isinstance(captured.interruption, KeyboardInterrupt)
     assert captured.exit_code == -signal.SIGKILL
     _require_reaped(started)
+
+
+class _InterruptingEnvironment(Mapping[str, str]):
+    """The environment of this process, which interrupts it when the start reads the entries."""
+
+    def __getitem__(self, name: str) -> str:
+        """Return one variable of this process."""
+        return os.environ[name]
+
+    def __len__(self) -> int:
+        """Return how many variables there are."""
+        return len(os.environ)
+
+    def __iter__(self) -> Iterator[str]:
+        """Send the interrupt, then name the variables."""
+        os.kill(os.getpid(), signal.SIGINT)
+        return iter(os.environ)
+
+
+def test_an_interrupt_before_the_child_exists_is_held_as_well(tmp_path: Path) -> None:
+    """The interrupt lands in the middle of the start; the child is started, stopped and reaped.
+
+    The interpreter measures nothing while a profile function runs, and so not what the recorder
+    does with the interrupt in the other cases.
+    """
+    with python_interrupts():
+        captured = evidence.capture_execution(
+            _SLEEPER,
+            repo_root=tmp_path,
+            environment=_InterruptingEnvironment(),
+            timeout=time_limit(60),
+        )
+        assert signal.getsignal(signal.SIGINT) is signal.default_int_handler
+    assert isinstance(captured.interruption, KeyboardInterrupt)
+    assert captured.exit_code == -signal.SIGKILL
 
 
 def test_an_interrupt_during_a_failed_start_reaches_the_caller(tmp_path: Path) -> None:
