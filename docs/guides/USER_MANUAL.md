@@ -12,7 +12,7 @@ SC-NeuroCore — User manual
 
 This manual leads through the library once, from a single number as a bitstream to generated hardware text.
 
-**Reviewed for version 4.3.0.** Authors: Miroslav Šotek, Michal Reiprich.
+**Reviewed for version 5.0.0.** Authors: Miroslav Šotek, Michal Reiprich.
 
 `tests/test_docs_printed_examples.py` runs every Python example on this page and compares what it
 prints with the output shown under it. `tests/test_docs_user_manual.py` fails when the version above is not
@@ -51,6 +51,7 @@ lanes this computer has. Optional areas are installed as extras:
 | `sc-neurocore[studio]` | The Studio application |
 | `sc-neurocore[training]` | Training with surrogate gradients in PyTorch |
 | `sc-neurocore[nir]` | Import and export of the Neuromorphic Intermediate Representation |
+| `sc-neurocore[sonata]` | Import of SONATA circuits |
 | `sc-neurocore[accel]` | Numba for some kernels |
 | `sc-neurocore[mpi]` | Networks that are distributed over several processes |
 
@@ -346,6 +347,47 @@ print(verilog.splitlines()[-1], "of", "my_neuron" if "module my_neuron" in veril
 endmodule of my_neuron
 ```
 
+A fixed-point word has a largest value. A parameter that does not fit is refused with a format that holds it. An
+intermediate result can leave its word as well, and then the circuit computes another number than the equation.
+`analyse_arithmetic` follows one step for all inputs in the ranges that you state:
+
+```python
+from sc_neurocore.compiler import compile_to_verilog
+from sc_neurocore.compiler.arithmetic_analysis import analyse_arithmetic
+from sc_neurocore.compiler.q_format import QFormat
+from sc_neurocore.neurons.equation_builder import from_equations
+
+
+def membrane(capacitance):
+    return from_equations(
+        "dv/dt = (-v + 10 * I) / C",
+        threshold="v > 1",
+        reset="v = 0",
+        params={"C": capacitance},
+        init={"v": 0.0},
+        dt=0.1,
+    )
+
+
+for current in (12, 13):
+    ranges = {"v": (-1, 1), "I": (0, current)}
+    report = analyse_arithmetic(membrane(20.0), QFormat(8, 8), bounds=ranges)
+    print(f"currents up to {current}: {report.verdict}")
+try:
+    compile_to_verilog(membrane(200.0), module_name="slow", data_width=16, fraction=8)
+except ValueError as refusal:
+    print("refused:", refusal)
+```
+
+```text
+currents up to 12: proven_fit
+currents up to 13: possible_loss
+refused: parameter C=200.0 outside signed Q8.8 range [-128.0, 127.99609375]. Use more integer bits. Smallest signed format for stored operands: Q9.3 (12 bits).
+```
+
+On the command line, `sc-neurocore compile` takes the same ranges with `--arithmetic-range`, and with
+`--require-arithmetic-fit` it writes nothing unless they are proven to fit.
+
 ### Verilog of a network's top level
 
 ```python
@@ -394,6 +436,7 @@ Read on in [SC for hardware engineers](SC_FOR_HARDWARE_ENGINEERS.md), the
 | NIR | Import and export | [NIR integration](nir_integration.md) |
 | NIR to Verilog | `sc-neurocore compile-nir` | [NIR to FPGA](nir_fpga_compilation.md) |
 | NeuroML 2 | Import | [NeuroML import](neuroml_import.md) |
+| SONATA | Import | [Adapters](../api/adapters.md) |
 | Recordings of spikes | Compress, verify and read | [Codec command line](spike_codec_cli.md) |
 
 ## 10. Studio
@@ -404,7 +447,8 @@ sc-neurocore studio
 ```
 
 Studio opens in the browser and runs on your computer. You choose or write a model, run it, analyse its
-behaviour, build networks and generate hardware text. The [Studio guide](studio.md) describes each view.
+behaviour, build networks and generate hardware text. The [Studio guide](studio.md) describes each view. On Linux
+it can also run in a window of its own; the [installation page](../studio/manual/installation.md) says how.
 Read the notes on accounts and backups there before other people get access to it.
 
 ## 11. The command line
@@ -415,6 +459,8 @@ Read the notes on accounts and backups there before other people get access to i
 | `sc-neurocore compile` | An equation to Verilog |
 | `sc-neurocore hardware-path` | One model from its declaration to synthesis |
 | `sc-neurocore compile-nir` | A NIR network to a Verilog bundle |
+| `sc-neurocore resource-check` | Synthesise, place and route a circuit and judge its size and clock |
+| `sc-neurocore deploy` | A project for an FPGA board or a browser |
 | `sc-neurocore codec` | Compress, verify and read recordings |
 | `sc-neurocore dataset` | Record, verify and split event data sets |
 | `sc-neurocore studio` | Start Studio |
@@ -453,7 +499,8 @@ data about people.
 - Give every object that draws random numbers a `seed`: encoders, neurons with noise, layers, stimuli and
   projections.
 - Name the backend. The Python and the Rust backend may differ, at least in the last digits.
-- Keep the version of the package and the time step with your results.
+- Keep the version of the package and the time step with your results. Version 5.0.0 corrects many functions of 4.3.0,
+  so the same call can give another number. The [changelog](../CHANGELOG.md) names each of them.
 
 ```python
 from sc_neurocore import BitstreamEncoder
