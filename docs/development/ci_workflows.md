@@ -24,10 +24,10 @@ This text was part of the repository README until the README became a short land
 | **v3-wheels.yml** | Engine wheels for Linux x86-64 and ARM64 (glibc 2.28 container), macOS and Windows, each for Python 3.14 and 3.15 |
 | **docker.yml** | Build & push Docker image to GHCR on release tags |
 | **docs.yml** | MkDocs → GitHub Pages, with the documentation of each release under `/releases/`; refuses a broken internal link or anchor (lychee, offline) and any WCAG 2.1 A/AA violation (axe-core over every page) |
-| **publish.yml** | Publish `sc-neurocore`, engine wheels, and `engine/` crate releases; retries skip already-published PyPI/crates.io versions |
+| **publish.yml** | Check the base and CPU Studio installations against the same wheels, then publish `sc-neurocore`, engine wheels and the `engine/` crate. Retries skip versions already on PyPI or crates.io. |
 | **pypi-downloads.yml** | Daily PyPI download history on the serialised `metrics` branch |
 | **release.yml** | On a version tag or a tagged-release backfill, call `release-build.yml`, then attach the built and attested release assets to the GitHub Release |
-| **release-build.yml** | Reusable: build the sdist, SBOMs and security packet, check the installed Studio, and sign each release attachment's build provenance with this workflow's identity (SLSA Build Level 3) |
+| **release-build.yml** | Build the sdist, SBOMs and security packet, verify both installed Studio browser reports against the same wheels, and sign each release attachment's build provenance with this workflow's identity (SLSA Build Level 3). |
 | **benchmark.yml** | Performance benchmarks, started by hand with a run reason and change reference |
 | **brunel-parity.yml** | Weekly rerun of the dense NumPy Brunel lane against Brian2; fails when mean rates differ by more than the published 5% |
 | **codeql.yml** | CodeQL security analysis (weekly + on push) |

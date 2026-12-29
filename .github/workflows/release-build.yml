@@ -176,34 +176,52 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq iverilog=12.0-2build2
 
+      - name: Check both installed Studio profiles against the release wheels
+        id: installed_profiles
+        run: |
+          bash .github/scripts/prepare-installed-studio.sh \
+            dist/sc_neurocore-*.whl "$RUNNER_TEMP"/studio-native-wheel/*.whl
+          cd studio/frontend
+          npx playwright install --with-deps chromium
+
       - name: Replay through the installed Studio in a real browser
         id: installed_browser
         working-directory: studio/frontend
         env:
           SC_NEUROCORE_STUDIO_INSTALLED_PYTHON: ${{ runner.temp }}/installed/bin/python
-          SC_NEUROCORE_STUDIO_INSTALLED_TEST_ROOT: ${{ runner.temp }}/installed-studio-browser
+          SC_NEUROCORE_STUDIO_INSTALLED_TEST_ROOT: ${{ runner.temp }}/installed-studio-browser/base
         run: |
-          mkdir -p "$SC_NEUROCORE_STUDIO_INSTALLED_TEST_ROOT"
-          sha256sum ../../dist/sc_neurocore-*.whl > "$SC_NEUROCORE_STUDIO_INSTALLED_TEST_ROOT/wheel.sha256"
-          npx playwright install --with-deps chromium
           SC_NEUROCORE_STUDIO_EVENT_TEST_ROOT="$(mktemp -d "$RUNNER_TEMP/event-discovery.XXXXXXXX")"
           export SC_NEUROCORE_STUDIO_EVENT_TEST_ROOT
           "$SC_NEUROCORE_STUDIO_INSTALLED_PYTHON" -I ../../tests/test_tools/test_ci_live_browser_specs_contract.py
-          npx playwright test --config playwright.installed.config.ts
-      - name: Verify every required installed browser journey passed
-        if: always() && steps.installed_browser.outcome != 'skipped'
+          npx playwright test --config playwright.installed.config.ts --project=installed-chromium
+
+      - name: Train and resume through the installed CPU Studio in a real browser
+        if: "!cancelled() && steps.installed_profiles.outcome == 'success'"
         working-directory: studio/frontend
-        run: node scripts/verify-installed-journeys.ts "$RUNNER_TEMP/installed-studio-browser/report.json"
+        env:
+          SC_NEUROCORE_STUDIO_INSTALLED_PYTHON: ${{ runner.temp }}/installed-training/bin/python
+          SC_NEUROCORE_STUDIO_INSTALLED_TEST_ROOT: ${{ runner.temp }}/installed-studio-browser/cpu
+        run: npx playwright test --config playwright.installed.config.ts --project=installed-training-chromium
+
+      - name: Verify every required installed browser journey passed
+        if: always() && steps.installed_profiles.outcome == 'success'
+        working-directory: studio/frontend
+        run: |
+          sha256sum --strict --check "$RUNNER_TEMP/installed-studio-browser/wheel.sha256"
+          node scripts/verify-installed-journeys.ts "$RUNNER_TEMP/installed-studio-browser"
 
       - name: Preserve installed browser replay evidence
-        if: always() && steps.installed_browser.outcome != 'skipped'
+        if: always() && steps.installed_profiles.outcome != 'skipped'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: installed-studio-browser
           path: |
-            ${{ runner.temp }}/installed-studio-browser/report.json
             ${{ runner.temp }}/installed-studio-browser/wheel.sha256
-            ${{ runner.temp }}/installed-studio-browser/playwright
+            ${{ runner.temp }}/installed-studio-browser/*/inventory.json
+            ${{ runner.temp }}/installed-studio-browser/*/worker.json
+            ${{ runner.temp }}/installed-studio-browser/*/report.json
+            ${{ runner.temp }}/installed-studio-browser/*/playwright/
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 30

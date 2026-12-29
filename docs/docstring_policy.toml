@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6941
+expected_file_count = 6944
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -2631,6 +2631,18 @@ rationale = "Verify the root redirect, UI assets and model names served by the i
 [[file]]
 path = "tests/test_tools/test_studio_installed_acceptance.py"
 rationale = "Launch Python environments and exercise Studio startup and shutdown over loopback."
+
+[[file]]
+path = "tests/acceptance/studio_training_profile.py"
+rationale = "Check the public training refusal and the private model diagnostic in the two installed Studio environments."
+
+[[file]]
+path = "tests/test_tools/test_studio_installed_profile.py"
+rationale = "Require both release workflows to reject a swapped installation or a changed wheel."
+
+[[file]]
+path = "tools/studio_installed_profile.py"
+rationale = "Match both installed distributions to the release wheels and record the packages present in each interpreter."
 
 [[file]]
 path = "tools/studio_installed_acceptance.py"

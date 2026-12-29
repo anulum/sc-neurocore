@@ -14,7 +14,8 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test("a conversion run is judged on its converted network and says so", async ({ page }) => {
+test("a conversion run is judged on its converted network and says so",
+  { tag: "@installed-training:conversion-report" }, async ({ page }) => {
   await page.goto("./");
   await page.getByRole("tab", { name: "Training" }).click();
   await page.getByLabel("Model", { exact: true }).selectOption("qcfs_conversion");

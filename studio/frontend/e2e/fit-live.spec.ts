@@ -57,7 +57,8 @@ async function parameter(page: Page, index: number, domain: [string, string, str
   await page.getByLabel(`Parameter ${index} on a log scale`).setChecked(log);
 }
 
-test("a candidate's model is fitted, validated on held-out data and replayed", async ({ page }) => {
+test("a candidate's model is fitted, validated on held-out data and replayed",
+  { tag: "@installed-journey:fit-holdout-replay" }, async ({ page }) => {
   await prepare(page);
   await parameter(page, 1, ["v_rest", "-80", "-50", false]);
   await page.getByRole("button", { name: "Add parameter", exact: true }).click();

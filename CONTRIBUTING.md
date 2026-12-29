@@ -548,42 +548,72 @@ verify file delivery and evidence manifest digests.
 
 ### Installed Studio browser acceptance
 
-The publish and release workflows install the built wheel into a fresh
-virtual environment, check its CLI, UI assets and catalogue, then run
-`studio/frontend/playwright.installed.config.ts` against the installed server.
-The browser checks Poisson constructor inputs and replay, and an exact 63-bit
-seed through both a catalogue model and the equation playground, including
-project saves, local sessions, downloads and a separate replay
-interpreter. An editable source import is refused before the browser starts.
-The same acceptance also compiles authored equations through the installed
-native engine, checks source replay and RTL, and downloads compiler evidence.
-Candidate authoring and process-job cases also run through the installed UI:
-they retain original request bytes after draft changes and reloads, export
-the review packet, and cancel a long reference job through its supervisor.
-Both wheels come from the same checkout: publishing consumes the matching
-Linux engine artefact; release validation builds it with the locked Cargo graph.
+Publishing and release verification install one Python wheel and one native
+engine wheel into two fresh Python 3.14 environments on Linux. Publishing uses
+the matching Linux engine artefact. Release verification builds it from the
+locked Cargo graph. Both environments use the same runtime and Studio locks.
 
-This configuration requires `SC_NEUROCORE_STUDIO_INSTALLED_PYTHON` and
-`SC_NEUROCORE_STUDIO_INSTALLED_TEST_ROOT` as absolute paths. The selected
-interpreter also runs the downloaded pack's independent replay.
-The test root holds jobs, audit output, browser evidence and an isolated project
-store. CI runs with a disposable user filesystem; shared-machine checks retain
-the same explicit project-store namespace.
-Each required case carries a descriptive `@installed-journey:` tag. Give each
-parameter variant its own identity. When adding a release requirement, add its
-identity to `studio/frontend/scripts/verify-installed-journeys.ts` as well.
-From `studio/frontend`, run the same two checks used by the release workflows:
+- **Base** omits PyTorch. The browser checks that a failed run still explains
+  the missing dependency after a service restart. It also checks the CLI's
+  installed UI, a fit against held-out data, and checkpoint import and export.
+- **CPU training** adds the locked CPU build of PyTorch and its dependencies.
+  The browser checks conversion, preregistered criteria, checkpoint import and
+  exact continuation. A resumed run must match an uninterrupted run in its
+  metrics, tensors, optimiser and random generator state.
+
+The browser also checks Poisson constructor inputs and replay, an exact 63-bit
+seed in the catalogue and equation workspaces, project saves, local sessions,
+downloads and a separate replay interpreter. The installed native engine
+compiles authored equations and replays source and RTL. Candidate jobs retain
+request bytes across draft changes and reloads, export the review packet and
+cancel a long reference job through its supervisor.
+
+Start in the repository root with the built Studio wheel in `dist/`, its
+matching engine wheel in `dist-engine/`, and a fresh absolute `RUNNER_TEMP`
+directory. Use the pinned Python, Node and npm versions, install the frontend
+dependencies with `npm ci` in `studio/frontend`, and make Icarus Verilog and
+Chromium's system dependencies available. A shared host needs a disposable
+user directory. Each test root has its own jobs, project store and audit log.
 
 ```sh
-npx playwright test --config playwright.installed.config.ts
-node scripts/verify-installed-journeys.ts "$SC_NEUROCORE_STUDIO_INSTALLED_TEST_ROOT/report.json"
+set -eu
+python -m venv "$RUNNER_TEMP/installed"
+base="$RUNNER_TEMP/installed/bin/python"
+"$base" -m pip install --require-hashes -r requirements/runtime.txt -r requirements/hub.txt
+"$base" -m pip install --no-deps dist/sc_neurocore-*.whl dist-engine/*.whl
+python tools/studio_installed_acceptance.py --python "$base"
+bash .github/scripts/prepare-installed-studio.sh dist/sc_neurocore-*.whl dist-engine/*.whl
+
+cd studio/frontend
+npx playwright install chromium
+evidence="$RUNNER_TEMP/installed-studio-browser"
+export SC_NEUROCORE_STUDIO_INSTALLED_PYTHON="$base"
+export SC_NEUROCORE_STUDIO_INSTALLED_TEST_ROOT="$evidence/base"
+SC_NEUROCORE_STUDIO_EVENT_TEST_ROOT="$(mktemp -d "$RUNNER_TEMP/event-discovery.XXXXXXXX")"
+export SC_NEUROCORE_STUDIO_EVENT_TEST_ROOT
+"$base" -I ../../tests/test_tools/test_ci_live_browser_specs_contract.py
+npx playwright test --config playwright.installed.config.ts --project=installed-chromium
+export SC_NEUROCORE_STUDIO_INSTALLED_PYTHON="$RUNNER_TEMP/installed-training/bin/python"
+export SC_NEUROCORE_STUDIO_INSTALLED_TEST_ROOT="$evidence/cpu"
+npx playwright test --config playwright.installed.config.ts --project=installed-training-chromium
+sha256sum --strict --check "$evidence/wheel.sha256"
+node scripts/verify-installed-journeys.ts "$evidence"
 ```
 
-The verifier requires every listed journey to pass on its first and only attempt.
-Both workflows retain the JSON report with interpreter provenance, the wheel
-checksum, and any browser traces produced by the run.
-An existing browser may be selected explicitly with
-`SC_NEUROCORE_STUDIO_BROWSER_EXECUTABLE`; CI uses Playwright's locked Chromium.
+The preparation script checks the installed modules against both archives
+and runs the public training workers. It checks that known refusals keep their
+remedies and that a model mismatch keeps its diagnostic local. Both profiles
+must reject the other profile's dependencies and an archive repacked under
+the same name. Start with a fresh directory for each attempt.
+
+Use `@installed-journey:` for base cases and `@installed-training:` for CPU
+cases. Give each parameter variant its own identity and register it in
+`studio/frontend/scripts/verify-installed-journeys.ts`. A missing, duplicate,
+retried, skipped or misplaced case fails verification. Each report records the
+interpreter, module path and digest of its own package inventory. Both workflows
+retain those reports, the inventories, worker outcomes, wheel checksums and any
+failure traces. To select an existing browser, set
+`SC_NEUROCORE_STUDIO_BROWSER_EXECUTABLE`. CI uses Playwright's locked Chromium.
 These checks do not attest federation-host adoption or hardware execution.
 
 ### Commit Messages

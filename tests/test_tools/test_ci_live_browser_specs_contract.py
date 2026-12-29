@@ -32,7 +32,6 @@ import tempfile
 from pathlib import Path
 from typing import Any, cast
 
-import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -182,6 +181,9 @@ def test_npm_forwards_each_built_browser_filter() -> None:
 
 def test_a_run_that_names_no_configuration_is_refused() -> None:
     """Without a configuration Playwright would take every spec and start no backend for any."""
+    # The release inventory also runs as a script with just the installed Studio dependencies.
+    import pytest
+
     assert not (FRONTEND / "playwright.config.ts").exists()
     with pytest.raises(AssertionError, match="names no configuration"):
         specs_of("npx playwright test equation-ir-live.spec.ts")

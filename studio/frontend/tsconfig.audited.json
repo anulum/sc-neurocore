@@ -89,6 +89,7 @@
     "e2e/nir-installed.spec.ts",
     "e2e/project-restart-installed.spec.ts",
     "e2e/training-checkpoint-installed.spec.ts",
+    "e2e/training-worker-installed.spec.ts",
     "scripts/normalize-federation-types.ts",
     "scripts/normalize-federation-types.node-test.ts",
     "scripts/verify-installed-journeys.ts",

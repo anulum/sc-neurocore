@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6133
+    "test_files": 6135
   },
   "documentation": {
     "public_pages": [
@@ -3414,6 +3414,7 @@
       "tests/accel/test_vector_ops_validation_performance.py",
       "tests/accel/vector_ops_support.py",
       "tests/acceptance/studio_dataset_archive.py",
+      "tests/acceptance/studio_training_profile.py",
       "tests/adaptive_audio_support.py",
       "tests/adaptive_precision_support.py",
       "tests/adaptive_runtime_precision_support.py",
@@ -9241,6 +9242,7 @@
       "tests/test_tools/test_studio_guard_manifest.py",
       "tests/test_tools/test_studio_installed_acceptance.py",
       "tests/test_tools/test_studio_installed_http.py",
+      "tests/test_tools/test_studio_installed_profile.py",
       "tests/test_tools/test_summarise_shd_vertex_runs.py",
       "tests/test_tools/test_systematic_audit_rerun_contract.py",
       "tests/test_tools/test_test_inventory_audit.py",

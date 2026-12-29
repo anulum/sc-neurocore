@@ -60,7 +60,12 @@ inputs. HTTP experiment checks exercise both explicit and legacy parameter
 seeds against direct model steps, cache receipts and replay packs.
 The installed-wheel browser gate checks Poisson controls and full-domain
 seeds through both catalogue and equation workspaces, saved sessions and
-a separate replay interpreter. See the [installed browser gate](CONTRIBUTING.md#installed-studio-browser-acceptance).
+a separate replay interpreter. The same pair of wheels must pass in two
+isolated installations. The base installation preserves the reason a trainer
+cannot start without PyTorch. The CPU installation compares resumed and
+uninterrupted training, including the optimiser and random generator state.
+The [installed browser gate](CONTRIBUTING.md#installed-studio-browser-acceptance)
+checks both reports against the interpreter inventories and wheel digests.
 
 ## Coverage Policy
 

@@ -101,7 +101,8 @@ async function importCheckpoint(page: Page, path: string): Promise<number> {
   return (await response).status();
 }
 
-test("a met criterion is reported as met after the live run", async ({ page }) => {
+test("a met criterion is reported as met after the live run",
+  { tag: "@installed-training:met-criterion" }, async ({ page }) => {
   const jobId = await trainWithCriterion(page, "val_accuracy", "0");
   const verdict = page.getByRole("status", { name: "Preregistered verdict" });
   await expect(verdict).toContainText("Criterion met: validation accuracy ≥ 0, observed");
@@ -113,7 +114,8 @@ test("a met criterion is reported as met after the live run", async ({ page }) =
   await expectRegisteredFiles(page, jobId);
 });
 
-test("numbers typed with an exponent reach the run as they were typed", async ({ page }) => {
+test("numbers typed with an exponent reach the run as they were typed",
+  { tag: "@installed-training:exponent-input" }, async ({ page }) => {
   await page.goto("./");
   await page.getByRole("tab", { name: "Training" }).click();
   await page.getByLabel("Judge this run against a criterion stored before it starts").check();
@@ -139,7 +141,8 @@ test("numbers typed with an exponent reach the run as they were typed", async ({
   }).toBe("completed");
 });
 
-test("a missed criterion is reported as missed and survives selecting the retained run", async ({ page }) => {
+test("a missed criterion is reported as missed and survives selecting the retained run",
+  { tag: "@installed-training:missed-criterion-reopen" }, async ({ page }) => {
   const jobId = await trainWithCriterion(page, "val_loss", "0");
   const verdict = page.getByRole("status", { name: "Preregistered verdict" });
   await expect(verdict).toContainText("Criterion missed: validation loss ≤ 0, observed");
@@ -152,7 +155,8 @@ test("a missed criterion is reported as missed and survives selecting the retain
   await expectRegisteredFiles(page, jobId);
 });
 
-test("a refused checkpoint leaves the edited criterion intact until the original is imported", async ({ page }, testInfo) => {
+test("a refused checkpoint leaves the edited criterion intact until the original is imported",
+  { tag: "@installed-training:checkpoint-import" }, async ({ page }, testInfo) => {
   const job = await trainWithCriterion(page, "val_loss", "1");
   const verdict = page.getByRole("status", { name: "Preregistered verdict" });
   await expect(verdict).toBeVisible();
