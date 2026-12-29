@@ -92,7 +92,11 @@ with zero digital power consumption during inference.
 p = get_profile("caltech_mems_nn")
 assert p.platform_class == "acoustic"
 assert p.data_width == 8
-print(f"Resolution: {p.resolution}")  # 0.0625
+print(f"Resolution: {p.resolution}")
+```
+
+```text
+Resolution: 0.0625
 ```
 
 ---
@@ -114,7 +118,11 @@ in-vivo diagnostic neural inference on disposable lab-on-chip substrates.
 ```python
 p = get_profile("stanford_microfluidic")
 assert p.platform_class == "fluidic"
-print(f"Q-format: {p.q_format}")  # Q4.4
+print(f"{p.data_width}-bit words with {p.fraction} fractional bits")
+```
+
+```text
+8-bit words with 4 fractional bits
 ```
 
 ---
@@ -136,7 +144,8 @@ and Single Event Effects (SEE) tolerance. Deployed on ISS, Mars rovers.
 - Use TMR (Triple Modular Redundancy) for SEU hardening
 - Combine with `schedule_seu_scrubbing()` (§65) for configuration memory
 - Combine with `generate_fault_tree()` (§50) for DO-254 Level A
-- Combine with `score_supply_chain_risk()` (§36) for ITAR compliance
+- Compare vendors with `score_supply_chain_risk()` (§36); its export field is a
+  rough guess and no legal classification
 
 ```python
 from sc_neurocore.compiler.platforms import get_profile
@@ -151,7 +160,7 @@ ft = generate_fault_tree("sc_lif", {"v": "-(v)/tau + I"})
 scrub = schedule_seu_scrubbing(500_000, orbit_altitude_km=400)
 
 print(f"Platform: {p.name} ({p.vendor})")
-print(f"Risk: {risk.overall_risk}")
+print(f"Risk: {risk.risk_score}/100")
 print(f"Fault tree events: {len(ft.basic_events)}")
 print(f"Scrub interval: {scrub.interval_ms:.0f} ms")
 ```
@@ -170,7 +179,7 @@ following the SC-NeuroCore design pattern of zero side-effects (except for
 
 ### §52. CDC Analysis — `analyze_cdc()`
 
-```python
+```text
 def analyze_cdc(
     equations: dict[str, str],
     *,
@@ -192,7 +201,8 @@ are in different clock domains.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `crossings` | `list[dict]` | Each crossing with signal, domains, sync_type |
+| `crossings` | `list[dict[str, Any]]` | Each crossing with signal, domains, sync_type |
+| `violations` | `list[str]` | Descriptions of the unsafe crossings |
 | `total_crossings` | `int` | Total number of CDC crossings |
 | `safe` | `bool` | True if all crossings have synchronisers |
 
@@ -200,17 +210,21 @@ are in different clock domains.
 from sc_neurocore.compiler.intelligence import analyze_cdc
 
 report = analyze_cdc(
-    {"v": "u + I", "u": "v - threshold", "w": "slow_adaptation"},
-    clock_domains={"v": "clk_fast", "u": "clk_fast", "w": "clk_slow"},
+    {"v": "u + I", "u": "v - threshold"},
+    clock_domains={"v": "clk_fast", "u": "clk_slow"},
 )
 print(f"Crossings: {report.total_crossings}, Safe: {report.safe}")
+```
+
+```text
+Crossings: 2, Safe: True
 ```
 
 ---
 
 ### §53. TOML Profile Loader — `load_profiles_from_toml()`
 
-```python
+```text
 def load_profiles_from_toml(path: str) -> list[str]
 ```
 
@@ -231,6 +245,7 @@ modifying SC-NeuroCore source code.
 **TOML format**:
 
 ```toml
+# my_profiles.toml
 [[profile]]
 name = "my_chip"
 vendor = "MyVendor"
@@ -250,15 +265,21 @@ from sc_neurocore.compiler.platforms import get_profile
 
 loaded = load_profiles_from_toml("my_profiles.toml")
 p = get_profile(loaded[0])
+print(p.name, p.data_width, p.fraction)
+```
+
+```text
+my_chip 16 8
 ```
 
 ---
 
 ### §54. Multi-Die Floorplanning — `plan_multi_die_floorplan()`
 
-```python
+```text
 def plan_multi_die_floorplan(
     blocks: dict[str, int],
+    *,
     die_capacity: int = 1000,
     num_dies: int = 4,
 ) -> FloorplanResult
@@ -281,7 +302,9 @@ using a bin-packing algorithm.
 |-------|------|-------------|
 | `die_assignment` | `dict[str, int]` | Block → die number |
 | `die_utilization` | `dict[int, float]` | Die → utilisation fraction |
-| `overflow_blocks` | `list[str]` | Blocks that didn't fit |
+| `total_dies` | `int` | Number of dies in use |
+
+A block that fits on no die goes to the last one, whose utilisation is then above 1.
 
 ```python
 from sc_neurocore.compiler.intelligence import plan_multi_die_floorplan
@@ -291,14 +314,20 @@ result = plan_multi_die_floorplan(
     die_capacity=1000, num_dies=2,
 )
 for block, die in result.die_assignment.items():
-    print(f"  {block} → Die {die}")
+    print(f"{block} → Die {die}")
+```
+
+```text
+visual → Die 0
+auditory → Die 1
+motor → Die 1
 ```
 
 ---
 
 ### §55. Regression Watchdog — `check_regression()`
 
-```python
+```text
 def check_regression(
     baseline: dict[str, float],
     current: dict[str, float],
@@ -322,8 +351,8 @@ def check_regression(
 | Field | Type | Description |
 |-------|------|-------------|
 | `metric` | `str` | Metric name |
-| `baseline_value` | `float` | Baseline value |
-| `current_value` | `float` | Current value |
+| `baseline` | `float` | Baseline value |
+| `current` | `float` | Current value |
 | `delta_pct` | `float` | Percentage change |
 | `regression` | `bool` | True if regression detected |
 
@@ -343,48 +372,54 @@ for c in checks:
 
 ### §56. License Compliance — `check_license_compliance()`
 
-```python
+```text
 def check_license_compliance(
-    profile_name: str,
-    *,
-    required_license: str | None = None,
-) -> list[LicenseCheck]
+    project_license: str,
+    dependencies: dict[str, str],
+) -> LicenseCheck
 ```
 
-**Purpose**: Audit IP core and tool license compatibility for a target platform.
+**Purpose**: Compare the licences of the dependencies with the licence of the project.
+The comparison uses a small built-in table and is no legal advice.
 
 **Parameters**:
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `profile_name` | `str` | *required* | Target hardware profile |
-| `required_license` | `str \| None` | `None` | SPDX license to check against |
+| `project_license` | `str` | *required* | Licence of the project |
+| `dependencies` | `dict[str, str]` | *required* | Dependency name → licence |
 
-**Returns**: `list[LicenseCheck]` — each item has:
+**Returns**: `LicenseCheck` dataclass:
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `component` | `str` | IP component name |
-| `license` | `str` | Detected license |
-| `compatible` | `bool` | Compatible with required_license |
-| `notes` | `str` | Compatibility notes |
+| `compatible` | `bool` | True if no conflict was found |
+| `conflicts` | `list[str]` | Each dependency whose licence conflicts |
+| `licenses_found` | `list[str]` | Licences of the dependencies |
 
 ```python
 from sc_neurocore.compiler.intelligence import check_license_compliance
 
-checks = check_license_compliance("artix7", required_license="AGPL-3.0")
-for c in checks:
-    print(f"  {c.component}: {c.license} — {'✅' if c.compatible else '⚠️'}")
+result = check_license_compliance(
+    "Apache-2.0", {"numpy": "BSD-3", "gpl_ip_core": "GPL-3.0"},
+)
+print(result.compatible)
+for conflict in result.conflicts:
+    print(conflict)
+```
+
+```text
+False
+gpl_ip_core (GPL-3.0) incompatible with Apache-2.0
 ```
 
 ---
 
 ### §57. Power State Machine — `generate_power_state_machine()`
 
-```python
+```text
 def generate_power_state_machine(
     module_name: str,
-    equations: dict[str, str],
     *,
     states: list[str] | None = None,
 ) -> str
@@ -398,7 +433,6 @@ for dynamic power management.
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `module_name` | `str` | *required* | Module name |
-| `equations` | `dict[str, str]` | *required* | State variable equations |
 | `states` | `list[str] \| None` | `None` | Custom FSM states (default: ACTIVE/IDLE/SLEEP/HIBERNATE) |
 
 **Returns**: `str` — Synthesisable Verilog source code.
@@ -407,7 +441,7 @@ for dynamic power management.
 from sc_neurocore.compiler.intelligence import generate_power_state_machine
 
 verilog = generate_power_state_machine(
-    "sc_lif", {"v": "-(v)/tau + I"},
+    "sc_lif",
     states=["ACTIVE", "IDLE", "DEEP_SLEEP"],
 )
 with open("sc_lif_power_fsm.v", "w") as f:
@@ -418,8 +452,8 @@ with open("sc_lif_power_fsm.v", "w") as f:
 
 ### §58. Platform Discovery Hook — `register_platform_hook()`
 
-```python
-def register_platform_hook(hook_fn) -> None
+```text
+def register_platform_hook(hook_fn: Callable[[], list[HardwareProfile]]) -> None
 def discover_platforms() -> list[str]
 ```
 
@@ -451,13 +485,18 @@ def my_hw_scan():
 
 register_platform_hook(my_hw_scan)
 discovered = discover_platforms()
+print(discovered)
+```
+
+```text
+['lab_board']
 ```
 
 ---
 
 ### §59. Compilation Report — `generate_compilation_report()`
 
-```python
+```text
 def generate_compilation_report(
     module_name: str,
     equations: dict[str, str],

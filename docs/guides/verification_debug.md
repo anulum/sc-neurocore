@@ -16,7 +16,7 @@ security, and debug features** available in the compiler.
 |-------|---------|---|------|
 | Pre-RTL | ODE Stability | 43 | Eigenvalue analysis |
 | Pre-RTL | Model Complexity | 38 | Compute/memory/comm classifier |
-| RTL | Formal Equivalence | 26 | SAT-based sketch |
+| RTL | Equivalence Outline | 26 | Proof steps and assertion templates |
 | RTL | CDC Analysis | 52 | Clock domain crossing |
 | RTL | Side-Channel Lint | 31 | Timing/power leakage |
 | RTL | Auto-Testbench | 51 | Cocotb / UVM |
@@ -65,19 +65,22 @@ where λ = -1/τ. Critical dt = 2τ.
 
 ### Model Complexity Classification (§38)
 
-Determines whether your model is compute-bound, memory-bound, or
-communication-bound, and recommends the optimal platform class:
+Estimates from the equations whether a model is compute-bound, memory-bound or
+communication-bound, and names a matching kind of hardware:
 
 ```python
 from sc_neurocore.compiler.intelligence import classify_model_complexity
 
 cls = classify_model_complexity(
-    equations={"v": "g*m*m*m*h*(E-v) + g*n*n*n*n*(E-v)"},
-    num_neurons=100000,
-    num_synapses=10000000,
+    {"v": "g*m*m*m*h*(E-v) + g*n*n*n*n*(E-v)"},
 )
 print(f"Classification: {cls.classification}")
-print(f"Recommended class: {cls.recommended_class}")
+print(f"Recommended paradigm: {cls.recommended_paradigm}")
+```
+
+```text
+Classification: compute_bound
+Recommended paradigm: fpga
 ```
 
 ---
@@ -86,19 +89,21 @@ print(f"Recommended class: {cls.recommended_class}")
 
 ### Formal Equivalence Sketch (§26)
 
-Generates SystemVerilog assertions that prove bit-accurate equivalence
-between the Python ODE model and the generated Verilog:
+Writes down the steps of the argument that a module follows its equations, with an
+estimated error bound and one assertion template per state variable. It runs no
+solver and proves nothing by itself. The
+[Formal Verification Guide](formal_verification.md) describes the checks that run.
 
 ```python
 from sc_neurocore.compiler.intelligence import generate_equivalence_sketch
 
 sketch = generate_equivalence_sketch(
-    equations={"v": "-(v - v_rest) / tau + I"},
+    "sc_lif",
+    {"v": "-(v - v_rest) / tau + I"},
     data_width=16, fraction=8,
 )
-with open("equiv_check.sv", "w") as f:
-    f.write(sketch)
-# Run with: JasperGold, VC Formal, or EBMC
+with open("equivalence_outline.txt", "w", encoding="utf-8") as f:
+    f.write("\n".join([*sketch.proof_steps, *sketch.assertions]))
 ```
 
 ### CDC Analysis (§52)
@@ -145,32 +150,40 @@ with open("sc_lif_uvm_test.sv", "w") as f:
 
 ### Bit-True Simulation Kernel (§37)
 
-Generate C or Rust code that produces identical output to the Verilog RTL:
+Generate C or Rust code with the fixed-point multiply and the saturating step of the
+generated Verilog:
 
 ```python
 from sc_neurocore.compiler.intelligence import generate_bittrue_kernel
 
 c_code = generate_bittrue_kernel(
-    equations={"v": "-(v - v_rest) / tau + I"},
+    "sc_lif",
+    {"v": "-(v - v_rest) / tau + I"},
     data_width=16, fraction=8, language="c",
 )
 with open("sc_lif_bittrue.c", "w") as f:
     f.write(c_code)
-# Compile: gcc -O2 sc_lif_bittrue.c -o bittrue_sim
+# Compile to an object file: gcc -O2 -c sc_lif_bittrue.c
 ```
 
 ### Side-Channel Lint (§31)
 
-Detect timing and power side-channel vulnerabilities:
+Name operations in the equations whose timing or power can depend on the data:
 
 ```python
 from sc_neurocore.compiler.intelligence import lint_side_channels
 
-result = lint_side_channels(
+findings = lint_side_channels(
     equations={"v": "-(v) / tau + I * secret_weight"},
 )
-for finding in result.findings:
-    print(f"  ⚠️ {finding}")
+for finding in findings:
+    print(f"{finding.risk_level} {finding.category}: {finding.description}")
+```
+
+```text
+medium timing: Division in v — variable latency
+low power: Multiply in v — Hamming weight leakage
+medium power: Spike output toggles are data-dependent
 ```
 
 ### Hardware Trojan Lint (§60)

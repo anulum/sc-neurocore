@@ -180,17 +180,11 @@ The compiler accepts **any** `(data_width, fraction)` pair — the 11 named mode
 are CLI shortcuts, not limitations:
 
 ```python
-# Arbitrary format: Q6.10 (16-bit, 10 fractional)
-verilog = neuron.to_verilog(
-    module_name="sc_lif_custom",
-    data_width=16, fraction=10,
-)
+# The discrete map above in Q6.10 (16-bit, 10 fractional)
+verilog = compile_to_verilog(neuron, "scaled_map_q610", data_width=16, fraction=10)
 
-# 64-bit custom format: Q32.32
-verilog = neuron.to_verilog(
-    module_name="sc_lif_64",
-    data_width=64, fraction=32,
-)
+# The same map in a 64-bit format: Q32.32
+verilog = compile_to_verilog(neuron, "scaled_map_q3232", data_width=64, fraction=32)
 ```
 
 ## Block-Floating Pilot via quantizer API
@@ -199,15 +193,25 @@ Quantizer and adaptive-precision surfaces also parse block-floating formats such
 `BFP16E3X32`:
 
 ```python
+import numpy as np
+
 from sc_neurocore.compiler.quantizer import (
     quantize_block_floating,
     dequantize_block_floating,
 )
 
-weights = np.array([[0.1, 0.2], [0.3, 0.4]])
+weights = np.array([[1.5, -2.25], [30.0, 4.125]])
 q, exponents = quantize_block_floating(weights, fmt="BFP16E3X32")
 restored = dequantize_block_floating(q, exponents, fmt="BFP16E3X32")
+print(np.array_equal(restored, weights))
 ```
+
+```text
+True
+```
+
+The smallest step of this format is 0.125, so smaller weights round to zero or to
+a multiple of it. Choose a format whose step suits the weights.
 
 In this codepath, adaptive precision emits manifest metadata (`mantissa_bits`,
 `exponent_bits`, `block_size`) alongside fixed-point datapath emission.  The
@@ -234,8 +238,14 @@ Q16.16 inputs and saturated Q16.16 outputs:
 ```python
 from sc_neurocore.compiler.quantizer import compile_dense_block_floating
 
+inputs = np.array([1.0, -0.5])
 compiled = compile_dense_block_floating(weights, fmt="BFP16E3X32")
 outputs_q1616, overflow = compiled.forward_with_overflow(inputs)
+print(outputs_q1616 / 2**16, overflow)
+```
+
+```text
+[ 2.625  27.9375] [False False]
 ```
 
 This path is wired across the same deployment surfaces as the mixed fixed-point
@@ -304,6 +314,11 @@ from sc_neurocore.compiler.quantizer import QFormatMixed, compile_dense_mixed_pr
 
 compiled = compile_dense_mixed_precision(weights, fmt=QFormatMixed())
 outputs_q1616, overflow = compiled.forward_with_overflow(inputs)
+print(outputs_q1616 / 2**16, overflow)
+```
+
+```text
+[ 2.62489319 27.93771362] [False False]
 ```
 
 This path is wired across three implementation surfaces:

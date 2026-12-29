@@ -6,12 +6,11 @@
 
 # Multi-Target Deployment Guide
 
-SC-NeuroCore can deploy a single SNN model to **any combination** of 176
-hardware profiles across 38 platform classes.  This guide covers the
-complete multi-target deployment workflow from portability scoring through
-target recommendation, heterogeneous dispatch, multi-die floorplanning,
-and chiplet protocol mapping, with formal cost models for network
-partitioning and inter-chip bandwidth optimisation.
+SC-NeuroCore describes 194 hardware profiles in 38 platform classes. This guide
+follows one model from the portability score through target recommendation,
+heterogeneous dispatch and multi-die floorplanning to the chiplet links. The
+planning functions work on estimates from the equations and the profiles; none of
+them measures a device.
 
 ---
 
@@ -30,53 +29,49 @@ where $\mathcal{P}$ is the set of all profiles and $M$ is the model.
 
 ### 1.2 Target Recommendation Scoring
 
-Each candidate target $t$ is scored based on user constraints $C$:
+A profile outside the limits for clock frequency, word width or platform class is
+left out. Every other target $t$ starts with 50 points and receives a bonus for
+each property that holds:
 
 $$
-\text{score}(t) = \sum_{i} w_i \cdot \text{match}_i(t, C)
+\text{score}(t) = 50 + \sum_{i} b_i \cdot \mathbb{1}[\text{property}_i(t, M)]
 $$
 
-where $w_i$ are importance weights and $\text{match}_i$ measures
-how well the target satisfies constraint $i$ (power, frequency,
-width, cost).
+The properties are a word width that suits the number of operations in the model
+$M$, a DSP block, a clock above 500 MHz, a neuromorphic platform, and an edge
+platform for a model with at most two state variables.
 
 ### 1.3 Multi-Die Bin Packing
 
-Assigning neuron blocks to dies is a variant of the bin-packing
-problem.  Given $n$ blocks of sizes $s_1, \ldots, s_n$ and $k$ dies
-of capacity $D$:
+Assigning neuron blocks to dies is a bin-packing problem: $n$ blocks of sizes
+$s_1, \ldots, s_n$ go to $k$ dies of capacity $D$ with
 
 $$
-\min \sum_{j=1}^{k} \left(D - \sum_{i: \text{die}(i)=j} s_i\right)^2
+\sum_{i: \text{die}(i)=j} s_i \leq D \quad \text{for all } j.
 $$
 
-Subject to: $\sum_{i: \text{die}(i)=j} s_i \leq D$ for all $j$.
+`plan_multi_die_floorplan()` uses first-fit decreasing: the largest block comes
+first, and each block goes to the first die with room for it. A block that fits
+nowhere goes to the last die, whose utilisation is then above 1.
 
 ### 1.4 Network Partitioning (Inter-Chip Bandwidth)
 
-For graph $G = (V, E)$ partitioned into $k$ chips, the inter-chip
-bandwidth is:
+For a graph $G = (V, E)$ divided among $k$ chips, the number of connections
+between chips is
 
 $$
-B_{\text{inter}} = \sum_{(u,v) \in E} \mathbb{1}[\text{chip}(u) \neq \text{chip}(v)] \cdot w(u,v)
+B_{\text{inter}} = \sum_{(u,v) \in E} \mathbb{1}[\text{chip}(u) \neq \text{chip}(v)].
 $$
 
-The optimisation minimises $B_{\text{inter}}$ using spectral partitioning
-or METIS-style multi-level algorithms.
+`optimize_network_topology()` lowers it with a greedy rule: each neuron goes to the
+chip that already holds most of its targets and still has room. It compares the
+result with a round-robin assignment.
 
-### 1.5 UCIe Bandwidth Model
+### 1.5 UCIe Lanes
 
-UCIe die-to-die links provide:
-
-$$
-B_{\text{lane}} = R_{\text{data}} \times W_{\text{lane}} \times E_{\text{encoding}}
-$$
-
-For UCIe 2.0 at 32 GT/s with 64-bit lanes and 128b/130b encoding:
-
-$$
-B_{\text{lane}} = 32 \times 64 \times \frac{128}{130} \approx 2016 \text{ Gbps}
-$$
+`map_ucie_protocol()` gives every block one lane for each 32 bits of its width,
+rounded up, and multiplies the lanes by the stated bandwidth of a lane. Encoding
+and protocol overhead are not subtracted.
 
 ---
 
@@ -126,21 +121,38 @@ flowchart TB
 
 ## 3. Supported Configurations
 
-### 3.1 Platform Classes (31 total)
+### 3.1 Platform Classes
 
-| Class | Profiles | Example |
+The larger ones of the 38 classes:
+
+| Class | Profiles | Examples |
 |-------|:--------:|---------|
-| Xilinx/AMD FPGA | 25 | Artix-7, Kintex U+, Versal |
-| Intel/Altera FPGA | 15 | Cyclone V, Arria 10, Agilex |
-| Lattice FPGA | 8 | iCE40, ECP5, CrossLink-NX |
-| Efinix FPGA | 5 | Trion T20, Titanium Ti375 |
-| Gowin FPGA | 4 | GW1N, GW2A, GW5A |
-| Neuromorphic | 6 | Intel Loihi 2, SpiNNaker2 |
-| ASIC | 10 | TSMC 7nm, Samsung 5nm |
-| Compute-in-Memory | 5 | TSMC CIM, RRAM |
-| RISC-V SoC | 12 | PolarFire SoC, SiFive X280 |
-| MCU | 8 | MAX78000, RP2040 |
-| Space-Qualified | 6 | BAE RAD750, RT PolarFire |
+| `fpga` | 42 | Artix-7, Agilex, Speedster7t |
+| `accelerator` | 34 | Instinct MI300X, Inferentia2 |
+| `neuromorphic` | 14 | Akida 2, BrainScaleS-2 |
+| `emerging` | 8 | PCM/ReRAM, CIM-SRAM |
+| `risc_v_sovereign` | 5 | SiFive X280-AI, Veyron-V2 |
+| `in_memory` | 5 | HBM-PIM, UPMEM PIM-DRAM |
+| `edge_mcu` | 5 | MAX78000, RP2040 |
+| `photonic` | 5 | SmartLight, PACE2 |
+| `space_qualified` | 4 | RAD750, LEON5-FT |
+
+The example counts the profiles of every class:
+
+```python
+from collections import Counter
+
+from sc_neurocore.compiler.platforms import get_profile, list_profile_names
+
+classes = Counter(get_profile(name).platform_class for name in list_profile_names())
+print(f"{classes.total()} profiles in {len(classes)} classes")
+print(classes.most_common(9))
+```
+
+```text
+194 profiles in 38 classes
+[('fpga', 42), ('accelerator', 34), ('neuromorphic', 14), ('emerging', 8), ('risc_v_sovereign', 5), ('in_memory', 5), ('edge_mcu', 5), ('photonic', 5), ('space_qualified', 4)]
+```
 
 ### 3.2 Multi-Target Comparison Metrics
 
@@ -171,15 +183,19 @@ Use synthesis and timing reports to check the actual implementation.
 from sc_neurocore.compiler.intelligence import recommend_target
 
 recs = recommend_target(
-    constraints={
-        "max_power_mw": 500,
-        "min_freq_mhz": 100,
-        "max_width": 16,
-    },
-    top_k=5,
+    {"v": "-(v - v_rest) / tau + I"},
+    min_freq_mhz=100,
+    max_data_width=16,
+    top_n=3,
 )
 for r in recs:
-    print(f"  {r['name']:30s} score={r['score']:.2f}")
+    print(f"{r.profile_name:14s} score={r.score}")
+```
+
+```text
+max78000       score=80.0
+ainekko_rv     score=75.0
+cerebras_wse3  score=75.0
 ```
 
 ### 4.2 Portability Scoring
@@ -216,7 +232,17 @@ results = compile_multi_target(
 )
 
 table = format_comparison_table(results)
-print(table)
+print("\n".join(table.splitlines()[:7]))
+```
+
+```text
+| Target | Bits | Frac | DSPs | LUTs | FFs | Fmax | Guard | Overflow | Rounding |
+|--------|-----:|-----:|-----:|-----:|----:|-----:|------:|----------|----------|
+| artix7           |   18 |    9 |    2 |   36 |  36 |  450 |     2 | saturate | truncate |
+| ecp5             |   18 |    9 |    2 |   36 |  36 |  400 |     2 | saturate | truncate |
+| ice40            |   16 |    8 |    2 |   32 |  32 |  270 |     2 | saturate | truncate |
+| asic_16          |   16 |    8 |    0 |  160 |  32 |  N/A |     2 | saturate | nearest  |
+| loihi2           |   24 |   12 |    0 |  336 |  48 |  N/A |     2 | wrap     | truncate |
 ```
 
 ### 4.4 Heterogeneous Dispatch
@@ -225,21 +251,24 @@ print(table)
 from sc_neurocore.compiler.intelligence import plan_heterogeneous_dispatch
 
 plan = plan_heterogeneous_dispatch(
-    populations={
-        "retina": "max78000",           # Edge MCU (sensor)
-        "visual_cortex": "artix7",      # FPGA (processing)
-        "decision": "loihi2",           # Neuromorphic (learning)
-        "motor": "rp2040",              # MCU (actuation)
-    },
-    connections=[
-        ("retina", "visual_cortex"),
-        ("visual_cortex", "decision"),
-        ("decision", "motor"),
-    ],
+    {"v": "-(v)/tau + I", "u": "a*(b*v - u)", "w": "c*(v - w)"},
+    ["artix7", "rp2040"],
+    neuron_count=1000,
 )
-print(f"Populations: {len(plan.populations)}")
-print(f"Inter-chip links: {len(plan.inter_chip_links)}")
+for backend, variables in plan.backends.items():
+    print(f"{backend}: {variables}, {plan.total_neurons_per_backend[backend]} neurons")
+for barrier in plan.sync_barriers:
+    print(barrier)
 ```
+
+```text
+artix7: ['v', 'w'], 500 neurons
+rp2040: ['u'], 500 neurons
+sync_artix7_to_rp2040: barrier after timestep update
+```
+
+The state variables go to the backends one after another in the order of the
+equations.
 
 ### 4.5 Multi-Die Floorplanning
 
@@ -287,16 +316,24 @@ from sc_neurocore.compiler.intelligence import optimize_network_topology
 
 result = optimize_network_topology(
     adjacency={
-        "V1": ["V2", "V4"],
-        "V2": ["V1", "V4", "IT"],
-        "V4": ["V1", "V2", "IT"],
-        "IT": ["V2", "V4", "PFC"],
-        "PFC": ["IT", "M1"],
-        "M1": ["PFC"],
+        0: [1, 2],
+        1: [0, 2, 3],
+        2: [0, 1, 3],
+        3: [1, 2, 4],
+        4: [3, 5],
+        5: [4],
     },
     num_chips=2,
 )
+print(result.chip_assignment)
+print(f"{result.inter_chip_spikes} connections between the chips")
 print(f"Bandwidth reduction: {result.bandwidth_reduction:.1%}")
+```
+
+```text
+{0: 0, 1: 0, 2: 0, 3: 1, 4: 1, 5: 1}
+4 connections between the chips
+Bandwidth reduction: 60.0%
 ```
 
 ### 4.8 Supply Chain Risk Assessment
@@ -306,8 +343,18 @@ from sc_neurocore.compiler.intelligence import score_supply_chain_risk
 
 for target in ["artix7", "loihi2", "bae_rad750_sq", "tsmc_cim_n7"]:
     risk = score_supply_chain_risk(target)
-    print(f"  {target:20s} Risk: {risk.overall_risk}")
+    print(f"{target:14s} {risk.risk_score:4.0f}/100")
 ```
+
+```text
+artix7           10/100
+loihi2           10/100
+bae_rad750_sq    15/100
+tsmc_cim_n7      35/100
+```
+
+The score rests on built-in assumptions about the vendor and the platform class.
+It is a first comparison and no legal or commercial assessment.
 
 ### 4.9 Partial Reconfiguration
 
@@ -315,15 +362,19 @@ for target in ["artix7", "loihi2", "bae_rad750_sq", "tsmc_cim_n7"]:
 from sc_neurocore.compiler.intelligence import plan_partial_reconfiguration
 
 plan = plan_partial_reconfiguration(
-    regions={
-        "conv_layer_1": 5000,  # LUTs
-        "conv_layer_2": 4000,
-        "fc_layer": 3000,
-    },
-    total_luts=10000,
+    {"v": "-(v)/tau + I", "u": "a*(b*v - u)", "w": "c*(v - w)"},
+    max_regions=2,
+    time_slots=2,
 )
-print(f"Schedule: {plan.schedule}")
-print(f"Context switches: {plan.num_contexts}")
+print(plan.partitions[0])
+for step in plan.schedule:
+    print(step)
+```
+
+```text
+{'region_0': ['v', 'w'], 'region_1': ['u']}
+slot_0: load bitstream_0, activate 2 region(s)
+slot_1: load bitstream_1, activate 2 region(s)
 ```
 
 ---
@@ -354,86 +405,30 @@ print(f'Portable: {s.compatible_profiles}/{s.total_profiles} ({s.score}/100)')
 
 ---
 
-## 6. Generated Output Structure
+## 6. Component Inventory
 
-### 6.1 Comparison Table Format
-
-```text
-╔══════════════╦════════╦════════╦═══════╦═══════╦════════╗
-║ Target       ║ Bits   ║ DSPs   ║ LUTs  ║ Fmax  ║ Safe?  ║
-╠══════════════╬════════╬════════╬═══════╬═══════╬════════╣
-║ artix7       ║ 18     ║ 3      ║ ~120  ║ 450   ║ ✓      ║
-║ ecp5         ║ 16     ║ 2      ║ ~100  ║ 400   ║ ✓      ║
-║ ice40        ║ 16     ║ 0      ║ ~130  ║ 250   ║ ✓      ║
-║ loihi2       ║ 24     ║ N/A    ║ N/A   ║ N/A   ║ ✓      ║
-║ asic_16      ║ 16     ║ N/A    ║ ~80   ║ N/A   ║ ✓      ║
-╚══════════════╩════════╩════════╩═══════╩═══════╩════════╝
-```
-
-### 6.2 Heterogeneous Dispatch Plan
-
-```json
-{
-  "populations": {
-    "retina": {"target": "max78000", "neurons": 64},
-    "visual_cortex": {"target": "artix7", "neurons": 1024},
-    "decision": {"target": "loihi2", "neurons": 256}
-  },
-  "inter_chip_links": [
-    {"src": "retina", "dst": "visual_cortex", "protocol": "SPI"},
-    {"src": "visual_cortex", "dst": "decision", "protocol": "AER"}
-  ]
-}
-```
-
-### 6.3 SBOM Output (EU CRA Compliance)
+`generate_sbom()` returns a short internal inventory. It is not a schema-validated
+SBOM and no regulatory document.
 
 ```python
 from sc_neurocore.compiler.intelligence import generate_sbom
 
 for target in ["artix7", "loihi2", "sifive_x280_ai"]:
     sbom = generate_sbom("sc_cortex", target)
-    print(f"  {target}: {sbom.total_components} components")
+    print(f"{target}: {sbom.total_components} components, spec_compliant={sbom.spec_compliant}")
+```
+
+```text
+artix7: 3 components, spec_compliant=False
+loihi2: 3 components, spec_compliant=False
+sifive_x280_ai: 3 components, spec_compliant=False
 ```
 
 ---
 
-## 7. Performance Characteristics
+## 7. Test Suite and Verification
 
-### 7.1 Compilation Time by Target Count
-
-| Targets | Compile Time | Speedup (cached) |
-|:-------:|:------------:|:-----------------:|
-| 1 | ~50 ms | — |
-| 3 | ~150 ms | ~100 ms |
-| 5 | ~250 ms | ~120 ms |
-| 10 | ~500 ms | ~150 ms |
-| All 176 | ~8 s | ~2 s |
-
-### 7.2 Platform Comparison (LIF Q8.8)
-
-| Target | LUTs | DSPs | FFs | Max Freq | Power |
-|--------|:----:|:----:|:---:|:--------:|:-----:|
-| iCE40 HX8K | 120 | 0 | 30 | 250 MHz | 15 mW |
-| Artix-7 100T | 80 | 1 | 25 | 450 MHz | 20 mW |
-| ECP5 85F | 95 | 1 | 28 | 400 MHz | 18 mW |
-| Kintex U+ | 75 | 1 | 22 | 550 MHz | 25 mW |
-| ASIC 16nm | 60 | N/A | 20 | 1 GHz | 0.5 mW |
-
-### 7.3 Multi-Die Floorplan Quality
-
-| Blocks | Dies | Balancing | Runtime |
-|:------:|:----:|:---------:|:-------:|
-| 4 | 2 | 95% | < 1 ms |
-| 8 | 4 | 92% | < 5 ms |
-| 16 | 8 | 88% | < 20 ms |
-| 32 | 16 | 85% | < 100 ms |
-
----
-
-## 8. Test Suite and Verification
-
-### 8.1 Multi-Target Compilation Test
+### 7.1 Multi-Target Compilation Test
 
 ```bash
 python -c "
@@ -448,7 +443,7 @@ for r in results:
 "
 ```
 
-### 8.2 Portability Score Test
+### 7.2 Portability Score Test
 
 ```bash
 python -c "
@@ -461,20 +456,20 @@ print(f'Portability: {s.score}/100 — PASS')
 "
 ```
 
-### 8.3 Target Recommendation Test
+### 7.3 Target Recommendation Test
 
 ```bash
 python -c "
 from sc_neurocore.compiler.intelligence import recommend_target
 
-recs = recommend_target({'max_power_mw': 100, 'min_freq_mhz': 200}, top_k=3)
+recs = recommend_target({'v': '-(v)/tau + I'}, min_freq_mhz=200, top_n=3)
 assert len(recs) == 3
-assert all(r['score'] > 0 for r in recs)
-print(f'Top recommendation: {recs[0][\"name\"]} (score={recs[0][\"score\"]:.2f}) — PASS')
+assert all(r.score > 0 for r in recs)
+print(f'Top recommendation: {recs[0].profile_name} (score={recs[0].score}) — PASS')
 "
 ```
 
-### 8.4 Comparison Table Format Test
+### 7.4 Comparison Table Format Test
 
 ```bash
 python -c "
@@ -489,13 +484,13 @@ print('Comparison table: PASS')
 "
 ```
 
-### 8.5 E2E Pipeline Test
+### 7.5 E2E Pipeline Test
 
 ```bash
 python -m pytest tests/e2e/test_e2e_pipeline*.py -v -k "multi_target"
 ```
 
-### 8.6 Troubleshooting
+### 7.6 Troubleshooting
 
 | Symptom | Cause | Fix |
 |---------|-------|-----|
@@ -506,7 +501,7 @@ python -m pytest tests/e2e/test_e2e_pipeline*.py -v -k "multi_target"
 
 ---
 
-### 8.6 Digital Twin Generation
+### 7.7 Digital Twin Generation
 
 ```python
 from sc_neurocore.compiler.intelligence import generate_digital_twin
@@ -515,7 +510,7 @@ twin = generate_digital_twin("sc_cortex", equations, "artix7")
 # Deploy twin alongside hardware — compare on every cycle
 ```
 
-### 8.7 Memory Map Generation
+### 7.8 Memory Map Generation
 
 ```python
 from sc_neurocore.compiler.intelligence import generate_memory_map
@@ -532,7 +527,7 @@ for e in mmap.entries[:5]:
     print(f"  0x{e['address']:08X}: {e['name']} ({e['width']}b)")
 ```
 
-### 8.8 Complete Deployment Workflow
+### 7.9 Complete Deployment Workflow
 
 ```text
 ┌─────────────────────────────────────────────────┐
@@ -556,21 +551,16 @@ for e in mmap.entries[:5]:
 
 ## References
 
-1. **METIS graph partitioning:**
-   Karypis, G. & Kumar, V. "A Fast and High Quality Multilevel
-   Scheme for Partitioning Irregular Graphs." *SIAM J. Sci. Comput.*,
-   20(1):359–392, 1998.
-
-2. **UCIe specification:**
+1. **UCIe specification:**
    UCIe Consortium. "Universal Chiplet Interconnect Express
    Specification." v1.1, 2023.
 
-3. **Bin-packing algorithms:**
+2. **Bin-packing algorithms:**
    Coffman, E.G. *et al.* "Bin Packing Approximation Algorithms:
    Survey and Classification." *Handbook of Combinatorial
    Optimization*, Springer, 2013.
 
-4. **Heterogeneous SNN deployment:**
+3. **Heterogeneous SNN deployment:**
    Davies, M. *et al.* "Loihi: A Neuromorphic Manycore Processor
    with On-Chip Learning." *IEEE Micro*, 38(1), 2018.
 

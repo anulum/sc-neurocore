@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6893
+expected_file_count = 6894
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -1200,8 +1200,12 @@ path = "tests/test_docs_rust_analysis_page.py"
 rationale = "The page of the Rust analysis functions names every binding, and the ones without a binding."
 
 [[file]]
+path = "tests/test_docs_stated_signatures.py"
+rationale = "Hold the signatures and the result fields of the compiler references against the code."
+
+[[file]]
 path = "tests/test_docs_tutorials_in_order.py"
-rationale = "Run the examples of a tutorial in order, as a reader does who types them in one session."
+rationale = "Run the examples of a tutorial or a guide in order, as a reader does who types them in one session."
 
 [[file]]
 path = "tests/test_docs_user_manual.py"

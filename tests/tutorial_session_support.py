@@ -9,9 +9,10 @@
 """Run the examples of one tutorial in this process and compare what they print.
 
 ``python -m tests.tutorial_session_support PAGE FOLDER`` ends with 0 when every example of PAGE runs,
-in order and in FOLDER, and prints the output that the page states below it. The test starts it as a
-process of its own, because an example may set what a process can set only once, such as the number
-of threads of the Rust engine.
+in order and in FOLDER, and prints the output that the page states below it. A TOML file that the page
+shows with its name in the first line lies in FOLDER, as if the reader had saved it. The test starts
+the module as a process of its own, because an example may set what a process can set only once, such
+as the number of threads of the Rust engine.
 """
 
 from __future__ import annotations
@@ -24,10 +25,12 @@ from pathlib import Path
 
 #: An example and, below it, the output it states.
 EXAMPLE = re.compile(r"^```python\n(.*?)^```\n(?:\n```text\n(.*?)^```\n)?", re.M | re.S)
+#: A TOML file that the reader saves under the name in its first line.
+SAVED_FILE = re.compile(r"^```toml\n(# (\w+\.toml)\n.*?)^```\n", re.M | re.S)
 
 
 def run_examples(page: Path) -> str | None:
-    """Run the examples of a page one after another with the names of the earlier ones.
+    """Save the files of a page and run its examples in order with the names of the earlier ones.
 
     Parameters
     ----------
@@ -41,6 +44,8 @@ def run_examples(page: Path) -> str | None:
         every example prints what the page states.
     """
     text = page.read_text(encoding="utf-8")
+    for content, name in SAVED_FILE.findall(text):
+        Path(name).write_text(content, encoding="utf-8")
     names: dict[str, object] = {"__name__": "__main__"}
     for match in EXAMPLE.finditer(text):
         line = text.count("\n", 0, match.start()) + 2

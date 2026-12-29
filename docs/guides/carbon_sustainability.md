@@ -69,19 +69,26 @@ french_5yr = c.manufacturing_kg_co2 + (
 
 ### Duty-Cycled Operation
 
-Most neuromorphic systems are event-driven and spend most time sleeping.
-The energy schedule generator models this:
+With a small energy budget only some of the neurons can be updated in one epoch.
+The schedule names them and the resulting duty cycle:
 
 ```python
 from sc_neurocore.compiler.intelligence import generate_energy_schedule
 
 sched = generate_energy_schedule(
-    power_active_mw=100.0,   # during spike processing
-    power_sleep_mw=0.01,     # deep sleep
-    duty_cycle=0.05,         # active 5% of time
+    1000,                       # neurons
+    energy_budget_uj=2.5,       # per epoch
+    energy_per_neuron_nj=50.0,  # per update
+    epoch_duration_ms=10.0,
 )
-print(f"Average power: {sched.avg_power_mw:.2f} mW")
-print(f"Annual energy: {sched.annual_kwh:.4f} kWh")
+print(f"{sched.neurons_per_epoch} neurons per epoch, duty cycle {sched.duty_cycle:.0%}")
+average_mw = sched.energy_budget_uj / sched.epoch_duration_ms
+print(f"At most {average_mw:.2f} mW on average")
+```
+
+```text
+50 neurons per epoch, duty cycle 5%
+At most 0.25 mW on average
 ```
 
 ## Power State Machine (§57)

@@ -4,12 +4,12 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Tutorials run from their first example to their last
+# SC-NeuroCore — Tutorials and guides run from their first example to their last
 
-"""Run the examples of a tutorial in order, as a reader does who types them in one session.
+"""Run the examples of a tutorial or a guide in order, as a reader does who types them in one session.
 
 An example may use names of the ones before it. Where a block of output follows an example, the
-example prints exactly that. Every tutorial has a Python process of its own, like the reader's.
+example prints exactly that. Every page has a Python process of its own, like the reader's.
 """
 
 from __future__ import annotations
@@ -28,8 +28,8 @@ from tests.engine_requirement import require_engine
 from tests.tutorial_session_support import EXAMPLE
 
 REPOSITORY = Path(__file__).resolve().parents[1]
-TUTORIALS = REPOSITORY / "docs" / "tutorials"
-PAGES = (
+DOCUMENTS = REPOSITORY / "docs"
+TUTORIALS = (
     "01_stochastic_computing_fundamentals.md",
     "02_building_your_first_snn.md",
     "04_hyperdimensional_computing.md",
@@ -111,9 +111,39 @@ PAGES = (
     "83_topology.md",
     "84_few_shot.md",
 )
-#: Packages that a tutorial tells its reader to install.
+GUIDES = (
+    "ADVANCED_USAGE_PATTERNS.md",
+    "EXAMPLES.md",
+    "FOR_RESEARCH_LABS.md",
+    "alternative_paths.md",
+    "async_aer_hdl.md",
+    "carbon_sustainability.md",
+    "compiler_intelligence.md",
+    "dvs_pipeline.md",
+    "faq.md",
+    "formal_verification.md",
+    "function_call_domains.md",
+    "install_profiles.md",
+    "kuramoto_phase_hdl.md",
+    "multi_target_deployment.md",
+    "nas_guide.md",
+    "neuron_integrator_paths.md",
+    "pipeline_adaptive_precision.md",
+    "precision_modes.md",
+    "research_platforms.md",
+    "riscv_integration.md",
+    "side_channel_encoding.md",
+    "static_analysis_guide.md",
+    "stochastic_source_emitters.md",
+    "studio.md",
+    "supported_workflows.md",
+    "universal_coverage_api_reference.md",
+    "verification_debug.md",
+)
+PAGES = (*(f"tutorials/{name}" for name in TUTORIALS), *(f"guides/{name}" for name in GUIDES))
+#: Packages that a page tells its reader to install.
 EXTRAS = ("matplotlib", "nir", "pennylane", "sklearn", "torch")
-#: Programs that the examples of a tutorial start.
+#: Programs that the examples of a page start.
 PROGRAMS = ("iverilog", "sby")
 
 
@@ -123,7 +153,7 @@ def run_page(page: Path, folder: Path) -> subprocess.CompletedProcess[str]:
     Parameters
     ----------
     page : Path
-        The tutorial.
+        The tutorial or guide.
     folder : Path
         Empty folder in which the examples run.
 
@@ -146,30 +176,30 @@ def run_page(page: Path, folder: Path) -> subprocess.CompletedProcess[str]:
 
 
 @pytest.mark.parametrize("name", PAGES)
-def test_a_tutorial_runs_from_top_to_bottom(name: str, tmp_path: Path) -> None:
+def test_a_page_runs_from_top_to_bottom(name: str, tmp_path: Path) -> None:
     """Every example runs after the ones above it and prints the output the page states.
 
     Parameters
     ----------
     name : str
-        File name of the tutorial.
+        Path of the page below the folder of the documents.
     tmp_path : Path
         Empty folder in which the examples run.
     """
-    text = (TUTORIALS / name).read_text(encoding="utf-8")
+    text = (DOCUMENTS / name).read_text(encoding="utf-8")
     imported = set(re.findall(r"^ *(?:import|from) (\w+)", text, re.M))
     if "sc_neurocore_engine" in imported:
         require_engine()
     for package in EXTRAS:
         if package in imported and importlib.util.find_spec(package) is None:
-            pytest.skip(f"the tutorial uses {package}")
+            pytest.skip(f"the page uses {package}")
     for program in PROGRAMS:
         if f'"{program}"' in text and shutil.which(program) is None:
-            pytest.skip(f"the tutorial starts {program}")
+            pytest.skip(f"the page starts {program}")
     assert len(EXAMPLE.findall(text)) == len(
         re.findall(r"^\s*(?:`{3,}|~{3,})\s*(?:python|py)\b", text, re.M | re.I)
     )
-    ended = run_page(TUTORIALS / name, tmp_path)
+    ended = run_page(DOCUMENTS / name, tmp_path)
     assert ended.returncode == 0, ended.stdout + ended.stderr
 
 
@@ -188,3 +218,23 @@ def test_a_page_that_prints_something_else_is_refused(tmp_path: Path) -> None:
     )
     ended = run_page(page, tmp_path)
     assert (ended.returncode, ended.stdout) == (1, "page.md:8\nstated:\n3\nprinted:\n2\n\n")
+
+
+def test_an_example_reads_the_file_that_the_page_shows(tmp_path: Path) -> None:
+    """A TOML block with a file name in its first line lies in the folder of the examples.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Empty folder for the page.
+    """
+    page = tmp_path / "page.md"
+    page.write_text(
+        "```toml\n[unnamed]\n```\n\n```toml\n# saved.toml\nanswer = 42\n```\n\n"
+        "```python\nimport os, tomllib\n\nwith open('saved.toml', 'rb') as f:\n"
+        "    print(tomllib.load(f), sorted(os.listdir()))\n```\n\n"
+        "```text\n{'answer': 42} ['page.md', 'saved.toml']\n```\n",
+        encoding="utf-8",
+    )
+    ended = run_page(page, tmp_path)
+    assert (ended.returncode, ended.stdout) == (0, "")

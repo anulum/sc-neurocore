@@ -26,23 +26,34 @@ extensibility, security, reliability, and advanced co-design capabilities.
 
 ### §26. Formal Equivalence Sketch — `generate_equivalence_sketch()`
 
-Generates a formal equivalence checking sketch (SAT-based) to verify that
-the compiled Verilog exactly matches the original ODE semantics within
-fixed-point tolerance bounds.
+Writes down the argument that a compiled module follows its equations: the
+steps, an estimate of the accumulated fixed-point error and one assertion
+template per state variable. It runs no solver and reads no Verilog, so it is an
+outline for a proof and not a proof. The
+[Formal Verification Guide](formal_verification.md) describes the checks that run.
 
 ```python
 from sc_neurocore.compiler.intelligence import generate_equivalence_sketch
 
 sketch = generate_equivalence_sketch(
-    equations={"v": "-(v - v_rest) / tau + I"},
+    "sc_lif",
+    {"v": "-(v - v_rest) / tau + I"},
     data_width=16, fraction=8,
 )
-# sketch contains SystemVerilog assertions + SAT constraints
-print(sketch[:200])
+print(sketch.quantisation_bound)
+for step in sketch.proof_steps[:4]:
+    print(step)
 ```
 
-**Use case**: Post-compilation formal verification. Proves bit-accurate
-equivalence between Python model and generated RTL.
+```text
+0.0078125
+1. Source ODE: 1 state variable(s)
+   v' = -(v - v_rest) / tau + I
+2. Fixed-point format: Q7.8 (16-bit, LSB = 0.00390625)
+3. Quantisation error bound: ε ≤ 0.001953125 per operation
+```
+
+**Use case**: A starting point for the verification plan of a generated module.
 
 ---
 
@@ -55,12 +66,17 @@ Separates fast (membrane dynamics, ~1ms) from slow (synaptic plasticity,
 from sc_neurocore.compiler.intelligence import partition_timescales
 
 result = partition_timescales(
-    equations={"v": "fast dynamics", "w": "slow adaptation"},
+    equations={"v": "-(v - w) / tau_m", "w": "(v - w) / tau_w"},
     time_constants={"v": 1.0, "w": 100.0},
     threshold_ratio=10.0,
 )
-print(result.fast_partition)  # ['v']
-print(result.slow_partition)  # ['w']
+print(list(result.fast_equations), list(result.slow_equations))
+print(f"The slow clock runs {result.slow_clock_div} times slower.")
+```
+
+```text
+['v'] ['w']
+The slow clock runs 100 times slower.
 ```
 
 **Use case**: Power reduction via clock gating slow variables.
@@ -69,22 +85,30 @@ print(result.slow_partition)  # ['w']
 
 ### §28. Provenance Chain — `generate_provenance_chain()`
 
-Creates a cryptographic audit trail from model definition through compilation
-to deployment, enabling full traceability for safety-critical applications.
+Records the equations, the compile settings and the Verilog text as a chain of
+SHA-256 digests: each record names the digest of the one before it. The records
+carry no signature, so they show that a file changed but not who made it.
 
 ```python
 from sc_neurocore.compiler.intelligence import generate_provenance_chain
 
 chain = generate_provenance_chain(
-    equations={"v": "-(v)/tau + I"},
-    profile_name="artix7",
-    author="lab_name",
+    "sc_lif",
+    {"v": "-(v)/tau + I"},
+    verilog_source="module sc_lif(); endmodule",
+    target="artix7",
 )
-print(chain.chain_hash)  # SHA-256 of full pipeline
-print(chain.stages)      # list of provenance records
+for record in chain:
+    print(record.stage, record.output_hash[:12])
 ```
 
-**Use case**: DO-254 audit compliance, reproducibility.
+```text
+source_equations 9d0d0edb7220
+compilation_config 3c989247b458
+verilog_generation 12d1e473e763
+```
+
+**Use case**: Finding out which equations and settings a stored module belongs to.
 
 ---
 
@@ -113,26 +137,34 @@ for entry in entries[:3]:
 
 ### §30. Energy Schedule — `generate_energy_schedule()`
 
-Generates a time-domain power schedule for duty-cycled operation, including
-sleep/wake transitions and energy budgeting.
+Chooses which neurons are updated in one epoch so that their updates stay within
+an energy budget. Neurons named in `priority_neurons` come first.
 
 ```python
 from sc_neurocore.compiler.intelligence import generate_energy_schedule
 
 sched = generate_energy_schedule(
-    power_active_mw=100.0,
-    power_sleep_mw=0.1,
-    duty_cycle=0.3,
+    1000,
+    energy_budget_uj=10.0,
+    energy_per_neuron_nj=50.0,
+    priority_neurons=[7, 3],
 )
-print(f"Average: {sched.avg_power_mw} mW")
+print(f"{sched.neurons_per_epoch} of {sched.total_neurons} neurons per epoch")
+print(f"First: {sched.update_order[:4]}")
+```
+
+```text
+200 of 1000 neurons per epoch
+First: [7, 3, 0, 1]
 ```
 
 ---
 
 ### §31. Side-Channel Lint — `lint_side_channels()`
 
-Detects potential side-channel leakage (timing, power) in neuron
-implementations that could compromise model IP or cryptographic parameters.
+Reads the text of the equations and names operations whose timing or power can
+depend on the data: conditionals, divisions, multiplications and the spike output.
+It does not examine the generated circuit.
 
 ```python
 from sc_neurocore.compiler.intelligence import lint_side_channels
@@ -140,44 +172,64 @@ from sc_neurocore.compiler.intelligence import lint_side_channels
 warnings = lint_side_channels(
     equations={"v": "-(v - v_rest) / tau + I * weight"},
 )
-for w in warnings.findings:
-    print(w)  # e.g., "data-dependent branch on 'weight'"
+for w in warnings:
+    print(f"{w.risk_level} {w.category}: {w.description}")
+```
+
+```text
+medium timing: Division in v — variable latency
+low power: Multiply in v — Hamming weight leakage
+medium power: Spike output toggles are data-dependent
 ```
 
 ---
 
 ### §32. Drift Compensation — `generate_drift_compensator()`
 
-Generates analog drift compensation logic for memristive and ferroelectric
-devices where synaptic weights degrade over time.
+Generates the timer that requests a refresh of analog weights, for memristive and
+ferroelectric devices whose weights drift. The interval is the time in which the
+stated drift rate uses up the tolerance.
 
 ```python
 from sc_neurocore.compiler.intelligence import generate_drift_compensator
 
-verilog = generate_drift_compensator(
-    num_weights=256,
-    drift_model="logarithmic",
+drift = generate_drift_compensator(
+    "sc_synapse_array",
+    drift_rate_per_day=0.02,
+    max_drift_tolerance=0.01,
 )
-print(verilog[:200])  # Verilog refresh controller
+print(f"Refresh every {drift.refresh_interval_ms / 3_600_000:.0f} hours")
+with open("sc_synapse_array_drift_ctrl.v", "w") as f:
+    f.write(drift.verilog_controller)
+```
+
+```text
+Refresh every 12 hours
 ```
 
 ---
 
 ### §33. Heterogeneous Dispatch — `plan_heterogeneous_dispatch()`
 
-Plans multi-target compilation where different neuron populations execute on
-different hardware platforms simultaneously (e.g., sensory on FPGA, cortical
-on neuromorphic, motor on MCU).
+Divides the state variables of one model among several kinds of hardware, one
+after another in the order of the equations, and divides the neurons evenly. The
+speed-up is an estimate that assumes 85 % parallel efficiency.
 
 ```python
 from sc_neurocore.compiler.intelligence import plan_heterogeneous_dispatch
 
 plan = plan_heterogeneous_dispatch(
-    populations={"sensory": "artix7", "cortical": "loihi2", "motor": "rp2040"},
-    connections=[("sensory", "cortical"), ("cortical", "motor")],
+    {"v": "-(v)/tau + I", "w": "a*(v - w)"},
+    ["artix7", "rp2040"],
+    neuron_count=1000,
 )
-for p, target in plan.assignments.items():
-    print(f"{p} → {target}")
+for backend, variables in plan.backends.items():
+    print(f"{backend}: {variables}, {plan.total_neurons_per_backend[backend]} neurons")
+```
+
+```text
+artix7: ['v'], 500 neurons
+rp2040: ['w'], 500 neurons
 ```
 
 ---
@@ -186,104 +238,153 @@ for p, target in plan.assignments.items():
 
 ### §34. Auto-Target Recommender — `recommend_target()`
 
-Given a set of constraints (power budget, latency, cost), automatically
-recommends the optimal hardware platform from the live registry of 194 profiles.
+Ranks the 194 hardware profiles for a model. The clock frequency, the word width
+and the platform class are limits; the number of operations, a DSP block and the
+kind of platform decide the order. The profiles state no power, so `max_power_mw`
+has no effect.
 
 ```python
 from sc_neurocore.compiler.intelligence import recommend_target
 
 recs = recommend_target(
-    constraints={"max_power_mw": 500, "min_freq_mhz": 100, "max_width": 16},
-    top_k=5,
+    {"v": "-(v - v_rest) / tau + I"},
+    min_freq_mhz=100,
+    max_data_width=16,
+    top_n=3,
 )
 for r in recs:
-    print(f"{r['name']} (score: {r['score']:.2f})")
+    print(f"{r.profile_name} (score {r.score}): {r.rationale}")
 ```
 
-**Use case**: "Just tell me what chip to use for my model."
+```text
+max78000 (score 80.0): Analog Devices MAX78000: Q4.4, edge_mcu, 100 MHz
+ainekko_rv (score 75.0): Ainekko ET-Mirai: Q4.4, accelerator, 1000 MHz
+cerebras_wse3 (score 75.0): Cerebras WSE-3: Q8.8, accelerator, 1000 MHz
+```
+
+**Use case**: A short list of platforms to examine for a model.
 
 ---
 
 ### §35. Partial Reconfiguration Planner — `plan_partial_reconfiguration()`
 
-Plans FPGA Dynamic Partial Reconfiguration (DPR) to time-multiplex different
-SNN layers on the same fabric, reducing area by 2-4×.
+Lays out FPGA dynamic partial reconfiguration: which state variables lie in which
+region and which bitstream is loaded in which time slot. It estimates no area.
 
 ```python
 from sc_neurocore.compiler.intelligence import plan_partial_reconfiguration
 
 plan = plan_partial_reconfiguration(
-    regions={"region_a": 500, "region_b": 300},
-    total_luts=20000,
+    {"v": "-(v)/tau + I", "u": "a*(b*v - u)"},
+    max_regions=2,
+    time_slots=2,
 )
-print(plan.schedule)
+print(plan.partitions[0])
+for step in plan.schedule:
+    print(step)
+```
+
+```text
+{'region_0': ['v'], 'region_1': ['u']}
+slot_0: load bitstream_0, activate 2 region(s)
+slot_1: load bitstream_1, activate 2 region(s)
 ```
 
 ---
 
 ### §36. Supply Chain Risk Scorer — `score_supply_chain_risk()`
 
-Profiles geopolitical, sole-source, and ITAR risk for each hardware target,
-enabling informed procurement decisions.
+Scores a hardware target from 0 to 100 (higher is riskier) from built-in
+assumptions about its vendor and its platform class. The score and the
+`export_control` field are rough guesses for a first comparison; they are no legal
+classification.
 
 ```python
 from sc_neurocore.compiler.intelligence import score_supply_chain_risk
 
 risk = score_supply_chain_risk("loihi2")
-print(f"Risk: {risk.overall_risk}")
+print(f"Risk: {risk.risk_score}/100")
 print(f"Factors: {risk.risk_factors}")
+print(f"Alternatives: {risk.alternatives}")
+```
+
+```text
+Risk: 10.0/100
+Factors: ['Standard commercial supply']
+Alternatives: ['akida', 'akida2', 'brainscales2']
 ```
 
 ---
 
 ### §37. Bit-True Simulation Kernel — `generate_bittrue_kernel()`
 
-Generates C or Rust source code that produces bit-identical output to the
-Verilog RTL, enabling software-in-the-loop (SIL) verification.
+Generates C or Rust source with the fixed-point multiply and the saturating step
+of the generated Verilog, for a comparison in software. Each state variable
+advances by one Euler step of unit length. For the kernel of a whole neuron use
+`generate_bittrue_kernel_from_neuron()`.
 
 ```python
 from sc_neurocore.compiler.intelligence import generate_bittrue_kernel
 
 code = generate_bittrue_kernel(
-    equations={"v": "-(v - v_rest) / tau + I"},
+    "sc_lif",
+    {"v": "-(v - v_rest) / tau + I"},
     data_width=16, fraction=8,
     language="c",
 )
-print(code[:300])  # C source with fixed-point arithmetic
+print("\n".join(code.splitlines()[:2]))
+```
+
+```text
+/* Bit-true simulation kernel for sc_lif */
+/* SC-NeuroCore — Q7.8 (16-bit), saturate overflow, truncate rounding */
 ```
 
 ---
 
 ### §38. Model Complexity Classifier — `classify_model_complexity()`
 
-Classifies a model as memory-bound, compute-bound, or communication-bound,
-then routes to the optimal paradigm (PIM, FPGA, or optical).
+Classifies a model as memory-bound, compute-bound or communication-bound from the
+number of its operations and state variables and of the references between them,
+and names a matching kind of hardware (`in_memory`, `fpga` or `cgra`).
 
 ```python
 from sc_neurocore.compiler.intelligence import classify_model_complexity
 
 cls = classify_model_complexity(
-    equations={"v": "a*b + c*d", "u": "e*f"},
-    num_neurons=10000,
-    num_synapses=1000000,
+    {"v": "u", "u": "w", "w": "x", "x": "y", "y": "-v"},
 )
-print(cls.classification)     # "memory_bound"
-print(cls.recommended_class)  # "in_memory"
+print(cls.classification)
+print(cls.recommended_paradigm)
+```
+
+```text
+memory_bound
+in_memory
 ```
 
 ---
 
 ### §39. Cross-Compilation Cache — `CompilationCache`
 
-Memoized compilation cache enabling O(1) retrieval of repeated compilations.
+Keeps compile results in memory under their equations, target and fixed-point
+format, and counts hits and misses.
 
 ```python
 from sc_neurocore.compiler.intelligence import CompilationCache
 
 cache = CompilationCache()
-cache.store("lif_artix7", {"verilog": "...", "timing": "..."})
-hit = cache.lookup("lif_artix7")
-print(hit is not None)  # True
+equations = {"v": "-(v)/tau + I"}
+cache.put(equations, "artix7", 16, 8, {"verilog": "module sc_lif(); endmodule"})
+print(cache.get(equations, "artix7", 16, 8))
+print(cache.get(equations, "ecp5", 16, 8))
+print(f"{cache.hits} hit, {cache.misses} miss")
+```
+
+```text
+{'verilog': 'module sc_lif(); endmodule'}
+None
+1 hit, 1 miss
 ```
 
 ---
@@ -305,17 +406,24 @@ print(f"Status: {t.pass_fail}")
 
 ### §41. Network Topology Optimiser — `optimize_network_topology()`
 
-Minimises inter-chip spike bandwidth in multi-chip SNN deployments using
-graph partitioning.
+Assigns neurons to chips one after another, each to the chip with most of its
+targets that still has room, and compares the connections between chips with a
+round-robin assignment. Neurons are named by their index.
 
 ```python
 from sc_neurocore.compiler.intelligence import optimize_network_topology
 
 result = optimize_network_topology(
-    adjacency={"a": ["b", "c"], "b": ["c"], "c": ["a"]},
+    adjacency={0: [1, 2], 1: [0, 2], 2: [0, 1], 3: [4, 5], 4: [3, 5], 5: [3, 4]},
     num_chips=2,
 )
+print(result.chip_assignment)
 print(f"Bandwidth reduction: {result.bandwidth_reduction:.1%}")
+```
+
+```text
+{0: 0, 1: 0, 2: 0, 3: 1, 4: 1, 5: 1}
+Bandwidth reduction: 100.0%
 ```
 
 ---
@@ -351,7 +459,7 @@ graph = import_nir_graph(nir_data, framework="snnTorch")
 print(graph.equations)  # ODE equations ready for compilation
 ```
 
-**Use case**: Train in PyTorch/snnTorch → export NIR → compile to any of 165 targets.
+**Use case**: Train in PyTorch/snnTorch → export NIR → compile to any of the 194 profiles.
 
 ---
 
@@ -577,10 +685,15 @@ from sc_neurocore.compiler.intelligence import load_profiles_from_toml
 from sc_neurocore.compiler.platforms import get_profile
 
 loaded = load_profiles_from_toml("my_custom_profiles.toml")
-print(loaded)  # ['my_asic_v2']
+print(loaded)
 
 p = get_profile("my_asic_v2")
 print(f"{p.vendor} {p.family}: Q{p.data_width-p.fraction}.{p.fraction}")
+```
+
+```text
+['my_asic_v2']
+InternalDesign ASIC-v2: Q12.12
 ```
 
 **Any future hardware platform can be added with zero code changes.**
@@ -752,6 +865,8 @@ with open("compilation_report.md", "w") as f:
 
 ## Usage Patterns
 
+The patterns use the imports and the names of the sections above.
+
 ### Pattern 1: Train → Import → Compile → Deploy
 
 ```python
@@ -764,24 +879,26 @@ graph = import_nir_graph(nir_data, framework="snnTorch")
 stability = verify_ode_stability(graph.equations, dt=0.1)
 assert stability.stable
 
-# 5. Auto-select target
-recs = recommend_target(constraints={"max_power_mw": 500})
+# 5. Rank the targets
+recs = recommend_target(graph.equations, min_freq_mhz=100)
 
 # 6. Report resource estimates and example scenarios
-report = generate_compilation_report("my_snn", graph.equations, recs[0]["name"])
+report = generate_compilation_report("my_snn", graph.equations, recs[0].profile_name)
 ```
 
-### Pattern 2: Safety-Critical Certification Pipeline
+### Pattern 2: Evidence for a Safety Review
 
 ```python
-# 1. Generate compliance matrix
-matrix = generate_compliance_matrix("DO-254", equations, "artix7")
+equations = {"v": "-(v)/tau + I"}
+
+# 1. Checklist of the clauses; each one is a gap until its evidence is named
+matrix = generate_compliance_matrix("sc_lif", standards=["DO-254"], has_tmr=True)
 
 # 2. Generate fault tree
 ft = generate_fault_tree("sc_lif", equations)
 
 # 3. Generate provenance chain
-chain = generate_provenance_chain(equations, "artix7", "lab_name")
+chain = generate_provenance_chain("sc_lif", equations, target="artix7")
 
 # 4. Predict reliability
 rel = predict_reliability(voltage_v=0.9, temperature_c=85)
@@ -793,11 +910,11 @@ tb = generate_testbench("sc_lif", equations)
 ### Pattern 3: Custom Platform Registration
 
 ```python
-# Option A: TOML file (no code changes)
-loaded = load_profiles_from_toml("my_platforms.toml")
+# Option A: TOML file (no code changes), the one of §53
+loaded = load_profiles_from_toml("my_custom_profiles.toml")
 
-# Option B: Runtime hook (vendor SDK)
-register_platform_hook(my_vendor_discovery_fn)
+# Option B: Runtime hook (vendor SDK), the one of §58
+register_platform_hook(vendor_x_profiles)
 discover_platforms()
 
 # Option C: Auto-construct from a hardware specification
@@ -984,10 +1101,18 @@ devices using ambient energy (solar, RF, thermal, piezoelectric).
 from sc_neurocore.compiler.intelligence import model_energy_harvest
 
 eh = model_energy_harvest(
-    power_mw=50.0, harvester_type="solar", environment="indoor"
+    50.0,  # power of the design in µW
+    harvester_type="solar", harvester_area_cm2=2.0, environment="indoor",
 )
+print(f"Harvested: {eh.harvester_power_uw} µW")
 print(f"Energy positive: {eh.energy_positive}")
 print(f"Duty cycle: {eh.recommended_duty_cycle:.2f}")
+```
+
+```text
+Harvested: 20.0 µW
+Energy positive: False
+Duty cycle: 0.40
 ```
 
 ---
@@ -1000,8 +1125,12 @@ derated timing bounds to ensure the hardware meets timing closure years after de
 ```python
 from sc_neurocore.compiler.intelligence import predict_aging
 
-aging = predict_aging(fmax_mhz=500.0, years=10, temperature_c=85.0)
+aging = predict_aging(500.0, years=10, temperature_c=25.0)
 print(f"Degraded Fmax: {aging.degraded_fmax_mhz} MHz")
+```
+
+```text
+Degraded Fmax: 477.5 MHz
 ```
 
 ---

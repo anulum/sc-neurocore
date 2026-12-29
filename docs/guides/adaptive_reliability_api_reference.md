@@ -15,27 +15,27 @@ compiler intelligence features and research platform classes.
 
 ### §68. Approximate Computing Configurator
 
-**`configure_approximation(equations, max_error_pct=5.0)`**
+**`configure_approximation(equations, *, target_savings_pct=30.0, max_error_pct=5.0)`**
 Trades precision for energy by identifying variables that can tolerate reduced bit-widths or aggressive truncation.
 
 ### §69. Energy Harvesting Modeler
 
-**`model_energy_harvest(power_mw, harvester_type="solar", environment="indoor")`**
+**`model_energy_harvest(design_power_uw, *, harvester_type="solar", harvester_area_cm2=1.0, environment="indoor")`**
 Analyses the feasibility of running the compiled design on batteryless edge devices using ambient energy.
 
 ### §70. Aging-Aware Timing Predictor
 
-**`predict_aging(fmax_mhz, years=10, temperature_c=85.0)`**
+**`predict_aging(initial_fmax_mhz, *, voltage_v=0.9, temperature_c=85.0, years=10.0)`**
 Predicts circuit degradation over time due to NBTI and HCI, generating derated timing bounds.
 
 ### §71. DVFS Controller Generator
 
-**`generate_dvfs_controller(module_name)`**
+**`generate_dvfs_controller(module_name, *, operating_points=None, spike_rate_thresholds=None)`**
 Generates a dynamic voltage and frequency scaling (DVFS) state machine that scales performance based on network spike rate.
 
 ### §72. Pareto Frontier Explorer
 
-**`explore_pareto(equations)`**
+**`explore_pareto(equations, *, widths=None, pipeline_depths=None)`**
 Sweeps compilation parameters to find the non-dominated set of configurations balancing power, area, and latency.
 
 ### §73. Post-Quantum IP Content-Digest Boundary
@@ -45,17 +45,17 @@ Computes a canonical SHA3-256 content digest over the module name and all equati
 
 ### §74. Statistical Fault Injector
 
-**`run_fault_campaign(equations)`**
+**`run_fault_campaign(equations, data_width=16, *, num_injections=1000, seed=42)`**
 Runs a statistical fault injection campaign to measure the Soft Error Rate (SER) and Silent Data Corruption (SDC) rate.
 
 ### §75. Static Timing Closer
 
-**`verify_timing_closure(equations, target_freq_mhz=250.0)`**
+**`verify_timing_closure(equations, *, target_freq_mhz=250.0, data_width=16)`**
 Performs formal static timing analysis (STA) on the generated RTL to verify critical path delays.
 
 ### §76. Telemetry Ingestor
 
-**`ingest_telemetry(hw_data, twin_data, drift_threshold=0.05)`**
+**`ingest_telemetry(telemetry_data, twin_states, *, drift_threshold=0.1)`**
 Closes the loop between physical hardware and the compiler's digital twin by ingesting physical telemetry.
 
 ## Frontier Hardware Platforms

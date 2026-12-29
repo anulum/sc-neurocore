@@ -330,7 +330,8 @@ ISS, Mars rovers, and deep-space missions.
 
 - Use TMR (Triple Modular Redundancy) via §7 SEU hardening
 - Combine with §50 fault tree for DO-254 Level A certification
-- Use supply chain risk scorer (§36) for ITAR compliance
+- Compare vendors with the supply chain risk scorer (§36); it gives no export
+  classification to rely on
 
 ```python
 from sc_neurocore.compiler.platforms import get_profile
@@ -341,7 +342,7 @@ from sc_neurocore.compiler.intelligence import (
 p = get_profile("bae_rad750_sq")
 risk = score_supply_chain_risk("bae_rad750_sq")
 ft = generate_fault_tree("sc_lif", {"v": "-(v)/tau + I"})
-print(f"Risk: {risk.overall_risk}")
+print(f"Risk: {risk.risk_score}/100")
 print(f"Fault tree events: {len(ft.basic_events)}")
 ```
 
@@ -418,7 +419,7 @@ deployment for government, defence, and critical infrastructure.
 - Open ISA: no license fees or export restrictions
 - Use UCIe protocol mapper (§64) for chiplet-based designs
 - Combine with SBOM generator (§61) for EU CRA compliance
-- Supply chain risk score (§36) will be LOW for all RISC-V
+- The supply chain risk score (§36) of all five is 15 of 100
 
 ```python
 from sc_neurocore.compiler.platforms import get_profile
@@ -426,7 +427,11 @@ from sc_neurocore.compiler.intelligence import score_supply_chain_risk
 
 p = get_profile("sifive_x280_ai")
 risk = score_supply_chain_risk("sifive_x280_ai")
-print(f"Open ISA — Risk: {risk.overall_risk}")
+print(f"Risk: {risk.risk_score}/100")
+```
+
+```text
+Risk: 15.0/100
 ```
 
 ---
@@ -471,7 +476,11 @@ notes = "Custom FPGA board with Xilinx UltraScale+."
 from sc_neurocore.compiler.intelligence import load_profiles_from_toml
 
 loaded = load_profiles_from_toml("my_lab_profiles.toml")
-print(f"Loaded: {loaded}")  # ['my_custom_asic', 'my_fpga_board']
+print(f"Loaded: {loaded}")
+```
+
+```text
+Loaded: ['my_custom_asic', 'my_fpga_board']
 ```
 
 ### Method 2: Runtime Discovery Hook (Vendor SDK)
