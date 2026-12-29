@@ -25,15 +25,6 @@
 
 `timescale 1ns / 1ps
 
-`ifdef SHD_TEST_LATCH
-// Functional low-transparent gate for the IHP adapter. No cell delays.
-module sg13g2_lgcp_1(input wire CLK, GATE, output wire GCLK);
-    reg held;
-    always @(*) if (!CLK) held <= GATE;
-    assign GCLK = CLK && held;
-endmodule
-`endif
-
 module tb_sc_shd_event_axi;
     parameter integer FRAC_BITS          = 0;
     parameter integer THETA1             = 1;

@@ -43,6 +43,7 @@ def test_ctrl_completion_edge(latch: bool, tmp_path: Path) -> None:
     if latch:
         gate = EVENT_DIR / "tech/generic/cells_clkgate.v"
         sources[sources.index(gate)] = EVENT_DIR / "tech/ihp_sg13g2/cells_clkgate.v"
+        sources.append(REPO_ROOT / "tests/fixtures/shd_event/sg13g2_lgcp_1.v")
     top = "tb_sc_shd_event_axi"
     subprocess.run(
         [
@@ -52,7 +53,6 @@ def test_ctrl_completion_edge(latch: bool, tmp_path: Path) -> None:
             top,
             "-I",
             str(EVENT_DIR),
-            *(["-DSHD_TEST_LATCH"] if latch else []),
             f"-P{top}.MAX_WORDS=32",
             f"-P{top}.THETA1=72",
             f"-P{top}.THETA2=51",
