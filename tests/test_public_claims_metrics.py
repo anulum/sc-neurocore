@@ -139,7 +139,9 @@ def _compact_whitespace(text: str) -> str:
 def _public_markdown_files() -> list[Path]:
     """Return tracked public Markdown claim surfaces for slogan checks."""
     root = _repo_root()
-    candidates = [root / "README.md", root / "ROADMAP.md", root / "ARCHITECTURE.md"]
+    candidates = [
+        root / name for name in ("README.md", "ROADMAP.md", "ARCHITECTURE.md", "VALIDATION.md")
+    ]
     candidates.extend((root / "docs").rglob("*.md"))
     candidates.extend((root / "paper").rglob("*.md"))
     excluded_parts = {
@@ -367,6 +369,7 @@ def test_every_public_formal_count_matches_hdl_inventory() -> None:
 
     assert stale == []
     assert {
+        "VALIDATION.md",
         "docs/architecture/package_architecture.md",
         "docs/benchmarks/comparison.md",
         "docs/guides/FOR_RESEARCH_LABS.md",

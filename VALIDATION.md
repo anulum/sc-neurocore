@@ -15,7 +15,7 @@
 | Python unit/integration | — | `pytest tests/` over every tracked test module; the README's generated capability table gives the current test-file count |
 | Rust engine | CI-listed | `cargo test --manifest-path engine/Cargo.toml` |
 | Bridge (PyO3) | — | Maturin build + Python import smoke test |
-| HDL formal verification | 92 proof jobs | SymbiYosys `.sby` jobs under `hdl/formal/` (catalogue model checks and legacy SC cores; the README's count is test-bound) |
+| HDL formal verification | 95 proof jobs | SymbiYosys `.sby` jobs under `hdl/formal/` (catalogue model checks and legacy SC cores; a test compares this count with the files) |
 
 CI runs tests on Python 3.14 and 3.15 (Ubuntu) and the Rust engine tests on Ubuntu, Windows and macOS.
 
