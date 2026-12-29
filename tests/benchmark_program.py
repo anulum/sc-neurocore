@@ -294,6 +294,8 @@ class BenchmarkHost:
                     "CARGO_TARGET_DIR": str(self.repository / "cargo-target"),
                     # The programs give Cargo 300 s for all safety modules. Without optimisation they need a third.
                     "CARGO_PROFILE_RELEASE_OPT_LEVEL": "0",
+                    # A host may ask for coloured text, whose control characters would stand in the report.
+                    "CARGO_TERM_COLOR": "never",
                     **(environment or {}),
                 },
                 capture_output=True,
