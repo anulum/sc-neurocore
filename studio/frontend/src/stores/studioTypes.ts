@@ -294,6 +294,8 @@ export interface StudioState extends StudioSettledEquations {
   pipelineRunning: boolean;
   trainingJobId: string | null;
   trainingStatus: string;
+  /** The selected run's public failure, until dismissed or another run is opened. */
+  trainingRunNotice: string | null;
   trainingEpochs: TrainingEpochMetrics[];
   trainingJobs: TrainingJobSummary[];
   trainingJobsLoading: boolean;

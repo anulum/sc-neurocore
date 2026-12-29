@@ -16,7 +16,7 @@ import type { Window } from "happy-dom";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { downloadTrainingCheckpoint, fetchTrainingJobs, fetchTrainingStatus, startTraining, stopTraining } from "../api/client";
-import { candidateWorkers, jobReaches, retainTrainingList, startCandidateTestServer, wire, type CandidateTestServer } from "../candidateTestServer";
+import { candidateWorkers, jobReaches, observeCandidateRequests, retainTrainingList, startCandidateTestServer, wire, type CandidateTestServer } from "../candidateTestServer";
 import { parseStudioJson } from "../studioJson";
 import { studioTrainingKey } from "../studioExperimentKey";
 import { connectStudioTrainingEventSource } from "../studioTrainingStream";
@@ -32,12 +32,7 @@ const get = useStudioStore.getState;
 let server: CandidateTestServer | undefined;
 /** The live service, and an address where nothing listens. */
 let origin = "", gone = "";
-/** Every request of the page as it leaves, by method and path. */
-const requests: string[] = [];
-/** The requests whose answer is kept from the page: told once it has arrived, let through once released. */
-const holds = new Map<string, { arrived: () => void; gate: Promise<void> }>();
-/** Lets every kept answer through; also after a case that failed before it did, so that no later case waits. */
-const releases: (() => void)[] = [];
+const { requests, interceptor, holdAnswer, releaseAnswers } = observeCandidateRequests();
 
 beforeAll(async () => {
   const listener = createServer();
@@ -49,24 +44,17 @@ beforeAll(async () => {
   server = await startCandidateTestServer();
   origin = server.origin;
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
-  const line = (request: { method: string; url: string }) => `${request.method} ${new URL(request.url).pathname}`;
-  settings.interceptor = {
-    beforeAsyncRequest: async ({ request }) => { requests.push(line(request)); },
-    // Only the delivery of a real answer waits; nothing in it is read or changed.
-    afterAsyncResponse: async ({ request }) => {
-      const hold = holds.get(line(request));
-      if (hold === undefined) return;
-      holds.delete(line(request));
-      hold.arrived();
-      await hold.gate;
-    },
-  };
+  settings.interceptor = interceptor;
 });
 
 beforeEach(() => { requests.length = 0; dom.happyDOM.setURL(origin); });
-afterEach(() => {
-  holds.clear();
-  for (const release of releases.splice(0)) release();
+afterEach(async () => {
+  releaseAnswers();
+  dom.happyDOM.setURL(origin);
+  await get().logoutBrowserUser();
+  await dom.happyDOM.waitUntilComplete();
+  expect(get().trainingJobId).toBeNull();
+  await dom.happyDOM.abort();
   useStudioStore.setState(initial, true);
 });
 
@@ -126,20 +114,6 @@ describe.each([
     expect(get()[field]).toEqual(offered);
   });
 });
-
-/**
- * Keep the next answer to a request from the page.
- *
- * @param line - The request's method and path.
- * @returns How to wait until the service has answered, and how to let the answer through.
- */
-function holdAnswer(line: string): { answered: Promise<void>; release: () => void } {
-  let release: () => void = () => undefined;
-  const gate = new Promise<void>((resolve) => { release = resolve; });
-  releases.push(release);
-  const answered = new Promise<void>((resolve) => { holds.set(line, { arrived: resolve, gate }); });
-  return { answered, release };
-}
 
 const JOBS = "GET /api/training/jobs", START = "POST /api/training/start", STOP = "POST /api/training/stop";
 const ATTACH = "POST /api/studio/training/weight-restore/attach", IMPORT = "POST /api/training/checkpoint/import";
@@ -637,35 +611,66 @@ describe("the runs of the service", () => {
       get().setTrainingConfig("epochs", 1_000_000);
       await get().startTraining();
       const started = get().trainingJobId;
+      if (started === null) throw new Error("The worker had no job.");
       const own = async () => (await candidateWorkers(server)).filter((id) => !before.includes(id));
       await expect.poll(own, { interval: 50 }).toHaveLength(1);
       for (const id of await own()) process.kill(id, "SIGKILL");
       await expect.poll(() => get().trainingStatus, { interval: 50 }).toBe("failed");
-      const said = get().error;
+      const said = get().trainingRunNotice;
       expect(said).toMatch(/\S/);
       await expect.poll(() => listedAs(started), { interval: 50 }).toBe("failed");
       // Whoever waits for such a run to complete is told at once how it ended and why.
-      const waiting = jobReaches(() => fetchTrainingStatus(started ?? ""), "completed").then(() => "completed", String);
-      const { error } = await fetchTrainingStatus(started ?? "");
-      const late = new Promise((resolve) => { setTimeout(resolve, hostTime(120_000), "still waiting"); });
-      expect(await Promise.race([waiting, late]))
-        .toBe(`Error: The job is failed, not completed; the service says: ${String(error)}`);
+      const waiting = jobReaches(() => fetchTrainingStatus(started), "completed").then(() => "completed", String);
+      const { error } = await fetchTrainingStatus(started);
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const late = new Promise<string>((resolve) => {
+        timer = setTimeout(resolve, hostTime(120_000), "still waiting");
+      });
+      const result = await Promise.race([waiting, late]).finally(() => { clearTimeout(timer); });
+      expect(result).toBe(`Error: The job is failed, not completed; the service says: ${String(error)}`);
       expect(error).toMatch(/\S/);
+      expect(said).toBe(error);
 
-      // Followed again, it is known to have failed: its events only bring a new list.
-      await get().selectTrainingJob(started ?? "");
+      // The stored reason is visible before replay. Only the list changes when the stream ends.
+      const retained = { trainingStatus: "failed", trainingRunNotice: error, error: null };
+      await get().selectTrainingJob(started);
       const lists = asked(JOBS);
-      expect(get()).toMatchObject({ trainingStatus: "failed", error: null });
-      await expect.poll(() => asked(JOBS), { interval: 20 }).toBe(lists + 1);
-      expect(get()).toMatchObject({ trainingStatus: "failed", error: null });
+      expect(get()).toMatchObject(retained);
+      await expect.poll(() => [asked(JOBS), get().trainingJobsLoading], { interval: 20 })
+        .toEqual([lists + 1, false]);
+      expect(get()).toMatchObject(retained);
 
-      // Events that arrive once another run is followed ask for nothing and say nothing.
-      const deliver = await followKept(started ?? "");
-      useStudioStore.setState({ trainingJobId: finished, trainingStatus: "running" });
+      // Another choice fails to load while the original event is in flight. A late
+      // event must not start a list refresh that would erase the new read error.
+      const deliver = await followKept(started);
+      expect(get()).toMatchObject(retained);
+      dom.happyDOM.setURL(gone);
+      await get().selectTrainingJob(running);
+      expect(get().trainingJobsError).toBe(await refusal(`/api/training/status/${running}`));
+      dom.happyDOM.setURL(origin);
+      const afterRefusal = get();
       requests.length = 0;
       expect(await deliver()).toBe("failed");
       expect(requests).toEqual([]);
-      expect(get()).toMatchObject({ trainingStatus: "running", error: null });
+      expect(get()).toBe(afterRefusal);
+
+      await get().selectTrainingJob(running);
+      await expect.poll(() => get().trainingEpochs.length).toBeGreaterThan(0);
+      expect(get()).toMatchObject({ trainingJobId: running, trainingStatus: "running", trainingRunNotice: null, error: null });
+
+      // A former user's failure must not appear after the reader has signed out.
+      const answer = holdAnswer(statusOf(started));
+      const pending = get().selectTrainingJob(started);
+      await answer.answered;
+      await get().logoutBrowserUser();
+      const signedOut = get();
+      expect(signedOut).toMatchObject({ trainingJobId: null, trainingStatus: "idle", trainingRunNotice: null });
+      requests.length = 0;
+      answer.release();
+      await pending;
+      await dom.happyDOM.waitUntilComplete();
+      expect(requests).toEqual([]);
+      expect(get()).toBe(signedOut);
     });
 
     it("say nothing of their end, or of its loss, once another run is followed", async () => {
@@ -919,7 +924,7 @@ describe("the runs of the service", () => {
 
   describe("are let go when the reader signs out", () => {
     const SIGNED_OUT = { trainingJobId: null, trainingStatus: "idle", trainingJobs: [], trainingEpochs: [], trainingJobsLoading: false,
-      trainingJobsError: null, trainingWeightAttach: null, trainingWeightRestorePlan: null, error: null };
+      trainingJobsError: null, trainingRunNotice: null, trainingWeightAttach: null, trainingWeightRestorePlan: null, error: null };
     let checkpoint = "";
 
     beforeAll(async () => { checkpoint = await (await downloadTrainingCheckpoint(finished)).text(); });

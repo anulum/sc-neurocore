@@ -49,6 +49,7 @@ export interface TrainingStartStatePatch {
   trainingPreregistrationVerdict: null;
   trainingConversionResult: null;
   trainingStatus: "starting";
+  trainingRunNotice: null;
   trainingWeightRestorePlan: null;
   trainingWeightRestoreVerification: null;
   trainingWeightAttach: null;
@@ -74,7 +75,7 @@ export interface TrainingStartedStatePatch {
 
 /** A durable run selected for observation, without changing project settings. */
 export interface TrainingRecoveredStatePatch {
-  error: null;
+  trainingRunNotice: string | null;
   trainingJobId: string;
   trainingStatus: string;
   trainingEpochs: [];
@@ -108,7 +109,7 @@ export interface TrainingTerminalStatePatch {
 
 /** The run reported a problem over its stream. */
 export interface TrainingStreamErrorStatePatch {
-  error: string;
+  trainingRunNotice: string;
   trainingStatus: "failed";
 }
 
@@ -216,6 +217,7 @@ export function trainingStartState(): TrainingStartStatePatch {
     trainingPreregistrationVerdict: null,
     trainingConversionResult: null,
     trainingStatus: "starting",
+    trainingRunNotice: null,
     trainingWeightRestorePlan: null,
     trainingWeightRestoreVerification: null,
     trainingWeightAttach: null,
@@ -244,6 +246,7 @@ export function trainingSignedOutState(): TrainingSignedOutStatePatch {
     trainingObservedConfig: null,
     trainingPreregistrationVerdict: null,
     trainingStatus: "idle",
+    trainingRunNotice: null,
     trainingWeightAttach: null,
     trainingWeightLiveAttach: null,
     trainingLiveAttachOutcome: null,
@@ -277,6 +280,7 @@ export function trainingStartedState(jobId: string): TrainingStartedStatePatch {
  * @param observedConfig - Verified configuration, or null for an old row.
  * @param verdict - The run's preregistered verdict, or null when none was declared or readable.
  * @param conversion - A conversion run's converted and source accuracy, or null.
+ * @param publicError - The reason returned by the selected run's status endpoint.
  * @returns The selected observation state.
  */
 export function trainingRecoveredState(
@@ -285,9 +289,11 @@ export function trainingRecoveredState(
   observedConfig: StudioProjectTrainingConfig | null,
   verdict: TrainingPreregistrationVerdict | null = null,
   conversion: TrainingConversionResult | null = null,
+  publicError: string | null = null,
 ): TrainingRecoveredStatePatch {
   return {
-    error: null,
+    // Selection can finish while an unrelated operation is reporting its own error.
+    trainingRunNotice: status === "failed" && typeof publicError === "string" ? publicError : null,
     trainingJobId: jobId,
     trainingStatus: status,
     trainingEpochs: [],
@@ -352,7 +358,7 @@ export function trainingTerminalState(
  */
 export function trainingStreamErrorState(message: string): TrainingStreamErrorStatePatch {
   return {
-    error: message,
+    trainingRunNotice: message,
     trainingStatus: "failed",
   };
 }
@@ -400,6 +406,7 @@ export function trainingCheckpointImportedState(
   return {
     ...trainingRecoveredState(imported.source_job_id, `checkpoint:${imported.source_status}`, null),
     activeTab: "train",
+    error: null,
     trainingConfig,
     trainingWeightMaterialization: null,
     trainingWeightRestorePlan: imported.weight_restore_plan,

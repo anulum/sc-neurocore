@@ -14,7 +14,7 @@ import type { Window } from "happy-dom";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { attachTrainingWeights, attachTrainingWeightsLive, downloadTrainingCheckpoint, fetchTrainingStatus, restoreTrainingWeights, startTraining, stopTraining } from "../api/client";
-import { jobReaches, startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
+import { jobReaches, observeCandidateRequests, startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import { parseStudioJson } from "../studioJson";
 import { studioTrainingKey } from "../studioExperimentKey";
 import { connectStudioTrainingEventSource } from "../studioTrainingStream";
@@ -36,12 +36,7 @@ let server: CandidateTestServer | undefined;
 let origin = "";
 /** A finished run, one that goes on for as long as these cases take, and the finished run's checkpoint. */
 let finished = "", running = "", checkpoint = "";
-/** Every request of the page as it leaves, by method and path. */
-const requests: string[] = [];
-/** The requests whose answer is kept from the page: told once it has arrived, let through once released. */
-const holds = new Map<string, { arrived: () => void; gate: Promise<void> }>();
-/** Lets every kept answer through; also after a case that failed before it did, so that no later case waits. */
-const releases: (() => void)[] = [];
+const { requests, interceptor, holdAnswer, releaseAnswers } = observeCandidateRequests();
 /** The files the page saved, each read while its address was live. */
 const saved: { name: string; text: Promise<string> }[] = [];
 const watch = (event: Event) => {
@@ -77,24 +72,12 @@ beforeAll(async () => {
       onError: (message) => { reject(new Error(message)); }, onTerminal: (status) => { reject(new Error(status)); },
     });
   });
-  const line = (request: { method: string; url: string }) => `${request.method} ${new URL(request.url).pathname}`;
-  settings.interceptor = {
-    beforeAsyncRequest: async ({ request }) => { requests.push(line(request)); },
-    // Only the delivery of a real answer waits; nothing in it is read or changed.
-    afterAsyncResponse: async ({ request }) => {
-      const hold = holds.get(line(request));
-      if (hold === undefined) return;
-      holds.delete(line(request));
-      hold.arrived();
-      await hold.gate;
-    },
-  };
+  settings.interceptor = interceptor;
 });
 
 beforeEach(() => { requests.length = 0; saved.length = 0; dom.happyDOM.setURL(origin); });
 afterEach(async () => {
-  holds.clear();
-  for (const release of releases.splice(0)) release();
+  releaseAnswers();
   // Signing out closes the active stream. Let pending reads finish before clearing the next page.
   await get().logoutBrowserUser();
   await dom.happyDOM.waitUntilComplete();
@@ -113,20 +96,6 @@ afterAll(async () => {
   navigation.disableFallbackToSetURL = original.navigation.fallback;
   await server?.stop();
 });
-
-/**
- * Keep the next answer to a request from the page.
- *
- * @param line - The request's method and path.
- * @returns How to wait until the service has answered, and how to let the answer through.
- */
-function holdAnswer(line: string): { answered: Promise<void>; release: () => void } {
-  let release: () => void = () => undefined;
-  const gate = new Promise<void>((resolve) => { release = resolve; });
-  releases.push(release);
-  const answered = new Promise<void>((resolve) => { holds.set(line, { arrived: resolve, gate }); });
-  return { answered, release };
-}
 
 /**
  * What the client itself says of a request that fails.

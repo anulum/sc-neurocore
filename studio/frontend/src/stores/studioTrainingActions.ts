@@ -279,7 +279,7 @@ export function createStudioTrainingActions(
       const verdict = readTrainingPreregistrationVerdict(retained.preregistration_verdict);
       const conversion = readTrainingConversionResult(retained.final_metrics);
       set({
-        ...trainingRecoveredState(jobId, status, observedConfig, verdict, conversion),
+        ...trainingRecoveredState(jobId, status, observedConfig, verdict, conversion, retained.error),
         trainingJobsError: null,
       });
       observeTrainingStream(jobId);

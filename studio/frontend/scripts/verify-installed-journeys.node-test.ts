@@ -40,6 +40,7 @@ const identities = [
   "characterisation-sine", "characterisation-late-result", "keyboard-import-dialogue", "keyboard-catalogue-dialogue",
   "keyboard-welcome-dialogue", "refused-edit-recovery",
   "native-model-step", "recurrence-clock", "project-restart", "training-checkpoint-transfer",
+  "training-failure-reopen",
   "outdated-precision", "outdated-refused-settings", "outdated-comparison",
   "outdated-sweep", "outdated-characterisation", "outdated-plot",
   "trace-seed-and-drive", "trace-pointer", "trace-panel-resize", "trace-zoom",

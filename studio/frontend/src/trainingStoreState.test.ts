@@ -128,6 +128,7 @@ describe("training store state helpers", () => {
       trainingPreregistrationVerdict: null,
       trainingConversionResult: null,
       trainingStatus: "starting",
+      trainingRunNotice: null,
       trainingWeightRestorePlan: null,
       trainingWeightRestoreVerification: null,
       trainingWeightAttach: null,
@@ -147,7 +148,7 @@ describe("training store state helpers", () => {
     expect(trainingTerminalState("completed")).toEqual({ trainingStatus: "completed" });
     expect(trainingTerminalState("interrupted")).toEqual({ trainingStatus: "interrupted" });
     expect(trainingStreamErrorState("diverged")).toEqual({
-      error: "diverged",
+      trainingRunNotice: "diverged",
       trainingStatus: "failed",
     });
     expect(trainingStreamDisconnectedState()).toEqual({ trainingStatus: "disconnected" });
@@ -206,6 +207,7 @@ describe("training store state helpers", () => {
       trainingEpochs: [],
       trainingJobId: "sj_training",
       trainingStatus: "checkpoint:completed",
+      trainingRunNotice: null,
       trainingObservedConfig: null,
       trainingExperimentKey: null,
       trainingConversionResult: null,

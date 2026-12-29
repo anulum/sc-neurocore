@@ -32,9 +32,15 @@ the Studio bearer header. The token is never placed in the stream URL and
 redirects are refused. Closing the monitor stream aborts the pending read.
 On opening the Training Monitor, the browser loads retained training runs and
 observes the newest one. Selecting another run fetches its current status and
-replays its persisted metric stream. If the stream disconnects, `Refresh runs`
-rechecks the selected run and reconnects its stream. A retained run's
-configuration is shown separately from the editable project settings. Rows
+replays its persisted metric stream. For a failed run, the monitor shows the
+service's recorded reason as soon as the status arrives, even after the
+service restarts. **Dismiss** closes that message. Replaying events and
+refreshing the list leave it closed. Select a different run and return to the
+failed one to read the reason again.
+
+If the stream disconnects, **Refresh runs** rechecks the selected run and
+reconnects its stream. A retained run's configuration is shown separately
+from the editable project settings. Rows
 admitted before the configuration snapshot say `config not recorded`; checkpoint
 export is unavailable for those rows. Runs with a retained configuration can
 export a portable checkpoint after API restart. Reattachment does not claim a

@@ -62,7 +62,7 @@ export const studioInitialData = {
   deletedProjects: [], deletedProjectsError: null, pipelineResult: null, pipelineRunning: false, pipelineInputRevision: 0,
   synthTarget: "ice40", synthTargetRevision: 0, synthResult: null, synthEstimate: null, multiTargetResult: null,
   latestSynthesisJobId: null, latestMultiTargetSynthesisJobId: null, toolsAvailable: null, toolsAvailableError: null,
-  trainingJobId: null, trainingStatus: "idle", trainingEpochs: [],
+  trainingJobId: null, trainingStatus: "idle", trainingRunNotice: null, trainingEpochs: [],
   trainingJobs: [], trainingJobsLoading: false, trainingJobsError: null,
   trainingObservedConfig: null, trainingPreregistrationVerdict: null, trainingConversionResult: null,
   trainingWeightRestorePlan: null, trainingWeightRestoreVerification: null,

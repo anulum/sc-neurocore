@@ -16,6 +16,8 @@ import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { setTimeout as delay } from "node:timers/promises";
 
+import type { Window } from "happy-dom";
+
 import { hostTime, serviceJobSeconds } from "./hostTime.ts";
 
 /** One actual FastAPI server, with an exclusively owned durable job root. */
@@ -318,4 +320,54 @@ export async function candidateWorkers(server: CandidateTestServer | undefined):
   const threads = `/proc/${String(server?.pid)}/task`;
   const lists = await Promise.all((await readdir(threads)).map((id) => readFile(join(threads, id, "children"), "utf8").catch(() => "")));
   return lists.join(" ").split(" ").filter((id) => id.trim() !== "").map(Number);
+}
+
+/**
+ * Observe one page's requests to a real Studio server. A case can pause delivery
+ * after the server has answered to reproduce two operations finishing out of order.
+ * Both the requests and their responses pass through unchanged.
+ *
+ * @returns An interceptor, a request history and controls for waiting and release.
+ */
+export function observeCandidateRequests() {
+  const requests: string[] = [];
+  const holds = new Map<string, { arrived: () => void; gate: Promise<void> }>();
+  const releases: (() => void)[] = [];
+  const line = (request: { method: string; url: string }) => `${request.method} ${new URL(request.url).pathname}`;
+  const interceptor: NonNullable<Window["happyDOM"]["settings"]["fetch"]["interceptor"]> = {
+    beforeAsyncRequest: ({ request }) => {
+      requests.push(line(request));
+      return Promise.resolve();
+    },
+    // Only the delivery of a real answer waits; nothing in it is read or changed.
+    afterAsyncResponse: async ({ request }) => {
+      const hold = holds.get(line(request));
+      if (hold === undefined) return;
+      holds.delete(line(request));
+      hold.arrived();
+      await hold.gate;
+    },
+  };
+
+  /**
+   * Keep the next answer to a request from the page.
+   *
+   * @param line - The request's method and path.
+   * @returns How to wait until the service has answered, and how to let the answer through.
+   */
+  function holdAnswer(line: string): { answered: Promise<void>; release: () => void } {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    releases.push(release);
+    const answered = new Promise<void>((resolve) => { holds.set(line, { arrived: resolve, gate }); });
+    return { answered, release };
+  }
+
+  /** Unblock every pending reader, including one whose assertion threw before release. */
+  function releaseAnswers(): void {
+    holds.clear();
+    for (const release of releases.splice(0)) release();
+  }
+
+  return { requests, interceptor, holdAnswer, releaseAnswers };
 }

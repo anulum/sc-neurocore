@@ -127,7 +127,9 @@ data path/download arrangement. A synthetic accuracy result is a demonstration
 of that task; it is not an MNIST or event-dataset benchmark.
 
 A retained run's configuration is shown separately from editable project
-settings. **Refresh runs** reconnects status and metrics after interruption.
+settings. To see why a run failed, select it in **Retained run**. Its recorded
+reason appears in a banner. **Dismiss** closes that message without clearing
+other notices. **Refresh runs** reconnects status and metrics after interruption.
 An `unknown` run has uncertain liveness; refresh before starting or stopping
 another run under that selection. Reattachment does not qualify new training
 for an experiment edited since the run was submitted.
