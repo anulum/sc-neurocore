@@ -29,10 +29,10 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 from pathlib import Path
 import re
-import runpy
-import shutil
+import subprocess
 import sys
 import zlib
 
@@ -43,6 +43,7 @@ import pytest
 from tools import cosim_shd_event_axi as axi_cosim
 from tools import cosim_shd_event_core as core_cosim
 from tools import shd_int_reference as ref
+from tools.host_limits import time_limit
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 EVENT_DIR = REPO_ROOT / "hdl" / "shd_event"
@@ -53,7 +54,7 @@ PYNQ_DRIVER = REPO_ROOT / "hdl" / "pynq" / "sc_shd_driver.py"
 SBY_FILE = REPO_ROOT / "hdl" / "formal" / "sc_shd_event_axi.sby"
 FORMAL_V = REPO_ROOT / "hdl" / "formal" / "sc_shd_event_axi_formal.v"
 FIXTURE_NETWORK = REPO_ROOT / "hdl" / "fixtures" / "shd_int_network.json"
-SIM_TIMEOUT_S = 900.0
+SIM_TIMEOUT_S = time_limit(900.0)
 
 
 def _trained_net() -> ref.IntNetwork:
@@ -254,51 +255,101 @@ def test_negative_protocol_suite(target: str, tmp_path: Path) -> None:
         )
 
 
-def test_cli_and_validation_refusals(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    """CLI entrypoint and fail-closed parameter/simulator/output refusals behave as specified."""
+@pytest.fixture
+def axi_arguments(tmp_path: Path) -> list[str]:
+    """Write a complete network and one binary sample labelled by the integer reference."""
     net = _trained_net()
     net_path = tmp_path / "net.json"
-    net_path.write_text(net.to_json() + "\n", encoding="utf-8")
-
-    b_frames = _binary_frames(21, 4)
-    npz_path = tmp_path / "bin_bundle.npz"
+    net_path.write_text(net.to_json(), encoding="utf-8")
+    frames = _binary_frames(21, 4)
+    bundle = tmp_path / "bin_bundle.npz"
     np.savez(
-        npz_path,
-        frames=b_frames,
-        lengths=np.array([4], dtype=np.int64),
-        labels=np.array([int(np.argmax(ref.run(net, b_frames)))], dtype=np.int64),
+        bundle,
+        frames=frames,
+        lengths=np.array([len(frames)], dtype=np.int64),
+        labels=np.array([int(np.argmax(ref.run(net, frames)))], dtype=np.int64),
     )
+    return [str(net_path), str(bundle), "--timeout-seconds", str(SIM_TIMEOUT_S)]
 
-    rc = axi_cosim.main(
-        [
-            str(net_path),
-            str(npz_path),
-            "--binary-spikes",
-            "--target",
-            "xilinx_7series",
-            "--timeout-seconds",
-            "300",
-        ]
+
+def test_cli_and_validation_refusals(
+    axi_arguments: list[str], capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Both entry points report an exact match. A truncated network cannot yield a report."""
+    expected = {
+        "samples": 1,
+        "target": "generic",
+        "lanes": 8,
+        "accumulator_mismatches": 0,
+        "first_mismatches": [],
+        "rtl_correct": 1,
+    }
+    assert axi_cosim.main([*axi_arguments, "--binary-spikes", "--target", "xilinx_7series"]) == 0
+    assert json.loads(capsys.readouterr().out) == {**expected, "target": "xilinx_7series"}
+
+    command = [sys.executable, "-m", "tools.cosim_shd_event_axi", *axi_arguments]
+    result = subprocess.run(
+        command, cwd=REPO_ROOT, capture_output=True, text=True, timeout=time_limit(1800), check=True
     )
-    payload = json.loads(capsys.readouterr().out)
-    assert rc == 0
-    assert payload["accumulator_mismatches"] == 0
-    assert payload["rtl_correct"] == 1
+    assert json.loads(result.stdout) == expected
 
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        ["cosim_shd_event_axi.py", str(net_path), str(npz_path), "--timeout-seconds", "300"],
+    network = Path(axi_arguments[0])
+    network.write_bytes(network.read_bytes().rstrip()[:-1])
+    rejected = subprocess.run(
+        command, cwd=REPO_ROOT, capture_output=True, text=True, timeout=time_limit(60), check=False
     )
-    with pytest.raises(SystemExit) as exc_info:
-        runpy.run_path(str(REPO_ROOT / "tools" / "cosim_shd_event_axi.py"), run_name="__main__")
-    assert exc_info.value.code == 0
-    capsys.readouterr()
+    assert rejected.returncode == 1
+    assert rejected.stdout == ""
+    assert "JSONDecodeError" in rejected.stderr
 
+
+@pytest.mark.parametrize(
+    ("flags", "diagnostic"),
+    [
+        ([], "requires Icarus Verilog (iverilog and vvp)"),
+        (["--verilator"], "requires verilator on PATH"),
+    ],
+)
+def test_cli_requires_selected_simulator(
+    axi_arguments: list[str], tmp_path: Path, flags: list[str], diagnostic: str
+) -> None:
+    """An empty executable search path must give the selected simulator's diagnostic."""
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    result = subprocess.run(
+        [sys.executable, "-m", "tools.cosim_shd_event_axi", *axi_arguments, *flags],
+        cwd=REPO_ROOT,
+        env={**os.environ, "PATH": str(empty)},
+        capture_output=True,
+        text=True,
+        timeout=time_limit(60),
+        check=False,
+    )
+    assert result.returncode == 1
+    assert result.stdout == ""
+    assert diagnostic in result.stderr
+
+
+def test_simulation_rejects_missing_results(tmp_path: Path) -> None:
+    """Discard only the bench output and verify that a successful process cannot hide data loss."""
+    net = _trained_net()
+    samples = [_binary_frames(21, 4), _binary_frames(22, 2)]
+    output = tmp_path / "outputs.txt"
+    output.symlink_to(os.devnull)
+    with pytest.raises(RuntimeError, match="AXI testbench wrote 0 results for 2 samples"):
+        axi_cosim.simulate_axi(net, samples, timeout_seconds=SIM_TIMEOUT_S, work=tmp_path)
+
+    output.unlink()
+    results = axi_cosim.simulate_axi(net, samples, timeout_seconds=SIM_TIMEOUT_S, work=tmp_path)
+    assert [result.rtl for result in results] == [
+        ref.run(net, frames).tolist() for frames in samples
+    ]
+
+
+def test_invalid_simulation_parameters() -> None:
+    """Invalid lane counts, deadlines, binary data and targets fail before simulation."""
+    net = _trained_net()
+    b_frames = _binary_frames(21, 4)
     with pytest.raises(ValueError, match="lanes"):
         axi_cosim.pack_network_words(net, lanes=16)
     with pytest.raises(ValueError, match="timeout_seconds"):
@@ -309,30 +360,8 @@ def test_cli_and_validation_refusals(
         axi_cosim.simulate_axi(
             net,
             [0, np.full((2, 140), 2, dtype=np.int64)],
-            timeout_seconds=10.0,
+            timeout_seconds=SIM_TIMEOUT_S,
             binary_spike_mode=True,
         )
     with pytest.raises(ValueError, match="target"):
-        axi_cosim.simulate_axi(net, [b_frames], timeout_seconds=10.0, target="bad")
-
-    monkeypatch.setattr(shutil, "which", lambda _name: None)
-    with pytest.raises(RuntimeError, match="Icarus Verilog"):
-        axi_cosim.simulate_axi(net, [b_frames], timeout_seconds=10.0, verilator=False)
-    with pytest.raises(RuntimeError, match="verilator"):
-        axi_cosim.simulate_axi(net, [b_frames], timeout_seconds=10.0, verilator=True)
-
-    def _fake_build(
-        work: Path,
-        params: dict[str, int],
-        *,
-        target: str,
-        verilator: bool,
-        timeout_seconds: float,
-    ) -> list[str]:
-        del params, target, verilator, timeout_seconds
-        (work / "outputs.txt").write_text("", encoding="utf-8")
-        return [sys.executable, "-c", "pass"]
-
-    monkeypatch.setattr(axi_cosim, "_build_axi", _fake_build)
-    with pytest.raises(RuntimeError, match="results for"):
-        axi_cosim.simulate_axi(net, [b_frames], timeout_seconds=10.0, work=tmp_path / "trunc")
+        axi_cosim.simulate_axi(net, [b_frames], timeout_seconds=SIM_TIMEOUT_S, target="bad")
