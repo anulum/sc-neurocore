@@ -26,6 +26,7 @@ from pathlib import Path
 import pytest
 
 import sc_neurocore.studio.platform as platform
+from tools.host_limits import time_limit
 
 FACADE_SOURCE = Path(platform.__file__)
 SOURCE_ROOT = FACADE_SOURCE.parents[3]
@@ -92,7 +93,7 @@ def _loaded_after(statement: str) -> list[str]:
         check=True,
         env=environment,
         text=True,
-        timeout=120.0,
+        timeout=time_limit(1800),
     )
     loaded: list[str] = json.loads(completed.stdout)
     return loaded

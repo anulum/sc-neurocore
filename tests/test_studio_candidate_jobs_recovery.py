@@ -24,6 +24,7 @@ from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.platform.settings import StudioRuntimeSettings
 from tests.studio_candidate_jobs_support import finish_candidate_job
 from tests.studio_candidate_support import adex_candidate
+from tools.host_limits import time_limit
 
 
 _RESTART_CLIENT = """
@@ -100,7 +101,7 @@ def test_server_process_exit_preserves_both_candidate_results_without_resubmissi
             env=environment,
             text=True,
             capture_output=True,
-            timeout=90,
+            timeout=time_limit(1800),
             check=False,
         )
         assert completed.returncode == 0, completed.stdout + completed.stderr
@@ -112,9 +113,12 @@ def test_server_process_exit_preserves_both_candidate_results_without_resubmissi
 @pytest.mark.parametrize("control", ["cancel", "deadline"])
 def test_candidate_supervisor_stops_and_reaps_real_long_work(control: str, tmp_path: Path) -> None:
     """A requested stop and a finite deadline retain their distinct terminal verdicts."""
+    job_seconds = time_limit(120)
+    if control == "deadline":
+        job_seconds = 0.05  # expires: the work takes longer
     settings = StudioRuntimeSettings(
         job_root_path=str(tmp_path / "jobs"),
-        job_default_timeout_seconds=0.05 if control == "deadline" else 60,
+        job_default_timeout_seconds=job_seconds,
     )
     app = create_app(settings)
     with TestClient(app, base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"}) as client:
@@ -127,7 +131,7 @@ def test_candidate_supervisor_stops_and_reaps_real_long_work(control: str, tmp_p
             stopping = client.post(route + "/cancel")
             assert stopping.status_code == 200, stopping.text
             assert stopping.json()["status"] in {"cancelling", "cancelled"}
-        deadline = time.monotonic() + 30
+        deadline = time.monotonic() + time_limit(300)
         while True:
             record = client.get(route).json()
             if record["status"] not in {"pending", "running", "cancelling"}:

@@ -38,6 +38,7 @@ from tests.studio_identity_bootstrap_support import (
 from typing import (
     Any,
 )
+from tools.host_limits import time_limit
 
 
 def test_bootstrap_studio_admin_identity_creates_authenticating_store(tmp_path: Path) -> None:
@@ -208,7 +209,7 @@ def _bootstrap_under_a_file_size_limit(
         text=True,
         env={**os.environ, "PYTHONPATH": str(REPOSITORY / "src")},
         cwd=REPOSITORY,
-        timeout=300,
+        timeout=time_limit(1800),
         check=False,
     )
     assert child.returncode == 0, child.stderr

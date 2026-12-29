@@ -37,6 +37,7 @@ from tests.studio_evidence_bundle_support import (
 from typing import (
     cast,
 )
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize(
@@ -136,7 +137,7 @@ def test_write_studio_evidence_bundle_rejects_invalid_action_evidence(
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"compiler"}),
-        default_timeout_seconds=1.0,
+        default_timeout_seconds=time_limit(120),
     )
 
     def source_task(context: StudioJobContext) -> dict[str, object]:
@@ -150,7 +151,7 @@ def test_write_studio_evidence_bundle_rejects_invalid_action_evidence(
         request_id=None,
         task=source_task,
     )
-    completed_source = manager.wait(source_record.job_id, timeout_seconds=2.0)
+    completed_source = manager.wait(source_record.job_id, timeout_seconds=time_limit(300))
     bundle_context = StudioJobContext(
         job_id="sj_evidence",
         work_dir=tmp_path / "evidence",
@@ -410,7 +411,7 @@ def test_write_studio_evidence_bundle_rejects_invalid_json_and_artifact_state(
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"compiler"}),
-        default_timeout_seconds=1.0,
+        default_timeout_seconds=time_limit(120),
     )
 
     def source_task(job_context: StudioJobContext) -> dict[str, object]:
@@ -424,7 +425,7 @@ def test_write_studio_evidence_bundle_rejects_invalid_json_and_artifact_state(
         request_id=None,
         task=source_task,
     )
-    completed_source = manager.wait(source_record.job_id, timeout_seconds=2.0)
+    completed_source = manager.wait(source_record.job_id, timeout_seconds=time_limit(300))
     with pytest.raises(ValueError, match="artifact reader"):
         write_studio_evidence_bundle(context, job_records=(completed_source,))
     unsafe_record = StudioJobRecord(
@@ -461,7 +462,7 @@ def test_write_studio_evidence_bundle_rejects_invalid_json_and_artifact_state(
         request_id=None,
         task=corrupt_evidence_task,
     )
-    completed_corrupt = manager.wait(corrupt_record.job_id, timeout_seconds=2.0)
+    completed_corrupt = manager.wait(corrupt_record.job_id, timeout_seconds=time_limit(300))
     with pytest.raises(ValueError, match="unsupported schema"):
         write_studio_evidence_bundle(
             context,

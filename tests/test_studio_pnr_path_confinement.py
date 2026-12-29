@@ -36,6 +36,7 @@ from sc_neurocore.studio.synthesis import (
     validate_pnr_job_id,
     validate_pnr_relative_path,
 )
+from tools.host_limits import time_limit
 
 
 def _client_with_job_root(tmp_path: Path) -> tuple[Path, TestClient]:
@@ -55,7 +56,7 @@ def _client_with_job_root(tmp_path: Path) -> tuple[Path, TestClient]:
     jobs_root.mkdir(parents=True, exist_ok=True)
     settings = StudioRuntimeSettings(
         job_root_path=str(jobs_root),
-        job_default_timeout_seconds=10.0,
+        job_default_timeout_seconds=time_limit(120),
     )
     app = create_app(settings)
     client = TestClient(app, base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"})
@@ -407,7 +408,7 @@ def test_synthesis_process_import_avoids_catalogue_and_nir_cold_start_overhead()
         env=env,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(600),
         check=False,
     )
     assert result.returncode == 0, result.stderr

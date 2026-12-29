@@ -21,6 +21,7 @@ from sc_neurocore.studio.api.security import install_studio_security_middleware
 from sc_neurocore.studio.platform.jobs import StudioJobManager
 from sc_neurocore.studio.platform.settings import StudioRuntimeSettings
 from tests.test_studio_graph_jobs import client as client, graph
+from tools.host_limits import time_limit
 
 
 def test_graph_identifiers_are_closed_on_every_job_route(client: TestClient) -> None:
@@ -50,7 +51,7 @@ def test_operator_disallowed_analysis_refuses_before_a_graph_job_exists(
     manager = StudioJobManager(
         root=tmp_path / "restricted-jobs",
         allowed_kinds=frozenset({"compiler"}),
-        default_timeout_seconds=30.0,
+        default_timeout_seconds=time_limit(120),
     )
     context.studio_job_manager = manager
     app.state.studio_job_manager = manager

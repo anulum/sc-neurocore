@@ -36,6 +36,7 @@ from sc_neurocore.studio.workspace_schema import (
 )
 from sc_neurocore.studio.workspace_store import WorkspaceConflict, WorkspaceStore
 from sc_neurocore.studio.project_paths import PROJECT_ROOT_ENV
+from tools.host_limits import time_limit
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -140,7 +141,7 @@ class TestDurableWrite:
             capture_output=True,
             text=True,
             env={**os.environ, "PYTHONPATH": str(REPO_ROOT / "src")},
-            timeout=600,
+            timeout=time_limit(1800),
             check=False,
         )
         assert "refused" in child.stdout, child.stderr

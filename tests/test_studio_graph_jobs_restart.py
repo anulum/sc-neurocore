@@ -26,6 +26,7 @@ from typing import Any
 import httpx
 
 from tests.test_studio_graph_jobs import graph
+from tools.host_limits import time_limit
 
 
 @contextmanager
@@ -87,11 +88,11 @@ def server(
             try:
                 with httpx.Client(
                     base_url=f"http://127.0.0.1:{port}",
-                    timeout=5.0,
+                    timeout=time_limit(300),
                     trust_env=False,
                     headers=headers,
                 ) as client:
-                    deadline = time.monotonic() + 40.0
+                    deadline = time.monotonic() + time_limit(300)
                     while True:
                         assert process.poll() is None, "owned backend exited before readiness"
                         try:
@@ -106,17 +107,17 @@ def server(
                 if process.poll() is None:
                     process.send_signal(signal.SIGINT)
                 try:
-                    process.wait(timeout=15.0)
+                    process.wait(timeout=time_limit(300))
                 except subprocess.TimeoutExpired:
                     process.kill()
-                    process.wait(timeout=5.0)
+                    process.wait(timeout=time_limit(300))
                     raise
                 assert process.returncode == 0, (root / (name + ".stderr")).read_text()
 
 
 def completed_graph(client: httpx.Client, route: str) -> dict[str, Any]:
     """Wait for the real HTTP worker to complete without inventing terminal state."""
-    deadline = time.monotonic() + 90.0
+    deadline = time.monotonic() + time_limit(900)
     while True:
         response = client.get(route)
         assert response.status_code == 200, response.text

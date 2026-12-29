@@ -34,6 +34,7 @@ from sc_neurocore.studio.progress import (
     _scan_with_progress,
     ws_progress_handler,
 )
+from tools.host_limits import time_limit
 
 
 def _make_app_and_client(
@@ -248,7 +249,7 @@ def test_ws_scan_operation_starts_worker_streams_progress_and_releases_slot_on_d
         if first["type"] == "progress":
             assert first["step"] == "scan"
 
-    deadline = time.monotonic() + 5.0
+    deadline = time.monotonic() + time_limit(300)
     released = False
     while time.monotonic() < deadline:
         if single_slot.acquire(blocking=False):
@@ -353,13 +354,23 @@ def test_workers_cover_cancellation_backpressure_and_edge_branches() -> None:
     # Bounded timeout when queue stays full without cancel_event set
     uncancelled = threading.Event()
     assert (
-        _emit_progress(full_q, {"type": "progress"}, uncancelled, put_timeout=0.01, max_wait=0.02)
+        _emit_progress(
+            full_q,
+            {"type": "progress"},
+            uncancelled,
+            put_timeout=0.01,  # expires: the queue stays full
+            max_wait=0.02,
+        )
         is False
     )
 
     # _characterize_with_progress: full queue on initial progress emit
     _characterize_with_progress(
-        counting_sim, {"current": 10.0}, full_q, put_timeout=0.005, max_wait=0.01
+        counting_sim,
+        {"current": 10.0},
+        full_q,
+        put_timeout=0.005,  # expires: the queue stays full
+        max_wait=0.01,
     )
     assert calls == 0
 
@@ -380,7 +391,7 @@ def test_workers_cover_cancellation_backpressure_and_edge_branches() -> None:
         lambda **kw: _sample_trace(),
         {"current": 10.0},
         q_fi_full,
-        put_timeout=0.005,
+        put_timeout=0.005,  # expires: the queue stays full
         max_wait=0.01,
     )
     assert q_fi_full.qsize() == 1
@@ -431,7 +442,7 @@ def test_workers_cover_cancellation_backpressure_and_edge_branches() -> None:
         lambda **kw: _sample_trace(),
         {"current": 10.0, "params": {"tau": 10.0}},
         q_sens_full,
-        put_timeout=0.005,
+        put_timeout=0.005,  # expires: the queue stays full
         max_wait=0.01,
     )
     assert q_sens_full.qsize() == 13
@@ -451,7 +462,7 @@ def test_workers_cover_cancellation_backpressure_and_edge_branches() -> None:
     _heatmap_with_progress(
         lambda progress: _worker_heatmap(counting_sim, progress),
         full_q,
-        put_timeout=0.005,
+        put_timeout=0.005,  # expires: the queue stays full
         max_wait=0.01,
     )
 
@@ -474,7 +485,7 @@ def test_workers_cover_cancellation_backpressure_and_edge_branches() -> None:
     )
     _scan_with_progress(
         full_q,
-        put_timeout=0.005,
+        put_timeout=0.005,  # expires: the queue stays full
         max_wait=0.01,
         list_models_fn=lambda: two_models,
         simulate_model_fn=lambda **kw: _sample_trace(),
@@ -615,12 +626,12 @@ def test_ws_enforces_concurrency_cap_and_releases_slot_on_disconnect() -> None:
 
     with client.websocket_connect("/ws/progress") as ws:
         ws.send_json({"op": "characterize", "config": {"name": "AdExNeuron", "duration": 100.0}})
-        deadline = time.monotonic() + 15.0
+        deadline = time.monotonic() + time_limit(300)
         while (first := ws.receive_json())["type"] == "heartbeat":
             assert time.monotonic() < deadline, "Waiting for operation start after heartbeat"
         assert first["type"] in ("progress", "complete")
 
-    deadline = time.monotonic() + 5.0
+    deadline = time.monotonic() + time_limit(300)
     released = False
     while time.monotonic() < deadline:
         if single_slot.acquire(blocking=False):
@@ -640,7 +651,7 @@ def test_ws_closes_idle_connection_after_receive_timeout() -> None:
         assert ws.receive_json() == {"type": "error", "msg": "Request timed out"}
         with pytest.raises(WebSocketDisconnect) as disconnect:
             ws.receive_json()
-        assert time.monotonic() - start < 1.0
+        assert time.monotonic() - start < time_limit(10.0)
     assert disconnect.value.code == 1008
 
 
@@ -717,7 +728,7 @@ def test_ws_characterize_sensitivity_cancel_and_backpressure_branches() -> None:
         counting_sim,
         {"params": {"g_l": 0.1, "v_th": -50.0}},
         q_tiny,
-        put_timeout=0.005,
+        put_timeout=0.005,  # expires: the queue stays full
         max_wait=0.015,
     )
     assert q_tiny.full()

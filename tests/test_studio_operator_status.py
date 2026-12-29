@@ -89,7 +89,7 @@ def _job_status(tmp_path: Path, *, configured: bool) -> StudioJobStatusSnapshot:
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"training"}),
-        default_timeout_seconds=1.0,
+        default_timeout_seconds=1.0,  # expires: no job runs, the status shows it
         configured=configured,
     )
     return manager.status()
@@ -105,7 +105,7 @@ def test_build_studio_operator_status_counts_platform_health(tmp_path: Path) -> 
             identity_file_path="/etc/sc-neurocore/studio-identities.json",
             allow_header_principal=False,
             job_root_path=str(tmp_path / "jobs"),
-            job_default_timeout_seconds=7.5,
+            job_default_timeout_seconds=7.5,  # expires: no job runs, the status shows it
             job_max_artifact_bytes=4096,
             eda_process_cpu_seconds=12.0,
             eda_process_memory_bytes=268435456,

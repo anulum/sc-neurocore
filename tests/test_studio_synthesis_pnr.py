@@ -17,6 +17,7 @@ from starlette.testclient import TestClient
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.platform import StudioRuntimeSettings
 from tests.studio_synthesis_support import client as client
+from tools.host_limits import time_limit
 
 
 def _confined_pnr_client(tmp_path: Path) -> tuple[Path, TestClient]:
@@ -25,7 +26,7 @@ def _confined_pnr_client(tmp_path: Path) -> tuple[Path, TestClient]:
     jobs_root.mkdir(parents=True, exist_ok=True)
     settings = StudioRuntimeSettings(
         job_root_path=str(jobs_root),
-        job_default_timeout_seconds=10.0,
+        job_default_timeout_seconds=time_limit(120),
     )
     return jobs_root, TestClient(
         create_app(settings),

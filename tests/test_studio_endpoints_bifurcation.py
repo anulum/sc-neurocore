@@ -24,6 +24,7 @@ from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.platform import StudioRuntimeSettings
 from tests.studio_endpoints_support import MODEL
 from tests.test_studio_analysis_jobs import _poll_job_completed
+from tools.host_limits import time_limit
 
 
 @pytest.fixture
@@ -223,7 +224,7 @@ def test_fresh_equation_bifurcation_replays_through_direct_and_hosted_routes(
         json={"analysis": "bifurcation", "payload": {**sweep, "trial": "fresh"}},
     )
     assert request.status_code == 200, request.text
-    job = _poll_job_completed(client, request.json()["status_route"], timeout_s=40)
+    job = _poll_job_completed(client, request.json()["status_route"], timeout_s=time_limit(300))
     assert job["execution_model"] == "process"
     fresh = job["result"]
     assert fresh["randomness"]["seed_source"] == "drawn"
@@ -249,7 +250,7 @@ def test_fresh_equation_bifurcation_replays_through_direct_and_hosted_routes(
     )
     assert submission.status_code == 200, submission.text
     status = f"/api/studio/jobs/{submission.json()['job_id']}"
-    hosted = _poll_job_completed(client, status, timeout_s=40)
+    hosted = _poll_job_completed(client, status, timeout_s=time_limit(300))
     assert hosted["execution_model"] == "process"
     artifact = client.get(f"{status}/artifacts/host/result.json")
     assert artifact.status_code == 200, artifact.text

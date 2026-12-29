@@ -41,6 +41,7 @@ import pytest
 
 from sc_neurocore.neurons.model_registry import MODEL_MODULES
 from tests.package_copy import copy_package
+from tools.host_limits import time_limit
 
 _CHILD = """
 import json, sys
@@ -83,7 +84,7 @@ def without_descriptors(tmp_path_factory: pytest.TempPathFactory) -> Iterator[di
         text=True,
         env={**os.environ, "PYTHONPATH": str(root / "src")},
         cwd=root,
-        timeout=600,
+        timeout=time_limit(1800),
         check=False,
     )
     assert child.returncode == 0, child.stderr

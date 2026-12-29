@@ -25,6 +25,7 @@ from sc_neurocore.studio.models import simulate_model
 from sc_neurocore.studio.platform import StudioRuntimeSettings
 from sc_neurocore.studio.replay_pack import build_replay_pack, replay_pack
 from tests.test_studio_analysis_jobs import _poll_job_completed
+from tools.host_limits import time_limit
 
 MODEL = "CazellesMapNeuron"
 
@@ -180,7 +181,9 @@ def test_process_job_uses_the_catalogue_launch_current(client: TestClient) -> No
         },
     )
     assert admitted.status_code == 200, admitted.text
-    completed = _poll_job_completed(client, admitted.json()["status_route"], timeout_s=45.0)
+    completed = _poll_job_completed(
+        client, admitted.json()["status_route"], timeout_s=time_limit(300)
+    )
     assert completed["execution_model"] == "process"
     assert completed["result"]["raw"]["drive"] == [0.0] * 10
     expected = simulate_model(MODEL, duration=1.0, current=0.0, use_fast_path=False)

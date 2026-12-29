@@ -34,6 +34,7 @@ from tools.studio_evidence_verify import (
     render_report,
     verify_pack,
 )
+from tools.host_limits import time_limit
 
 
 @pytest.fixture
@@ -42,7 +43,7 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     monkeypatch.setenv(PROJECT_ROOT_ENV, str(tmp_path / "projects"))
     settings = StudioRuntimeSettings(
         job_root_path=str(tmp_path / "jobs"),
-        job_default_timeout_seconds=30.0,
+        job_default_timeout_seconds=time_limit(120),
     )
     return TestClient(
         create_app(settings),

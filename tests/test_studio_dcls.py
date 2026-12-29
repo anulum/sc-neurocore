@@ -29,6 +29,7 @@ from sc_neurocore.studio.dcls import (
     dcls_tent_profile,
     probe_backends,
 )
+from tools.host_limits import time_limit
 
 RECORDED_BENCHMARK = (
     Path(__file__).resolve().parents[1] / "benchmarks" / "results" / "bench_dcls_tent_kernel.json"
@@ -139,7 +140,7 @@ def test_concurrent_delay_requests_answer_without_loading_julia(tmp_path: Path) 
         check=False,
         env=env,
         text=True,
-        timeout=200,
+        timeout=time_limit(1800),
     )
     assert completed.returncode == 0, completed.stderr[-4000:]
     assert completed.stdout.strip().splitlines()[-1] == "[200, 200, 200, 200] 200 False"

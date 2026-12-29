@@ -24,6 +24,7 @@ from sc_neurocore.studio.platform.storage_isolated_jobs import IsolatedJobManage
 from sc_neurocore.studio.platform.storage_requester import delegated
 from tests.test_studio_fits_routes import _body
 from tests.test_fitting_cohorts import cohort
+from tools.host_limits import time_limit
 
 pytest_plugins = ("tests.studio_storage_generation_runs", "tests.test_studio_storage_isolated_jobs")
 
@@ -65,7 +66,7 @@ def test_actor_owned_laboratory_execution_and_authority_custody(
             payload={"operation": operation, "document": document},
             admission={"laboratory_task": operation},
         )
-        completed = manager.wait(submitted.job_id, timeout_seconds=60)
+        completed = manager.wait(submitted.job_id, timeout_seconds=time_limit(300))
     assert completed.status == "completed", completed.error
     assert completed.owner == "alice"
     assert completed.result is not None
@@ -111,7 +112,7 @@ def test_denied_actor_cancellation_does_not_stop_a_live_worker(
             payload={"operation": "fit", "document": document},
             admission={"laboratory_task": "fit"},
         )
-        deadline = time.monotonic() + 30
+        deadline = time.monotonic() + time_limit(300)
         while manager.record(job.job_id).status != "running":
             assert time.monotonic() < deadline
             time.sleep(0.02)
@@ -130,7 +131,7 @@ def test_denied_actor_cancellation_does_not_stop_a_live_worker(
         ALICE, method="POST", route="/api/fits/jobs/{job_id}/cancel", request_id="owner-stop"
     ):
         assert manager.cancel(job.job_id).status in {"cancelling", "cancelled"}
-        assert manager.wait(job.job_id, timeout_seconds=30).status == "cancelled"
+        assert manager.wait(job.job_id, timeout_seconds=time_limit(300)).status == "cancelled"
     assert manager.generation_failures == {}
 
 

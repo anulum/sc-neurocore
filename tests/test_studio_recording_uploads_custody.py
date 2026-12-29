@@ -45,6 +45,7 @@ from sc_neurocore.studio.platform.recording_upload_state import (
     RecordingQuota,
 )
 from sc_neurocore.studio.platform.recording_uploads import RecordingUploads
+from tools.host_limits import time_limit
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 ACTOR = "alice"
@@ -138,7 +139,7 @@ def test_expiry_preserves_an_active_reader_and_releases_its_file(
             sys.setprofile(previous)
             timers.append(threading.current_thread())
             entered.set()
-            assert resume.wait(10.0), "Reader did not resume expiry"
+            assert resume.wait(time_limit(300)), "Reader did not resume expiry"
 
     threading.setprofile(observe)
     try:
@@ -151,12 +152,12 @@ def test_expiry_preserves_an_active_reader_and_releases_its_file(
                 assert os.get_blocking(descriptor)
             if shutdown:
                 authority.pin(ACTOR, upload_id, "training")
-            assert entered.wait(10.0), "Upload timer did not fire"
+            assert entered.wait(time_limit(300)), "Upload timer did not fire"
             if shutdown:
                 authority.close()
             resume.set()
             (timer,) = timers
-            timer.join(timeout=10.0)
+            timer.join(timeout=time_limit(300))
             assert not timer.is_alive()
             assert lookups == []
             with pytest.raises(KeyError, match="recording upload not found"):
@@ -171,7 +172,7 @@ def test_expiry_preserves_an_active_reader_and_releases_its_file(
         resume.set()
         authority.close()
         for timer in timers:
-            timer.join(timeout=10.0)
+            timer.join(timeout=time_limit(300))
 
 
 def test_the_staging_file_is_a_blocking_regular_file_that_stores_each_write(
@@ -429,7 +430,7 @@ def test_an_upload_whose_file_cannot_be_restored_is_dropped(tmp_path: Path) -> N
         capture_output=True,
         text=True,
         env={**os.environ, "PYTHONPATH": str(REPO_ROOT / "src")},
-        timeout=600,
+        timeout=time_limit(1800),
         check=False,
     )
     assert child.returncode == 0, child.stderr
@@ -455,7 +456,7 @@ def test_a_file_size_refusal_restores_the_acknowledged_length(tmp_path: Path) ->
         capture_output=True,
         text=True,
         env={**os.environ, "PYTHONPATH": str(REPO_ROOT / "src")},
-        timeout=600,
+        timeout=time_limit(1800),
         check=False,
     )
     assert child.returncode == 0, child.stderr

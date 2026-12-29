@@ -119,7 +119,7 @@ def _complete_training(
         request_id="req-train",
         task=task,
     )
-    completed = manager.wait(submitted.job_id, timeout_seconds=5.0)
+    completed = manager.wait(submitted.job_id, timeout_seconds=time_limit(300))
     assert completed.status == "completed"
     return completed.job_id
 

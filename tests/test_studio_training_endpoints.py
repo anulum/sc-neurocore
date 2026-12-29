@@ -71,7 +71,7 @@ class TestTrainingEndpoints:
             json={"epochs": 1, "dataset": "synthetic", "batch_size": 32, "timesteps": 4},
         )
         job_id = start.json()["job_id"]
-        deadline = time.monotonic() + 300.0
+        deadline = time.monotonic() + time_limit(1800)
         status = ""
         while time.monotonic() < deadline:
             status = client.get(f"/api/training/status/{job_id}").json().get("status", "")
@@ -133,7 +133,7 @@ class TestTrainingEndpoints:
         submitted = manager.submit(
             kind="training", owner="studio-training", request_id=None, task=cancelled
         )
-        assert manager.wait(submitted.job_id, timeout_seconds=5.0).status == "cancelled"
+        assert manager.wait(submitted.job_id, timeout_seconds=time_limit(300)).status == "cancelled"
         restarted = TestClient(
             create_app(settings), base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"}
         )
@@ -233,7 +233,7 @@ class TestTrainingEndpoints:
         job_root = tmp_path / "jobs"
         settings = StudioRuntimeSettings(
             job_root_path=str(job_root),
-            job_default_timeout_seconds=10.0,
+            job_default_timeout_seconds=time_limit(120),
         )
         app = create_app(settings)
         client = TestClient(app, base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"})

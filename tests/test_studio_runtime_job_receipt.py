@@ -20,6 +20,7 @@ from sc_neurocore.studio.api import synthesis as synthesis_routes
 from sc_neurocore.studio.api.runtime import build_studio_api_context
 from sc_neurocore.studio.platform import build_default_studio_runtime_settings
 from tests.test_studio_synthesis_terminal import selected_request
+from tools.host_limits import time_limit
 
 
 def test_process_receipt_names_exact_job_and_preserves_stored_result(tmp_path: Path) -> None:
@@ -48,7 +49,9 @@ def test_process_receipt_names_exact_job_and_preserves_stored_result(tmp_path: P
                 "size_bytes": len(b"process ok"),
             }
         ]
-        completed = context.studio_job_manager.wait(receipt["job_id"], timeout_seconds=1)
+        completed = context.studio_job_manager.wait(
+            receipt["job_id"], timeout_seconds=time_limit(300)
+        )
         assert completed.result == {
             key: value for key, value in response.items() if key != "studio_job_receipt"
         }

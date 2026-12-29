@@ -24,6 +24,7 @@ from sc_neurocore.studio.graph_job import (
 from sc_neurocore.studio.platform.jobs import StudioJobManager
 from tests.studio_seccomp_support import run_child
 from tests.test_studio_graph_jobs import graph
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize(
@@ -80,7 +81,7 @@ def test_real_worker_rejects_seed_or_envelope_corruption(
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"analysis"}),
-        default_timeout_seconds=30.0,
+        default_timeout_seconds=time_limit(120),
     )
     record = manager.submit_process_task(
         kind="analysis",
@@ -90,7 +91,7 @@ def test_real_worker_rejects_seed_or_envelope_corruption(
         payload=payload,
         seed_inputs={GRAPH_REQUEST_SEED: seed},
     )
-    final = manager.wait(record.job_id, timeout_seconds=35.0)
+    final = manager.wait(record.job_id, timeout_seconds=time_limit(300))
     assert final.status == "failed"
     assert final.result is None and final.artifacts == ()
     assert final.to_public_dict()["error"] == message

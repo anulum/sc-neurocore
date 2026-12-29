@@ -23,6 +23,7 @@ from sc_neurocore.studio.project_paths import (
     StudioProjectRootRefused,
     resolve_studio_project_root,
 )
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[1]
 API_DRIVER = '''# SPDX-License-Identifier: AGPL-3.0-or-later
@@ -93,7 +94,7 @@ def _api(
         env=_environment(directory, None if project_root is None else str(project_root)),
         capture_output=True,
         text=True,
-        timeout=40,
+        timeout=time_limit(600),
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
@@ -147,7 +148,7 @@ def test_project_namespace_survives_restart_and_matches_cli_backup(tmp_path: Pat
         env=_environment(tmp_path, str(first)),
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(600),
         check=False,
     )
     assert backup.returncode == 0, backup.stdout + backup.stderr
@@ -162,7 +163,7 @@ def test_project_namespace_survives_restart_and_matches_cli_backup(tmp_path: Pat
         env=_environment(tmp_path, str(first)),
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(600),
         check=False,
     )
     assert public.returncode == 0, public.stdout + public.stderr
@@ -216,7 +217,7 @@ def test_cli_rejects_invalid_project_roots_before_startup(tmp_path: Path, config
         env=_environment(tmp_path, configured),
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(600),
         check=False,
     )
     assert result.returncode == 1, result.stdout + result.stderr

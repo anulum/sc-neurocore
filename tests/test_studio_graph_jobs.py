@@ -437,7 +437,7 @@ def test_embedded_graph_timeout_reaps_worker_and_retains_a_nonexportable_record(
     app = create_app(
         StudioRuntimeSettings(
             job_root_path=str(tmp_path / "jobs"),
-            job_default_timeout_seconds=0.01,
+            job_default_timeout_seconds=0.01,  # expires: no worker is so fast
             audit_log_path=str(tmp_path / "audit.jsonl"),
             benchmark_databank_path=str(tmp_path / "databank.jsonl"),
         )

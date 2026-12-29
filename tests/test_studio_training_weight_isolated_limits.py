@@ -39,6 +39,7 @@ from tests.studio_storage_generation_runs import (
 from tests.studio_storage_generation_support import FRAME, Authority
 from tests.studio_storage_launcher_support import Launcher
 from tests.test_studio_storage_isolated_jobs import _configuration, request_on
+from tools.host_limits import time_limit
 
 
 def _application(manager: IsolatedJobManager, root: Path) -> FastAPI:
@@ -81,7 +82,7 @@ def _trained(manager: IsolatedJobManager) -> str:
             payload=config,
             training_config=config,
         )
-        completed = manager.wait(job.job_id, timeout_seconds=120)
+        completed = manager.wait(job.job_id, timeout_seconds=time_limit(900))
     assert completed.status == "completed", completed.error
     return completed.job_id
 
@@ -98,7 +99,7 @@ def isolated(
             api_runtime(base, authority),
             _configuration(base).model_copy(update=limits),
             allowed_kinds=frozenset({"training"}),
-            default_timeout_seconds=120,
+            default_timeout_seconds=time_limit(600),
         )
         client = TestClient(
             _application(manager, tmp_path),

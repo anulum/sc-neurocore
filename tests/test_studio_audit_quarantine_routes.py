@@ -36,6 +36,7 @@ from tests.studio_audit_quarantine_support import (
     _text_artifact,
     _written_archive_pair,
 )
+from tools.host_limits import time_limit
 
 
 def test_studio_audit_quarantine_archive_route_writes_job_artifacts(
@@ -346,7 +347,9 @@ def test_studio_audit_quarantine_archive_routes_require_admin(
 def test_quarantine_worker_rejects_malformed_envelope(tmp_path: Path, operation: str) -> None:
     """Direct worker submission cannot bypass envelope validation or write artefacts."""
     manager = StudioJobManager(
-        root=tmp_path, allowed_kinds=frozenset({"evidence"}), default_timeout_seconds=20.0
+        root=tmp_path,
+        allowed_kinds=frozenset({"evidence"}),
+        default_timeout_seconds=time_limit(120),
     )
     try:
         job = manager.submit_process_task(
@@ -356,7 +359,7 @@ def test_quarantine_worker_rejects_malformed_envelope(tmp_path: Path, operation:
             task_path=f"sc_neurocore.studio.api.audit_archive_jobs:execute_quarantine_{operation}_task",
             payload={"unexpected": {}},
         )
-        completed = manager.wait(job.job_id, 25.0)
+        completed = manager.wait(job.job_id, time_limit(300))
         assert completed.status == "failed", completed.error
         # The validator's generated text stays a private diagnostic of the
         # record; the public view is the fixed fallback.
@@ -370,5 +373,5 @@ def test_quarantine_worker_rejects_malformed_envelope(tmp_path: Path, operation:
         for record in manager.list_records():
             if record.status not in {"completed", "failed", "timed_out", "cancelled"}:
                 manager.cancel(record.job_id)
-                manager.wait(record.job_id, 15.0)
+                manager.wait(record.job_id, time_limit(300))
         manager._ledger.close()

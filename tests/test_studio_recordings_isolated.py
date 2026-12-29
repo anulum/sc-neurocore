@@ -311,7 +311,7 @@ def admitted_recording(
             request_id="recording-seed-witness",
             task_path=RECORDING_TASK_PATH,
             payload=task.model_dump(mode="json"),
-            timeout_seconds=60.0,
+            timeout_seconds=time_limit(300),
             seed_inputs={},
             workspace=None,
             idempotency_key="recording-seed-witness",

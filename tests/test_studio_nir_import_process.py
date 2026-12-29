@@ -166,7 +166,8 @@ def test_an_import_that_takes_too_long_is_refused(tmp_path: Path) -> None:
     """The time limit of a job ends the worker, and the caller learns why there is no graph."""
     before = _children()
     path = files.write_graph(tmp_path / "graph.nir")
-    with _studio(tmp_path, job_default_timeout_seconds=0.05) as client:
+    limit = 0.05  # expires: the worker needs longer
+    with _studio(tmp_path, job_default_timeout_seconds=limit) as client:
         response = _import(client, path)
         assert response.status_code == 422
         assert response.json() == {

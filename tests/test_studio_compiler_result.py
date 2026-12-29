@@ -24,6 +24,7 @@ from sc_neurocore.studio.api.compiler_result import decode_equation_ir_response
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.platform.equation_ir_process import EquationIRWorkerResult
 from sc_neurocore.studio.platform.settings import StudioRuntimeSettings
+from tools.host_limits import time_limit
 
 
 class CompilerResponseTests(unittest.TestCase):
@@ -40,7 +41,7 @@ class CompilerResponseTests(unittest.TestCase):
                 StudioRuntimeSettings(
                     job_root_path=str(Path(directory) / "jobs"),
                     audit_log_path=str(Path(directory) / "audit.jsonl"),
-                    job_default_timeout_seconds=60.0,
+                    job_default_timeout_seconds=time_limit(120),
                 )
             )
             manager = app.state.studio_job_manager

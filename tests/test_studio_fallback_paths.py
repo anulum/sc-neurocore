@@ -57,6 +57,7 @@ from sc_neurocore.studio.platform.analysis_limits import (
     resolve_model_cost_factors,
 )
 from tests.traced_interpreter import NO_TRACER, TRACER, run_with_a_refused_call
+from tools.host_limits import time_limit
 
 REPOSITORY = Path(__file__).resolve().parents[1]
 PACKAGE = REPOSITORY / "src" / "sc_neurocore"
@@ -99,7 +100,7 @@ def _child(source: str, path: list[Path], *, without_site: bool) -> dict[str, An
         text=True,
         env={**os.environ, "PYTHONPATH": os.pathsep.join(str(entry) for entry in path)},
         cwd=REPOSITORY,
-        timeout=600,
+        timeout=time_limit(1800),
         check=False,
     )
     assert completed.returncode == 0, completed.stderr

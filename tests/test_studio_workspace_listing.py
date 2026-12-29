@@ -31,6 +31,7 @@ from starlette.testclient import TestClient
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.project_paths import PROJECT_ROOT_ENV
 from sc_neurocore.studio.workspace_store import WorkspaceStore
+from tools.host_limits import time_limit
 
 _HOLD = textwrap.dedent(
     """
@@ -128,7 +129,7 @@ def test_a_project_that_another_process_holds_is_listed_with_all_the_others(
 
         assert holder.poll() is None, "the project was no longer held when the list answered"
         holder.stdin.close()
-        assert holder.wait(timeout=60) == 0
+        assert holder.wait(timeout=time_limit(300)) == 0
     assert response.status_code == 200
     projects = {entry["name"]: entry for entry in response.json()}
     assert list(projects) == ["alpha", "busy", "zeta"]

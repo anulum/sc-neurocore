@@ -48,6 +48,7 @@ from sc_neurocore.studio.replay_pack import (
     verify_replay_pack,
 )
 from tests.studio_linked_installation import REPOSITORY
+from tools.host_limits import time_limit
 
 # A model whose public step takes ``drive``, not ``current``: the old export
 # wrote ``neuron.step(current=…)`` and this model's script died on it.
@@ -196,7 +197,7 @@ def _replay_in_a_fresh_process(
         text=True,
         cwd=REPOSITORY,
         env={**os.environ, "PYTHONPATH": str(REPOSITORY / "src")},
-        timeout=600,
+        timeout=time_limit(1800),
         check=False,
     )
     assert child.returncode == 0, child.stderr
@@ -1125,7 +1126,7 @@ class TestPublicRunner:
             text=True,
             cwd=tmp_path,
             env=environment,
-            timeout=900,
+            timeout=time_limit(1800),
             check=False,
         )
 

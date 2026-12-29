@@ -36,6 +36,7 @@ from tests.studio_training_evidence_support import (
     _training_payload_reader,
     training_evidence_task,
 )
+from tools.host_limits import time_limit
 
 
 def test_training_status_includes_verified_evidence_summary(tmp_path: Path) -> None:
@@ -43,7 +44,7 @@ def test_training_status_includes_verified_evidence_summary(tmp_path: Path) -> N
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"training"}),
-        default_timeout_seconds=1.0,
+        default_timeout_seconds=time_limit(120),
     )
     submitted = manager.submit(
         kind="training",
@@ -51,7 +52,7 @@ def test_training_status_includes_verified_evidence_summary(tmp_path: Path) -> N
         request_id="req-1",
         task=training_evidence_task,
     )
-    completed = manager.wait(submitted.job_id, timeout_seconds=2.0)
+    completed = manager.wait(submitted.job_id, timeout_seconds=time_limit(300))
 
     status = get_training_status(completed.job_id, manager)
 

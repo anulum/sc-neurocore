@@ -20,6 +20,7 @@ import pytest
 
 from sc_neurocore.neurons.facet_receipts import RECEIPT_DIR, FacetReceiptError, load_receipt
 from sc_neurocore.studio.catalogue_readiness import ReceiptSnapshot
+from tools.host_limits import time_limit
 
 
 def test_snapshot_keeps_one_operation_and_retries_a_refused_inventory(tmp_path: Path) -> None:
@@ -117,7 +118,7 @@ def test_catalogue_reads_each_receipt_once_and_detail_reads_fresh_inputs(tmp_pat
         ],
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(1800),
     )
     assert result.returncode == 0, result.stdout + result.stderr
     observed = json.loads((tmp_path / "receipt-inputs.json").read_text())

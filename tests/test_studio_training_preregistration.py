@@ -31,6 +31,7 @@ from sc_neurocore.studio.training_preregistration import (
     TrainingPreregistration,
     resolve_training_preregistration,
 )
+from tools.host_limits import time_limit
 
 _FAST_RUN = {"dataset": "synthetic", "epochs": 1, "batch_size": 32, "timesteps": 4}
 _CRITERION = {
@@ -171,7 +172,7 @@ def _run(client: TestClient, config: dict[str, Any]) -> tuple[dict[str, Any], di
     response = client.post("/api/training/start", json=config)
     assert response.status_code == 200, response.text
     job_id = response.json()["job_id"]
-    deadline = time.monotonic() + 300.0
+    deadline = time.monotonic() + time_limit(1800)
     status: dict[str, Any] = {}
     while time.monotonic() < deadline:
         status = client.get(f"/api/training/status/{job_id}").json()

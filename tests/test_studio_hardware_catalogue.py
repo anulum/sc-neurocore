@@ -19,6 +19,7 @@ from sc_neurocore.nir_bridge.hardware_targets import available_hardware_profiles
 from sc_neurocore.nir_bridge.neuromorphic_adapters import SUPPORTED_ADAPTER_TARGETS
 from sc_neurocore.studio.hardware_catalogue import hardware_catalogue
 from sc_neurocore.studio.synthesis import synthesis_target_profiles
+from tools.host_limits import time_limit
 
 
 def test_catalogue_conserves_every_registered_target_and_exact_generation() -> None:
@@ -90,7 +91,7 @@ print(catalogue.model_dump_json())
         capture_output=True,
         text=True,
         check=False,
-        timeout=30,
+        timeout=time_limit(600),
     )
     assert result.returncode == 0, result.stderr
     assert '"schema_version":"studio.hardware-catalogue.v1"' in result.stdout

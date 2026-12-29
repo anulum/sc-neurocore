@@ -14,10 +14,11 @@ import time
 from typing import Any
 
 from starlette.testclient import TestClient
+from tools.host_limits import time_limit
 
 
 def finish_candidate_job(
-    client: TestClient, status_route: str, *, timeout: float = 45.0
+    client: TestClient, status_route: str, *, timeout: float = time_limit(300)
 ) -> dict[str, Any]:
     """Observe a real submitted process to completion, rejecting failed recovery states.
 

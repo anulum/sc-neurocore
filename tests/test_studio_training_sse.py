@@ -39,6 +39,7 @@ from tests.studio_training_support import (
     stream_metrics,
 )
 from tests.studio_training_support import client as client
+from tools.host_limits import time_limit
 
 #: Source-owned training refusal raised when a recording changes under the run.
 DATASET_REFUSAL = "event dataset files or sample metadata differ from the manifest"
@@ -71,11 +72,11 @@ from sc_neurocore.studio.training import (
     stream_metrics,
 )
 
-root, tiny = Path(sys.argv[1]), json.loads(sys.argv[2])
+root, tiny, limit = Path(sys.argv[1]), json.loads(sys.argv[2]), float(sys.argv[3])
 
 
 def finished(job_id):
-    deadline = time.monotonic() + 120.0
+    deadline = time.monotonic() + limit
     while (status := get_training_status(job_id))["status"] not in {"completed", "failed", "stopped"}:
         assert time.monotonic() < deadline, status
         time.sleep(0.05)
@@ -90,7 +91,7 @@ runs = {name: finished(job_id) for name, job_id in jobs.items()}
 for job_id in jobs.values():
     list(stream_metrics(job_id))
 manager = StudioJobManager(
-    root=root, allowed_kinds=frozenset({"training"}), default_timeout_seconds=30.0
+    root=root, allowed_kinds=frozenset({"training"}), default_timeout_seconds=limit
 )
 
 
@@ -108,7 +109,7 @@ readers = [threading.Thread(target=read, args=(name,)) for name in jobs]
 for reader in readers:
     reader.start()
 for reader in readers:
-    reader.join(timeout=120.0)
+    reader.join(timeout=limit)
 manager.close()
 print(json.dumps({
     "torchvision_installed": importlib.util.find_spec("torchvision") is not None,
@@ -124,7 +125,7 @@ def _frames(stream: Iterator[str]) -> list[dict[str, Any]]:
 
 def _until_finished(job_id: str) -> dict[str, Any]:
     """Wait for an in-process run to end and return its public status."""
-    deadline = time.monotonic() + 120.0
+    deadline = time.monotonic() + time_limit(900)
     while (status := get_training_status(job_id))["status"] not in {
         "completed",
         "failed",
@@ -148,6 +149,7 @@ def test_drained_legacy_stream_keeps_the_owned_dataset_refusal(tmp_path: Path) -
         "from sc_neurocore.studio.training import start_training, get_training_status, stream_metrics\n"
         "from tests.event_dataset_support import write_nmnist, nmnist_event_bytes\n"
         "from tests.studio_syscall_support import hold_system_calls, finish\n"
+        "from tools.host_limits import time_limit\n"
         "root = Path(sys.argv[1])\n"
         "corpus = root / 'recordings'\n"
         "write_nmnist(corpus, {'train': {0: 3, 1: 2}})\n"
@@ -161,7 +163,7 @@ def test_drained_legacy_stream_keeps_the_owned_dataset_refusal(tmp_path: Path) -
         "target = corpus / manifest.files[0].path\n"
         "main_thread, changed = threading.get_native_id(), []\n"
         "manager = StudioJobManager(root=root / 'empty-ledger',\n"
-        "    allowed_kinds=frozenset({'training'}), default_timeout_seconds=5.0)\n"
+        "    allowed_kinds=frozenset({'training'}), default_timeout_seconds=time_limit(120))\n"
         "def decide(call):\n"
         "    if not changed and call.thread != main_thread and call.text(1) == str(target):\n"
         "        target.write_bytes(target.read_bytes() + nmnist_event_bytes([(1, 1, 0, 1000)]))\n"
@@ -170,7 +172,7 @@ def test_drained_legacy_stream_keeps_the_owned_dataset_refusal(tmp_path: Path) -
         "hold_system_calls(['openat'], decide)\n"
         "started = start_training(config)\n"
         "job = started['job_id']\n"
-        "deadline = time.monotonic() + 10.0\n"
+        "deadline = time.monotonic() + time_limit(300)\n"
         "while get_training_status(job)['status'] != 'failed':\n"
         "    assert time.monotonic() < deadline\n"
         "    time.sleep(0.01)\n"
@@ -213,7 +215,7 @@ def test_http_stream_keeps_an_empty_terminal_event_without_inventing_an_error(
 
     try:
         job = manager.submit(kind="training", owner="studio-training", request_id=None, task=task)
-        record = manager.wait(job.job_id, timeout_seconds=10.0)
+        record = manager.wait(job.job_id, timeout_seconds=time_limit(300))
         assert record.status == "completed" and record.public_error is None
         raw, end = manager.read_live_artifact_bytes(job.job_id, "training/events.jsonl", offset=0)
         assert end == len(raw) and raw
@@ -246,19 +248,22 @@ def test_http_stream_replays_real_failure_without_exposing_diagnostics(
         if failure == "os-error":
             context.write_artifact("x" * 300, b"data")
         else:
-            while not release.wait(0.01):
+            while not release.wait(0.01):  # expires: asks again whether to end
                 context.check_cancelled()
         return {}
 
+    limit = time_limit(120)
+    if failure == "timeout":
+        limit = 0.1  # expires: the task goes on until it is stopped
     record = manager.submit(
         kind="training",
         owner="studio-training",
         request_id=None,
         task=task,
-        timeout_seconds=0.1 if failure == "timeout" else 10.0,
+        timeout_seconds=limit,
     )
     try:
-        outcome = manager.wait(record.job_id, timeout_seconds=10.0)
+        outcome = manager.wait(record.job_id, timeout_seconds=time_limit(300))
         assert outcome.status == ("failed" if failure == "os-error" else "timed_out")
         assert outcome.error is not None
         if failure == "os-error":
@@ -313,7 +318,7 @@ class TestSSEStream:
         client = TestClient(app, base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"})
         try:
             job_id = client.post("/api/training/start", json=_TINY_RUN).json()["job_id"]
-            sealed = manager.wait(job_id, timeout_seconds=120.0)
+            sealed = manager.wait(job_id, timeout_seconds=time_limit(900))
             payload, _offset = manager.read_live_artifact_bytes(
                 job_id, TRAINING_EVENT_LOG_ARTIFACT_PATH, offset=0
             )
@@ -359,13 +364,13 @@ class TestSSEStream:
         manager = StudioJobManager(
             root=tmp_path / "jobs",
             allowed_kinds=frozenset({"training"}),
-            default_timeout_seconds=60.0,
+            default_timeout_seconds=time_limit(120),
         )
         release = threading.Event()
 
         def task(context: StudioJobContext) -> dict[str, object]:
             """Reach the stop boundary only once released, then honour the stop."""
-            release.wait(timeout=30.0)
+            release.wait(timeout=time_limit(300))
             if context.cancelled:
                 raise StudioJobCancelled("Studio training job was stopped.")
             return {"training_status": "completed"}
@@ -391,8 +396,8 @@ class TestSSEStream:
         time.sleep(1.5)
         assert reader.is_alive()
         release.set()
-        sealed = manager.wait(record.job_id, timeout_seconds=30.0)
-        reader.join(timeout=10.0)
+        sealed = manager.wait(record.job_id, timeout_seconds=time_limit(300))
+        reader.join(timeout=time_limit(300))
         elapsed = time.monotonic() - started
 
         assert sealed.status == "cancelled"
@@ -426,7 +431,11 @@ class TestSSEStream:
         python = reduced_interpreter(tmp_path / "without-torchvision", withheld=["torchvision"])
 
         answer = run_in_reduced_interpreter(
-            python, _VERDICTS, str(tmp_path / "jobs"), json.dumps(_TINY_RUN)
+            python,
+            _VERDICTS,
+            str(tmp_path / "jobs"),
+            json.dumps(_TINY_RUN),
+            str(time_limit(300)),
         )
 
         assert answer["torchvision_installed"] is False

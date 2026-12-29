@@ -28,6 +28,7 @@ from sc_neurocore.studio.model_compile_configuration import (
 from sc_neurocore.studio.hardware_path import HardwarePathRefusal, require_bit_exact
 from sc_neurocore.studio.model_cosim import run_model_cosim
 from sc_neurocore.studio.synthesis import run_pnr, run_synthesis_terminal
+from tools.host_limits import time_limit
 
 
 def selected_request(current: float = 10.0) -> dict[str, Any]:
@@ -85,7 +86,7 @@ def test_terminal_binds_netlist_and_routed_artifact_digests(
                 text=True,
                 capture_output=True,
                 check=True,
-                timeout=15,
+                timeout=time_limit(600),
             ).stdout
         )
         assert isinstance(

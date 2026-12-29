@@ -29,6 +29,7 @@ from sc_neurocore.studio.network_notebook import (
     _literal,
     spike_events_sha256,
 )
+from tools.host_limits import time_limit
 
 
 def _graph(*, autapses: bool = False) -> dict[str, Any]:
@@ -83,7 +84,7 @@ def _run(code: str, tmp_path: Path) -> str:
         cwd=tmp_path,
         capture_output=True,
         text=True,
-        timeout=300,
+        timeout=time_limit(1800),
         check=False,
     )
     assert run.returncode == 0, run.stderr

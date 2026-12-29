@@ -24,6 +24,7 @@ from sc_neurocore.studio.workspace_review import MAX_COMMENT_CHARS, REVIEW_FILE
 from sc_neurocore.studio.workspace_store import WorkspaceStore, state_digest
 from tests.test_studio_workspace_listing import client as client
 from tests.test_studio_workspace_listing import root as root
+from tools.host_limits import time_limit
 
 STATE = {"sourceMode": "model", "selectedModelName": "AdExNeuron"}
 FIRST_LINE = "line 1 of review.jsonl holds no complete comment"
@@ -351,7 +352,7 @@ def test_actual_workspace_contention_keeps_the_retryable_503(
     writer = Thread(target=hold)
     writer.start()
     try:
-        assert held.wait(5)
+        assert held.wait(time_limit(300))
         response = client.request(
             method,
             GET if method == "GET" else POST,
@@ -362,7 +363,7 @@ def test_actual_workspace_contention_keeps_the_retryable_503(
         assert not (directory / REVIEW_FILE).exists()
     finally:
         release.set()
-        writer.join(5)
+        writer.join(time_limit(300))
     assert not writer.is_alive()
 
 

@@ -56,7 +56,7 @@ def test_studio_runtime_settings_rejects_invalid_job_settings() -> None:
     with pytest.raises(ValueError, match="job root path"):
         StudioRuntimeSettings(job_root_path="")
     with pytest.raises(ValueError, match="job timeout"):
-        StudioRuntimeSettings(job_default_timeout_seconds=0)
+        StudioRuntimeSettings(job_default_timeout_seconds=0)  # expires: zero is refused
     with pytest.raises(ValueError, match="job end time"):
         StudioRuntimeSettings(job_end_seconds=0)
     with pytest.raises(ValueError, match="job end time"):

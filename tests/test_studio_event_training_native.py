@@ -32,6 +32,7 @@ from tests.test_accel_event_recordings import go_recording_library as go_recordi
 from tests.test_accel_event_recordings import mojo_recording_library as mojo_recording_library
 from tests.test_accel_event_recordings import native_recording_library as native_recording_library
 from tests.test_accel_event_recordings import rust_recording_library as rust_recording_library
+from tools.host_limits import time_limit
 
 
 def _train(client: TestClient, config: dict[str, Any]) -> tuple[str, dict[str, Any]]:
@@ -39,7 +40,7 @@ def _train(client: TestClient, config: dict[str, Any]) -> tuple[str, dict[str, A
     response = client.post("/api/training/start", json=config)
     assert response.status_code == 200, response.text
     job_id = str(response.json()["job_id"])
-    deadline = time.monotonic() + 60.0
+    deadline = time.monotonic() + time_limit(300)
     while time.monotonic() < deadline:
         response = client.get(f"/api/training/status/{job_id}")
         assert response.status_code == 200, response.text
@@ -78,7 +79,9 @@ def test_native_child_matches_numpy_saved_state_and_refuses_missing_library(
     )
     monkeypatch.setenv(DATASET_ROOT_ENV, str(root))
     app = create_app(
-        StudioRuntimeSettings(job_root_path=str(tmp_path / "jobs"), job_default_timeout_seconds=60)
+        StudioRuntimeSettings(
+            job_root_path=str(tmp_path / "jobs"), job_default_timeout_seconds=time_limit(120)
+        )
     )
     config = {
         "dataset": "nmnist",
@@ -122,7 +125,7 @@ def test_native_child_matches_numpy_saved_state_and_refuses_missing_library(
             [sys.executable, str(comparator), str(state_files[0]), str(state_files[1])],
             check=True,
             capture_output=True,
-            timeout=30,
+            timeout=time_limit(600),
         )
         monkeypatch.setenv(library_variable, str(tmp_path / "absent.so"))
         if backend == "julia":

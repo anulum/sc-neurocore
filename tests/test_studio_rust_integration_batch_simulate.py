@@ -24,6 +24,7 @@ from tests.studio_rust_integration_support import (
     _bridge_engine,
     _inner_engine,
 )
+from tools.host_limits import time_limit
 
 
 # The modules that decide a missing descriptor's state layout, laid out as real
@@ -240,7 +241,7 @@ assert after["raw"] == before["raw"]
             },
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=time_limit(600),
             check=False,
         )
         assert result.returncode == 0, result.stdout + result.stderr
@@ -303,7 +304,7 @@ assert result["final_state"]["v"] == reference.v
             env=os.environ | {"PYTHONPATH": str(checkout / "src"), "PYTHONNOUSERSITE": "1"},
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=time_limit(600),
             check=False,
         )
         assert result.returncode == 0, result.stdout + result.stderr

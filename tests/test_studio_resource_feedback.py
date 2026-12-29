@@ -687,7 +687,11 @@ def test_unbound_resource_reports_cannot_qualify_for_replay(tmp_path: Path) -> N
     """Check real emission for a different clock and an adapter lacking a native bundle."""
     graph = _dense(2, 2)
     with pytest.raises(ValueError, match="timeout_seconds must be positive"):
-        feedback.run_resource_feedback(graph, clock_mhz=12, timeout_seconds=0)
+        feedback.run_resource_feedback(
+            graph,
+            clock_mhz=12,
+            timeout_seconds=0,  # expires: zero is refused
+        )
     with pytest.raises(ValueError, match="route replay requires a native RTL bundle"):
         feedback.run_resource_feedback(
             _LoweredEstimate(graph, 10),

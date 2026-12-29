@@ -40,9 +40,10 @@ from sc_neurocore.studio.training import (
     stop_training,
     stream_metrics,
 )
+from tools.host_limits import time_limit
 
 
-def _manager(root: Path, *, timeout: float = 10.0) -> StudioJobManager:
+def _manager(root: Path, *, timeout: float = time_limit(300)) -> StudioJobManager:
     return StudioJobManager(
         root=root,
         allowed_kinds=frozenset({"training"}),
@@ -56,7 +57,7 @@ def _wait_for_status(
     job_id: str,
     statuses: set[str],
 ) -> StudioJobRecord:
-    deadline = time.monotonic() + 10.0
+    deadline = time.monotonic() + time_limit(300)
     while True:
         record = manager.record(job_id)
         if record.status in statuses:
@@ -80,7 +81,7 @@ def _submit_and_wait(
         request_id=None,
         task=task,
     )
-    return manager.wait(record.job_id, timeout_seconds=10.0)
+    return manager.wait(record.job_id, timeout_seconds=time_limit(300))
 
 
 def _register_proxy(
@@ -111,7 +112,7 @@ def test_local_job_survives_missing_platform_record_and_cancel_lookup(tmp_path: 
 
     assert status["job_id"] == job_id
     assert stopping == {"job_id": job_id, "status": "stopping"}
-    deadline = time.monotonic() + 30.0
+    deadline = time.monotonic() + time_limit(300)
     while get_training_status(job_id)["status"] not in {"completed", "stopped", "failed"}:
         if time.monotonic() >= deadline:
             pytest.fail("legacy training did not terminate")
@@ -129,20 +130,20 @@ def test_stop_reaches_unregistered_durable_training_job(tmp_path: Path) -> None:
 
     def task(context: StudioJobContext) -> dict[str, object]:
         started.set()
-        release.wait(3.0)
+        release.wait(time_limit(300))
         context.check_cancelled()
         return {}
 
     submitted = manager.submit(kind="training", owner="studio-training", request_id=None, task=task)
     try:
-        assert started.wait(2.0)
+        assert started.wait(time_limit(300))
         assert stop_training(submitted.job_id, manager) == {
             "job_id": submitted.job_id,
             "status": "stopping",
         }
     finally:
         release.set()
-    assert manager.wait(submitted.job_id, timeout_seconds=5.0).status == "cancelled"
+    assert manager.wait(submitted.job_id, timeout_seconds=time_limit(300)).status == "cancelled"
 
 
 def test_stop_of_unregistered_record_keeps_training_kind_and_terminal_state(
@@ -152,7 +153,7 @@ def test_stop_of_unregistered_record_keeps_training_kind_and_terminal_state(
     manager = StudioJobManager(
         root=tmp_path / "durable",
         allowed_kinds=frozenset({"training", "evidence"}),
-        default_timeout_seconds=10.0,
+        default_timeout_seconds=time_limit(120),
     )
     training = manager.submit(
         kind="training", owner="studio-training", request_id=None, task=lambda _ctx: {}
@@ -160,8 +161,8 @@ def test_stop_of_unregistered_record_keeps_training_kind_and_terminal_state(
     evidence = manager.submit(
         kind="evidence", owner="studio-evidence", request_id=None, task=lambda _ctx: {}
     )
-    assert manager.wait(training.job_id, timeout_seconds=5.0).status == "completed"
-    assert manager.wait(evidence.job_id, timeout_seconds=5.0).status == "completed"
+    assert manager.wait(training.job_id, timeout_seconds=time_limit(300)).status == "completed"
+    assert manager.wait(evidence.job_id, timeout_seconds=time_limit(300)).status == "completed"
 
     assert stop_training(training.job_id, manager) == {
         "job_id": training.job_id,
@@ -174,7 +175,7 @@ def test_process_proxy_emits_heartbeat_when_manager_record_is_unavailable(
     tmp_path: Path,
 ) -> None:
     """A running proxy emits a heartbeat during transient manager lookup loss."""
-    manager = _manager(tmp_path / "active", timeout=30.0)
+    manager = _manager(tmp_path / "active", timeout=time_limit(300))
     unrelated_manager = _manager(tmp_path / "empty")
     started = start_training(
         {
@@ -191,7 +192,7 @@ def test_process_proxy_emits_heartbeat_when_manager_record_is_unavailable(
 
     heartbeat = _decode_sse(next(stream_metrics(job_id, unrelated_manager)))
     stop_training(job_id, manager)
-    terminal = manager.wait(job_id, timeout_seconds=30.0)
+    terminal = manager.wait(job_id, timeout_seconds=time_limit(300))
 
     assert heartbeat == {"event": "heartbeat"}
     assert terminal.status in {"cancelled", "completed"}
@@ -314,7 +315,7 @@ from sc_neurocore.studio.platform.jobs import StudioJobManager
 manager = StudioJobManager(
     root=Path(sys.argv[1]),
     allowed_kinds=frozenset({"training"}),
-    default_timeout_seconds=600.0,
+    default_timeout_seconds=float(sys.argv[2]),
 )
 record = manager.submit(
     kind="training", owner="studio-training", request_id=None, task=lambda _: time.sleep(600)
@@ -365,7 +366,9 @@ def test_a_run_whose_supervisor_was_killed_is_reported_as_interrupted(tmp_path: 
     """
     root = tmp_path / "abandoned"
     supervisor = subprocess.Popen(
-        [sys.executable, "-c", _SUPERVISOR, str(root)], stdout=subprocess.PIPE, text=True
+        [sys.executable, "-c", _SUPERVISOR, str(root), str(time_limit(1800))],
+        stdout=subprocess.PIPE,
+        text=True,
     )
     try:
         assert supervisor.stdout is not None
@@ -373,7 +376,7 @@ def test_a_run_whose_supervisor_was_killed_is_reported_as_interrupted(tmp_path: 
         assert job_id
     finally:
         supervisor.kill()
-        supervisor.communicate(timeout=30.0)
+        supervisor.communicate(timeout=time_limit(300))
 
     manager = _manager(root)
     record = manager.record(job_id)

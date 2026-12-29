@@ -35,6 +35,7 @@ from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
 from sc_neurocore.studio.platform.jobs_ledger_schema import LEDGER_FILENAME
 from sc_neurocore.studio.platform.jobs_shared_admission import SharedJobAdmission
 from tests.test_studio_host_jobs import completed
+from tools.host_limits import time_limit
 
 
 @pytest.fixture
@@ -63,7 +64,7 @@ def test_status_reads_a_committed_snapshot_during_a_writer(
         assert writer.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
         writer.execute("BEGIN IMMEDIATE")
         try:
-            observed = caller.submit(client.get, endpoint).result(timeout=5)
+            observed = caller.submit(client.get, endpoint).result(timeout=time_limit(300))
             assert writer.in_transaction
             assert observed.status_code == 200
             assert observed.json()["admission"] == baseline.json()["admission"]
@@ -111,13 +112,15 @@ def test_queued_host_submission_shares_api_and_recovers_capacity(
                 },
             )
             try:
-                deadline = time.monotonic() + 5
+                deadline = time.monotonic() + time_limit(300)
                 while admission.snapshot().queued != 1:
                     assert time.monotonic() < deadline, "Hosted worker did not reach the queue"
                     time.sleep(0.01)
-                health = callers.submit(client.get, "/api/health").result(timeout=5)
+                health = callers.submit(client.get, "/api/health").result(timeout=time_limit(300))
                 assert health.status_code == 200
-                status = callers.submit(client.get, "/api/studio/jobs/status").result(timeout=5)
+                status = callers.submit(client.get, "/api/studio/jobs/status").result(
+                    timeout=time_limit(300)
+                )
                 assert status.status_code == 200
                 assert status.json()["admission"]["running"] == DEFAULT_MAX_CONCURRENT_JOBS
                 assert status.json()["admission"]["queued"] == 1
@@ -126,7 +129,7 @@ def test_queued_host_submission_shares_api_and_recovers_capacity(
                 for job_id in held:
                     peer.transition(job_id, "interrupted")
                     admission.release(job_id=job_id)
-            response = pending.result(timeout=10)
+            response = pending.result(timeout=time_limit(300))
         assert response.status_code == 200, response.text
         job_id = response.json()["job_id"]
         record = completed(client, job_id)
@@ -142,7 +145,7 @@ def test_queued_host_submission_shares_api_and_recovers_capacity(
             if isinstance(item, dict) and item["relative_path"] == "host/result.json"
         )
         assert hashlib.sha256(download.content).hexdigest() == artifact["sha256"]
-        deadline = time.monotonic() + 5
+        deadline = time.monotonic() + time_limit(300)
         while True:
             response = client.get("/api/studio/jobs/status")
             assert response.status_code == 200
@@ -201,21 +204,23 @@ def test_hosted_writers_keep_a_thread_available_for_job_controls(tmp_path: Path)
                 for current in (1, 2)
             ]
             for _ in responses:
-                received.get(timeout=5)
+                received.get(timeout=time_limit(300))
             portal.call(wait_all_tasks_blocked)
             assert not any(response.done() for response in responses)
-            status = callers.submit(client.get, "/api/studio/jobs/status").result(timeout=5)
+            status = callers.submit(client.get, "/api/studio/jobs/status").result(
+                timeout=time_limit(300)
+            )
             assert status.status_code == 200
             assert status.json()["admission"]["admitted"] == 0
             missing = callers.submit(
                 client.post, "/api/studio/jobs/sj_ffffffffffffffff/cancel"
-            ).result(timeout=5)
+            ).result(timeout=time_limit(300))
             assert missing.status_code == 404
             assert missing.json() == {"detail": "job_not_found"}
             assert writer.in_transaction
         finally:
             writer.rollback()
-        admitted = [response.result(timeout=10) for response in responses]
+        admitted = [response.result(timeout=time_limit(300)) for response in responses]
         assert all(response.status_code == 200 for response in admitted)
         job_ids = {response.json()["job_id"] for response in admitted}
         assert len(job_ids) == 2

@@ -38,6 +38,7 @@ from sc_neurocore.studio.platform import (
 from sc_neurocore.studio.platform.jobs_failures import authored_job_error
 from sc_neurocore.studio.platform.jobs_ledger_schema import LEDGER_FILENAME
 from sc_neurocore.studio.platform.jobs_models import StudioJobStatus
+from tools.host_limits import time_limit
 
 EXPECTED_RUNTIME_HELPERS = frozenset(
     {
@@ -290,7 +291,7 @@ def test_worker_deadline_is_distinct_from_api_wait(tmp_path: Path) -> None:
     settings = replace(
         build_default_studio_runtime_settings(),
         job_root_path=str(tmp_path),
-        job_default_timeout_seconds=1.0,
+        job_default_timeout_seconds=1.0,  # expires: the job sleeps for a minute
     )
     context = build_studio_api_context(FastAPI(), settings)
     manager = _job_manager(context)
@@ -385,4 +386,4 @@ def test_short_api_wait_leaves_a_cancellable_job(configured_context: StudioApiCo
     finally:
         for job in manager.list_records():
             manager.cancel(job.job_id)
-            assert manager.wait(job.job_id, 30.0).status == "cancelled"
+            assert manager.wait(job.job_id, time_limit(300)).status == "cancelled"

@@ -25,6 +25,7 @@ from starlette.testclient import TestClient
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.replay_notebook import NOTEBOOK_FORMAT, notebook_from_pack
 from sc_neurocore.studio.replay_pack import build_replay_pack
+from tools.host_limits import time_limit
 
 MODEL_REQUEST = {
     "name": "AdExNeuron",
@@ -92,7 +93,7 @@ def test_the_notebook_replays_in_a_fresh_process_without_the_authors_files(
         cwd=tmp_path,
         capture_output=True,
         text=True,
-        timeout=300,
+        timeout=time_limit(1800),
         check=False,
     )
     assert run.returncode == 0, run.stderr

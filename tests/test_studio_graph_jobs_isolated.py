@@ -79,7 +79,7 @@ def boundary(base: Path) -> StorageBoundaryConfiguration:
         max_manifest_bytes=4096,
         max_artifact_bytes=1 << 20,
         max_artifact_entries=64,
-        transfer_timeout_seconds=10.0,
+        transfer_timeout_seconds=time_limit(300),
         max_connections=4,
     )
 

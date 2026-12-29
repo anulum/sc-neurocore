@@ -289,7 +289,7 @@ def test_a_deadline_that_passes_during_a_slow_health_answer_collects_the_real_ba
                 connection.sendall(answer[position : position + 1])
         owner.resume(scene.backend.pid)
         outcome = owner.outcome()
-        scene.listener.settimeout(0.0)
+        scene.listener.settimeout(0.0)  # expires: looks once
         with pytest.raises(BlockingIOError):
             scene.listener.accept()
     assert outcome == {

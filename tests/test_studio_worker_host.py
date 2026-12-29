@@ -14,6 +14,7 @@ import os
 from pathlib import Path
 
 import pytest
+from tools.host_limits import time_limit
 
 
 def test_studio_factory_and_worker_host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -58,7 +59,7 @@ def test_studio_factory_and_worker_host(tmp_path: Path, monkeypatch: pytest.Monk
         StudioJobManager(
             root=jobs,
             allowed_kinds=frozenset({"analysis"}),
-            default_timeout_seconds=30,
+            default_timeout_seconds=time_limit(120),
             worker_limits=StudioWorkerLimits(1024**3, 256, 1024**2),
         )
     assert not list(tmp_path.iterdir())

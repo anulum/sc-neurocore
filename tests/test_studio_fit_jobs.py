@@ -19,11 +19,12 @@ from starlette.testclient import TestClient
 
 from sc_neurocore.studio.app import create_app
 from tests.test_studio_fits_routes import _body
+from tools.host_limits import time_limit
 
 
 def _finish(client: TestClient, route: str) -> dict[str, Any]:
     """Wait for the submitted production task and surface terminal errors."""
-    deadline = time.monotonic() + 60
+    deadline = time.monotonic() + time_limit(300)
     while time.monotonic() < deadline:
         response = client.get(route)
         assert response.status_code == 200, response.text
@@ -216,7 +217,7 @@ def test_document_byte_admission_and_worker_operation_refusal() -> None:
             payload={"operation": "unsupported", "document": {}},
             admission={"laboratory_task": "fit"},
         )
-        result = manager.wait(submitted.job_id, timeout_seconds=20.0)
+        result = manager.wait(submitted.job_id, timeout_seconds=time_limit(300))
         assert result.status == "failed"
         assert result.result is None
 

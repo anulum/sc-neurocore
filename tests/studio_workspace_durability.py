@@ -22,6 +22,7 @@ import pytest
 
 from sc_neurocore.studio.project import load_project, save_project
 from sc_neurocore.studio.project_paths import PROJECT_ROOT_ENV
+from tools.host_limits import time_limit
 
 
 SAVE_SECOND_REVISION = """
@@ -86,7 +87,7 @@ def test_workspace_save_respects_directory_sync(
         capture_output=True,
         text=True,
         check=False,
-        timeout=60,
+        timeout=time_limit(600),
     )
     assert result.returncode == 0, result.stdout + result.stderr
     injected = [line for line in trace.read_text().splitlines() if "(INJECTED)" in line]

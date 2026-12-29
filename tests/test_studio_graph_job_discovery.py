@@ -27,6 +27,7 @@ from sc_neurocore.studio.platform.policy import (
     build_default_studio_route_policy_registry,
 )
 from sc_neurocore.studio.platform.settings import StudioRuntimeSettings
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[1]
 GRAPH_ROUTES = (
@@ -58,7 +59,7 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClie
 
 def _terminal_response(client: TestClient, route: str) -> HttpxResponse | Httpx2Response:
     """Observe the real supervised process under one finite ninety-second deadline."""
-    deadline = time.monotonic() + 90
+    deadline = time.monotonic() + time_limit(900)
     while time.monotonic() < deadline:
         response = client.get(route)
         assert response.status_code == 200, response.text

@@ -26,6 +26,7 @@ from sc_neurocore.studio.platform import (
     StudioRuntimeSettings,
 )
 from sc_neurocore.studio.platform.settings import DEFAULT_STUDIO_JOB_END_SECONDS
+from tools.host_limits import time_limit
 
 
 @pytest.fixture(scope="module")
@@ -226,10 +227,15 @@ def test_audit_export_worker_records_real_failure(
         payload = {"include_audit": False}
     deadline = failure == "deadline"
     delayed = failure == "wait"
+    job_seconds = time_limit(120)
+    if delayed:
+        job_seconds = 2.0  # expires: the supervisor is held
+    elif deadline:
+        job_seconds = 0.01  # expires: no worker is so fast
     settings = StudioRuntimeSettings(
         audit_log_path=str(tmp_path / "audit.jsonl"),
         job_root_path=str(tmp_path / "jobs"),
-        job_default_timeout_seconds=2.0 if delayed else (0.01 if deadline else 15.0),
+        job_default_timeout_seconds=job_seconds,
         job_end_seconds=1.0 if delayed else DEFAULT_STUDIO_JOB_END_SECONDS,
         job_max_artifact_bytes=1 if failure == "artifact_limit" else 1024 * 1024,
     )
@@ -246,7 +252,7 @@ def test_audit_export_worker_records_real_failure(
     ) -> None:
         if event == "call" and frame.f_code is supervisor and frame.f_locals.get("self") is manager:
             reached.set()
-            resume.wait(12.0)
+            resume.wait(time_limit(300))
         if previous_profile is not None:
             previous_profile(frame, event, arg)
 
@@ -281,6 +287,6 @@ def test_audit_export_worker_records_real_failure(
             if delayed:
                 setprofile(previous_profile)
         if delayed:
-            settled = manager.wait(record["job_id"], timeout_seconds=16.0)
+            settled = manager.wait(record["job_id"], timeout_seconds=time_limit(300))
             assert settled.status == "cancelled"
             assert not settled.artifacts

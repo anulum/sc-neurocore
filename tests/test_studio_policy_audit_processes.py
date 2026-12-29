@@ -82,7 +82,7 @@ def test_events_of_several_processes_form_one_chain(tmp_path: Path, rotation: in
 def test_a_log_that_another_process_keeps_refuses_the_event_by_name(tmp_path: Path) -> None:
     """After the wait nothing is appended, the status names the reason, and later events pass."""
     path = tmp_path / "audit.jsonl"
-    sink = JsonlAuditSink(path, lock_timeout_seconds=0.05)
+    sink = JsonlAuditSink(path, lock_timeout_seconds=0.05)  # expires: the log stays busy
     sink.record(EVENT)
     before = path.read_bytes()
 

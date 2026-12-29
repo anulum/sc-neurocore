@@ -29,10 +29,11 @@ from sc_neurocore.studio.platform.jobs import (
     StudioJobRecord,
 )
 from sc_neurocore.studio.platform.settings import DEFAULT_STUDIO_JOB_TIMEOUT_SECONDS
+from tools.host_limits import time_limit
 
 
 def _client_with_job_root(
-    tmp_path: Path, *, job_timeout_seconds: float = 10.0
+    tmp_path: Path, *, job_timeout_seconds: float = time_limit(300)
 ) -> tuple[FastAPI, TestClient]:
     """Create a Studio app with test-owned artifacts and a configured job deadline."""
     settings = StudioRuntimeSettings(
@@ -240,7 +241,8 @@ def test_multi_target_synthesis_route_records_bounded_worker_job(tmp_path: Path)
 
 def test_multi_target_synthesis_timeout_seals_no_result(tmp_path: Path) -> None:
     """An expired comparison releases its worker without publishing partial evidence."""
-    app, client = _client_with_job_root(tmp_path, job_timeout_seconds=0.01)
+    limit = 0.01  # expires: no worker is so fast
+    app, client = _client_with_job_root(tmp_path, job_timeout_seconds=limit)
 
     response = client.post(
         "/api/synth/multi-target",

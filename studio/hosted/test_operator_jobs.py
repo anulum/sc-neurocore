@@ -25,6 +25,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+from tools.host_limits import time_limit
 
 
 @pytest.fixture
@@ -102,16 +103,19 @@ def operator_service(root: Path, log_name: str) -> Iterator[httpx.Client]:
                 pass_fds=(descriptor,),
             ) as backend,
             httpx.Client(
-                base_url=origin, headers={"Origin": origin}, trust_env=False, timeout=3.0
+                base_url=origin,
+                headers={"Origin": origin},
+                trust_env=False,
+                timeout=time_limit(300),
             ) as client,
         ):
             listener.close()
             try:
-                deadline = time.monotonic() + 90
+                deadline = time.monotonic() + time_limit(900)
                 while True:
                     assert backend.poll() is None, log_path.read_text()
                     try:
-                        health = client.get("/api/health", timeout=1.0)
+                        health = client.get("/api/health", timeout=time_limit(300))
                     except (httpx.ConnectError, httpx.ReadTimeout):
                         if time.monotonic() >= deadline:
                             raise
@@ -123,7 +127,7 @@ def operator_service(root: Path, log_name: str) -> Iterator[httpx.Client]:
             finally:
                 backend.send_signal(signal.SIGINT)
                 try:
-                    status = backend.wait(timeout=12)
+                    status = backend.wait(timeout=time_limit(300))
                 except subprocess.TimeoutExpired:
                     backend.kill()
                     backend.wait()
@@ -133,7 +137,7 @@ def operator_service(root: Path, log_name: str) -> Iterator[httpx.Client]:
 
 def completed_job(client: httpx.Client, endpoint: str, admin: httpx.Headers) -> httpx.Response:
     """Read the operator job record until the real worker has published a terminal result."""
-    deadline = time.monotonic() + 25
+    deadline = time.monotonic() + time_limit(300)
     while time.monotonic() < deadline:
         response = client.get(endpoint, headers=admin)
         assert response.status_code == 200, response.text

@@ -24,6 +24,7 @@ from sc_neurocore.studio.platform.storage_requester import delegated
 from sc_neurocore.studio.platform.storage_isolated_jobs import IsolatedJobManager
 from tests.studio_candidate_jobs_support import finish_candidate_job
 from tests.studio_candidate_support import adex_candidate
+from tools.host_limits import time_limit
 
 pytest_plugins = ("tests.studio_storage_generation_runs", "tests.test_studio_storage_isolated_jobs")
 
@@ -54,7 +55,7 @@ def test_candidate_http_runs_through_actual_authority_and_launcher(
         response = client.post("/api/candidates/" + route, json=body)
         assert response.status_code == 202, response.text
         status_route = response.json()["status_route"]
-        completed = finish_candidate_job(client, status_route, timeout=90)
+        completed = finish_candidate_job(client, status_route, timeout=time_limit(900))
         assert completed["owner"] == "alice"
         assert completed["execution_model"] == "process"
         assert completed["result"]["candidate_sha256"] == response.json()["candidate_sha256"]

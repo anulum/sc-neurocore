@@ -35,6 +35,7 @@ from tests.studio_identity_bootstrap_support import (
     _fixed_token,
 )
 from tests.studio_linked_installation import REPOSITORY
+from tools.host_limits import time_limit
 
 
 def test_studio_bootstrap_admin_cli_writes_identity_file(
@@ -151,7 +152,7 @@ def test_studio_add_browser_user_cli_writes_password_verifier(tmp_path: Path) ->
         text=True,
         cwd=REPOSITORY,
         env={**os.environ, "PYTHONPATH": str(REPOSITORY / "src")},
-        timeout=120,
+        timeout=time_limit(1800),
         check=False,
     )
     exit_code = completed.returncode

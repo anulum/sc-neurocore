@@ -42,6 +42,7 @@ from tests.studio_reduced_interpreter import (
     reduced_interpreter,
     run_in_reduced_interpreter,
 )
+from tools.host_limits import time_limit
 
 #: The seed now travels in the request rather than in ambient process state,
 #: so a checkpoint's recorded seed is what actually produced the run.
@@ -106,7 +107,7 @@ def _assert_weight_state(
 
 
 def _wait_for_terminal(job: TrainingJob) -> None:
-    deadline = time.monotonic() + 30.0
+    deadline = time.monotonic() + time_limit(300)
     while job.status not in {"completed", "failed", "stopped"}:
         if time.monotonic() >= deadline:
             pytest.fail("training job did not reach a terminal state")
@@ -218,7 +219,7 @@ def test_bounded_metric_queue_keeps_latest_event() -> None:
     assert job.status == "completed"
     assert job.final_metrics is not None
     assert job.final_metrics["train_loss"] > 0 and job.final_metrics["val_loss"] > 0
-    deadline = time.monotonic() + 5.0
+    deadline = time.monotonic() + time_limit(300)
     terminal_event: dict[str, object] | None = None
     while terminal_event is None:
         try:
@@ -236,13 +237,14 @@ def test_bounded_metric_queue_keeps_latest_event() -> None:
 _WITHOUT_TORCH = """
 import importlib.util
 import json
+import sys
 import time
 
 from sc_neurocore.studio import training
 
 job = training.TrainingJob({"dataset": "synthetic"}, job_id="sj_no_torch")
 job.start()
-deadline = time.monotonic() + 30.0
+deadline = time.monotonic() + float(sys.argv[1])
 while job.status not in {"completed", "failed", "stopped"} and time.monotonic() < deadline:
     time.sleep(0.01)
 print(json.dumps({
@@ -263,7 +265,7 @@ def test_training_job_fails_cleanly_when_torch_is_unavailable(tmp_path: Path) ->
     """
     python = reduced_interpreter(tmp_path / "without-torch", withheld=["torch"])
 
-    answer = run_in_reduced_interpreter(python, _WITHOUT_TORCH)
+    answer = run_in_reduced_interpreter(python, _WITHOUT_TORCH, str(time_limit(300)))
 
     assert Path(answer["origin"]).is_relative_to(PACKAGE_ROOT)
     assert answer["torch_installed"] is False
@@ -289,7 +291,7 @@ def test_an_analysis_worker_does_not_import_torch() -> None:
         ],
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(1800),
         check=True,
     )
     assert probe.stdout.strip() == "False"

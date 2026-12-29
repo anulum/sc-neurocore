@@ -41,6 +41,7 @@ from sc_neurocore.studio.platform.training_process import (
     run_training_process_task,
 )
 from sc_neurocore.studio.training_contract import resolve_training_config
+from tools.host_limits import time_limit
 
 _SOURCE_CONFIG = {"dataset": "synthetic", "hidden": [16]}
 
@@ -50,7 +51,7 @@ def _build_client(tmp_path: Path) -> TestClient:
     settings = StudioRuntimeSettings(
         job_root_path=str(tmp_path / "jobs"),
         audit_log_path=str(tmp_path / "audit" / "studio.jsonl"),
-        job_default_timeout_seconds=120.0,
+        job_default_timeout_seconds=time_limit(600),
     )
     app = create_app(settings)
     return TestClient(app, base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"})
@@ -120,7 +121,7 @@ def _submit_source_job(
         request_id="req-source",
         task=task,
     )
-    completed = manager.wait(submitted.job_id, timeout_seconds=10.0)
+    completed = manager.wait(submitted.job_id, timeout_seconds=time_limit(300))
     assert completed.status == "completed"
     return completed.job_id
 
@@ -150,7 +151,7 @@ def test_attach_warm_start_trains_and_writes_attach_evidence(tmp_path: Path) -> 
     ).to_public_dict()
     assert manager.record(attach_job_id).training_config == expected_config
 
-    completed = manager.wait(attach_job_id, timeout_seconds=120.0)
+    completed = manager.wait(attach_job_id, timeout_seconds=time_limit(900))
     assert completed.status == "completed", completed.error
     attach_evidence = json.loads(
         manager.read_artifact(attach_job_id, "training/weight-restore-attach.json").payload
@@ -181,7 +182,7 @@ def test_attach_incompatible_architecture_fails_closed(tmp_path: Path) -> None:
 
     assert response.status_code == 200, response.text
     attach_job_id = response.json()["job_id"]
-    completed = manager.wait(attach_job_id, timeout_seconds=120.0)
+    completed = manager.wait(attach_job_id, timeout_seconds=time_limit(900))
     assert completed.status == "failed"
     assert completed.error is not None
     assert "incompatible with the target architecture" in completed.error
@@ -510,7 +511,7 @@ def test_live_attach_rejects_invalid_control_commands(
 
 def _wait_for_running(manager: StudioJobManager, job_id: str) -> None:
     """Block until a process job reaches the running state."""
-    deadline = time.monotonic() + 5.0
+    deadline = time.monotonic() + time_limit(300)
     while manager.record(job_id).status != "running":
         if time.monotonic() >= deadline:
             pytest.fail("process job did not reach running state")

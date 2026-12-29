@@ -25,6 +25,7 @@ from sc_neurocore.studio.platform.storage_isolated_jobs import IsolatedJobManage
 from sc_neurocore.studio.platform.storage_requester import delegated
 from tests.studio_storage_generation_support import Authority
 from tests.test_studio_fits_routes import _body
+from tools.host_limits import time_limit
 
 pytest_plugins = ("tests.studio_storage_generation_runs", "tests.test_studio_storage_isolated_jobs")
 
@@ -59,7 +60,7 @@ def test_denied_cancel_reply_loss_preserves_actor_job(
         )
     try:
         with delegated(alice, method="GET", route="/api/fits/jobs/{job_id}", request_id="ready"):
-            deadline = time.monotonic() + 30
+            deadline = time.monotonic() + time_limit(300)
             while manager.record(job.job_id).status != "running":
                 assert time.monotonic() < deadline, "Fitting worker did not start."
                 time.sleep(0.02)
@@ -71,7 +72,7 @@ def test_denied_cancel_reply_loss_preserves_actor_job(
         ):
             manager.cancel(job.job_id)
         with delegated(alice, method="GET", route="/api/fits/jobs/{job_id}", request_id="observe"):
-            deadline = time.monotonic() + 1
+            deadline = time.monotonic() + 1  # expires: looks on for a second
             while time.monotonic() < deadline:
                 record = manager.record(job.job_id)
                 assert record.owner == "alice"
@@ -82,7 +83,7 @@ def test_denied_cancel_reply_loss_preserves_actor_job(
             alice, method="POST", route="/api/fits/jobs/{job_id}/cancel", request_id="cleanup"
         ):
             manager.cancel(job.job_id)
-            assert manager.wait(job.job_id, timeout_seconds=30).status == "cancelled"
+            assert manager.wait(job.job_id, timeout_seconds=time_limit(300)).status == "cancelled"
     assert manager.generation_failures == {}
 
 
@@ -107,7 +108,7 @@ def test_service_cancel_reply_loss_retains_legacy_stop(
         with delegated(
             operator, method="GET", route="/api/studio/jobs/{job_id}", request_id="ready"
         ):
-            deadline = time.monotonic() + 30
+            deadline = time.monotonic() + time_limit(300)
             while manager.record(job.job_id).status != "running":
                 assert time.monotonic() < deadline, "Service worker did not start."
                 time.sleep(0.02)
@@ -120,11 +121,11 @@ def test_service_cancel_reply_loss_retains_legacy_stop(
         with delegated(
             operator, method="GET", route="/api/studio/jobs/{job_id}", request_id="finish"
         ):
-            assert manager.wait(job.job_id, timeout_seconds=30).status == "cancelled"
+            assert manager.wait(job.job_id, timeout_seconds=time_limit(300)).status == "cancelled"
     finally:
         with delegated(operator, method="POST", route="/api/training/stop", request_id="cleanup"):
             manager.cancel(job.job_id)
-            manager.wait(job.job_id, timeout_seconds=30)
+            manager.wait(job.job_id, timeout_seconds=time_limit(300))
     assert manager.generation_failures == {}
 
 

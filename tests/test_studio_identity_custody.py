@@ -32,6 +32,7 @@ from sc_neurocore.studio.platform.identity import (
 )
 from sc_neurocore.studio.platform.identity_io import identity_store_mutation
 from sc_neurocore.studio.platform.settings import StudioRuntimeSettings
+from tools.host_limits import time_limit
 
 
 def _lab(
@@ -199,14 +200,14 @@ def test_cli_and_http_mutations_both_persist(tmp_path: Path) -> None:
             input="analyst-password\n",
             text=True,
             capture_output=True,
-            timeout=30,
+            timeout=time_limit(120),
         )
         changed = client.patch(
             "/api/studio/identity/browser-users/operator",
             headers={"authorization": f"Bearer {token}"},
             json={"roles": ["studio.viewer"], "active": True},
         )
-        completed = added.result(timeout=35)
+        completed = added.result(timeout=time_limit(300))
         assert completed.returncode == 0
         assert "Restart a running Studio API" in completed.stderr
         assert changed.status_code == 200

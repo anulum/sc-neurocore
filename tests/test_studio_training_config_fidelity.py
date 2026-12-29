@@ -35,6 +35,7 @@ from sc_neurocore.studio.training_contract import (
     TrainingConfigError,
     resolve_training_config,
 )
+from tools.host_limits import time_limit
 
 pytest.importorskip("torch")
 
@@ -53,7 +54,7 @@ def _run(client: TestClient, config: dict[str, Any]) -> dict[str, Any]:
     response = client.post("/api/training/start", json=config)
     assert response.status_code == 200, response.text
     job_id = response.json()["job_id"]
-    deadline = time.monotonic() + 300.0
+    deadline = time.monotonic() + time_limit(1800)
     status: dict[str, Any] = {}
     while time.monotonic() < deadline:
         status = client.get(f"/api/training/status/{job_id}").json()

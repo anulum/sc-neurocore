@@ -25,6 +25,7 @@ from sc_neurocore_engine.ir import ScGraphBuilder
 
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.platform.settings import StudioRuntimeSettings
+from tools.host_limits import time_limit
 
 
 def _source(expression: str, initial: int) -> dict[str, object]:
@@ -49,7 +50,7 @@ class EquationIRHttpTests(unittest.TestCase):
                 StudioRuntimeSettings(
                     job_root_path=str(Path(directory) / "jobs"),
                     audit_log_path=str(Path(directory) / "audit.jsonl"),
-                    job_default_timeout_seconds=60.0,
+                    job_default_timeout_seconds=time_limit(120),
                 )
             )
             try:
@@ -93,7 +94,7 @@ class EquationIRHttpTests(unittest.TestCase):
             settings = StudioRuntimeSettings(
                 job_root_path=str(Path(directory) / "jobs"),
                 audit_log_path=str(Path(directory) / "audit.jsonl"),
-                job_default_timeout_seconds=60.0,
+                job_default_timeout_seconds=time_limit(120),
             )
             app = create_app(settings)
             try:

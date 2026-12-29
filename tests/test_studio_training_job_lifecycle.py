@@ -28,6 +28,7 @@ from tests.studio_training_support import (
     start_training,
     stop_training,
 )
+from tools.host_limits import time_limit
 
 
 # The smallest synthetic network the training contract admits, one epoch.
@@ -126,7 +127,7 @@ class TestJobLifecycle:
         manager = StudioJobManager(
             root=tmp_path / "jobs",
             allowed_kinds=frozenset({"training"}),
-            default_timeout_seconds=5.0,
+            default_timeout_seconds=time_limit(120),
         )
         result = start_training({"epochs": 50, "dataset": "synthetic"})
 

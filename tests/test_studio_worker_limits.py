@@ -18,13 +18,14 @@ import pytest
 
 from sc_neurocore.studio.platform.jobs import StudioJobManager
 from sc_neurocore.studio.platform.jobs_worker_limits import StudioWorkerLimits
+from tools.host_limits import time_limit
 
 
 def _manager(root: Path, *, max_data_bytes: int) -> StudioJobManager:
     return StudioJobManager(
         root=root,
         allowed_kinds=frozenset({"analysis"}),
-        default_timeout_seconds=10.0,
+        default_timeout_seconds=time_limit(120),
         worker_limits=StudioWorkerLimits(
             max_data_bytes=max_data_bytes,
             max_cpu_seconds=8,
@@ -44,7 +45,7 @@ def test_limits_are_active_before_task_module_import(tmp_path: Path) -> None:
         task_path="tests.studio_worker_limit_tasks:report_import_limits",
         payload={},
     )
-    result = manager.wait(record.job_id, timeout_seconds=15)
+    result = manager.wait(record.job_id, timeout_seconds=time_limit(300))
 
     assert result.status == "completed", result.error
     assert result.result is not None
@@ -65,7 +66,7 @@ def test_allocation_over_limit_fails_without_success_result(tmp_path: Path) -> N
         task_path="tests.studio_worker_limit_tasks:allocate_beyond_data_limit",
         payload={"bytes": 128 * 1024**2},
     )
-    result = manager.wait(record.job_id, timeout_seconds=15)
+    result = manager.wait(record.job_id, timeout_seconds=time_limit(300))
 
     assert result.status == "failed"
     # The kernel's refusal raises without a message, so the worker leaves no
@@ -89,7 +90,7 @@ def test_synthesis_child_respects_inherited_worker_ceiling(tmp_path: Path) -> No
             "verilog": "module t(input wire a, output wire y); assign y = a; endmodule",
         },
     )
-    result = manager.wait(record.job_id, timeout_seconds=15)
+    result = manager.wait(record.job_id, timeout_seconds=time_limit(300))
 
     assert result.status == "completed", result.error
     assert result.result is not None
@@ -132,7 +133,7 @@ def test_default_limits_reach_a_real_worker(tmp_path: Path) -> None:
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"analysis"}),
-        default_timeout_seconds=10.0,
+        default_timeout_seconds=time_limit(120),
     )
     record = manager.submit_process_task(
         kind="analysis",
@@ -141,7 +142,7 @@ def test_default_limits_reach_a_real_worker(tmp_path: Path) -> None:
         task_path="tests.studio_worker_limit_tasks:report_import_limits",
         payload={},
     )
-    result = manager.wait(record.job_id, timeout_seconds=15)
+    result = manager.wait(record.job_id, timeout_seconds=time_limit(300))
 
     assert result.status == "completed", result.error
     assert result.result is not None

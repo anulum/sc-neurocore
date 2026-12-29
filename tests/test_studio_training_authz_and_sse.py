@@ -46,6 +46,7 @@ from sc_neurocore.studio.training import (
     _register_job,
     stream_metrics,
 )
+from tools.host_limits import time_limit
 
 
 def _decode_sse(frame: str) -> dict[str, object]:
@@ -97,7 +98,7 @@ def _policy_app_and_client(tmp_path: Path) -> tuple[StudioJobManager, TestClient
         enforce_route_policies=True,
         identity_file_path=str(identities),
         allow_header_principal=False,
-        job_default_timeout_seconds=15.0,
+        job_default_timeout_seconds=time_limit(120),
     )
     app = create_app(settings)
     manager = cast(StudioJobManager, app.state.studio_job_manager)
@@ -129,7 +130,7 @@ def test_training_start_records_authenticated_actor_owner_and_request_id(tmp_pat
         assert record.owner != "studio-training"
         assert record.request_id is not None
         client.post("/api/training/stop", json={"job_id": job_id}, headers=_auth("alice-secret"))
-        manager.wait(job_id, timeout_seconds=15.0)
+        manager.wait(job_id, timeout_seconds=time_limit(300))
     finally:
         manager._ledger.close()
 
@@ -144,7 +145,7 @@ def test_cross_user_idor_blocked_across_jobs_status_checkpoint_stop_and_stream(
 
     def _running_task(context: StudioJobContext) -> dict[str, object]:
         alice_started.set()
-        while not release_alice.wait(0.02):
+        while not release_alice.wait(0.02):  # expires: asks again whether to end
             context.check_cancelled()
         return {"final_metrics": {"train_accuracy": 0.9}, "training_status": "completed"}
 
@@ -179,10 +180,14 @@ def test_cross_user_idor_blocked_across_jobs_status_checkpoint_stop_and_stream(
         _register_job(TrainingJob({"epochs": 1, "dataset": "synthetic"}, job_id=bob_done.job_id))
         _register_job(TrainingJob({"epochs": 1, "dataset": "synthetic"}, job_id=legacy_done.job_id))
 
-        assert manager.wait(alice_done.job_id, timeout_seconds=10.0).status == "completed"
-        assert manager.wait(bob_done.job_id, timeout_seconds=10.0).status == "completed"
-        assert manager.wait(legacy_done.job_id, timeout_seconds=10.0).status == "completed"
-        assert alice_started.wait(5.0)
+        assert (
+            manager.wait(alice_done.job_id, timeout_seconds=time_limit(300)).status == "completed"
+        )
+        assert manager.wait(bob_done.job_id, timeout_seconds=time_limit(300)).status == "completed"
+        assert (
+            manager.wait(legacy_done.job_id, timeout_seconds=time_limit(300)).status == "completed"
+        )
+        assert alice_started.wait(time_limit(300))
 
         # Listing is strictly actor-scoped for non-admins and full for admins
         bob_jobs = client.get("/api/training/jobs", headers=_auth("bob-secret"))
@@ -293,7 +298,7 @@ def test_cross_user_idor_blocked_across_jobs_status_checkpoint_stop_and_stream(
     finally:
         release_alice.set()
         if alice_live_id is not None:
-            manager.wait(alice_live_id, timeout_seconds=10.0)
+            manager.wait(alice_live_id, timeout_seconds=time_limit(300))
         manager._ledger.close()
 
 
@@ -323,10 +328,10 @@ def test_concurrent_sse_subscribers_receive_independent_complete_streams() -> No
     t_b = threading.Thread(target=_consume, args=(sub_b_events, ready_b), daemon=True)
     t_a.start()
     t_b.start()
-    assert ready_a.wait(2.0) and ready_b.wait(2.0)
+    assert ready_a.wait(time_limit(300)) and ready_b.wait(time_limit(300))
 
     # Wait until both subscribers have registered on the job before emitting live epochs
-    deadline = time.monotonic() + 2.0
+    deadline = time.monotonic() + time_limit(300)
     while len(job._event_hub.subscribers) < 2:
         assert time.monotonic() < deadline
         time.sleep(0.01)
@@ -337,8 +342,8 @@ def test_concurrent_sse_subscribers_receive_independent_complete_streams() -> No
     job.status = "completed"
     job._emit("completed", {"train_accuracy": 0.95})
 
-    t_a.join(timeout=5.0)
-    t_b.join(timeout=5.0)
+    t_a.join(timeout=time_limit(300))
+    t_b.join(timeout=time_limit(300))
     assert not t_a.is_alive() and not t_b.is_alive()
 
     expected_types = ["config", "epoch", "epoch", "epoch", "completed"]
@@ -431,7 +436,7 @@ def test_legacy_thread_start_stamps_owner_and_fail_closed_defaults() -> None:
     assert "error" in _get_training_status(job_id, None, actor="bob", is_admin=False)
     assert _stop_training(job_id, None, actor="alice", is_admin=False)["status"] == "stopping"
     if job._thread is not None:
-        job._thread.join(timeout=10.0)
+        job._thread.join(timeout=time_limit(300))
 
 
 def test_proxy_only_and_completed_managed_jobs_enforce_owner_boundaries(tmp_path: Path) -> None:
@@ -441,7 +446,7 @@ def test_proxy_only_and_completed_managed_jobs_enforce_owner_boundaries(tmp_path
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"training"}),
-        default_timeout_seconds=10.0,
+        default_timeout_seconds=time_limit(120),
     )
     try:
         proxy = TrainingJob(
@@ -478,7 +483,7 @@ def test_proxy_only_and_completed_managed_jobs_enforce_owner_boundaries(tmp_path
             request_id="req-alice-stop-done",
             task=lambda _ctx: {"final_metrics": {"val_accuracy": 0.91}},
         )
-        assert manager.wait(done.job_id, timeout_seconds=10.0).status == "completed"
+        assert manager.wait(done.job_id, timeout_seconds=time_limit(300)).status == "completed"
         assert _stop_training(done.job_id, manager, actor="alice", is_admin=False) == {
             "job_id": done.job_id,
             "status": "completed",

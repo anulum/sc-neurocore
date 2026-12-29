@@ -44,6 +44,7 @@ from tests.nir_file_support import write_graph
 from tests.studio_candidate_support import adex_candidate
 from tests.studio_compiler_support import LIF_IR_REQUEST
 from tests.test_studio_fits_routes import _body as fit_request
+from tools.host_limits import time_limit
 
 _TRAINING: dict[str, Any] = {"dataset": "synthetic", "hidden": [16], "epochs": 1}
 _LIF: dict[str, Any] = {
@@ -122,7 +123,7 @@ def _published_weights(manager: StudioJobManager) -> str:
         return {"training_status": "completed", "weight_checkpoint": checkpoint.to_public_dict()}
 
     submitted = manager.submit(kind="training", owner="studio-training", request_id=None, task=task)
-    assert manager.wait(submitted.job_id, timeout_seconds=30.0).status == "completed"
+    assert manager.wait(submitted.job_id, timeout_seconds=time_limit(300)).status == "completed"
     return submitted.job_id
 
 
@@ -160,7 +161,7 @@ def full_studio(tmp_path_factory: pytest.TempPathFactory) -> Iterator[tuple[Test
     release = threading.Event()
 
     def hold(_context: StudioJobContext) -> dict[str, object]:
-        release.wait(timeout=300.0)
+        release.wait(timeout=time_limit(1800))
         return {}
 
     with TestClient(
@@ -178,7 +179,7 @@ def full_studio(tmp_path_factory: pytest.TempPathFactory) -> Iterator[tuple[Test
         try:
             for holder in holders:
                 holder.start()
-            deadline = time.monotonic() + 60.0
+            deadline = time.monotonic() + time_limit(300)
             while client.get("/api/studio/jobs/status").json()["admission"]["queued"] != 32:
                 assert time.monotonic() < deadline, "the queue did not fill"
                 time.sleep(0.05)
@@ -186,7 +187,7 @@ def full_studio(tmp_path_factory: pytest.TempPathFactory) -> Iterator[tuple[Test
         finally:
             release.set()
             for holder in holders:
-                holder.join(timeout=120.0)
+                holder.join(timeout=time_limit(900))
 
 
 @pytest.mark.parametrize("name", REQUESTS)

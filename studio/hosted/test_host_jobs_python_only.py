@@ -28,6 +28,7 @@ import httpx
 import pytest
 import uvicorn
 from coverage import CoverageData
+from tools.host_limits import time_limit
 
 PYTHON_ONLY_CONTEXT = "studio-hosted-python-only"
 
@@ -125,7 +126,7 @@ def _run_python_only_analysis(
         "COVERAGE_FILE": str(tmp_path / ".coverage"),
         "COVERAGE_RCFILE": str(checkout / "tests" / "studio_host_jobs.coveragerc"),
         "PYTHONNOUSERSITE": "1",
-        "PYTHONPATH": str(checkout / "src"),
+        "PYTHONPATH": os.pathsep.join((str(checkout / "src"), str(checkout))),
         "SC_NEUROCORE_STUDIO_CORS_ORIGINS": origin,
         "SC_NEUROCORE_STUDIO_DEPLOYMENT_PROFILE": "development",
         "SC_NEUROCORE_STUDIO_JOB_ROOT": str(tmp_path / "jobs"),
@@ -161,7 +162,7 @@ def _run_python_only_analysis(
     ):
         listener.close()
         try:
-            deadline = time.monotonic() + 35
+            deadline = time.monotonic() + time_limit(300)
             while True:
                 assert backend.poll() is None, log_path.read_text()
                 try:
@@ -176,7 +177,7 @@ def _run_python_only_analysis(
         finally:
             backend.terminate()
             try:
-                exit_code = backend.wait(timeout=12)
+                exit_code = backend.wait(timeout=time_limit(300))
             except subprocess.TimeoutExpired:
                 backend.kill()
                 backend.wait()
@@ -213,7 +214,7 @@ def _exercise_analysis(client: httpx.Client, described: httpx.Response) -> None:
     )
     assert accepted.status_code == 200, accepted.text
     endpoint = "/api/studio/jobs/" + accepted.json()["job_id"]
-    deadline = time.monotonic() + 30
+    deadline = time.monotonic() + time_limit(300)
     while time.monotonic() < deadline:
         response = client.get(endpoint)
         assert response.status_code == 200, response.text

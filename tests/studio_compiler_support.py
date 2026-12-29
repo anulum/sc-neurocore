@@ -20,6 +20,7 @@ from starlette.testclient import TestClient
 
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.platform.settings import StudioRuntimeSettings
+from tools.host_limits import time_limit
 
 LIF_EQ = {
     "equations": ["dv/dt = -(v - E_L) / tau_m + I / C"],
@@ -69,7 +70,7 @@ def client(tmp_path_factory: pytest.TempPathFactory) -> Iterator[TestClient]:
         StudioRuntimeSettings(
             job_root_path=str(directory / "jobs"),
             audit_log_path=str(directory / "audit.jsonl"),
-            job_default_timeout_seconds=60.0,
+            job_default_timeout_seconds=time_limit(120),
         )
     )
     try:

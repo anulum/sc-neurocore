@@ -22,6 +22,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+from tools.host_limits import time_limit
 
 
 def _port() -> int:
@@ -41,7 +42,7 @@ def _cli(
         text=True,
         input=input_text,
         capture_output=True,
-        timeout=30,
+        timeout=time_limit(600),
     )
 
 
@@ -93,9 +94,9 @@ def _server(
         with httpx.Client(
             base_url=f"http://127.0.0.1:{port}",
             headers={"origin": f"http://127.0.0.1:{port}"},
-            timeout=5,
+            timeout=time_limit(300),
         ) as client:
-            deadline = time.monotonic() + 25
+            deadline = time.monotonic() + time_limit(300)
             while True:
                 assert process.poll() is None, "Studio exited before readiness"
                 try:
@@ -109,7 +110,7 @@ def _server(
     finally:
         if process.poll() is None:
             process.terminate()
-        process.wait(timeout=10)
+        process.wait(timeout=time_limit(300))
 
 
 def test_actual_chunked_upload_obeys_received_byte_budget(tmp_path: Path) -> None:

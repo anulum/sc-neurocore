@@ -67,7 +67,7 @@ STATE = {
 #: How long one writer waits at the rendezvous for the other to catch up. It
 #: only elapses when the store is doing its job and holding the second writer
 #: out, so the cases stay deterministic in both worlds.
-RENDEZVOUS = 0.75
+RENDEZVOUS = 0.75  # expires: the store holds the second writer out
 
 
 class _Rendezvous:
@@ -101,7 +101,7 @@ def _run(targets: list[Any]) -> list[Any]:
     """
     pool = ThreadPoolExecutor(max_workers=len(targets))
     futures = [pool.submit(target) for target in targets]
-    _finished, pending = wait(futures, timeout=30)
+    _finished, pending = wait(futures, timeout=time_limit(300))
     pool.shutdown(wait=False, cancel_futures=True)
     assert not pending, "a writer never finished"
     return [future.exception() or future.result() for future in futures]
@@ -242,12 +242,12 @@ class TestTwoProcesses:
                     [sys.executable, "-c", _SAVE_SCRIPT, str(root), "second", "0.5", str(gate)],
                     capture_output=True,
                     text=True,
-                    timeout=60,
+                    timeout=time_limit(600),
                     check=True,
                 )
             finally:
                 holder.kill()
-                holder.wait(timeout=30)
+                holder.wait(timeout=time_limit(300))
 
         assert json.loads(completed.stdout) == {"outcome": "busy"}
         assert not (root / "demo").exists(), "a refused writer must write nothing"
@@ -270,7 +270,7 @@ class TestTwoProcesses:
         gate.touch()
         outcomes = []
         for writer in writers:
-            stdout, _ = writer.communicate(timeout=90)
+            stdout, _ = writer.communicate(timeout=time_limit(900))
             assert writer.returncode == 0, stdout
             outcomes.append(json.loads(stdout))
 
@@ -287,7 +287,7 @@ class TestTheLockItself:
 
     def _take_again(self, root: Path) -> str:
         """Take the lock the caller already holds, as a nested operation does."""
-        with workspace_lock(root, "demo", timeout=1.0):
+        with workspace_lock(root, "demo", timeout=time_limit(300)):
             return "taken again"
 
     def test_one_thread_may_take_it_again(self, tmp_path: Path) -> None:
@@ -300,7 +300,7 @@ class TestTheLockItself:
 
         def attempt() -> str:
             try:
-                with workspace_lock(tmp_path, "demo", timeout=0.2):
+                with workspace_lock(tmp_path, "demo", timeout=0.2):  # expires: the lock is held
                     return "acquired"
             except WorkspaceLockTimeout as exc:
                 return str(exc.to_public_detail()["error"])
@@ -314,7 +314,7 @@ class TestTheLockItself:
             raise RuntimeError("deliberate")
 
         def attempt() -> str:
-            with workspace_lock(tmp_path, "demo", timeout=1.0):
+            with workspace_lock(tmp_path, "demo", timeout=time_limit(300)):
                 return "acquired"
 
         assert _run([attempt]) == ["acquired"]
@@ -331,9 +331,9 @@ class TestTheLockItself:
                 assert holder.stdout.readline().strip() == "held"
             finally:
                 holder.kill()
-                holder.wait(timeout=30)
+                holder.wait(timeout=time_limit(300))
 
-        with workspace_lock(tmp_path, "demo", timeout=5.0):
+        with workspace_lock(tmp_path, "demo", timeout=time_limit(300)):
             reclaimed = True
         assert reclaimed
 
@@ -351,12 +351,12 @@ class TestTheLockItself:
                 # from the operating system rather than from an in-process guard.
                 with (
                     pytest.raises(WorkspaceLockTimeout) as refused,
-                    workspace_lock(tmp_path, "demo", timeout=0.3),
+                    workspace_lock(tmp_path, "demo", timeout=0.3),  # expires: the lock is held
                 ):
                     pass
             finally:
                 holder.kill()
-                holder.wait(timeout=30)
+                holder.wait(timeout=time_limit(300))
 
         assert refused.value.name == "demo"
         assert refused.value.to_public_detail()["timeout_seconds"] == 0.3
@@ -383,19 +383,22 @@ class TestTheLockItself:
 
         # Proceeding without exclusion would be worse than refusing: the whole
         # point of the lock is that a writer never runs unprotected.
-        with pytest.raises(sqlite3.DatabaseError), workspace_lock(tmp_path, "demo", timeout=0.3):
+        with (
+            pytest.raises(sqlite3.DatabaseError),
+            workspace_lock(tmp_path, "demo", timeout=time_limit(300)),
+        ):
             pass
 
         # The failed attempt released the in-process guard, so the next writer
         # is refused by the same fault rather than by a lock nobody holds.
         path.unlink()
-        with workspace_lock(tmp_path, "demo", timeout=1.0):
+        with workspace_lock(tmp_path, "demo", timeout=time_limit(300)):
             recovered = True
         assert recovered
 
     def test_the_wait_is_reported_without_a_path(self, tmp_path: Path) -> None:
         """Report the workspace wait budget without exposing its storage path."""
-        error = WorkspaceLockTimeout(name="demo", timeout=0.5)
+        error = WorkspaceLockTimeout(name="demo", timeout=0.5)  # expires: the error names this wait
         detail = error.to_public_detail()
 
         assert detail["error"] == "workspace_busy"
@@ -512,7 +515,7 @@ class TestLifecycleUnderTheLock:
     def test_a_delete_waits_for_the_writer_that_holds_the_workspace(self, tmp_path: Path) -> None:
         """Refuse deletion while another writer holds the workspace lock."""
         root = tmp_path / "projects"
-        store = WorkspaceStore(root=root, lock_timeout=0.3)
+        store = WorkspaceStore(root=root, lock_timeout=0.3)  # expires: the workspace stays held
         store.save("demo", dict(STATE), expected_revision=None)
 
         def delete() -> str:
@@ -664,7 +667,7 @@ class TestOverHttp:
         sent = {editor: threading.Event() for editor in ("alice", "bob")}
 
         def hold() -> None:
-            with workspace_lock(root, "shared", timeout=5.0):
+            with workspace_lock(root, "shared", timeout=time_limit(300)):
                 held.set()
                 release.wait(timeout=DEFAULT_LOCK_TIMEOUT)
 
@@ -678,16 +681,16 @@ class TestOverHttp:
 
         holder = threading.Thread(target=hold)
         holder.start()
-        assert held.wait(timeout=30)
+        assert held.wait(timeout=time_limit(300))
         pool = ThreadPoolExecutor(max_workers=2)
         saves = [pool.submit(save, editor) for editor in ("alice", "bob")]
-        assert all(event.wait(timeout=30) for event in sent.values())
+        assert all(event.wait(timeout=time_limit(300)) for event in sent.values())
         time.sleep(0.5)
         assert not any(future.done() for future in saves), (
             "a save finished while the workspace was held"
         )
         release.set()
-        holder.join(timeout=30)
+        holder.join(timeout=time_limit(300))
         outcomes = [future.result(timeout=DEFAULT_LOCK_TIMEOUT + 30) for future in saves]
         pool.shutdown()
 
@@ -717,7 +720,7 @@ class TestOverHttp:
 
         def hold() -> None:
             barrier.wait(timeout=outlast)
-            with workspace_lock(root, "busy", timeout=5.0):
+            with workspace_lock(root, "busy", timeout=time_limit(300)):
                 barrier.wait(timeout=outlast)
                 barrier.wait(timeout=outlast)
 

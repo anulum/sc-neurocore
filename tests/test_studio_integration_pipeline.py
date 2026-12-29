@@ -30,6 +30,7 @@ from tests.studio_integration_support import (
     create_projection,
     run_pipeline,
 )
+from tools.host_limits import time_limit
 
 
 class TestPipeline:
@@ -55,7 +56,7 @@ print(json.dumps([result, "scipy.stats" in sys.modules]))
             input=json.dumps(graph),
             capture_output=True,
             text=True,
-            timeout=90,
+            timeout=time_limit(1800),
             check=False,
         )
         assert child.returncode == 0, child.stderr

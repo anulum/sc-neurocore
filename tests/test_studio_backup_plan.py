@@ -25,6 +25,7 @@ from sc_neurocore.studio.platform.backup_plan import (
 )
 from sc_neurocore.studio.platform.settings import StudioRuntimeSettings
 from sc_neurocore.studio.platform.storage_configuration import StorageBoundaryConfiguration
+from tools.host_limits import time_limit
 
 
 def _production_settings(tmp_path: Path) -> StudioRuntimeSettings:
@@ -199,7 +200,7 @@ def test_isolated_backup_captures_the_authority_root_not_the_spool(tmp_path: Pat
         max_manifest_bytes=1024,
         max_artifact_bytes=65536,
         max_artifact_entries=16,
-        transfer_timeout_seconds=2.0,
+        transfer_timeout_seconds=time_limit(300),
         max_connections=2,
     )
     settings = replace(

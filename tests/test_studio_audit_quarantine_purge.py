@@ -32,6 +32,7 @@ from sc_neurocore.studio.platform import (
     write_studio_audit_quarantine_archive,
 )
 from tests.studio_audit_quarantine_support import _quarantine_export_payload
+from tools.host_limits import time_limit
 
 PURGE = "/api/studio/audit/quarantine/archive/purge"
 
@@ -71,7 +72,7 @@ def _archive(manager: StudioJobManager) -> str:
         request_id=None,
         task=task,
     )
-    assert manager.wait(submitted.job_id, 30.0).status == "completed"
+    assert manager.wait(submitted.job_id, time_limit(300)).status == "completed"
     return submitted.job_id
 
 
@@ -170,7 +171,7 @@ def test_a_job_of_another_owner_is_no_archive(app: FastAPI, client: TestClient) 
     other = manager.submit(
         kind="evidence", owner="studio-evidence", request_id=None, task=lambda context: {}
     )
-    assert manager.wait(other.job_id, 30.0).status == "completed"
+    assert manager.wait(other.job_id, time_limit(300)).status == "completed"
 
     body = client.post(PURGE, json={"reviewed_job_ids": [other.job_id]}).json()
 

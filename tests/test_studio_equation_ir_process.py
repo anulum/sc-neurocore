@@ -32,6 +32,7 @@ from sc_neurocore.studio.platform.equation_ir_process import (
     EquationIRWorkerResult,
 )
 from sc_neurocore.studio.platform.jobs import StudioJobManager, StudioJobRecord
+from tools.host_limits import time_limit
 
 
 class EquationIRProcessTests(unittest.TestCase):
@@ -60,7 +61,7 @@ class EquationIRProcessTests(unittest.TestCase):
             manager = StudioJobManager(
                 root=Path(directory),
                 allowed_kinds=frozenset({"compiler"}),
-                default_timeout_seconds=60.0,
+                default_timeout_seconds=time_limit(120),
             )
             try:
                 built = self._run(manager, "build", request.model_dump(mode="json"))
@@ -128,7 +129,7 @@ class EquationIRProcessTests(unittest.TestCase):
                     task_path=EQUATION_IR_PROCESS_TASK,
                     payload={"operation": "unregistered", "request": {}},
                 )
-                rejected = manager.wait(unknown.job_id, 65.0)
+                rejected = manager.wait(unknown.job_id, time_limit(900))
                 self.assertEqual(rejected.status, "failed")
                 self.assertIsNone(rejected.result)
                 self.assertFalse(
@@ -142,7 +143,7 @@ class EquationIRProcessTests(unittest.TestCase):
                 for record in manager.list_records():
                     if record.status not in {"completed", "failed", "cancelled", "timed_out"}:
                         manager.cancel(record.job_id)
-                        manager.wait(record.job_id, 15.0)
+                        manager.wait(record.job_id, time_limit(300))
                 manager._ledger.close()
                 gc.collect()
 
@@ -157,7 +158,7 @@ class EquationIRProcessTests(unittest.TestCase):
             task_path=EQUATION_IR_PROCESS_TASK,
             payload={"operation": operation, "request": request},
         )
-        completed = manager.wait(submitted.job_id, 65.0)
+        completed = manager.wait(submitted.job_id, time_limit(900))
         self.assertEqual(completed.status, "completed", completed.error)
         self.assertEqual(completed.execution_model, "process")
         self.assertEqual(completed.owner, "studio-equation-ir")

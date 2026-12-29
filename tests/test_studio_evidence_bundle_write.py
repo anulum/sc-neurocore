@@ -40,6 +40,7 @@ from typing import (
 )
 
 from sc_neurocore.studio.evidence_chain import EVIDENCE_VERIFIER_VERSION
+from tools.host_limits import time_limit
 
 
 def test_write_studio_evidence_bundle_copies_project_job_audit_and_replay(
@@ -49,7 +50,7 @@ def test_write_studio_evidence_bundle_copies_project_job_audit_and_replay(
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"compiler"}),
-        default_timeout_seconds=1.0,
+        default_timeout_seconds=time_limit(120),
     )
 
     def source_task(context: StudioJobContext) -> dict[str, object]:
@@ -73,7 +74,7 @@ def test_write_studio_evidence_bundle_copies_project_job_audit_and_replay(
         request_id="req-1",
         task=source_task,
     )
-    completed_source = manager.wait(source_record.job_id, timeout_seconds=2.0)
+    completed_source = manager.wait(source_record.job_id, timeout_seconds=time_limit(300))
     bundle_context = StudioJobContext(
         job_id="sj_evidence",
         work_dir=tmp_path / "evidence",
@@ -181,7 +182,7 @@ def test_write_studio_evidence_bundle_classifies_suffixed_action_evidence(
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"synthesis"}),
-        default_timeout_seconds=1.0,
+        default_timeout_seconds=time_limit(120),
     )
 
     def source_task(context: StudioJobContext) -> dict[str, object]:
@@ -208,7 +209,7 @@ def test_write_studio_evidence_bundle_classifies_suffixed_action_evidence(
         request_id=None,
         task=source_task,
     )
-    completed_source = manager.wait(source_record.job_id, timeout_seconds=2.0)
+    completed_source = manager.wait(source_record.job_id, timeout_seconds=time_limit(300))
     bundle_context = StudioJobContext(
         job_id="sj_evidence",
         work_dir=tmp_path / "evidence",

@@ -40,6 +40,7 @@ from sc_neurocore.studio.platform.identity import (
     load_studio_identity_store,
 )
 from sc_neurocore.studio.platform.settings import StudioRuntimeSettings
+from tools.host_limits import time_limit
 
 posix_only = pytest.mark.skipif(os.name != "posix", reason="POSIX file modes and owners")
 
@@ -100,7 +101,7 @@ def _holder(identity: Path) -> subprocess.Popen[str]:
 def _release(process: subprocess.Popen[str]) -> None:
     assert process.stdin is not None
     process.stdin.close()
-    assert process.wait(timeout=30) == 0
+    assert process.wait(timeout=time_limit(300)) == 0
 
 
 class TestOneApiProcess:

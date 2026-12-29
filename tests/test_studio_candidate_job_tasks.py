@@ -21,6 +21,7 @@ from sc_neurocore.studio.candidate_job_contract import (
 )
 from sc_neurocore.studio.platform.jobs_manager import StudioJobManager
 from tests.studio_candidate_support import adex_candidate
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize("mutation", ["keys", "bytes", "request", "candidate"])
@@ -43,7 +44,9 @@ def test_real_worker_refuses_substituted_scientific_inputs(mutation: str, tmp_pa
     else:
         payload["candidate_sha256"] = "0" * 64
     manager = StudioJobManager(
-        root=tmp_path / "jobs", allowed_kinds=frozenset({"analysis"}), default_timeout_seconds=30
+        root=tmp_path / "jobs",
+        allowed_kinds=frozenset({"analysis"}),
+        default_timeout_seconds=time_limit(120),
     )
     job = manager.submit_process_task(
         kind="analysis",
@@ -53,7 +56,7 @@ def test_real_worker_refuses_substituted_scientific_inputs(mutation: str, tmp_pa
         payload=payload,
         seed_inputs={CANDIDATE_REQUEST_SEED: raw},
     )
-    completed = manager.wait(job.job_id, timeout_seconds=45)
+    completed = manager.wait(job.job_id, timeout_seconds=time_limit(300))
     assert completed.status == "failed", completed
     assert completed.result is None
     assert completed.artifacts == ()

@@ -28,6 +28,7 @@ from sc_neurocore.studio.platform.action_evidence import (
     write_studio_action_evidence_manifest,
 )
 from sc_neurocore.studio.platform.jobs import StudioJobArtifact, StudioJobContext
+from tools.host_limits import time_limit
 
 
 def test_public_action_evidence_annotations_resolve() -> None:
@@ -65,7 +66,7 @@ def test_action_evidence_contract_keeps_worker_imports_light() -> None:
         capture_output=True,
         text=True,
         check=False,
-        timeout=30,
+        timeout=time_limit(600),
     )
     assert completed.returncode == 0, completed.stderr
 

@@ -28,6 +28,7 @@ from sc_neurocore.studio.candidate_run import review_packet, simulate_candidate
 from sc_neurocore.studio.platform.settings import StudioRuntimeSettings
 from tests.studio_candidate_jobs_support import finish_candidate_job
 from tests.studio_candidate_support import adex_candidate
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize("operation", ["simulate", "review-packet"])
@@ -153,7 +154,7 @@ def test_actual_admission_limits_refuse_without_starting_a_worker(
     context.studio_job_manager = StudioJobManager(
         root=tmp_path / "bounded",
         allowed_kinds=frozenset({"compiler"}),
-        default_timeout_seconds=30,
+        default_timeout_seconds=time_limit(120),
     )
     application.include_router(build_candidates_router(context))
     application.include_router(build_candidate_jobs_router(context))

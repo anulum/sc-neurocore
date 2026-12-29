@@ -32,6 +32,7 @@ from sc_neurocore.studio.training_contract import (
     TrainingConfigError,
     resolve_training_config,
 )
+from tools.host_limits import time_limit
 
 torch = pytest.importorskip("torch")
 
@@ -54,7 +55,7 @@ def client(tmp_path_factory: pytest.TempPathFactory) -> TestClient:
     settings = StudioRuntimeSettings(
         job_root_path=str(root / "jobs"),
         audit_log_path=str(root / "audit" / "studio.jsonl"),
-        job_default_timeout_seconds=300.0,
+        job_default_timeout_seconds=time_limit(1800),
     )
     return TestClient(
         create_app(settings), base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"}
@@ -63,7 +64,7 @@ def client(tmp_path_factory: pytest.TempPathFactory) -> TestClient:
 
 def _finish(client: TestClient, job_id: str) -> dict[str, Any]:
     """Poll a job's public status until it ends."""
-    deadline = time.monotonic() + 300.0
+    deadline = time.monotonic() + time_limit(1800)
     status: dict[str, Any] = {}
     while time.monotonic() < deadline:
         status = client.get(f"/api/training/status/{job_id}").json()
@@ -344,7 +345,7 @@ class TestHttpRoute:
             payload={"seconds": 4.0, "config": config},
             training_config=config,
         )
-        deadline = time.monotonic() + 5.0
+        deadline = time.monotonic() + time_limit(300)
         while manager.record(target.job_id).status != "running":
             assert time.monotonic() < deadline, "target never started"
             time.sleep(0.02)
@@ -364,7 +365,7 @@ class TestStops:
 
         job = TrainingJob(config, cancelled=cancelled)
         job.start()
-        deadline = time.monotonic() + 120.0
+        deadline = time.monotonic() + time_limit(900)
         while job.status == "running":
             assert time.monotonic() < deadline, "job did not end"
             time.sleep(0.05)

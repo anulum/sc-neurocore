@@ -48,6 +48,7 @@ from sc_neurocore.studio.simulation import simulate
 from sc_neurocore._version import VERSION
 from tests.package_copy import copy_package
 from tests.studio_linked_installation import linked_installation, run_in_installation
+from tools.host_limits import time_limit
 
 ATIF = "AdaptiveThresholdIFNeuron"
 
@@ -133,7 +134,7 @@ class TestEffectiveConfiguration:
             capture_output=True,
             text=True,
             check=True,
-            timeout=60.0,
+            timeout=time_limit(600),
         )
         actual = json.loads(child.stdout)
         assert Path(actual["package"]).parent == package

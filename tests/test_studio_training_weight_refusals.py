@@ -28,6 +28,7 @@ from sc_neurocore.studio.platform.training_weights import (
     training_architecture_fingerprint,
 )
 from sc_neurocore.studio.training_refusals import TrainingRefusal
+from tools.host_limits import time_limit
 
 _ROUTES = (
     "/api/studio/training/weight-restore",
@@ -58,7 +59,7 @@ def experiment(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Experiment]
         StudioRuntimeSettings(
             job_root_path=str(root / "jobs"),
             audit_log_path=str(root / "audit.jsonl"),
-            job_default_timeout_seconds=120.0,
+            job_default_timeout_seconds=time_limit(600),
         )
     )
     with TestClient(
@@ -73,14 +74,14 @@ def experiment(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Experiment]
         assert started.status_code == 200, started.text
         source = _object(started.json())["job_id"]
         assert isinstance(source, str)
-        completed = manager.wait(source, timeout_seconds=45.0)
+        completed = manager.wait(source, timeout_seconds=time_limit(300))
         assert completed.status == "completed", completed.public_error
         target_response = client.post("/api/training/start", json={**_CONFIG, "epochs": 100000})
         assert target_response.status_code == 200, target_response.text
         target = _object(target_response.json())["job_id"]
         assert isinstance(target, str)
         try:
-            deadline = time.monotonic() + 10.0
+            deadline = time.monotonic() + time_limit(300)
             while manager.record(target).status == "pending":
                 assert time.monotonic() < deadline, "target worker did not start"
                 time.sleep(0.01)
@@ -88,7 +89,7 @@ def experiment(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Experiment]
             yield client, manager, source, target, root
         finally:
             client.post("/api/training/stop", json={"job_id": target})
-            manager.wait(target, timeout_seconds=10.0)
+            manager.wait(target, timeout_seconds=time_limit(300))
 
 
 def _body(source: str, target: str, route: str) -> dict[str, object]:
@@ -242,7 +243,7 @@ def test_actual_trained_weights_warm_start_a_new_worker(experiment: Experiment) 
     assert response.status_code == 200, response.text
     job_id = _object(response.json())["job_id"]
     assert isinstance(job_id, str)
-    completed = manager.wait(job_id, timeout_seconds=45.0)
+    completed = manager.wait(job_id, timeout_seconds=time_limit(300))
     assert completed.status == "completed", completed.error
     evidence = _object(
         json.loads(manager.read_artifact(job_id, "training/weight-restore-attach.json").payload)
@@ -257,7 +258,7 @@ def test_actual_live_attach_is_applied_by_the_running_worker(experiment: Experim
     response = client.post(_ROUTES[2], json=_body(source, target, _ROUTES[2]))
     assert response.status_code == 200, response.text
     assert _object(response.json())["status"] == "attach_requested"
-    deadline = time.monotonic() + 20.0
+    deadline = time.monotonic() + time_limit(300)
     while True:
         payload, _ = manager.read_live_artifact_bytes(
             target, "training/weight-restore-attach.json", offset=0

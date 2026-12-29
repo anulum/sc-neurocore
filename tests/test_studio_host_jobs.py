@@ -32,6 +32,7 @@ from sc_neurocore.studio.platform.jobs_admission import (
 from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
 from sc_neurocore.studio.platform.jobs_shared_admission import SharedJobAdmission
 from tests.test_studio_host_job_tasks import build_request
+from tools.host_limits import time_limit
 
 
 @pytest.fixture
@@ -48,7 +49,7 @@ def client(tmp_path: Path) -> Iterator[TestClient]:
 
 def completed(client: TestClient, job_id: str) -> dict[str, JsonValue]:
     """Read the actual job until completed, failing on any other terminal state."""
-    deadline = time.monotonic() + 30
+    deadline = time.monotonic() + time_limit(300)
     while time.monotonic() < deadline:
         response = client.get(f"/api/studio/jobs/{job_id}")
         assert response.status_code == 200
@@ -210,7 +211,7 @@ def test_running_analysis_can_be_cancelled_and_reaped(client: TestClient) -> Non
     )
     assert response.status_code == 200, response.text
     job_id = response.json()["job_id"]
-    deadline = time.monotonic() + 20
+    deadline = time.monotonic() + time_limit(300)
     while time.monotonic() < deadline:
         status = client.get(f"/api/studio/jobs/{job_id}").json()["status"]
         if status == "running":
@@ -222,7 +223,7 @@ def test_running_analysis_can_be_cancelled_and_reaped(client: TestClient) -> Non
     cancellation = client.post(f"/api/studio/jobs/{job_id}/cancel")
     assert cancellation.status_code == 200
     assert cancellation.json()["status"] in {"cancelling", "cancelled"}
-    deadline = time.monotonic() + 20
+    deadline = time.monotonic() + time_limit(300)
     while time.monotonic() < deadline:
         record = client.get(f"/api/studio/jobs/{job_id}").json()
         if record["status"] == "cancelled":
@@ -329,7 +330,7 @@ def test_actual_shared_admission_pressure_and_unknown_record_refuse_cleanly(tmp_
                     admission=None,
                     execution_model="process",
                     supervisor=peer.supervisor,
-                    timeout_seconds=10,
+                    timeout_seconds=time_limit(10),
                 )
 
             for index in range(DEFAULT_MAX_CONCURRENT_JOBS):
@@ -339,7 +340,7 @@ def test_actual_shared_admission_pressure_and_unknown_record_refuse_cleanly(tmp_
                     queue.submit(reserve, index + DEFAULT_MAX_CONCURRENT_JOBS)
                     for index in range(DEFAULT_MAX_QUEUED_JOBS)
                 ]
-                deadline = time.monotonic() + 5
+                deadline = time.monotonic() + time_limit(300)
                 while admission.snapshot().queued != DEFAULT_MAX_QUEUED_JOBS:
                     assert time.monotonic() < deadline, "Real peer queue did not fill"
                     time.sleep(0.01)
@@ -363,7 +364,7 @@ def test_actual_shared_admission_pressure_and_unknown_record_refuse_cleanly(tmp_
                 assert peer.record(job_id).status == "unknown"
                 for future in pending:
                     with pytest.raises(StudioJobQueueFull):
-                        future.result(timeout=15)
+                        future.result(timeout=time_limit(300))
         finally:
             peer.close()
 

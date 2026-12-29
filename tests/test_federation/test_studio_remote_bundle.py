@@ -23,6 +23,7 @@ from pathlib import Path
 import pytest
 
 from tools.build_studio_remote import StudioBundleRefusal, build_bundle, main
+from tools.host_limits import time_limit
 
 
 @pytest.fixture(autouse=True)
@@ -65,7 +66,7 @@ def test_cli_bundle_has_exact_root_manifest_and_all_asset_digests(
         capture_output=True,
         text=True,
         check=False,
-        timeout=60,
+        timeout=time_limit(600),
     )
     assert result.returncode == 0, result.stderr + result.stdout
     descriptor = json.loads((output / "studio-deploy.json").read_bytes())
@@ -262,7 +263,7 @@ def test_node_unavailable_cli_has_fixed_refusal(frontend: Path, tmp_path: Path) 
         capture_output=True,
         text=True,
         check=False,
-        timeout=60,
+        timeout=time_limit(600),
     )
     assert result.returncode == 2
     assert result.stdout.strip() == "Node.js federation verification could not be completed."
@@ -289,7 +290,7 @@ def test_missing_sdk_cli_has_fixed_refusal(frontend: Path, tmp_path: Path) -> No
         capture_output=True,
         text=True,
         check=False,
-        timeout=60,
+        timeout=time_limit(600),
     )
     assert result.returncode == 2
     assert result.stdout.strip() == (

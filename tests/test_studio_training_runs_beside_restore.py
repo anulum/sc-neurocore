@@ -24,13 +24,14 @@ from starlette.testclient import TestClient
 
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.platform import StudioRuntimeSettings
+from tools.host_limits import time_limit
 
 _RUN = {"dataset": "synthetic", "epochs": 1, "batch_size": 32, "timesteps": 4}
 
 
 def _finished(client: TestClient, job_id: str) -> None:
     """Wait until a run has completed."""
-    deadline = time.monotonic() + 300.0
+    deadline = time.monotonic() + time_limit(1800)
     status = ""
     while time.monotonic() < deadline and status not in {"completed", "failed", "stopped"}:
         time.sleep(0.2)
