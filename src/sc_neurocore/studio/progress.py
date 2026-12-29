@@ -56,6 +56,7 @@ from sc_neurocore.studio.characterize import (
     characterize_catalogue,
     characterize_model,
 )
+from sc_neurocore.studio.event_detection import DEFAULT_EVENT_DETECTION
 from sc_neurocore.studio.experiment_spec import ExperimentRejected
 from sc_neurocore.studio.firing_pattern import classify_firing_pattern
 from sc_neurocore.studio.model_run_contract import ModelInputError, ModelSimulationFailure
@@ -657,6 +658,7 @@ async def ws_progress_handler(
             "init": None,
             "threshold": None,
             "reset": None,
+            "detection": DEFAULT_EVENT_DETECTION,
             **heat_cfg.model_dump(by_alias=True),
         }
         heat_error = _heatmap_admission_error(budget, heat_request, heat_cfg)
