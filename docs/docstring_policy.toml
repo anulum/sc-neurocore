@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6934
+expected_file_count = 6936
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -490,6 +490,10 @@ rationale = "Describe the generated twin and how it is compared with hardware."
 [[file]]
 path = "src/sc_neurocore/compiler/intelligence/target_recommender.py"
 rationale = "Describe the limits of the ranking and the power limit that is refused."
+
+[[file]]
+path = "src/sc_neurocore/compiler/intelligence/dispatch_planner.py"
+rationale = "Describe how the time constants divide the variables."
 
 [[file]]
 path = "src/sc_neurocore/compiler/intelligence/target_comparison.py"
@@ -15439,6 +15443,10 @@ rationale = "Exercise SC-NeuroCore: identity substrate substrate creation."
 [[file]]
 path = "tests/test_intelligence_target_recommender.py"
 rationale = "Name the limits that the ranking keeps and refuses."
+
+[[file]]
+path = "tests/test_intelligence_dispatch_planner.py"
+rationale = "Name what each division of the variables shows."
 
 [[file]]
 path = "tests/test_intelligence_digital_twin_digital_twin.py"

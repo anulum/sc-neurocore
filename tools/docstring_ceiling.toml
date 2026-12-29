@@ -251,7 +251,6 @@
 "src/sc_neurocore/compiler/intelligence/compliance_matrix.py" = { DOC105 = 3, DOC203 = 1 }
 "src/sc_neurocore/compiler/intelligence/cxl_coherence.py" = { DOC105 = 1 }
 "src/sc_neurocore/compiler/intelligence/debug_probes.py" = { DOC105 = 1 }
-"src/sc_neurocore/compiler/intelligence/dispatch_planner.py" = { DOC105 = 1 }
 "src/sc_neurocore/compiler/intelligence/dvs_bridge.py" = { DOC105 = 1 }
 "src/sc_neurocore/compiler/intelligence/equivalence_sketch.py" = { DOC105 = 1 }
 "src/sc_neurocore/compiler/intelligence/fault_injection.py" = { D202 = 1 }

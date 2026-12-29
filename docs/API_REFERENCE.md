@@ -19419,25 +19419,31 @@ estimated_speedup : float
 ### Function `plan_heterogeneous_dispatch(equations, backends, *, neuron_count, time_constants)`
 Plan multi-backend dispatch for an SNN model.
 
-Splits ODE variables across heterogeneous backends based on
-compute characteristics (fast dynamics → FPGA, slow → MCU,
-learning → GPU).
+Without time constants the state variables go to the backends one after another. With them
+the variables are ordered from the fastest to the slowest and divided into groups of nearly
+equal size, and the first backend receives the fastest group.
 
 Parameters
 ----------
 equations : dict&#91;str, str&#93;
     ODE equations.
 backends : list&#91;str&#93;
-    Available backend targets.
-neuron_count : int
+    Available backend targets; with time constants, from the fastest to the slowest.
+neuron_count : int, default=1000
     Total neurons.
-time_constants : dict&#91;str, float&#93;, optional
-    Time constants per variable.
+time_constants : dict&#91;str, float&#93; | None, default=None
+    A positive time constant for every state variable, in any common unit.
 
 Returns
 -------
 DispatchPlan
     Multi-backend assignment.
+
+Raises
+------
+ValueError
+    If the time constants do not name exactly the state variables or are not positive and
+    finite.
 
 ---
 

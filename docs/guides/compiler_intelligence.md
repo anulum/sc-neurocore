@@ -211,9 +211,10 @@ Refresh every 12 hours
 
 ### §33. Heterogeneous Dispatch — `plan_heterogeneous_dispatch()`
 
-Divides the state variables of one model among several kinds of hardware, one
-after another in the order of the equations, and divides the neurons evenly. The
-speed-up is an estimate that assumes 85 % parallel efficiency.
+Divides the state variables of one model among several kinds of hardware and
+divides the neurons evenly. With `time_constants` the first backend receives the
+fastest variables; without them the variables go round in the order of the
+equations. The speed-up is an estimate that assumes 85 % parallel efficiency.
 
 ```python
 from sc_neurocore.compiler.intelligence import plan_heterogeneous_dispatch
@@ -222,6 +223,7 @@ plan = plan_heterogeneous_dispatch(
     {"v": "-(v)/tau + I", "w": "a*(v - w)"},
     ["artix7", "rp2040"],
     neuron_count=1000,
+    time_constants={"v": 1.0, "w": 100.0},
 )
 for backend, variables in plan.backends.items():
     print(f"{backend}: {variables}, {plan.total_neurons_per_backend[backend]} neurons")

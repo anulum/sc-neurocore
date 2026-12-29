@@ -254,6 +254,7 @@ plan = plan_heterogeneous_dispatch(
     {"v": "-(v)/tau + I", "u": "a*(b*v - u)", "w": "c*(v - w)"},
     ["artix7", "rp2040"],
     neuron_count=1000,
+    time_constants={"v": 1.0, "u": 50.0, "w": 100.0},
 )
 for backend, variables in plan.backends.items():
     print(f"{backend}: {variables}, {plan.total_neurons_per_backend[backend]} neurons")
@@ -262,13 +263,13 @@ for barrier in plan.sync_barriers:
 ```
 
 ```text
-artix7: ['v', 'w'], 500 neurons
-rp2040: ['u'], 500 neurons
+artix7: ['v', 'u'], 500 neurons
+rp2040: ['w'], 500 neurons
 sync_artix7_to_rp2040: barrier after timestep update
 ```
 
-The state variables go to the backends one after another in the order of the
-equations.
+With time constants the first backend receives the fastest variables. Without them
+the variables go to the backends one after another in the order of the equations.
 
 ### 4.5 Multi-Die Floorplanning
 
