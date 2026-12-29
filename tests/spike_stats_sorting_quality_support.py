@@ -9,8 +9,7 @@
 """Backend flags and seeded data helpers for the spike sorting-quality tests.
 
 The flags record whether the Rust, Go and Mojo backends of ``isolation_distance`` and ``l_ratio`` load; the
-helpers give a seeded generator, an ``OSError`` raiser that stands in for a failed library load, and a seeded
-cluster and noise feature pair.
+helpers give a seeded generator and a seeded cluster and noise feature pair.
 """
 
 from __future__ import annotations
@@ -45,11 +44,6 @@ def _rng() -> np.random.Generator:
     return np.random.default_rng(42)
 
 
-def _raise_oserror(_path: str) -> object:
-    """Raise ``OSError`` in place of loading a shared library."""
-    raise OSError("library load failed")
-
-
 def _cluster_noise(
     nc: int, nn: int, d: int, seed: int = 7
 ) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
@@ -78,7 +72,6 @@ __all__ = [
     "_GO_AVAILABLE",
     "_MOJO_AVAILABLE",
     "_rng",
-    "_raise_oserror",
     "_cluster_noise",
     "__all__",
 ]

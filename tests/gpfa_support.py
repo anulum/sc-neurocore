@@ -6,14 +6,10 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Support for former test_gpfa.py
 
+"""Backend flags and spike trains for the tests of Gaussian process factor analysis."""
+
 from __future__ import annotations
 
-"""Tests for Gaussian Process Factor Analysis (deterministic NumPy reference).
-
-Covers the deterministic PCA initialisation, the EM loop, the exact marginal
-log-likelihood (including its non-PSD guard), trajectory projection and the
-backend dispatch contract.
-"""
 import importlib
 import numpy as np
 import numpy.testing as npt
@@ -24,7 +20,6 @@ from sc_neurocore.analysis.spike_stats.gpfa import (
     _gp_kernel,
     _gpfa_em_dispatch,
     _gpfa_log_likelihood,
-    _load_rust_gpfa_em,
     _rust_gpfa_em,
     gpfa,
     gpfa_em,
@@ -35,10 +30,6 @@ from sc_neurocore.analysis.spike_stats.gpfa import (
 _RUST_AVAILABLE = _rust_gpfa_em is not None
 _GO_AVAILABLE = _GPFA_MODULE._ensure_go_gpfa()
 _MOJO_AVAILABLE = _GPFA_MODULE._ensure_mojo_gpfa()
-
-
-def _raise_oserror(_path: str) -> object:
-    raise OSError("library load failed")
 
 
 def _synthetic_trains(n_neurons: int = 8, n_samples: int = 600, seed: int = 0) -> list[np.ndarray]:
@@ -60,7 +51,6 @@ __all__ = [
     "_gp_kernel",
     "_gpfa_em_dispatch",
     "_gpfa_log_likelihood",
-    "_load_rust_gpfa_em",
     "_rust_gpfa_em",
     "gpfa",
     "gpfa_em",
@@ -69,7 +59,6 @@ __all__ = [
     "_RUST_AVAILABLE",
     "_GO_AVAILABLE",
     "_MOJO_AVAILABLE",
-    "_raise_oserror",
     "_synthetic_trains",
     "__all__",
 ]

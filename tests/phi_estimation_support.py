@@ -6,14 +6,10 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Support for former test_phi_estimation.py
 
+"""Backend flags and correlated channels for the tests of integrated information."""
+
 from __future__ import annotations
 
-"""Tests for integrated information (Phi*) estimation.
-
-Covers the Gaussian mutual-information estimator (Cholesky log-determinant form),
-the geometric Phi* over contiguous bipartitions, spike-train binning, and the
-NumPy / Rust / Julia / Go / Mojo backend dispatch contract.
-"""
 import importlib
 from typing import Any
 import numpy as np
@@ -23,7 +19,6 @@ import pytest
 _PHI_MODULE = importlib.import_module("sc_neurocore.analysis.phi_estimation")
 from sc_neurocore.analysis.phi_estimation import (
     _gaussian_mi,
-    _load_rust_phi,
     _logdet_spd,
     _phi_star_dispatch,
     _phi_star_python,
@@ -36,10 +31,6 @@ import sc_neurocore.analysis as analysis
 _RUST_AVAILABLE = _rust_phi is not None
 _GO_AVAILABLE = _PHI_MODULE._ensure_go_phi()
 _MOJO_AVAILABLE = _PHI_MODULE._ensure_mojo_phi()
-
-
-def _raise_oserror(_path: str) -> object:
-    raise OSError("library load failed")
 
 
 def _correlated(
@@ -61,7 +52,6 @@ __all__ = [
     "pytest",
     "_PHI_MODULE",
     "_gaussian_mi",
-    "_load_rust_phi",
     "_logdet_spd",
     "_phi_star_dispatch",
     "_phi_star_python",
@@ -72,6 +62,5 @@ __all__ = [
     "_RUST_AVAILABLE",
     "_GO_AVAILABLE",
     "_MOJO_AVAILABLE",
-    "_raise_oserror",
     "_correlated",
 ]

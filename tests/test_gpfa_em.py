@@ -14,7 +14,7 @@ from typing import Any
 
 import numpy as np
 
-from sc_neurocore.analysis.spike_stats.gpfa import gpfa_em, gpfa_pca_init
+from sc_neurocore.analysis.spike_stats.gpfa import gpfa, gpfa_em, gpfa_pca_init
 
 Array = np.ndarray[Any, Any]
 
@@ -47,3 +47,16 @@ def test_a_second_run_repeats_the_first() -> None:
     assert first[4] == second[4]
     for one, other in zip(first[:4], second[:4], strict=True):
         np.testing.assert_array_equal(one, other)
+
+
+def test_a_fit_of_trains_iterates_from_the_components_of_their_counts() -> None:
+    """``gpfa`` bins the trains, starts from the components and counts timescales in bins."""
+    steps = np.random.default_rng(6).random((6, 25, 20)) < 0.1
+    counts = steps.sum(axis=2).astype(np.float64)
+    c0, d0, r0, tau = gpfa_pca_init(counts, 2, 20.0)
+    trajectories, c, d, r, likelihoods = gpfa_em(counts, c0, d0, r0, tau / 20.0, 20, 1e-4)
+    trains = list(steps.reshape(6, 500).astype(np.int32))
+    fit = gpfa(trains, n_latents=2, bin_ms=20.0, max_iter=20, tol=1e-4, backend="python")
+    assert fit["log_likelihoods"] == likelihoods
+    for name, expected in (("trajectories", trajectories), ("C", c), ("d", d), ("R", r)):
+        np.testing.assert_array_equal(fit[name], expected)
