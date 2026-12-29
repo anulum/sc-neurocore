@@ -185,3 +185,28 @@ fn every_nonzero_byte_counts_once_regardless_of_alignment() {
         assert_eq!(probability, 255.0 / 256.0);
     }
 }
+
+#[test]
+fn byte_statistics_match_the_packed_ones_of_the_same_observations() {
+    let words = [0xaaaa_aaaa_aaaa_aaa5, 0xf0f0_f0f0_f0f0_f0f0, 0, u64::MAX];
+    let bytes: Vec<u8> = (0..256)
+        .map(|i| ((words[i / 64] >> (i % 64)) & 1) as u8 * 200)
+        .collect();
+    for bits in [0usize, 1, 63, 64, 65, 200, 256] {
+        assert_eq!(
+            precision_bytes(&bytes[..bits]),
+            precision_packed(&words, bits)
+        );
+    }
+    let packed: Vec<i64> = histogram_u64_vec(&words)
+        .iter()
+        .map(|&count| count as i64)
+        .collect();
+    assert_eq!(histogram_bytes(&bytes, 64), Some(packed));
+}
+
+#[test]
+fn a_byte_histogram_keeps_the_shorter_last_word_and_needs_a_word() {
+    assert_eq!(histogram_bytes(&[9, 0, 7, 1, 1], 2), Some(vec![0, 2, 1]));
+    assert_eq!(histogram_bytes(&[9, 0, 7], 0), None);
+}

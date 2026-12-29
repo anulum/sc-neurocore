@@ -321,7 +321,20 @@ pub unsafe extern "C" fn compute_precision_f64(
     }
     // SAFETY: `data_ptr` is non-null and valid for `len <= isize::MAX` readable bytes per contract.
     let data = unsafe { slice::from_raw_parts(data_ptr, len) };
-    popcount_bytes(data) as f64 / len as f64
+    precision_bytes(data).0
+}
+
+/// Estimate precision and variance for a bitstream of one byte per observation.
+///
+/// Returns `(probability, variance_bound)`; an empty stream gives `(0.0, 0.0)`.
+/// Every nonzero byte counts as one observed bit.
+pub fn precision_bytes(data: &[u8]) -> (f64, f64) {
+    if data.is_empty() {
+        return (0.0, 0.0);
+    }
+    let length = data.len() as f64;
+    let p = popcount_bytes(data) as f64 / length;
+    (p, p * (1.0 - p) / length)
 }
 
 /// Estimate precision and variance for a packed u64 bitstream.
@@ -453,6 +466,24 @@ pub fn histogram_u64_vec(data: &[u64]) -> Vec<u64> {
         hist[pc] += 1;
     }
     hist
+}
+
+/// Count how many words of `word_size` bytes hold each number of observed bits.
+///
+/// Returns `word_size + 1` bins, or `None` for words without a byte. The last word
+/// may be shorter; every nonzero byte counts as one observed bit.
+pub fn histogram_bytes(data: &[u8], word_size: usize) -> Option<Vec<i64>> {
+    if word_size == 0 {
+        return None;
+    }
+    let mut hist = vec![0i64; word_size + 1];
+    for chunk in data.chunks(word_size) {
+        let pc = popcount_bytes(chunk);
+        if pc <= word_size {
+            hist[pc] += 1;
+        }
+    }
+    Some(hist)
 }
 
 // ---------------------------------------------------------------------------
@@ -815,6 +846,26 @@ mod tests {
     }
 
     // ── Drift Detector ───────────────────────────────────────────────
+
+    #[test]
+    fn byte_precision_agrees_with_the_same_observations_in_packed_words() {
+        let bytes = [0u8, 1, 1, 0, 1, 0, 0, 0, 1, 0];
+        assert_eq!(precision_bytes(&bytes), precision_packed(&[0x116], 10));
+        assert_eq!(precision_bytes(&bytes), (0.4, 0.4 * 0.6 / 10.0));
+        assert_eq!(precision_bytes(&[]), (0.0, 0.0));
+    }
+
+    #[test]
+    fn byte_histogram_counts_the_words_by_their_observed_bits() {
+        let data = [1u8, 1, 1, 0, 0, 0, 1, 0];
+        assert_eq!(histogram_bytes(&data, 3), Some(vec![1, 1, 0, 1]));
+        assert_eq!(
+            histogram_bytes(&data, 8),
+            Some(vec![0, 0, 0, 0, 1, 0, 0, 0, 0])
+        );
+        assert_eq!(histogram_bytes(&[], 2), Some(vec![0, 0, 0]));
+        assert_eq!(histogram_bytes(&data, 0), None);
+    }
 
     #[test]
     fn drift_detector_stable() {
@@ -1226,14 +1277,7 @@ mod python {
     /// Estimate precision (probability, variance) for a uint8 bitstream.
     #[pyfunction]
     fn py_precision_bytes<'py>(data: PyReadonlyArray1<'py, u8>) -> PyResult<(f64, f64)> {
-        let slice = data.as_slice()?;
-        let n = slice.len();
-        if n == 0 {
-            return Ok((0.0, 0.0));
-        }
-        let p = popcount_bytes(slice) as f64 / n as f64;
-        let variance = p * (1.0 - p) / n as f64;
-        Ok((p, variance))
+        Ok(precision_bytes(data.as_slice()?))
     }
 
     /// Compute per-word popcount histogram for a uint8 bitstream.
@@ -1243,19 +1287,8 @@ mod python {
         data: PyReadonlyArray1<'py, u8>,
         word_size: usize,
     ) -> PyResult<Bound<'py, PyArray1<i64>>> {
-        let slice = data.as_slice()?;
-        if word_size == 0 {
-            return Err(pyo3::exceptions::PyValueError::new_err(
-                "word_size must be > 0",
-            ));
-        }
-        let mut hist = vec![0i64; word_size + 1];
-        for chunk in slice.chunks(word_size) {
-            let pc = popcount_bytes(chunk);
-            if pc <= word_size {
-                hist[pc] += 1;
-            }
-        }
+        let hist = histogram_bytes(data.as_slice()?, word_size)
+            .ok_or_else(|| PyValueError::new_err("word_size must be > 0"))?;
         Ok(PyArray1::from_vec(py, hist))
     }
 
