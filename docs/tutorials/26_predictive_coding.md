@@ -130,7 +130,7 @@ The STDP-based update rule adjusts predictions toward actual inputs:
 1. Compute prediction error: `error = XOR(predicted_bits, actual_bits)`
 2. For each input-output pair with high error: increase weight (LTP)
 3. For each input-output pair with low error: decrease weight slightly (LTD)
-4. The asymmetry drives weights toward values that minimize prediction error
+4. The asymmetry drives weights toward values that minimise prediction error
 
 This is biologically plausible — real cortical circuits adjust synaptic
 strength based on prediction error signals from higher areas.

@@ -521,7 +521,7 @@ refuses excess work rather than shortening it. The specification records
 is distinct from the synchronous profile's digest even for identical inputs.
 
 Preparation (`POST /api/graph/jobs/validate`) resolves the actual server
-contract without creating a job, reservation, seed file or result artifact.
+contract without creating a job, reservation, seed file or result artefact.
 Its `studio.graph.job.validation.v1` response contains the graph, request,
 submission and portable input-seal digests, plus `n_steps`, `n_neurons` and
 `projected_neuron_steps`. It does not echo the request or supply model defaults.
@@ -594,7 +594,7 @@ metadata. Changing this metadata while exporting invalidates that export for the
 current workspace. The interface reports the change and asks you to export again;
 it does not silently attach an outdated bundle.
 
-After a completed job is selected, the browser verifies the original artifact's
+After a completed job is selected, the browser verifies the original artefact's
 byte count and SHA-256, parses its complete result contract and revalidates the
 current graph on the server before adopting the result. Moving populations keeps
 the same scientific input. Changing a model, parameter, drive, topology or run
@@ -625,7 +625,7 @@ Observation failures return `503 graph_job_observation_unavailable`.
 A lost cancellation reply returns `503 graph_job_cancellation_unconfirmed`;
 refresh its actual status before deciding what happened. Explicit cancellation
 refusals return `403 graph_job_cancellation_refused`. Missing or inaccessible
-records and artifacts remain 404. A result transport failure returns
+records and artefacts remain 404. A result transport failure returns
 `503 graph_job_result_unconfirmed`; unavailable or invalid complete results
 remain 409 and never carry scientific download bytes.
 
@@ -637,16 +637,16 @@ before downloading its result. Status, cancellation and downloads are scoped to
 the requesting actor; another actor's job is returned as not found.
 
 A completed record holds a compact `studio.graph.job.result.v1` receipt with the
-graph digest, artifact path, SHA-256, byte count and result counts. The complete
+graph digest, artefact path, SHA-256, byte count and result counts. The complete
 `studio.network-graph-result.v1` remains in `graph/result.json`, including every
 declared population event and topology field. Each download verifies the stored
-artifact and binds it to the receipt. Its response includes
+artefact and binds it to the receipt. Its response includes
 `X-Studio-Artifact-SHA256` and `X-Studio-Artifact-Size`.
 **Export verified result** downloads those exact bytes as `network-result.json`;
 it does not reserialise the parsed object.
 
 The complete result has a 16 MiB worker ceiling, and an operator's lower service
-artifact budget can refuse it earlier. A result that exceeds either applicable
+artefact budget can refuse it earlier. A result that exceeds either applicable
 budget fails rather than returning truncated scientific data. A failed,
 cancelled or incomplete job has no exportable complete result. Requesting its
 result returns `409 graph_job_result_unavailable`.

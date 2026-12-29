@@ -5,7 +5,7 @@ recurrence that was formerly exposed under the Larter–Breakspear name. It is a
 count-neutral compatibility identity and makes no external-paper attribution.
 
 The model retains the historical defaults, tanh ion gates, decoupled adaptation
-equation `dz/dt=b*(v+0.5-z)`, and fixed-step RK4 behavior. Python, production
+equation `dz/dt=b*(v+0.5-z)`, and fixed-step RK4 behaviour. Python, production
 Rust/PyO3, Rust safety, Go, Julia, and executable Mojo reproduce the frozen
 one-step state and the 512-step mixed-drive project receipt.
 

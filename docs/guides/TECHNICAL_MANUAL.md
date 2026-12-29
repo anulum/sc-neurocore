@@ -74,7 +74,7 @@ The codebase uses separate RNG streams (often with offsets from a base seed) to 
 
 ### 1.5 Layer stack and SCPN alignment
 
-sc-neurocore contains a wide catalog of layers to support SCPN research. The 16 SCPN layers are represented by different models or combinations of models. The mapping is not rigid; instead, sc-neurocore provides primitives that can be assembled into a layer-specific pipeline. Key building blocks include:
+sc-neurocore contains a wide catalogue of layers to support SCPN research. The 16 SCPN layers are represented by different models or combinations of models. The mapping is not rigid; instead, sc-neurocore provides primitives that can be assembled into a layer-specific pipeline. Key building blocks include:
 
 - Dense layers using shared or per-neuron SC sources.
 - Convolutional layers for local spatial processing.
@@ -366,10 +366,10 @@ Run `PYTHONPATH=src:. pytest -q tests/test_public_docstring_policy.py` after cha
 
 ### 5.1 Overview
 
-Hardware integration in sc-neurocore is centered on two paths:
+Hardware integration in sc-neurocore is centred on two paths:
 
 - HDL generation for FPGA or ASIC flows.
-- SPICE netlist generation for memristive crossbar modeling.
+- SPICE netlist generation for memristive crossbar modelling.
 
 The Python simulation is the reference. Hardware targets should be validated against it using bit-true or statistically equivalent tests.
 
@@ -377,7 +377,7 @@ The Python simulation is the reference. Hardware targets should be validated aga
 
 `VerilogGenerator` builds a top-level module for networks composed of dense layers (`sc_dense_layer_core` parameterised by `N_INPUTS`, `N_NEURONS`, and `DATA_WIDTH`) and optional standalone 16-bit stochastic source modules (`LFSR`, `Sobol`, `Halton`). Top-level `input_bus`, inter-layer spike wires, and `output_bus` derive their widths from `bus_width` and each layer's `n_neurons` (or explicit `input_width` / `output_width` overrides), failing closed on width mismatches or invalid parameters.
 
-If you need more advanced HDL features (e.g., per-layer width, parameterized bit widths, or custom modules), extend the generator rather than editing the emitted Verilog manually.
+If you need more advanced HDL features (e.g., per-layer width, parameterised bit widths, or custom modules), extend the generator rather than editing the emitted Verilog manually.
 
 ### 5.3 SPICE generation
 
@@ -443,7 +443,7 @@ The transformer block uses SC attention and vectorised dense layers to approxima
 
 ### 6.4 Graph neural networks
 
-The graph layer provides a simple message-passing mechanism using adjacency matrix multiplication and a tanh nonlinearity. It is useful for modeling relational structure in SCPN layers such as social or noospheric dynamics. If you need more expressiveness, consider adding edge features or attention-based aggregation.
+The graph layer provides a simple message-passing mechanism using adjacency matrix multiplication and a tanh nonlinearity. It is useful for modelling relational structure in SCPN layers such as social or noospheric dynamics. If you need more expressiveness, consider adding edge features or attention-based aggregation.
 
 ### 6.5 Quantum and optical models
 

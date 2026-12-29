@@ -1,13 +1,13 @@
 # Autonomous Learning Engine: "Project Zenith" Core
 
-The Autonomous Learning Engine within SC-NEUROCORE represents a beta-grade research-to-runtime C-FFI pipeline mapping low-level physical Rust biological models into deep learning infrastructures and external hardware persistence. Following the "Zenith" update, this toolchain provides strong execution parity bridging PyTorch optimizations with asynchronous neuromorphic hardware constraints.
+The Autonomous Learning Engine within SC-NEUROCORE represents a beta-grade research-to-runtime C-FFI pipeline mapping low-level physical Rust biological models into deep learning infrastructures and external hardware persistence. Following the "Zenith" update, this toolchain provides strong execution parity bridging PyTorch optimisations with asynchronous neuromorphic hardware constraints.
 
 ## 1. What This Solves
 
 Conventional Spiking Neural Network (SNN) frameworks explicitly force engineers to choose between:
 
 1. **PyTorch Tensor Arrays:** Used by frameworks like *snnTorch* or *SpikingJelly*. These calculate accurate surrogate gradients for training but map poorly to unstructured physical hardware and lack native low-level biological efficiency.
-2. **Low-Level Software Physics:** Found in bare-metal Rust/C++ simulations and FPGAs. While hyper-fast and memory efficient, these frameworks discard backward derivatives, walling researchers off from `loss.backward()` ML optimizations.
+2. **Low-Level Software Physics:** Found in bare-metal Rust/C++ simulations and FPGAs. While hyper-fast and memory efficient, these frameworks discard backward derivatives, walling researchers off from `loss.backward()` ML optimisations.
 
 The **Zenith Architecture** eliminates the traditional trade-off, providing native 10-Million parameter scale surrogate gradient compatibility, raw MTJ (Magnetic Tunnel Junction) float-to-stochastic analog emulation, and Exascale memory persistence unbottlenecked by Python.
 
@@ -17,7 +17,7 @@ The **Zenith Architecture** eliminates the traditional trade-off, providing nati
 
 ### How it Works
 
-In a physical analog Spintronic chip or MTJ array, signals do not cleanly resolve to boolean `True` or `False`. They resolve probabilistically (e.g., this spike fired with 65% certainty). Passing rigid booleans into STDP arrays degrades true physical realization.
+In a physical analog Spintronic chip or MTJ array, signals do not cleanly resolve to boolean `True` or `False`. They resolve probabilistically (e.g., this spike fired with 65% certainty). Passing rigid booleans into STDP arrays degrades true physical realisation.
 The Rust engine exposes:
 
 ```rust
@@ -26,7 +26,7 @@ pub unsafe extern "C" fn step_rule_layer_analog(...)
 
 Instead of converting float probabilities into Boolean threshold spikes inside Python (which forces a heavy numpy casting bottleneck), the Python layer natively maps contiguous `f32` arrays into the Rust FFI.
 
-Inside Rust, `rayon` dispatches these probabilities natively over thread-local pseudo-random number generators (`rand::thread_rng()`). The PRNG rolls physical probabilities on isolated CPU threads for millions of nodes simultaneously, converting floating uncertainty into exact discrete biological realities localized to individual synaptic weights.
+Inside Rust, `rayon` dispatches these probabilities natively over thread-local pseudo-random number generators (`rand::thread_rng()`). The PRNG rolls physical probabilities on isolated CPU threads for millions of nodes simultaneously, converting floating uncertainty into exact discrete biological realities localised to individual synaptic weights.
 
 ### Formal Verification & Deterministic Mode
 
@@ -52,7 +52,7 @@ By engaging the `set_deterministic_mode(seed: int)` wrapper from `sc_neurocore._
 
 STDP (Spike-timing-dependent plasticity) is naturally an unsupervised algorithm. It changes weights locally based strictly on pre/post occurrence. To train these biological systems using Modern Deep Learning, we integrated it seamlessly into the `torch.autograd.Function` pipeline via Surrogate Gradients.
 
-We utilized the **Straight-Through Estimator (STE)** paradigm inside the backward pass. The Unsupervised biological FFI runs purely out-of-place during the `forward()` operation, caching states (`ctx.save_for_backward`). When you fire `loss.backward()` anywhere in the ML chain, the Python Autograd intercepts the gradients and maps them directly through the biological eligibility trace (`grad_weights * a_plus * pre_trace`) backward up to preceding dense / CNN layers.
+We utilised the **Straight-Through Estimator (STE)** paradigm inside the backward pass. The Unsupervised biological FFI runs purely out-of-place during the `forward()` operation, caching states (`ctx.save_for_backward`). When you fire `loss.backward()` anywhere in the ML chain, the Python Autograd intercepts the gradients and maps them directly through the biological eligibility trace (`grad_weights * a_plus * pre_trace`) backward up to preceding dense / CNN layers.
 
 ### Performance & Benchmarks
 

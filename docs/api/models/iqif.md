@@ -129,7 +129,7 @@ speedup.
   does not hide a separate random generator inside the soma.
 - Q32.0 RTL preserves this enrolled integer regime. The bounded formal job is
   not a proof of unbounded arithmetic equivalence, synthesis timing, FPGA
-  placement, power, or deployed hardware behavior.
+  placement, power, or deployed hardware behaviour.
 - `v_threshold` selects the upper force branch reference. `v_max` is the
   strict event boundary; conflating them changes the model.
 

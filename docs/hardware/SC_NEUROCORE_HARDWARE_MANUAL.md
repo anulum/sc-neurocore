@@ -16,21 +16,21 @@
 
 ## 1. Introduction
 
-The **SC-NeuroCore** is a custom hardware accelerator for the **Sentient-Consciousness Projection Network (SCPN)** framework. It is optimized for the massively parallel simulation of phase-coupled stochastic neurons. By utilizing **Stochastic Computing (SC)**, the core achieves high energy efficiency and fault tolerance, making it suitable for deployment in neuromorphic sensors, biological interfaces, and autonomous robotic systems.
+The **SC-NeuroCore** is a custom hardware accelerator for the **Sentient-Consciousness Projection Network (SCPN)** framework. It is optimised for the massively parallel simulation of phase-coupled stochastic neurons. By utilising **Stochastic Computing (SC)**, the core achieves high energy efficiency and fault tolerance, making it suitable for deployment in neuromorphic sensors, biological interfaces, and autonomous robotic systems.
 
 ### 1.1 Key Features
 
 - **Stochastic Arithmetic**: Multiplication via AND gates, addition via MUX logic.
 - **Leaky Integrate-and-Fire (LIF) Neurons**: Runtime-configurable leak and gain.
-- **AXI-Lite Interface**: Standardized control and configuration for PYNQ and other SoC platforms.
+- **AXI-Lite Interface**: Standardised control and configuration for PYNQ and other SoC platforms.
 - **Bit-True Parity**: Identical results between Python models and Verilog RTL.
-- **Scalable Architecture**: Parameterized number of neurons and inputs.
+- **Scalable Architecture**: Parameterised number of neurons and inputs.
 
 ---
 
 ## 2. Hardware Architecture
 
-The SC-NeuroCore is organized into three primary layers: the **Interface Layer**, the **Stochastic Processing Core**, and the **Measurement Bank**.
+The SC-NeuroCore is organised into three primary layers: the **Interface Layer**, the **Stochastic Processing Core**, and the **Measurement Bank**.
 
 ### 2.1 Interface Layer (AXI-Lite)
 
@@ -158,7 +158,7 @@ word does not produce an event on every clock. Current endpoints, neuron leak
 and gain remain signed Q8.8 values.
 
 - **Algorithm**: A 16-bit Linear Feedback Shift Register (LFSR) generates a pseudo-random sequence. The output bit is '1' if `LFSR_val < input_val`.
-- **Note**: Each encoder should be initialized with a unique seed to prevent cross-correlation errors.
+- **Note**: Each encoder should be initialised with a unique seed to prevent cross-correlation errors.
 
 ### 4.2 `sc_lif_neuron.v`
 

@@ -342,7 +342,7 @@ same byte verification; it does not mark that new bundle complete.
 Administrative exports do not qualify the experiment's export step. This local
 context binding is not independent authentication of the server manifest.
 
-Evidence artifact downloads require a unique declared path, valid byte size and
+Evidence artefact downloads require a unique declared path, valid byte size and
 SHA-256 in the bundle metadata. The client checks the fetched bytes before
 starting the browser save; missing metadata, truncation or digest mismatch is
 reported on that export's slot and no file is saved. This checks byte integrity
@@ -356,11 +356,11 @@ operator refresh. Admin exports are independent of the selected experiment.
 
 Synchronous synthesis, multi-target, terminal and place-and-route API responses
 include `studio_job_receipt` (`studio.job-receipt.v1`). It names the exact
-completed job and its artifact paths, byte sizes and SHA-256 digests. This is
+completed job and its artefact paths, byte sizes and SHA-256 digests. This is
 response metadata: it does not alter the stored result or its evidence digests.
 The Studio validates this receipt and uses its exact job ID for synthesis
 evidence export, independent of global job ordering or pagination. A missing,
-malformed or wrong-artifact receipt leaves the result visible but cannot enable
+malformed or wrong-artefact receipt leaves the result visible but cannot enable
 an export under an inferred job ID. A completed process receipt can accompany a
 failed synthesis report; it identifies evidence, not hardware success.
 
@@ -427,7 +427,7 @@ The workbench keeps the first screen operational:
 - **Export** targets the deepest available scoped evidence bundle: synthesis
   when a synthesis job exists, compile when compile traceability exists, and
   project evidence after the project is saved. When that scoped bundle already
-  exists, the action opens the owning surface for artifact download instead of
+  exists, the action opens the owning surface for artefact download instead of
   creating a duplicate bundle.
 
 The next left-panel section is the Studio readiness panel. It derives from the
@@ -520,12 +520,12 @@ runtime features:
   workbench, analysis suite, compiler inspector, synthesis dashboard, training
   monitor, network canvas, project workspace, and export tools. Missing
   registry entries fail closed in the frontend shell.
-- `PolicyGateway` is the fail-closed route authorization contract used for
+- `PolicyGateway` is the fail-closed route authorisation contract used for
   protected Studio API surfaces. Public routes may run without a principal;
   authenticated and admin routes require an explicit policy and emit audit
   decisions.
 - Policy implementation ownership is split by responsibility: immutable public
-  contracts, tamper-evident audit persistence and integrity, authorization,
+  contracts, tamper-evident audit persistence and integrity, authorisation,
   and the platform/discovery/compute/workspace route catalogues are independent
   modules. `sc_neurocore.studio.platform.policy` remains the stable historical
   import and pickle facade for callers.
@@ -684,14 +684,14 @@ runtime features:
   the default cooperative timeout. `SC_NEUROCORE_STUDIO_JOB_END_SECONDS` (27 by
   default) is what a waiting request allows for stopping the worker and
   recording the end of the job. Set
-  `SC_NEUROCORE_STUDIO_JOB_MAX_ARTIFACT_BYTES` to cap each worker artifact.
+  `SC_NEUROCORE_STUDIO_JOB_MAX_ARTIFACT_BYTES` to cap each worker artefact.
   External EDA child processes also receive host-supported CPU and memory
   ceilings from `SC_NEUROCORE_STUDIO_EDA_PROCESS_CPU_SECONDS` and
   `SC_NEUROCORE_STUDIO_EDA_PROCESS_MEMORY_BYTES`, and nine tenths of the job's
   timeout as the time they share. The local worker manager
   tracks allowed job kinds, active/completed/failed/timed-out counts,
   aggregate thread/process execution-model counts, and one resource profile per
-  allowed job kind. Each profile records default timeout, per-artifact size
+  allowed job kind. Each profile records default timeout, per-artefact size
   ceiling, and supported execution models without exposing host filesystem
   paths. Job list and detail payloads also label each job as `thread` or
   `process`, allowing operators to verify isolation coverage without reading
@@ -734,11 +734,11 @@ runtime features:
   job ended without any registered files. The evidence manifest uses
   `studio.action-evidence.v1` and records terminal status, action kind, replay
   route, job ID, evidence classification, status payload SHA-256, and status
-  artifact metadata without local paths or secret material. Once the verified
-  evidence artifact is declared by the worker record,
+  artefact metadata without local paths or secret material. Once the verified
+  evidence artefact is declared by the worker record,
   `/api/training/status/{job_id}` includes a path-free
   `studio.training.evidence-summary.v1` operator summary with the action kind,
-  classification, replay route, evidence artifact digest, and result artifact
+  classification, replay route, evidence artefact digest, and result artefact
   metadata.
 - `/api/training/checkpoint/{job_id}` exports a portable
   `studio.training.checkpoint.v1` JSON checkpoint for the selected Training
@@ -751,13 +751,13 @@ runtime features:
   training jobs also publish `training/model_state.pt` plus
   `training/model_state.json` metadata using
   `studio.training.weight-checkpoint.v1`; checkpoint JSON may reference that
-  metadata, while raw tensors remain behind authenticated job artifact
+  metadata, while raw tensors remain behind authenticated job artefact
   downloads.
 - `/api/compile`, `/api/synth/run`, `/api/synth/multi-target`,
   `/api/synth/pnr`, and `/api/pipeline/run` execute through the same bounded
   local worker manager while preserving their synchronous response payloads.
   The Admin queue records `studio-compiler`, `studio-synthesis`, `studio-pnr`,
-  and `studio-pipeline` owners with path-free result artifacts under
+  and `studio-pipeline` owners with path-free result artefacts under
   `compiler/`, `synthesis/`, and `pipeline/`.
 - `/api/compile` responses include `studio.compile-traceability.v1` metadata
   with the source equation payload, RTL module metadata, source and RTL
@@ -792,7 +792,7 @@ runtime features:
   wherever a saved workspace or an older export carries it, and its absence of
   those fields is what marks a run whose custody was never established.
   Simulation, analysis, synthesis provenance, and Training Monitor evidence
-  serializers validate their evidence class and terminal status through the
+  serialisers validate their evidence class and terminal status through the
   shared Studio evidence-classification contract before returning public
   metadata, so malformed workflow metadata fails closed before export.
 - `/api/models/scan` returns a `studio.model-scan.v1` envelope. The payload
@@ -808,12 +808,12 @@ runtime features:
   classifications. If the scan reads **invalid**, see the
   [catalogue scan checks](job-ledger.md#catalogue-scan-checks).
 - Those worker-backed compile, synthesis, PnR, and pipeline routes also write
-  `studio.action-evidence.v1` manifests beside the result artifacts. These
+  `studio.action-evidence.v1` manifests beside the result artefacts. These
   manifests record action kind, replay route, job ID, evidence classification,
-  result payload SHA-256, and result artifact metadata without local paths or
+  result payload SHA-256, and result artefact metadata without local paths or
   secret material. The writer validates controlled action classes, terminal
   statuses, and replay routes, and rejects non-portable result JSON before
-  hashing. Evidence bundle export validates selected job evidence artifacts
+  hashing. Evidence bundle export validates selected job evidence artefacts
   (`evidence.json` and `*-evidence.json`) against this contract and marks them
   as `action_evidence` entries in the bundle manifest.
 - Studio evidence classifications are a shared backend contract, not free-form
@@ -828,7 +828,7 @@ runtime features:
   lists.
 - Studio job sandbox ownership is split by responsibility across immutable
   contracts, confined path resolution, task context I/O, thread supervision,
-  process protocol and control, record/artifact access, and the public manager.
+  process protocol and control, record/artefact access, and the public manager.
   `sc_neurocore.studio.platform.jobs` remains the stable historical import and
   pickle facade, while implementation modules form an acyclic runtime graph.
 - Training Monitor ownership is split behind the stable
@@ -843,36 +843,36 @@ runtime features:
   `status_route`.
 - `/api/studio/jobs` and `/api/studio/jobs/{job_id}` return admin-only,
   path-free job records for the Admin panel queue view. Records include job
-  status, owner, request ID, timestamps, result metadata, and artifact
+  status, owner, request ID, timestamps, result metadata, and artefact
   manifests, but never host filesystem paths. The Admin queue view surfaces the
-  declared artifact paths, counts evidence manifest artifacts (`evidence.json`
+  declared artefact paths, counts evidence manifest artefacts (`evidence.json`
   and `*-evidence.json`), and lets an operator add a job ID directly to the
   evidence bundle export form.
 - `/api/studio/jobs/{job_id}/artifacts/{artifact_path}` downloads declared job
-  artifacts for administrators. The server resolves artifacts through the job
+  artefacts for administrators. The server resolves artefacts through the job
   manifest only, revalidates size and SHA-256 before serving, and returns
-  generic errors if the artifact is missing or fails integrity checks.
+  generic errors if the artefact is missing or fails integrity checks.
 - `/api/training/checkpoint/import` returns a path-free
   `studio.training.weight-restore-plan.v1` object when an imported checkpoint
   carries validated Training Monitor weight metadata. The plan points clients to
-  the authenticated job artifact route and preserves the expected artifact
+  the authenticated job artefact route and preserves the expected artefact
   hashes instead of moving raw model weights through checkpoint JSON.
 - `/api/studio/training/weight-restore` is an admin-only endpoint that rebuilds
   the canonical restore plan from a completed training job's stored checkpoint
-  metadata, fetches the integrity-checked weight and metadata artifacts, and runs
-  the untrusted PyTorch deserialization inside a bounded `studio-training-restore`
+  metadata, fetches the integrity-checked weight and metadata artefacts, and runs
+  the untrusted PyTorch deserialisation inside a bounded `studio-training-restore`
   worker job. The worker loads the weights through a `weights_only=True`
   state-dictionary loader and writes a path-free
-  `studio.training.weight-restore.v1` evidence artifact holding only the verified
+  `studio.training.weight-restore.v1` evidence artefact holding only the verified
   digests, parameter count, and loaded-key total; the tensors never reach the API
   response.
 - `/api/studio/training/weight-restore/attach` is an admin-only endpoint that
   warm-starts a new bounded training job seeded with the verified weights of a
-  completed source job. The integrity-checked weight artifacts are delivered to
+  completed source job. The integrity-checked weight artefacts are delivered to
   the worker as confined seed inputs through the reserved seed-input channel, and
   a strict `load_state_dict` at the epoch-zero checkpoint boundary fails closed on
   an architecture mismatch before training begins. The worker writes a path-free
-  `studio.training.weight-restore-attach.v1` evidence artifact recording the
+  `studio.training.weight-restore-attach.v1` evidence artefact recording the
   verified digests, resolved target architecture, and the architecture
   fingerprint that gated compatibility.
 - `/api/studio/training/weight-restore/attach/live` is an admin-only endpoint
@@ -883,7 +883,7 @@ runtime features:
   fail closed with the existing conflict contract. The worker verifies and
   loads the weights with a strict `load_state_dict` at the next boundary and
   writes a `studio.training.weight-restore-attach.v1` (`mode: live`) evidence
-  artifact. An incompatible or malformed attach is rejected without
+  artefact. An incompatible or malformed attach is rejected without
   interrupting the running job, so a bad live attach can never crash an
   in-flight training run.
 - `/api/studio/evidence/bundle` creates an admin-only evidence export as a
@@ -898,8 +898,8 @@ runtime features:
   `studio.evidence-bundle.v1` manifest, validated `project_workspace` project
   payload, simulation result payloads, analysis result payloads,
   model-scan result payloads, default-flow run/attestation payloads,
-  job records, copied verified job artifacts, audit excerpt, and replay
-  metadata are all written as job artifacts under `evidence/`. Simulation
+  job records, copied verified job artefacts, audit excerpt, and replay
+  metadata are all written as job artefacts under `evidence/`. Simulation
   payloads are stored under `evidence/simulations/`; analysis payloads are
   stored under `evidence/analyses/`; model-scan payloads are stored under
   `evidence/model-scans/`; weight-restore payloads classified as training
@@ -907,11 +907,11 @@ runtime features:
   attach payloads are stored under `evidence/training-weight-restore-attaches/`;
   default-flow
   payloads are stored under
-  `evidence/default-flows/`. Selected job action-evidence artifacts are copied
+  `evidence/default-flows/`. Selected job action-evidence artefacts are copied
   under `evidence/jobs/{job_id}/artifacts/` and classified as `action_evidence`
   only after `studio.action-evidence.v1` validation. The response and manifest
   are path-free and omit bearer tokens, token hashes, password material, and
-  local filesystem paths. Both surfaces include a summary with artifact-path
+  local filesystem paths. Both surfaces include a summary with artefact-path
   count, manifest-entry count, entry-type counts, evidence classification
   counts for validated project-workspace, simulation, analysis, and
   action-evidence entries, and selected source-job counts by kind and owner.
@@ -923,24 +923,24 @@ runtime features:
   A bundle holds a replay record only when a replay field was filled in, and
   the record holds just the fields that were.
   Operators can seed the job ID field from recent job rows, using the displayed
-  artifact and evidence-manifest counts before exporting. After export it
-  refreshes the job queue and displays the bundle ID, evidence job ID, artifact
+  artefact and evidence-manifest counts before exporting. After export it
+  refreshes the job queue and displays the bundle ID, evidence job ID, artefact
   count, manifest entry count, entry-type summary, evidence-class summary, and
   selected source-job summary. The panel also lists manifest entries with
-  entry type, evidence classification, source, and artifact or replay detail
-  before the downloadable file rows. Bundle artifact rows show path, size, and
-  SHA-256 labels and download through the authenticated job artifact endpoint,
+  entry type, evidence classification, source, and artefact or replay detail
+  before the downloadable file rows. Bundle artefact rows show path, size, and
+  SHA-256 labels and download through the authenticated job artefact endpoint,
   so bearer-session operators do not need unauthenticated direct links.
 - New backend workflows can use `StudioJobManager.submit_process_task(...)` for
   process-backed execution. The task is an importable `module:function` that
   receives a `StudioJobContext` plus a JSON payload and returns a JSON result.
-  It shares the same artifact manifest contract as thread-backed jobs, while
+  It shares the same artefact manifest contract as thread-backed jobs, while
   timeout and cancellation terminate the worker process. `/api/training/start`,
   `/api/compile`, `/api/synth/run`, `/api/synth/multi-target`,
   `/api/synth/pnr`, and `/api/pipeline/run` use this path for training,
   ODE-to-RTL compilation, synthesis, PnR, target comparison, and
   graph-to-synthesis execution while preserving their response contracts,
-  writing the same `studio.action-evidence.v1` artifacts, and reporting
+  writing the same `studio.action-evidence.v1` artefacts, and reporting
   `execution_model: "process"` in job rows. Existing Studio route closures
   remain compatible with the thread-backed path during migration.
 - `/api/studio/operator/status` is an admin-classified aggregate for the
@@ -1003,12 +1003,12 @@ runtime features:
   route-policy enforcement, disabled header-principal fallback, required admin
   route policies, at least one active unexpired `studio.admin` identity,
   audit-log readiness, job-root readiness, and bounded EDA process and job
-  artifact resource limits. The `resource_limits` check surfaces the configured
-  EDA CPU and memory ceilings and the per-job artifact byte limit; it reports a
+  artefact resource limits. The `resource_limits` check surfaces the configured
+  EDA CPU and memory ceilings and the per-job artefact byte limit; it reports a
   non-blocking `warn` status when the ceilings cannot be enforced on the host
   (non-POSIX) rather than failing the gate. The required admin route set
   covers identity list/detail/update, browser-user create/update, and password
-  rotation routes, job record and artifact access, and evidence bundle export
+  rotation routes, job record and artefact access, and evidence bundle export
   in addition to operator/audit/synthesis checks. Its payload contains stable
   check IDs, booleans, counts, and path-free remediation steps; it does not
   expose local paths, bearer tokens, token hashes, passwords, or password
@@ -1200,17 +1200,17 @@ Start SNN training from the browser. Configure:
 Watch loss curves, accuracy, per-layer spike rates, and parameter
 evolution update in real time via Server-Sent Events. The Training Monitor
 tails process-worker rows from the path-confined `training/events.jsonl`
-artifact for live `config`, `epoch`, and terminal updates, then surfaces the
+artefact for live `config`, `epoch`, and terminal updates, then surfaces the
 path-free action-evidence contract for the current training run: evidence
 classification, action kind, job ID, terminal status, replay route, terminal
-artifact names, configuration summary, and latest epoch.
+artefact names, configuration summary, and latest epoch.
 Terminal status responses also include a verified
 `studio.training.evidence-summary.v1` summary when `training/evidence.json`
-is available from the worker artifact manifest.
+is available from the worker artefact manifest.
 The panel can export and import `studio.training.checkpoint.v1` JSON
 checkpoints to restore training configuration and source status metadata
 without exposing local paths or raw model-weight tensors. Completed process
-jobs publish the actual learned weights as authenticated job artifacts, with
+jobs publish the actual learned weights as authenticated job artefacts, with
 path-free size, SHA-256, architecture, and parameter-count metadata attached to
 status and checkpoint payloads.
 
@@ -1272,7 +1272,7 @@ device cannot hold.
 The Network Canvas displays the worker-backed pipeline evidence contract beside
 the terminal result: evidence classification, action kind, terminal status,
 target, step, replay route, and the `pipeline/result.json` plus
-`pipeline/evidence.json` artifact names.
+`pipeline/evidence.json` artefact names.
 
 ### Project Save/Load
 

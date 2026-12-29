@@ -99,7 +99,7 @@ Reproducible command:
 PYTHONPATH=src .venv/bin/python benchmarks/bench_sherman_rinzel_keizer.py
 ```
 
-Result artifact: `benchmarks/results/bench_sherman_rinzel_keizer.json`.
+Result artefact: `benchmarks/results/bench_sherman_rinzel_keizer.json`.
 
 Measured locally on 2026-06-01 for `80,000` steps at `current=5.0`:
 

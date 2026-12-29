@@ -5,7 +5,7 @@
 
 # Amari neural field
 
-`AmariNeuralField` is SC-NeuroCore's finite periodic-grid specialization of
+`AmariNeuralField` is SC-NeuroCore's finite periodic-grid specialisation of
 Amari's homogeneous single-layer lateral-inhibition field. It follows equation
 (3) of Amari (1977), uses the paper's level output, and reports a continuous
 population rate rather than a biological single-neuron spike.
@@ -101,7 +101,7 @@ Public native surfaces carry their language-native documentation:
 
 - An independently evaluated 8-site, 32-step receipt checks the paper equation,
   Heaviside output, kernel, and simultaneous update.
-- Paired TOML and JSON schemas execute the same four-site specialization.
+- Paired TOML and JSON schemas execute the same four-site specialisation.
 - Five-runtime tests compare every state and active-site fraction. Rust, Julia,
   and Go are bounded by `2e-10`; Mojo is bounded by `5e-10`; rates are exact.
 - The committed benchmark measures 20,000 steps on 16 sites, binds source and
@@ -116,5 +116,5 @@ Public native surfaces carry their language-native documentation:
 This evidence does not establish continuous-space convergence, axonal delays,
 the paper's two-layer oscillatory system, a biological spike identity, timing,
 PPA, device validation, or formal equivalence to the binary64 implementation.
-Localized activity and other qualitative regimes depend on parameters and
+Localised activity and other qualitative regimes depend on parameters and
 inputs; the defaults alone are not presented as proof of a persistent bump.

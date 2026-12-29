@@ -2,7 +2,7 @@
 
 Bitstream-level stochastic correlation analysis and diagnostics engine.
 Detects correlation anomalies, precision drift, and produces full
-JSON-serializable audit reports per network layer.
+JSON-serialisable audit reports per network layer.
 
 ## Rust Acceleration
 

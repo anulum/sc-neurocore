@@ -28,7 +28,7 @@ hardware export or downstream inspection.
 
 Computes class prototypes as mean spike-rate vectors from the support set.
 Classifies queries by nearest prototype using cosine similarity, negative
-Euclidean distance, or negative normalized Hamming disagreement. It stores the
+Euclidean distance, or negative normalised Hamming disagreement. It stores the
 most recent prototypes only so they can be inspected or exported.
 
 | Parameter | Default | Meaning |
@@ -73,7 +73,7 @@ The public Python API is covered by the module-specific
 non-isolated evidence. The Python public API measured 1000 deterministic calls
 at 3581.011 Hebbian episodes/s and 4770.742 prototype classifications/s on the
 current workstation. Rust, Julia, and Mojo validation checks all passed in that
-same run. The artifact is a local regression record, not an isolated production
+same run. The artefact is a local regression record, not an isolated production
 benchmark claim.
 
 See [Tutorial 84: Few-Shot Meta-Learning](../tutorials/84_few_shot.md).

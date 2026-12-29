@@ -1,6 +1,6 @@
 # NMDA-autapse pyramidal neuron
 
-`NMDANeuron` is a bounded scalar specialization of the pyramidal-cell and
+`NMDANeuron` is a bounded scalar specialisation of the pyramidal-cell and
 NMDA equations used by Wang (1999). It combines the leaky integrate-and-fire
 membrane (Eq. 1), optional calcium-activated potassium term (Eq. 2), and the
 two-stage saturating NMDA gate (Eqs. 4–5). The neuron's own emitted events
@@ -46,7 +46,7 @@ The optional AHP term is inactive by default (`g_ahp=0`).
 The source reports second-order Runge–Kutta at `0.02–0.05 ms` with
 interpolated spike times. This implementation uses midpoint RK2 at the source
 upper grid bound, `dt=0.05 ms`, and sampled upward threshold detection. That
-sampled-grid event rule is an explicit implementation specialization; it is not
+sampled-grid event rule is an explicit implementation specialisation; it is not
 presented as spike-time interpolation.
 
 The identity is intentionally scalar and NMDA-only. It does not claim the

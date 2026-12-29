@@ -239,7 +239,7 @@ adapters are a narrower maintained exception: both consume the same explicit
 standalone (C-FFI / Criterion-benched); `autonomous_learning` is reached from
 Python, Go, and Julia through one C ABI. Python uses the historical
 `_native/learning_bridge.py` facade, while the Go and Julia adapters bind the
-same source-selected library artifact. (Wiring completeness: see Audit.)
+same source-selected library artefact. (Wiring completeness: see Audit.)
 
 ### 5.6 Hardware tier — `hdl/`
 
@@ -256,7 +256,7 @@ A measured corpus exists under `benchmarks/results/` (e.g.
 `local_i5_11600k_criterion_2026-05-31_*` per-neuron Rust criterion runs,
 `brian2_comparison_results.json`). Note: some per-language speed claims in
 docstrings (e.g. Mojo "27–214×", `accel/mojo_dispatch.py:13`) do **not** yet have
-a stored measured artifact — treat as unverified until benchmarked.
+a stored measured artefact — treat as unverified until benchmarked.
 
 ---
 
@@ -400,7 +400,7 @@ studio) / DRAFT (serve, hub, federated, hypervisor, comm, pipeline).
 `training` (Torch surrogate-gradient) · `qat` · `nas` · `optimizer` ·
 `snn_optimizer` · `augmentation` · `autofit`
 → Gradient training (6 surrogate-gradient paths, 11 neuron cells), QAT, NAS.
-**MAINTAINED** (training, optimizer) / library-only (`nas`: design space rich, but
+**MAINTAINED** (training, optimiser) / library-only (`nas`: design space rich, but
 evolutionary search is delegated to the Rust engine with no Python fallback) / DRAFT
 (qat, snn_optimizer, augmentation, autofit).
 

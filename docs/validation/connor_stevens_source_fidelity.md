@@ -50,7 +50,7 @@ re-derives the 1977 recurrence over a distinct current-100 protocol.
 The committed `sc_connor_stevens.v` is exactly the current equation compiler's
 signed-Q16.16 lowering. Over 20 macro steps at current 100, the hand model and
 schema event counts are exact and Icarus/VVP keeps the committed RTL within one
-event. The residual is the declared lookup-table quantization boundary of the
+event. The residual is the declared lookup-table quantisation boundary of the
 stiff six-state transcendental recurrence. The object passes Yosys coarse
 synthesis and `sc_connor_stevens.sby` passes a depth-4 bounded public-port
 reset-safety check.

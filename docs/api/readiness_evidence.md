@@ -187,7 +187,7 @@ writer's offset or mapping pages that another process can invalidate.
 The receipt retains their SHA-256 values and the exact private manifest hash.
 The default archive is `docs/internal/receipt_runs/`; `--raw-evidence-dir`
 selects another private archive. Keep this archive outside public documentation,
-packages and release artifacts. These additive fields use the existing v2
+packages and release artefacts. These additive fields use the existing v2
 string maps; historical seals are never edited to claim a new execution.
 
 | Public field | Meaning |
@@ -198,22 +198,22 @@ string maps; historical seals are never edited to claim a new execution.
 | `tool.version` | The validator process's pytest version |
 | `validator.public_projection` | The location-normalisation contract applied to its public evidence |
 | `tool.raw_manifest_sha256` | Hash of the exact private `manifest.json` bytes |
-| `tool.raw_junit_sha256`, `tool.raw_stdout_sha256`, `tool.raw_stderr_sha256` | Hashes of the exact original artifacts before decoding or projection |
+| `tool.raw_junit_sha256`, `tool.raw_stdout_sha256`, `tool.raw_stderr_sha256` | Hashes of the exact original artefacts before decoding or projection |
 
 Each private execution directory contains `manifest.json`, `junit.xml`,
 `stdout.bin` and `stderr.bin`. The manifest records original and executed argv,
-working directory, exit code, artifact hashes and projection contract. A failed
+working directory, exit code, artefact hashes and projection contract. A failed
 projection preserves these originals and refuses scientific credit. The
 low-level command runner still reports the measured process outcome; that
 outcome alone does not establish receipt credit.
 
-A parent interruption retains the exact captured artifacts before propagating
+A parent interruption retains the exact captured artefacts before propagating
 the interruption, and creates no public receipt. On POSIX the recorder terminates
 the validator process group and reaps its direct child before saving the run.
 The group is terminated even when its leader has already exited while a
 remaining member still owns the captured output handles. Failure to reap the
 direct child within the cleanup budget refuses publication after retaining the
-captured artifacts.
+captured artefacts.
 
 A receipt records one execution of the evidence command. Use the publication
 command to record it and refresh every catalogue view together:
@@ -271,7 +271,7 @@ equivalent results for every equation.
 ## Recorder validation
 
 The reusable `recorder-coverage.yml` workflow combines the actual Linux and
-Windows recorder branch databases. Both artifacts and branch measurements are
+Windows recorder branch databases. Both artefacts and branch measurements are
 required; a missing platform database fails the check. The combined database
 must preserve both native inputs under canonical source paths. The Windows
 input must contribute recorder lines and branches, including at least one
@@ -280,7 +280,7 @@ executed Windows-only statement. The production scope is
 `tools/facet_receipt_runtime.py`. Its named coverage floor is paired with an
 exact set of eligible Windows-only gaps, so an uncovered portable statement or
 branch fails even when the aggregate percentage clears the floor. The process
-observer has a separate diagnostic report. These artifacts remain separate from
+observer has a separate diagnostic report. These artefacts remain separate from
 the package's existing 100% coverage union, whose required check also requires
 the recorder coverage job to succeed.
 

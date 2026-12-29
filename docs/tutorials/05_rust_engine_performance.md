@@ -158,7 +158,7 @@ layer at L = 128, 256, 512, 1024, 2048, 4096; wall time grows linearly.
 | `RAYON_ENCODE_THRESHOLD` | 128 | parallel input encoding when `n_inputs >= 128` |
 | `RAYON_NEURON_THRESHOLD` | 8 | parallel accumulation when `n_neurons >= 8` |
 
-Below these, sequential Rust loops avoid thread-pool synchronization cost.
+Below these, sequential Rust loops avoid thread-pool synchronisation cost.
 
 ## 7. Representative Speedups
 

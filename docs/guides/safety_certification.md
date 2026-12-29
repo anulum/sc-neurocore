@@ -11,7 +11,7 @@ all normative decisions.
 
 For every value you plan to include, record:
 
-- source artifact and immutable revision;
+- source artefact and immutable revision;
 - responsible owner and review status;
 - tool name/version and command;
 - execution environment and timestamp;
@@ -52,7 +52,7 @@ assert matrix.coverage == 1.0
 ~~~
 
 An implementation-only row is implemented, not verified. A verification-only
-link leaves the requirement open because no implementation artifact is known.
+link leaves the requirement open because no implementation artefact is known.
 
 ## 3. Add formal-property evidence
 
@@ -233,13 +233,13 @@ certification.
 ## 10. Reproducible verification
 
 Use a fixed aware generated_at timestamp when comparing packages. Pin tool
-versions and hash every external artifact referenced in the reports.
+versions and hash every external artefact referenced in the reports.
 
 The focused implementation checks cover:
 
 - strict runtime validation and corrupted-state boundaries;
 - exact public/facade ownership and historical pickle paths;
-- fail-closed generator behavior;
+- fail-closed generator behaviour;
 - full-field evidence hashing;
 - atomic materialisation and I/O cleanup;
 - tamper and missing-file detection;

@@ -8,7 +8,7 @@ Two ONNX-oriented export paths are maintained:
   protobuf files when the optional `onnx` dependency is installed, or a JSON
   graph with `.npy` sidecars for lightweight deployment.
 - `sc_neurocore.export.onnx_export.ONNXExporter` — dependency-free graph
-  exporter for SC-IR-style nodes. It emits a JSON-serializable `ONNXGraph`
+  exporter for SC-IR-style nodes. It emits a JSON-serialisable `ONNXGraph`
   envelope using the custom `sc.neurocore` domain.
 
 ```python

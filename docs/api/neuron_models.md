@@ -255,7 +255,7 @@ raw TOML descriptor.
 | `NonResettingLIFNeuron` | `NonResettingLIFNeuron` | Kobayashi et al. 2009 MAT(1) |
 | `SCNonResettingAdaptiveLIFNeuron` | `SCNonResettingAdaptiveLIFNeuron` | SC-NeuroCore project recurrence |
 | `AdaptiveThresholdIFNeuron` | `AdaptiveThresholdIFNeuron` | Platkiewicz & Brette 2010 |
-| `SigmaDeltaNeuron` | `SigmaDeltaNeuron` | Yoon 2017 sampled APSDM specialization |
+| `SigmaDeltaNeuron` | `SigmaDeltaNeuron` | Yoon 2017 sampled APSDM specialisation |
 | `SCSigmaDeltaAccumulatorNeuron` | `SCSigmaDeltaAccumulatorNeuron` | SC-NeuroCore retained bipolar recurrence |
 | `EnergyLIFNeuron` | `EnergyLIFNeuron` | Fardet & Levina 2020, DOI `10.1371/journal.pcbi.1008503` |
 | `SCNormalizedEnergyLIFNeuron` | `SCNormalizedEnergyLIFNeuron` | SC-NeuroCore retained project recurrence |
@@ -330,7 +330,7 @@ raw TOML descriptor.
 | `PrescottNeuron` | `PrescottNeuron` | Prescott et al. 2008 |
 | `MihalasNieburNeuron` | `MihalasNieburNeuron` | Mihalas & Niebur 2009 |
 | `SCScaledResetAdaptiveIFNeuron` | `SCScaledResetAdaptiveIFNeuron` | Count-neutral retained scaled-reset project recurrence |
-| `GLIFNeuron` | `GLIFNeuron` | Teeter 2018 five-state GLIF5 exact-flow specialization |
+| `GLIFNeuron` | `GLIFNeuron` | Teeter 2018 five-state GLIF5 exact-flow specialisation |
 | `SCFourStateGLIFNeuron` | `SCFourStateGLIFNeuron` | Count-neutral retained four-state project recurrence |
 | `GIFPopulationNeuron` | `GIFPopulationNeuron` | Mensi et al. 2012 |
 | `AvRonCardiacNeuron` | `AvRonCardiacNeuron` | Av-Ron et al. 1991 |

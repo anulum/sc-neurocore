@@ -35,8 +35,8 @@ can change without a deprecation window.
 | `_word_equivalence` | internal build tool | Evaluates typed words for co-simulation and emits symbolic word and register reference relationships. |
 | `adaptive_precision` | public facade | Package-level exports provide the adaptive precision planning API. |
 | `auto_tune` | internal build tool | Internal heuristic helper used by precision planning workflows. |
-| `block_floating` | direct public module | Shared-exponent format types are imported directly by quantization workflows. |
-| `block_floating_quantization` | direct public module | Block-floating dense compilation helpers are direct quantization surfaces. |
+| `block_floating` | direct public module | Shared-exponent format types are imported directly by quantisation workflows. |
+| `block_floating_quantization` | direct public module | Block-floating dense compilation helpers are direct quantisation surfaces. |
 | `c_expr_emitter` | internal build tool | C/C++ (`ap_fixed`) expression emitter behind the HLS exporter. |
 | `c_fixed_emitter` | internal build tool | Bit-exact integer C/Rust expression emitter behind the bit-true kernel. |
 | `certification_gen` | internal build tool | Deployment evidence generator reached through `deployment`. |
@@ -63,7 +63,7 @@ can change without a deprecation window.
 | `exact_normal` | internal build tool | Integer reference of the 60-bit `randn()` lowering (`random_precision="exact"`) the random-unit programs mirror. |
 | `expr_lut_tables` | internal build tool | Shared transcendental look-up tables for the expression emitters. |
 | `fixed_expression_ranges` | direct public module | Conservative encoded argument intervals with the expression datapath's rounding and signed narrowing. |
-| `fixed_point_quantization` | direct public module | Fixed-point quantization primitives back direct quantization workflows. |
+| `fixed_point_quantization` | direct public module | Fixed-point quantisation primitives back direct quantisation workflows. |
 | `formal_evidence` | internal build tool | Evidence writer used by hardware audit pipelines. |
 | `formal_property_check` | internal build tool | SymbiYosys RTL-property runner behind the hardware evidence pipeline. |
 | `fpga_wrapper` | internal build tool | Wrapper generator behind compiler and deployment paths. |
@@ -90,7 +90,7 @@ can change without a deprecation window.
 | `magnitude_function_units` | internal build tool | Integer reference of the saturated, nearest-code `hypot()` result mirrored by the `v2` function-unit programs. |
 | `manifest_gen` | internal build tool | Manifest helper used by validation and compiler evidence paths. |
 | `mixed_dense_kernel` | internal build tool | Numeric kernel behind mixed dense compilation. |
-| `mixed_dense_quantization` | direct public module | Mixed dense compiler helpers are direct quantization surfaces. |
+| `mixed_dense_quantization` | direct public module | Mixed dense compiler helpers are direct quantisation surfaces. |
 | `mixed_precision` | compatibility facade | Backward-compatible facade for mixed-precision solver imports. |
 | `mixed_precision_spec` | internal build tool | Data model behind the mixed-precision facade. |
 | `mlir_emitter` | public facade | Package-level exports provide MLIR bundle emission. |
@@ -112,10 +112,10 @@ can change without a deprecation window.
 | `precision_search` | internal build tool | Feasible width and stream-length candidates and error bounds for the synapse planner. |
 | `precision_solver` | direct public module | Constraint solver has direct tests and documented usage. |
 | `proof_transforms` | public facade | Package-level exports provide the opt-in formal-proof transform registry. |
-| `q_format` | direct public module | Q-format types are direct quantization surfaces. |
-| `quantization_reports` | internal build tool | Report records are re-exported through quantization surfaces. |
+| `q_format` | direct public module | Q-format types are direct quantisation surfaces. |
+| `quantization_reports` | internal build tool | Report records are re-exported through quantisation surfaces. |
 | `quantize_core` | compatibility facade | Backward-compatible import surface for `quantizer`. |
-| `quantizer` | public facade | Package-level exports provide canonical quantization helpers. |
+| `quantizer` | public facade | Package-level exports provide canonical quantisation helpers. |
 | `random_unit_programs` | internal build tool | Builds the `rand()`, `randn()` and `poisson()` units as integer programs for the expression emitters. |
 | `random_units` | internal build tool | Philox4x32-10 reference and the draw conversions shared by the equation neuron and the compiler. |
 | `reciprocal_root_programs` | internal build tool | Builds the saturated, nearest-code `rsqrt()` program with bounded two-limb product comparisons for Verilog, C, Rust and native IR. |
@@ -152,5 +152,5 @@ tool with a clear reason.
 tools, not production compiler flags. Proof pipelines select them through
 `sc_neurocore.compiler.proof_transforms` or the package-level
 `apply_proof_transform` / `list_proof_transforms` facade. `quantize_core` remains
-a compatibility facade for legacy quantizer imports and is pinned by
+a compatibility facade for legacy quantiser imports and is pinned by
 `tests/test_compiler_compat_facades.py`.

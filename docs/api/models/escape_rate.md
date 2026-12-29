@@ -183,7 +183,7 @@ seeds `1`, `42`, `0xACE1`, `0xBEEF`, and `0xFFFF`.
 
 ## Benchmark evidence
 
-The source-hashed artifact
+The source-hashed artefact
 `benchmarks/results/local_python_2026-07-14_escape_rate_lfsr16.json` records
 seven warmed 200,000-step repetitions of the complete non-default contract on
 one logical CPU. The CPU was not exclusively isolated, so the figures are local
@@ -197,7 +197,7 @@ regression evidence and not production throughput claims.
 | Go | `154.90144` | 1,523 | `0` |
 | Mojo | `118.841755` | 1,523 | `1.4210854715202004e-14` |
 
-All five lanes finish at RNG state 46,746. The artifact retains affinity, host
+All five lanes finish at RNG state 46,746. The artefact retains affinity, host
 load, runtime versions, every repetition, exact source hashes, and the executed
 Rust-safety result.
 

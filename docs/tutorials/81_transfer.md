@@ -82,7 +82,7 @@ checkpoint again after each phase when you need an auditable recovery point.
 1. Pretrain on the source task.
 2. Save a validated `SNNCheckpoint`.
 3. Load the checkpoint for the target task.
-4. Replace or reinitialize task-specific head weights outside the checkpoint
+4. Replace or reinitialise task-specific head weights outside the checkpoint
    helper.
 5. Freeze the transferred backbone and assign per-layer learning rates.
 6. Fine-tune, unfreeze gradually when needed, then save the adapted checkpoint.
@@ -109,7 +109,7 @@ evidence for the Python API and polyglot mirrors. The 2026-06-27 run reports:
 | Julia transfer validation | pass |
 | Mojo checkpoint and fine-tune kernels | pass |
 
-The benchmark artifact is regression evidence only and sets
+The benchmark artefact is regression evidence only and sets
 `production_benchmark_claim` to `false`.
 
 ## References

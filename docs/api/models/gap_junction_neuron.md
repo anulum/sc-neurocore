@@ -74,7 +74,7 @@ The GapJunctionNeuron combines:
 
 In the single-neuron pipeline, the `current` input represents the
 mean neighbour voltage (V_neighbor).  The gap junction current is then
-g_eff · (V_neighbor − V), where g_eff includes the Cx36 rectification.
+g_eff · (V_neighbour − V), where g_eff includes the Cx36 rectification.
 
 ---
 
@@ -84,7 +84,7 @@ g_eff · (V_neighbor − V), where g_eff includes the Cx36 rectification.
 
 $$C_m \frac{dV}{dt} = -g_L(V - E_L) + g_{eff}(V_j) \cdot V_j + I_{tonic}$$
 
-where V_j = V_neighbor − V is the transjunctional voltage.
+where V_j = V_neighbour − V is the transjunctional voltage.
 
 ### Cx36 Voltage-Dependent Conductance
 
@@ -146,11 +146,11 @@ At steady state (dV/dt = 0) without spiking:
 
 $$0 = -g_L(V_{ss} - E_L) + g_{eff}(V_j) \cdot (V_{neighbor} - V_{ss}) + I_{tonic}$$
 
-For I_tonic = 0 and V_neighbor = V_ext (constant):
+For I_tonic = 0 and V_neighbour = V_ext (constant):
 
 $$V_{ss} = \frac{g_L E_L + g_{eff} V_{neighbor}}{g_L + g_{eff}}$$
 
-This is a weighted average of E_L and V_neighbor, with weights
+This is a weighted average of E_L and V_neighbour, with weights
 proportional to the respective conductances.  At default values
 (g_L = 0.1, g_gap = 0.15, assuming g_∞ ≈ 1 for small V_j):
 

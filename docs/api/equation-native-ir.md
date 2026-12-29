@@ -123,7 +123,7 @@ A positive `pipeline_stages` selects the maintained global multiplication
 pipeline policy. Alternatively, `pipeline_points` selects explicit product
 names, including names such as `mul0` and `_dt_mul_v`. The two requests are
 mutually exclusive. An unmatched explicit name retains the existing no-match
-behavior; inspect the actual `pipeline_registers` count.
+behaviour; inspect the actual `pipeline_registers` count.
 
 With product registers, state commits recur every `pipeline_registers + 1`
 clocks. Without them, a macro model's `substeps` determine the complete
@@ -151,7 +151,7 @@ include reversed and chained inequalities, boolean short circuit and
 The frontend refuses a possibly zero denominator when the interval and
 source guards cannot exclude zero. It preserves the quotient for `I / tau`
 and uses reciprocal multiplication for bare literals such as `I / 2`.
-Divisions inside structured function programs retain their totalized semantics.
+Divisions inside structured function programs retain their totalised semantics.
 
 ## Source checks and replay
 

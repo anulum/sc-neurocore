@@ -141,5 +141,5 @@ conductance-form voltage integration:
 | `granule_10k_steps` | 7.64 ms |
 | Per step | **0.764 µs** |
 
-Artifact:
+Artefact:
 `benchmarks/results/local_i5_11600k_criterion_2026-05-31_granule_cell.json`.

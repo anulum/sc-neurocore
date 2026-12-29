@@ -198,7 +198,7 @@ SNN Studio remains a **development preview**, labelled experimental. Changes in 
   the logger arguments that FastAPI 0.165.1 passes positionally, so every Studio HTTP request failed.
 - The engine takes z3 0.25 with bundled Z3 for its formal supervisor.
 - Every Cargo.lock that resolves serde_json (the engine workspace, six crates under `crates/` and the rustdoc
-  symbol producer) takes serde_json 1.0.157 for RUSTSEC-2026-0649 (a RawValue deserialized from a Map skipped
+  symbol producer) takes serde_json 1.0.157 for RUSTSEC-2026-0649 (a RawValue deserialised from a Map skipped
   JSON validation) and RUSTSEC-2026-0650 (untrusted input could overflow the stack), both reported on 2026-12-06.
 - CI and release toolchains move to Rust 1.100.1 (nightly-2026-12-06 for rustdoc and fuzzing), Node 26.14.0 LTS,
   npm 12.2.3, pixi 0.86.0 and Playwright 1.65.2; Python and uv keep their pins. A job that runs the Rust

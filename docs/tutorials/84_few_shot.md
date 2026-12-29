@@ -111,13 +111,13 @@ for c, p in prototypes.items():
 
 | Metric | Best For | Hardware |
 |--------|----------|---------|
-| Cosine | Spike-rate vectors | MAC + normalize |
+| Cosine | Spike-rate vectors | MAC + normalise |
 | Euclidean | Continuous representations | Subtractor + MAC |
 | Hamming | Binary spike patterns | XOR + popcount |
 
 Hamming distance is ideal for neuromorphic hardware — XOR gates are
 the cheapest operation on FPGA. In the Python API, hamming mode thresholds
-vectors at zero and scores by negative normalized bit disagreement, so higher
+vectors at zero and scores by negative normalised bit disagreement, so higher
 scores still mean closer prototypes.
 
 ## Comparison
@@ -149,7 +149,7 @@ protos = proto_net.export_prototypes()
 ## Local Benchmark Evidence
 
 The benchmark record at `benchmarks/results/bench_few_shot_haam.json` is a
-local, non-isolated regression artifact. The current run recorded:
+local, non-isolated regression artefact. The current run recorded:
 
 | Surface | Result |
 |---------|--------|

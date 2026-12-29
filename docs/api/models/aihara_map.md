@@ -160,7 +160,7 @@ the depth-6 Z3 BMC are part of the focused Model 43 evidence.
   rejection and complete adjacent-storage receipts.
 - `tests/test_cosim_aihara_map.py`: paired-schema and Q8.24 bounded co-sim.
 - Rust and Go unit tests: source first-step, Eq. 12 level semantics, and
-  no-mutation failure behavior.
+  no-mutation failure behaviour.
 
 ## Scope boundary
 

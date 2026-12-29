@@ -16,7 +16,7 @@ activation functions. `z` feeds back into the voltage balance through
 returns the continuous voltage. It does not emit a binary spike and has no
 threshold reset. The implementation uses simultaneous fixed-step classical RK4
 at the default `dt=0.01`; this is a declared repository numerical
-specialization rather than an author-prescribed solver.
+specialisation rather than an author-prescribed solver.
 
 ```python
 from sc_neurocore.neurons.models import LarterBreakspearNeuron

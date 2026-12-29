@@ -92,7 +92,7 @@ The report contains:
 - boundary notes;
 - per-sample records.
 
-The `deploy_manifest` section records the evidence class, benchmark artifact
+The `deploy_manifest` section records the evidence class, benchmark artefact
 path, security parameters, overhead measurements, and the same physical
 evidence boundary notes.
 

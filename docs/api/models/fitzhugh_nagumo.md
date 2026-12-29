@@ -32,7 +32,7 @@ $$v_t \geq v_{threshold} \;\text{and}\; v_{t-1} < v_{threshold}$$
 There is no artificial reset after a spike. The trajectory continues through
 the phase plane and returns through the cubic recovery dynamics. RK4, the
 maintained parameter profile, the observation grid, and the threshold event are
-repository numerical specializations rather than claims about the paper's
+repository numerical specialisations rather than claims about the paper's
 analogue solver.
 
 ---
@@ -139,7 +139,7 @@ sc_neurocore pipeline
 
 ## Verification evidence
 
-The maintained evidence is organized by contract rather than brittle test
+The maintained evidence is organised by contract rather than brittle test
 counts:
 
 | Contract | Evidence |
@@ -175,7 +175,7 @@ Artifact: `benchmarks/results/local_i5_11600k_python_2026-05-31_fitzhugh_nagumo.
 
 ### Rust engine RK4 Criterion (local i5-11600K, measured 2026-05-31)
 
-Artifact: `benchmarks/results/local_i5_11600k_criterion_2026-05-31_fitzhugh_nagumo.json`
+Artefact: `benchmarks/results/local_i5_11600k_criterion_2026-05-31_fitzhugh_nagumo.json`
 
 | Metric | Value |
 |--------|------:|

@@ -16,7 +16,7 @@ Python fuzz coverage exists for the current high-risk structured input surface:
 | NIR import | `tests/test_fuzz_nir_import_inputs.py` |
 | Model-zoo `.npz` input handling | `tests/test_fuzz_model_zoo_npz_inputs.py` |
 | Chip-spec JSON | `tests/test_fuzz_chip_spec_json_inputs.py` |
-| Optimizer evidence JSON | `tests/test_fuzz_optimizer_evidence_json_inputs.py` |
+| Optimiser evidence JSON | `tests/test_fuzz_optimizer_evidence_json_inputs.py` |
 | SCPN datastream JSON | `tests/test_fuzz_scpn_datastream_json_inputs.py` |
 | Studio graph JSON | `tests/test_fuzz_studio_graph_inputs.py` |
 | Equation-to-MLIR lowering | `tests/test_fuzz_equation_mlir_lowering_inputs.py` |
@@ -62,7 +62,7 @@ The release supply-chain check is:
 python tools/supply_chain_audit.py --strict
 ```
 
-Use `--strict` before publishing release artifacts so SBOM metadata drift,
+Use `--strict` before publishing release artefacts so SBOM metadata drift,
 unhashed release requirements, and dependency-audit failures block the release.
 The tag workflow runs this check after Syft writes
 `security/ci-security-packet/security/sbom.cdx.json` and records
@@ -124,7 +124,7 @@ Before announcing a bounty, define:
 
 - Extend `cargo-fuzz` harnesses from IR parser and bitstream operations into
   PyO3 boundary adapters and additional native import/decoder paths.
-- Add crash-corpus preservation for minimized Python Hypothesis examples.
+- Add crash-corpus preservation for minimised Python Hypothesis examples.
 - Extend malicious-input coverage for `.nir`, `.npz`, JSON, and pathological
   bitstream lengths as new import paths land.
 - Run an external third-party security audit before publishing audited-security

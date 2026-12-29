@@ -58,7 +58,7 @@ controls, and uses the custom biological autograd transition only when
 The Go services wrap the `libautonomous_learning.so` object using `cgo`. Run
 local snippets from `src/sc_neurocore/accel/go` so the module
 `github.com/anulum/sc-neurocore/accel` resolves. For a source-bound library,
-point both the linker and runtime loader at the artifact directory:
+point both the linker and runtime loader at the artefact directory:
 
 ```bash
 export SC_NEUROCORE_LIB_PATH=/absolute/path/libautonomous_learning.so
@@ -106,7 +106,7 @@ LearningBridgeAccel.destroy_rule(rule)
 ```
 
 Set `SC_NEUROCORE_LIB_PATH` before Julia starts to select the same exact
-artifact used by Python and Go. Julia rejects invalid configuration domains,
+artefact used by Python and Go. Julia rejects invalid configuration domains,
 null construction, closed handles, non-finite values, non-positive timesteps,
 and unequal or empty batch vectors.
 
@@ -114,7 +114,7 @@ and unequal or empty batch vectors.
 
 BCM thresholds, STDP traces, and ELIGENT eligibility state live behind opaque
 native handles. Release them explicitly: `close()`/a `with` block in Python,
-`Destroy()` in Go, and `destroy_rule()` in Julia. Finalizers are a last-resort
+`Destroy()` in Go, and `destroy_rule()` in Julia. Finalisers are a last-resort
 safety net, not the deterministic lifecycle contract.
 
 `benchmarks/bench_autonomous_learning.py` measures the exact parent and

@@ -81,7 +81,7 @@ PASS, a successful native exit, finite measurements within the declared limits,
 zero OOM events, and an inactive service with no remaining processes. Retained
 systemd execution accounting supplies the exit status and monotonic timestamps.
 The attestation must identify a distinct reviewer and bind the exact receipt,
-source hashes, log hashes, normalizer source and any execution exception.
+source hashes, log hashes, normaliser source and any execution exception.
 
 ## Explicit resource contracts
 
@@ -207,8 +207,8 @@ native proof log and verify exact inverse reconstruction of its original hash.
 The receipt names **two different hashes**: `raw_sha256` identifies the retained
 raw log, and `normalized_sha256` identifies the public file. The public log is
 never represented as raw evidence. The reviewer independently reruns the
-normalizer against the original log and attests both hashes and the exact
-normalizer version and source hash.
+normaliser against the original log and attests both hashes and the exact
+normaliser version and source hash.
 
 ## Exact historical accounting exception
 
@@ -235,9 +235,9 @@ model correctness.
 `python -m tools.formal_qualified_run JOB --work-root WORK --report REPORT`
 runs the unchanged native primary tasks and audits their actual prepared
 models. Each auxiliary model comes from that task's `model/design_prep.il`;
-the report records its SHA-256. Native Yosys flattens and serializes this
+the report records its SHA-256. Native Yosys flattens and serialises this
 model. Every `$assert` becomes one `$cover` with constant-true A and the
-original EN. Original assumptions, state, initializers and enable logic
+original EN. Original assumptions, state, initialisers and enable logic
 remain unchanged. Pre-existing covers are removed from this auxiliary.
 
 Each enable cover must be reached within the primary task's own depth.
@@ -260,16 +260,16 @@ strength evidence. External receipts also require separate independently
 reviewed non-vacuity evidence; the primary receipt itself is not rewritten.
 
 An external index entry supplies `nonvacuity` and `nonvacuity_sha256`, plus
-`nonvacuity_review` and `nonvacuity_review_sha256`. The separate artifact binds
+`nonvacuity_review` and `nonvacuity_review_sha256`. The separate artefact binds
 the unchanged receipt, source closure, tools, every native task's mode and
-depth, prepared-model custody and per-assertion witness steps. Normalized audit
+depth, prepared-model custody and per-assertion witness steps. Normalised audit
 logs must preserve the successful DONE marker and each reported enable witness.
-The independent review binds the exact artifact, receipt, sources and prepared
+The independent review binds the exact artefact, receipt, sources and prepared
 model hashes. Missing or unreachable enables refuse the whole external result.
 
 When a native empty `cgroup.procs` observation is converted from an empty
 string to the public empty-list schema, `receipt_conversion` in both the
-audit artifact and independent review records the original and converted
+audit artefact and independent review records the original and converted
 receipt digests, field and values. The original native audit-parent receipt
 remains retained; this explicitly reviewed representation change does not
 change its execution, model, source or measured outcome.
@@ -289,7 +289,7 @@ primary as PASS. Original cover tasks still require a successful primary.
 The ordinary `check_task` entry point retains its primary-PASS requirement.
 
 Changing `formal_nonvacuity.py` or `formal_assertion_enables.py` invalidates
-every existing audit artifact, even if the primary proof sources are unchanged.
+every existing audit artefact, even if the primary proof sources are unchanged.
 The current implementation and transform hashes must match; run the audit again
 before relying on that evidence.
 
@@ -332,4 +332,4 @@ of the safety proofs.
 
 ## Public execution identity conversion
 
-Public receipts use separate descriptive labels for primary and assertion-enable audit execution. A versioned conversion manifest records the original and public artifact hashes, the hashes of changed identity fields and a digest of every preserved field. Private coordination lease identities remain in the immutable native custody records; public receipts retain the complete release-receipt hash. Native systemd invocation identities and all model, tool, clock and measured outcome fields remain unchanged. The index and independent reviews bind the conversion manifest as well as the converted evidence. Historical execution exceptions remain limited to an exact receipt representation.
+Public receipts use separate descriptive labels for primary and assertion-enable audit execution. A versioned conversion manifest records the original and public artefact hashes, the hashes of changed identity fields and a digest of every preserved field. Private coordination lease identities remain in the immutable native custody records; public receipts retain the complete release-receipt hash. Native systemd invocation identities and all model, tool, clock and measured outcome fields remain unchanged. The index and independent reviews bind the conversion manifest as well as the converted evidence. Historical execution exceptions remain limited to an exact receipt representation.

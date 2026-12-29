@@ -34,7 +34,7 @@ comma-separated source paths and disables line and partial branch exclusions.
 
 The staging and isolated recording tests run separately. Both traces must
 contain executed code before the workflow combines them into one recording
-report. When all six test runs finish, the `studio-raw-branches` artifact
+report. When all six test runs finish, the `studio-raw-branches` artefact
 holds five raw JSON reports and six JUnit files.
 
 The workflow runs `tools/coverage_exception_gate.py` with `--coverage-json` and

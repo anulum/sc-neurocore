@@ -47,7 +47,7 @@ The retained 200,000-step benchmark snapshot records 11 source-MAT events under 
 constant 0.7 nA drive. Python, Rust, Julia, and Go produce the same trace hash;
 Mojo differs only by `7.11e-15` while preserving all events. The separate SC
 benchmark records 8,620 events at current 50; Mojo's maximum state difference is
-`1.43e-14`. Both artifacts record source and loaded-binary hashes and explicitly
+`1.43e-14`. Both artefacts record source and loaded-binary hashes and explicitly
 deny production-speed and hardware-measurement claims.
 
 Those measurements bind their recorded source and binaries. Their loaded-host
@@ -88,10 +88,10 @@ traces. The RTL boundary is intentionally Q32.32 and bounded:
 | integer-oracle co-simulation | pass | pass |
 | Python event-vector parity | pass | pass (13 events) |
 | Yosys synthesis/check | pass | pass |
-| optimized-netlist enrolled-sequence equivalence | pass | pass |
+| optimised-netlist enrolled-sequence equivalence | pass | pass |
 | Bounded safety | Yices, depth 12 pass | cvc5, depth 12 pass |
 
-The optimized-netlist result is sequence-bounded, not a universal formal
+The optimised-netlist result is sequence-bounded, not a universal formal
 equivalence theorem. The two jobs prove only the stated state and event safety
 properties under their bounded inputs. No synthesis timing, PPA, foundry,
 device, or binary64-equivalence evidence is enrolled.

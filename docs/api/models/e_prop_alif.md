@@ -301,7 +301,7 @@ and comparisons. Comparable to standard LIF speed.
 
 | Category | Tests | What is verified |
 |----------|------:|-----------------|
-| Isolation | 27 parametrized/behavioral checks | defaults, alpha precomputed, binary output, state finite, reset to `v_reset`, fail-closed parameter and current validation |
+| Isolation | 27 parametrised/behavioural checks | defaults, alpha precomputed, binary output, state finite, reset to `v_reset`, fail-closed parameter and current validation |
 | Adaptive threshold | 5 | a increments on spike, a decays between spikes, threshold increases with a, ISI lengthens, β=0 no adaptation |
 | Eligibility trace | 3 | e_trace accumulates, e_trace decays, pseudo-derivative peaks near threshold |
 | F-I curve | 2 | zero input silent, monotonic f-I |

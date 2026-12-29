@@ -106,7 +106,7 @@ $$\text{if } V \geq V_{threshold}: \quad V \leftarrow V_{reset}, \quad \text{emi
 | Per step | **48.93 ns** |
 
 The step function evaluates the pressure derivative, `abs()`, two exact
-first-order relaxations, state validation, and one comparison. Artifact:
+first-order relaxations, state validation, and one comparison. Artefact:
 `benchmarks/results/local_i5_11600k_criterion_2026-05-31_pacinian_corpuscle.json`.
 
 ---

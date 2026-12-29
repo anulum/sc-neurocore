@@ -39,7 +39,7 @@ meets the same evidence, coverage, docs, and packaging gates as the core.
 | --- | --- | --- |
 | `python package` | core package | Typed public facade, NumPy/SciPy runtime compatibility, packaged resources, and real-surface tests. |
 | `rust engine` | core package | Maintained PyO3 `engine` workspace member with focused Rust and Python integration evidence. |
-| `stochastic bitstreams` | core package | Documented bitstream APIs, deterministic fixtures, and cross-check tests against Python behavior. |
+| `stochastic bitstreams` | core package | Documented bitstream APIs, deterministic fixtures, and cross-check tests against Python behaviour. |
 | `verilog/rtl export` | core package | Packaged HDL resources, export examples, and simulator/formal evidence that matches public claims. |
 | `nir` | core-adjacent optional extra | Neuromorphic Intermediate Representation import/export remains optional until release fixtures and compatibility coverage are promoted. |
 
@@ -115,7 +115,7 @@ They stay available from a source checkout.
 | `sc_neurocore.optics` | source-checkout research surface | Photonic workflows remain source-only even though the dependency group is opt-in. |
 | `sc_neurocore.physics` | source-checkout research surface | Physics experiments remain source-only until the validated subset is promoted. |
 | `sc_neurocore.robotics` | source-checkout research surface | Robotics and swarm-control hooks require hardware and safety evidence before packaging. |
-| `sc_neurocore.sleep` | source-checkout research surface | Sleep-protocol optimization remains a research checkout path. |
+| `sc_neurocore.sleep` | source-checkout research surface | Sleep-protocol optimisation remains a research checkout path. |
 | `sc_neurocore.swarm` | source-checkout research surface | Swarm tooling stays source-only until ownership and runtime boundaries are split. |
 | `sc_neurocore.viz` | source-checkout research surface | Visualisation remains a source-checkout feature until the plotting API and dependencies are bounded. |
 | `sc_neurocore.world_model` | source-checkout research surface | World-model experiments stay outside the base wheel until a separate package or public API is chosen. |

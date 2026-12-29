@@ -39,7 +39,7 @@ compatibility facade. Implementation ownership is split by responsibility:
 | Module | Responsibility |
 |---|---|
 | standards.py | SafetyStandard, SILLevel, ASILLevel, and the explicitly non-normative SIL/ASIL label crosswalk |
-| traceability.py | Requirement records, implementation/verification links, coverage, and concrete artifact reporting |
+| traceability.py | Requirement records, implementation/verification links, coverage, and concrete artefact reporting |
 | failure_analysis.py | FailureMode validation, FMEDA arithmetic, residual risk, SFF/DC screens, and reliability metrics |
 | formal_evidence.py | Full-field formal-evidence hashing, reports, proof completeness, and gap detection |
 | timing_analysis.py | Formula-derived pipeline cycle counts and clock conversion |
@@ -51,7 +51,7 @@ compatibility facade. Implementation ownership is split by responsibility:
 | safety_cert.py | Stable import and pickle facade only |
 
 The graph is acyclic. Public class pickle paths remain
-sc_neurocore.safety_cert.safety_cert so existing serialized records remain
+sc_neurocore.safety_cert.safety_cert so existing serialised records remain
 loadable.
 
 ## End-to-end package
@@ -122,7 +122,7 @@ assert bag.verify(destination)
 ~~~
 
 CertificationPackage.write creates a new destination only. It writes all
-artifacts into a private sibling directory, flushes them, computes real
+artefacts into a private sibling directory, flushes them, computes real
 SHA-256 digests, emits manifest.json, and renames the complete directory.
 Existing destinations are never intentionally overwritten. A stale package ID,
 empty report, partial write, symlinked evidence file, missing file, or digest
@@ -149,7 +149,7 @@ full manifest digests.
 
 TraceabilityMatrix stores uniquely identified Requirement objects. Coverage is
 verified requirements divided by all requirements; implemented-only rows no
-longer inflate the numerator. Reports list both counts and the actual artifact
+longer inflate the numerator. Reports list both counts and the actual artefact
 references.
 
 ### FMEDA and reliability
@@ -182,7 +182,7 @@ or hardware certification result.
 ### Checklists and mappings
 
 ComplianceChecklist contains curated clause labels for IEC 61508, ISO 26262,
-FDA Class III, DO-254, and EN 50129. Template artifact locations are not copied
+FDA Class III, DO-254, and EN 50129. Template artefact locations are not copied
 into evidence fields. CrossStandardMapper reports curated relationships and
 does not assert normative equivalence.
 

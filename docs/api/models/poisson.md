@@ -165,7 +165,7 @@ seeds `1`, `42`, `0xACE1`, `0xBEEF`, and `0xFFFF`.
 
 ## Benchmark evidence
 
-The source-hashed artifact
+The source-hashed artefact
 `benchmarks/results/local_python_2026-07-14_poisson_lfsr16.json` records seven
 warmed 200,000-bin repetitions on one logical CPU. The CPU was not exclusively
 isolated, so these values are local regression evidence and not production
@@ -181,7 +181,7 @@ throughput claims.
 
 All arrays have SHA-256
 `edf44e21373abf717fefaa6de1b527400c1cb1a4cbbab62d6aec86b5b7f642be`.
-The artifact retains affinity, host load, runtime versions, every repetition,
+The artefact retains affinity, host load, runtime versions, every repetition,
 source hashes, and the executed eight-test Rust-safety result.
 
 ## Usage

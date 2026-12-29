@@ -37,7 +37,7 @@ neuron nor the legacy 500-cell `working_memory_circuit` approximation.
 The implementation computes shortest circular distances, exact discrete
 unit-mean connectivity footprints, cue currents, signed distractor
 displacements, population firing rates, bump angle, resultant length, and
-circular width. The vectorized executor advances all 2,560 cells with coupled
+circular width. The vectorised executor advances all 2,560 cells with coupled
 midpoint RK2 channel flow, circular E-to-E convolution through a real FFT,
 optional structured E-to-I convolution, uniform inhibitory projections,
 sampled threshold/reset/refractory behaviour, explicit event overrides, and
@@ -102,7 +102,7 @@ explicit event-count co-simulation, and returns step/window/run receipts. Its
 native suite binds Julia to the Python/Rust counter fixture, the preserved
 Julia scalar Compte cell, and the non-trivial recurrent dense-oracle anchor;
 it also exercises deterministic seed separation, full-population stimulus and
-refractory behavior, atomic invalid-input rejection, and native docstrings.
+refractory behaviour, atomic invalid-input rejection, and native docstrings.
 
 The dedicated `Project.toml` and `Manifest.toml` freeze the Julia dependency
 surface. Dependencies and compiled caches are instantiated with
@@ -128,7 +128,7 @@ The production circular reduction uses an in-tree iterative radix-2 complex
 FFT and therefore adds no third-party module dependency. Go toolchain/module
 and build caches are routed through `.venv/go`. Native tests bind the counter
 fixture, isolated scalar-cell impulse, non-trivial recurrent anchor,
-deterministic seed behavior, full-population current/refractory behavior, and
+deterministic seed behaviour, full-population current/refractory behaviour, and
 atomic invalid-input boundary. The source-bound three-repeat 1,000-step Go
 receipt exactly matches Python and Julia input digests, spike digests, and
 population spike counts. Binary64 state hashes are not claimed bit-identical
@@ -158,7 +158,7 @@ the library's build provenance. The source-bound three-repeat 1,000-step receipt
 exactly matches the Python, Rust, Julia, and Go input digest, spike digest, and population spike
 counts. Its binary64 final-state digest is runtime-specific because FFT
 reduction orders differ. The timing is local regression evidence only and
-does not establish persistent-bump behavior, distractor resistance, hardware
+does not establish persistent-bump behaviour, distractor resistance, hardware
 performance, or production throughput.
 
 ## Public backend dispatch
@@ -188,7 +188,7 @@ input digest, spike digest, and `1` excitatory / `27` inhibitory spike counts.
 Final binary64 state hashes remain per-runtime custody rather than an asserted
 bit identity across FFT reductions. The recorded medians are local loaded-host
 regression measurements; Julia's command route includes JIT compilation in
-its reported interval. They are not production, hardware, or behavior claims.
+its reported interval. They are not production, hardware, or behaviour claims.
 
 The benchmark resolves version probes through the same `PATH` as dispatch and
 asks Go inside its accelerator module with `GOTOOLCHAIN=auto` and the same
@@ -211,9 +211,9 @@ PYTHONPATH=src python benchmarks/bench_sc_compte_wm_network_all_runtimes.py --st
 ```
 
 Run-input receipts encode Poisson counts exactly and direct currents as
-little-endian integers at `1e-9 pA` resolution. This custody quantization makes
+little-endian integers at `1e-9 pA` resolution. This custody quantisation makes
 the digest independent of sub-nanopicoamp platform-libm differences in the
-raised-cosine cue; it does not quantize or otherwise change the binary64
+raised-cosine cue; it does not quantise or otherwise change the binary64
 current executed by any runtime.
 
 The counts are 64-bit integers, so every runtime takes direct currents from -9e9 to 9e9 pA per
@@ -233,12 +233,12 @@ working-memory mod through a frozen 2.5-second sequence: 250 ms spontaneous
 baseline; a 250 ms cue at 180 degrees; 500 ms unforced delay; a 250 ms,
 90-degree-separated distractor; 500 ms recovery; a 250 ms global response;
 and 500 ms reset observation. Every epoch is reduced into explicit 250 ms
-population-rate, circular-center, resultant-length, and width statistics.
+population-rate, circular-centre, resultant-length, and width statistics.
 
 Acceptance thresholds are declared before execution in
 `SCCompteWMBehaviorAcceptance`. They require low spontaneous activity,
-cue-centered bump formation, persistent and narrowly drifting delay activity,
-a post-distractor center closer to the original cue than the distractor,
+cue-centred bump formation, persistent and narrowly drifting delay activity,
+a post-distractor centre closer to the original cue than the distractor,
 diffuse high-rate global response, and low-rate/low-coherence reset. Circular
 distances are used at every angular boundary.
 
@@ -254,14 +254,14 @@ This establishes deterministic SC simulator evidence for bump persistence,
 bounded random drift, response reset, and distractor resistance at the frozen
 2,048+512 scale. It does not claim reproduction of the paper's larger
 distractor experiment, biological validation, production throughput, formal
-equivalence, or hardware behavior.
+equivalence, or hardware behaviour.
 
 ## Paired network schemas
 
 `network/schemas/sc_compte_wm_network.{json,toml}` are identical, separately
 named contracts for the SC network rather than extensions of the preserved
 scalar-cell schemas. They freeze topology, binary64 numerics, counter-Poisson
-drive, connectivity, all nine runtime state arrays, behavior epochs, receipt
+drive, connectivity, all nine runtime state arrays, behaviour epochs, receipt
 fields, and the hardware disclosure boundary. Focused proof compares both
 encodings to each other and to the public specification and protocol.
 
@@ -272,19 +272,19 @@ synthesis alone is not device evidence.
 
 ## Bounded RTL representative
 
-`hdl/formal/catalogue/sc_compte_wm_ring16.v` is the enrolled synthesizable
+`hdl/formal/catalogue/sc_compte_wm_ring16.v` is the enrolled synthesisable
 hardware representative for the SC network's structured E-to-E connectivity.
 It accepts sixteen indexed coarse recurrent-NMDA gates, latches one target bin,
 and serially computes that target's circular no-autapse aggregate. The state
 subset is deliberately limited to this connectivity reduction; membrane and
-synaptic dynamics, counter-Poisson input, behavior protocol, the 2,560-cell
+synaptic dynamics, counter-Poisson input, behaviour protocol, the 2,560-cell
 binary64 state, and FFT execution remain in the software runtimes.
 
 Gates and weights use unsigned Q16.16, accumulation uses unsigned Q32.32, and
 the output truncates exactly once after the complete sum. The sixteen weights
-are round-to-nearest quantizations of
+are round-to-nearest quantisations of
 `SCCompteWMNetworkSpec.connectivity_footprint("ee", 0, targets)` over sixteen
-uniform targets. Its discrete unit-mean normalization occurs before the
+uniform targets. Its discrete unit-mean normalisation occurs before the
 source-equals-target term is excluded, matching the software no-autapse rule.
 An idle `start` is accepted atomically; `done` is asserted exactly sixteen
 processing cycles later. Loads and additional starts cannot perturb an active
@@ -316,10 +316,10 @@ Persistent-bump formation, delay stability, bounded random drift, response
 reset, and distractor resistance are established by the separately committed
 deterministic simulator ensemble above. Paired schemas and the bounded
 connectivity representative now close their declared contract, co-simulation,
-synthesis, post-optimization equivalence, and control-safety surface.
+synthesis, post-optimisation equivalence, and control-safety surface.
 Biological validation, the paper's larger distractor experiment, physical
 device implementation, timing/PPA, board/HIL evidence, full-network binary64
-RTL equivalence, and silicon behavior remain unclaimed. This separately named
+RTL equivalence, and silicon behaviour remain unclaimed. This separately named
 network does not increment the neuron-model fidelity count.
 
 ## Example

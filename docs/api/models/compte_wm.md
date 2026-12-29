@@ -186,5 +186,5 @@ The 2,560-cell ring, columnar connectivity footprint, Poisson drive,
 persistent bump, distractor resistance, and network statistics are retained
 as the separately named `SC-COMPTE-WM-NETWORK` project modification. They are
 not deleted, folded into this scalar cell, or promoted by this cell's evidence.
-The SC modification has its own five-runtime behavior, paired-schema, benchmark,
+The SC modification has its own five-runtime behaviour, paired-schema, benchmark,
 and bounded ring-connectivity RTL/Yosys/formal evidence.

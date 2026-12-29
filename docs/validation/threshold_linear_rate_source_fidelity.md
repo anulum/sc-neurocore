@@ -73,7 +73,7 @@ It fails if any runtime is absent, the standalone Rust-safety binary fails, or
 any trace value or final cached output differs from Python.
 
 The run was pinned to logical CPU 4, but the CPU was not exclusively isolated
-and host load was high. The artifact records every raw sample, exact source and
+and host load was high. The artefact records every raw sample, exact source and
 native-binary hashes, tool versions, affinity, and load. These are local
 regression timings, not production, cross-host, hardware, or universal-ranking
 claims.

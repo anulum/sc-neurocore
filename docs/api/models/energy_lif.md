@@ -40,7 +40,7 @@ that builds it.
 
 Python, the Rust engine and safety lane, Julia, Go shared library, and Mojo shared library expose the same complete state/configuration contract. The 512-step mixed-current receipt records eight events and SHA-256 `fc0aa0c…23d3`; native traces remain within `2e-12` of Python. Paired TOML/JSON schemas, a signed-Q32.32 pinned-profile RTL co-simulation, Yosys synthesis, and a bounded reset proof close the declared H1 evidence rung. These do not claim transition-property formal proof, universal binary64 equivalence, timing, PPA, or device validation.
 
-The previous normalized exact-flow recurrence is preserved separately as [`SCNormalizedEnergyLIFNeuron`](sc_normalized_energy_lif.md). It is not attributed to Fardet and Levina and does not add a source-catalogue count.
+The previous normalised exact-flow recurrence is preserved separately as [`SCNormalizedEnergyLIFNeuron`](sc_normalized_energy_lif.md). It is not attributed to Fardet and Levina and does not add a source-catalogue count.
 
 ```python
 from sc_neurocore.neurons.models.energy_lif import EnergyLIFNeuron

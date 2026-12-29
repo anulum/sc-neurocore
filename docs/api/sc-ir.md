@@ -67,7 +67,7 @@ Before the 16-bit encoder, each signed probability word is converted to
 full declared width. The existing encoder compares its 16-bit LFSR state
 strictly below that threshold; it is not a new random-number generator or a
 claim of independent samples. Over a complete 65535-state LFSR period, the
-realized fraction of ones is `max(T - 1, 0) / 65535`, where
+realised fraction of ones is `max(T - 1, 0) / 65535`, where
 `T = floor(clamp(raw / 2**frac, 0, 1) * 65535)`. Thus an input probability of
 1 produces 65534 ones per period, not an all-ones stream; a threshold of 1
 produces no ones. This retains the existing strict comparator. Finite windows

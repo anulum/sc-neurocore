@@ -44,7 +44,7 @@ Each steady-state gate is `1/(1+exp((midpoint-V)/slope))`, and
 | `(v_s2, s_s2)` mV | `(-42, 0.4)` |
 | `(tau_n_bar, tau_s1, tau_s2)` ms | `(9.09, 1000, 120000)` |
 
-The production specialization uses simultaneous fixed-step RK4 at `dt=0.5 ms`.
+The production specialisation uses simultaneous fixed-step RK4 at `dt=0.5 ms`.
 The authors selected adaptive CVODE, so the implementation claims equation and
 parameter fidelity, not identical adaptive-solver interpolation. External
 `current` is an additive extension. Events are sampled upward crossings of

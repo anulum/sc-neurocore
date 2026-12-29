@@ -129,7 +129,7 @@ print(f"{p.data_width}-bit words with {p.fraction} fractional bits")
 
 ### Space-Qualified
 
-Radiation-hardened processors qualified for Total Ionizing Dose (TID)
+Radiation-hardened processors qualified for Total Ionising Dose (TID)
 and Single Event Effects (SEE) tolerance. Deployed on ISS, Mars rovers.
 
 | Profile | Vendor | Family | Class | Width | Freq |

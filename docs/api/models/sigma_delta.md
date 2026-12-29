@@ -2,7 +2,7 @@
 
 `SigmaDeltaNeuron` is the source-catalogue implementation of Young C. Yoon's
 asynchronous pulse sigma-delta interpretation of spiking neurons. The public
-implementation is an explicit clocked specialization of the encoder equations
+implementation is an explicit clocked specialisation of the encoder equations
 disclosed in WO2016022241A1, not a claim of exact continuous-time event timing.
 
 ## Sampled equations
@@ -19,7 +19,7 @@ reconstruction'= reconstruction_decay + event * delta
 
 The integrating prefilter corresponds to disclosed equation 20, the local
 difference and reconstruction feedback to equations 21-26, the unipolar upper
-quantizer to equation 27, and the exponential reconstruction to equation 40.
+quantiser to equation 27, and the exponential reconstruction to equation 40.
 Paragraph 102 explicitly permits a discrete-time version.
 
 Defaults are `sigma=0`, `reconstruction=0`, `delta=1`,
@@ -77,7 +77,7 @@ count-neutral SC project model and is not an alias of this source identity.
 - Paired TOML/JSON schemas agree.
 - The 200,000-step five-runtime benchmark records 199,839 exact events and
   zero observed state difference on the measured host.
-- The signed-Q32.32 specialization matches its independent integer oracle,
+- The signed-Q32.32 specialisation matches its independent integer oracle,
   synthesizes in Yosys, and passes depth-12 CVC5 bounded safety.
 
 The fixed-point and benchmark evidence is bounded local regression evidence;

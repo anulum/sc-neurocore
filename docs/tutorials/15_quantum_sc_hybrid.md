@@ -256,7 +256,7 @@ print(f"0→1 flip rate: {flip_rate:.3f} (expected ~{model.params.readout_0to1})
 
 ## 9. Parameter-Shift Gradient Optimization (v3.11)
 
-Exact gradient computation for parameterized quantum circuits:
+Exact gradient computation for parameterised quantum circuits:
 
 ```python
 from sc_neurocore.quantum.param_shift import parameter_shift_gradient

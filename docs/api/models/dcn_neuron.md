@@ -109,7 +109,7 @@ raises before mutation.
 
 7 currents, 20 sub-steps (dt_sub=0.025 ms). Remeasured 2026-05-31 on local
 i5-11600K after replacing Euler gate/calcium updates with closed-form
-relaxation and voltage with conductance-form exponential integration. Artifact:
+relaxation and voltage with conductance-form exponential integration. Artefact:
 `benchmarks/results/local_i5_11600k_criterion_2026-05-31_dcn_neuron.json`.
 
 ---

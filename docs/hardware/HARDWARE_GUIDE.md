@@ -55,7 +55,7 @@ Recommended steps:
 - Generate the Verilog string and save to a file.
 - Wrap the generated module with any additional I/O logic.
 
-If you need width parameterization or custom layer types, extend the generator rather than editing the emitted Verilog manually.
+If you need width parameterisation or custom layer types, extend the generator rather than editing the emitted Verilog manually.
 
 ---
 

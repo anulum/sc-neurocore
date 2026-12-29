@@ -103,7 +103,7 @@ Python golden model → Icarus Verilog → bit-exact checker.
 ### ~~Quantum backend stabilisation~~ ✓
 
 Qiskit Aer + PennyLane backends validated, when the floor was Python 3.10.
-IBM Heron r2 noise model (depolarizing, amplitude/phase damping,
+IBM Heron r2 noise model (depolarising, amplitude/phase damping,
 asymmetric readout). Parameter-shift gradient rule for variational
 circuits. Hybrid quantum-classical VQE pipeline with scipy optimiser.
 QEC shield noise integration with surface code thresholds.
@@ -173,7 +173,7 @@ New in this release:
 - **SC arithmetic**: CORDIV division, adaptive bitstream length, Sobol/Halton decorrelation
 - **Learning rules**: BCM, voltage STDP, TBPTT, EWC (real implementation), learnable beta/threshold
 - **Biological circuits**: tripartite synapse, Rall dendrite, cortical microcircuit, astrocyte adapter
-- **Hardware**: AXI-Stream interface, DMA controller, parameterized AXI-Lite, CDC primitives
+- **Hardware**: AXI-Stream interface, DMA controller, parameterised AXI-Lite, CDC primitives
 - **Deep audit**: 15 bugs + 7 concerns fixed across 942 files
 
 ## v3.14 — SHD FPGA Deployment + GPU Backend ✓

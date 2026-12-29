@@ -234,7 +234,7 @@ tests after clamping. Negative indices read the first row and indices
 above 511 read the last. The comparison tree used 511 threshold tests.
 
 Four of the 34 graphs became smaller with bit selection. The other 30
-retained identical serialized graphs and hardware output. Connor–Stevens
+retained identical serialised graphs and hardware output. Connor–Stevens
 Q16.16 took 219,254 operations with per-call literals, 117,712 with shared
 literals and 91,655 with shared literals and bit selection. To reproduce
 the first layout, pass `share_program_constants=False` to `compile_to_ir`.

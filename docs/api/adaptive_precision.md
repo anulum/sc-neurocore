@@ -36,7 +36,7 @@ bounds, empty layers, non-finite weights, and tensors outside the documented
 1D/2D contract. `assign_synapse_precisions` rejects invalid target, bit-width,
 length, and confidence bounds, mismatched names or sensitivity maps, empty or
 non-finite weight layers, and non-finite or negative sensitivity maps. One
-dimensional layer and sensitivity vectors remain supported and are serialized as
+dimensional layer and sensitivity vectors remain supported and are serialised as
 single-output rows.
 
 ## Studio error targets and resource cost
@@ -135,7 +135,7 @@ adaptive wrapper still emits fixed mantissa-width datapaths; shared exponents
 remain explicit metadata until the target-specific BFP datapath is selected.
 For example, the fixed datapath for `BFP16E3X32` uses Q1.15. An exponent
 layout cannot rescue a parameter divisor that encodes as zero in that
-format. The [normalized LIF example](../guides/pipeline_adaptive_precision.md#33-precision-strings-and-manifest)
+format. The [normalised LIF example](../guides/pipeline_adaptive_precision.md#33-precision-strings-and-manifest)
 uses 0.5 for both divisors.
 
 Every adaptive manifest carries `adaptive_precision_emitter.v1`, explicit

@@ -133,11 +133,11 @@ cryptographic attestation of execution.
 
 The cache retains the emitted RTL, mapping commands, mapped netlist, native
 logs and complete equivalence evidence. Reuse requires matching compiler and
-proof sources, executables, technology-library contents and retained artifacts.
+proof sources, executables, technology-library contents and retained artefacts.
 Readers preserve the original measurement time. Failed or inconclusive native
 proofs do not become successful measurements.
 
-Successful acquisitions retain every original artifact in a single lossless
+Successful acquisitions retain every original artefact in a single lossless
 compressed representation, with the original byte counts, SHA-256 identities
 and file modes. Cache admission restores a bounded temporary view and runs the
 same complete proof readers against the original bytes. Original acquisition
@@ -146,7 +146,7 @@ times remain unchanged. For direct inspection of a cached result, use
 available inside that context, and the temporary view is removed on exit.
 Interrupted or corrupt retention never publishes a successful cache entry.
 For a constrained storage allocation, `retain_artifacts(directory, byte_budget=...)`
-can lower the admitted total original artifact bytes. Its default and maximum
+can lower the admitted total original artefact bytes. Its default and maximum
 remain 1 GiB; a larger requested limit is refused. The complete native evidence
 and lossless format are unchanged.
 Restored cache views are created in the cache root, outside the published
@@ -361,7 +361,7 @@ version 2. When the mapped LUTs can expand to at least 524,288 decision nodes,
 the export retains the complete top module at each native RTLIL handoff.
 A verified timeout in a direct export can also start the staged export with
 the remaining time from the same proof allowance. Readback verifies the
-original timeout, commands and artifacts. The physical route expands the
+original timeout, commands and artefacts. The physical route expands the
 inspected primitive library and
 simplifies word multiplexers before gate expansion, preserving native
 don't-care behaviour. It writes BLIF with native aliases. Both graphs must
@@ -374,7 +374,7 @@ complete AIGs. The large RTLIL snapshots are compressed after the native
 tools finish using the original files. Readback validates both their decoded
 bytes and the stored representation. Reference and physical exports run
 independently under one whole-export allowance. The original RTL, mapped
-physical artifact and public ports remain unchanged.
+physical artefact and public ports remain unchanged.
 Native normalisation is checked before forming the OR of every output
 difference. ABC constructs global BDDs with fixed variable ordering and a
 bounded live-node budget. A measurement requires the actual complete difference
@@ -382,7 +382,7 @@ to reduce to constant zero. A nonzero result or incomplete native protocol
 receives no proof credit. ABC can report a bounded construction abort without
 a node count if an individual BDD operation hits its limit. A verified abort or
 deadline can start the complete input partition described below. A complete BDD proof binds the
-failed component artifacts alongside the direct proof. Large RTLIL, BLIF and
+failed component artefacts alongside the direct proof. Large RTLIL, BLIF and
 JSON files from the earlier attempt are retained losslessly. Readback checks
 their decoded content without restoring those files to disk. The 1 GiB
 aggregate cache restoration limit still applies to the complete cache payload.
@@ -430,7 +430,7 @@ Both exports must complete before their equivalence proof starts.
 
 Native processes use the C locale and a fixed wide readline display. This keeps
 ABC's complete command echo available to Yosys's completion protocol even when
-private artifact paths are long. It changes neither the mapping commands nor
+private artefact paths are long. It changes neither the mapping commands nor
 their deadlines.
 
 Complete AIG comparisons preserve every independent named input bit. The
@@ -470,7 +470,7 @@ overlapping or swapped branches invalidate the proof.
 
 The retained record states the deterministic split-variable order and its
 rationale, every native command and original acquisition time, source and
-toolchain identities, and the complete artifact hashes. Every BDD keeps the
+toolchain identities, and the complete artefact hashes. Every BDD keeps the
 same one-million-live-node and ninety-second limits; the whole partition has
 at most 3,300 seconds and 256 nodes. The whole-function API subtracts the time
 already spent exporting, normalising and attempting the global proof before

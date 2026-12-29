@@ -14,7 +14,7 @@ of `-20 mV` emit events without resetting any state.
 
 Python, Rust engine, Rust safety, Julia, Go, and Mojo retain the defaults and
 recurrence under the SC name. Paired schemas, a frozen project-spec receipt,
-measured behavior evidence, and a source-bound five-runtime benchmark establish
+measured behaviour evidence, and a source-bound five-runtime benchmark establish
 its independent custody. The benchmark records five events in Python, Rust,
 Go, and Julia and four in Mojo over 20,000 steps at current 20; all five match
 the independently frozen one-step state within `2e-12`. The explicit one-event

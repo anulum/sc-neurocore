@@ -104,7 +104,7 @@ acceptance.
 
 The signed Q32.32 RTL matches an independent integer oracle and the 13-event
 Python vector over the enrolled trace. It synthesizes in repository-local Yosys,
-its optimized netlist is cycle-exact over that sequence, and its depth-12 CVC5
+its optimised netlist is cycle-exact over that sequence, and its depth-12 CVC5
 bounded-safety job passes. No timing, PPA, device, or universal binary64
 equivalence claim is made.
 

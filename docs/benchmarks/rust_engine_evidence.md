@@ -59,7 +59,7 @@ four-current Q16.16 co-simulation, Yosys synthesis receipt, and bounded formal
 safety establish its honest H2 boundary; see the
 [AdEx model page](../api/models/adex.md) for backend and evidence boundaries.
 
-The ExpIF model exposes a deterministic zero-noise specialization of the
+The ExpIF model exposes a deterministic zero-noise specialisation of the
 Fourcaud-Trocmé source protocol through the same five public paths: fitted
 parameters, Heun RK2 below the paper's -30 mV handoff, the derived analytical
 exponential-only tail duration, and the fitted 1.7 ms refractory interval. Its
@@ -75,10 +75,10 @@ exact-relaxation behavior is preserved separately as
 `SCNonResettingAdaptiveLIFNeuron`; the [MAT(1) model page](../api/models/non_resetting_lif.md)
 states the identity, benchmark, Q32.32, and bounded-formal evidence boundaries.
 
-The Lapicque catalogue identity implements the 1907 polarization-threshold
+The Lapicque catalogue identity implements the 1907 polarisation-threshold
 circuit and its strength-duration law without inventing automatic reset or
 repetitive spikes. Python, Rust, Julia, Go, and Mojo preserve the complete
-polarization/event/latch packet; the committed source-hashed benchmark records
+polarisation/event/latch packet; the committed source-hashed benchmark records
 one identical first-attainment event in every lane with maximum state difference
 `1.222e-15`. The former periodic hard-reset recurrence remains intact as
 count-neutral `SCLapicqueLIFNeuron`; the [Lapicque model page](../api/models/lapicque.md)

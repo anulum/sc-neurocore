@@ -14,7 +14,7 @@ The `sc_neurocore.neurons` module provides several neuron models tailored for di
 The "standard" model for L2-L4 simulations. It combines leaky integration with stochastic noise.
 
 - **Key Params**: `tau_mem`, `v_threshold`, `noise_std`, `v_rest`.
-- **Use Case**: General purpose biological modeling.
+- **Use Case**: General purpose biological modelling.
 
 ### Izhikevich (`sc_izhikevich.py`)
 
@@ -31,13 +31,13 @@ Features a dynamic threshold that increases after spiking and decays over time (
 
 ### Fixed-Point LIF (`fixed_point_lif.py`)
 
-Optimized for hardware deployment (PYNQ-Z2), using integer arithmetic instead of floats.
+Optimised for hardware deployment (PYNQ-Z2), using integer arithmetic instead of floats.
 
 ---
 
 ## 2. Layer Architectures
 
-Layers in `sc_neurocore` are containers for ensembles of neurons, providing efficient vectorized processing.
+Layers in `sc_neurocore` are containers for ensembles of neurons, providing efficient vectorised processing.
 
 ### SC Dense Layer (`sc_dense_layer.py`)
 
@@ -54,9 +54,9 @@ Implements spiking convolution, ideal for processing spatial data (L4 Morphology
 
 ### Memristive Layer (`memristive.py`)
 
-Simulates non-volatile memory behavior in synapses (L9 Identity).
+Simulates non-volatile memory behaviour in synapses (L9 Identity).
 
-- **Feature**: Weights persist even if the simulation is reset, modeling long-term memory.
+- **Feature**: Weights persist even if the simulation is reset, modelling long-term memory.
 
 ### Fusion Layer (`fusion.py`)
 
@@ -102,7 +102,7 @@ Connections within a layer (`recurrent.py`). Necessary for temporal memory and r
 
 ### Lateral Inhibition
 
-Neurons within a layer inhibit their neighbors. This "Winner-Take-All" dynamic is used for pattern recognition and focus.
+Neurons within a layer inhibit their neighbours. This "Winner-Take-All" dynamic is used for pattern recognition and focus.
 
 ---
 

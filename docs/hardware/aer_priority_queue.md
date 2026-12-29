@@ -41,7 +41,7 @@ The queue guarantees:
 | `critical_deadline_violation` | output | Sticky priority-0 latency trap, for the head of the queue and for the word on the output. |
 | `busy` | output | High while a source event is being served or a packet has not been taken yet. |
 
-With `PRIORITY_ENABLED=0`, the router preserves the legacy serialized fanout
+With `PRIORITY_ENABLED=0`, the router preserves the legacy serialised fanout
 path and treats an unconnected `out_event_ready` as ready for simulation
 backward compatibility.  Production top-level designs should still connect
 `out_event_ready` explicitly.

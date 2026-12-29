@@ -645,7 +645,7 @@ tb_uvm = generate_testbench("sc_lif", {"v": "expr"}, framework="uvm")
 ### §52. CDC Analyser — `analyze_cdc()`
 
 Formal clock domain crossing analysis across neuron array boundaries.
-Identifies unsynchronized crossings and recommends synchroniser types.
+Identifies unsynchronised crossings and recommends synchroniser types.
 
 ```python
 from sc_neurocore.compiler.intelligence import analyze_cdc

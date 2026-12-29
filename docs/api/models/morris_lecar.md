@@ -482,7 +482,7 @@ pre-RK4 Criterion result is retained as historical context only.
 
 ## 8. Verification evidence
 
-The maintained evidence is organized by contract rather than a brittle test
+The maintained evidence is organised by contract rather than a brittle test
 count:
 
 | Contract | Evidence |

@@ -14,7 +14,7 @@ sigma = candidate
 
 At most one signed event is emitted per sample. Threshold excess remains in
 the state, so sustained `|I| > v_threshold` can grow the residual. This is a
-frozen compatibility behavior, not an implementation of the source APSDM
+frozen compatibility behaviour, not an implementation of the source APSDM
 feedback system.
 
 ## Native Python contract

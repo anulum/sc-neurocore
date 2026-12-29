@@ -503,7 +503,7 @@ somatosensory arrays (e.g., robotic skin with 1000+ touch sensors).
 | Per step | **31.29 ns** |
 
 Two exact first-order relaxations, state validation, and one comparison per
-step. Artifact:
+step. Artefact:
 `benchmarks/results/local_i5_11600k_criterion_2026-05-31_merkel_cell.json`.
 
 Measured 2026-04-04 on i5-11600K @ 3.90 GHz, Criterion.rs, 100 iterations.

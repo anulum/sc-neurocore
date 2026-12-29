@@ -4,7 +4,7 @@ SNN-to-SNN and ANN-to-SNN knowledge transfer with temporal spike alignment.
 
 ## TemporalDistillationLoss
 
-Matches per-timestep output distributions from teacher to student, with entropy regularization to prevent learning erroneous knowledge.
+Matches per-timestep output distributions from teacher to student, with entropy regularisation to prevent learning erroneous knowledge.
 
 `L_total = α * L_distill + (1-α) * L_task + L_entropy`
 
@@ -12,13 +12,13 @@ Where:
 
 - `L_distill = T² * KL(teacher_soft || student_soft)` — temperature-softened KL divergence
 - `L_task = CrossEntropy(student, targets)` — standard task loss (optional)
-- `L_entropy = -β * H(student_soft)` — entropy regularization (prevents collapse)
+- `L_entropy = -β * H(student_soft)` — entropy regularisation (prevents collapse)
 
 | Parameter | Default | Meaning |
 |-----------|---------|---------|
 | `temperature` | 3.0 | Softmax temperature for logit matching |
 | `alpha` | 0.5 | Balance: 0=task only, 1=distill only |
-| `entropy_weight` | 0.1 | Entropy regularization strength |
+| `entropy_weight` | 0.1 | Entropy regularisation strength |
 
 Returns dict: `{'total_loss', 'distill_loss', 'task_loss', 'entropy_loss'}`.
 

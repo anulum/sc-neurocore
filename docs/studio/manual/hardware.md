@@ -35,7 +35,7 @@ can withdraw downstream qualification.
 5. If **Run RTL co-sim** is available, run it and inspect the actual parity result.
 6. For supported targets, continue with **Synthesise + Route** only after the
    current RTL and current parity report meet the panel's prerequisites.
-7. Export the compile/parity/synthesis artifacts for that exact configuration.
+7. Export the compile/parity/synthesis artefacts for that exact configuration.
 
 Models without canonical schemas are refused rather than matched by name to
 another equation. Euler/map parity support is narrower than compile-only
@@ -168,7 +168,7 @@ Require model/Q-format/toolchain/version and device evidence for that claim.
    qualified **Synthesise + Route** path.
 5. Read success, timeout, capacity and uncounted-cell information. A netlist
    that exceeds capacity does not fit the device.
-6. Preserve the report, exact source and job artifacts in an evidence bundle.
+6. Preserve the report, exact source and job artefacts in an evidence bundle.
 
 **All Targets** compares synthesis profiles. It does not run one model on four
 boards. Resource fit by count is necessary but does not ensure placement or

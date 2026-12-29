@@ -1136,13 +1136,13 @@ With `function_lowering="v2"`, the direct RTL and bit-true generators
 also check fixed power expressions. For example, `I / (16 ** -3)` has
 a denominator of 1/4096, which rounds to zero in Q8.8. If the base or
 exponent comes from a datapath port, the caller must ensure that the
-actual denominator stays nonzero after quantization.
+actual denominator stays nonzero after quantisation.
 
 For fixed function arguments, the numeric report and direct generators
 evaluate the selected table or arithmetic unit before allowing division.
 For example, the first positive inputs of the `lut-v1` sine and hyperbolic
 tangent tables can still select the zero entry. Check the denominator
-after quantization when supplying live arguments.
+after quantisation when supplying live arguments.
 
 Root divisors use the selected implementation. At Q8.8 with `g = 1/64`,
 the `lut-v1` square-root table returns zero for `sqrt(g)`. With `v2`,

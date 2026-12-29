@@ -17,7 +17,7 @@ inventory. Project dependencies are neither installed nor rewritten by audits.
 | npm | Every `package-lock.json` | Exact registry identity validation, then `npm audit --package-lock-only --include=dev --include=optional --include=peer --registry=https://registry.npmjs.org --json` |
 | Go | Every `go.mod` and associated `go.sum` | OSV queries for standard library, module pins and checksum-only versions |
 | Julia | Every format-2.0 or format-2.1 `Manifest.toml` | OSV queries for every exact package version, including build suffixes |
-| Pixi / Conda | Every `pixi.lock` | Locked installation, Syft package inventory bound to every artifact, then Grype CPE/NVD matching |
+| Pixi / Conda | Every `pixi.lock` | Locked installation, Syft package inventory bound to every artefact, then Grype CPE/NVD matching |
 
 Run an ecosystem without running a test suite:
 
@@ -208,10 +208,10 @@ review date. Each record lapses at its review date and must be renewed or remove
 ## Conda inventory and vulnerability matching
 
 The Pixi lane installs its committed Mojo environment with `pixi install --locked`.
-Syft 1.58.0 catalogs its installed `conda-meta/*.json` records. Each URL, SHA-256,
+Syft 1.58.0 catalogues its installed `conda-meta/*.json` records. Each URL, SHA-256,
 name, version and build must match the lock, with no omitted or additional package.
 Metadata and lock bytes are checked again after scanning. The current adapter
-requires one default `linux-64` environment and Conda artifact records; additional
+requires one default `linux-64` environment and Conda artefact records; additional
 platforms, environments or PyPI records fail until they have a maintained adapter.
 
 Grype 0.124.0 reads that exact Syft SBOM and uses the public Anchore vulnerability

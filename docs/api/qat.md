@@ -6,8 +6,8 @@ Train SNNs through quantisation using straight-through estimators (STE). The mis
 
 Standard quantisation is non-differentiable (rounding has zero gradient almost everywhere). The straight-through estimator passes the gradient through quantisation as if it weren't there:
 
-- **Forward:** `W_q = round(W / scale) * scale` (quantized)
-- **Backward:** `∂L/∂W = ∂L/∂W_q` (identity, as if no quantization)
+- **Forward:** `W_q = round(W / scale) * scale` (quantised)
+- **Backward:** `∂L/∂W = ∂L/∂W_q` (identity, as if no quantisation)
 
 Training in this way makes the weights tolerate their own quantisation noise. At export time, weights are already at target precision.
 

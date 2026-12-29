@@ -79,7 +79,7 @@ Each epoch emits:
 | Dataset | synthetic | synthetic, mnist | Input data source |
 | Epochs | 10 | 1–100 | Training epochs |
 | Batch Size | 64 | 8–512 | Mini-batch size |
-| Learning Rate | 0.001 | 0.0001–0.1 | Adam optimizer LR |
+| Learning Rate | 0.001 | 0.0001–0.1 | Adam optimiser LR |
 | Timesteps | 25 | 5–100 | SNN temporal unrolling steps |
 | Hidden | [128] | — | Hidden layer sizes |
 | Surrogate | atan | 6 options | Surrogate gradient function |
@@ -191,7 +191,7 @@ implementation is separated into bounded, one-way responsibilities:
 - `_training_stream` owns SSE framing, bounded event tailing, and durable job
   observation after the API process loses its local training proxy.
 - `_training_attach` owns warm-start and live-attach orchestration across
-  verified job artifacts and confined worker channels.
+  verified job artefacts and confined worker channels.
 - `_training_events` owns portable JSON values, event persistence, and
   platform-status event translation.
 - `platform.training_process` remains the importable process-task entry point.
@@ -235,10 +235,10 @@ file names. **Refresh runs** checks them again. Importing a checkpoint
 does not establish that its source files exist on this service.
 
 Completed jobs expose a Training Monitor evidence summary for
-`training/evidence.json`, result artifacts, replay route, and terminal status
+`training/evidence.json`, result artefacts, replay route, and terminal status
 without host-local paths. The summary validates `training` evidence
 classification and terminal statuses through the shared Studio
-evidence-classification contract; malformed or non-terminal evidence artifacts
+evidence-classification contract; malformed or non-terminal evidence artefacts
 return a bounded unavailable summary instead of untrusted metadata.
 
 ### Portable Checkpoints
@@ -248,11 +248,11 @@ portable JSON manifests for Studio configuration, terminal status, metrics, and
 evidence metadata. They do not expose local filesystem paths and do not include
 raw model-weight tensors. Export and import validate embedded
 `studio.training.evidence-summary.v1` metadata as verified `training` evidence
-with terminal status, replay route, payload digest, and path-free artifact
+with terminal status, replay route, payload digest, and path-free artefact
 manifests. Import also validates both the config digest and full checkpoint
 digest before returning the restored training config to the UI. The browser
 import control first validates the JSON schema, lowercase SHA-256 digest
-fields, training config shape, and optional weight-artifact paths before
+fields, training config shape, and optional weight-artefact paths before
 submitting the checkpoint to the backend.
 
 Keep the downloaded JSON unchanged. Even a formatter that rewrites a decimal
@@ -277,27 +277,27 @@ If you choose another file before an import finishes, only
 the latest selection can update the monitor.
 
 Completed process-backed training jobs also publish binary model weights as
-job artifacts:
+job artefacts:
 
 - `training/model_state.pt` stores a PyTorch `state_dict` payload with the
   training config, model info, final metrics, and learned parameters.
 - `training/model_state.json` stores path-free metadata using
-  `studio.training.weight-checkpoint.v1`, including artifact size, SHA-256,
+  `studio.training.weight-checkpoint.v1`, including artefact size, SHA-256,
   framework, format, architecture, parameter count, config digest, and final
   metrics.
 
 The portable checkpoint JSON may include that weight metadata under
 `weight_checkpoint`, but the raw tensor payload remains behind the authenticated
-job artifact download route so API consumers do not accidentally move large
+job artefact download route so API consumers do not accidentally move large
 binary weights through ordinary status or checkpoint responses. Checkpoint
-import validates the weight metadata schema, framework, format, artifact paths,
-artifact sizes, SHA-256 digests, and config digest before returning it as
+import validates the weight metadata schema, framework, format, artefact paths,
+artefact sizes, SHA-256 digests, and config digest before returning it as
 source metadata. When weight metadata is present, import also returns a
 `studio.training.weight-restore-plan.v1` object with the owning job ID, source
-status, artifact route template, loader policy, and exact artifact hashes that
-clients must verify before materializing the PyTorch state dictionary.
+status, artefact route template, loader policy, and exact artefact hashes that
+clients must verify before materialising the PyTorch state dictionary.
 Studio requires nonnegative integers for parameter and loaded-key counts and
-positive integers for artifact byte sizes. Boolean values are invalid.
+positive integers for artefact byte sizes. Boolean values are invalid.
 Before writing either checkpoint file, Studio checks the architecture label
 and the size of each file against the job's per-file limit. If either file
 exceeds the limit, Studio leaves previously written results untouched.
@@ -315,28 +315,28 @@ To retrieve the original files, use the retained source job ID.
 
 The Training panel surfaces that restore-plan metadata after checkpoint import so
 operators can inspect the source job, loader policy, route template, and
-artifact hashes before any later weight materialization step. The panel can
-also fetch the declared weight artifact through the authenticated job-artifact
+artefact hashes before any later weight materialisation step. The panel can
+also fetch the declared weight artefact through the authenticated job-artefact
 route and verify its byte length plus SHA-256 digest against the restore plan.
 A verification belongs to the plan on screen: if you import another checkpoint or
-select a run before the artifact has arrived, its result is dropped.
+select a run before the artefact has arrived, its result is dropped.
 After verification, operators can export a
 `studio.training.weight-restore-verification.v1` manifest that records the
-source job, route template, loader policy, metadata artifact hash, weight
-artifact hash, byte count, and verification timestamp without embedding raw
+source job, route template, loader policy, metadata artefact hash, weight
+artefact hash, byte count, and verification timestamp without embedding raw
 model weights. Administrators that need an authenticated, audited
-materialization can call `POST /api/studio/training/weight-restore` with the
+materialisation can call `POST /api/studio/training/weight-restore` with the
 source training job ID. The endpoint rebuilds the canonical restore plan from
 the source job's stored checkpoint metadata, fetches the integrity-checked
-weight and metadata artifacts, and runs the untrusted PyTorch deserialization
+weight and metadata artefacts, and runs the untrusted PyTorch deserialisation
 inside a bounded worker job (never in the request thread). The worker rechecks
-artifact sizes and SHA-256 digests, loads the weights through a trusted
-state-dictionary loader that restricts deserialization to tensors and primitive
+artefact sizes and SHA-256 digests, loads the weights through a trusted
+state-dictionary loader that restricts deserialisation to tensors and primitive
 containers (`torch.load(..., weights_only=True)`), and writes a path-free
-`studio.training.weight-restore.v1` evidence artifact that records only the
+`studio.training.weight-restore.v1` evidence artefact that records only the
 verified digests, parameter count, and loaded-key total. The in-memory tensor
 state dictionary never leaves the worker, so no raw weights reach the API
-response. The Training panel surfaces that materialization evidence after the
+response. The Training panel surfaces that materialisation evidence after the
 operator triggers the restore.
 
 To give restored weights to a run that goes on, select the finished run in
@@ -553,7 +553,7 @@ not execution on the target. A spiking run naming a target is refused.
 | POST | `/api/training/checkpoint/import` | Validate checkpoint and restore config |
 | GET | `/api/training/stream/{job_id}` | SSE metric stream |
 | GET | `/api/training/jobs` | List retained training jobs and their registered files in creation order. Rows before version 7 have `config: null` |
-| POST | `/api/studio/training/weight-restore` | Materialize and verify weights (admin) |
+| POST | `/api/studio/training/weight-restore` | Materialise and verify weights (admin) |
 | POST | `/api/studio/training/weight-restore/attach` | Warm-start a job from verified weights (admin) |
 | POST | `/api/studio/training/weight-restore/attach/live` | Live-attach verified weights into a running job (admin) |
 
@@ -660,7 +660,7 @@ Accepts the checkpoint JSON and returns the validated config:
 
 ### POST /api/studio/training/weight-restore
 
-Admin-only. Materializes and verifies a completed training job's weights inside
+Admin-only. Materialises and verifies a completed training job's weights inside
 a bounded worker job and returns path-free restore evidence. Request body:
 
 ```json
@@ -673,7 +673,7 @@ a bounded worker job and returns path-free restore evidence. Request body:
 `expected_config_sha256` is optional; when present it must match the source
 checkpoint's configuration digest or the request is rejected with `422`.
 Returns a `studio.training.weight-restore.v1` evidence object plus the worker
-job ID and artifacts:
+job ID and artefacts:
 
 ```json
 {
@@ -745,12 +745,12 @@ weights of a completed source job. Request body:
 ```
 
 The endpoint builds the canonical restore plan from the source checkpoint,
-delivers the integrity-checked weight and metadata artifacts to the worker as
-confined seed inputs, and starts a process job that materializes and verifies
+delivers the integrity-checked weight and metadata artefacts to the worker as
+confined seed inputs, and starts a process job that materialises and verifies
 the weights before loading them into the target model at the epoch-zero
 checkpoint boundary (`load_state_dict(..., strict=True)`). A compatible attach
 trains forward and writes a path-free `studio.training.weight-restore-attach.v1`
-evidence artifact recording the verified digests, the resolved target
+evidence artefact recording the verified digests, the resolved target
 architecture, and the architecture fingerprint that gated compatibility. An
 incompatible architecture fails the job before training begins, so partial
 weights are never applied. The response is returned immediately:
@@ -798,11 +798,11 @@ root started. A thread-backed target or a worker that stops during command
 delivery also fails closed with `409`; the API never acknowledges a control
 command that cannot be consumed. It builds the canonical restore plan from the
 source checkpoint and delivers the integrity-checked weight and metadata
-artifacts to the running worker through the confined control channel — a
+artefacts to the running worker through the confined control channel — a
 reserved control directory in the job sandbox that the worker polls at each
 epoch boundary. The worker verifies and loads the weights with a strict
 `load_state_dict` and writes a path-free
-`studio.training.weight-restore-attach.v1` (`mode: live`) evidence artifact. An
+`studio.training.weight-restore-attach.v1` (`mode: live`) evidence artefact. An
 incompatible or malformed attach is rejected with an `attach_rejected` metric
 event and never interrupts the running job. The response is returned
 immediately on delivery:
@@ -823,7 +823,7 @@ restore plan or config digest is invalid. The same authored-refusal and generic
 input/server-error policy applies. Because the attach is applied asynchronously
 at the next epoch boundary, the outcome is surfaced through the training metric
 stream (`attach` or `attach_rejected` events) and the resulting evidence
-artifact rather than the immediate response.
+artefact rather than the immediate response.
 
 ### GET /api/training/{job_id}/stream
 

@@ -4,7 +4,7 @@
 
 SC-NeuroCore supports trainable per-synapse delays in PyTorch surrogate
 gradient training. Each connection has a weight AND a delay — both
-optimized by backpropagation. Delays are differentiable via linear
+optimised by backpropagation. Delays are differentiable via linear
 interpolation between integer delay bins.
 
 ## Why Learnable Delays?
@@ -120,7 +120,7 @@ interp(history, t - 2.3) = 0.7 * history[t-2] + 0.3 * history[t-3]
 ```
 
 This makes the delay parameter D differentiable: the gradient tells
-the optimizer whether to increase or decrease the delay.
+the optimiser whether to increase or decrease the delay.
 
 ## 5. Per-Synapse Delays in the Network Engine
 

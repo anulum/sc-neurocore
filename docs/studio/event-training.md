@@ -86,7 +86,7 @@ For isolated Julia DVS training on Linux, declare
 `event_input.dvs_julia_executable` in the operator launcher configuration.
 The [dataset reader](../api/datasets.md) uses a fresh,
 single-threaded Julia process for each recording with a lower compiler
-optimization level. The 30-second native read deadline and the job's execution
+optimisation level. The 30-second native read deadline and the job's execution
 deadline both apply.
 
 ## Declare the input
@@ -150,7 +150,7 @@ Checkpoint import verifies the protected configuration digest. An exact resume
 requires the original event contract unchanged; warm-start weights begin a
 new run. A resume across a changed manifest, split or encoder is refused.
 
-Large manifests are subject to the deployment's request-body and job-artifact
+Large manifests are subject to the deployment's request-body and job-artefact
 limits. Compatibility and conversion reports, target execution, measured
 latency and calibrated power evidence are separate from training completion.
 
@@ -258,16 +258,16 @@ CI provisions JuliaCall in its existing warmup step and exports the selected
 executable and PythonCall project using
 `python tools/studio_event_runtime_environment.py --github-env "$GITHUB_ENV"`.
 Later steps receive those exact installed paths, one thread and explicit
-signal handling. This provisioning command can initialize dependencies;
+signal handling. This provisioning command can initialise dependencies;
 isolated workers continue to require an already provisioned runtime. Exporting
 the CI environment does not configure a production launcher's `event_input`.
 
-The isolated protocol has independent metadata, frame and artifact budgets.
+The isolated protocol has independent metadata, frame and artefact budgets.
 Event admission uses `studio.storage.admission.v2`: its small header contains
 configuration references with byte counts and SHA-256, while the canonical
 event declaration travels in exact bounded frames. The existing 64 MiB event
 custody ceiling applies before transfer; frame and metadata ceilings remain
-unchanged. The authority authorizes the requester before receiving content and
+unchanged. The authority authorises the requester before receiving content and
 verifies frame lengths, full content SHA and configuration references before
 admitting a job. Other payload fields and seeds retain their existing limits.
 
@@ -310,16 +310,16 @@ production identity separation or the complete training/recovery lifecycle.
 The portable input declaration is also retained in the model checkpoint.
 Checkpoint bytes include model, optimiser and random-generator state, so their
 size can exceed the declaration size. Admission of an input does not guarantee
-that its outputs fit the independently configured artifact limits. Set both
-the worker's per-artifact limit and the authority's aggregate artifact budget
+that its outputs fit the independently configured artefact limits. Set both
+the worker's per-artefact limit and the authority's aggregate artefact budget
 for the complete retained checkpoint. The embedded job default is 16 MiB;
 an isolated boundary requires explicit operator limits. Frame limits do not
-need to change when the artifact budget changes.
+need to change when the artefact budget changes.
 
 Exact resume transfers the complete verified source checkpoint and its
 metadata as seed inputs. Set the trusted aggregate seed budget for both files
 on the API boundary and storage authority; it is independent of the frame and
-output artifact ceilings. Files that exceed it are refused with HTTP 422 and
+output artefact ceilings. Files that exceed it are refused with HTTP 422 and
 "Studio job seed input exceeds configured size limit." Seeds travel in bounded
 frames under the original deadline. The worker verifies their complete digests
 against the restore plan before loading saved model, optimiser and RNG state.
@@ -335,9 +335,9 @@ ledger. Reading the recovered record does not rerun training or promote
 uncommitted output to a result. Exact resume requires a retained sealed
 checkpoint and explicitly starts a new job.
 
-Worker output uses `studio.storage.finish.v3`: each declared artifact travels
+Worker output uses `studio.storage.finish.v3`: each declared artefact travels
 in full frames followed by its final remainder. Individual frames retain the
-configured byte ceiling and all artifacts retain the aggregate budget. The
+configured byte ceiling and all artefacts retain the aggregate budget. The
 storage authority checks exact chunk sizes and the complete SHA-256 before
 sealing. Identical terminal retries return the existing seal. Upgrade the API
 and storage authority together; the previous finish version is refused.
@@ -347,7 +347,7 @@ chunk boundaries. The authority checks its content budget before opening the
 sealed file; the API independently bounds the declared total size before
 receiving content and verifies the complete SHA-256. These limits also apply
 to checkpoint reads for weight restoration. Upgrade both peers together;
-the previous artifact-read version is refused.
+the previous artefact-read version is refused.
 
 ### Event archive custody and backup
 

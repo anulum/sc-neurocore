@@ -5,7 +5,7 @@
 
 # Brunel-Wang pyramidal cell
 
-`BrunelWangNeuron` is the excitatory pyramidal-cell membrane specialization
+`BrunelWangNeuron` is the excitatory pyramidal-cell membrane specialisation
 from Brunel and Wang (2001), Methods 2.2–2.3. It combines a leaky
 integrate-and-fire membrane with external and recurrent AMPA, voltage-dependent
 NMDA, recurrent GABA, an absolute refractory period, and explicit midpoint RK2.
@@ -133,6 +133,6 @@ comments; and RTL comments for fixed-point format, latency, reset, and outputs.
 
 This does not establish the paper's network construction, Poisson input,
 synaptic-state kinetics, persistent working-memory activity, reaction latency,
-mean-field behavior, timing, PPA, device validation, or formal equivalence to
+mean-field behaviour, timing, PPA, device validation, or formal equivalence to
 binary64. The separate `BrunelNetwork` model is retained unchanged and is not
 an alias of this cell.

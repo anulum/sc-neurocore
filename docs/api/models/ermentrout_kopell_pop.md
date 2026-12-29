@@ -139,7 +139,7 @@ Paired TOML and JSON schemas reproduce the hand model. Generated Q32.32
 Verilog compiles and preserves the enrolled 64-step trajectory inside the
 declared rate and voltage envelopes. A depth-4 catalogue job proves only that
 asynchronous reset clears the generated spike flag and the event-silent
-population output remains zero after initialization. This remains H1
+population output remains zero after initialisation. This remains H1
 co-simulation and bounded-safety evidence: no synthesis, timing closure,
 formal equivalence, device resource, or PPA result is claimed.
 

@@ -141,7 +141,7 @@ With route policies enforced, both routes require an authenticated principal.
 The Fit panel submits `POST /api/fits/jobs` and observes the returned
 `/api/fits/jobs/{job_id}` route. Larger fits run in the existing bounded process
 worker, with cancellation through `POST /api/fits/jobs/{job_id}/cancel`, durable
-`experiment.json`, `result.json` and `history.jsonl` artifacts, and explicit
+`experiment.json`, `result.json` and `history.jsonl` artefacts, and explicit
 failed, cancelled or timed-out status. Reopening the panel in the same browser
 session recovers the job. If the Fit or Cohort panel is reopened while its
 submission is awaiting a receipt, it waits for that receipt before enabling a

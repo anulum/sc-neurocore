@@ -758,6 +758,7 @@
           "changed": [
             "benchmarks/bench_model_expif.py",
             "bridge/sc_neurocore_engine/__init__.py",
+            "docs/api/models/expif.md",
             "engine/src/network_runner/neuron_variant.rs",
             "engine/src/neuron/exp_if.rs",
             "engine/src/neuron/exp_if_tests.rs",

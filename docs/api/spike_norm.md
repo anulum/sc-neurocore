@@ -22,7 +22,7 @@ from sc_neurocore.spike_norm import (
 )
 ```
 
-See [Tutorial 75: Spike Normalization](../tutorials/75_spike_norm.md) for usage examples.
+See [Tutorial 75: Spike Normalisation](../tutorials/75_spike_norm.md) for usage examples.
 
 ::: sc_neurocore.spike_norm.normalizers
     options:

@@ -17,10 +17,10 @@ cargo fuzz run bitstream_ops
 ```
 
 `ir_parser` feeds arbitrary UTF-8 text into the SC IR parser, verifies any
-successfully parsed graph, prints it, and reparses the normalized form.
+successfully parsed graph, prints it, and reparses the normalised form.
 
 `bitstream_ops` checks pack/unpack, fast-pack parity, popcount, rotate,
 bitwise-AND, and hamming-distance invariants over bounded bitstreams.
 
-Keep generated corpora and crash artifacts out of release packages unless they
-are intentionally minimized and documented.
+Keep generated corpora and crash artefacts out of release packages unless they
+are intentionally minimised and documented.

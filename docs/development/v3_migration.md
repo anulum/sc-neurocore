@@ -450,5 +450,5 @@ outputs = layer.forward_batch_numpy(inputs, seed=42)
 # outputs.shape == (100, 32)
 ```
 
-This amortizes Python↔Rust FFI overhead and enables parallel execution over
+This amortises Python↔Rust FFI overhead and enables parallel execution over
 samples.

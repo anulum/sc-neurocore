@@ -644,7 +644,7 @@ direction, and responsibility-specific size ceilings.
 
 ## 10. Measured local compiler timings
 
-The committed `benchmarks/results/bench_verilog_compiler.json` artifact contains
+The committed `benchmarks/results/bench_verilog_compiler.json` artefact contains
 25 rotating samples per workload, source hashes, output hashes, CPU affinity,
 governor, and host load.
 

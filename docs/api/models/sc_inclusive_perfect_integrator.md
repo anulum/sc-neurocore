@@ -5,7 +5,7 @@
 This count-neutral project identity preserves SC-NeuroCore's historical
 perfect-integrator recurrence with the inclusive
 `candidate >= v_threshold` event boundary. It remains available so existing SC
-experiments retain their exact behavior without attributing that comparator to
+experiments retain their exact behaviour without attributing that comparator to
 the Naud-Gerstner source equation.
 
 ```python

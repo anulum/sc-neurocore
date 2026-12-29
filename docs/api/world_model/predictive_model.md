@@ -106,7 +106,7 @@ The source-bound controlled workload described below rejects any unexplained
 ordering with a material warm-timing inversion greater than 10%. Rust is the
 one declared exception: it precedes Julia because it is loaded during package
 import, while probing Julia may initialise a separate runtime. Adjacent timings
-inside the loaded-host noise band retain their stable order. The artifact
+inside the loaded-host noise band retain their stable order. The artefact
 records both post-import probe cost and the exact warm median ranking. Python is
 always the final maintained fallback. All native results pass through the same
 `FilterResult` validation boundary as Python results.

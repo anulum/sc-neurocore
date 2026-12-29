@@ -368,7 +368,7 @@ and multiplied by the step length.
 SC-NeuroCore's differentiable hard-reset RC compatibility cell with explicit
 `tau`, resistance, and timestep parameters. The historical public name is
 retained, but this recurrence is not presented as the complete Lapicque 1907
-polarization-threshold experiment; see the source/SC split on the
+polarisation-threshold experiment; see the source/SC split on the
 [Lapicque model page](models/lapicque.md).
 
 ```text

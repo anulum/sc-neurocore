@@ -149,7 +149,7 @@ physical-silicon claim.
 
 ## Scope limits
 
-- The source profile is a deterministic zero-noise specialization of a paper
+- The source profile is a deterministic zero-noise specialisation of a paper
   protocol used with fluctuating stochastic input.
 - Macro-step event rows are discrete; the receipt separately preserves the
   analytical tail duration required to refine a continuous source spike time.

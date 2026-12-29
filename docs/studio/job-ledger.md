@@ -51,7 +51,7 @@ Delegated completion uses `studio.storage.finish.v3`, carrying private and
 public messages separately from the verified API peer. Upgrade the API and
 storage authority together: earlier finish versions are refused. A completed
 outcome carries neither message; unsuccessful retries must agree with the
-sealed diagnostics, public projection, result and artifacts.
+sealed diagnostics, public projection, result and artefacts.
 
 Version 7 adds a nullable, validated training configuration snapshot to the
 job row. Training start and weight-restore attach store the resolved
@@ -65,7 +65,7 @@ the kind `training`; it is no run, so the training routes neither list it nor
 answer for it, and `GET /api/studio/jobs/{job_id}` shows it to an administrator.
 The historical local-thread facade still reads its in-memory
 registry when called without a manager. This schema addition does not
-authorize a separate-UID worker or cross-user access.
+authorise a separate-UID worker or cross-user access.
 The complete job-record snapshot also carries the nullable field; the storage
 record decoder refuses a malformed, oversized or wrong-kind configuration
 instead of dropping it in transit.
@@ -83,7 +83,7 @@ qualify its socket boundary before accepting storage mutations.
 Storage replay admissions reject a simultaneous legacy idempotency key: that
 older lookup has no request digest and cannot prove an exact mutation replay.
 
-Stored artifact manifests must be JSON arrays. A scalar, object or `null` is
+Stored artefact manifests must be JSON arrays. A scalar, object or `null` is
 corruption, not an empty manifest. Record reads, listings and reconciliation
 raise `StudioJobLedgerCorrupt` without rewriting the malformed column or its
 transition history. Preserve the database for diagnosis; do not replace corrupt
@@ -136,7 +136,7 @@ its administrator policy, audit export and pre-submission restore validation;
 workers receive JSON snapshots, not live audit-sink or ledger objects. The
 existing writers produce the archive/restore bytes and SHA-256 manifests, and
 the restore writer revalidates the archive/manifest pair in the worker. Job
-service owners, request IDs, receipt schemas and artifact paths are preserved.
+service owners, request IDs, receipt schemas and artefact paths are preserved.
 These routes still wait for their job outcome; process dispatch does not turn
 them into asynchronous-receipt HTTP APIs. Embedded execution remains same-UID,
 so this object boundary does not establish filesystem isolation.
@@ -243,8 +243,8 @@ process tasks in the `analysis` resource class. Their HTTP entrypoints return
 candidate digests and a projected model-step count. Complete scientific inputs
 travel as ordered UTF-8 seed bytes, independently digest-bound to the worker
 envelope. Each worker revalidates both the candidate and its input binding
-before producing request, candidate and result artifacts. Candidate history,
-status, cancellation and artifact routes retain requester custody through the
+before producing request, candidate and result artefacts. Candidate history,
+status, cancellation and artefact routes retain requester custody through the
 isolated storage authority, including its bounded paginated history view.
 History omits result arrays; individual status recovers the stored result.
 See [Candidate models](candidate-models.md#durable-execution-and-recovery) for
@@ -282,7 +282,7 @@ process is still alive and does not qualify for capacity reclamation.
 | Field | Meaning |
 |---|---|
 | `owner`, `workspace` | Who ran it and in which scope. Reads can be scoped by both |
-| `request_id` | The caller's correlation id; HTTP analysis and catalogue scan jobs retain the middleware-normalized request trace |
+| `request_id` | The caller's correlation id; HTTP analysis and catalogue scan jobs retain the middleware-normalised request trace |
 | `idempotency_key` | Submitting the same key twice for one actor and workspace returns the first job |
 | `experiment_sha256` | The effective experiment the job executes, when it has one |
 | `admission` | The admission decision recorded at submission |
@@ -327,7 +327,7 @@ is never rewritten, so a late claim of success on an interrupted job is
 refused rather than accepted.
 
 Repeating the same terminal status is an idempotent no-op only when every
-supplied result, artifact manifest, error and start/finish timestamp matches
+supplied result, artefact manifest, error and start/finish timestamp matches
 the sealed record. Omitting a field leaves it unchanged. A conflicting retry
 is refused inside the ledger transaction; neither the record, heartbeat nor
 transition history changes. Recovery cannot silently replace a sealed result.
@@ -352,7 +352,7 @@ process's jobs.
 
 Lease expiry alone is not evidence that computation stopped. A live process may
 be busy without a heartbeat; recovery must not seal its outcome or permit its
-artifacts to be purged while it can still write them. An unprobeable supervisor
+artefacts to be purged while it can still write them. An unprobeable supervisor
 stays `unknown` until there is evidence of its outcome, even after lease expiry.
 
 Nothing is ever promoted to `completed`, and no side effect is repeated to find
@@ -382,7 +382,7 @@ for decision in manager.last_reconciliation:
 
 ### A crash between the artifact and the outcome
 
-A job that wrote an artifact and then died leaves the file on disk and no
+A job that wrote an artefact and then died leaves the file on disk and no
 manifest entry, because the manifest is committed with the terminal status in
 one transaction. Recovery marks the job `interrupted` and leaves the file
 alone: the evidence is preserved without being promoted into a result the job
@@ -487,7 +487,7 @@ finished:
   worker and the tools it runs use as `TMPDIR`. Where the system has no temporary
   directory that can be written, it is `.studio_temporary` in the job directory.
 
-Artifacts, seeds and the job's own records stay. A group that survives keeps
+Artefacts, seeds and the job's own records stay. A group that survives keeps
 its folders. If the supervisor died too, the next start of Studio removes them
 as soon as the ledger proves that no process of the job is left. A folder that
 cannot be removed is named in the log and tried again at that time and when the
@@ -632,7 +632,7 @@ custody, not completion. Once the supervisor is proven dead and the job is termi
 reconciliation can release its reservation when matching worker evidence proves
 a previous local boot or a stopped local group. Live groups, including reused
 group IDs, remain held. Missing, foreign, malformed or unreadable identity evidence
-does not authorize release. This reconciliation never kills an orphan and does
+does not authorise release. This reconciliation never kills an orphan and does
 not change the sealed job result.
 
 ### Inspect a retained process slot
@@ -730,10 +730,10 @@ the same mutation ID and content against the durable authority. The API must
 read the full job record separately after an admitted job ID. In isolated mode
 the API's job facade submits every job through this path.
 
-Version 4 introduced purge intent in `job_purges` before moving any artifact
+Version 4 introduced purge intent in `job_purges` before moving any artefact
 directory. The journal records the purger, directory device/inode and whether
 database deletion committed. On startup, recovery of a proven-dead purger
-restores staged artifacts if the job remains, or finishes staged cleanup after
+restores staged artefacts if the job remains, or finishes staged cleanup after
 committed deletion. It uses the journal and directory identity, not filename
 matching alone. Conflicting paths or unproven ownership remain pending rather
 than being overwritten or deleted. Filesystem and database operations are not
@@ -766,10 +766,10 @@ including an empty directory, is not overwritten. Unsupported operations or
 other OS errors fail without a non-atomic rename fallback. If nothing moved,
 recovery can cancel the prepared intent while preserving the job and its files;
 otherwise the journal remains until restoration or cleanup is verified.
-Directory entry changes are synchronized before committing database deletion
+Directory entry changes are synchronised before committing database deletion
 and before removing a resolved journal entry. Sync errors propagate instead of
 claiming durable completion. These ordering guarantees still depend on the
-filesystem and storage device honoring synchronization requests.
+filesystem and storage device honoring synchronisation requests.
 After a move, the destination identity is checked again before deleting a job
 record or completing restoration. A substituted source leaves recovery pending;
 the move alone does not prove that the authorised directory was recovered.
@@ -836,7 +836,7 @@ supervisor is proven dead. Managers in one process share a supervisor identity.
 Reading HTTP status does not trigger these operations.
 
 - The ledger is one file. Back it up with the job root it describes; separating
-  them turns records into orphans and artifacts into anonymous bytes.
+  them turns records into orphans and artefacts into anonymous bytes.
 - WAL mode leaves `job_ledger.sqlite3-wal` and `-shm` beside it. Copy the
   ledger only while no Studio process is writing, or use `sqlite3 … ".backup"`,
   which is consistent under concurrent writers.
@@ -859,7 +859,7 @@ Reading HTTP status does not trigger these operations.
 
 `SC_NEUROCORE_STUDIO_STORAGE_MODE` selects the storage trust model independently
 of the HTTP deployment profile. An absent value or `embedded` keeps the existing
-local ledger and job-root behavior. Embedded mode is **not** an OS isolation
+local ledger and job-root behaviour. Embedded mode is **not** an OS isolation
 boundary, including when the deployment profile is `production`.
 
 **The supported deployment is `embedded`: a single-user lab installation.**
@@ -908,7 +908,7 @@ host accounts or qualify an isolated deployment.
 
 The API prepares a folder for each job below `spool_root`. It holds the input, the
 files that the worker writes, and `tmp`, which the worker and the tools it runs use
-as `TMPDIR`. When the job ends, its records and artifacts are sealed by the storage
+as `TMPDIR`. When the job ends, its records and artefacts are sealed by the storage
 service. The folder stays only for streams that still read the last lines of the
 job: for the `live_retain` jobs that finished last, and no longer than the API runs.
 A job that runs again under its id gives up its earlier folder when it finishes. A read
@@ -936,7 +936,7 @@ log and tried again; it does not change the outcome of a job.
 ## Recovering by hand
 
 Evidence bundle exports now use a named process task. The API supplies complete
-public job snapshots and copies verified source artifacts into deterministic
+public job snapshots and copies verified source artefacts into deterministic
 submission seeds one at a time. The worker cannot use this envelope to choose
 a ledger path or reader callback; it rechecks snapshot types, aggregate bytes
 and source digests through the original bundle writer. All existing evidence
@@ -945,7 +945,7 @@ categories remain supported.
 `SC_NEUROCORE_STUDIO_EVIDENCE_MAX_INPUT_BYTES` sets the aggregate export input
 ceiling in bytes (default 268435456, or 256 MiB). The count includes encoded task
 metadata and every declared binary seed copy; repeated selections also count.
-The per-artifact limit still applies independently. An oversized selection returns
+The per-artefact limit still applies independently. An oversized selection returns
 HTTP 413 with `studio_evidence_input_limit_exceeded` before job admission, without
 dropping inputs. Invalid explicit limits refuse startup. This is a configurable
 operational budget, not a scientific restriction or a total process-RAM guarantee.
@@ -960,21 +960,21 @@ form: nothing of the task ran, so the same request may succeed later. A failure 
 admission retains its failed job and may retain partial seed files. No automatic
 source deletion or migration occurs. Same-user processes remain non-isolated.
 
-Seed reads and existing-artifact publication read at most the configured size
-limit plus one byte before rejecting oversize data. Declared artifact reads use
+Seed reads and existing-artefact publication read at most the configured size
+limit plus one byte before rejecting oversize data. Declared artefact reads use
 the retained declaration's size plus one byte, then verify its size and SHA-256.
 This prevents an enlarged file from forcing an unbounded read; it is not an
 aggregate job-memory or cross-user filesystem isolation guarantee. A lowered
-write ceiling does not invalidate an older, correctly sealed artifact.
+write ceiling does not invalidate an older, correctly sealed artefact.
 
-Evidence bundle exports bind each copied artifact to the captured source job
+Evidence bundle exports bind each copied artefact to the captured source job
 record. A reader returning different path, size or digest metadata is rejected;
 the returned bytes are also independently checked against that declaration.
 A mismatch fails the export without a final manifest, although earlier partial
 entries can remain in the failed job. This is not atomic bundle publication.
 
 Training weight restoration runs as a named process task. Metadata and checkpoint
-bytes enter through bounded submission seeds; the original materializer verifies
+bytes enter through bounded submission seeds; the original materialiser verifies
 their sizes and digests before the restricted torch loader executes. The worker
 returns the existing restore evidence, not tensor state. This preserves the
 synchronous HTTP response contract and does not establish OS-level isolation.

@@ -35,7 +35,7 @@
 | NIR | Neural Intermediate Representation used for exchange; imports still require supported operations |
 | Surrogate gradient | Differentiable approximation used when training through spike events |
 | Epoch / batch | One training-data pass / a group of samples processed together |
-| Checkpoint | Recorded training configuration and, where declared, artifacts/state needed for continuation |
+| Checkpoint | Recorded training configuration and, where declared, artefacts/state needed for continuation |
 | Warm start / exact resume | Start a new run from compatible weights / continue under a qualified complete-state contract |
 | Hold-out | Data kept out of optimisation for evaluation under a declared split |
 | Candidate | Proposed model package; not an admitted catalogue entry |
@@ -51,8 +51,8 @@
 | Workspace / revision | Server-saved project / immutable saved state in its history |
 | Session | Browser-local named experiment snapshot; separate from server workspace storage |
 | Origin | Scheme, host and port that identify browser storage and request-policy context |
-| Job / ledger | Tracked operation / durable records of its status, events and artifacts |
-| Receipt / evidence bundle | Scoped record of inputs/outcomes / exported collection with manifests and artifacts |
+| Job / ledger | Tracked operation / durable records of its status, events and artefacts |
+| Receipt / evidence bundle | Scoped record of inputs/outcomes / exported collection with manifests and artefacts |
 | Declared / verified tier | Descriptor claim / evidence-backed tier for the stated source or build seal |
 | Capability | Whether a deployment/model admits an operation, with its prerequisites and reasons |
 | Federation | Embedding/integrating Studio through a host's plugin and backend contract |

@@ -23,7 +23,7 @@ timing record.
 
 The Rust Criterion comparison still posts an alert for a large timing change,
 but that alert is advisory because runner hardware and host state affect the
-measurement. Build, execution, and artifact-upload errors still fail the
+measurement. Build, execution, and artefact-upload errors still fail the
 workflow. The dispatch reference and source SHA are retained with the raw
 benchmark output; historical timing records are not overwritten to match new
 code. The planned shared benchmark utility will add sealed plans, before/after
@@ -68,7 +68,7 @@ SC_NEUROCORE_PERF=1 PYTHONPATH=src:. python -m pytest \
 | Federated learning | `tests/test_learning/test_federated.py` |
 | Transformer block | `tests/test_transformers/test_block.py` |
 | Recurrent layer | `tests/test_layers/test_recurrent.py` |
-| Vectorized layer | `tests/test_layers/test_vectorized_layer_packed_forward.py` |
+| Vectorised layer | `tests/test_layers/test_vectorized_layer_packed_forward.py` |
 | Convolution layer | `tests/layers/test_sc_conv_layer_configuration.py` |
 | Dense layer | `tests/test_layers/test_sc_dense_layer_performance.py` |
 | Memristive layer | `tests/test_layers/test_memristive.py` |

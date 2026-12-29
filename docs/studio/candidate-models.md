@@ -202,7 +202,7 @@ not read as zero.
 **Simulate** and **Run reference tests** submit supervised process jobs and
 return HTTP 202. Validation happens before job allocation. Each immutable
 request is limited to 4,000,000 encoded bytes, further restricted by the
-configured artifact ceiling. The job records its operation, original candidate
+configured artefact ceiling. The job records its operation, original candidate
 name, canonical candidate digest, exact ordered request digest, and projected
 model steps (the simulation length or the sum of every reference-test length).
 The original numerical profile, seed and magnitude conventions are preserved.
@@ -229,7 +229,7 @@ as the launching user; process dispatch does not establish OS isolation.
 History responses contain at most 100 records (50 by default) and omit result
 arrays. Individual status responses retain the full stored result. All new
 custody routes enforce actor ownership; another actor receives no record,
-control or artifact. Preserve the configured job root to retain this history.
+control or artefact. Preserve the configured job root to retain this history.
 
 Packages start from an explicit catalogue draft, an import or text editing.
 Independent scientific acceptance and authorised catalogue promotion remain

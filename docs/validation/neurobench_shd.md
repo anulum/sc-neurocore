@@ -46,7 +46,7 @@ Higher accuracy requires recurrent connections or attention mechanisms.
 
 ## Training Details
 
-- Optimizer: Adam, lr=1e-3, cosine annealing
+- Optimiser: Adam, lr=1e-3, cosine annealing
 - Loss: CrossEntropyLoss on spike counts
 - Surrogate gradient: arctan
 - LIF beta: 0.9

@@ -33,7 +33,7 @@ kernel), `permute(v, shifts)`, `level_vectors(low, high, levels)` and
 `encode_level(value, low, high, levels=16)` (linear level encoding whose
 Hamming distance grows linearly with level separation, for scalar features).
 
-- **`AssociativeMemory`** — Clean-up memory via Hamming distance nearest-neighbor lookup. Store labeled vectors, retrieve by similarity. Tolerates up to ~35% bit noise.
+- **`AssociativeMemory`** — Clean-up memory via Hamming distance nearest-neighbour lookup. Store labelled vectors, retrieve by similarity. Tolerates up to ~35% bit noise.
 
 - **`CentroidHDClassifier`** — Nearest-centroid classifier over binary
 hypervectors with mistake-driven retraining. Each class keeps a bipolar

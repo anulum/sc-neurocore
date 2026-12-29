@@ -393,11 +393,11 @@ CIRCUIT-WORKBENCH has a separate remit for general circuit engineering.
 | **Catalogue model** | Explore traces, firing statistics and parameter sweeps. Available analyses follow the model's capabilities and the data returned by the run. | Model and parameter identity, method, timestep, initial state and the result. [Experiment guide](studio/manual/experiments.md). |
 | **Authored equations** | Run a numerical experiment, inspect precision and, for supported inputs, generate RTL or lower the model through the native IR inspector. | Equations and units, solver settings, rounding and overflow policy, source digest and generated artefacts. [Compiler inspector](studio/compiler-inspector.md). |
 | **Network canvas or event data** | Build populations and projections, simulate the graph and train supported architectures on admitted data. The canvas can import and export supported NIR graphs. The hardware pipeline admits a narrower set of models, drives and numeric configurations. | Graph revision, realised connectivity, input recording or stimulus, seed, training configuration and job result. [Networks and training](studio/manual/networks-and-training.md). |
-| **Saved project or completed job** | Restore a workspace, inspect a prior result or export the applicable replay, data and evidence. Stored jobs retain their own scopes. | Workspace revision, original job receipt, artifact digests and replay prerequisites. [Projects and evidence](studio/manual/projects-and-evidence.md). |
+| **Saved project or completed job** | Restore a workspace, inspect a prior result or export the applicable replay, data and evidence. Stored jobs retain their own scopes. | Workspace revision, original job receipt, artefact digests and replay prerequisites. [Projects and evidence](studio/manual/projects-and-evidence.md). |
 
 Studio binds run results to their inputs. Editing a model, graph, numeric
 profile or target withdraws affected completion states. A restored job
-retains its original identity and artifacts. The [evidence verifier](studio/evidence-verification.md)
+retains its original identity and artefacts. The [evidence verifier](studio/evidence-verification.md)
 reports integrity and completeness separately, so reviewers can see which
 links in a chain have supporting receipts.
 
@@ -430,7 +430,7 @@ shows the tool and target limits.
 | Studio experiment → numerical review | Source or graph identity, inputs, environment, precision and outputs or replay package. | The [workbench](#sc-neurocore) owns the current run. The planned [SC-NC-ANALYSIS](#sc-nc-analysis) and [SC-NC-VERIFY](#sc-nc-verify) boundaries own derived analysis and numerical checks after extraction. |
 | Studio compile → digital or prototype review | Generated RTL digest, compile configuration, parity result and the selected target or tool profile. | Studio displays the evidence. [CIRCUIT-DIGITAL](#circuit-digital) and [CIRCUIT-PROTOTYPING](#circuit-prototyping) define downstream circuit and emulation responsibilities as their integrations mature. |
 | Routed prototype → laboratory measurement | Exact implementation image, board and fixture identity, workload and measurement conditions. | [LOOP-TIMING-WITNESS](#loop-timing-witness) records independent timing evidence. [CIRCUIT-LAB](#circuit-lab) defines the planned lab integration. The instrument-bound result supplies the physical claim. |
-| Approved engineering revision → production | Accepted design baseline, manufacturing artifacts, supplier or site qualification and inspection criteria. | [CIRCUIT-ACCEPTANCE](#circuit-acceptance) and [CIRCUIT-MANUFACTURING](#circuit-manufacturing) define the downstream approval scopes. Studio results remain traceable inputs to that decision. |
+| Approved engineering revision → production | Accepted design baseline, manufacturing artefacts, supplier or site qualification and inspection criteria. | [CIRCUIT-ACCEPTANCE](#circuit-acceptance) and [CIRCUIT-MANUFACTURING](#circuit-manufacturing) define the downstream approval scopes. Studio results remain traceable inputs to that decision. |
 
 Start with the [SNN Studio manual](studio/manual/index.md), run a
 [first experiment](studio/manual/first-experiment.md), then follow the

@@ -1,11 +1,11 @@
 # Hardware Implementation Summary
 
 **Date**: January 10, 2026
-**Status**: Synthesizable Source Code Ready
+**Status**: Synthesisable Source Code Ready
 
 ## Overview
 
-The Verilog hardware description for the `sc-neurocore` has been refined from scaffolds to a complete, synthesizable Register Transfer Level (RTL) design.
+The Verilog hardware description for the `sc-neurocore` has been refined from scaffolds to a complete, synthesisable Register Transfer Level (RTL) design.
 
 ## Components Implemented
 
@@ -61,6 +61,6 @@ A Tcl script (`scripts/vivado_synth.tcl`) is provided to run synthesis in Xilinx
 
 ## Next Steps
 
-1. **Verification**: Run behavioral simulation (e.g., Verilator) to verify bit-true match with Python model.
+1. **Verification**: Run behavioural simulation (e.g., Verilator) to verify bit-true match with Python model.
 2. **Bitstream Generation**: Run Vivado synthesis and implementation to generate `.bit` file.
 3. **Driver Update**: Update Python PYNQ driver to match the register map in `sc_axil_cfg.v`.

@@ -5,7 +5,7 @@
 This count-neutral project identity preserves SC-NeuroCore's historical
 repetitive exact-flow, hard-reset LIF recurrence. It exists so compatibility
 behaviour is never deleted and is never mistaken for the complete Lapicque
-1907 polarization experiment.
+1907 polarisation experiment.
 
 ```python
 from sc_neurocore.neurons.models import SCLapicqueLIFNeuron

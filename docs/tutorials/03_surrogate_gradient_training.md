@@ -149,7 +149,7 @@ from sc_neurocore.training import spike_count_loss, membrane_loss, spike_rate_lo
 - `membrane_loss(mem_acc, targets)` — cross-entropy on accumulated membrane
 - `spike_rate_loss(counts, targets, T, target_rate=0.8)` — MSE on firing rates
 
-Regularizers to encourage sparse firing:
+Regularisers to encourage sparse firing:
 
 ```python
 from sc_neurocore.training import spike_l1_loss, spike_l2_loss
@@ -224,7 +224,7 @@ flowchart LR
     style E fill:#fce4ec
 ```
 
-After training, export weight matrices normalized to [0,1] for SC bitstream
+After training, export weight matrices normalised to [0,1] for SC bitstream
 deployment:
 
 ```python

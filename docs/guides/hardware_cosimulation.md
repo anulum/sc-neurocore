@@ -44,7 +44,7 @@ python scripts/cosim_gen_and_check.py --check
 
 Every GitHub Release includes:
 
-- **wheel + sdist** — Python distribution artifacts (`dist/sc_neurocore-*`)
+- **wheel + sdist** — Python distribution artefacts (`dist/sc_neurocore-*`)
 - **SBOM** — CycloneDX software bill of materials (`sbom.json`)
 - **Changelog extract** — release notes from `CHANGELOG.md`
 

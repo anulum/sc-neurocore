@@ -20,7 +20,7 @@ results for graph structure and source replay.
    equations first when no matching graph exists. Emission replays bound source
    before generating RTL.
 6. Download the IR, SystemVerilog and compiler request. Export the compile
-   evidence bundle to retain the worker artifacts and source replay command.
+   evidence bundle to retain the worker artefacts and source replay command.
 
 Changing any compiler input withdraws the previous IR, RTL and validation
 results. A response from an older request cannot restore them. Starting another
@@ -94,7 +94,7 @@ input declarations.
 
 All native build, inspection, replay and emission actions use the bounded
 Studio process service. Responses include a path-free `studio_job_receipt`
-with the actual job identifier and artifact digests. A completed worker can
+with the actual job identifier and artefact digests. A completed worker can
 carry a refused compilation; worker completion and successful compilation
 are separate outcomes.
 

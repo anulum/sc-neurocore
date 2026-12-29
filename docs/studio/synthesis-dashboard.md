@@ -26,7 +26,7 @@ boundary and the read-only catalogue API.
 3. Open **FPGA synthesis** and read tool availability and prerequisites.
 4. Choose a target profile (ice40, ECP5, Gowin or Xilinx).
 5. Run the admitted **Synthesise** / **Synthesise + Route** workflow and read
-   its actual outcome, fit and artifact report.
+   its actual outcome, fit and artefact report.
 6. Use **Estimate** only as a labelled heuristic for the applicable IR source.
 
 **Build IR** lowers authored equations and their selected constructor/numeric
@@ -183,7 +183,7 @@ required tool for the target was detected and reported a version; otherwise it
 is `unverified` (missing tool, missing version, or no required tools). An
 `unverified` result must not be presented as release-grade PPA evidence — it
 records that synthesis ran without confirmed tool provenance.
-The serializer validates the class and the `completed` terminal status
+The serialiser validates the class and the `completed` terminal status
 through the shared Studio evidence-classification contract before returning
 public metadata. It is path-free and suitable for operator logs and evidence
 bundles.
@@ -216,11 +216,11 @@ status, and shortened matrix digest without exposing host-local paths.
 `/api/synth/pnr` execute
 through the Studio local worker manager. They preserve the synchronous response
 payloads shown below and additionally create Admin queue records with result
-artifacts at `synthesis/result.json`,
+artefacts at `synthesis/result.json`,
 `synthesis/terminal-result.json`, `synthesis/multi-target-result.json`, and
 `synthesis/pnr-result.json`. A successful terminal job also retains
 `synthesis/terminal-netlist.json` and `synthesis/terminal-routed.config`; the
-result identifies both artifacts by SHA-256 rather than returning host paths.
+result identifies both artefacts by SHA-256 rather than returning host paths.
 Yosys must produce a regular JSON file containing at least one design module.
 Synthesis rejects symbolic links, files with multiple hard links, invalid JSON
 and library-only netlists before reporting resource counts.

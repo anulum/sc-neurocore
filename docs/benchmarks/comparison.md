@@ -120,7 +120,7 @@ CPU set; these are same-host regression timings, not portable speed claims.
 All five trajectories have little-endian int64 SHA-256
 `b5c84ffb7167e23d9ba3a1e4290aa93326649bd65087781e491a237ab347a4f4`.
 The measured and dispatcher order is Rust, Mojo, Julia, Go, then Python. The
-artifact binds the source and exact loaded Rust/Go/Mojo binaries, runtime
+artefact binds the source and exact loaded Rust/Go/Mojo binaries, runtime
 versions, affinity, governor, load averages, and raw timing samples. It is
 neither a hardware measurement nor a production or cross-host performance
 claim.
@@ -281,7 +281,7 @@ complete population firing-rate and mean-voltage trajectories plus both final
 state receipts through all five public runtimes. Five 50,000-step samples
 follow a 1,000-step warm-up. The run was pinned to logical CPU 10 on the same
 i5-11600K host, without exclusive CPU isolation and with a recorded one-minute
-load average of 23.65. The artifact distinguishes the measured JuliaCall
+load average of 23.65. The artefact distinguishes the measured JuliaCall
 runtime (1.11.9) from the PATH Julia CLI (1.12.6), the Go shared library's
 embedded builder (1.26.3) from the PATH Go CLI (1.24.0), and the pinned Pixi
 Mojo builder (0.26.2) from the PATH Mojo CLI (1.0.0b1).
@@ -311,7 +311,7 @@ complete post-update membrane-potential and adaptive-threshold traces, both
 final states, and candidate-crossing spike events through all five public
 runtimes. Five 200,000-step samples follow a 1,000-step warm-up. The run was
 pinned to logical CPU 0 on the same i5-11600K host, without exclusive CPU
-isolation and with a recorded one-minute load average of 13.14. The artifact
+isolation and with a recorded one-minute load average of 13.14. The artefact
 distinguishes the measured JuliaCall runtime (1.11.9) from the PATH Julia CLI
 (1.12.6), the Go shared library's embedded builder (1.26.3) from the PATH Go
 CLI (1.24.0), and the pinned Pixi Mojo builder (0.26.2) from the PATH Mojo
@@ -330,7 +330,7 @@ Python, Rust, Julia, and Go are byte-identical, with trace SHA-256
 Mojo remains event-exact and within its declared `1e-10`
 complete-trajectory envelope. The ascending native median order for this run
 is Mojo, Rust, Julia, then Go, followed by the always-available Python floor.
-The artifact binds exact source and loaded Rust/Go/Mojo binary hashes and
+The artefact binds exact source and loaded Rust/Go/Mojo binary hashes and
 includes a passing eight-test standalone Rust safety receipt. These timings are
 local diagnostic regression evidence, not production, hardware, cross-host,
 or universal-ranking claims.
@@ -342,7 +342,7 @@ membrane, both alpha-rise, both synaptic-current, and spike traces, all five
 final states, and candidate-crossing events through all five public runtimes.
 Five 200,000-step samples follow a 1,000-step warm-up. The run was pinned to
 logical CPU 0 on the same i5-11600K host, without exclusive CPU isolation and
-with a recorded one-minute load average of 17.61. The artifact distinguishes
+with a recorded one-minute load average of 17.61. The artefact distinguishes
 the measured JuliaCall runtime (1.11.9) from the PATH Julia CLI (1.12.6), the
 Go shared library's embedded builder (1.26.3) from the PATH Go CLI (1.24.0),
 and the pinned Pixi Mojo builder (0.26.2) from the PATH Mojo CLI (1.0.0b1).
@@ -360,7 +360,7 @@ Python, Rust, and Julia are byte-identical, with trace SHA-256
 Mojo remains event-exact and within its declared `1e-10` complete-trajectory
 envelope, and Go stays within its declared `1e-12` bound. The ascending native
 median order for this run is Mojo, Rust, Julia, then Go, followed by the
-always-available Python floor. The artifact binds exact source and loaded
+always-available Python floor. The artefact binds exact source and loaded
 Rust/Go/Mojo binary hashes and includes a passing eight-test standalone Rust
 safety receipt. These timings are local diagnostic regression evidence, not
 production, hardware, cross-host, or universal-ranking claims.
@@ -372,7 +372,7 @@ complete post-update current-like and voltage-like traces, both final states,
 and sampled upward voltage-threshold events through all five public runtimes.
 Five 50,000-step samples follow a 1,000-step warm-up. The run was pinned to
 logical CPU 11 on the same i5-11600K host, without exclusive CPU isolation and
-with a recorded one-minute load average of 47.75. The artifact distinguishes
+with a recorded one-minute load average of 47.75. The artefact distinguishes
 the measured JuliaCall runtime (1.11.9) from the PATH Julia CLI (1.12.6), the
 Go shared library's embedded builder (1.26.3) from the PATH Go CLI (1.24.0),
 and the pinned Pixi Mojo builder (0.26.2) from the PATH Mojo CLI (1.0.0b1).
@@ -390,7 +390,7 @@ Python, Rust, Julia, and Go are byte-identical, with trace SHA-256
 Mojo remains event-exact and within its declared `1e-10`
 complete-trajectory envelope. The ascending native median order for this run
 is Rust, Mojo, Go, then Julia, followed by the always-available Python floor.
-The artifact binds exact source and loaded Rust/Go/Mojo binary hashes and
+The artefact binds exact source and loaded Rust/Go/Mojo binary hashes and
 includes a passing seven-test standalone Rust safety receipt. These timings are
 local diagnostic regression evidence, not production, hardware, cross-host,
 or universal-ranking claims.

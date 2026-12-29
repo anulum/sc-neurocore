@@ -55,7 +55,7 @@ resetting or freezing voltage.
 
 The paper selects 50 ms as the optimal MAT(1) timescale but fits the threshold
 baseline and amplitude per neuron. These defaults are therefore a documented
-numerical specialization, not a universal biological-cell calibration.
+numerical specialisation, not a universal biological-cell calibration.
 
 ```python
 from sc_neurocore.neurons.models.non_resetting_lif import NonResettingLIFNeuron

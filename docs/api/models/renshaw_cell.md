@@ -87,7 +87,7 @@ Sub-stepping: 50 per call (0.5 ms real time per call).
 | NetworkRunner wired | `NeuronVariant::Renshaw` |
 | `create_neuron("Renshaw")` | Yes |
 | `supported_models()` | Includes "Renshaw" |
-| Behavior tests | Rust engine 14; Python model 4; Go service 4; Rust safety 6 |
+| Behaviour tests | Rust engine 14; Python model 4; Go service 4; Rust safety 6 |
 | Pipeline integration | Covered by `create_neuron_all_supported` |
 | Benchmark | `renshaw_1k_steps`: **4.92 ms** median (4.92 µs/step), i5-11600K |
 

@@ -117,7 +117,7 @@ isolation:
 Every trajectory has little-endian int64 SHA-256
 `b5c84ffb7167e23d9ba3a1e4290aa93326649bd65087781e491a237ab347a4f4`.
 The measured and same-host auto order is Rust, Mojo, Julia, Go, then Python.
-The artifact records all raw samples, source hashes, the exact loaded
+The artefact records all raw samples, source hashes, the exact loaded
 Rust/Go/Mojo binary hashes and sizes, runtime versions, affinity, governor, and
 load averages. These numbers are local non-exclusive regression evidence, not
 a production speed claim or hardware measurement.
@@ -132,19 +132,19 @@ The catalogue emitter produces `sc_integerqifneuron.v`, its port-only formal
 harness, and `sc_integerqifneuron.sby`. The depth-4 BMC proves the declared
 bounded reset/spike and signed-state safety properties. It does not prove
 unbounded equivalence, absence of overflow for arbitrary external RTL inputs,
-synthesis timing, placement, power, or physical-device behavior.
+synthesis timing, placement, power, or physical-device behaviour.
 
 ## Scope boundary
 
 - The soma receives the already-computed integer `I(t)`. The paper's Eq. 3
-  synaptic-current generator is network-level behavior and is not hidden in
+  synaptic-current generator is network-level behaviour and is not hidden in
   this neuron.
 - Optional source noise is fixed to zero by the enrolled tutorial. This closure
   does not claim a stochastic IQIF variant.
 - The model is deterministic simulation and research RTL, not a medical,
   safety-certified, or deployed neuromorphic device.
 - The benchmark gate currently also reports inherited source-hash drift in
-  other model artifacts. The IQIF gate itself has zero findings.
+  other model artefacts. The IQIF gate itself has zero findings.
 
 ## Reproduction
 

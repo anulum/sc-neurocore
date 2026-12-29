@@ -123,7 +123,7 @@ Key properties verified by tests:
 
 #### 2.2.2 PetriNetEngine (`petri_net.py`)
 
-Maps Stochastic Colored Petri Nets to matrix algebra via two `DenseLayer`
+Maps Stochastic Coloured Petri Nets to matrix algebra via two `DenseLayer`
 instances:
 
 ```text
@@ -315,7 +315,7 @@ through a single SIMD-accelerated bitstream engine. The ones we looked at:
   Dense float operations, not native bitstream.
 - **OpenHD** (C++): HDC with binary vectors but no SNN integration.
 - **Brian2** / **Norse**: SNN simulators with no HDC or Petri net support.
-- **CPN Tools**: Colored Petri net simulator with no neural or HDC capability.
+- **CPN Tools**: Coloured Petri net simulator with no neural or HDC capability.
 
 SC-NeuroCore v3.7 is, to our knowledge, the first engine where:
 

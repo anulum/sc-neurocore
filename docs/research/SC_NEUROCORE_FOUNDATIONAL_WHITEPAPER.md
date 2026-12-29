@@ -40,7 +40,7 @@ We introduce a library that moves beyond simple SC primitives to provide a **Ful
 
 ## 2. Architecture
 
-The framework is organised into 7 concentric domains of abstraction, designed to bridge the micro-scale of physics with the macro-scale of civilization management.
+The framework is organised into 7 concentric domains of abstraction, designed to bridge the micro-scale of physics with the macro-scale of civilisation management.
 
 ### 2.1 Core Neuromorphic (The Soma)
 
@@ -68,7 +68,7 @@ For distributed existence, we provide:
 
 - **Interstellar DTN:** Delay-Tolerant Networking for light-year latencies.
 - **Dyson Grid:** Energy routing for stellar-scale harvesters.
-- **Kardashev Estimator:** Metrics for civilization-level energy throughput.
+- **Kardashev Estimator:** Metrics for civilisation-level energy throughput.
 
 ## 3. Methodology
 

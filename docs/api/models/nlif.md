@@ -61,5 +61,5 @@ polyglot surfaces.
 
 The dedicated NLIF test module asserts configuration rejection, non-finite
 current rejection before state mutation, reset parameter preservation,
-candidate-first RK4 dynamics, and spike reset behavior. Current module test
+candidate-first RK4 dynamics, and spike reset behaviour. Current module test
 count: 65.

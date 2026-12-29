@@ -31,7 +31,7 @@ Three neuromodulators with environmental feedback:
 | Chemical | Baseline | Effect |
 |----------|----------|--------|
 | Dopamine (DA) | 0.5 | Lowers threshold (excitation) |
-| Serotonin (5-HT) | 0.5 | Reduces noise (stabilization) |
+| Serotonin (5-HT) | 0.5 | Reduces noise (stabilisation) |
 | Norepinephrine (NE) | 0.1 | Increases noise + gain (exploration) |
 
 `update_levels(reward, stress)` adjusts chemicals. `modulate_neuron(params)` returns modified parameters.

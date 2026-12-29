@@ -79,7 +79,7 @@ binary trace with a matching integer event count.
 | Registered/folded RTL | signed Q32.0 comparator datapaths | complete encoded truth vector exact |
 | SymbiYosys | port-only depth-4 Z3 reset safety | `PASS` |
 
-The independent reference artifact is
+The independent reference artefact is
 `src/sc_neurocore/neurons/reference_trace_data/mcculloch_pitts_1943_truth_table.json`.
 It pins eight source rows and their canonical SHA-256
 `2aebd2a5ed6ea8a9409b7452d603441d91e2c8b610da8446668452492ee73db4`.
@@ -103,7 +103,7 @@ general negative-weight neuron.
 
 `benchmarks/bench_model_mcculloch_pitts.py` measures a deterministic
 200,000-row count/veto pattern through all five public dispatchers. The
-artifact binds the exact event vector and count, workload hashes, all source
+artefact binds the exact event vector and count, workload hashes, all source
 hashes, and the loaded Rust/Go/Mojo binary hashes. Its single-logical-CPU
 affinity is explicitly non-exclusive: timings are local regression evidence,
 not a production speed claim or hardware measurement.
@@ -125,7 +125,7 @@ claim exclusive isolation.
   network responsibilities. No fake state is inserted to simulate them.
 - Q32.0 co-simulation proves the enrolled count/sentinel protocol. The bounded
   formal job does not prove unbounded equivalence, synthesis timing, FPGA
-  placement, power, or physical-device behavior.
+  placement, power, or physical-device behaviour.
 - The implementation is a deterministic research primitive, not a medical or
   safety-certified device.
 

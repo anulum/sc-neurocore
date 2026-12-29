@@ -102,7 +102,7 @@ $$\frac{d[Ca]}{dt} = -\frac{(I_{Ca_T} + I_{Ca_N})_{inward} \cdot 0.001}{\text{vo
 | NetworkRunner wired | `NeuronVariant::Golgi` |
 | `create_neuron("GolgiCell")` | Yes |
 | `supported_models()` | Includes "GolgiCell" |
-| Behavior tests | Rust engine 21; Python model 4; Go service 3; Rust safety 5 |
+| Behaviour tests | Rust engine 21; Python model 4; Go service 3; Rust safety 5 |
 | Benchmark | `golgi_1k_steps`: **2.96 ms** median (2.96 µs/step), i5-11600K |
 
 ---

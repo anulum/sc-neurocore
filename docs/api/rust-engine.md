@@ -107,7 +107,7 @@ documents Python backend selection and device qualification.
 Weight replacements and caller-owned batch output commit only after complete
 success. The existing Rust convenience signatures remain available; constructor,
 weight-copy and refresh convenience methods retain their documented panic
-behavior. Python bindings use the fallible paths and Python-owned outputs.
+behaviour. Python bindings use the fallible paths and Python-owned outputs.
 
 ## Fallible GPU dense storage
 
@@ -122,9 +122,9 @@ With the `gpu` feature, `gpu::GpuDenseLayer::try_new_checked` returns a typed
 storage before submitting the original Philox shader kernels. Construction
 checks shader index widths, device buffer limits and dispatch limits. A zero
 sample batch returns an empty result. Calls sharing persistent GPU buffers
-serialize submission and readback; rejected shapes leave packed weights intact.
+serialise submission and readback; rejected shapes leave packed weights intact.
 The original Rust convenience signatures remain available with documented panic
-behavior. Python uses the checked methods and separately owned list outputs.
+behaviour. Python uses the checked methods and separately owned list outputs.
 
 GPU feature qualification requires the dedicated Rust integration surface and
 an installed GPU-feature wheel for the Python surface:
@@ -240,7 +240,7 @@ document `tools/engine_abi_inventory.py`, which captures the facade and compiled
 module after wheel installation. Its installed-origin guard refuses a checkout
 facade; retained captures include module hashes, complete interface metadata and
 exact alias identities. Compare inventories under an equal Python/NumPy/feature
-profile, then use per-binding behavioral tests for input layouts, exception and
+profile, then use per-binding behavioural tests for input layouts, exception and
 mutation contracts, numerical goldens and supported pickle state.
 
 The qualified default interface reference is

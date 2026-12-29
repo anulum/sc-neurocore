@@ -131,5 +131,5 @@ gate and conductance integration hardening:
 - command: `cargo bench --manifest-path engine/Cargo.toml --bench full_bench stellate_1k_steps`
 - hardware: Intel Core i5-11600K @ 3.90 GHz, 6C/12T, verified with `lscpu`
 - Criterion median: `6.075846375 ms` per 1k steps (`6.075846375 µs` per step)
-- artifact:
+- artefact:
   `benchmarks/results/local_i5_11600k_criterion_2026-05-31_stellate_cell.json`

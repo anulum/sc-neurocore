@@ -191,8 +191,8 @@ Available presets: `q17`, `q44`, `q88`, `q412`, `q115`, `q99`, `q1212`,
 
 Auto-generate C/Python host-side drivers that match the bus wrapper register
 map. Includes Q-format encoding/decoding.
-Module and parameter names are sanitized before source emission. Names that
-sanitize to empty or collide after sanitization are rejected, preserving valid
+Module and parameter names are sanitised before source emission. Names that
+sanitise to empty or collide after sanitisation are rejected, preserving valid
 Python classes, C include guards, register constants, and setter functions.
 
 ### Python Driver

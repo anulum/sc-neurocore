@@ -21,7 +21,7 @@ python benchmarks/bench_zenith_e2e.py --scale 100000 1000000 10000000 --rules al
 - **Scale:** `10_000_000` Nodes (Approx **~152 - 228 MB** memory array buffers natively)
 
 > [!WARNING]
-> **Performance Note**: The Torch numbers below reflect the CPU fallback (no CUDA) which utilizes highly-optimized MKL multithreading internally. On GPU, Torch forward/backward would be significantly faster (expected 5-10X faster). GPU Torch results will be added in a follow-up benchmark.
+> **Performance Note**: The Torch numbers below reflect the CPU fallback (no CUDA) which utilises highly-optimised MKL multithreading internally. On GPU, Torch forward/backward would be significantly faster (expected 5-10X faster). GPU Torch results will be added in a follow-up benchmark.
 > The Rust numbers represent purely CPU-bound Rayon multithreaded bounds tracking exact deterministic physics overheads out of process.
 
 ## Parity Bound Verifications

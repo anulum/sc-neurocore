@@ -399,8 +399,8 @@ Path("sc_lif_driver.py").write_text(driver)
 vivado -mode batch -source build.tcl
 ```
 
-Host-driver generation sanitizes module names and parameter names before
-emitting Python or C source. Empty sanitized module names and sanitized
+Host-driver generation sanitises module names and parameter names before
+emitting Python or C source. Empty sanitised module names and sanitised
 parameter-name collisions are rejected before any driver text is returned.
 For the rounding and rejection rules used by runtime register writes, see the
 [SoC integration guide](soc_integration_guide.md).

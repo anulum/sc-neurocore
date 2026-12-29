@@ -144,7 +144,7 @@ select the original retained run to see its files.
 ### Checkpoints and continuation
 
 A portable checkpoint can restore recorded configuration. Full weight restore
-also depends on the declared weight artifacts, digests and architecture.
+also depends on the declared weight artefacts, digests and architecture.
 Distinguish:
 
 | Action | What continues |
@@ -155,7 +155,7 @@ Distinguish:
 | Live attach | A separately admitted change to a running worker |
 
 Do not call a configuration import an exact weight/optimiser resume. Follow
-[Training Monitor](../training-monitor.md#portable-checkpoints) for artifact
+[Training Monitor](../training-monitor.md#portable-checkpoints) for artefact
 requirements, replayable seeds, warm start, exact resume and attach semantics.
 A completed job does not by itself meet an accuracy criterion; use the recorded
 validation result and any criterion declared before the run.

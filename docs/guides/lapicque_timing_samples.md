@@ -90,7 +90,7 @@ backends. It records `diagnostic_mode: true` and the observed instrumentation.
 Instrumentation records describe setup, each measurement return and completion.
 It always sets `performance_admissible: false`. The replay uses CPython's
 OPTIMIZER_ID (slot 5), leaving the debugger, coverage and profiler slots free.
-If an optimizer or JIT already owns slot 5, both modes refuse to displace it.
+If an optimiser or JIT already owns slot 5, both modes refuse to displace it.
 Its success confirms complete raw retention and numerical checks; its timings
 are excluded from performance comparisons. It cannot use another owner's
 monitoring slot, change workload sizes, permit a missing backend or weaken

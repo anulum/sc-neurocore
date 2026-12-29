@@ -6,7 +6,7 @@ Turing-complete symbolic computation using only spiking neurons. LIF neurons con
 
 Each gate maps to a specific LIF configuration:
 
-| Gate | LIF Threshold | Weights | Behavior |
+| Gate | LIF Threshold | Weights | Behaviour |
 |------|--------------|---------|----------|
 | AND | 2 | [1, 1] | Both inputs must fire |
 | OR | 1 | [1, 1] | Either input fires |
@@ -18,7 +18,7 @@ The `SpikeALU` composes these gates into a ripple-carry adder for N-bit integer 
 
 ## Components
 
-- **`SpikeGate`** — Configurable spike logic gate. Supports AND, OR, NOT, NAND, XOR. The `lif_config` property returns LIF neuron parameters that reproduce the gate behavior in simulation.
+- **`SpikeGate`** — Configurable spike logic gate. Supports AND, OR, NOT, NAND, XOR. The `lif_config` property returns LIF neuron parameters that reproduce the gate behaviour in simulation.
 - **`SpikeRegister`** — N-bit register using SR latch pairs (mutual inhibition). Read/write integer values or raw bit arrays.
 - **`SpikeALU`** — N-bit Arithmetic Logic Unit. Operations: `add`, `sub`, `bitwise_and`, `bitwise_or`, `bitwise_xor`, `compare`, `shift_left`, `shift_right`.
 - **`spike_sort`** — Sort integers using a bubble-sort comparison network built from SpikeALU.compare.

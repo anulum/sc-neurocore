@@ -52,7 +52,7 @@ corresponding history sample; asynchronous reset clears history. The graph
 layer samples continuously, with no additional external input handshake.
 
 The Python, Rust, Julia, Go and Mojo runtime references below retain their
-fixed Q8.8 data and Q16.16 accumulator interfaces. Parameterized hardware
+fixed Q8.8 data and Q16.16 accumulator interfaces. Parameterised hardware
 support does not change those CPU APIs. Their default 16/8/32 arithmetic
 continues to use the same contract.
 
@@ -64,7 +64,7 @@ continues to use the same contract.
 | IR graph | `engine/src/ir/graph.rs` | `DclsLayer` operation and `DclsParams` |
 | SystemVerilog emitter | `engine/src/ir/emit_sv.rs` | Emits `sc_dcls_layer_core` with packed tap offsets |
 | Axonal delay RTL | `hdl/sc_dcls_axonal_delay.v` | DCLS-specific delay-line module preserving legacy behaviour |
-| Tent kernel RTL | `hdl/sc_dcls_tent_kernel.v` | Parameterized signed tent weighting; Q8.8/Q16.16 defaults |
+| Tent kernel RTL | `hdl/sc_dcls_tent_kernel.v` | Parameterised signed tent weighting; Q8.8/Q16.16 defaults |
 | Layer core RTL | `hdl/sc_dcls_layer_core.v` | Composes delay lines and tent kernel |
 | Formal harness | `hdl/formal/sc_dcls_layer_core.sby` | Non-negative monotonic-input safety and valid liveness |
 | Cosim reference | `tools/cosim_dcls_q88_vs_pytorch.py` | Python/PyTorch deterministic parity |
@@ -109,7 +109,7 @@ elaboration, not board-level throughput:
 | Bounded formal check | `sby -f hdl/formal/sc_dcls_layer_core.sby` |
 | Python/SystemVerilog benchmark evidence | `benchmarks/bench_dcls_q88_rtl.py` |
 | Rust benchmark evidence | `cargo run --manifest-path engine/Cargo.toml --release --example bench_dcls_q88` |
-| Parameterized kernel outputs and error flags | `pytest tests/test_dcls_parameterized_cosim.py -q` |
+| Parameterised kernel outputs and error flags | `pytest tests/test_dcls_parameterized_cosim.py -q` |
 | Native graph history, live operands and CIRCT receipts | `cargo test --manifest-path engine/Cargo.toml --test test_ir_compound_runtime dcls_dynamic_taps -- --test-threads=1` |
 
 The 2026-06-04 benchmark artefacts are local contract/regression evidence:

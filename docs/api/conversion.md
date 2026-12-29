@@ -84,7 +84,7 @@ F all frames, S all membranes, O final outputs, H requested state/event traces,
 M the largest layer and I one input frame. The bound covers numeric temporaries;
 it excludes caller-owned storage, interpreter and allocator overhead, and is
 not a process-RSS guarantee. Array-like coercion of Python containers precedes
-metadata admission; existing array metadata is inspected without materializing
+metadata admission; existing array metadata is inspected without materialising
 broadcast views. `run` generates frames in blocks of at most 64 timesteps.
 An empty batch performs no timestep iteration, including at `T=2**53`.
 Native encoded runs longer than 64 steps additionally reserve
@@ -111,7 +111,7 @@ ordering, set `SC_NEUROCORE_IF_BENCHMARK` to the complete JSON emitted by
 bytes of the imported `sc_neurocore` package and of the comparison scripts that ran, so
 a report captured from byte-identical sources is admitted in either location. Auto verifies
 the same CPU, Python/NumPy versions, uninstrumented measurement, current source bytes
-and every configured native artifact. All five providers must have the same complete
+and every configured native artefact. All five providers must have the same complete
 20-workload response digests; workload medians and the aggregate are recomputed from
 positive raw samples. Stale, malformed or incompatible explicit reports raise
 `RuntimeError`; a different CPU retains the static order. The measured native order
@@ -154,7 +154,7 @@ calling the runtime does not build or download them. Go exposes the same ABI-one
 result contract through its C shared library. Julia uses managed JuliaCall
 entry points; Mojo provides the same C ownership ABI through an explicitly built library.
 Normal garbage collection releases an owner after its last view expires.
-Forced finalization at interpreter exit is disabled, preserving retained views
+Forced finalisation at interpreter exit is disabled, preserving retained views
 during other exit hooks; process teardown reclaims any remaining storage.
 
 ## Python Julia replay
@@ -165,7 +165,7 @@ installed Python `juliacall` version. Its `Manifest.toml` must resolve that same
 version. The adapter checks these files and refuses drift; it does not install
 packages or resolve the project.
 Conflicting `python -X` overrides for Julia's executable, project, worker count,
-signal handling or initialization are refused before JuliaCall imports.
+signal handling or initialisation are refused before JuliaCall imports.
 An existing runtime must actually have one default-pool worker and
 managed signal handling enabled; changing environment variables after startup
 cannot make an incompatible runtime eligible.
@@ -602,8 +602,8 @@ pinned processes. Twenty fixed seeded workloads cover single/dense stacks,
 full state/event traces, both output modes, empty timesteps and 129-step
 constant/Poisson encoders. Every response bit must match NumPy before a sample
 is accepted. Each record binds shaped input/output digests, raw timings, current
-source bytes and installed native artifact bytes. The report is published
-atomically only after all five runtimes pass and sources/artifacts remain
+source bytes and installed native artefact bytes. The report is published
+atomically only after all five runtimes pass and sources/artefacts remain
 unchanged; worker stdout/stderr are retained even when a comparison fails.
 
 Latency includes public-call admission, encoding where applicable, native

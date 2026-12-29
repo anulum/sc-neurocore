@@ -19,10 +19,10 @@ sub-steps; invalid state, parameters, current, rates, or candidates fail before
 state mutation.
 
 The common model name reflects the Connor-Stevens experimental/model lineage.
-The exact maintained numerical parameterization is the five-branch crustacean
+The exact maintained numerical parameterisation is the five-branch crustacean
 axon model of Connor, Walter, and McKown (1977), Appendix A. Candidate-first
 RK4, the macro-step observation grid, and sampled threshold events are
-repository numerical specializations rather than source-paper solver claims.
+repository numerical specialisations rather than source-paper solver claims.
 
 ## Equations
 

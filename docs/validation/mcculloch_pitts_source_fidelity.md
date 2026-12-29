@@ -106,7 +106,7 @@ activates inhibition. It fails if a backend is missing, an event differs, a
 count differs, the process is unpinned without acknowledgement, or the
 standalone Rust safety module fails.
 
-The committed artifact records raw samples, exact input and output hashes,
+The committed artefact records raw samples, exact input and output hashes,
 source hashes, loaded Rust/Go/Mojo binary hashes and sizes, runtime versions,
 affinity, governor and load averages. The run uses one logical CPU without
 claiming exclusive isolation. Its timing fields are local regression evidence,
@@ -129,7 +129,7 @@ The catalogue emitter produces `sc_mccullochpittsneuron.v`, its port-only
 formal harness and `sc_mccullochpittsneuron.sby`. The depth-4 BMC proves the
 declared reset-spike safety property. It does not prove unbounded equivalence,
 absence of overflow for arbitrary invalid external encodings, synthesis
-timing, placement, power or physical-device behavior.
+timing, placement, power or physical-device behaviour.
 
 ## Scope boundary
 

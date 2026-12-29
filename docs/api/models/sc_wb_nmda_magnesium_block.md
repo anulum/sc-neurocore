@@ -1,6 +1,6 @@
 # SC WB plus NMDA magnesium-block recurrence
 
-`SCWBNMDAMagnesiumBlockNeuron` preserves the complete behavior formerly
+`SCWBNMDAMagnesiumBlockNeuron` preserves the complete behaviour formerly
 published under `NMDANeuron`: a Wang–Buzsáki-style fast-spiking membrane, the
 Jahr–Stevens magnesium-block factor, an input-driven saturating NMDA target,
 asymmetric gate relaxation, and a threshold reset.
@@ -24,7 +24,7 @@ s_nmda = 0.025
 
 Python, production Rust/PyO3, standalone safety Rust, Go, Julia, and executable
 Mojo preserve this recurrence. A separate descriptor, paired schema,
-independent project receipt, behavior evidence, and benchmark custody keep it
+independent project receipt, behaviour evidence, and benchmark custody keep it
 distinct from the Wang 1999 source identity.
 
 The hardware profile is a signed-Q32.32 FSM. A `start` pulse latches one applied

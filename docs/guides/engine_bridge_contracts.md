@@ -20,7 +20,7 @@ Batch NumPy encoding, fixed-point batch simulation, network population stepping
 and Kuramoto baseline/SSGF stepping share the existing global Rayon pool.
 Worker creation failures raise `MemoryError` with
 `parallel execution resources cannot be allocated`; restoring resources permits
-another initialization attempt in the same process. `set_num_threads(0)` leaves
+another initialisation attempt in the same process. `set_num_threads(0)` leaves
 lazy default selection unchanged. A successful explicit thread configuration
 remains fixed, and another configuration attempt retains its `ValueError`.
 Kuramoto validates the timestep and SSGF matrices before starting workers. A
@@ -45,7 +45,7 @@ index in every block before changing the output. Short row pointers, negative
 or decreasing offsets, out-of-range columns and mismatched block lists raise
 `ValueError` before worker admission. Unused trailing CSR storage remains
 accepted. Empty outputs stay lazy; an empty multi-block sum retains its
-original `y += 0.0` floating-point behavior without starting workers.
+original `y += 0.0` floating-point behaviour without starting workers.
 Dense layer construction validates its positive bitstream length, input count
 and neuron count, then admits the shared pool before packing random weights.
 Worker refusal raises the same recoverable `MemoryError` and permits a fresh
@@ -59,7 +59,7 @@ pickle, shallow copy and deep copy with `TypeError`. A refusal preserves weights
 and inference, permits subsequent weight updates and leaves independent layers
 unchanged. Installed-wheel checks pin these contracts in
 `tests/test_dense_layer_engine_binding_serialization.py`; class-reference
-serialization does not imply support for persisting a live layer.
+serialisation does not imply support for persisting a live layer.
 
 The Python `GpuLifBatch` and `GpuIzhikevichBatch` runners validate nonempty
 output products, shader indices, device buffer capacity and workgroup limits
@@ -71,10 +71,10 @@ and same-instance retries retain their established behaviour.
 output admission, including for empty outputs. Bit widths outside `[1, 16]`,
 fractional precision at or above the bit width and negative refractory periods
 raise the same `ValueError` messages as the CPU batch interface.
-Optimizer search requires at least one layer and a scoring weight for every
+Optimiser search requires at least one layer and a scoring weight for every
 layer. Empty searches and short weight lists raise `ValueError` before candidate
 construction, including when `max_iter=0`; they cannot abort the interpreter.
-Trailing weights retain their existing score-normalization semantics. The
+Trailing weights retain their existing score-normalisation semantics. The
 public Rust search returns `None` for these malformed dimensions or an empty
 candidate list. Accepted seeded searches retain their configurations and scores.
 Pareto extraction checks that power and score columns cover every LUT entry
@@ -83,7 +83,7 @@ starts workers only for at least two strands. Ising energy batches, annealing
 reads and gauge generation admit workers for nonempty work; their empty results
 stay lazy. Active annealing refuses a coupling with exactly one endpoint outside
 the qubit range before sampling, while wholly out-of-range ignored edges and
-zero-read results retain their existing behavior.
+zero-read results retain their existing behaviour.
 Differentiable dense construction parses the surrogate first, validates positive
 layer dimensions, then admits workers before allocating weights. Successful
 construction fixes the shared pool for forward, backward and weight refresh;
@@ -246,7 +246,7 @@ Rust callers can use `bitstream::pack_fast_into` or `simd::pack_dispatch_into`
 to fill an existing buffer without allocating intermediate storage. The
 buffer must contain exactly `ceil(input_length / 64)` words. A mismatch
 returns an error before mutation; success overwrites every word. Existing
-vector-returning Rust APIs retain their signatures and allocator behavior.
+vector-returning Rust APIs retain their signatures and allocator behaviour.
 `pack_bitstream` retains a flat Python word list for one-dimensional sequences
 and a list of word lists for nested sequences, including ragged and empty rows.
 Its unsigned-byte extraction still accepts byte buffers and index-based Python
@@ -284,7 +284,7 @@ comparison. A byte that equals the threshold is settled by one more draw against
 the rest of the probability below 1/256; the draws of a 1024-byte batch follow its
 bytes. A probability that is a multiple of 1/256 has no rest and keeps the words it
 had up to 4.3.0. Scalar and NumPy encoders have distinct seeded traces;
-clamped endpoints and NaN retain each encoder's sampling behavior.
+clamped endpoints and NaN retain each encoder's sampling behaviour.
 
 The measured seeded fixtures exercise both entry points at bit-word and SIMD
 batch boundaries, including wrapping seeds and nonfinite probabilities. Rust
@@ -310,7 +310,7 @@ an empty array for zero length. Its input can be read-only.
 Nested `original_shape=(batch, length)` checks the batch count and selects the
 per-row length. Without it, the per-row length is `original_length // batch`;
 an empty batch remains empty. Extra packed words and unused high bits retain
-their existing ignored-tail behavior. Insufficient storage raises `ValueError`
+their existing ignored-tail behaviour. Insufficient storage raises `ValueError`
 with `packed words do not cover original_length` before output is published.
 An output dimension exceeding `numpy.intp` raises `MemoryError` with
 `unpacked bitstream cannot be allocated`. The NumPy reference follows the
@@ -349,7 +349,7 @@ same interpreter. Actual Linux process-limit contracts exercise input growth,
 bundle references, packed outputs, both rotation buffers and Python list output.
 They do not qualify allocation behaviour on other operating systems.
 
-XOR, in-place XOR and normalized Hamming distance require equal logical lengths.
+XOR, in-place XOR and normalised Hamming distance require equal logical lengths.
 Bundling requires at least one vector and equal lengths for every vector.
 These refusals raise `ValueError` before reading another vector's packed words
 or modifying an input. Valid partial-word vectors retain zero padding through
@@ -452,7 +452,7 @@ The model's co-simulation tests provide the separate RTL comparison.
 
 `tests/test_energy_lif_engine_binding.py` exercises all 16 native constructor
 fields, positional/keyword equivalence, two-state dictionaries, batch arrays,
-reset continuation and serialization refusal. Twenty configurations compare
+reset continuation and serialisation refusal. Twenty configurations compare
 the real Python model with the native class and batch. The same configurations
 exercise all five public backend routes in
 `tests/test_energy_lif_backend_configuration.py`, retaining exact events and
@@ -543,7 +543,7 @@ The direct batch checks configuration and layout before allocating its
 `float64` residual and `int32` event arrays. Both arrays own independent writable
 NumPy storage. Dedicated allocation tests exercise both real Linux allocation
 failures, layout refusal under pressure, partial release and subsequent retry.
-The input and serialization modules separately pin scalar conversion, NumPy
+The input and serialisation modules separately pin scalar conversion, NumPy
 layout/dtype/rank refusal, class identity and instance pickle/copy refusal.
 These contracts preserve the distinct SC compatibility identity; they do not
 promote it to the sampled APSDM source model or qualify other platforms.
@@ -595,12 +595,12 @@ still require separately retained producer evidence.
 
 Capture and comparison do not execute pickle data. Dedicated runtime tests check
 actual global pickle roundtrips; each binding's tests cover supported instance
-state or its explicit refusal. Interface equality also needs separate behavioral
+state or its explicit refusal. Interface equality also needs separate behavioural
 evidence for shape, dtype, contiguity, exceptions, numerical results and error
 atomicity. A metadata capture alone cannot establish those contracts.
 
 The wheel test matrix captures this interface after installation from a consumer
-directory and retains `engine-abi-<os>-py<version>` artifacts. These measured
+directory and retains `engine-abi-<os>-py<version>` artefacts. These measured
 captures identify each tested installation; a stored capture is a compatibility
 baseline only after its source, wheel and runtime profile have been qualified.
 
@@ -671,10 +671,10 @@ and `reset` methods. The fixed-point CSR simulator is separately exported as
 `FixedPointBrunelNetwork`; its constructor takes connectivity arrays and LIF
 parameters, and `run(n_steps)` returns a one-dimensional `uint32` array of spike
 counts. The scaling benchmark uses this explicit fixed-point class. The two
-classes have distinct native names and global serialization identities.
+classes have distinct native names and global serialisation identities.
 
 `FixedPointBrunelNetwork` instances refuse pickle with `TypeError` for every
-protocol supported by Python. A refused serialization leaves the network's
+protocol supported by Python. A refused serialisation leaves the network's
 next spike-count trace unchanged; the class itself still round-trips as a
 global reference.
 
@@ -763,7 +763,7 @@ arguments to the canonical simulator can change their meaning or fail.
 
 ## Configured retained normalized energy-LIF
 
-`SCNormalizedEnergyLIFNeuron` is the retained two-state normalized-energy
+`SCNormalizedEnergyLIFNeuron` is the retained two-state normalised-energy
 exact-flow profile. Its eleven constructor fields include initial voltage and
 energy, resting/reset/threshold voltage, both time constants, event depletion,
 equilibrium energy, resistance and step size. It retains a level-triggered event
@@ -781,7 +781,7 @@ Rust exposes checked `try_reset`; the native Python method retains its
 None-returning successful reset.
 
 The batch returns independent owning float64 voltage/energy arrays and int32
-events; normalized five-runtime dispatch retains int64 events. Configuration
+events; normalised five-runtime dispatch retains int64 events. Configuration
 and readable contiguous input are checked before allocation. Empty batches keep
 exact initial finals. Go/Mojo caller-buffer functions and Julia simulation also
 refuse invalid empty-batch configuration before final-state writes. Native class
@@ -823,7 +823,7 @@ outputs, input preservation and successful retry. Reversed input retains its
 `TypeError` refusal before allocation. These observations do not qualify
 allocator behaviour on other operating systems.
 
-Configured class/batch/reset, input layout, serialization refusal and actual
+Configured class/batch/reset, input layout, serialisation refusal and actual
 five-runtime traces have dedicated contracts. Events remain exact and the
 floating envelope stays `2e-12`, including accepted timesteps larger than the
 time constants. See the [retained model reference](../api/models/sc_non_resetting_adaptive_lif.md)
@@ -854,13 +854,13 @@ Configuration and shape refusals precede parallel worker startup.
 An inventory must retain these differences. Qualify each Python/NumPy, operating
 system and engine-feature profile used for comparison; inherited Python protocol
 members and optional native exports can vary with that profile. Matching names
-or successful global-reference serialization does not establish matching model
-dynamics or support for serializing a live neuron instance.
+or successful global-reference serialisation does not establish matching model
+dynamics or support for serialising a live neuron instance.
 
 ## Native graph observation windows
 
 The typed `sc_neurocore_engine.ir` bridge exposes `popcount` for integer counts
-and `decode` for normalized Q8.8 probability words. Temporal stream lengths
+and `decode` for normalised Q8.8 probability words. Temporal stream lengths
 count clock samples; packed integer widths count simultaneous bits. A completed
 window holds until the next completion, and asynchronous reset discards a
 partial window. `ScGraph.emit_mlir()` uses the native CIRCT emitter; primitive

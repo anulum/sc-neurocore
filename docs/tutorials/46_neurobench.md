@@ -194,7 +194,7 @@ We publish measured numbers only. The SHD number is documented in
 [`validation/neurobench_shd.md`](../validation/neurobench_shd.md) and backed by
 `benchmarks/results/neurobench_shd_results.json`. DVS Gesture remains outside
 the committed benchmark evidence set and should not be used in public
-performance claims until a reproducible artifact lands.
+performance claims until a reproducible artefact lands.
 
 ## References
 

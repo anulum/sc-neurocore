@@ -325,7 +325,7 @@ compute cycles for the 64x32 dense contract.
 | Huber-Braun 1998 | 1k | 71.4 µs | **71.4 ns** | 1 | Temperature-sensitive cold receptor |
 | Prescott 2008 | 10k | 537 µs | **53.7 ns** | 1 | Type I/II/III excitability tuning |
 | GLIF (Allen) | 10k | 363 µs | **36.3 ns** | 1 | LIF + threshold adapt + ASC |
-| GIF population | 10k | 368 µs | **36.8 ns** | 1 | Escape-rate generalized IF |
+| GIF population | 10k | 368 µs | **36.8 ns** | 1 | Escape-rate generalised IF |
 | Mihalas-Niebur 2009 | 10k | 486 µs | **48.6 ns** | 1 | Source equations 2.1–2.2, panel-M profile |
 | SC scaled-reset adaptive IF | 10k | 570 µs | **57.0 ns** | 1 | Count-neutral retained project recurrence |
 

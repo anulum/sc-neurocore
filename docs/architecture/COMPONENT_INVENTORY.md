@@ -207,4 +207,4 @@ that are planned but not yet implemented in this repository.
 
 ## 7. Deployment
 
-- `deploy/`: Dockerfile and Compose configuration for containerization.
+- `deploy/`: Dockerfile and Compose configuration for containerisation.

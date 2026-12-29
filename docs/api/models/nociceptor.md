@@ -106,7 +106,7 @@ The model rejects non-finite input and corrupted internal state without mutating
 | nociceptor_10k_steps | 259.48 µs |
 | Per step | **25.95 ns** |
 
-The step function evaluates one closed-form membrane relaxation, one threshold comparison, and conditional exact sensitisation decay or capped spike-triggered buildup. The local Criterion artifact is `benchmarks/results/local_i5_11600k_criterion_2026-05-31_nociceptor.json`.
+The step function evaluates one closed-form membrane relaxation, one threshold comparison, and conditional exact sensitisation decay or capped spike-triggered buildup. The local Criterion artefact is `benchmarks/results/local_i5_11600k_criterion_2026-05-31_nociceptor.json`.
 
 ---
 

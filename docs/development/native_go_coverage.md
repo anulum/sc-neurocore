@@ -22,7 +22,7 @@ statements and remain visible in the full native function reports.
 
 ## Run inside an admitted allocation
 
-Use an unoptimized Linux Python with its installed GNU Readline module, this
+Use an unoptimised Linux Python with its installed GNU Readline module, this
 checkout's normal development dependencies and the exact Go version declared in
 `src/sc_neurocore/accel/go/go.mod`. Build the
 two Mojo MAT images from the same checkout in the same job, using the existing
@@ -54,7 +54,7 @@ python -I -B -m coverage run \
 
 The output directory must be new, outside the checkout, on admitted storage,
 and contain no comma (Go's native input-list separator). The tool creates
-exclusive command receipts and a separate native-artifact namespace. An
+exclusive command receipts and a separate native-artefact namespace. An
 existing output allocation is refused. It does not grant resources, acquire a
 machine lease, change cooling or qualify a recovery controller. The caller
 retains responsibility for the complete allocation, memory/disk limits and
@@ -127,7 +127,7 @@ image, environment or refusal check and supplies no manufactured counters.
 CI joins the Linux gate's own counters with real unsupported-platform API/CLI
 refusals from the independent `native-go-windows-refusal` job. It has its own
 checkout, pinned Python/Go, hashlocked dependencies, counter directory and
-artifact, outside SHD coverage. Its labelled 20-minute governance ceiling
+artefact, outside SHD coverage. Its labelled 20-minute governance ceiling
 reserves four minutes for clock-origin skew, cancellation and evidence upload;
 the inner timeout also subtracts actual elapsed setup time. Failed or timed-out
 refusals retain their own budget and terminal records. The aggregate requires
@@ -146,11 +146,11 @@ source cohort, no excluded statements, and the native coverage tool's final
 An explicit temporary bootstrap is generated only under the gate allocation.
 It is never installed as a repository or global `sitecustomize.py`. The gate
 passes a closed base environment to its own consumers. Before declaring it,
-the producer initializes the actual installed Readline module used by Pytest
+the producer initialises the actual installed Readline module used by Pytest
 capture and reads its real `COLUMNS` and `LINES` from libc's environment. These
 must be canonical positive ASCII integers; missing or invalid metadata refuses
 the gate. Their actual values are declared in every consumer base, without an
-invented terminal size. An exclusive first-initialization record retains the
+invented terminal size. An exclusive first-initialisation record retains the
 actual module image/hash, producer PID, prior import state, Python-cache match
 flags and declaration call stack. Every later declaration requires that same
 module and terminal pair; later drift refuses before a consumer is launched. Readline can update the native environment while
@@ -192,12 +192,12 @@ The gate exercises actual missing-image, wrong-digest, ordinary-image,
 closed-environment, missing-tool, corrupt-native-metadata, omitted-source and
 zero-counter refusals. It also refuses a native output path that would collide
 with command receipts **before launching a child**; that case has no invented
-native exit status. Existing source, images and prior artifacts are preserved.
+native exit status. Existing source, images and prior artefacts are preserved.
 
 `result.json` is created only after the complete gate succeeds. Raw native
 metadata/counters, complete text/function/debug reports, command argv/status,
 process observations, source hashes and failed-control receipts stay under the
-allocation. A failed job can retain partial artifacts without a success
+allocation. A failed job can retain partial artefacts without a success
 result. Do not reuse its output directory or relabel an earlier failure.
 
 The compressed reports under `tests/fixtures/go_mat_coverage/` are historical,
@@ -234,7 +234,7 @@ The native Go gate runs before the existing final Stage/Preserve shard-coverage
 pair, whose original `if: matrix.coverage` conditions remain intact. GitHub
 Actions applies its default `success()` status check to those conditions: if
 the native gate fails, shard 8 fails and those two ordinary coverage steps are
-skipped. Its ordinary shard-8 coverage artifact is therefore absent, and the
+skipped. Its ordinary shard-8 coverage artefact is therefore absent, and the
 coverage union fails on the missing shard; partial ordinary coverage is not
 reported as a successful union. The separate native-evidence upload retains
-its explicit `always()` guard and keeps the failed native run's raw artifacts.
+its explicit `always()` guard and keeps the failed native run's raw artefacts.

@@ -27,7 +27,7 @@ transition kernel.
 
 Methods:
 
-- `set_initial_delta(x_0)` — initialize all walkers at a point in `[0, L]`
+- `set_initial_delta(x_0)` — initialise all walkers at a point in `[0, L]`
 - `set_initial_distribution(f, n_grid)` — sample a non-negative finite density
 - `step(n_substeps)` — advance reflected Brownian paths
 - `evolve_to(T)` — advance monotonically to a finite target time

@@ -119,7 +119,7 @@ Only the dedicated model test file is used.
 
 ## Benchmark
 
-The benchmark script is `benchmarks/bench_gif_population.py`. It records Python reference throughput, Rust PyO3 throughput when available, and a hyperpolarized silent-path parity check. The current evidence file is `benchmarks/results/bench_gif_population.json`.
+The benchmark script is `benchmarks/bench_gif_population.py`. It records Python reference throughput, Rust PyO3 throughput when available, and a hyperpolarised silent-path parity check. The current evidence file is `benchmarks/results/bench_gif_population.json`.
 
 Run:
 

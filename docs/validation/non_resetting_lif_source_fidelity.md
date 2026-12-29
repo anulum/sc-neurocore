@@ -46,7 +46,7 @@ within `2e-12`, with byte-identical Rust/Julia/Go results for both enrolled
 | source MAT(1) | 0.7 nA | 4 | `7.11e-15` |
 | retained SC model | 20 | 577 | `2.92e-13` |
 
-Both committed artifacts bind their source files and loaded Rust/Go/Mojo
+Both committed artefacts bind their source files and loaded Rust/Go/Mojo
 binaries. They are loaded-host, non-isolated regression evidence and make no
 production-speed claim.
 
@@ -59,7 +59,7 @@ the optimised netlist across the checked input sequence. At depth 12,
 Yices checks reset, state bounds and event responses for MAT(1). The
 SC adaptive LIF job uses cvc5 at the same depth.
 
-The optimized-netlist result is sequence-bounded, not universal formal
+The optimised-netlist result is sequence-bounded, not universal formal
 equivalence. The formal jobs do not establish binary64 equivalence. Timing,
 PPA, device, board, and physical-silicon evidence remain open.
 

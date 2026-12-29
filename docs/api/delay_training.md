@@ -87,7 +87,7 @@ with torch.no_grad():
 | `step(x)` | Tensor | Process one timestep. x: (batch, in) or (in,) |
 | `reset()` | None | Clear spike history. Call between sequences, and before another batch size |
 | `detach_history()` | None | Keep the recent inputs, cut their gradient (truncated backpropagation) |
-| `delays_int` | LongTensor | Quantized integer delays for hardware |
+| `delays_int` | LongTensor | Quantised integer delays for hardware |
 | `to_nir_delay_array()` | ndarray | Flat float64 array for Projection, input by input |
 
 ## Example: sequence classifier with delays

@@ -11,7 +11,7 @@
 `scpn_neurocore` is the canonical Python namespace for SC-NeuroCore bridge
 surfaces consumed by SCPN repositories. It is intentionally separate from the
 core `sc_neurocore` simulation package: `sc_neurocore` hosts the neuromorphic
-engine, while `scpn_neurocore` hosts source-facing artifacts and datastream
+engine, while `scpn_neurocore` hosts source-facing artefacts and datastream
 packets for cross-repository SCPN workflows.
 
 The previous unseparated namespace spelling is no longer an active tracked
@@ -32,7 +32,7 @@ exports from `scpn_neurocore` are resolved lazily when requested.
 
 ## Artifact Contract
 
-The bridge loaders return `QPUBridgeArtifact` objects. Each artifact carries:
+The bridge loaders return `QPUBridgeArtifact` objects. Each artefact carries:
 
 - `K_nm`: finite, symmetric, non-negative coupling matrix with zero diagonal.
 - `omega`: finite natural-frequency vector matching `K_nm.shape[0]`.
@@ -40,7 +40,7 @@ The bridge loaders return `QPUBridgeArtifact` objects. Each artifact carries:
 - `layer_assignments`: per-oscillator integer layer labels.
 - `source_mode`, `source_name`, `normalization`, and `extraction_method`.
 - `source_timestamp` or `replay_id`.
-- stable SHA-256 hashes for numerical arrays and the full artifact payload.
+- stable SHA-256 hashes for numerical arrays and the full artefact payload.
 
 Publication-safe modes are `recorded`, `replay`, `curated`, and `derived`.
 Smoke-test modes are `synthetic`, `simulation`, and `fixture`; they are useful
@@ -51,7 +51,7 @@ for interface health checks but are not publication evidence.
 `scpn_neurocore.build_datastream_packet` takes a waveform and a binary
 spike raster with the same shape. Each row is a time step and each column
 is a channel. The packet contains SHA-256 digests and metrics for both
-compressed streams, telemetry summaries, an optional QPU artifact hash
+compressed streams, telemetry summaries, an optional QPU artefact hash
 and optional optimiser observations. Keep the encoded bytes separately
 if a consumer needs to decode them.
 

@@ -40,7 +40,7 @@ a claim that the paper prescribed RK4 or that timestep.
 
 The former repository recurrence omitted the whole-cell capacitance divisor.
 It remains available as `SCUnitCapacitanceRespiratoryNeuron`, which is
-equivalent to the historical `C=1` RK4 behavior. It is count-neutral and carries
+equivalent to the historical `C=1` RK4 behaviour. It is count-neutral and carries
 no Butera-paper attribution. The SC identity has an independent public
 registration, descriptor, paired schema, project receipt, native safety and
 runtime surfaces, documentation, and benchmark; it is not a hidden alias.

@@ -49,7 +49,7 @@ and receipt are verified and the current graph is revalidated on the server.
 Different-account metadata cannot select, adopt or enter a new save of the
 previous actor's recovery. Logout clears account-owned graph recovery.
 See [background graph jobs](network-canvas.md#background-graph-jobs) for recovery,
-cancellation and export behavior.
+cancellation and export behaviour.
 
 ### Storage Format
 
@@ -156,11 +156,11 @@ git state. API details and envelope examples are in
 
 `/api/pipeline/run` executes through the Studio local worker manager. It keeps
 the synchronous pipeline response used by the Network Canvas and also records a
-`studio-pipeline` Admin queue job with the path-free result artifact
+`studio-pipeline` Admin queue job with the path-free result artefact
 `pipeline/result.json`. The Network Canvas displays the same action-evidence
 contract beside the terminal pipeline result, including evidence
 classification, action kind, status, target, step, replay route, and the
-`pipeline/result.json` plus `pipeline/evidence.json` artifact names.
+`pipeline/result.json` plus `pipeline/evidence.json` artefact names.
 
 ### POST /api/project/save
 

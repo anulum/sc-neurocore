@@ -5,9 +5,9 @@
 
 ## Identity and recurrence
 
-This class preserves the exact behavior formerly exposed as
+This class preserves the exact behaviour formerly exposed as
 `NonResettingLIFNeuron`. It is an SC project model, not Kobayashi MAT(1), a
-Jolivet generalized integrate-and-fire model, or Brette's adaptive exponential
+Jolivet generalised integrate-and-fire model, or Brette's adaptive exponential
 integrate-and-fire model.
 
 For constant current during one sample, voltage and threshold relax exactly:
@@ -85,7 +85,7 @@ Paired schemas reproduce the recurrence.
 
 The signed Q32.32 RTL is bit-exact to its integer oracle and preserves the five
 software events on the enrolled drive. It passes Yosys synthesis, checked
-post-optimization sequence equivalence, and depth-12 CVC5 bounded safety. No
+post-optimisation sequence equivalence, and depth-12 CVC5 bounded safety. No
 literature-model count, universal equivalence, device timing, PPA, or physical
 silicon claim follows from this project compatibility surface.
 

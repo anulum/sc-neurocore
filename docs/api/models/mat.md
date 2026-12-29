@@ -126,7 +126,7 @@ canonical trace SHA-256
 `3382c1a73215026c1c1f41749cbc2061ff338c044e336e8a25ca59b8ac139de8`.
 Paired TOML/JSON schemas reproduce the same discrete contract.
 
-The hand-written signed Q32.32 RTL is a bounded hardware specialization. It is
+The hand-written signed Q32.32 RTL is a bounded hardware specialisation. It is
 cycle-exact to its independent integer oracle and preserves the Python event
 vector over the enrolled trace. Yosys synthesises the circuit and the
 optimised netlist matches that trace cycle by cycle. A [12-step Yices

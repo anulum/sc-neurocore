@@ -40,7 +40,7 @@ Changes in this preview:
 
 - **Breaking for Studio HTTP clients.** The candidate simulation and reference-review routes return `202` with a
   durable process-job receipt instead of the result. Fetch the result from the actor-owned status route; history and
-  artifacts survive a reconnect or an API restart, and cancellation goes through the supervisor. Direct numerical
+  artefacts survive a reconnect or an API restart, and cancellation goes through the supervisor. Direct numerical
   Python calls return what they returned before.
 - **Candidates from the catalogue.** A workspace candidate can be started from a catalogue model's canonical schema,
   previewed before it replaces an existing draft, and then validated, run, reviewed and exported through the

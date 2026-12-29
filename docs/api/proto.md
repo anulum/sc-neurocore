@@ -377,7 +377,7 @@ PYTHONPATH=build/pyproto python3 benchmarks/bench_proto.py
 ```
 
 The generated Python bindings are deterministic for a fixed `protoc`
-version; the serialized wire bytes are deterministic for a fixed
+version; the serialised wire bytes are deterministic for a fixed
 submessage field order inside each message. Pin `protoc 3.21.12` and
 `protobuf` runtime for bit-reproducible wire bytes across hosts.
 

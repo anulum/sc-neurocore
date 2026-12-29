@@ -3,7 +3,7 @@
 **Module:** `sc_neurocore.neurons.models.sc_stochastic_rate_adaptation`
 
 This count-neutral SC project model preserves the former `BendaHerzNeuron`
-behavior: a logistic onset curve, candidate-first RK4 adaptation, and
+behaviour: a logistic onset curve, candidate-first RK4 adaptation, and
 exponential-hazard Bernoulli spike sampling. It intentionally carries no
 Benda-Herz paper attribution.
 

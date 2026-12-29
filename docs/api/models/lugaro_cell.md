@@ -133,5 +133,5 @@ closed-form relaxation and fail-closed voltage-boundary hardening:
 - command: `cargo bench --manifest-path engine/Cargo.toml --bench full_bench lugaro_10k_steps`
 - hardware: Intel Core i5-11600K @ 3.90 GHz, 6C/12T, verified with `lscpu`
 - Criterion median: `0.23055588627787307 ms` per 10k steps (`23.05558862778731 ns` per step)
-- artifact:
+- artefact:
   `benchmarks/results/local_i5_11600k_criterion_2026-05-31_lugaro_cell.json`

@@ -3,7 +3,7 @@
 Data ingestion and training orchestration for SNN workflows.
 
 - `DataIngestor` — Validated multimodal dataset preparation: min-max
-  normalizes each modality to `[0, 1]`, preserves the reserved `labels` field
+  normalises each modality to `[0, 1]`, preserves the reserved `labels` field
   as labels, and rejects empty, scalar, non-finite, or mismatched sample axes.
 - `SCTrainingLoop` — Standard and RL training orchestration with logging, checkpointing, and early stopping
 

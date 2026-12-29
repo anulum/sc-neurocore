@@ -191,6 +191,6 @@ medians are scheduler-sensitive and must not be used as throughput or release
 promotion claims. The scalar candidate additionally performs fail-closed
 Boolean, finite-value, rule-domain, and timestep validation that the parent
 omitted; production event arrays should use the checked batched or layer APIs
-to amortize FFI crossings. A publishable performance claim requires a rerun on
+to amortise FFI crossings. A publishable performance claim requires a rerun on
 reserved isolated cores with recorded governor, frequency, versions, and idle
 load. The committed result is correctness and local regression evidence only.

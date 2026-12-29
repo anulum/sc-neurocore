@@ -61,15 +61,15 @@ contract; it is not asserted to be a parameter selected by the paper.
 
 ## Spike event and reset
 
-The source voltage threshold is generalized from \(y=1\) to
+The source voltage threshold is generalised from \(y=1\) to
 `y=threshold`. The discrete API emits one event on a sampled upward crossing:
 
 ```text
 old_y < threshold <= candidate_y
 ```
 
-On that event the post-step state is `(x, y) = (0, threshold)`, the generalized
-form of the source reset `z=i`. No within-step root localization is claimed.
+On that event the post-step state is `(x, y) = (0, threshold)`, the generalised
+form of the source reset `z=i`. No within-step root localisation is claimed.
 The sampled crossing rule also means constant-current spike count is not a
 globally monotone rate code: after reset, sufficiently large drive can leave
 the next sampled `y` above threshold, preventing a new upward crossing until
@@ -155,7 +155,7 @@ grid-exact operating point: `b=0`, `omega=8`, and `dt=1/64`, so the compiler’s
 transcendental lookup receives `omega*dt=0.125` exactly. Across varied input,
 the full event vector matches and both state errors remain below the declared
 Q32.32 envelope. A separate alternating-drive stress trace checks signed
-quantization.
+quantisation.
 
 This is not a claim that the lookup-table RTL reproduces arbitrary default
 parameters exactly. The depth-4 SymbiYosys job proves only that asynchronous
@@ -167,7 +167,7 @@ model therefore remains at H1.
 
 - The scalar pipeline accepts real piecewise-constant input. Complex pulse
   coefficients allowed by the paper are outside this API.
-- Sampled threshold detection does not localize continuous crossing time.
+- Sampled threshold detection does not localise continuous crossing time.
 - The exact linear flow is scientific fidelity; fixed-point transcendental
   lookup error is separately bounded by co-simulation.
 - No globally monotone firing-rate/current relationship is claimed.

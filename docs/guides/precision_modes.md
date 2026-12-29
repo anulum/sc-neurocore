@@ -65,10 +65,10 @@ fits, **1 − 2⁻⁵³**. The Rust format constructor accepts signed widths thr
 64 bits. Individual hardware targets can impose narrower limits.
 
 Use `PrecisionConfig.can_represent` to check the input before rounding.
-`PrecisionConfig.encode` and fixed-point weight quantization saturate at the
+`PrecisionConfig.encode` and fixed-point weight quantisation saturate at the
 integer limits. For Q1.63 they map 1.0 to 2⁶³ − 1. Keep the integer code for
 exact comparisons because decoding that last code to binary64 can return
-1.0. When mapping integer codes to stochastic probabilities, the quantizer
+1.0. When mapping integer codes to stochastic probabilities, the quantiser
 checks the bounds and computes the offset from the minimum before converting
 to binary64. This preserves the first nonzero probability.
 
@@ -189,7 +189,7 @@ verilog = compile_to_verilog(neuron, "scaled_map_q3232", data_width=64, fraction
 
 ## Block-Floating Pilot via quantizer API
 
-Quantizer and adaptive-precision surfaces also parse block-floating formats such as
+Quantiser and adaptive-precision surfaces also parse block-floating formats such as
 `BFP16E3X32`:
 
 ```python
@@ -349,7 +349,7 @@ The HDL `abs_bounds_q1616` vector uses the same lane order and carries unsigned
 For live hardware deployments, the same Q8.8, Q16.16, and block-floating
 payload entries can be placed behind `MMIOUpdateSpec` parameter banks instead
 of being hardcoded into logic. BFP entries must be produced by a metadata-aware
-quantizer or bank packer that preserves mantissa and shared-exponent fields; the
+quantiser or bank packer that preserves mantissa and shared-exponent fields; the
 scalar `encode()` helper is intentionally rejected for this case. The control
 window stages `bank_select`, `entry_index`, `write_data_lo`, and optional
 `write_data_hi`, then commits with one `update_valid|commit` write. This keeps

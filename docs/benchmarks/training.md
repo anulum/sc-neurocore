@@ -260,7 +260,7 @@ All cells trained on sklearn digits (64→128→10, T=25, 10 epochs):
 | ALIFCell | 2 (v, a) | 95.5% | 1.2× | Spike-frequency adaptation |
 | ExpIFCell | 1 (v) | 95.0% | 1.1× | Bio-realistic dynamics |
 | AdExCell | 2 (v, w) | 94.9% | 1.3× | Bursting/adapting patterns |
-| LapicqueCell | 1 (v) | 94.7% | 1.0× | RC circuit modeling |
+| LapicqueCell | 1 (v) | 94.7% | 1.0× | RC circuit modelling |
 | AlphaCell | 3 (ie, ii, v) | 94.2% | 1.5× | E/I balance research |
 | SecondOrderLIFCell | 2 (a, v) | 95.1% | 1.2× | Smooth voltage dynamics |
 | RecurrentLIFCell | 2 (v, s) | 96.2% | 1.4× | Sequences, temporal context |

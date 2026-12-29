@@ -107,7 +107,7 @@ The reference NIR reader/writer carries these metadata extensions. A different
 consumer must implement their conventions; merely reading the metadata does
 not make its solver agree. Time units are unchanged, with no automatic
 millisecond/second conversion. Dynamic membrane/current/delay state and
-optimizer state are not checkpoints in this format: an import starts fresh.
+optimiser state are not checkpoints in this format: an import starts fresh.
 
 Real file tests cover primitive graphs, signed dense projections, pooling,
 convolutions, nested graphs, branches and recurrence. Fractional delays are
@@ -296,7 +296,7 @@ parameters, non-vector boundaries, unsupported decays and approximated imports
 are refused. Membrane voltage keeps its units; a CubaLIF cell's internal
 snnTorch synaptic state is scaled by `r*dt/tau_mem`. Reset exported cells with
 their `reset_mem()` method. This is inference interchange, with no claim to
-preserve optimizer state, surrogate gradients or a live simulation checkpoint.
+preserve optimiser state, surrogate gradients or a live simulation checkpoint.
 
 Euler and decay-form arithmetic may round differently. The real multilayer
 corpus requires identical spikes and membrane/current errors at most 1e-12
@@ -334,7 +334,7 @@ Linear → LIFSqueeze model and exercise its parameters, SC execution and HDF5
 round trip. They also require a nontrivial native Sinabs/SC trace mismatch to
 remain visible: Sinabs uses exponential decay and inclusive spike detection,
 whereas this reference interpreter uses Euler integration and strict detection.
-A successful import is not native Sinabs behavioral acceptance.
+A successful import is not native Sinabs behavioural acceptance.
 
 Norse, Rockpool, SpikingJelly and snnTorch recurrent layers are outside these
 qualified framework profiles. A graph their exporters produce may be admitted

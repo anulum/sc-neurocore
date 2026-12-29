@@ -237,7 +237,7 @@ backup plan; it does not create a backup archive.
 
 Stop new work and coordinate active jobs with the operator before restoring.
 Back up the complete configured workspace tree, including `.locks/`, revisions
-and trash, and the separately listed durable job/artifact, audit and identity
+and trash, and the separately listed durable job/artefact, audit and identity
 state that the plan requires. Export browser sessions separately through
 saved work/results; copying the server directory does not capture browser
 local storage. Protect identity files and do not put them in shared evidence.

@@ -11,7 +11,7 @@
 ## Identity boundary
 
 Lapicque's paper treats nerve excitation as the first attainment of a
-polarization threshold in a leaky-capacitor circuit. It does not define an
+polarisation threshold in a leaky-capacitor circuit. It does not define an
 automatic post-event reset or a repetitive spike generator. SC-NeuroCore
 therefore exposes two deliberately separate profiles:
 
@@ -78,20 +78,20 @@ is not attributed to the complete 1907 experiment. See
 ## Execution contract
 
 `simulate_complete(n_steps, drive, backend=...)` returns aligned post-step
-`float64` polarization/voltage and `uint8` event arrays. Python, Rust/PyO3,
+`float64` polarisation/voltage and `uint8` event arrays. Python, Rust/PyO3,
 Julia, Go, and Mojo accept the complete profile and parameter packet. Every
 batch validates fully before caller-visible state commits; Go and Mojo also
 validate before writing either C-ABI output buffer.
 
 The independent source receipt uses $V=22$ for 2,000 steps. It records one
-event at zero-based index 69, preserves the complete polarization and event
+event at zero-based index 69, preserves the complete polarisation and event
 digests, and separately re-derives five strength-duration points. The
 100,000-step controlled benchmark reports the same complete event vector in all
 five runtimes; maximum measured state difference is `1.222e-15`.
 
 ## Hardware boundary
 
-The source-specialized `sc_lapicque_1907` core implements the normalized exact
+The source-specialised `sc_lapicque_1907` core implements the normalised exact
 flow in Q32.32. Co-simulation preserves the complete event vector at source
 voltages 5.5, 11, 12, and 22; the two suprathreshold cases emit at indices 248
 and 69, and maximum state error stays below `7e-8`. Yosys coarse synthesis

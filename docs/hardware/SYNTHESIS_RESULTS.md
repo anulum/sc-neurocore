@@ -38,10 +38,10 @@ and cannot establish this comparison.
 
 Actual RTL regressions cover all low-four-neuron masks, every address,
 full-population bursts, simultaneous merge/coalescing, timestamp wrap and reset
-at populations of four and 128 with eight- and 16-bit timestamps. The optimized
+at populations of four and 128 with eight- and 16-bit timestamps. The optimised
 default netlist passes the same 148-case population trace. Its full burst emits
 128 addresses over 128 service clocks after one capture clock. Yosys proves all
-186 source/optimized equivalence cells after reset normalization.
+186 source/optimised equivalence cells after reset normalisation.
 
 The [source-bound report](https://github.com/anulum/sc-neurocore/blob/main/hdl/reports/yosys_aer_encoder_2026-10-07.json)
 records the commands, counts and scope. These are generic synthesis and

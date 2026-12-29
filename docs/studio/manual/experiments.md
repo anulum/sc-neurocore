@@ -284,7 +284,7 @@ incomplete, unmeasured cells stay blank and the table shows **none**. Only
 measured cells contribute to the range and silent count. Selecting a blank
 cell leaves the experiment unchanged. Run the sweep again to refresh it.
 
-Characterization starts the baseline, each current sample, and both sides of
+Characterisation starts the baseline, each current sample, and both sides of
 every parameter perturbation with one recorded trial. For a stochastic model,
 choose **Fresh** to draw the seed once. Copy **Replay seed** from the result's
 data table, enter it in the **Randomness** panel with **Replay** selected, and

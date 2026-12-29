@@ -36,7 +36,7 @@ There must be exactly one wheel per normalised distribution name. Source builds
 and channel substitution are separate decisions; this command neither resolves
 dependencies nor rebuilds wheels.
 
-Place the selected archives beside a UTF-8 JSON catalog. Its fields are:
+Place the selected archives beside a UTF-8 JSON catalogue. Its fields are:
 
 | Field | Required value |
 | --- | --- |
@@ -64,11 +64,11 @@ consumer when changing the selected pip archive.
 
 `inspect_runtime()` executes both diagnostics and validates the live installed
 files. Its public `parse_runtime_inventory()` decoder can also validate captured
-report bytes against a selected catalog. Decoding a report alone does not prove
+report bytes against a selected catalogue. Decoding a report alone does not prove
 that the current runtime still contains those files; retain the live probe and
 its command receipts for assembly qualification.
 
-After normal hashlocked acquisition, create the catalog with:
+After normal hashlocked acquisition, create the catalogue with:
 
 ```bash
 python -m tools.studio_desktop_wheel_catalog \
@@ -240,11 +240,11 @@ dedicated test module for each assembly tool. It runs through the reusable
 discovery script remains unchanged.
 
 One producer acquires the original standalone interpreter and the exact runtime,
-script-format and foreign-ABI archive profiles. It creates the three catalogs
-and shares one input artifact with a checksum manifest and source revision.
-The consumer requires that producer to succeed, downloads its exact artifact ID,
+script-format and foreign-ABI archive profiles. It creates the three catalogues
+and shares one input artefact with a checksum manifest and source revision.
+The consumer requires that producer to succeed, downloads its exact artefact ID,
 and verifies the manifest digest, complete file set, every file checksum and
-matching source revision before using any input. An artifact digest mismatch
+matching source revision before using any input. An artefact digest mismatch
 fails the download.
 
 The consumer uses `requirements/studio-assembly-tools-linux-x86_64.txt` for its
@@ -252,7 +252,7 @@ complete controller environment. Its adjacent `.in` file selects the maintained
 profiles and pinned acquisition tools; the generated `.txt` retains exact
 versions and hashes for the blocking dependency audit. The runtime and two
 archive-control profiles are separate locks. Existing first-party baseline
-wheels are test inputs, separate from artifacts built for a new release.
+wheels are test inputs, separate from artefacts built for a new release.
 
 The consumer seeds one standalone runtime offline through normal hashlocked uv
 installation, including a same-version reinstall of bootstrap pip. It compares
@@ -264,7 +264,7 @@ ceiling; bounded child commands use the remaining job time after setup and a
 two-minute diagnostics reserve. The lane retains original commands, output,
 process receipts, membership and coverage data.
 
-The dedicated wheel-catalog tests require
+The dedicated wheel-catalogue tests require
 `SC_NEUROCORE_STUDIO_ASSEMBLY_INPUTS` to name the directory containing the exact
 published pip 26.2.2 and locked Pint 0.26.2 wheel archives. Their full SHA-256
 values are checked before each test uses a private copy. The Pint wheel's
@@ -279,7 +279,7 @@ inputs. The selected published originals remain unchanged.
 
 The whole-runtime tests additionally require
 `SC_NEUROCORE_STUDIO_ASSEMBLY_RUNTIME` (the owned standalone staging prefix),
-`SC_NEUROCORE_STUDIO_ASSEMBLY_CATALOG` (its complete adjacent-archive catalog) and
+`SC_NEUROCORE_STUDIO_ASSEMBLY_CATALOG` (its complete adjacent-archive catalogue) and
 `SC_NEUROCORE_STUDIO_ASSEMBLY_COMMAND_SECONDS` (the admitted job's finite positive
 command deadline). The locked control environment must be a separate complete
 virtual environment and provide uv. These fixtures are loaded only by tests that

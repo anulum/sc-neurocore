@@ -137,7 +137,7 @@ checks on a shared host do not qualify reference performance measurements.
 
 NumPy component times are measured individually. Rust component times retain
 the original 40/50/10 split of the measured fused total and are labelled as
-estimates. These pipelines use different weight generation and normalization;
+estimates. These pipelines use different weight generation and normalisation;
 their timing rows do not establish identical recurrent trajectories. Existing
 historical reports keep their original format and measurement context.
 
@@ -466,7 +466,7 @@ AVX-512 hardware. Times are Criterion medians.
 | `bernoulli_stream` (unrolled) | 3.99 µs | generate bits then pack |
 | `bernoulli_stream` + pack | 4.79 µs | two-pass |
 | `bernoulli_packed` (ChaCha8) | 4.14 µs | direct packed generation |
-| `bernoulli_packed_fast` (ChaCha8) | 1.72 µs | optimized threshold loop |
+| `bernoulli_packed_fast` (ChaCha8) | 1.72 µs | optimised threshold loop |
 | `bernoulli_packed_simd` (ChaCha8) | 779 ns | SIMD comparison |
 | `bernoulli_packed_simd` (Xoshiro) | **398 ns** | fastest: SIMD + fast PRNG |
 | `encode_and_popcount` (Xoshiro) | **285 ns** | fused encode+AND+popcount |
@@ -806,7 +806,7 @@ Three-way comparison: SC-NeuroCore (NumPy), SC-NeuroCore (Rust SIMD), snnTorch 0
 **Paradigm difference:** SC-NeuroCore performs bit-true stochastic computation
 (uint64 popcount on packed bitstreams, L=256-512 bits per value). snnTorch does
 float32 matrix multiply. SC-NeuroCore is hardware-faithful (maps directly to
-Verilog RTL); snnTorch is GPU-optimized but not synthesizable.
+Verilog RTL); snnTorch is GPU-optimised but not synthesisable.
 
 - At small scale (1-100 neurons), SC-NeuroCore's zero-overhead Python step
   is 237x faster than snnTorch's PyTorch dispatch overhead.
@@ -1509,7 +1509,7 @@ a small raster region from the first active row, including translation
 from and back to the compressed packet. Region size is capped so the
 test queues at most eight datagrams. The raw path sends up to one
 datagram from the same region. Payload sizes include UDP application
-headers and event fields. The artifact lists each region's shape and hash.
+headers and event fields. The artefact lists each region's shape and hash.
 
 | Input | Escape bits | Raw events | Raw UDP (µs) | Adapter events | Adapter datagrams | Adapter payload (B) | Python adapter (µs) | Rust adapter (µs) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -1528,10 +1528,10 @@ headers and event fields. The artifact lists each region's shape and hash.
 | SHD recording 0 | 8 | 3 | 22.93 | 3 | 1 | 32 | 117.83 | 66.68 |
 | SHD recording 0 | 16 | 3 | 22.14 | 3 | 1 | 32 | 113.09 | 64.79 |
 
-The artifact retains the full encode and decode timings, fresh-process
+The artefact retains the full encode and decode timings, fresh-process
 latency and peak RSS, packet hashes and the measured process receipts.
 The measurement covers software on localhost.
-[Raw artifact](https://github.com/anulum/sc-neurocore/blob/910917f380100154c5593a915e8c2bfab428f807/benchmarks/results/address_event_backends.json).
+[Raw artefact](https://github.com/anulum/sc-neurocore/blob/910917f380100154c5593a915e8c2bfab428f807/benchmarks/results/address_event_backends.json).
 [Historical timings and Windows packet parity](https://github.com/anulum/sc-neurocore/blob/bbc2ef9a2ef525f04d95bf0e945fc949f5438821/benchmarks/results/address_event_backends.json).
 [Benchmark instructions](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/README.md#address-event-packets-and-localhost-udp).
 
@@ -1635,9 +1635,9 @@ reobserved with Yosys 0.33 on 2026-10-07:
 | `sc_lif_neuron.v` | 3,134 | Q8.8 fixed-point LIF |
 
 For the default 128-neuron AER encoder, the same-tool source comparison is
-1,959 → 1,953 cells and 2,138 → 2,132 wire bits. The optimized netlist emits
+1,959 → 1,953 cells and 2,138 → 2,132 wire bits. The optimised netlist emits
 128 addresses in 128 service cycles after one capture cycle and passes the
-148-case trace; all 186 optimization-equivalence cells are proven. See the
+148-case trace; all 186 optimisation-equivalence cells are proven. See the
 [dated synthesis observations](../hardware/SYNTHESIS_RESULTS.md) and
 [source-bound report](https://github.com/anulum/sc-neurocore/blob/main/hdl/reports/yosys_aer_encoder_2026-10-07.json).
 Board frequency and energy are outside these generic synthesis observations.

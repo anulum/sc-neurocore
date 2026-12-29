@@ -595,7 +595,7 @@ with 200 timesteps, recurrent random connectivity at p=0.2, Poisson input
 (500 Hz, w=2.0, seed=11), historical SC-profile `LapicqueNeuron` class
 populations (default parameters: tau=20 ms, threshold=1.0). This predates the
 explicit source/SC routing split and is not a benchmark of the 1907
-polarization profile. Hardware: Intel i5-11600K, 32 GB,
+polarisation profile. Hardware: Intel i5-11600K, 32 GB,
 Python 3.12.3.
 
 | Population n | Synapses | 200-step wall | steps / s | Recorded spikes |

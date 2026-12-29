@@ -40,7 +40,7 @@ The independent `sc-neurocore.sc-chaotic-map-project-spec.v1` receipt derives
 the recurrence directly without importing the production model. Both paired
 TOML/JSON schemas reproduce the hand states and events exactly.
 
-Generated Q8.24 RTL is bit-exact to its quantized oracle across a 32-step
+Generated Q8.24 RTL is bit-exact to its quantised oracle across a 32-step
 alternating-drive trace and preserves all 16 upward crossings. Against the
 binary64 project recurrence, maximum observed errors stay below `0.009` for
 `x` and `0.0016` for `y`. Yosys synthesis and depth-12 Yices induction establish
@@ -90,7 +90,7 @@ shifted-alpha co-simulations exercise the remaining bins.
 ## Native API documentation
 
 - Python documents identity, simultaneous updates, event semantics, reset, and
-  atomic batch behavior in the model and dispatcher docstrings.
+  atomic batch behaviour in the model and dispatcher docstrings.
 - The production engine and standalone safety crate expose Rustdoc for public
   states, parameters, checked stepping, reset, and complete batch receipts.
 - GoDoc, Julia docstrings, and Mojo module/ABI comments state the same project

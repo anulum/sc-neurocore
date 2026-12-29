@@ -89,7 +89,7 @@ where $A_{twitch}$ is the peak twitch amplitude and $\tau_{twitch}$ is the decay
 | NetworkRunner wired | `NeuronVariant::MotorUnitCell` |
 | `create_neuron("MotorUnit")` | Yes (creates slow subtype) |
 | `supported_models()` | Includes "MotorUnit" |
-| Behavior tests | Rust engine 15; Python model 4; Go service 4; Rust safety 6 |
+| Behaviour tests | Rust engine 15; Python model 4; Go service 4; Rust safety 6 |
 | Pipeline integration | Covered by `create_neuron_all_supported` |
 | Benchmark | `motor_unit_10k_steps`: **327 µs** median (32.7 ns/step), i5-11600K |
 

@@ -19,6 +19,6 @@ all five complete runtime lanes, and the original `sc_quadratic_if` RTL/formal
 lane preserve existing experiments without attributing these finite boundaries
 to Latham et al. (2000). It does not add to the literature model count.
 
-For the source-counted identity, Latham's normalized `31/3` apex, `-3` reset,
+For the source-counted identity, Latham's normalised `31/3` apex, `-3` reset,
 `.05` timestep, DOI receipt, controlled benchmark, and dedicated source RTL,
 see [QuadraticIFNeuron](quadratic_if.md).
