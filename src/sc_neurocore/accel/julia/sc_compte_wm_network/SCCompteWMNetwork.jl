@@ -41,6 +41,8 @@ const STREAM_MIX = UInt64(0x94d049bb133111eb)
 const V_MIN = -200.0
 const V_MAX = 100.0
 const GATE_MAX = 1.0e6
+# The input digest counts currents in steps of 1e-9 pA with 64-bit integers, which end a little above it.
+const CURRENT_MAX_PA = 9.0e9
 const FFTW_FORWARD = Cint(-1)
 const FFTW_BACKWARD = Cint(1)
 const FFTW_ESTIMATE = Cuint(1) << 6
@@ -146,6 +148,7 @@ struct SCCompteWMStimulus
         start_ms >= 0 || throw(ArgumentError("stimulus start must be non-negative"))
         duration_ms > 0 || throw(ArgumentError("stimulus duration must be positive"))
         current_pa > 0 || throw(ArgumentError("stimulus current must be positive"))
+        current_pa <= CURRENT_MAX_PA || throw(ArgumentError("stimulus current must not exceed 9e9 pA"))
         kind in (:localized_cue, :global_current) ||
             throw(ArgumentError("stimulus kind must be :localized_cue or :global_current"))
         if kind == :localized_cue
@@ -394,6 +397,8 @@ function step_with_events!(runtime::SCCompteWMNetworkRuntime,
     length(external_exc_events) == N_EXCITATORY || throw(ArgumentError("invalid excitatory event shape"))
     length(external_inh_events) == N_INHIBITORY || throw(ArgumentError("invalid inhibitory event shape"))
     all(isfinite, direct_exc_current_pa) || throw(ArgumentError("current must be finite"))
+    all(value -> abs(value) <= CURRENT_MAX_PA, direct_exc_current_pa) ||
+        throw(ArgumentError("current must not exceed 9e9 pA"))
     all(>=(0), external_exc_events) || throw(ArgumentError("events must be non-negative"))
     all(>=(0), external_inh_events) || throw(ArgumentError("events must be non-negative"))
     current_pa = Float64.(direct_exc_current_pa)
@@ -485,6 +490,15 @@ function stimulus_current(time_ms, stimuli)
     current
 end
 
+# Say whether the currents of no moment add up to more than the input digest counts. Their sum is
+# largest where one of the stimuli starts.
+function sums_within_digest(stimuli)
+    current(chosen) = foldl(+, (s.current_pa for s in chosen); init=0.0)
+    current(stimuli) <= CURRENT_MAX_PA && return true
+    active(at_ms) = Iterators.filter(s -> s.start_ms <= at_ms < s.start_ms + s.duration_ms, stimuli)
+    all(s -> current(active(s.start_ms)) <= CURRENT_MAX_PA, stimuli)
+end
+
 # Return how many timesteps a span holds exactly, 0 where that is no positive whole number that
 # an Int can count. The relative tolerance covers the rounding of a decimal span and of the
 # division.
@@ -506,6 +520,8 @@ function run!(runtime::SCCompteWMNetworkRuntime, duration_ms::Real;
     window_steps >= 1 || throw(ArgumentError("statistics window must contain integral timesteps"))
     all(s -> s.start_ms + s.duration_ms <= duration_ms + 1.0e-12, stimuli) ||
         throw(ArgumentError("stimulus lies outside run"))
+    sums_within_digest(stimuli) ||
+        throw(ArgumentError("stimuli must not add up to more than 9e9 pA at one time"))
     input_context = SHA2_256_CTX()
     spike_context = SHA2_256_CTX()
     exc_window = zeros(Int, N_EXCITATORY)

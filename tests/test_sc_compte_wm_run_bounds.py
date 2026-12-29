@@ -59,3 +59,15 @@ def test_a_stimulus_may_end_with_the_run() -> None:
     """An epoch up to the last moment of the run is inside it."""
     stimulus = SCCompteWMStimulus(0.06, 0.04, 1.0)
     assert sc_compte_wm_run_steps(SCCompteWMNetworkSpec(), 0.1, stimuli=(stimulus,))[0] == 5
+
+
+def test_strong_stimuli_may_follow_one_another() -> None:
+    """Only the currents of one moment add up, and an epoch does not hold its last moment."""
+    stimuli = tuple(SCCompteWMStimulus(start, 0.02, 9.0e9) for start in (0.0, 0.02, 0.04))
+    assert sc_compte_wm_run_steps(SCCompteWMNetworkSpec(), 0.06, stimuli=stimuli)[0] == 3
+
+
+def test_very_many_stimuli_are_checked_quickly() -> None:
+    """The check does not compare every stimulus with every other one where all fit together."""
+    stimuli = (SCCompteWMStimulus(0.0, 0.02, 1.0),) * 200_000
+    assert sc_compte_wm_run_steps(SCCompteWMNetworkSpec(), 0.02, stimuli=stimuli)[0] == 1

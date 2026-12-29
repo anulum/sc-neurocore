@@ -33,6 +33,7 @@ from .sc_compte_wm_network import (
     SCCompteWMRunReceipt,
     SCCompteWMStimulus,
     SCCompteWMWindowReceipt,
+    sc_compte_wm_run_steps,
 )
 
 SCCompteWMBackend = Literal["python", "rust", "julia", "go", "mojo"]
@@ -349,6 +350,34 @@ def run_sc_compte_wm_network(
     positive. Native v1 backends accept the fixed public constants plus the
     seed and three documented mode flags; incompatible parameter changes fail
     before process launch.
+
+    Parameters
+    ----------
+    duration_ms : float
+        Length of the run, a whole number of timesteps.
+    backend : SCCompteWMBackend
+        The runtime: ``python``, ``rust``, ``julia``, ``go`` or ``mojo``.
+    spec : SCCompteWMNetworkSpec | None, default=None
+        The network; ``None`` takes the control parameter set.
+    stimuli : tuple[SCCompteWMStimulus, ...], default=()
+        Current epochs of the run.
+    statistics_window_ms : float | None, default=None
+        Length of one statistics window; ``None`` takes the one of the protocol.
+    timeout_s : float | None, default=None
+        Limit for the process of a Rust, Julia or Go run.
+
+    Returns
+    -------
+    SCCompteWMBackendRun
+        The receipt of the run and the time that the runtime measured.
+
+    Raises
+    ------
+    ValueError
+        If an argument is wrong. Every backend has the same bounds of a run,
+        and they are checked before a tool is looked for or started.
+    SCCompteWMBackendUnavailable
+        If the runtime is missing, fails or gives no complete receipt.
     """
     if backend not in _BACKENDS:
         raise ValueError(f"unknown SC Compte backend: {backend}")
@@ -360,6 +389,9 @@ def run_sc_compte_wm_network(
     )
     if timeout_s is not None and (not math.isfinite(timeout_s) or timeout_s <= 0.0):
         raise ValueError("timeout_s must be finite and positive")
+    sc_compte_wm_run_steps(
+        selected_spec, duration_ms, stimuli=stimuli, statistics_window_ms=window_ms
+    )
     status = {item.backend: item for item in sc_compte_wm_backend_status()}[backend]
     if not status.available:
         raise SCCompteWMBackendUnavailable(status.reason or f"{backend} is unavailable")

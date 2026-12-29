@@ -1,6 +1,6 @@
 {
   "schema_version": "sc-neurocore.sc-compte-wm-all-runtime-benchmark.v1",
-  "generated_at": "2026-10-13T10:44:03.183673+00:00",
+  "generated_at": "2026-12-29T10:56:58.837256+00:00",
   "model": "SC-COMPTE-WM-NETWORK",
   "evidence_class": "local_regression",
   "production_speed_claimed": false,
@@ -18,7 +18,7 @@
     "seed": 42
   },
   "command": [
-    ".venv/bin/python",
+    "<venv>/bin/python",
     "benchmarks/bench_sc_compte_wm_network_all_runtimes.py",
     "--steps",
     "1000",
@@ -30,31 +30,31 @@
     "method": "shared workstation, no reserved core"
   },
   "load_average_after": [
-    17.337890625,
-    18.08544921875,
-    16.63818359375
+    34.1474609375,
+    36.35107421875,
+    31.8935546875
   ],
   "environment": {
-    "python": "3.12.14",
-    "rust": "rustc 1.98.1 (48a229cea 2026-09-01)",
-    "cargo": "cargo 1.98.1 (797e8a9bc 2026-08-05)",
-    "julia": "julia version 1.13.1",
-    "go": "go version go1.27.2 linux/amd64",
+    "python": "3.14.11",
+    "rust": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+    "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+    "julia": "julia version 1.13.5",
+    "go": "go version go1.27.5 linux/amd64",
     "mojo": "Mojo 1.0.0 (ed45d567)",
     "runtime_commands": {
       "rustc": "<home>/.cargo/bin/rustc",
       "cargo": "<home>/.cargo/bin/cargo",
-      "julia": "<home>/.juliaup/bin/julia",
-      "go": "<home>/.local/go/bin/go",
-      "mojo": "<home>/.local/bin/mojo"
+      "julia": "<home>/.julia/juliaup/julia-1.13.5+0.x64.linux.gnu/bin/julia",
+      "go": "<repo>/.venv/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.linux-amd64/bin/go",
+      "mojo": "<repo>/src/sc_neurocore/accel/mojo/.pixi/envs/default/bin/mojo"
     },
     "go_toolchain_selection": "auto in src/sc_neurocore/accel/go",
     "mojo_library": {
       "path": "src/sc_neurocore/accel/mojo/sc_compte_wm_network/libsc_compte_wm_network.so",
-      "sha256": "a58f83ab4323c917c6a808ee6e470c3fa7790b93900a685d09b26c50c4e94d03",
+      "sha256": "ccca54e6ce412ab08ca1d1143b35b780baf5ef4d9ef149b9e68bfbcdc96ba5d2",
       "build_compiler_verified": false
     },
-    "platform": "Linux-7.0.0-34-generic-x86_64-with-glibc2.39",
+    "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
     "processor": "x86_64",
     "affinity": [
       0,
@@ -71,41 +71,41 @@
       11
     ],
     "load_average": [
-      11.529296875,
-      17.71923828125,
-      16.08837890625
+      38.634765625,
+      37.3955078125,
+      31.8544921875
     ]
   },
   "source_sha256": {
     "benchmarks/bench_sc_compte_wm_network_all_runtimes.py": "864af278da90c80e8ed1b27aa6dcd1be44a53008160a5c147e71ce7372ca6533",
-    "src/sc_neurocore/network/sc_compte_wm.py": "0b9150690b5f4c2c8b8b8f36f83be72184af143f07d9d5b0bd81d66264eebcce",
-    "src/sc_neurocore/network/sc_compte_wm_drive.py": "e639dddf0a0d75542139bbb6f57f07ae3bdf770b0b9d57fe30d14271a1eb85fc",
-    "src/sc_neurocore/network/sc_compte_wm_network.py": "d95d0e5154da3f48a304e9c6ccbcad5f97045a1621c60c801bf75de684ef5aa8",
-    "src/sc_neurocore/network/sc_compte_wm_backends.py": "414e637e48b2d7f51f09557ee07c47513dbc98a39a0d824a804ddee492cfba05",
-    "engine/src/sc_compte_wm_network.rs": "82e5fd767bdf6d217b03d63ed804108a2a9b8638d4870f84d104211ab23f0974",
+    "src/sc_neurocore/network/sc_compte_wm.py": "d6321f28aa9375f078673b391ef5dfb5e4fb665719989f5ee40bad6110d9da4b",
+    "src/sc_neurocore/network/sc_compte_wm_drive.py": "4d63a7d2263c6dd3438804633366730321705f218ce630867e8f062222ad56ed",
+    "src/sc_neurocore/network/sc_compte_wm_network.py": "f1ad27e5451d3847a0e3fddcf4c9e49d6a98e205d8d4934de6228a143e5b239e",
+    "src/sc_neurocore/network/sc_compte_wm_backends.py": "b8a6d7119d748916b87d77f1a51f5f960efb09005969d1c9d560e6f5911937b2",
+    "engine/src/sc_compte_wm_network.rs": "d9a048ca71e5cdd111413018133b3a1589c3619ce0b88e16bc17583481902161",
     "engine/examples/sc_compte_wm_network_run.rs": "32890c90ad48d4b88252a3e80977b37c9accf825cff3991e957a5f0df1cec945",
-    "src/sc_neurocore/accel/julia/sc_compte_wm_network/SCCompteWMNetwork.jl": "c42aa82bcd907523a3fbc8354edc26a9c043498e4c634f7d2cd8c26c7bb4611f",
+    "src/sc_neurocore/accel/julia/sc_compte_wm_network/SCCompteWMNetwork.jl": "733405b425802db9d2c89a47c0e8b70f2cbbfeef185f242cf12752ff6e174b42",
     "src/sc_neurocore/accel/julia/sc_compte_wm_network/run_sc_compte_wm_network.jl": "70e1d8f5a5991a4c4385a17f78c6a6b3794a5e7026c79c71f1d43ebcaa45c755",
-    "src/sc_neurocore/accel/go/sc_compte_wm_network/network.go": "dea09aad1f75a7e5202a390321d005e2e7277e3c50d6cc82a9724a0ea46db7aa",
+    "src/sc_neurocore/accel/go/sc_compte_wm_network/network.go": "ae865fee29e468090618dc8b1a1f294b57ae446735605987a34ac52fd4fd9e5e",
     "src/sc_neurocore/accel/go/cmd/run_sc_compte_wm_network/main.go": "2ead9e0ed2aadc0ab43bd145e950c89d3a721e92ae74efc40d8999b2c88c4b1f",
-    "src/sc_neurocore/accel/mojo/sc_compte_wm_network/sc_compte_wm_network.mojo": "1f46a295044fad64caa7eb56e6ec0e8db60613c818dc52b41492ab5645a2f012",
-    "src/sc_neurocore/accel/mojo/sc_compte_wm_network/__init__.py": "0f953132fb8673a84399cd017b37aae70ec7c2bc7932830aa9c3fa77d1a3811b"
+    "src/sc_neurocore/accel/mojo/sc_compte_wm_network/sc_compte_wm_network.mojo": "aa1019f68a25a7b0310878b434a7589caa4585e10287316a3876786d100185bc",
+    "src/sc_neurocore/accel/mojo/sc_compte_wm_network/__init__.py": "ae3843f7d01228321250b92a84b1f5802797af9a8aa92f144e19aa704bde1ca4"
   },
   "backends": {
     "python": {
       "execution_mode": "in-process",
       "execution_samples_ns": [
-        1540171215,
-        1606615677,
-        1533359669
+        1806381298,
+        2124346888,
+        1657526081
       ],
       "end_to_end_samples_ns": [
-        1541769376,
-        1607693240,
-        1533990962
+        1807249817,
+        2124909006,
+        1658121915
       ],
-      "median_execution_ns": 1540171215,
-      "median_ns_per_network_step": 1540171.215,
+      "median_execution_ns": 1806381298,
+      "median_ns_per_network_step": 1806381.298,
       "input_sha256": "9fc865d5f39694f586cb72e6bef84da99ee18ea4bbea8d487d5928f5065d5a2e",
       "spike_sha256": "48c0162191ec908e436306094f0ca1dcb5cb6648a4f921b4c183788d312cc8fd",
       "final_state_sha256": "d422c4a67b133257e51c120b5e6bd745f4f035ef9625ed89f115276094ee61b3",
@@ -118,17 +118,17 @@
     "rust": {
       "execution_mode": "repository-native-command",
       "execution_samples_ns": [
-        271721477,
-        235908400,
-        246661902
+        416951171,
+        395675635,
+        396924841
       ],
       "end_to_end_samples_ns": [
-        705943423,
-        383016692,
-        404421336
+        656001823,
+        596599440,
+        635366404
       ],
-      "median_execution_ns": 246661902,
-      "median_ns_per_network_step": 246661.902,
+      "median_execution_ns": 396924841,
+      "median_ns_per_network_step": 396924.841,
       "input_sha256": "9fc865d5f39694f586cb72e6bef84da99ee18ea4bbea8d487d5928f5065d5a2e",
       "spike_sha256": "48c0162191ec908e436306094f0ca1dcb5cb6648a4f921b4c183788d312cc8fd",
       "final_state_sha256": "bbaa007cbd0da215906b0ee38a2071557dd80bee9dc99baa20ac713c17e1f4b1",
@@ -141,17 +141,17 @@
     "julia": {
       "execution_mode": "repository-native-command",
       "execution_samples_ns": [
-        4706249951,
-        7710494994,
-        6009926919
+        8885207502,
+        7529324474,
+        7471432090
       ],
       "end_to_end_samples_ns": [
-        6250266108,
-        9749442530,
-        8037618587
+        12065225554,
+        10212162443,
+        10271710558
       ],
-      "median_execution_ns": 6009926919,
-      "median_ns_per_network_step": 6009926.919,
+      "median_execution_ns": 7529324474,
+      "median_ns_per_network_step": 7529324.474,
       "input_sha256": "9fc865d5f39694f586cb72e6bef84da99ee18ea4bbea8d487d5928f5065d5a2e",
       "spike_sha256": "48c0162191ec908e436306094f0ca1dcb5cb6648a4f921b4c183788d312cc8fd",
       "final_state_sha256": "c043ef6313e853348d181a58e4efd3908a59c6b25ad9a76e8d91fbd4f53a706b",
@@ -164,17 +164,17 @@
     "go": {
       "execution_mode": "repository-native-command",
       "execution_samples_ns": [
-        4012264421,
-        4245332216,
-        3453572528
+        5362172544,
+        5115491135,
+        5294412064
       ],
       "end_to_end_samples_ns": [
-        4157141128,
-        4311105460,
-        3508422184
+        5570426153,
+        5316091462,
+        5465696716
       ],
-      "median_execution_ns": 4012264421,
-      "median_ns_per_network_step": 4012264.421,
+      "median_execution_ns": 5294412064,
+      "median_ns_per_network_step": 5294412.064,
       "input_sha256": "9fc865d5f39694f586cb72e6bef84da99ee18ea4bbea8d487d5928f5065d5a2e",
       "spike_sha256": "48c0162191ec908e436306094f0ca1dcb5cb6648a4f921b4c183788d312cc8fd",
       "final_state_sha256": "c517b3945747a9a72edc5df5eef425687a908141692c6f3ef574a1ba17cbee51",
@@ -187,20 +187,20 @@
     "mojo": {
       "execution_mode": "in-process-shared-library",
       "execution_samples_ns": [
-        1123829898,
-        772881448,
-        884082088
+        1107641124,
+        1087998275,
+        1111512206
       ],
       "end_to_end_samples_ns": [
-        1124932228,
-        773621604,
-        884692722
+        1108258695,
+        1088506446,
+        1112026989
       ],
-      "median_execution_ns": 884082088,
-      "median_ns_per_network_step": 884082.088,
+      "median_execution_ns": 1107641124,
+      "median_ns_per_network_step": 1107641.124,
       "input_sha256": "9fc865d5f39694f586cb72e6bef84da99ee18ea4bbea8d487d5928f5065d5a2e",
       "spike_sha256": "48c0162191ec908e436306094f0ca1dcb5cb6648a4f921b4c183788d312cc8fd",
-      "final_state_sha256": "f437a93befcf2cb63c54eb641a0bf3f6688776a4e4f50f2103241a7b93dc9fbf",
+      "final_state_sha256": "be501dcded507913e450c7dfc06d26448b7d316a9e2de0130a8aafbd422fc632",
       "spike_counts": {
         "excitatory": 1,
         "inhibitory": 27

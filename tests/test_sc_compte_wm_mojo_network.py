@@ -18,12 +18,12 @@ import numpy.typing as npt
 import pytest
 
 from sc_neurocore.accel.mojo.sc_compte_wm_network import (
+    ABSENCE,
     LIBRARY_PATH,
     SOURCE_PATH,
     SCCompteWMMojoNetwork,
-    _HAS_MOJO_SC_COMPTE_WM_NETWORK,
 )
-from sc_neurocore.network import SCCompteWMNetworkSpec, SCCompteWMStimulus
+from sc_neurocore.network import SCCompteWMNetwork, SCCompteWMNetworkSpec, SCCompteWMStimulus
 from sc_neurocore.network.sc_compte_wm_network import SCCompteWMNetworkState
 from sc_neurocore.neurons.models.compte_wm import CompteWMNeuron
 from tests.benchmark_history_support import assert_committed_source_hashes
@@ -41,7 +41,7 @@ def _zero_events() -> tuple[npt.NDArray[np.int64], npt.NDArray[np.int64]]:
 
 def test_mojo_library_and_documented_complete_abi_exist() -> None:
     """The library is built, and its source exports and describes the three entry points."""
-    assert _HAS_MOJO_SC_COMPTE_WM_NETWORK
+    assert ABSENCE == ""
     assert LIBRARY_PATH.is_file() and LIBRARY_PATH.stat().st_size > 0
     source = SOURCE_PATH.read_text(encoding="utf-8")
     assert "all 2,048" in source and "excitatory and 512 inhibitory cells" in source
@@ -55,12 +55,19 @@ def test_mojo_library_and_documented_complete_abi_exist() -> None:
     assert "--target-cpu x86-64-v3" in source
 
 
-def test_mojo_counter_fixture_and_preserved_scalar_cell_parity() -> None:
-    """The input events are the known ones, and one cell moves like the single-cell model."""
+def test_mojo_counter_events_are_those_of_python() -> None:
+    """Both populations get the events of the Python drive, cell for cell, in every step."""
+    network, reference = SCCompteWMMojoNetwork(), SCCompteWMNetwork()
+    for _ in range(3):
+        ours, expected = network.step(), reference.step()
+        assert ours.excitatory_input == expected.excitatory_input
+        assert ours.inhibitory_input == expected.inhibitory_input
+        assert ours.excitatory_input.total_events > 0
+
+
+def test_mojo_preserved_scalar_cell_parity() -> None:
+    """One cell with one external event moves like the single-cell model."""
     network = SCCompteWMMojoNetwork()
-    counts, receipt = network._counter_events(64, 0, 0)
-    assert np.flatnonzero(counts).tolist() == [49, 61]
-    assert receipt.total_events == 2
     exc, inh = _zero_events()
     exc[17] = 1
     step = network.step(external_exc_events=exc, external_inh_events=inh)

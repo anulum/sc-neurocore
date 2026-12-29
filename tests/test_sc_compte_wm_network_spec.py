@@ -229,3 +229,19 @@ def test_spike_counts_that_are_no_counts_are_refused() -> None:
             with pytest.raises(ValueError, match=refusal):
                 summarize_activity(spec, exc, inh, 500.0)
             population[-1] = sound
+
+
+@pytest.mark.parametrize("name", ["structured_ei", "allow_recurrent_autapses", "modulated"])
+@pytest.mark.parametrize("value", [2, 1, 0, 1.0, "yes", None])
+def test_a_mode_that_is_no_truth_value_is_refused(name: str, value: Any) -> None:
+    """The runtimes read other values in different ways, so a mode is on or off."""
+    mode: dict[str, Any] = {name: value}
+    with pytest.raises(ValueError, match=f"^{name} must be True or False$"):
+        SCCompteWMNetworkSpec(**mode)
+
+
+@pytest.mark.parametrize("name", ["structured_ei", "allow_recurrent_autapses", "modulated"])
+def test_a_numpy_truth_value_becomes_a_python_one(name: str) -> None:
+    """A mode from a NumPy array is the same mode for every runtime."""
+    mode: dict[str, Any] = {name: np.bool_(True)}
+    assert getattr(SCCompteWMNetworkSpec(**mode), name) is True

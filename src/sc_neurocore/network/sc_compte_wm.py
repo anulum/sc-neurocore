@@ -158,6 +158,11 @@ class SCCompteWMNetworkSpec:
             raise ValueError("seed must fit an unsigned 64-bit integer")
         # Every runtime takes the seed as a Python integer, so a NumPy integer becomes one here.
         object.__setattr__(self, "seed", int(self.seed))
+        for name in ("structured_ei", "allow_recurrent_autapses", "modulated"):
+            mode = getattr(self, name)
+            if not isinstance(mode, (bool, np.bool_)):
+                raise ValueError(f"{name} must be True or False")
+            object.__setattr__(self, name, bool(mode))
         for name in (
             "dt_ms",
             "external_rate_hz",

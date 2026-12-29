@@ -183,9 +183,11 @@ def test_a_run_without_whole_steps_is_refused(
 ) -> None:
     """The run is refused before its first step."""
     network = SCCompteWMNetwork()
+    before = network.state().sha256()
     with pytest.raises(ValueError, match=refusal):
         network.run(duration, stimuli=stimuli, statistics_window_ms=window)
     assert network.state().step_index == 0
+    assert network.state().sha256() == before
 
 
 def test_a_long_window_of_whole_steps_is_accepted() -> None:
@@ -195,12 +197,22 @@ def test_a_long_window_of_whole_steps_is_accepted() -> None:
     assert [(window.start_ms, window.end_ms) for window in receipt.windows] == [(0.0, 0.04)]
 
 
+@pytest.mark.parametrize("name", ["start_ms", "duration_ms", "current_pa"])
+def test_text_is_not_accepted_as_a_stimulus_number(name: str) -> None:
+    """A number copied as text from a form must be parsed before building a stimulus."""
+    fields: dict[str, Any] = {"start_ms": 0.0, "duration_ms": 0.02, "current_pa": 1.0}
+    fields[name] = "1.0"
+    with pytest.raises(TypeError, match=rf"^{name} must be a number$"):
+        SCCompteWMStimulus(**fields)
+
+
 @pytest.mark.parametrize(
     ("arguments", "refusal"),
     [
         ({"start_ms": -0.02}, "^start_ms must be finite and non-negative"),
         ({"duration_ms": 0.0}, "^duration_ms must be finite and non-negative, with positive dur"),
         ({"current_pa": math.inf}, "^current_pa must be finite and non-negative"),
+        ({"current_pa": 9.1e9}, r"^current_pa must not exceed 9e\+09 pA$"),
         ({"kind": "other"}, "^kind must be 'localized_cue' or 'global_current'$"),
         ({"center_deg": None}, "^localized cues require a finite center_deg$"),
         ({"center_deg": math.nan}, "^localized cues require a finite center_deg$"),
@@ -213,6 +225,18 @@ def test_a_stimulus_that_states_no_epoch_is_refused(
     """An epoch has a start, a length and a current, and only a localised cue has a centre."""
     with pytest.raises(ValueError, match=refusal):
         SCCompteWMStimulus(**{"start_ms": 0.0, "duration_ms": 0.02, "current_pa": 1.0, **arguments})
+
+
+def test_the_input_digest_tells_every_accepted_current_apart() -> None:
+    """The strongest currents of both directions and their neighbours have digests of their own."""
+    digests = set()
+    for current in (9.0e9, 8.9e9, 0.0, 1.0e-9, -8.9e9, -9.0e9):
+        state = SCCompteWMNetwork().state()
+        state.refractory_exc_ms[5] = 2.0
+        network = SCCompteWMNetwork(state=state)
+        receipt = network.step(np.where(np.arange(2048) == 5, current, 0.0))
+        digests.add(receipt.input_sha256)
+    assert len(digests) == 6
 
 
 def test_reset_returns_to_the_start_from_a_given_state() -> None:

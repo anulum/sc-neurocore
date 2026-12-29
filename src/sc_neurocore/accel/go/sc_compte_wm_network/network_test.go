@@ -189,6 +189,32 @@ func TestRunBoundsAreWholePositiveSteps(t *testing.T) {
 	}
 }
 
+// TestCurrentsBeyondTheDigestAreRefused gives currents that 64-bit counts of 1e-9 pA cannot hold.
+func TestCurrentsBeyondTheDigestAreRefused(t *testing.T) {
+	network := newTestNetwork(t, DefaultSpec(), nil)
+	for _, value := range []float64{9.1e9, -9.1e9, 1.7e308} {
+		current := make([]float64, NExcitatory)
+		current[5] = value
+		if _, err := network.Step(current); err == nil {
+			t.Fatalf("a current of %g pA was accepted", value)
+		}
+	}
+	global := func(start, current float64) Stimulus {
+		return Stimulus{StartMS: start, DurationMS: 2 * DtMS, CurrentPA: current, Kind: "global_current"}
+	}
+	for _, stimuli := range [][]Stimulus{{global(0, 9.1e9)}, {global(0, 5e9), global(DtMS, 5e9)}} {
+		if _, err := network.Run(4*DtMS, stimuli, DtMS); err == nil {
+			t.Fatalf("the stimuli %+v were accepted", stimuli)
+		}
+	}
+	if network.State.StepIndex != 0 {
+		t.Fatal("a refused current moved the state")
+	}
+	if _, err := network.Run(4*DtMS, []Stimulus{global(0, 9e9), global(2*DtMS, 9e9)}, DtMS); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // TestEveryWholeRateOfTheEnvelopeIsSampled runs the network at every whole rate that its drive may have.
 func TestEveryWholeRateOfTheEnvelopeIsSampled(t *testing.T) {
 	for rate := 1; rate <= 32000; rate++ {

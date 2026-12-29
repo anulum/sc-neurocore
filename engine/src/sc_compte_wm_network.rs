@@ -31,6 +31,8 @@ const STREAM_MIX: u64 = 0x94D0_49BB_1331_11EB;
 const V_MIN: f64 = -200.0;
 const V_MAX: f64 = 100.0;
 const GATE_MAX: f64 = 1.0e6;
+// The input digest counts currents in steps of 1e-9 pA with 64-bit integers, which end a little above it.
+const CURRENT_MAX_PA: f64 = 9.0e9;
 
 /// Frozen native configuration corresponding to the Python v1 specification.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -328,7 +330,9 @@ impl SCCompteWMNetwork {
         if direct_exc_current_pa.len() != N_EXCITATORY
             || external_exc_events.len() != N_EXCITATORY
             || external_inh_events.len() != N_INHIBITORY
-            || !direct_exc_current_pa.iter().all(|value| value.is_finite())
+            || !direct_exc_current_pa
+                .iter()
+                .all(|value| value.abs() <= CURRENT_MAX_PA)
         {
             return Err("invalid SC Compte network step input");
         }
@@ -432,6 +436,9 @@ impl SCCompteWMNetwork {
         let window_steps = integral_steps(statistics_window_ms, "invalid statistics window")?;
         for stimulus in stimuli {
             validate_stimulus(stimulus, duration_ms)?;
+        }
+        if !sums_within_digest(stimuli) {
+            return Err("SC Compte stimuli add up to more than 9e9 pA at one time");
         }
         let mut input_digest = Sha256::new();
         let mut spike_digest = Sha256::new();
@@ -665,8 +672,8 @@ fn validate_stimulus(stimulus: &SCCompteWMStimulus, duration_ms: f64) -> Result<
         && stimulus.start_ms >= 0.0
         && stimulus.duration_ms.is_finite()
         && stimulus.duration_ms > 0.0
-        && stimulus.current_pa.is_finite()
         && stimulus.current_pa > 0.0
+        && stimulus.current_pa <= CURRENT_MAX_PA
         && stimulus.start_ms + stimulus.duration_ms <= duration_ms + 1.0e-12;
     let valid_center = match stimulus.kind {
         SCCompteWMStimulusKind::LocalizedCue => stimulus.center_deg.is_some_and(f64::is_finite),
@@ -675,6 +682,22 @@ fn validate_stimulus(stimulus: &SCCompteWMStimulus, duration_ms: f64) -> Result<
     (valid_scalars && valid_center)
         .then_some(())
         .ok_or("invalid SC Compte stimulus")
+}
+
+/// Say whether the currents of no moment add up to more than the input digest counts.
+fn sums_within_digest(stimuli: &[SCCompteWMStimulus]) -> bool {
+    let within = |active: &dyn Fn(&SCCompteWMStimulus) -> bool| {
+        let chosen = stimuli.iter().filter(|stimulus| active(stimulus));
+        chosen.map(|stimulus| stimulus.current_pa).sum::<f64>() <= CURRENT_MAX_PA
+    };
+    // The sum is largest where one of its stimuli starts.
+    within(&|_| true)
+        || stimuli.iter().all(|first| {
+            within(&|other| {
+                other.start_ms <= first.start_ms
+                    && first.start_ms < other.start_ms + other.duration_ms
+            })
+        })
 }
 
 fn stimulus_current(time_ms: f64, stimuli: &[SCCompteWMStimulus]) -> Vec<f64> {

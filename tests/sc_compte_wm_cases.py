@@ -94,6 +94,13 @@ REFUSED_STEPS: tuple[tuple[dict[str, Any], str], ...] = (
         {"direct_exc_current_pa": np.full(2048, np.inf)},
         r"^direct_exc_current_pa must be finite with shape \(2048,\)$",
     ),
+    *(
+        (
+            {"direct_exc_current_pa": np.where(np.arange(2048) == 5, current, 0.0)},
+            r"^direct_exc_current_pa must lie between -9e\+09 and 9e\+09 pA$",
+        )
+        for current in (9.1e9, -9.1e9, 1.7e308)
+    ),
 )
 
 _NO_DURATION = "^duration_ms must be finite and positive$"
@@ -101,6 +108,7 @@ _NO_STEPS = "^duration_ms must be an integral number of network timesteps$"
 _NO_WINDOW = "^statistics_window_ms must be finite and positive$"
 _NO_WINDOW_STEPS = "^statistics_window_ms must be an integral number of timesteps$"
 
+_STEP_AT_THE_BOUND = math.ulp(9.0e9)
 #: Duration, statistics window, stimuli and the refusal of a run at 0.02 ms for one timestep.
 REFUSED_RUNS: tuple[tuple[float, float | None, tuple[SCCompteWMStimulus, ...], str], ...] = (
     (math.nan, 0.02, (), _NO_DURATION),
@@ -121,6 +129,45 @@ REFUSED_RUNS: tuple[tuple[float, float | None, tuple[SCCompteWMStimulus, ...], s
         None,
         (SCCompteWMStimulus(0.02, 0.02, 1.0),),
         "^stimulus epochs must lie within the requested run$",
+    ),
+    (
+        0.06,
+        0.02,
+        (
+            SCCompteWMStimulus(0.0, 0.04, 5.0e9, kind="global_current", center_deg=None),
+            SCCompteWMStimulus(0.02, 0.04, 5.0e9),
+        ),
+        r"^stimuli must not add up to more than 9e\+09 pA at one time$",
+    ),
+    (
+        0.04,
+        0.02,
+        # A single-precision sum loses the last pA. No step may run before the refusal.
+        tuple(
+            SCCompteWMStimulus(0.02, 0.02, current, kind="global_current", center_deg=None)
+            for current in np.asarray([8e9, 1e9, 1.0], dtype=np.float32)
+        ),
+        r"^stimuli must not add up to more than 9e\+09 pA at one time$",
+    ),
+    (
+        0.12,
+        0.02,
+        # These epochs overlap by the difference between the two representations of 0.1.
+        (
+            SCCompteWMStimulus(0.0, np.asarray([0.1], dtype=np.float32)[0], 8e9),
+            SCCompteWMStimulus(0.1, 0.02, 2e9),
+        ),
+        r"^stimuli must not add up to more than 9e\+09 pA at one time$",
+    ),
+    (
+        0.02,
+        0.02,
+        # Added up one by one, as a cell does it, each of the small currents is rounded up.
+        tuple(
+            SCCompteWMStimulus(0.0, 0.02, current, kind="global_current", center_deg=None)
+            for current in (9.0e9 - 2 * _STEP_AT_THE_BOUND, *[0.6 * _STEP_AT_THE_BOUND] * 3)
+        ),
+        r"^stimuli must not add up to more than 9e\+09 pA at one time$",
     ),
 )
 

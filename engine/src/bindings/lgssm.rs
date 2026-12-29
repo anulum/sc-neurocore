@@ -8,6 +8,8 @@
 
 //! Python binding for the Linear Gaussian state-space model Kalman filter.
 
+use ndarray::{Array1, Array2};
+use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
 
@@ -17,6 +19,17 @@ use crate::lgssm;
 pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(py_lgssm_kalman_filter, module)?)?;
     Ok(())
+}
+
+/// Give the flat row-major values of one argument the shape of a matrix.
+///
+/// # Errors
+///
+/// Names the argument when its values do not fill that shape.
+fn matrix(name: &str, values: Vec<f64>, rows: usize, cols: usize) -> Result<Array2<f64>, String> {
+    let given = values.len();
+    Array2::from_shape_vec((rows, cols), values)
+        .map_err(|_| format!("{name} holds {given} values, but its shape is ({rows}, {cols})"))
 }
 
 /// Forward Kalman filter for a Linear Gaussian State-Space Model.
@@ -34,6 +47,9 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
 ///   - "pred_covariances": Vec<Vec<Vec<f64>>> shape (T, d, d)
 ///   - "log_likelihood": f64
 ///   - "backend": "rust"
+///
+/// Raises `ValueError` when an argument does not hold as many values as the
+/// given sizes ask for, or when the model observes nothing or has no state.
 #[pyfunction]
 #[pyo3(signature = (
     obs_flat, controls_flat, t_len, p_dim, m_dim,
@@ -58,22 +74,28 @@ fn py_lgssm_kalman_filter<'py>(
     sigma_0_flat: Vec<f64>,
     d_dim: usize,
 ) -> PyResult<Py<PyAny>> {
-    use ndarray::Array1;
-    use ndarray::Array2;
-
-    let to_2d = |flat: &[f64], rows: usize, cols: usize| -> Array2<f64> {
-        Array2::from_shape_vec((rows, cols), flat.to_vec()).expect("shape")
+    if p_dim == 0 || d_dim == 0 {
+        return Err(PyValueError::new_err("p_dim and d_dim must be positive"));
+    }
+    if mu_0.len() != d_dim {
+        return Err(PyValueError::new_err(format!(
+            "mu_0 holds {} values, but d_dim is {d_dim}",
+            mu_0.len()
+        )));
+    }
+    let shaped = |name: &str, values: Vec<f64>, rows: usize, cols: usize| {
+        matrix(name, values, rows, cols).map_err(PyValueError::new_err)
     };
-    let obs = to_2d(&obs_flat, t_len, p_dim);
-    let controls = to_2d(&controls_flat, t_len, m_dim);
-    let a = to_2d(&a_flat, d_dim, d_dim);
-    let b = to_2d(&b_flat, d_dim, m_dim);
-    let c = to_2d(&c_flat, p_dim, d_dim);
-    let d = to_2d(&d_flat, p_dim, m_dim);
-    let q = to_2d(&q_flat, d_dim, d_dim);
-    let r = to_2d(&r_flat, p_dim, p_dim);
+    let obs = shaped("obs_flat", obs_flat, t_len, p_dim)?;
+    let controls = shaped("controls_flat", controls_flat, t_len, m_dim)?;
+    let a = shaped("a_flat", a_flat, d_dim, d_dim)?;
+    let b = shaped("b_flat", b_flat, d_dim, m_dim)?;
+    let c = shaped("c_flat", c_flat, p_dim, d_dim)?;
+    let d = shaped("d_flat", d_flat, p_dim, m_dim)?;
+    let q = shaped("q_flat", q_flat, d_dim, d_dim)?;
+    let r = shaped("r_flat", r_flat, p_dim, p_dim)?;
     let mu_0_arr = Array1::from(mu_0);
-    let sigma_0 = to_2d(&sigma_0_flat, d_dim, d_dim);
+    let sigma_0 = shaped("sigma_0_flat", sigma_0_flat, d_dim, d_dim)?;
 
     let result = lgssm::kalman_filter(
         obs.view(),

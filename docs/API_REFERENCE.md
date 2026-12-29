@@ -41655,6 +41655,34 @@ positive. Native v1 backends accept the fixed public constants plus the
 seed and three documented mode flags; incompatible parameter changes fail
 before process launch.
 
+Parameters
+----------
+duration_ms : float
+    Length of the run, a whole number of timesteps.
+backend : SCCompteWMBackend
+    The runtime: ``python``, ``rust``, ``julia``, ``go`` or ``mojo``.
+spec : SCCompteWMNetworkSpec | None, default=None
+    The network; ``None`` takes the control parameter set.
+stimuli : tuple&#91;SCCompteWMStimulus, ...&#93;, default=()
+    Current epochs of the run.
+statistics_window_ms : float | None, default=None
+    Length of one statistics window; ``None`` takes the one of the protocol.
+timeout_s : float | None, default=None
+    Limit for the process of a Rust, Julia or Go run.
+
+Returns
+-------
+SCCompteWMBackendRun
+    The receipt of the run and the time that the runtime measured.
+
+Raises
+------
+ValueError
+    If an argument is wrong. Every backend has the same bounds of a run,
+    and they are checked before a tool is looked for or started.
+SCCompteWMBackendUnavailable
+    If the runtime is missing, fails or gives no complete receipt.
+
 ---
 
 ## Module `network.sc_compte_wm_behavior`
@@ -41732,6 +41760,42 @@ Complete mutable state of the 2,560-cell network.
 ### Class `SCCompteWMStimulus`
 One bounded excitatory-population current epoch in source pA units.
 
+Times and currents use binary64 when testing which epochs overlap.
+
+Parameters
+----------
+start_ms : SupportsFloat
+    First instant of the stimulus in milliseconds.
+duration_ms : SupportsFloat
+    Positive duration in milliseconds. The end is excluded.
+current_pa : SupportsFloat
+    Positive peak current in picoamperes.
+kind : StimulusKind, default="localized_cue"
+    A cue on the ring or a current across the population.
+center_deg : float | None, default=0.0
+    Angle of a cue in degrees. A global current requires ``None``.
+
+Attributes
+----------
+start_ms : float
+    Nonnegative onset stored in milliseconds.
+duration_ms : float
+    Length of the half-open interval in milliseconds.
+current_pa : float
+    Peak current, bounded by the range of the input digest.
+kind : StimulusKind, default="localized_cue"
+    Spatial profile of the stimulus.
+center_deg : float | None, default=0.0
+    Finite cue direction or no direction for a global current.
+
+Raises
+------
+TypeError
+    If a time or current is not a number.
+ValueError
+    If the epoch, current, kind or centre is invalid.
+
+- **__init__**(start_ms, duration_ms, current_pa, kind, center_deg)
 - **__post_init__**()
   - Check the epoch, and that only a localised cue has a centre.
 
@@ -41783,7 +41847,8 @@ Raises
 ------
 ValueError
     If the duration or the window is not a positive whole number of
-    timesteps, or if a stimulus ends after the run.
+    timesteps, if a stimulus ends after the run, or if stimuli of one
+    moment add up to more than :data:`MAX_DIRECT_CURRENT_PA`.
 
 ---
 

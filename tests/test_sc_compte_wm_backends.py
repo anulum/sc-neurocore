@@ -16,7 +16,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-import threading
+from types import FrameType
 from typing import cast
 
 import numpy as np
@@ -39,18 +39,6 @@ REPOSITORY = Path(__file__).resolve().parents[1]
 BACKENDS: tuple[SCCompteWMBackend, ...] = ("python", "rust", "julia", "go", "mojo")
 #: The runtimes that a command of another toolchain executes, with the name of its tool.
 TOOLS: dict[SCCompteWMBackend, str] = {"rust": "cargo", "julia": "julia", "go": "go"}
-#: What each runner prints for a duration that is not a whole number of timesteps.
-REFUSALS: dict[SCCompteWMBackend, str] = {
-    "rust": "invalid run duration",
-    "julia": "duration must contain integral timesteps",
-    "go": "run bounds must contain integral timesteps",
-}
-#: What a runner prints for a statistics window that is not, where that is another text.
-WINDOW_REFUSALS: dict[SCCompteWMBackend, str] = {
-    **REFUSALS,
-    "rust": "invalid statistics window",
-    "julia": "statistics window must contain integral timesteps",
-}
 DISPATCHER = REPOSITORY / "src/sc_neurocore/network/sc_compte_wm_backends.py"
 RUST_RUNNER = REPOSITORY / "engine/examples/sc_compte_wm_network_run.rs"
 RUST_SOURCE = REPOSITORY / "engine/src/sc_compte_wm_network.rs"
@@ -174,6 +162,27 @@ def test_consolidated_benchmark_is_source_bound_and_five_runtime_exact() -> None
 
 
 @pytest.mark.parametrize("backend", BACKENDS)
+def test_float32_epochs_use_the_same_inclusive_current_limit(backend: SCCompteWMBackend) -> None:
+    """At the limit the last step before the end of a NumPy epoch still receives current."""
+    start, duration, first, second = np.asarray([0, 0.1, 8e9, 1e9], dtype=np.float32)
+    # The float32 value of 0.1 lies just above the sixth sample at 0.10 ms.
+    stimuli = tuple(
+        SCCompteWMStimulus(start, duration, current, kind="global_current", center_deg=None)
+        for current in (first, second)
+    )
+    measured = run_sc_compte_wm_network(
+        0.12, backend=backend, stimuli=stimuli, statistics_window_ms=0.02, timeout_s=time_limit(600)
+    )
+    full = SCCompteWMStimulus(0.0, 0.12, 9e9, kind="global_current", center_deg=None)
+    expected = run_sc_compte_wm_network(
+        0.12, backend="python", stimuli=(full,), statistics_window_ms=0.02
+    )
+    assert measured.receipt.steps == expected.receipt.steps == 6
+    assert measured.receipt.input_sha256 == expected.receipt.input_sha256
+    assert measured.receipt.spike_sha256 == expected.receipt.spike_sha256
+
+
+@pytest.mark.parametrize("backend", BACKENDS)
 def test_numpy_numbers_give_the_run_of_plain_numbers(backend: SCCompteWMBackend) -> None:
     """Times, currents and centres from NumPy arrays reach every runtime as the same numbers."""
     times = np.asarray([0.0, 0.02, 0.04, 90.0, 6.0e5])
@@ -236,49 +245,23 @@ def test_every_mode_flag_reaches_the_runtime(
     assert final_states[0] != final_states[1]
 
 
-@pytest.mark.parametrize("backend", ["python", "mojo"])
+@pytest.mark.parametrize("backend", BACKENDS)
 @pytest.mark.parametrize(("duration", "window", "stimuli", "refusal"), REFUSED_RUNS)
-def test_a_runtime_in_this_process_refuses_a_run_as_a_value(
+def test_every_backend_refuses_a_wrong_run_as_a_value(
     backend: SCCompteWMBackend,
     duration: float,
     window: float | None,
     stimuli: tuple[SCCompteWMStimulus, ...],
     refusal: str,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ) -> None:
-    """Python and Mojo state which bound of the run is no whole number of timesteps."""
+    """The refusal names the wrong bound and does not ask for a tool, so none is on the path."""
+    monkeypatch.setenv("PATH", str(tmp_path))
     with pytest.raises(ValueError, match=refusal):
         run_sc_compte_wm_network(
             duration, backend=backend, stimuli=stimuli, statistics_window_ms=window
         )
-
-
-@pytest.mark.parametrize("backend", TOOLS)
-def test_the_refusal_of_a_runner_is_passed_on(backend: SCCompteWMBackend) -> None:
-    """A run of one and a half timesteps ends the runner; its text stands in the error."""
-    with pytest.raises(SCCompteWMBackendUnavailable) as refused:
-        run_sc_compte_wm_network(
-            0.03, backend=backend, statistics_window_ms=0.02, timeout_s=time_limit(600)
-        )
-    assert str(refused.value).startswith(f"{backend} execution exited ")
-    assert REFUSALS[backend] in str(refused.value)
-
-
-@pytest.mark.parametrize("backend", TOOLS)
-@pytest.mark.parametrize("bound", [1.0e-13, 1.0e300, 1.0e308])
-def test_a_runner_refuses_a_run_of_no_or_countless_steps(
-    backend: SCCompteWMBackend, bound: float
-) -> None:
-    """A span far below or beyond the timesteps is refused as such and not by a panic."""
-    for duration, window, refusals in (
-        (bound, 0.02, REFUSALS),
-        (0.02, bound, WINDOW_REFUSALS),
-    ):
-        with pytest.raises(SCCompteWMBackendUnavailable) as refused:
-            run_sc_compte_wm_network(
-                duration, backend=backend, statistics_window_ms=window, timeout_s=time_limit(600)
-            )
-        assert refusals[backend] in str(refused.value)
-        assert "panic" not in str(refused.value)
 
 
 @pytest.mark.parametrize("timeout_s", [0.0, -1.0, math.nan, math.inf])
@@ -337,23 +320,25 @@ def test_a_tool_that_is_no_program_is_an_error(
 def test_a_tool_that_disappears_before_its_start_is_named(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """The tool is found, then removed while the command line of very many stimuli is written.
-
-    Where the thread removes it before the run has looked for it, the run is started again.
-    """
+    """Remove a real Go link after the public inventory returns and before launch."""
     tool = tmp_path / "go"
+    tool.symlink_to(require_executable("go"))
     monkeypatch.setenv("PATH", str(tmp_path))
-    stimuli = (SCCompteWMStimulus(0.0, 0.02, 1.0),) * 100_000
-    messages: list[str] = []
-    while len(messages) < 50 and "required go runtime is not on PATH" not in messages:
-        tool.symlink_to(sys.executable)
-        removal = threading.Timer(0.05, tool.unlink)
-        removal.start()
+
+    def remove_after_inventory(frame: FrameType, event: str, _result: object) -> None:
+        """Change the filesystem at the handoff without replacing the inventory or its result."""
+        if event == "return" and frame.f_code is sc_compte_wm_backend_status.__code__:
+            tool.unlink()
+
+    assert sys.getprofile() is None
+    sys.setprofile(remove_after_inventory)
+    try:
         with pytest.raises(SCCompteWMBackendUnavailable) as refused:
-            run_sc_compte_wm_network(0.02, backend="go", stimuli=stimuli, statistics_window_ms=0.02)
-        removal.join()
-        messages.append(str(refused.value))
-    assert messages[-1] == "required go runtime is not on PATH"
+            run_sc_compte_wm_network(0.02, backend="go", statistics_window_ms=0.02)
+    finally:
+        sys.setprofile(None)
+    assert not tool.is_symlink()
+    assert str(refused.value) == "required go runtime is not on PATH"
 
 
 def test_a_start_that_takes_longer_than_the_time_limit_is_stopped() -> None:

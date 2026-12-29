@@ -21,6 +21,8 @@ from pathlib import Path
 
 import pytest
 
+from tools.host_limits import time_limit
+
 REPOSITORY = Path(__file__).resolve().parents[1]
 BENCHMARK = REPOSITORY / "benchmarks/bench_sc_compte_wm_network_all_runtimes.py"
 RECORDING = REPOSITORY / "benchmarks/results/bench_sc_compte_wm_network_all_runtimes.json"
@@ -39,7 +41,8 @@ def benchmark_environment(
     omitted : str, optional
         Actual executable deliberately absent from the child PATH.
     mojo_via_pixi : bool, optional
-        Invoke the installed compiler through the hosted Pixi wrapper.
+        Invoke the compiler of the installed Pixi environment as hosted CI does. The wrapper
+        installs nothing: an environment that is missing in the checkout stays missing.
 
     Returns
     -------
@@ -70,7 +73,9 @@ def benchmark_environment(
         wrapper = binaries / "mojo"
         wrapper.unlink()
         wrapper.write_text(
-            f'#!/bin/sh\nexec pixi run --manifest-path {shlex.quote(str(manifest))} mojo "$@"\n',
+            # Without the environment Pixi takes `mojo` from PATH, which must not be this wrapper.
+            f"#!/bin/sh\nPATH={os.defpath} exec {shlex.quote(pixi)} run --as-is "
+            f'--manifest-path {shlex.quote(str(manifest))} mojo "$@"\n',
             encoding="utf-8",
         )
         wrapper.chmod(0o755)
@@ -113,7 +118,7 @@ def test_environment_report_uses_dispatch_path_and_module(
         env=environment,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=time_limit(600),
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
@@ -144,7 +149,7 @@ def test_environment_report_uses_dispatch_path_and_module(
         },
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(600),
         check=True,
     )
     assert report["go"] == selected_go.stdout.strip()
@@ -164,7 +169,7 @@ def test_missing_dispatch_runtime_refuses_before_recording(tmp_path: Path, missi
         env=environment,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=time_limit(600),
         check=False,
     )
     assert result.returncode == 2, result.stdout + result.stderr
@@ -195,7 +200,7 @@ def test_public_recording_api_refuses_a_missing_backend(tmp_path: Path) -> None:
         env=benchmark_environment(tmp_path, "go"),
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=time_limit(600),
         check=False,
     )
     assert result.returncode == 1

@@ -12,35 +12,35 @@
   "distractor_resistance_claimed": false,
   "environment": {
     "architecture": "amd64",
-    "cpu_threads": 1,
-    "go": "go1.26.7",
+    "cpu_threads": 12,
+    "go": "go1.27.5",
     "gomaxprocs": 1,
     "os": "linux"
   },
   "evidence_class": "local_regression",
   "execution_path": "go-midpoint-rk2-radix2-fft",
   "final_state_sha256": "c517b3945747a9a72edc5df5eef425687a908141692c6f3ef574a1ba17cbee51",
-  "generated_at": "2026-08-26T05:16:46.998120612Z",
+  "generated_at": "2026-12-29T08:28:04.978706082Z",
   "hardware_measurement_claimed": false,
   "input_sha256": "9fc865d5f39694f586cb72e6bef84da99ee18ea4bbea8d487d5928f5065d5a2e",
-  "median_cell_updates_per_second": 865374.6287000716,
-  "median_ns": 2958256361,
-  "median_ns_per_network_step": 2958256.361,
+  "median_cell_updates_per_second": 460936.8104150122,
+  "median_ns": 5553906614,
+  "median_ns_per_network_step": 5553906.614,
   "model": "SC-COMPTE-WM-NETWORK",
   "passed": true,
   "persistent_bump_claimed": false,
   "production_speed_claimed": false,
   "repeat_receipts_exact": true,
   "samples_ns": [
-    2958256361,
-    2910539589,
-    3175401127
+    5846221828,
+    5553906614,
+    5552395957
   ],
   "schema_version": "sc-neurocore.sc-compte-wm-network-benchmark.v1",
   "source_sha256": {
     "src/sc_neurocore/accel/go/cmd/bench_sc_compte_wm_network/main.go": "1679b6d53969eb8a0cc92d329016c55c7b964c6a4c4555c1775153f99efef07f",
-    "src/sc_neurocore/accel/go/go.mod": "b2976e0d6b929312eb6fd46c9edcdda48fccb1cc46ba86b754afaaa6d49ed005",
-    "src/sc_neurocore/accel/go/sc_compte_wm_network/network.go": "dea09aad1f75a7e5202a390321d005e2e7277e3c50d6cc82a9724a0ea46db7aa"
+    "src/sc_neurocore/accel/go/go.mod": "3cb2cb93acb54c2d07689544d8b0f93fe0da6bbb7c986fe3f9f7fb6999dcec2e",
+    "src/sc_neurocore/accel/go/sc_compte_wm_network/network.go": "ae865fee29e468090618dc8b1a1f294b57ae446735605987a34ac52fd4fd9e5e"
   },
   "spike_counts": {
     "excitatory": 1,

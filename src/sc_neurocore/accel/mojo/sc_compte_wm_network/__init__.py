@@ -34,6 +34,7 @@ from sc_neurocore.network.sc_compte_wm import (
 )
 from sc_neurocore.network.sc_compte_wm_drive import CounterPoissonReceipt
 from sc_neurocore.network.sc_compte_wm_network import (
+    MAX_DIRECT_CURRENT_PA,
     SCCompteWMNetworkState,
     SCCompteWMRunReceipt,
     SCCompteWMStepReceipt,
@@ -322,6 +323,11 @@ class SCCompteWMMojoNetwork:
         array = np.asarray(values, dtype=np.float64)
         if array.shape != (2048,) or not np.all(np.isfinite(array)):
             raise ValueError("direct_exc_current_pa must be finite with shape (2048,)")
+        if np.any(np.abs(array) > MAX_DIRECT_CURRENT_PA):
+            raise ValueError(
+                "direct_exc_current_pa must lie between "
+                f"{-MAX_DIRECT_CURRENT_PA:g} and {MAX_DIRECT_CURRENT_PA:g} pA"
+            )
         return np.ascontiguousarray(array)
 
     def step(

@@ -6640,7 +6640,7 @@
     },
     {
       "path": "src/sc_neurocore/accel/julia/sc_compte_wm_network/SCCompteWMNetwork.jl",
-      "sha256": "f1b85a3aab0829e95f3a5899fb96cd31bd198f411ae91ba087683ed035760cdc",
+      "sha256": "733405b425802db9d2c89a47c0e8b70f2cbbfeef185f242cf12752ff6e174b42",
       "parses": true,
       "authoritative": false,
       "loaded": false,
@@ -6684,7 +6684,7 @@
     },
     {
       "path": "src/sc_neurocore/accel/julia/sc_compte_wm_network/test_sc_compte_wm_network.jl",
-      "sha256": "decfc59659f9372e61ba490d26b8188860aa1327c600adc22ba59f5c1b02b56e",
+      "sha256": "fa05da6f04dd412c95a170a2d8f56665f7af96be2995d19a042d20b9996ce22e",
       "parses": true,
       "authoritative": false,
       "loaded": false,
@@ -9478,7 +9478,7 @@
     },
     {
       "python": "src/sc_neurocore/network/sc_compte_wm_backends.py",
-      "line": 45,
+      "line": 46,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/sc_compte_wm_network/run_sc_compte_wm_network.jl"
     },

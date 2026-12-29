@@ -99,6 +99,24 @@ const ZERO_CURRENT = zeros(N_EXCITATORY)
         @test [window.end_ms for window in receipt.windows] == [2 * DT_MS]
     end
 
+    @testset "currents beyond the digest are refused" begin
+        runtime = SCCompteWMNetworkRuntime()
+        for value in (9.1e9, -9.1e9, 1.7e308)
+            current = copy(ZERO_CURRENT)
+            current[6] = value
+            @test_throws ArgumentError step!(runtime, current)
+        end
+        together(start, current) = SCCompteWMStimulus(start, 2 * DT_MS, current;
+                                                      kind=:global_current, center_deg=nothing)
+        @test_throws ArgumentError together(0.0, 9.1e9)
+        @test_throws ArgumentError run!(runtime, 4 * DT_MS;
+            stimuli=[together(0.0, 5.0e9), together(DT_MS, 5.0e9)], statistics_window_ms=DT_MS)
+        @test runtime.state.step_index == 0
+        receipt = run!(runtime, 4 * DT_MS; statistics_window_ms=DT_MS,
+            stimuli=[together(0.0, 9.0e9), together(2 * DT_MS, 9.0e9)])
+        @test receipt.steps == 4
+    end
+
     @testset "every whole rate of the envelope is sampled" begin
         largest = maximum(only(counter_poisson_counts(1, rate, 1.0, UInt64(42), UInt64(0), UInt64(0)))
                           for rate in 1:32_000)

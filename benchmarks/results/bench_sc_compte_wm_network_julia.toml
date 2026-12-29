@@ -1,19 +1,19 @@
 distractor_resistance_claimed = false
 evidence_class = "local_regression"
 execution_path = "julia-midpoint-rk2-fftw"
-final_state_sha256 = "062db92b31c6098555cc1b8fccf07cfbe93fa99f3a4e12c46a3ec83db1b60a14"
-generated_at = "2026-10-12T19:06:01.011"
+final_state_sha256 = "c043ef6313e853348d181a58e4efd3908a59c6b25ad9a76e8d91fbd4f53a706b"
+generated_at = "2026-12-29T08:29:11.468"
 hardware_measurement_claimed = false
 input_sha256 = "9fc865d5f39694f586cb72e6bef84da99ee18ea4bbea8d487d5928f5065d5a2e"
-median_cell_updates_per_second = 2.427790099197142e6
-median_ns = 1054456891
-median_ns_per_network_step = 1.054456891e6
+median_cell_updates_per_second = 212239.69962149078
+median_ns = 12061833882
+median_ns_per_network_step = 1.2061833882e7
 model = "SC-COMPTE-WM-NETWORK"
 passed = true
 persistent_bump_claimed = false
 production_speed_claimed = false
 repeat_receipts_exact = true
-samples_ns = [1171849751, 962445258, 1054456891]
+samples_ns = [11611460268, 12566316745, 12061833882]
 schema_version = "sc-neurocore.sc-compte-wm-network-benchmark.v1"
 spike_sha256 = "48c0162191ec908e436306094f0ca1dcb5cb6648a4f921b4c183788d312cc8fd"
 
@@ -29,15 +29,15 @@ steps = 1000
 
 [environment]
 architecture = "x86_64"
-cpu_threads = 12
-julia = "1.11.9"
+cpu_threads = 1
+julia = "1.13.5"
 julia_threads = 1
 kernel = "Linux"
 
 [source_sha256]
-"src/sc_neurocore/accel/julia/sc_compte_wm_network/Manifest.toml" = "6bb6412106a834e3191123147abb92fe504e171e3e8056b3c61f6419dd4a8f64"
+"src/sc_neurocore/accel/julia/sc_compte_wm_network/Manifest.toml" = "b4b516408cbb2d44fab6dcd3ab0803e2a9db4c30d7c7922a09b26602361301f4"
 "src/sc_neurocore/accel/julia/sc_compte_wm_network/Project.toml" = "57ea9174ee68de1d24d57845fe87950eab6417a1d00ec845024bafd36446985d"
-"src/sc_neurocore/accel/julia/sc_compte_wm_network/SCCompteWMNetwork.jl" = "c42aa82bcd907523a3fbc8354edc26a9c043498e4c634f7d2cd8c26c7bb4611f"
+"src/sc_neurocore/accel/julia/sc_compte_wm_network/SCCompteWMNetwork.jl" = "733405b425802db9d2c89a47c0e8b70f2cbbfeef185f242cf12752ff6e174b42"
 "src/sc_neurocore/accel/julia/sc_compte_wm_network/bench_sc_compte_wm_network.jl" = "993d9dfaaa7dbff65ae57a41eea24b2eaa199257f3e196fd3b5deab708bf2a51"
 
 [spike_counts]

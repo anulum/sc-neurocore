@@ -2828,54 +2828,54 @@
       "@id": "bench_sc_compte_wm_behavior_ensemble.json",
       "@type": "File",
       "name": "bench_sc_compte_wm_behavior_ensemble.json",
-      "contentSize": "15070",
+      "contentSize": "15069",
       "encodingFormat": "application/json",
-      "sha256": "158f29e43af6550052d6c433cca2f2ea544b90270eb3e3d319f6d59e09b04ad7",
-      "dateCreated": "2026-12-24T22:46:08.680596+00:00"
+      "sha256": "c1888aa0e8231068b9a5b250978775a76dc381acd1a17e7bcf754c5abbd5101f",
+      "dateCreated": "2026-12-29T11:23:35.557559+00:00"
     },
     {
       "@id": "bench_sc_compte_wm_network.json",
       "@type": "File",
       "name": "bench_sc_compte_wm_network.json",
-      "contentSize": "1945",
+      "contentSize": "2056",
       "encodingFormat": "application/json",
-      "sha256": "e1b0cb3e999d63dda419c0bd7a38c8d6282706ed96bdf4033c7f95d95797a831",
-      "dateCreated": "2026-08-26T05:15:39.454982+00:00"
+      "sha256": "7eede5b3235177807f351b4fadb735538114641a5baaa44182fbe2c02aa2009b",
+      "dateCreated": "2026-12-29T10:55:39.915944+00:00"
     },
     {
       "@id": "bench_sc_compte_wm_network_all_runtimes.json",
       "@type": "File",
       "name": "bench_sc_compte_wm_network_all_runtimes.json",
-      "contentSize": "7697",
+      "contentSize": "7838",
       "encodingFormat": "application/json",
-      "sha256": "bb7246a01468292b76bec8144d9d82a2861bc46190a14ced4c918a42c580bee2",
-      "dateCreated": "2026-10-13T10:44:03.183673+00:00"
+      "sha256": "8e84f6be9b53f7dd128f33c126f782b7b397542c467ae86a3cca17287389fd78",
+      "dateCreated": "2026-12-29T10:56:58.837256+00:00"
     },
     {
       "@id": "bench_sc_compte_wm_network_go.json",
       "@type": "File",
       "name": "bench_sc_compte_wm_network_go.json",
-      "contentSize": "1725",
+      "contentSize": "1726",
       "encodingFormat": "application/json",
-      "sha256": "45c8185d3f332e5afa7594b61ad8d45d218f29eb699b4855c227aaeb0685c8fc",
-      "dateCreated": "2026-08-26T05:16:46.998120612Z"
+      "sha256": "85378462e60883303fc9fe7bd27d98b7f29776afb49161fdd4e0adfdd9e72886",
+      "dateCreated": "2026-12-29T08:28:04.978706082Z"
     },
     {
       "@id": "bench_sc_compte_wm_network_julia.toml",
       "@type": "File",
       "name": "bench_sc_compte_wm_network_julia.toml",
-      "contentSize": "1698",
+      "contentSize": "1702",
       "encodingFormat": "application/toml",
-      "sha256": "4b52c83f6fd5e6f450ba1e98b0158c9babe82307f6e0fbf59931dcd3dccfd2d5"
+      "sha256": "0079a32248d9e03a8dff35322c8ad7e690973dccc3095c837b0089ff5771cdb8"
     },
     {
       "@id": "bench_sc_compte_wm_network_mojo.json",
       "@type": "File",
       "name": "bench_sc_compte_wm_network_mojo.json",
-      "contentSize": "2059",
+      "contentSize": "2058",
       "encodingFormat": "application/json",
-      "sha256": "19b66d0c09f3898b13045eb440a3df6c21a9bcc304a41f065a5a178db522aaba",
-      "dateCreated": "2026-08-26T02:19:48.202252+00:00"
+      "sha256": "f9cf40fe80690fc9d728a0cf39593183a2e4db5a6bb1c6504ccd3631a8322e83",
+      "dateCreated": "2026-12-29T09:43:24.138455+00:00"
     },
     {
       "@id": "bench_sc_compte_wm_ring16.json",
@@ -7758,7 +7758,7 @@
       "result": {
         "@id": "bench_sc_compte_wm_behavior_ensemble.json"
       },
-      "endTime": "2026-12-24T22:46:08.680596+00:00"
+      "endTime": "2026-12-29T11:23:35.557559+00:00"
     },
     {
       "@id": "#run-bench_sc_compte_wm_network.json",
@@ -7770,7 +7770,7 @@
       "result": {
         "@id": "bench_sc_compte_wm_network.json"
       },
-      "endTime": "2026-08-26T05:15:39.454982+00:00"
+      "endTime": "2026-12-29T10:55:39.915944+00:00"
     },
     {
       "@id": "#run-bench_sc_compte_wm_network_all_runtimes.json",
@@ -7782,7 +7782,7 @@
       "result": {
         "@id": "bench_sc_compte_wm_network_all_runtimes.json"
       },
-      "endTime": "2026-10-13T10:44:03.183673+00:00"
+      "endTime": "2026-12-29T10:56:58.837256+00:00"
     },
     {
       "@id": "#run-bench_sc_compte_wm_network_mojo.json",
@@ -7794,7 +7794,7 @@
       "result": {
         "@id": "bench_sc_compte_wm_network_mojo.json"
       },
-      "endTime": "2026-08-26T02:19:48.202252+00:00"
+      "endTime": "2026-12-29T09:43:24.138455+00:00"
     },
     {
       "@id": "#run-bench_sc_compte_wm_ring16.json",

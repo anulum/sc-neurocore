@@ -172,7 +172,9 @@ tools resolve through `PATH`; package stores and build caches resolve through
 `.venv`. Native v1 dispatch accepts the frozen constants plus `seed`,
 `structured_ei`, `modulated`, and
 `allow_recurrent_autapses`; unrepresented configuration changes fail before
-launch.
+launch. The three modes are `True` or `False`. A wrong duration, statistics
+window or stimulus raises the same `ValueError` for every backend, before a tool
+is looked for or started.
 
 Selection is deliberately fail closed. There is no `auto` mode and no silent
 fallback: requesting a missing, timed-out, nonzero-exit, wrong-identity, or
@@ -213,6 +215,16 @@ little-endian integers at `1e-9 pA` resolution. This custody quantization makes
 the digest independent of sub-nanopicoamp platform-libm differences in the
 raised-cosine cue; it does not quantize or otherwise change the binary64
 current executed by any runtime.
+
+The counts are 64-bit integers, so every runtime takes direct currents from -9e9 to 9e9 pA per
+cell and refuses stimuli that add up to more at one time. The refusal comes before the first
+step of a run. The Python interface converts NumPy start times, durations and currents to binary64 before
+checking overlaps and adding the currents in input order. For example, the binary32 value
+of 0.1 ms is just above 0.1 ms. A stimulus starting at zero with that duration is still
+active at the sample at 0.1 ms.
+
+*Correction, 28 December 2026.* Releases up to 4.3.0 executed stronger currents too. Their
+spikes were right, but every current beyond about 9.2e9 pA had the same input digest.
 
 ## SC behavior ensemble
 

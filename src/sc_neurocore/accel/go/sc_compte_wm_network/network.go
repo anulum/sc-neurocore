@@ -31,6 +31,8 @@ const (
 	stepMix   uint64 = 0xd1b54a32d192ed03
 	streamMix uint64 = 0x94d049bb133111eb
 	gateMax          = 1.0e6
+	// The input digest counts currents in steps of 1e-9 pA with 64-bit integers, which end a little above it.
+	currentMaxPA = 9.0e9
 )
 
 // Spec freezes the Go v1 runtime choices corresponding to the Python contract.
@@ -146,7 +148,7 @@ type Stimulus struct {
 func (stimulus Stimulus) Validate() error {
 	if !finite(stimulus.StartMS) || stimulus.StartMS < 0 ||
 		!finite(stimulus.DurationMS) || stimulus.DurationMS <= 0 ||
-		!finite(stimulus.CurrentPA) || stimulus.CurrentPA <= 0 {
+		!finite(stimulus.CurrentPA) || stimulus.CurrentPA <= 0 || stimulus.CurrentPA > currentMaxPA {
 		return errors.New("invalid SC Compte stimulus bounds")
 	}
 	switch stimulus.Kind {
@@ -308,6 +310,9 @@ func (network *Network) StepWithEvents(directExcCurrentPA []float64, externalExc
 		if !finite(value) {
 			return nil, errors.New("SC Compte current must be finite")
 		}
+		if math.Abs(value) > currentMaxPA {
+			return nil, errors.New("SC Compte current exceeds 9e9 pA")
+		}
 	}
 	state := network.State
 	start := stage{clone(state.VExcMV), clone(state.VInhMV), clone(state.ExternalAMPAExc),
@@ -428,6 +433,30 @@ func SummarizeActivity(excCounts, inhCounts []int, windowMS float64) (*ActivityS
 		float64(totalInh) / (NInhibitory * seconds), angleDeg, resultant, width}, nil
 }
 
+// sumsWithinDigest says whether the currents of no moment add up to more than the input digest counts.
+func sumsWithinDigest(stimuli []Stimulus) bool {
+	everything := 0.0
+	for _, stimulus := range stimuli {
+		everything += stimulus.CurrentPA
+	}
+	if everything <= currentMaxPA {
+		return true
+	}
+	// The sum is largest where one of its stimuli starts.
+	for _, first := range stimuli {
+		together := 0.0
+		for _, other := range stimuli {
+			if other.StartMS <= first.StartMS && first.StartMS < other.StartMS+other.DurationMS {
+				together += other.CurrentPA
+			}
+		}
+		if together > currentMaxPA {
+			return false
+		}
+	}
+	return true
+}
+
 // Run executes integral timesteps and returns bounded input, spike, state, and
 // activity-window receipts.
 func (network *Network) Run(durationMS float64, stimuli []Stimulus, statisticsWindowMS float64) (*RunReceipt, error) {
@@ -442,6 +471,9 @@ func (network *Network) Run(durationMS float64, stimuli []Stimulus, statisticsWi
 		if err := stimulus.Validate(); err != nil || stimulus.StartMS+stimulus.DurationMS > durationMS+1e-12 {
 			return nil, errors.New("stimulus epoch lies outside valid run")
 		}
+	}
+	if !sumsWithinDigest(stimuli) {
+		return nil, errors.New("stimuli add up to more than 9e9 pA at one time")
 	}
 	inputHash, spikeHash := sha256.New(), sha256.New()
 	excWindow, inhWindow := make([]int, NExcitatory), make([]int, NInhibitory)

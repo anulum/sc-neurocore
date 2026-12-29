@@ -19,10 +19,11 @@ multi-seed ensemble acceptance layer.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 import hashlib
 import math
-from typing import Any, Literal, cast
+from typing import Any, Literal, SupportsFloat, cast
 
 import numpy as np
 
@@ -37,6 +38,11 @@ FloatArray = np.ndarray[Any, Any]
 IntArray = np.ndarray[Any, Any]
 BoolArray = np.ndarray[Any, Any]
 StimulusKind = Literal["localized_cue", "global_current"]
+
+
+#: Largest direct current of a cell in pA. The input digest counts currents in steps of 1e-9 pA
+#: with 64-bit integers, which end a little above it.
+MAX_DIRECT_CURRENT_PA = 9.0e9
 
 
 def _array_digest(hasher: Any, values: np.ndarray[Any, Any], dtype: str) -> None:
@@ -100,7 +106,43 @@ class SCCompteWMNetworkState:
 
 @dataclass(frozen=True, slots=True)
 class SCCompteWMStimulus:
-    """One bounded excitatory-population current epoch in source pA units."""
+    """One bounded excitatory-population current epoch in source pA units.
+
+    Times and currents use binary64 when testing which epochs overlap.
+
+    Parameters
+    ----------
+    start_ms : SupportsFloat
+        First instant of the stimulus in milliseconds.
+    duration_ms : SupportsFloat
+        Positive duration in milliseconds. The end is excluded.
+    current_pa : SupportsFloat
+        Positive peak current in picoamperes.
+    kind : StimulusKind, default="localized_cue"
+        A cue on the ring or a current across the population.
+    center_deg : float | None, default=0.0
+        Angle of a cue in degrees. A global current requires ``None``.
+
+    Attributes
+    ----------
+    start_ms : float
+        Nonnegative onset stored in milliseconds.
+    duration_ms : float
+        Length of the half-open interval in milliseconds.
+    current_pa : float
+        Peak current, bounded by the range of the input digest.
+    kind : StimulusKind, default="localized_cue"
+        Spatial profile of the stimulus.
+    center_deg : float | None, default=0.0
+        Finite cue direction or no direction for a global current.
+
+    Raises
+    ------
+    TypeError
+        If a time or current is not a number.
+    ValueError
+        If the epoch, current, kind or centre is invalid.
+    """
 
     start_ms: float
     duration_ms: float
@@ -108,14 +150,38 @@ class SCCompteWMStimulus:
     kind: StimulusKind = "localized_cue"
     center_deg: float | None = 0.0
 
+    def __init__(
+        self,
+        start_ms: SupportsFloat,
+        duration_ms: SupportsFloat,
+        current_pa: SupportsFloat,
+        kind: StimulusKind = "localized_cue",
+        center_deg: float | None = 0.0,
+    ) -> None:
+        # A NumPy scalar can otherwise round the entire sum or comparison to float32.
+        for name, number in (
+            ("start_ms", start_ms),
+            ("duration_ms", duration_ms),
+            ("current_pa", current_pa),
+        ):
+            if not isinstance(number, SupportsFloat):
+                raise TypeError(f"{name} must be a number")
+            object.__setattr__(self, name, float(number))
+        object.__setattr__(self, "kind", kind)
+        object.__setattr__(self, "center_deg", center_deg)
+        self.__post_init__()
+
     def __post_init__(self) -> None:
         """Check the epoch, and that only a localised cue has a centre."""
         for name in ("start_ms", "duration_ms", "current_pa"):
-            value = float(getattr(self, name))
+            value = getattr(self, name)
             if not math.isfinite(value) or (name != "start_ms" and value <= 0.0) or value < 0.0:
                 raise ValueError(
                     f"{name} must be finite and non-negative, with positive duration/current"
                 )
+        if self.current_pa > MAX_DIRECT_CURRENT_PA:
+            # The scaled value must fit in the signed integer used by every input digest.
+            raise ValueError(f"current_pa must not exceed {MAX_DIRECT_CURRENT_PA:g} pA")
         if self.kind not in ("localized_cue", "global_current"):
             raise ValueError("kind must be 'localized_cue' or 'global_current'")
         if self.kind == "localized_cue":
@@ -178,6 +244,32 @@ def _whole_steps(span_ms: float, dt_ms: float) -> int:
     return steps if math.isclose(raw_steps, steps, rel_tol=1.0e-15, abs_tol=1.0e-10) else 0
 
 
+def _added_up_pa(stimuli: Iterable[SCCompteWMStimulus]) -> float:
+    """Add currents up one by one, as a cell does it; ``sum`` of Python rounds in another way."""
+    total = 0.0
+    for stimulus in stimuli:
+        total += stimulus.current_pa
+    return total
+
+
+def _largest_sum_pa(stimuli: tuple[SCCompteWMStimulus, ...]) -> float:
+    """Return a bound for the current of all stimuli at one time, exact where it is too large.
+
+    The sum is largest where one of its stimuli starts.
+    """
+    everything = _added_up_pa(stimuli)
+    if everything <= MAX_DIRECT_CURRENT_PA:
+        return everything
+    return max(
+        _added_up_pa(
+            stimulus
+            for stimulus in stimuli
+            if stimulus.start_ms <= start_ms < stimulus.start_ms + stimulus.duration_ms
+        )
+        for start_ms in {stimulus.start_ms for stimulus in stimuli}
+    )
+
+
 def sc_compte_wm_run_steps(
     spec: SCCompteWMNetworkSpec,
     duration_ms: float,
@@ -207,7 +299,8 @@ def sc_compte_wm_run_steps(
     ------
     ValueError
         If the duration or the window is not a positive whole number of
-        timesteps, or if a stimulus ends after the run.
+        timesteps, if a stimulus ends after the run, or if stimuli of one
+        moment add up to more than :data:`MAX_DIRECT_CURRENT_PA`.
     """
     if not math.isfinite(duration_ms) or duration_ms <= 0.0:
         raise ValueError("duration_ms must be finite and positive")
@@ -225,6 +318,10 @@ def sc_compte_wm_run_steps(
     for stimulus in stimuli:
         if stimulus.start_ms + stimulus.duration_ms > duration_ms + 1.0e-12:
             raise ValueError("stimulus epochs must lie within the requested run")
+    if _largest_sum_pa(stimuli) > MAX_DIRECT_CURRENT_PA:
+        raise ValueError(
+            f"stimuli must not add up to more than {MAX_DIRECT_CURRENT_PA:g} pA at one time"
+        )
     return steps, window_steps
 
 
@@ -429,6 +526,11 @@ class SCCompteWMNetwork:
         array = np.asarray(values, dtype=np.float64)
         if array.shape != (self.spec.n_excitatory,) or not np.all(np.isfinite(array)):
             raise ValueError("direct_exc_current_pa must be finite with shape (2048,)")
+        if np.any(np.abs(array) > MAX_DIRECT_CURRENT_PA):
+            raise ValueError(
+                "direct_exc_current_pa must lie between "
+                f"{-MAX_DIRECT_CURRENT_PA:g} and {MAX_DIRECT_CURRENT_PA:g} pA"
+            )
         return array.copy()
 
     def step(
@@ -620,6 +722,7 @@ class SCCompteWMNetwork:
 
 
 __all__ = [
+    "MAX_DIRECT_CURRENT_PA",
     "SCCompteWMNetwork",
     "SCCompteWMNetworkState",
     "SCCompteWMRunReceipt",
