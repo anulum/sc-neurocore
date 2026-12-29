@@ -25,6 +25,7 @@ from typing import Any, Iterator
 import pytest
 
 from tools.header_year import FIRST_END_YEAR, dated_text, end_years
+from tools.host_limits import time_limit
 
 
 def _repo_root() -> Path:
@@ -69,7 +70,7 @@ def test_manifest_scans_core_capability_surfaces() -> None:
 
 def test_rust_wrapper_scan_includes_modular_binding_siblings(tmp_path: Path) -> None:
     """Include model bindings declared beside the Rust facade."""
-    tool = _load_tool()
+    _write_portable_fixture(tmp_path)
     facade = tmp_path / "engine/src/pyo3_neurons.rs"
     binding = tmp_path / "engine/src/bindings/jansen_rit.rs"
     _write_file(
@@ -81,7 +82,8 @@ def test_rust_wrapper_scan_includes_modular_binding_siblings(tmp_path: Path) -> 
         '#[pyclass(name = "ModularModel", module = "example")]\nstruct PyModularModel;\n',
     )
 
-    assert tool._rust_pyo3_wrapper_names(facade) == ["FacadeModel", "ModularModel"]
+    models = _load_tool().build_capability_manifest(tmp_path)["models"]
+    assert models["rust_pyo3_wrappers"] == ["FacadeModel", "ModularModel"]
 
 
 def test_manifest_excludes_codec_bindings_from_model_wrappers() -> None:
@@ -101,7 +103,7 @@ def test_manifest_excludes_codec_bindings_from_model_wrappers() -> None:
 
 def test_rust_model_wrapper_scan_excludes_engine_infrastructure(tmp_path: Path) -> None:
     """Keep engine infrastructure classes out of the model count."""
-    tool = _load_tool()
+    _write_portable_fixture(tmp_path)
     facade = tmp_path / "engine/src/pyo3_neurons.rs"
     binding = tmp_path / "engine/src/bindings/infrastructure.rs"
     _write_file(
@@ -116,7 +118,8 @@ def test_rust_model_wrapper_scan_excludes_engine_infrastructure(tmp_path: Path) 
         ),
     )
 
-    assert tool._rust_pyo3_wrapper_names(facade) == ["ActualModel"]
+    models = _load_tool().build_capability_manifest(tmp_path)["models"]
+    assert models["rust_pyo3_wrappers"] == ["ActualModel"]
 
 
 def test_manifest_ignores_commented_rust_wrapper_examples() -> None:
@@ -274,7 +277,7 @@ def test_cli_writes_valid_manifest_and_markdown() -> None:
             ],
             capture_output=True,
             text=True,
-            timeout=20,
+            timeout=time_limit(120),
             check=False,
         )
         assert result.returncode == 0
@@ -291,7 +294,7 @@ def test_cli_writes_valid_manifest_and_markdown() -> None:
             ],
             capture_output=True,
             text=True,
-            timeout=20,
+            timeout=time_limit(120),
             check=False,
         )
         assert validate.returncode == 0
@@ -314,7 +317,7 @@ def test_cli_uses_portable_config_and_refreshes_readme() -> None:
             ],
             capture_output=True,
             text=True,
-            timeout=20,
+            timeout=time_limit(120),
             check=False,
         )
 
@@ -326,9 +329,27 @@ def test_cli_uses_portable_config_and_refreshes_readme() -> None:
         )
 
 
-def test_untracked_work_does_not_change_the_counts_until_it_is_staged(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def _environment_without_git() -> dict[str, str]:
+    """Return the environment without the variables that a hook of Git sets."""
+    return {name: text for name, text in os.environ.items() if not name.startswith("GIT_")}
+
+
+def _scan(repo: Path, output: Path) -> subprocess.CompletedProcess[str]:
+    """Write the manifest of a repository in a process that no hook of Git has set up."""
+    command = [sys.executable, str(_repo_root() / "tools/capability_manifest.py")]
+    command += ["--repo", str(repo), "--config", "tools/capability_manifest.toml", "--no-readme"]
+    command += ["--output", str(output), "--markdown-output", str(output.with_suffix(".md"))]
+    return subprocess.run(
+        command,
+        env=_environment_without_git(),
+        capture_output=True,
+        text=True,
+        timeout=time_limit(120),
+        check=False,
+    )
+
+
+def test_untracked_work_does_not_change_the_counts_until_it_is_staged(tmp_path: Path) -> None:
     """Only the Git index counts, so another contributor's untracked files change nothing.
 
     Pre-commit hides unstaged edits but leaves untracked files on disk. A committed
@@ -336,12 +357,18 @@ def test_untracked_work_does_not_change_the_counts_until_it_is_staged(
     model binding and subpackage: the manifest and its architecture map stay
     identical. Staged, the files are counted, and the staged subpackage is refused
     as unmapped. Git variables of an enclosing hook, such as ``GIT_INDEX_FILE``,
-    are removed so the fixture repository reads its own index.
+    are left out so the fixture repository reads its own index.
     """
-    for name in list(os.environ):
-        if name.startswith("GIT_"):
-            monkeypatch.delenv(name)
-    tool = _load_tool()
+    environment = _environment_without_git()
+    output = tmp_path / "manifest.json"
+
+    def manifest(repo: Path) -> dict[str, Any]:
+        """Scan the repository and return its manifest."""
+        result = _scan(repo, output)
+        assert result.returncode == 0, result.stderr
+        found: dict[str, Any] = json.loads(output.read_text(encoding="utf-8"))
+        return found
+
     with _tempdir() as repo:
         _write_portable_fixture(repo)
         _write_file(
@@ -360,9 +387,10 @@ def test_untracked_work_does_not_change_the_counts_until_it_is_staged(
             ["add", "--all"],
             [*identity, "commit", "--quiet", "--no-verify", "--message", "Portable fixture"],
         ):
-            subprocess.run(["git", *arguments], cwd=repo, check=True, timeout=30)
-        config = tool.load_config(repo, repo / "tools/capability_manifest.toml")
-        committed = tool.build_capability_manifest(repo, config)
+            subprocess.run(
+                ["git", *arguments], cwd=repo, env=environment, check=True, timeout=time_limit(60)
+            )
+        committed = manifest(repo)
         files = (
             "tests/test_foreign.py",
             "src/portable_project/models/foreign.py",
@@ -378,10 +406,12 @@ def test_untracked_work_does_not_change_the_counts_until_it_is_staged(
                 else "class ForeignModel:\n    pass\n"
             )
             _write_file(repo / relative, text)
-        assert tool.build_capability_manifest(repo, config) == committed
+        assert manifest(repo) == committed
 
-        subprocess.run(["git", "add", *files], cwd=repo, check=True, timeout=30)
-        counts = tool.build_capability_manifest(repo, config)["counts"]
+        subprocess.run(
+            ["git", "add", *files], cwd=repo, env=environment, check=True, timeout=time_limit(60)
+        )
+        counts = manifest(repo)["counts"]
         for key in (
             "test_files",
             "python_model_source_modules",
@@ -391,9 +421,12 @@ def test_untracked_work_does_not_change_the_counts_until_it_is_staged(
         ):
             assert counts[key] == committed["counts"][key] + 1, key
 
-        subprocess.run(["git", "add", package], cwd=repo, check=True, timeout=30)
-        with pytest.raises(RuntimeError, match="missing a domain: \\['foreign_package'\\]"):
-            tool.build_capability_manifest(repo, config)
+        subprocess.run(
+            ["git", "add", package], cwd=repo, env=environment, check=True, timeout=time_limit(60)
+        )
+        refused = _scan(repo, output)
+        assert refused.returncode != 0
+        assert "missing a domain: ['foreign_package']" in refused.stderr
 
 
 @pytest.mark.parametrize(
@@ -414,13 +447,20 @@ def test_the_check_reads_the_index_as_a_hook_of_every_kind_of_tree(
     Git gets both as they were written. A commit that changes no count passes although an
     untracked test lies in the tree; a commit with one more test is refused.
     """
-    environment = {name: text for name, text in os.environ.items() if not name.startswith("GIT_")}
-    environment |= {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+    environment = _environment_without_git() | {
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_CONFIG_NOSYSTEM": "1",
+    }
 
     def run(tree: Path, *command: str) -> subprocess.CompletedProcess[str]:
         """Run a command in a tree, with no setting of an enclosing hook or of the user."""
         return subprocess.run(
-            command, cwd=tree, env=environment, capture_output=True, text=True, timeout=60
+            command,
+            cwd=tree,
+            env=environment,
+            capture_output=True,
+            text=True,
+            timeout=time_limit(120),
         )
 
     repo = tmp_path / "repository"
@@ -645,11 +685,13 @@ def test_the_catalogue_count_is_the_registry_the_studio_lists() -> None:
 def test_the_catalogue_is_read_only_from_the_registry_literal(tmp_path: Path) -> None:
     """Read registry declarations without executing their module."""
     tool = _load_tool()
-    registry = tmp_path / "__init__.py"
-    assert tool._catalogue_models(registry) == []
+    _write_portable_fixture(tmp_path)
+    registry = tmp_path / "src/portable_project/models/__init__.py"
+    registry.unlink(missing_ok=True)
+    assert tool.build_capability_manifest(tmp_path)["models"]["catalogue"] == []
 
     _write_file(registry, '"""Models."""\n_OTHER = {"Ignored": "ignored"}\n')
-    assert tool._catalogue_models(registry) == []
+    assert tool.build_capability_manifest(tmp_path)["models"]["catalogue"] == []
 
     _write_file(
         registry,
@@ -661,7 +703,8 @@ def test_the_catalogue_is_read_only_from_the_registry_literal(tmp_path: Path) ->
             )
         ),
     )
-    assert tool._catalogue_models(registry) == ["AlphaNeuron", "BetaNeuron"]
+    catalogue = tool.build_capability_manifest(tmp_path)["models"]["catalogue"]
+    assert catalogue == ["AlphaNeuron", "BetaNeuron"]
 
 
 def _with_bound_page(repo: Path, count: str = "studio_catalogue_models") -> Path:
