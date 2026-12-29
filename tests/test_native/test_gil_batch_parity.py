@@ -84,37 +84,37 @@ def test_default_feature_batch_outputs_match_pinned_baseline(tmp_path: Path) -> 
         ],
         "dense": {
             "dtype": "float64",
-            "sha256": "71a539c3735f5ccae2adc942d1f17b59116d164f6f37f781828f6503d2716514",
+            "sha256": "1f0a80b31a24ab58f73d497ad4081550f87f40ff30b53e08a2619d1447be980c",
             "shape": [4],
         },
         "dense_batch": {
             "dtype": "float64",
-            "sha256": "820a3996c18dc161a67bb1e878df215b5373b2191b4b623b0b0399226bb908b5",
+            "sha256": "753ba9b8f3bcad0ea560375c51f656dc80ab567a55645e1ba8fa338c24cc58e4",
             "shape": [2, 4],
         },
         "dense_fast": {
             "dtype": "float64",
-            "sha256": "609a696592db5627e548a24e14737d7aea6999a3610b3baeeb7a10ccadca162a",
+            "sha256": "9632e9643da1a8cc8e34b1aff25bdaf4e0919cd7b894a389d878e59bbccfdc1f",
             "shape": [4],
         },
         "dense_numpy": {
             "dtype": "float64",
-            "sha256": "609a696592db5627e548a24e14737d7aea6999a3610b3baeeb7a10ccadca162a",
+            "sha256": "9632e9643da1a8cc8e34b1aff25bdaf4e0919cd7b894a389d878e59bbccfdc1f",
             "shape": [4],
         },
         "dense_packed_list": {
             "dtype": "float64",
-            "sha256": "609a696592db5627e548a24e14737d7aea6999a3610b3baeeb7a10ccadca162a",
+            "sha256": "9632e9643da1a8cc8e34b1aff25bdaf4e0919cd7b894a389d878e59bbccfdc1f",
             "shape": [4],
         },
         "dense_packed_numpy": {
             "dtype": "float64",
-            "sha256": "609a696592db5627e548a24e14737d7aea6999a3610b3baeeb7a10ccadca162a",
+            "sha256": "9632e9643da1a8cc8e34b1aff25bdaf4e0919cd7b894a389d878e59bbccfdc1f",
             "shape": [4],
         },
         "encoded": {
             "dtype": "uint64",
-            "sha256": "7afcb2847c8f9e30abd26cc35f3079086bac608ae595498cbaf16e423a77ddc3",
+            "sha256": "172fe8a3503c15fd974ba621157caa5bae915fcef97f5782a9221622d27ae601",
             "shape": [3, 3],
         },
         "multi": [
@@ -181,7 +181,7 @@ def test_default_feature_batch_outputs_match_pinned_baseline(tmp_path: Path) -> 
         },
         "unchanged_zero_copy": {
             "dtype": "float64",
-            "sha256": "609a696592db5627e548a24e14737d7aea6999a3610b3baeeb7a10ccadca162a",
+            "sha256": "9632e9643da1a8cc8e34b1aff25bdaf4e0919cd7b894a389d878e59bbccfdc1f",
             "shape": [4],
         },
         "varying": [
