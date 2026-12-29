@@ -88,7 +88,7 @@ def _rtl_q1616_trace(n_steps: int) -> list[TraceRow]:
 
 
 def _hand_schema_trace(n_steps: int) -> tuple[list[TraceRow], dict[int, int]]:
-    """Compare hand-coded updates with the two serializations of the map."""
+    """Compare hand-coded updates with the two serialisations of the map."""
     hand = CazellesMapNeuron()
     toml = UniversalNeuron.from_schema("cazelles_map")
     json_model = UniversalNeuron.from_schema(

@@ -19,7 +19,7 @@ import pytest
 
 from tests.function_synthesis_inputs import GiaCase
 from tests.test_tools.test_function_synthesis_checkpoint_serialization import (
-    normalized_arctan as normalized_arctan,
+    normalised_arctan as normalised_arctan,
 )
 from tests.test_tools.test_function_synthesis_gia_fallback import _snapshot
 from tests.test_tools.test_function_synthesis_gia_fallback import arctan_case as arctan_case

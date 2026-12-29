@@ -113,7 +113,7 @@ it.each([
   [{ key: "c", ctrlKey: true }, null],
   [{ key: "z", ctrlKey: true, altKey: true }, null],
   [{ key: "z", ctrlKey: true, isComposing: true }, null],
-] satisfies [KeyboardEventInit, "undo" | "redo" | null][])("recognizes a canvas history command from %j", (keys, action) => {
+] satisfies [KeyboardEventInit, "undo" | "redo" | null][])("recognises a canvas history command from %j", (keys, action) => {
   const owner = document.implementation.createHTMLDocument();
   const event = new KeyboardEvent("keydown", { ...keys, cancelable: true });
   expect(consumeGraphHistoryShortcut(event, owner)).toBe(action);

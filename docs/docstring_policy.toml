@@ -2541,7 +2541,7 @@ rationale = "Real coverage reports and a Git index exercise missing and untracke
 
 [[file]]
 path = "tools/studio_coverage_scope.py"
-rationale = "The coverage union must name every tracked Studio service module, including initializers with no statements."
+rationale = "The coverage union must name every tracked Studio service module, including initialisers with no statements."
 
 [[file]]
 path = "tests/test_tools/test_studio_branch_gate.py"

@@ -413,7 +413,7 @@ def test_earlier_complete_native_flow_remains_readable_without_reacquisition(
 def test_native_mapping_normalization_preserves_physical_measurement(
     inspected_tools: SynthesisToolchain, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Normalize a real binary mapping eagerly while preserving its physical counts and full proof."""
+    """Normalise a real binary mapping eagerly while preserving its physical counts and full proof."""
     case = SynthesisCase("heaviside", 16, 8)
     baseline_root = tmp_path / "baseline"
     baseline = run_function_synthesis(
@@ -421,13 +421,13 @@ def test_native_mapping_normalization_preserves_physical_measurement(
     )
     original_bytes = (baseline_root / "mapped.json").stat().st_size
     monkeypatch.setattr("tools.function_synthesis_yosys.MAX_NETLIST_BYTES", original_bytes - 1)
-    normalized_root = tmp_path / "normalized"
-    normalized = run_function_synthesis(
-        case, normalized_root, inspected_tools, synthesis_timeout=time_limit(240)
+    normalised_root = tmp_path / "normalised"
+    normalised = run_function_synthesis(
+        case, normalised_root, inspected_tools, synthesis_timeout=time_limit(240)
     )
-    raw = (normalized_root / "mapped-native.json").read_bytes()
-    compact = (normalized_root / "mapped.json").read_bytes()
-    record = json.loads((normalized_root / "mapped-json-normalization.json").read_text())
+    raw = (normalised_root / "mapped-native.json").read_bytes()
+    compact = (normalised_root / "mapped.json").read_bytes()
+    record = json.loads((normalised_root / "mapped-json-normalization.json").read_text())
     assert (
         json.loads(raw)
         == json.loads(compact)
@@ -435,9 +435,9 @@ def test_native_mapping_normalization_preserves_physical_measurement(
     )
     assert len(compact) < len(raw) == original_bytes
     assert record["parser_budget_bytes"] == 64 * 1024 * 1024
-    assert normalized.resources == baseline.resources
+    assert normalised.resources == baseline.resources
     assert (
-        normalized.to_dict()["proof"]
+        normalised.to_dict()["proof"]
         == baseline.to_dict()["proof"]
         == {
             "status": "equivalent",
@@ -447,9 +447,9 @@ def test_native_mapping_normalization_preserves_physical_measurement(
             "latches": 0,
         }
     )
-    assert read_function_synthesis_measurement(case, normalized_root, inspected_tools) == normalized
+    assert read_function_synthesis_measurement(case, normalised_root, inspected_tools) == normalised
     assert {"mapped-native.json", "mapped-json-normalization.json"} <= dict(
-        normalized.artifact_sha256
+        normalised.artifact_sha256
     ).keys()
 
 

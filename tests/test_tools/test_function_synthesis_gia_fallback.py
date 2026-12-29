@@ -19,7 +19,7 @@ import pytest
 
 from tests.function_synthesis_inputs import GiaCase, NativeProof
 from tests.test_tools.test_function_synthesis_checkpoint_serialization import (
-    normalized_arctan as normalized_arctan,
+    normalised_arctan as normalised_arctan,
 )
 from tools.function_synthesis_aiger import AigerInterface, check_equivalent_verdict
 from tools.function_synthesis_gia import (
@@ -143,12 +143,12 @@ def _snapshot(root: Path) -> dict[str, tuple[int, int, bytes]]:
 
 
 @pytest.fixture(scope="module")
-def arctan_case(normalized_arctan: NativeProof) -> GiaCase:
+def arctan_case(normalised_arctan: NativeProof) -> GiaCase:
     """Recheck the original primitive proof of the complete arctangent measurement.
 
     Parameters
     ----------
-    normalized_arctan : NativeProof
+    normalised_arctan : NativeProof
         Verified case including both the word and primitive mapping stages.
 
     Returns
@@ -156,7 +156,7 @@ def arctan_case(normalized_arctan: NativeProof) -> GiaCase:
     GiaCase
         Original AIG pair directory, inspected tools and full port interface.
     """
-    case, directory, tools = normalized_arctan
+    case, directory, tools = normalised_arctan
     assert case == SynthesisCase("arctan", 32, 16)
     proof = directory / "composition-proof/primitive-proof"
     record = json.loads((proof / "gia-proof.json").read_text())

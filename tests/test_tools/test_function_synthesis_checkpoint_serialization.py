@@ -49,7 +49,7 @@ def _snapshot(root: Path) -> dict[str, tuple[str, int]]:
 
 
 @pytest.fixture(scope="module")
-def normalized_arctan(
+def normalised_arctan(
     tmp_path_factory: pytest.TempPathFactory,
     pytestconfig: pytest.Config,
 ) -> NativeProof:
@@ -95,10 +95,10 @@ def normalized_arctan(
 
 
 def test_complete_arctan_retains_both_mapping_components_within_parser_budget(
-    normalized_arctan: tuple[SynthesisCase, Path, SynthesisToolchain],
+    normalised_arctan: tuple[SynthesisCase, Path, SynthesisToolchain],
 ) -> None:
     """Exercise the public measurement and both complete native mapping components."""
-    case, root, tools = normalized_arctan
+    case, root, tools = normalised_arctan
     directory = root / "composition-proof"
     assert (directory / "pre-lut.json").stat().st_size <= MAX_NETLIST_BYTES
     for stage in ("word-mapping-proof", "primitive-proof"):
@@ -192,10 +192,10 @@ def test_changed_checkpoint_serialization_is_refused_without_restamping(
 
 
 def test_expired_composition_never_starts_a_new_full_budget_fallback(
-    normalized_arctan: tuple[SynthesisCase, Path, SynthesisToolchain], tmp_path: Path
+    normalised_arctan: tuple[SynthesisCase, Path, SynthesisToolchain], tmp_path: Path
 ) -> None:
     """Exhaust real admission time and retain the inherited deadline at the public fallback boundary."""
-    case, original, tools = normalized_arctan
+    case, original, tools = normalised_arctan
     root = tmp_path / "expired-admission"
     root.mkdir()
     for path in original.iterdir():

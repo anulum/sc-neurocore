@@ -1037,7 +1037,7 @@ for its neurons, whose spikes other neurons read in the next step.
 
 The CLI option `--param-ports gain` and the Python argument
 `param_ports=("gain",)` make `gain` a runtime input. Its declared default
-must fit the word for register initialization. A divisor that reads the port
+must fit the word for register initialisation. A divisor that reads the port
 uses the supplied word even when the default would yield a zero divisor.
 The wrapper must ensure the encoded denominator remains nonzero at each step.
 

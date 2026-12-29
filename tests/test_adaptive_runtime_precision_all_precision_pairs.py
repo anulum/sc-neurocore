@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestAllPrecisionPairs from former test_adaptive_runtime_precision.py
 
-"""Check each precision pair for compilation, unsafe divisors and signed reset behavior."""
+"""Check each precision pair for compilation, unsafe divisors and signed reset behaviour."""
 
 from __future__ import annotations
 

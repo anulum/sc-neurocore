@@ -192,13 +192,13 @@ def test_analysis_job_polls_to_completed_with_analysis_result_schema(trace: str 
         completed = _poll_job_completed(client, payload["status_route"])
         assert completed["status"] == "completed"
         assert completed["kind"] == "analysis"
-        normalized_trace = response.headers["x-request-id"]
-        assert normalized_trace
-        assert completed["request_id"] == normalized_trace
+        normalised_trace = response.headers["x-request-id"]
+        assert normalised_trace
+        assert completed["request_id"] == normalised_trace
         if trace == "analysis-custody-trace":
-            assert normalized_trace == trace
+            assert normalised_trace == trace
         else:
-            assert normalized_trace != trace
+            assert normalised_trace != trace
         assert completed["owner"] == "studio"
         result = completed["result"]
         assert isinstance(result, dict)

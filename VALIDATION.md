@@ -103,7 +103,7 @@ identities explicit; they do not substitute for the other binding owners.
   pattern stands next to it in that file.
 
 The coverage union compares every Python path under `src/sc_neurocore/studio/`
-with the Git index, including empty package initializers. From the checkout
+with the Git index, including empty package initialisers. From the checkout
 root, run `python tools/studio_coverage_scope.py` against the union’s
 `coverage.json`. A missing or untracked Studio path fails the check. The
 separate coverage threshold still applies to the measured statements.

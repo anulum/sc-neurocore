@@ -49,7 +49,7 @@ def check_scope(checkout: Path) -> subprocess.CompletedProcess[str]:
 
 
 def test_studio_union_requires_every_tracked_module(tmp_path: Path) -> None:
-    """Reject a reduced report even when the omitted initializer has no statements."""
+    """Reject a reduced report even when the omitted initialiser has no statements."""
     service = tmp_path / SERVICE
     service.mkdir(parents=True)
     for name in ("__init__.py", "setting_limits.py", "desktop/__init__.py"):
