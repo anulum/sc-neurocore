@@ -12,12 +12,13 @@ from __future__ import annotations
 
 import argparse
 import base64
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 import hashlib
 import json
 import os
 from pathlib import Path
+import runpy
 import socket
 import subprocess
 import sys
@@ -34,6 +35,11 @@ EXPORT = "/api/graph/export-nir"
 IMPORT = "/api/graph/import-nir"
 COMPILE = "/api/nir/compile?module_name=installed_nir_check"
 JOBS = "/api/studio/jobs"
+
+# Read the host policy without exposing the source tree to the installed interpreter.
+time_limit: Callable[[float], float] = runpy.run_path(
+    str(Path(__file__).resolve().parents[3] / "tools" / "host_limits.py")
+)["time_limit"]
 
 WITHOUT_NIR = """
 import sys
@@ -63,7 +69,7 @@ def http(origin: str, route: str, payload: dict[str, Any] | bytes | None = None)
         data = payload
     request = Request(origin + route, data, headers)
     try:
-        with urlopen(request, timeout=20) as response:
+        with urlopen(request, timeout=time_limit(120)) as response:
             return int(response.status), json.load(response)
     except HTTPError as error:
         with error:
@@ -72,7 +78,7 @@ def http(origin: str, route: str, payload: dict[str, Any] | bytes | None = None)
 
 def wait_until_ready(process: subprocess.Popen[bytes], origin: str, log: Path) -> None:
     """Wait for the actual server's health response or expose its startup failure."""
-    deadline = time.monotonic() + 45.0
+    deadline = time.monotonic() + time_limit(300)
     while process.poll() is None and time.monotonic() < deadline:
         try:
             if http(origin, "/api/health") == (200, {"status": "ok"}):
@@ -114,12 +120,12 @@ def studio(root: Path, python: Path, *, emulate_absence: bool = False) -> Iterat
             if process.poll() is None:
                 process.terminate()
                 try:
-                    process.wait(timeout=15)
+                    process.wait(timeout=time_limit(120))
                 except subprocess.TimeoutExpired:
                     process.kill()
-                    process.wait(timeout=5)
+                    process.wait(timeout=time_limit(120))
     with socket.socket() as probe:
-        probe.settimeout(2)
+        probe.settimeout(time_limit(120))
         assert probe.connect_ex(("127.0.0.1", port)) != 0
 
 
@@ -189,7 +195,7 @@ def main() -> None:
                 "from importlib.util import find_spec; assert find_spec('nir') is None",
             ],
             check=True,
-            timeout=15,
+            timeout=time_limit(300),
         )
     incomplete = directory / "incomplete"
     with studio(

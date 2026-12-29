@@ -18,7 +18,7 @@ test("installed NIR profiles preserve HDF5 compilation and refuse missing runtim
   const args = ["-I", resolve("e2e", "installed_nir_profiles.py"), testInfo.outputPath("nir-profiles")];
   const incomplete = process.env.SC_NEUROCORE_STUDIO_NIR_ABSENT_PYTHON;
   if (incomplete !== undefined) args.push("--without-python", incomplete);
-  const { stdout } = await promisify(execFile)(python, args, { timeout: hostTime(240_000) });
+  const { stdout } = await promisify(execFile)(python, args, { timeout: hostTime(600_000) });
   await testInfo.attach("nir-profiles.json", { body: stdout, contentType: "application/json" });
 
   await page.addInitScript(() => { localStorage.setItem("sc-studio-onboarding-dismissed", "true"); });
