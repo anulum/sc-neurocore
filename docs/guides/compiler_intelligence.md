@@ -297,9 +297,9 @@ slot_1: load bitstream_1, activate 2 region(s)
 ### §36. Supply Chain Risk Scorer — `score_supply_chain_risk()`
 
 Scores a hardware target from 0 to 100 (higher is riskier) from built-in
-assumptions about its vendor and its platform class. The score and the
-`export_control` field are rough guesses for a first comparison; they are no legal
-classification.
+assumptions about its vendor and its platform class, for a first comparison. The
+field `export_control` says `check required` for radiation-hardened and
+superconducting parts, else `not assessed`. It is no legal classification.
 
 ```python
 from sc_neurocore.compiler.intelligence import score_supply_chain_risk

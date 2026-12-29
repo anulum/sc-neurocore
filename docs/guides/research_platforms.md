@@ -330,8 +330,8 @@ ISS, Mars rovers, and deep-space missions.
 
 - Use TMR (Triple Modular Redundancy) via §7 SEU hardening
 - Combine with §50 fault tree for DO-254 Level A certification
-- Compare vendors with the supply chain risk scorer (§36); it gives no export
-  classification to rely on
+- Compare vendors with the supply chain risk scorer (§36); it asks for an export
+  check of these parts and gives no legal classification
 
 ```python
 from sc_neurocore.compiler.platforms import get_profile

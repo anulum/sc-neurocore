@@ -350,7 +350,7 @@ for target in ["artix7", "loihi2", "bae_rad750_sq", "tsmc_cim_n7"]:
 ```text
 artix7           10/100
 loihi2           10/100
-bae_rad750_sq    15/100
+bae_rad750_sq    30/100
 tsmc_cim_n7      35/100
 ```
 

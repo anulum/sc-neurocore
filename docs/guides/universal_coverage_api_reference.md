@@ -144,8 +144,8 @@ and Single Event Effects (SEE) tolerance. Deployed on ISS, Mars rovers.
 - Use TMR (Triple Modular Redundancy) for SEU hardening
 - Combine with `schedule_seu_scrubbing()` (§65) for configuration memory
 - Combine with `generate_fault_tree()` (§50) for DO-254 Level A
-- Compare vendors with `score_supply_chain_risk()` (§36); its export field is a
-  rough guess and no legal classification
+- Compare vendors with `score_supply_chain_risk()` (§36); it asks for an export
+  check of these parts and gives no legal classification
 
 ```python
 from sc_neurocore.compiler.platforms import get_profile

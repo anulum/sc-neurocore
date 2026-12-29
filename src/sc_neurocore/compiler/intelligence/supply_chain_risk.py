@@ -28,7 +28,8 @@ class SupplyChainRisk:
     alternatives : list[str]
         Suggested alternative profiles.
     export_control : str
-        Export control classification.
+        ``"check required"`` for radiation-hardened and superconducting parts, which export rules
+        commonly name, else ``"not assessed"``. It is no legal classification.
     """
 
     profile_name: str
@@ -59,11 +60,25 @@ _GEO_RISK: dict[str, float] = {
     "Tachyum": 45,  # Pre-production
 }
 
+# Words by which the notes of a profile name a part for use under radiation
+_RADIATION_MARKS = ("rad-hard", "radiation", "space-grade")
+
 
 def score_supply_chain_risk(
     profile_name: str,
 ) -> SupplyChainRisk:
-    """Assess supply chain risk for a hardware profile."""
+    """Score the supply risk of a hardware profile from built-in assumptions.
+
+    Parameters
+    ----------
+    profile_name : str
+        Name of the hardware profile.
+
+    Returns
+    -------
+    SupplyChainRisk
+        The score from 0 to 100, its reasons and up to three profiles of the same class.
+    """
     from ..platforms import get_profile
 
     p = get_profile(profile_name)
@@ -82,15 +97,17 @@ def score_supply_chain_risk(
         factors.append("Emerging tech, limited vendors")
 
     # Export control
-    export = "EAR99"
-    if p.platform_class in ("fpga",) and "rad" in p.name.lower():
-        export = "ITAR"
+    export = "not assessed"
+    if p.platform_class == "space_qualified" or any(
+        mark in p.notes.lower() for mark in _RADIATION_MARKS
+    ):
+        export = "check required"
         score += 15
-        factors.append("ITAR-controlled radiation-hardened")
+        factors.append("Radiation-hardened part: export licence may be needed")
     elif p.platform_class == "superconducting":
-        export = "EAR-controlled"
+        export = "check required"
         score += 10
-        factors.append("Export-controlled superconducting tech")
+        factors.append("Superconducting technology: export licence may be needed")
 
     if not factors:
         factors.append("Standard commercial supply")

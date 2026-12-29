@@ -20821,11 +20821,22 @@ risk_factors : list&#91;str&#93;
 alternatives : list&#91;str&#93;
     Suggested alternative profiles.
 export_control : str
-    Export control classification.
+    ``"check required"`` for radiation-hardened and superconducting parts, which export rules
+    commonly name, else ``"not assessed"``. It is no legal classification.
 
 
 ### Function `score_supply_chain_risk(profile_name)`
-Assess supply chain risk for a hardware profile.
+Score the supply risk of a hardware profile from built-in assumptions.
+
+Parameters
+----------
+profile_name : str
+    Name of the hardware profile.
+
+Returns
+-------
+SupplyChainRisk
+    The score from 0 to 100, its reasons and up to three profiles of the same class.
 
 ---
 
