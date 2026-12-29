@@ -32,17 +32,21 @@ ROOT = Path(__file__).resolve().parents[2]
 
 #: The test that compares the committed record of a script, as file and function.
 COMPARED_BY_TESTS = {
-    "tools/accel_stub_triage.py": (
-        "tests/test_accel_stub_triage.py",
-        "test_the_committed_triage_is_current",
-    ),
     "tools/asic_flow_record.py": (
         "tests/test_tools/test_asic_flow_record.py",
         "test_the_check_reads_every_record",
     ),
+    "tools/dense_layer_resources.py": (
+        "tests/test_tools/test_fpga_cost_records.py",
+        "test_the_costs_follow_from_the_record",
+    ),
     "tools/emit_studio_manifest.py": (
         "tests/test_federation/test_studio_manifest_artifact.py",
         "test_committed_artifact_matches_the_producer",
+    ),
+    "tools/folded_network_resources.py": (
+        "tests/test_tools/test_fpga_cost_records.py",
+        "test_the_costs_follow_from_the_record",
     ),
     "tools/generate_backend_speed_table.py": (
         "tests/test_backend_speed_table.py",
@@ -68,10 +72,6 @@ COMPARED_BY_TESTS = {
         "tests/test_tools/test_ice40_up5k_calibration.py",
         "test_the_committed_record_holds_and_the_constants_are_current",
     ),
-    "tools/julia_lane_inventory.py": (
-        "tests/test_julia_lane_inventory.py",
-        "test_the_committed_inventory_is_current",
-    ),
     "tools/lut_accuracy_report.py": (
         "tests/test_lut_accuracy_report.py",
         "test_committed_report_is_current",
@@ -95,10 +95,6 @@ COMPARED_BY_TESTS = {
     "tools/model_profile_ledger.py": (
         "tests/test_model_profile_ledger.py",
         "test_tracked_ledger_is_current",
-    ),
-    "tools/mojo_lane_inventory.py": (
-        "tests/test_mojo_lane_inventory.py",
-        "test_the_committed_inventory_is_current",
     ),
     "tools/readiness_evidence_ledger.py": (
         "tests/test_readiness_evidence_ledger.py",
