@@ -527,6 +527,8 @@ jobs:
       - name: Test native recording conversion and Rust memory safety
         env:
           SANITIZER: ${{ matrix.sanitizer }}
+          # Memory that is too much returns null, as from malloc, so a test can ask for it.
+          ASAN_OPTIONS: allocator_may_return_null=1
           RUSTUP_TOOLCHAIN: nightly-2026-12-06
           CARGO_INCREMENTAL: "0"
           CARGO_TARGET_DIR: ${{ runner.temp }}/native-target
