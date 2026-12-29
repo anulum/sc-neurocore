@@ -26,7 +26,8 @@ def test_the_program_says_that_qt_is_missing(tmp_path: Path) -> None:
     tmp_path : Path
         Folder of the test: the interpreter without Qt and an empty home.
     """
-    python = reduced_interpreter(tmp_path / "plain", withheld=["PySide6"])
+    # Qt comes as separate distributions; the others require this one and are left out with it.
+    python = reduced_interpreter(tmp_path / "plain", withheld=["PySide6-Essentials"])
     home = tmp_path / "home"
     home.mkdir()
     environment = {name: value for name, value in os.environ.items() if not name.startswith("XDG_")}
