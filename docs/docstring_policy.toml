@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6887
+expected_file_count = 6888
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -943,6 +943,10 @@ rationale = "A template without a reset gives one spike per crossing from the pa
 [[file]]
 path = "tests/test_studio_jobs_process_control.py"
 rationale = "Documents what each control command, refusal and expiry of a worker process has to show."
+
+[[file]]
+path = "tests/test_studio_jobs_restart_recovery.py"
+rationale = "States what a restarted Studio must know about the jobs of a process that is gone."
 
 [[file]]
 path = "tests/test_studio_replay_pack_contradictions.py"

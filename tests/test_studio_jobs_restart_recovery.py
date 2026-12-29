@@ -21,6 +21,7 @@ import os
 import subprocess
 import sys
 import threading
+from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -28,6 +29,7 @@ import pytest
 
 from sc_neurocore.studio.platform.jobs import StudioJobManager
 from sc_neurocore.studio.platform.jobs_context import StudioJobContext
+from tools.host_limits import time_limit
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -38,9 +40,18 @@ from sc_neurocore.studio.platform.jobs import StudioJobManager
 
 root = Path(sys.argv[1])
 mode = sys.argv[2]
+limit = float(sys.argv[3])
 manager = StudioJobManager(
-    root=root, allowed_kinds=frozenset({"analysis"}), default_timeout_seconds=120.0
+    root=root, allowed_kinds=frozenset({"analysis"}), default_timeout_seconds=2 * limit
 )
+
+
+def announce(job_id):
+    # The parent waits for the name of this file. A rename shows it with its content.
+    part = root / "started.part"
+    part.write_text(json.dumps({"job_id": job_id}))
+    part.replace(root / "started.json")
+
 
 if mode == "complete":
     record = manager.submit(
@@ -51,12 +62,12 @@ if mode == "complete":
         idempotency_key="key-1",
         experiment_sha256="a" * 64,
     )
-    done = manager.wait(record.job_id, 60.0)
+    done = manager.wait(record.job_id, limit)
     print(json.dumps({"job_id": done.job_id, "status": done.status}))
 elif mode == "complete_on_signal":
     def after_signal(context):
-        (root / "started.json").write_text(json.dumps({"job_id": context.job_id}))
-        deadline = time.monotonic() + 10.0
+        announce(context.job_id)
+        deadline = time.monotonic() + limit / 2
         while not (root / "finish").exists():
             if time.monotonic() >= deadline:
                 raise TimeoutError("parent did not release job")
@@ -64,7 +75,7 @@ elif mode == "complete_on_signal":
         context.write_artifact("result.bin", b"completed during recovery")
         return {"answer": 42}
     record = manager.submit(kind="analysis", owner="alice", request_id=None, task=after_signal)
-    done = manager.wait(record.job_id, 15.0)
+    done = manager.wait(record.job_id, limit)
     print(json.dumps({"job_id": done.job_id, "status": done.status}))
 elif mode == "abandon":
     def forever(context):
@@ -79,7 +90,7 @@ elif mode == "abandon":
     )
     while manager.record(record.job_id).status != "running":
         time.sleep(0.02)
-    (root / "started.json").write_text(json.dumps({"job_id": record.job_id}))
+    announce(record.job_id)
     time.sleep(3600)
 """
 
@@ -91,12 +102,17 @@ def _run_child(
     environment = dict(os.environ)
     environment["PYTHONPATH"] = str(REPO_ROOT / "src")
     environment["PYTHONDONTWRITEBYTECODE"] = "1"
-    command = [sys.executable, "-c", _CHILD, str(root), mode]
+    command = [sys.executable, "-c", _CHILD, str(root), mode, str(time_limit(60))]
     if wait:
-        return subprocess.run(  # noqa: S603 - fixed argv, no shell
-            command, capture_output=True, text=True, env=environment, timeout=600, check=False
+        return subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            env=environment,
+            timeout=time_limit(600),
+            check=False,
         )
-    return subprocess.Popen(  # noqa: S603 - fixed argv, no shell
+    return subprocess.Popen(
         command,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
@@ -106,17 +122,22 @@ def _run_child(
     )
 
 
-def _manager(root: Path, **kwargs: object) -> StudioJobManager:
-    """Open a manager over the shared root, reconciling on construction."""
+def _manager(
+    root: Path, *, clock: Callable[[], datetime] | None = None, reconcile: bool = True
+) -> StudioJobManager:
+    """Open a manager over the shared root, reconciling on construction unless told otherwise."""
     return StudioJobManager(
         root=root,
         allowed_kinds=frozenset({"analysis"}),
-        default_timeout_seconds=30.0,
-        **kwargs,  # type: ignore[arg-type]
+        default_timeout_seconds=time_limit(30),
+        clock=clock,
+        reconcile=reconcile,
     )
 
 
 class TestTwoProcessesShareOneRoot:
+    """Two managers, or two interpreters, over one job root agree about its jobs."""
+
     @pytest.mark.parametrize("observer", ["same-manager", "second-manager"])
     @pytest.mark.parametrize("expired", [False, True], ids=["fresh-lease", "expired-lease"])
     def test_recovery_preserves_a_job_running_in_this_process(
@@ -131,14 +152,14 @@ class TestTwoProcessesShareOneRoot:
 
         def task(context: StudioJobContext) -> dict[str, object]:
             started.set()
-            if not release.wait(10.0):
+            if not release.wait(time_limit(10)):
                 raise TimeoutError("test did not release the job")
             context.write_artifact("result.txt", b"completed after recovery")
             return {"answer": 42}
 
         record = manager.submit(kind="analysis", owner="alice", request_id=None, task=task)
         try:
-            assert started.wait(5.0)
+            assert started.wait(time_limit(5))
             if expired:
                 moment[0] += timedelta(seconds=120)
             if observer == "same-manager":
@@ -152,7 +173,7 @@ class TestTwoProcessesShareOneRoot:
             assert reader.status().recovery[0]["status"] == "running"
         finally:
             release.set()
-            settled = manager.wait(record.job_id, 5.0)
+            settled = manager.wait(record.job_id, time_limit(5))
         assert settled.status == "completed"
         assert settled.result == {"answer": 42}
         assert (root / record.job_id / "result.txt").read_bytes() == b"completed after recovery"
@@ -163,6 +184,7 @@ class TestTwoProcessesShareOneRoot:
         ]
 
     def test_a_second_process_reads_a_job_the_first_completed(self, tmp_path: Path) -> None:
+        """The result, the experiment and the transitions outlive the first interpreter."""
         root = tmp_path / "jobs"
         completed = _run_child(root, "complete")
         assert isinstance(completed, subprocess.CompletedProcess)
@@ -184,6 +206,7 @@ class TestTwoProcessesShareOneRoot:
         ]
 
     def test_a_restarted_process_does_not_rerun_an_admitted_request(self, tmp_path: Path) -> None:
+        """The key of a finished request returns its job, and the new task never runs."""
         root = tmp_path / "jobs"
         first = _run_child(root, "complete")
         assert isinstance(first, subprocess.CompletedProcess)
@@ -215,16 +238,19 @@ class TestTwoProcessesShareOneRoot:
 
         def task(context: StudioJobContext) -> dict[str, object]:
             started.set()
-            if not release.wait(5.0):
+            if not release.wait(time_limit(5)):
                 raise TimeoutError("test did not release the job")
             context.check_cancelled()
             return {"answer": 42}
 
         submitted = manager.submit(kind="analysis", owner="alice", request_id=None, task=task)
         try:
-            assert started.wait(2.0)
+            assert started.wait(time_limit(2))
             reader = manager if observer == "same-manager" else _manager(root)
-            observed = reader.wait(submitted.job_id, timeout_seconds=0.02)
+            observed = reader.wait(
+                submitted.job_id,
+                timeout_seconds=0.02,  # expires: the job waits for its release
+            )
             assert observed.status == "running"
             assert observed.finished_at_utc is None
             assert observed.result is None
@@ -233,12 +259,13 @@ class TestTwoProcessesShareOneRoot:
             timer = threading.Timer(0.05, release.set)
             timer.start()
             try:
-                assert reader.wait(submitted.job_id, timeout_seconds=5.0).status == "completed"
+                done = reader.wait(submitted.job_id, timeout_seconds=time_limit(5))
+                assert done.status == "completed"
             finally:
-                timer.join(timeout=1.0)
+                timer.join(timeout=time_limit(1))
         finally:
             release.set()
-            settled = manager.wait(submitted.job_id, timeout_seconds=5.0)
+            settled = manager.wait(submitted.job_id, timeout_seconds=time_limit(5))
         assert settled.status == "completed"
         assert reader.wait(submitted.job_id) == settled
         assert reader.wait(submitted.job_id, timeout_seconds=0.0) == settled
