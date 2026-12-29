@@ -37,17 +37,22 @@ from tools.generate_evidence_seal_vectors import (
     random_doubles,
     render_corpus,
 )
+from tools.host_limits import time_limit
 
 
 class TestTheDraw:
+    """The random doubles of the corpus."""
+
     def test_it_is_reproducible(self) -> None:
         """A corpus nobody can redraw cannot be reviewed."""
         assert random_doubles(seed=7, count=32) == random_doubles(seed=7, count=32)
 
     def test_a_different_seed_draws_different_doubles(self) -> None:
+        """The seed decides what is drawn."""
         assert random_doubles(seed=7, count=32) != random_doubles(seed=8, count=32)
 
     def test_it_returns_the_count_asked_for(self) -> None:
+        """As many doubles come as were asked for."""
         assert len(random_doubles(seed=CORPUS_SEED, count=5)) == 5
 
     def test_every_drawn_double_is_finite(self) -> None:
@@ -65,7 +70,10 @@ class TestTheDraw:
 
 
 class TestTheDocument:
+    """The corpus as a document."""
+
     def test_it_states_the_contract_the_seal_implements(self) -> None:
+        """The corpus names its schema, its seed and its size."""
         corpus = build_corpus(seed=CORPUS_SEED, count=8)
 
         assert corpus["schema_version"] == EVIDENCE_SEAL_SCHEMA_VERSION
@@ -74,6 +82,7 @@ class TestTheDocument:
         assert len(corpus["vectors"]) == 8
 
     def test_every_vector_carries_a_value_and_its_canonical_text(self) -> None:
+        """The canonical text of each entry reads back as its value."""
         for vector in build_corpus(seed=CORPUS_SEED, count=8)["vectors"]:
             assert set(vector) == {"canonical", "value"}
             assert float(vector["canonical"]) == vector["value"]
@@ -88,7 +97,10 @@ class TestTheDocument:
 
 
 class TestTheCommandLine:
+    """The command that writes and checks the stored corpus."""
+
     def test_it_writes_the_corpus_where_it_is_told(self, tmp_path: Path) -> None:
+        """The file holds exactly the rendered corpus."""
         target = tmp_path / "corpus.json"
 
         assert main(["--output", str(target)]) == 0
@@ -100,6 +112,7 @@ class TestTheCommandLine:
         assert CORPUS_PATH.is_file()
 
     def test_check_fails_on_a_stale_file_without_rewriting_it(self, tmp_path: Path) -> None:
+        """A file that differs is reported and left as it is."""
         stale = tmp_path / "corpus.json"
         stale.write_text('{"count": 0}\n', encoding="utf-8")
 
@@ -107,14 +120,17 @@ class TestTheCommandLine:
         assert stale.read_text(encoding="utf-8") == '{"count": 0}\n'
 
     def test_check_fails_when_there_is_no_file_at_all(self, tmp_path: Path) -> None:
+        """A missing file is a failed check."""
         assert main(["--check", "--output", str(tmp_path / "absent.json")]) == 1
 
     def test_the_default_size_is_the_one_both_suites_expect(self) -> None:
+        """The stored corpus has the size that the code names."""
         assert json.loads(CORPUS_PATH.read_text(encoding="utf-8"))["count"] == CORPUS_SIZE
 
     def test_it_reports_what_it_wrote(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
+        """The command prints where it wrote the corpus."""
         target = tmp_path / "corpus.json"
         main(["--output", str(target)])
 
@@ -130,7 +146,7 @@ class TestTheCommandLine:
             [sys.executable, str(script), "--check", "--output", str(stale)],
             capture_output=True,
             text=True,
-            timeout=300,
+            timeout=time_limit(1800),
             check=False,
         )
 

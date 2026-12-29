@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6997
+expected_file_count = 7065
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -28047,3 +28047,275 @@ rationale = "Exercise bounded seed receipt over real Unix sockets."
 [[file]]
 path = "tests/test_studio_storage_transport.py"
 rationale = "Exercise storage byte framing with real Unix stream sockets."
+
+[[file]]
+path = "cosim/conftest.py"
+rationale = "Co-simulation fixtures: Verilator detection, compilation, HDL execution."
+
+[[file]]
+path = "tests/shd_process_lifecycle_support.py"
+rationale = "Run contained native-reader death tests without changing the pytest process attributes."
+
+[[file]]
+path = "tests/test_accel_dvs_protocol.py"
+rationale = "Qualify public reader refusal using real compiled command mutations and actual signals."
+
+[[file]]
+path = "tests/test_accel_event_recordings.py"
+rationale = "Exercise a compiled Go decoder through the real eager and manifest readers."
+
+[[file]]
+path = "tests/test_accel_go_dvs_failures.py"
+rationale = "Exercise actual native file, parser, argument and output failures."
+
+[[file]]
+path = "tests/test_accel_go_dvs_lifecycle.py"
+rationale = "Exercise native parent/group death and independent deadlines on actual blocked file opens."
+
+[[file]]
+path = "tests/test_accel_go_dvs_literals.py"
+rationale = "Compare native Go NPY literal and datatype parsing with the public reference."
+
+[[file]]
+path = "tests/test_accel_go_dvs_recordings.py"
+rationale = "Compare real native Go CLI recording results with the public NumPy reference."
+
+[[file]]
+path = "tests/test_accel_go_if_replay.py"
+rationale = "Compare real Go output/state/event vectors with the public Python runtime."
+
+[[file]]
+path = "tests/test_accel_go_shd.py"
+rationale = "Read actual HDF5 rows through the public Go API and compare the Python reader."
+
+[[file]]
+path = "tests/test_accel_go_shd_abi.py"
+rationale = "Exercise the real HDF5 shared-library ABI and its result ownership."
+
+[[file]]
+path = "tests/test_accel_julia_dvs.py"
+rationale = "Exercise both installed Julia runtimes through the real recording API and CLI."
+
+[[file]]
+path = "tests/test_accel_julia_dvs_lifecycle.py"
+rationale = "Exercise actual Julia parent/group death and independent blocked I/O deadlines."
+
+[[file]]
+path = "tests/test_accel_julia_dvs_literals.py"
+rationale = "Compare actual Julia public recording decisions with NumPy across inert NPY metadata."
+
+[[file]]
+path = "tests/test_accel_julia_dvs_numerics.py"
+rationale = "Exercise Julia half and extended precision through the actual file reader."
+
+[[file]]
+path = "tests/test_accel_julia_event_recordings.py"
+rationale = "Compare actual Julia file decoding with the public NumPy recording decoder."
+
+[[file]]
+path = "tests/test_accel_julia_if_abi.py"
+rationale = "Invoke real Julia C callbacks against public NumPy golden bits and raw admission failures."
+
+[[file]]
+path = "tests/test_accel_julia_if_replay.py"
+rationale = "Exercise Julia's native public replay with Python output/state/event bit receipts."
+
+[[file]]
+path = "tests/test_accel_julia_shd.py"
+rationale = "Read actual SHD HDF5 rows through the public Julia API and CLI."
+
+[[file]]
+path = "tests/test_accel_julia_shd_lifecycle.py"
+rationale = "Exercise real Julia CLI parent-death and independent deadline behaviour."
+
+[[file]]
+path = "tests/test_accel_mojo_dvs.py"
+rationale = "Exercise the native Mojo command against actual reference NPY recordings."
+
+[[file]]
+path = "tests/test_accel_mojo_dvs_lifecycle.py"
+rationale = "Exercise native parent/group death and independent deadlines on actual blocked file opens."
+
+[[file]]
+path = "tests/test_accel_mojo_dvs_literals.py"
+rationale = "Compare native Mojo NPY literal and datatype parsing with the public reference."
+
+[[file]]
+path = "tests/test_accel_mojo_dvs_scalar.py"
+rationale = "Check the actual Mojo scalar C API against NumPy numeric conversion."
+
+[[file]]
+path = "tests/test_accel_mojo_if_abi.py"
+rationale = "Exercise the shared real C ownership contract against compiled Mojo, with FP contraction off."
+
+[[file]]
+path = "tests/test_accel_mojo_if_admission.py"
+rationale = "Exercise actual native refusals and independent result/parameter ownership."
+
+[[file]]
+path = "tests/test_accel_mojo_if_replay.py"
+rationale = "Compile and exercise real Mojo replay against the public Python reference."
+
+[[file]]
+path = "tests/test_accel_mojo_shd.py"
+rationale = "Compare the public Mojo SHD API with actual HDF5 recordings."
+
+[[file]]
+path = "tests/test_accel_mojo_shd_lifecycle.py"
+rationale = "Observe actual compiled Mojo CLI parent death, group cancellation and native alarm."
+
+[[file]]
+path = "tests/test_accel_rust_dvs.py"
+rationale = "Exercise the native Rust command against actual reference NPY recordings."
+
+[[file]]
+path = "tests/test_accel_rust_dvs_failures.py"
+rationale = "Exercise actual native file, parser, argument and output failures."
+
+[[file]]
+path = "tests/test_accel_rust_dvs_lifecycle.py"
+rationale = "Exercise native parent/group death and independent deadlines on actual blocked file opens."
+
+[[file]]
+path = "tests/test_accel_rust_dvs_literals.py"
+rationale = "Compare native Rust NPY literal and datatype parsing with the public reference."
+
+[[file]]
+path = "tests/test_accel_rust_if_abi.py"
+rationale = "Execute the real Rust C ownership boundary against public Python replay."
+
+[[file]]
+path = "tests/test_accel_rust_shd.py"
+rationale = "Exercise the real Rust HDF5 reader, C ABI and public Python selection."
+
+[[file]]
+path = "tests/test_adaptive_threshold_if_backends.py"
+rationale = "Exercise complete trajectories, native boundaries, and safety atomicity."
+
+[[file]]
+path = "tests/test_adaptive_threshold_if_rust_parity.py"
+rationale = "Execute the separately compilable Rust safety mirror on configured drive."
+
+[[file]]
+path = "tests/test_alpha_backends.py"
+rationale = "Exercise complete trajectories, native boundaries, and safety atomicity."
+
+[[file]]
+path = "tests/test_alpha_rust_parity.py"
+rationale = "Execute the separately compilable Rust safety mirror on configured drive."
+
+[[file]]
+path = "tests/test_bench_ann_to_snn_custody.py"
+rationale = "Refuse real numerical profile errors and concurrent source drift through the actual command."
+
+[[file]]
+path = "tests/test_bench_ann_to_snn_replay.py"
+rationale = "Exercise the real five-runtime command, actual provider refusal and argument admission."
+
+[[file]]
+path = "tests/test_bench_cli_startup.py"
+rationale = "Exercise the CLI startup benchmark as a real subprocess harness."
+
+[[file]]
+path = "tests/test_bench_safety_certification.py"
+rationale = "Exercise the safety certification benchmark as a real subprocess harness."
+
+[[file]]
+path = "tests/test_bridges/test_bridges_optional_exports.py"
+rationale = "Package-boundary contracts for optional bridge exports."
+
+[[file]]
+path = "tests/test_bridges/test_local_llm_http_transport.py"
+rationale = "Validate loopback transport policy and HTTP failure translation."
+
+[[file]]
+path = "tests/test_cli_dataset.py"
+rationale = "``sc-neurocore dataset`` from manifest to verified split, through the public CLI."
+
+[[file]]
+path = "tests/test_cli_train.py"
+rationale = "Run ``sc-neurocore train`` as a user would and check what it reports and returns."
+
+[[file]]
+path = "tests/test_compare_experimental_suites.py"
+rationale = "Comparison of two runs of the experimental suite, by function and by command."
+
+[[file]]
+path = "tests/test_dm01_spike_raster_gif.py"
+rationale = "The demonstration that draws the spikes of a Hodgkin-Huxley neuron as an animation."
+
+[[file]]
+path = "tests/test_dm02_sc_error_sweep.py"
+rationale = "The demonstration that sweeps the error of stochastic products."
+
+[[file]]
+path = "tests/test_dm04_synthesis_report_reader.py"
+rationale = "The demonstration that reads stored synthesis reports."
+
+[[file]]
+path = "tests/test_escape_rate_backend_loading.py"
+rationale = "Build and resolve every maintained seeded EscapeRate execution surface."
+
+[[file]]
+path = "tests/test_escape_rate_backends.py"
+rationale = "Seeded event, voltage, RNG, and distribution contracts for all runtimes."
+
+[[file]]
+path = "tests/test_experimental_runner.py"
+rationale = "The command that runs one experimental route beside its reference."
+
+[[file]]
+path = "tests/test_physical_twin_validation.py"
+rationale = "Mode, timeout, noise, and divergence-threshold validation contracts."
+
+[[file]]
+path = "tests/test_resonate_and_fire_backends.py"
+rationale = "Exercise complete trajectories, native boundaries, and safety atomicity."
+
+[[file]]
+path = "tests/test_resonate_and_fire_rust_parity.py"
+rationale = "Execute the separately compilable Rust safety mirror on configured drive."
+
+[[file]]
+path = "tests/test_run_experimental_suite.py"
+rationale = "The run of all experimental routes with its summary, by function and by command."
+
+[[file]]
+path = "tests/test_sc_compte_wm_rust_network.py"
+rationale = "Compile the dependency-free Rust safety oracle and enforce native docs."
+
+[[file]]
+path = "tests/test_sigmoid_rate_backend_loading.py"
+rationale = "Build and resolve every maintained sigmoid-rate execution surface."
+
+[[file]]
+path = "tests/test_sigmoid_rate_backends.py"
+rationale = "Full parameters, traces, errors, and atomic state across every lane."
+
+[[file]]
+path = "tests/test_threshold_linear_rate_backend_loading.py"
+rationale = "Build and resolve every maintained threshold-linear execution surface."
+
+[[file]]
+path = "tests/test_threshold_linear_rate_backends.py"
+rationale = "Exercise complete configured contracts through every maintained runtime."
+
+[[file]]
+path = "tests/test_tools/test_mlperf_sc_report.py"
+rationale = "CLI tests for MLPerf-SC result aggregation."
+
+[[file]]
+path = "tests/test_tools/test_mlperf_sc_run.py"
+rationale = "CLI tests for the lightweight MLPerf-SC fixture runner."
+
+[[file]]
+path = "tests/test_tools/test_side_channel_benchmark.py"
+rationale = "CLI tests for analytic side-channel benchmark report generation."
+
+[[file]]
+path = "tests/test_tools_generate_evidence_seal_vectors.py"
+rationale = "The corpus is only evidence while the tool that writes it is trustworthy."
+
+[[file]]
+path = "tests/test_validate_experimental_reports.py"
+rationale = "The check of the reports that the experimental routes write."

@@ -20,6 +20,7 @@ import pytest
 
 from sc_neurocore.accel import adaptive_threshold_if as backends
 from sc_neurocore.neurons.models.adaptive_threshold_if import AdaptiveThresholdIFNeuron
+from tools.host_limits import time_limit
 
 _REPOSITORY = Path(__file__).resolve().parents[1]
 _COMPILED_BACKENDS = ("rust", "julia", "go", "mojo")
@@ -69,6 +70,7 @@ def _assert_result_close(
 
 @pytest.mark.parametrize("backend", ("python", *_COMPILED_BACKENDS))
 def test_complete_configured_contract_matches_python(backend: str) -> None:
+    """Every lane follows the Python trajectory for a complete configuration."""
     expected = AdaptiveThresholdIFNeuron(**_CONFIG).simulate(_drive(256), backend="python")
     actual = AdaptiveThresholdIFNeuron(**_CONFIG).simulate(_drive(256), backend=backend)
     _assert_result_close(actual, expected, backends.PARITY_ATOL[backend])
@@ -76,6 +78,7 @@ def test_complete_configured_contract_matches_python(backend: str) -> None:
 
 @pytest.mark.parametrize("backend", ("python", *_COMPILED_BACKENDS))
 def test_empty_batch_preserves_both_dynamic_states(backend: str) -> None:
+    """No input gives empty traces and leaves voltage and threshold as they were."""
     unit = AdaptiveThresholdIFNeuron(**_CONFIG)
     result = unit.simulate([], backend=backend)
     assert all(cast(npt.NDArray[np.float64], result[key]).shape == (0,) for key in _TRACE_KEYS)
@@ -86,6 +89,7 @@ def test_empty_batch_preserves_both_dynamic_states(backend: str) -> None:
 
 
 def test_auto_executes_a_maintained_lane() -> None:
+    """Without a chosen lane the batch runs, and the neuron ends in the state it reports."""
     unit = AdaptiveThresholdIFNeuron()
     result = unit.simulate(_drive(4))
     assert cast(npt.NDArray[np.float64], result["v"]).shape == (4,)
@@ -94,6 +98,7 @@ def test_auto_executes_a_maintained_lane() -> None:
 
 @pytest.mark.parametrize("backend", ("python", *_COMPILED_BACKENDS))
 def test_candidate_failure_raises_floating_point_error_atomically(backend: str) -> None:
+    """A step that leaves the range of doubles is refused and changes no state."""
     unit = AdaptiveThresholdIFNeuron(**_CANDIDATE_FAILURE_CONFIG)
     before = (unit.v, unit.theta)
     with pytest.raises(FloatingPointError):
@@ -102,6 +107,7 @@ def test_candidate_failure_raises_floating_point_error_atomically(backend: str) 
 
 
 def test_standalone_rust_safety_matches_python_trace(tmp_path: Path) -> None:
+    """The safety source, compiled by itself, prints the trajectory of the Python neuron."""
     source = _REPOSITORY / "src/sc_neurocore/accel/rust/safety/adaptive_threshold_if.rs"
     program = tmp_path / "adaptive_threshold_if_trace.rs"
     binary = tmp_path / "adaptive_threshold_if_trace"
@@ -124,14 +130,14 @@ fn main() {{
         check=True,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(1800),
     )
     completed = subprocess.run(
         [str(binary)],
         check=True,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(600),
     )
     actual = np.asarray(
         [[float(value) for value in line.split()] for line in completed.stdout.splitlines()]

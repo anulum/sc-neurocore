@@ -18,6 +18,7 @@ import pytest
 
 from sc_neurocore.accel.dvs_recordings import read_dvs_recording
 from tests.test_accel_rust_dvs import native as _native, rust_dvs_executable as rust_dvs_executable
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize(
@@ -64,7 +65,7 @@ def test_native_malformed_header_refusal_matches_reference(
     with pytest.raises(ValueError):
         read_dvs_recording(path)
     result = subprocess.run(
-        [str(rust_dvs_executable), str(path), "0"], capture_output=True, timeout=10
+        [str(rust_dvs_executable), str(path), "0"], capture_output=True, timeout=time_limit(600)
     )
     assert result.returncode != 0 and result.stdout == b""
 
@@ -82,7 +83,7 @@ def test_native_parenthesis_limit_matches_actual_python_parser(
         expected = read_dvs_recording(path, maximum_bytes=0)
     except ValueError:
         result = subprocess.run(
-            [str(rust_dvs_executable), str(path), "0"], capture_output=True, timeout=10
+            [str(rust_dvs_executable), str(path), "0"], capture_output=True, timeout=time_limit(600)
         )
         assert result.returncode != 0 and result.stdout == b""
     else:
@@ -112,7 +113,7 @@ def test_native_preamble_header_io_damage_refuses(
     path = tmp_path / "prefix.npy"
     path.write_bytes(raw)
     result = subprocess.run(
-        [str(rust_dvs_executable), str(path), "0"], capture_output=True, timeout=10
+        [str(rust_dvs_executable), str(path), "0"], capture_output=True, timeout=time_limit(600)
     )
     assert result.returncode != 0 and result.stdout == b""
 
@@ -125,7 +126,9 @@ def test_native_argument_or_file_failure_has_no_success_output(
     rust_dvs_executable: Path, arguments: list[str]
 ) -> None:
     """Argument and filesystem refusals are surfaced as nonzero command status."""
-    result = subprocess.run([str(rust_dvs_executable), *arguments], capture_output=True, timeout=10)
+    result = subprocess.run(
+        [str(rust_dvs_executable), *arguments], capture_output=True, timeout=time_limit(600)
+    )
     assert result.returncode != 0 and result.stdout == b"" and result.stderr
 
 
@@ -139,7 +142,9 @@ def test_native_payload_size_overflow_refuses_before_allocation(
     path = tmp_path / "huge.npy"
     path.write_bytes(b"\x93NUMPY\x01\x00" + struct.pack("<H", len(header)) + header)
     result = subprocess.run(
-        [str(rust_dvs_executable), str(path), str(sys.maxsize)], capture_output=True, timeout=10
+        [str(rust_dvs_executable), str(path), str(sys.maxsize)],
+        capture_output=True,
+        timeout=time_limit(600),
     )
     assert result.returncode != 0 and result.stdout == b""
     assert b"source payload exceeds native size" in result.stderr
@@ -156,7 +161,7 @@ def test_native_real_output_device_failure_is_reported(
             [str(rust_dvs_executable), str(path), "64"],
             stdout=destination,
             stderr=subprocess.PIPE,
-            timeout=10,
+            timeout=time_limit(600),
         )
     assert result.returncode != 0 and b"No space left" in result.stderr
 
@@ -233,7 +238,7 @@ os.execv(sys.argv[1], sys.argv[1:])
     result = subprocess.run(
         [sys.executable, "-c", probe, str(rust_dvs_executable), str(path), str(rows * 32)],
         capture_output=True,
-        timeout=10,
+        timeout=time_limit(600),
     )
     assert result.returncode == 1 and result.stdout == b""
     assert b"memory allocation failed" in result.stderr and b"panicked" not in result.stderr
@@ -273,7 +278,7 @@ os.execv(sys.argv[1], sys.argv[1:])
     result = subprocess.run(
         [sys.executable, "-c", probe, str(rust_dvs_executable), str(path), "64"],
         capture_output=True,
-        timeout=10,
+        timeout=time_limit(600),
     )
     assert result.returncode == 1 and result.stdout == b""
     assert b"Operation not permitted" in result.stderr

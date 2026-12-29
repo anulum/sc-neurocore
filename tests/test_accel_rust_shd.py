@@ -27,6 +27,7 @@ from sc_neurocore.datasets.manifest import SampleRecord
 from sc_neurocore.studio.platform.storage_event_worker_configuration import EventWorkerConfiguration
 from tests.test_accel_go_shd_abi import recording_file as recording_file
 from tests.test_accel_go_shd_abi import shd_library as shd_library
+from tools.host_limits import time_limit
 
 
 @pytest.fixture(scope="module")
@@ -49,7 +50,7 @@ def rust_shd_runtime(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Pa
         ],
         check=True,
         capture_output=True,
-        timeout=120,
+        timeout=time_limit(1800),
     )
     caller = directory / "caller.rs"
     header = "\n".join((crate / "src/lib.rs").read_text().splitlines()[:7])
@@ -88,7 +89,7 @@ fn main() -> io::Result<()> {
         ],
         check=True,
         capture_output=True,
-        timeout=60,
+        timeout=time_limit(600),
     )
     return directory / "release/libsc_neurocore_shd.so", executable
 
@@ -123,7 +124,7 @@ def test_rust_public_reader_and_python_dispatch_preserve_exact_events(
         [str(rust_shd_runtime[1]), str(recording_file), str(index), "64"],
         check=True,
         capture_output=True,
-        timeout=10,
+        timeout=time_limit(600),
     )
     magic, count, label = struct.unpack_from("<4sQq", result.stdout)
     assert magic == b"SHD1" and len(result.stdout) == 20 + count * 8
@@ -154,7 +155,7 @@ def test_rust_c_abi_result_ownership_and_refusal(
         ],
         check=True,
         capture_output=True,
-        timeout=20,
+        timeout=time_limit(600),
     )
 
 
@@ -250,5 +251,5 @@ for index, budget, expected in [(0, 64, 0), (1, 0, 0), (2, 64, -1), (0, 63, -1)]
         [sys.executable, "-c", source, str(rust_shd_library), str(recording_file)],
         check=True,
         capture_output=True,
-        timeout=20,
+        timeout=time_limit(600),
     )

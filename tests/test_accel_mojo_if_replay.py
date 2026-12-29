@@ -17,6 +17,7 @@ import numpy.typing as npt
 from sc_neurocore.conversion import ConvertedSNN
 from sc_neurocore.conversion.if_parameters import OutputMode
 from sc_neurocore.accel.mojo.isa_baseline import pin_isa
+from tools.host_limits import time_limit
 
 
 def _values(values: npt.NDArray[np.float64]) -> str:
@@ -201,7 +202,9 @@ def check(a: List[Float64], b: List[Float64]) raises:
         ),
         capture_output=True,
         check=True,
-        timeout=120,
+        timeout=time_limit(1800),
     )
-    completed = subprocess.run([str(executable)], capture_output=True, check=True, timeout=30)
+    completed = subprocess.run(
+        [str(executable)], capture_output=True, check=True, timeout=time_limit(600)
+    )
     assert completed.stdout == b"".join(expected)

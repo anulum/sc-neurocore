@@ -22,6 +22,7 @@ import pytest
 
 import sc_neurocore.bridges as bridges
 from tests.module_reload import restore_module_namespace, snapshot_module_namespace
+from tools.host_limits import time_limit
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -86,7 +87,7 @@ assert BitstreamToDNA(seed=42).compile_network([], [], []).total_gates == 0
         capture_output=True,
         text=True,
         check=False,
-        timeout=30,
+        timeout=time_limit(600),
     )
 
     assert completed.returncode == 0, completed.stderr

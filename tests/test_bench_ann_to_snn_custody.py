@@ -28,6 +28,7 @@ from tests.test_bench_ann_to_snn_replay import (
     mojo_library as mojo_library,
 )
 from sc_neurocore.accel.mojo.isa_baseline import pin_isa
+from tools.host_limits import time_limit
 
 
 def test_fused_actual_mojo_library_refuses_full_comparison_and_preserves_report(
@@ -55,7 +56,7 @@ def test_fused_actual_mojo_library_refuses_full_comparison_and_preserves_report(
         ),
         capture_output=True,
         check=True,
-        timeout=120,
+        timeout=time_limit(1800),
     )
     output = tmp_path / "report.json"
     output.write_text("prior owner report")
@@ -77,7 +78,7 @@ def test_fused_actual_mojo_library_refuses_full_comparison_and_preserves_report(
         env=settings,
         capture_output=True,
         text=True,
-        timeout=300,
+        timeout=time_limit(1800),
     )
     assert result.returncode != 0, result.stdout + result.stderr
     assert output.read_text() == "prior owner report"
@@ -124,7 +125,7 @@ def test_actual_source_or_artifact_drift_refuses_atomic_publication(
         start_new_session=True,
     )
     try:
-        deadline = time.monotonic() + 120
+        deadline = time.monotonic() + time_limit(900)
         while not output.with_suffix(".numpy.stdout").exists():
             assert process.poll() is None, "comparison ended before actual first-worker receipt"
             assert time.monotonic() < deadline, "actual first-worker receipt did not arrive"
@@ -135,11 +136,11 @@ def test_actual_source_or_artifact_drift_refuses_atomic_publication(
         else:
             with provider.open("ab") as stream:
                 stream.write(b"owned fixture artifact trailer")
-        stdout, stderr = process.communicate(timeout=300)
+        stdout, stderr = process.communicate(timeout=time_limit(1800))
         assert process.returncode != 0, stdout + stderr
         assert "runtime sources or configured artifacts changed during capture" in stderr
         assert output.read_text() == "prior owner report"
     finally:
         if process.poll() is None:
             os.killpg(process.pid, signal.SIGTERM)
-            process.communicate(timeout=30)
+            process.communicate(timeout=time_limit(300))

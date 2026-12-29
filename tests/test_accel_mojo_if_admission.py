@@ -11,6 +11,7 @@
 import subprocess
 from pathlib import Path
 from sc_neurocore.accel.mojo.isa_baseline import pin_isa
+from tools.host_limits import time_limit
 
 
 def test_mojo_native_admission_ownership_and_overflow(tmp_path: Path) -> None:
@@ -163,7 +164,9 @@ def main() raises:
         ),
         capture_output=True,
         check=True,
-        timeout=120,
+        timeout=time_limit(1800),
     )
-    result = subprocess.run([str(executable)], capture_output=True, check=True, timeout=30)
+    result = subprocess.run(
+        [str(executable)], capture_output=True, check=True, timeout=time_limit(600)
+    )
     assert result.stdout == b"native admission and ownership passed\n"

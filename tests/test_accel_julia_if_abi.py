@@ -18,6 +18,7 @@ import pytest
 from sc_neurocore.conversion import ConvertedSNN
 from sc_neurocore.conversion.if_parameters import OutputMode
 from tests.julia_runtimes import require_julia_runtime
+from tools.host_limits import time_limit
 
 
 def values(array: npt.NDArray[np.float64]) -> str:
@@ -189,7 +190,7 @@ end
         ],
         check=False,
         capture_output=True,
-        timeout=120,
+        timeout=time_limit(1800),
     )
     (tmp_path / "native-stdout.bin").write_bytes(response.stdout)
     (tmp_path / "native-stderr.txt").write_bytes(response.stderr)

@@ -17,6 +17,7 @@ import pytest
 
 from sc_neurocore.accel.dvs_recordings import read_dvs_recording
 from tests.test_accel_mojo_dvs import native as _native, mojo_dvs_executable as mojo_dvs_executable
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize(
@@ -114,7 +115,9 @@ def test_mojo_native_python_literal_header_acceptance_matches_reference(
         expected = read_dvs_recording(path)
     except ValueError:
         result = subprocess.run(
-            [str(mojo_dvs_executable), str(path), "64"], capture_output=True, timeout=10
+            [str(mojo_dvs_executable), str(path), "64"],
+            capture_output=True,
+            timeout=time_limit(600),
         )
         assert result.returncode != 0 and result.stdout == b""
     else:
@@ -210,7 +213,9 @@ def test_mojo_native_dtype_alias_matches_reference(
         expected = read_dvs_recording(path)
     except ValueError:
         result = subprocess.run(
-            [str(mojo_dvs_executable), str(path), "64"], capture_output=True, timeout=10
+            [str(mojo_dvs_executable), str(path), "64"],
+            capture_output=True,
+            timeout=time_limit(600),
         )
         assert result.returncode != 0 and result.stdout == b""
     else:

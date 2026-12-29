@@ -25,6 +25,7 @@ from sc_neurocore.datasets.manifest import SampleRecord
 from sc_neurocore.studio.platform.storage_event_worker_configuration import EventWorkerConfiguration
 from tests.test_accel_go_shd_abi import recording_file as recording_file
 from sc_neurocore.accel.mojo.isa_baseline import pin_isa
+from tools.host_limits import time_limit
 
 
 @pytest.fixture(scope="module")
@@ -58,7 +59,7 @@ def mojo_shd_reader(tmp_path_factory: pytest.TempPathFactory) -> Path:
         ),
         check=True,
         capture_output=True,
-        timeout=120,
+        timeout=time_limit(1800),
     )
     return executable
 
@@ -99,7 +100,7 @@ def test_mojo_shd_public_api_preserves_exact_row_and_label(
         [str(mojo_shd_reader), str(recording_file), str(index), str(budget)],
         capture_output=True,
         check=True,
-        timeout=20,
+        timeout=time_limit(600),
     )
     label = struct.unpack_from("<q", result.stdout)[0]
     actual = np.frombuffer(result.stdout, dtype=np.float64, offset=8).reshape(-1, 4)
@@ -116,7 +117,7 @@ def test_mojo_shd_public_api_refuses_index_and_budget(
     result = subprocess.run(
         [str(mojo_shd_reader), str(recording_file), str(index), str(budget)],
         capture_output=True,
-        timeout=20,
+        timeout=time_limit(600),
     )
     assert result.returncode != 0 and result.stdout == b""
 
@@ -143,7 +144,7 @@ def test_mojo_shd_public_api_refuses_real_recording_damage(
     result = subprocess.run(
         [str(mojo_shd_reader), str(recording_file), "0", "64"],
         capture_output=True,
-        timeout=20,
+        timeout=time_limit(600),
     )
     assert result.returncode != 0 and result.stdout == b""
 
@@ -168,7 +169,7 @@ def mojo_shd_executable(tmp_path_factory: pytest.TempPathFactory) -> Path:
         ),
         check=True,
         capture_output=True,
-        timeout=120,
+        timeout=time_limit(1800),
     )
     return executable
 

@@ -17,6 +17,7 @@ import numpy.typing as npt
 import pytest
 
 from sc_neurocore.accel.dvs_recordings import read_dvs_recording
+from tools.host_limits import time_limit
 
 
 @pytest.fixture(scope="module")
@@ -29,7 +30,7 @@ def go_dvs_executable(tmp_path_factory: pytest.TempPathFactory) -> Path:
         cwd=root / "src/sc_neurocore/accel/go",
         check=True,
         capture_output=True,
-        timeout=120,
+        timeout=time_limit(1800),
     )
     return executable
 
@@ -39,7 +40,10 @@ def _native(
 ) -> npt.NDArray[np.float64]:
     """Exercise the binary command and validate its complete success frame."""
     result = subprocess.run(
-        [str(executable), str(path), str(budget)], capture_output=True, check=True, timeout=10
+        [str(executable), str(path), str(budget)],
+        capture_output=True,
+        check=True,
+        timeout=time_limit(600),
     )
     assert result.stdout[:4] == b"DVS1"
     count = struct.unpack("<Q", result.stdout[4:12])[0]
@@ -105,7 +109,9 @@ def test_go_native_refuses_real_damaged_or_unsupported_files(
         path.write_bytes(b"\x93NUMPY\x01\x00" + struct.pack("<H", len(header)) + header)
     budget = 63 if damage == "budget" else 64
     result = subprocess.run(
-        [str(go_dvs_executable), str(path), str(budget)], capture_output=True, timeout=10
+        [str(go_dvs_executable), str(path), str(budget)],
+        capture_output=True,
+        timeout=time_limit(600),
     )
     assert result.returncode != 0
     assert result.stdout == b""
@@ -166,6 +172,6 @@ def test_go_native_mismatched_python_quotes_refuse(
     path = tmp_path / "malformed.npy"
     path.write_bytes(b"\x93NUMPY\x01\x00" + struct.pack("<H", len(header)) + header)
     result = subprocess.run(
-        [str(go_dvs_executable), str(path), "0"], capture_output=True, timeout=10
+        [str(go_dvs_executable), str(path), "0"], capture_output=True, timeout=time_limit(600)
     )
     assert result.returncode != 0 and result.stdout == b""

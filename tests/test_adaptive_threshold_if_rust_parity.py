@@ -17,6 +17,7 @@ import numpy as np
 import numpy.typing as npt
 
 from sc_neurocore.accel.adaptive_threshold_if import simulate_python
+from tools.host_limits import time_limit
 
 _ROOT = Path(__file__).resolve().parents[1]
 _PARAMETERS = (-63.5, -52.5, -68.0, -67.0, -49.0, 4.5, 8.0, 42.0, 0.05)
@@ -65,14 +66,14 @@ fn main() {{
         check=True,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(1800),
     )
     completed = subprocess.run(
         [str(binary)],
         check=True,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(600),
     )
     actual = np.asarray(
         [[float(token) for token in line.split()] for line in completed.stdout.splitlines()],

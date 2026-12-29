@@ -22,6 +22,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from tools.host_limits import time_limit
 
 pytest.importorskip("torch")
 
@@ -65,7 +66,7 @@ def train(tmp_path: Path, request: object, *extra: str) -> subprocess.CompletedP
         ),
         capture_output=True,
         text=True,
-        timeout=600,
+        timeout=time_limit(1800),
     )
 
 

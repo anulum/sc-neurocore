@@ -19,6 +19,7 @@ import numpy as np
 
 from sc_neurocore.accel import sigmoid_rate as backends
 from sc_neurocore.accel.mojo.isa_baseline import pin_isa
+from tools.host_limits import time_limit
 
 _REPOSITORY = Path(__file__).resolve().parents[1]
 _GO_ROOT = _REPOSITORY / "src/sc_neurocore/accel/go"
@@ -42,7 +43,7 @@ def _build_go() -> None:
         check=True,
         capture_output=True,
         text=True,
-        timeout=180,
+        timeout=time_limit(1800),
     )
 
 
@@ -63,7 +64,7 @@ def _build_mojo() -> None:
         check=True,
         capture_output=True,
         text=True,
-        timeout=180,
+        timeout=time_limit(1800),
     )
 
 

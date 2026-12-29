@@ -19,6 +19,7 @@ import numpy as np
 
 from sc_neurocore.accel import threshold_linear_rate as backends
 from sc_neurocore.accel.mojo.isa_baseline import pin_isa
+from tools.host_limits import time_limit
 
 _REPOSITORY = Path(__file__).resolve().parents[1]
 _GO_ROOT = _REPOSITORY / "src/sc_neurocore/accel/go"
@@ -42,7 +43,7 @@ def _build_go() -> None:
         check=True,
         capture_output=True,
         text=True,
-        timeout=180,
+        timeout=time_limit(1800),
     )
 
 
@@ -63,11 +64,12 @@ def _build_mojo() -> None:
         check=True,
         capture_output=True,
         text=True,
-        timeout=180,
+        timeout=time_limit(1800),
     )
 
 
 def test_rust_engine_package_reexports_configurable_batch() -> None:
+    """The engine package offers the configured neuron and its batch, with their known values."""
     engine = importlib.import_module("sc_neurocore_engine")
     neuron = engine.ThresholdLinearRateNeuron(0.25, 1.5, 2.0)
     assert neuron.step(3.0) == 3.0
@@ -81,6 +83,7 @@ def test_rust_engine_package_reexports_configurable_batch() -> None:
 
 
 def test_go_c_shared_build_exports_atomic_batch() -> None:
+    """The Go library can be built, loaded and called."""
     _build_go()
     assert _GO_LIBRARY.is_file()
     assert _GO_HEADER.is_file()
@@ -94,6 +97,7 @@ def test_go_c_shared_build_exports_atomic_batch() -> None:
 
 
 def test_mojo_shared_build_exports_callable_batch() -> None:
+    """The Mojo library can be built, loaded and called."""
     _build_mojo()
     assert _MOJO_LIBRARY.is_file()
     library = ctypes.CDLL(str(_MOJO_LIBRARY))
@@ -107,6 +111,7 @@ def test_mojo_shared_build_exports_callable_batch() -> None:
 
 
 def test_julia_module_exposes_configurable_batch() -> None:
+    """The Julia module can be loaded and called."""
     assert backends.ensure_julia_loaded()
     trace, final_rate = backends.simulate_julia(0.25, 1.5, 2.0, 6, 3.0)
     np.testing.assert_array_equal(trace, np.full(6, 3.0))

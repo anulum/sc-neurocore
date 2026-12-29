@@ -17,6 +17,7 @@ import subprocess
 import numpy as np
 import pytest
 from sc_neurocore.accel.mojo.isa_baseline import pin_isa
+from tools.host_limits import time_limit
 
 
 DecodeScalar = Callable[[int, int, int, int, int, int, int], int]
@@ -39,7 +40,7 @@ def native(tmp_path_factory: pytest.TempPathFactory) -> DecodeScalar:
         ],
         check=True,
         capture_output=True,
-        timeout=30,
+        timeout=time_limit(600),
     )
     path = directory / "libdvs_scalar.so"
     subprocess.run(
@@ -64,7 +65,7 @@ def native(tmp_path_factory: pytest.TempPathFactory) -> DecodeScalar:
         ),
         check=True,
         capture_output=True,
-        timeout=120,
+        timeout=time_limit(1800),
     )
     library = ctypes.CDLL(str(path))
     function = library.dvs_scalar_decode_c

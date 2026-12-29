@@ -20,6 +20,7 @@ import pytest
 
 from sc_neurocore.conversion import ConvertedSNN
 from sc_neurocore.conversion.if_parameters import OutputMode
+from tools.host_limits import time_limit
 
 
 class LayerSpec(ctypes.Structure):
@@ -83,7 +84,7 @@ def native(tmp_path_factory: pytest.TempPathFactory) -> tuple[ReplayCall, Buffer
         ],
         capture_output=True,
         check=True,
-        timeout=120,
+        timeout=time_limit(1800),
     )
     library = ctypes.CDLL(str(target / "release/libsc_neurocore_if_replay.so"))
     library.sc_if_abi_version.argtypes = []

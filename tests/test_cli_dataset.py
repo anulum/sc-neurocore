@@ -21,11 +21,13 @@ from sc_neurocore.datasets.manifest import manifest_from_dict
 from sc_neurocore.datasets.splits import leaked_groups, split_plan_from_dict
 from tests.cli_test_support import run_cli
 from tests.event_dataset_support import write_nmnist, write_shd
+from tools.host_limits import time_limit
 
 
 def test_manifest_verify_and_split_run_end_to_end(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """The three commands run after each other on one dataset and name its files and samples."""
     data = tmp_path / "shd"
     write_shd(data, {"train": [1, 1, 2, 3, 4, 4, 5], "test": [5, 9]})
     manifest_path = tmp_path / "shd.manifest.json"
@@ -60,6 +62,7 @@ def test_manifest_verify_and_split_run_end_to_end(
 def test_verify_reports_a_changed_file_with_status_one(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """A file that differs from its manifest makes the check fail with status one."""
     write_nmnist(tmp_path / "nmnist", {"train": {0: 2}})
     manifest_path = tmp_path / "m.json"
     run_cli(
@@ -105,6 +108,7 @@ def test_verify_reports_a_changed_file_with_status_one(
 def test_a_refused_request_prints_why_and_exits_two(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], argv: list[str]
 ) -> None:
+    """A request that cannot be carried out says why and ends with status two."""
     write_nmnist(tmp_path / "data", {"train": {0: 2}})
     manifest = tmp_path / "m.json"
     run_cli(
@@ -131,6 +135,7 @@ def test_a_refused_request_prints_why_and_exits_two(
 
 
 def test_the_installed_entry_point_runs_the_command(tmp_path: Path) -> None:
+    """The command runs as a program of its own as well."""
     write_nmnist(tmp_path / "data", {"train": {0: 1}, "test": {1: 1}})
     run = subprocess.run(
         [
@@ -148,7 +153,7 @@ def test_the_installed_entry_point_runs_the_command(tmp_path: Path) -> None:
         ],
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(1800),
         check=False,
     )
     assert run.returncode == 0, run.stderr

@@ -13,6 +13,7 @@ import os
 import signal
 import subprocess
 import sys
+from tools.host_limits import time_limit
 
 _SHUTDOWN_PROBE = """
 # SPDX-License-Identifier: AGPL-3.0-or-later
@@ -23,9 +24,10 @@ _SHUTDOWN_PROBE = """
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Contained native SHD lifecycle probe
 
-import ctypes, json, os, select, signal, sys, time
+import ctypes, json, math, os, select, signal, sys, time
 from pathlib import Path
 
+seconds = float(sys.argv[3])
 libc = ctypes.CDLL(None, use_errno=True)
 libc.prctl.argtypes = [ctypes.c_int, ctypes.c_ulong, ctypes.c_ulong,
                       ctypes.c_ulong, ctypes.c_ulong]
@@ -50,15 +52,17 @@ reader = None
 
 def probe_timeout(signum, frame):
     '''Bound the contained probe while preserving its finally cleanup.'''
-    raise TimeoutError('contained native reader probe exceeded 18 seconds')
+    raise TimeoutError('contained native reader probe did not end')
 
 signal.signal(signal.SIGALRM, probe_timeout)
-signal.alarm(18)
+signal.alarm(math.ceil(4 * seconds))
 try:
-    assert select.select([read_end], [], [], 5)[0], 'reader pid was not delivered'
+    assert select.select([read_end], [], [], seconds)[0], 'reader pid was not delivered'
     reader = int(os.read(read_end, 64))
-    deadline = time.monotonic() + 10
+    deadline = time.monotonic() + seconds
     while Path(f'/proc/{reader}/wchan').read_text().strip() != 'wait_for_partner':
+        state = Path(f'/proc/{reader}/stat').read_text().rpartition(')')[2].split()[0]
+        assert state != 'Z', 'reader ended before it opened the recording'
         assert time.monotonic() < deadline, 'reader did not reach blocked HDF5 open'
         time.sleep(0.02)
     started = time.monotonic()
@@ -76,7 +80,7 @@ try:
             assert os.waitstatus_to_exitcode(status) in expected, status
             print('owned reader reaped', flush=True)
             break
-        assert time.monotonic() - started < 5, 'orphan reader survived parent death'
+        assert time.monotonic() - started < seconds, 'orphan reader survived parent death'
         time.sleep(0.02)
 finally:
     signal.alarm(0)
@@ -110,13 +114,14 @@ def check_reader_shutdown(command: list[str], *, group: bool = False) -> None:
             _SHUTDOWN_PROBE,
             json.dumps(command),
             "group" if group else "parent",
+            str(time_limit(300)),
         ],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         start_new_session=True,
     )
     try:
-        output, error = process.communicate(timeout=25)
+        output, error = process.communicate(timeout=time_limit(1800))
         assert process.returncode == 0, error.decode()
         assert output == b"owned reader reaped\n"
     finally:

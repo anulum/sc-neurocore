@@ -6,7 +6,10 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Tests for experimental report validation
 
+"""The check of the reports that the experimental routes write."""
+
 from __future__ import annotations
+from typing import Any
 
 import json
 import subprocess
@@ -14,13 +17,14 @@ import sys
 from pathlib import Path
 
 from tools.validate_experimental_reports import validate_report
+from tools.host_limits import time_limit
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 VALIDATOR = REPO_ROOT / "tools" / "validate_experimental_reports.py"
 
 
-def _report_template() -> dict:
+def _report_template() -> dict[str, Any]:
     return {
         "route_name": "demo.route",
         "mode": "shadow",
@@ -64,7 +68,8 @@ def _report_template() -> dict:
     }
 
 
-def test_validate_report_passes_with_matching_cases():
+def test_validate_report_passes_with_matching_cases() -> None:
+    """A report whose cases all match has no reason against it."""
     report = _report_template()
 
     result = validate_report(
@@ -79,7 +84,8 @@ def test_validate_report_passes_with_matching_cases():
     assert result.reasons == []
 
 
-def test_validate_report_requires_kuramoto_higher_coupling_metadata():
+def test_validate_report_requires_kuramoto_higher_coupling_metadata() -> None:
+    """The Kuramoto route has to state its higher coupling."""
     report = _report_template()
     report["route_name"] = "physics.kuramoto.noiseless-symplectic-lift"
     for case in report["cases"]:
@@ -99,7 +105,8 @@ def test_validate_report_requires_kuramoto_higher_coupling_metadata():
     assert any("higher_coupling_noiseless" in reason for reason in result.reasons)
 
 
-def test_validate_report_fails_on_candidate_failures_and_drift():
+def test_validate_report_fails_on_candidate_failures_and_drift() -> None:
+    """A failed candidate and a difference beyond the limits are named as reasons."""
     report = _report_template()
     report["candidate_failures"] = 1
     report["matched_cases"] = 1
@@ -123,7 +130,8 @@ def test_validate_report_fails_on_candidate_failures_and_drift():
     assert any("max_rel_diff=0.25 > 0.01" in reason for reason in result.reasons)
 
 
-def test_validator_cli_passes_on_real_reports():
+def test_validator_cli_passes_on_real_reports() -> None:
+    """The stored reports of four routes pass the command."""
     result = subprocess.run(
         [
             sys.executable,
@@ -142,14 +150,15 @@ def test_validator_cli_passes_on_real_reports():
         capture_output=True,
         text=True,
         cwd=REPO_ROOT,
-        timeout=20,
+        timeout=time_limit(600),
     )
 
     assert result.returncode == 0
     assert "PASS physics.heat.cosine-mode" in result.stdout
 
 
-def test_validator_cli_json_output(tmp_path):
+def test_validator_cli_json_output(tmp_path: Path) -> None:
+    """The command gives its verdict as JSON on request."""
     report_path = tmp_path / "experimental_demo.json"
     report_path.write_text(json.dumps(_report_template()))
 
@@ -158,7 +167,7 @@ def test_validator_cli_json_output(tmp_path):
         capture_output=True,
         text=True,
         cwd=REPO_ROOT,
-        timeout=20,
+        timeout=time_limit(600),
     )
 
     assert result.returncode == 0

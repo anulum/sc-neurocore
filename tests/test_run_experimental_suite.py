@@ -6,6 +6,8 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Tests for experimental suite execution
 
+"""The run of all experimental routes with its summary, by function and by command."""
+
 from __future__ import annotations
 
 import json
@@ -14,13 +16,15 @@ import sys
 from pathlib import Path
 
 from tools.run_experimental_suite import run_suite
+from tools.host_limits import time_limit
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SUITE_RUNNER = REPO_ROOT / "tools" / "run_experimental_suite.py"
 
 
-def test_run_suite_writes_summary_and_reports(tmp_path):
+def test_run_suite_writes_summary_and_reports(tmp_path: Path) -> None:
+    """Every route passes and leaves a report, and the summary exists in both forms."""
     summary = run_suite(
         repetitions=1,
         mode="shadow",
@@ -38,7 +42,8 @@ def test_run_suite_writes_summary_and_reports(tmp_path):
     assert len(reports) >= 3
 
 
-def test_run_suite_real_only_excludes_demo_route(tmp_path):
+def test_run_suite_real_only_excludes_demo_route(tmp_path: Path) -> None:
+    """Without the demonstration no route and no report of it is there."""
     summary = run_suite(
         repetitions=1,
         mode="shadow",
@@ -55,7 +60,8 @@ def test_run_suite_real_only_excludes_demo_route(tmp_path):
     assert all("demo_affine_sigmoid" not in report.name for report in reports)
 
 
-def test_suite_runner_cli(tmp_path):
+def test_suite_runner_cli(tmp_path: Path) -> None:
+    """The command runs the suite into the folder it is given."""
     result = subprocess.run(
         [
             sys.executable,
@@ -75,7 +81,7 @@ def test_suite_runner_cli(tmp_path):
         text=True,
         cwd=REPO_ROOT,
         env={"PYTHONPATH": "src"},
-        timeout=60,
+        timeout=time_limit(600),
     )
 
     assert result.returncode == 0
@@ -84,7 +90,8 @@ def test_suite_runner_cli(tmp_path):
     assert payload["output_dir"] == str(tmp_path)
 
 
-def test_suite_runner_cli_real_only(tmp_path):
+def test_suite_runner_cli_real_only(tmp_path: Path) -> None:
+    """The command leaves the demonstration out on request."""
     result = subprocess.run(
         [
             sys.executable,
@@ -105,7 +112,7 @@ def test_suite_runner_cli_real_only(tmp_path):
         text=True,
         cwd=REPO_ROOT,
         env={"PYTHONPATH": "src"},
-        timeout=60,
+        timeout=time_limit(600),
     )
 
     assert result.returncode == 0

@@ -18,6 +18,7 @@ import pytest
 
 from sc_neurocore.datasets.event_samples import read_event_sample
 from sc_neurocore.datasets.manifest import SampleRecord
+from tools.host_limits import time_limit
 
 
 @pytest.fixture(scope="module")
@@ -53,7 +54,7 @@ func main(){
         cwd=Path(__file__).resolve().parents[1] / "src/sc_neurocore/accel/go",
         check=True,
         capture_output=True,
-        timeout=120,
+        timeout=time_limit(1800),
     )
     return executable
 
@@ -83,7 +84,7 @@ def test_go_indexed_shd_reader_preserves_widened_times_and_empty_rows(
         check=True,
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=time_limit(600),
     )
     record = json.loads(result.stdout)
     sample = SampleRecord(
@@ -103,7 +104,7 @@ def test_go_indexed_shd_reader_refuses_invalid_index_or_event_budget(
         [str(go_shd_reader), str(shd_file), str(index), str(budget)],
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=time_limit(600),
     )
     assert result.returncode == 1
     assert result.stdout == ""
@@ -130,7 +131,7 @@ def test_go_indexed_shd_reader_refuses_incompatible_hdf5_rows(
         [str(go_shd_reader), str(shd_file), "0", "1024"],
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=time_limit(600),
     )
     assert result.returncode == 1
     assert result.stdout == ""

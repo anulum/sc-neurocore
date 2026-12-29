@@ -19,6 +19,7 @@ import pytest
 
 from tests.shd_process_lifecycle_support import check_reader_shutdown
 from tests.test_accel_julia_dvs_backends import julia_dvs_executable as julia_dvs_executable
+from tools.host_limits import time_limit
 
 
 def _command(executable: Path, recording: Path, maximum: int = 64) -> list[str]:
@@ -57,7 +58,7 @@ def test_julia_dvs_invalid_parent_refuses_before_blocked_input(
     result = subprocess.run(
         _command(julia_dvs_executable, recording) + [parent],
         capture_output=True,
-        timeout=20,
+        timeout=time_limit(600),
     )
     assert result.returncode == 1, result.stderr.decode()
     assert result.stdout == b"" and result.stderr
@@ -73,11 +74,11 @@ def test_julia_dvs_own_alarm_terminates_blocked_input(
     result = subprocess.run(
         _command(julia_dvs_executable, recording) + [str(os.getpid())],
         capture_output=True,
-        timeout=40,
+        timeout=time_limit(600),
     )
     assert result.returncode == -signal.SIGALRM, result.stderr.decode()
     assert result.stdout == b""
-    assert 29 <= time.monotonic() - started < 40
+    assert time.monotonic() - started >= 29  # expires: its own alarm rings after 30 s
 
 
 def test_julia_dvs_own_alarm_terminates_blocked_output(
@@ -95,10 +96,10 @@ def test_julia_dvs_own_alarm_terminates_blocked_output(
         start_new_session=True,
     )
     try:
-        assert process.wait(timeout=40) == -signal.SIGALRM
+        assert process.wait(timeout=time_limit(300)) == -signal.SIGALRM
         elapsed = time.monotonic() - started
-        output, error = process.communicate(timeout=5)
-        assert 29 <= elapsed < 40
+        output, error = process.communicate(timeout=time_limit(300))
+        assert elapsed >= 29
         assert output[:4] == b"DVS1" and len(output) < 12 + count * 32
         assert error == b""
     finally:

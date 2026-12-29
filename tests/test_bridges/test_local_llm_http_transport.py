@@ -23,10 +23,14 @@ from sc_neurocore.bridges.local_llm import (
     LocalLLMProvider,
 )
 from tests.test_bridges.local_llm_support import _FakeHTTPResponse, _patch_urlopen
+from tools.host_limits import time_limit
 
 
 def test_post_json_timeout_raises_local_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    bridge = LocalLLMBridge(LocalLLMConfig(provider=LocalLLMProvider.OLLAMA, timeout_sec=0.01))
+    """A model that does not answer in time is reported as an error of the bridge."""
+    bridge = LocalLLMBridge(
+        LocalLLMConfig(provider=LocalLLMProvider.OLLAMA, timeout_sec=time_limit(300))
+    )
 
     def fake_urlopen(*_args: object, **_kwargs: object) -> object:
         raise TimeoutError("slow local model")
@@ -37,6 +41,7 @@ def test_post_json_timeout_raises_local_error(monkeypatch: pytest.MonkeyPatch) -
 
 
 def test_post_json_rejects_non_http_scheme() -> None:
+    """An address that is no HTTP address is refused."""
     bridge = LocalLLMBridge(
         LocalLLMConfig(
             base_url="file:///tmp/local-model.sock", provider=LocalLLMProvider.CHAT_COMPLETIONS
@@ -47,6 +52,7 @@ def test_post_json_rejects_non_http_scheme() -> None:
 
 
 def test_post_json_rejects_non_loopback_host() -> None:
+    """A model on another machine is refused."""
     bridge = LocalLLMBridge(
         LocalLLMConfig(base_url="http://10.0.0.5:11434", provider=LocalLLMProvider.OLLAMA)
     )

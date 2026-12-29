@@ -18,6 +18,7 @@ import pytest
 from sc_neurocore.conversion import ConvertedSNN
 from sc_neurocore.conversion.if_parameters import OutputMode
 from tests.julia_runtimes import require_julia_runtime
+from tools.host_limits import time_limit
 
 
 def _julia_values(values: npt.NDArray[np.float64]) -> str:
@@ -192,7 +193,7 @@ end
         ],
         capture_output=True,
         check=True,
-        timeout=120,
+        timeout=time_limit(1800),
     )
     assert cases == 48
     assert process.stdout == b"".join(expected)

@@ -17,6 +17,7 @@ import subprocess
 import sys
 
 from tests.benchmark_history_support import committed_bundle_digest
+from tools.host_limits import time_limit
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 _SCRIPT = _REPO_ROOT / "benchmarks" / "bench_cli_startup.py"
@@ -61,7 +62,7 @@ def test_cli_startup_benchmark_writes_path_free_comparison(tmp_path: Path) -> No
         capture_output=True,
         text=True,
         check=False,
-        timeout=60,
+        timeout=time_limit(600),
     )
 
     assert completed.returncode == 0, completed.stderr
@@ -114,7 +115,7 @@ def test_cli_startup_benchmark_rejects_zero_iterations(tmp_path: Path) -> None:
         capture_output=True,
         text=True,
         check=False,
-        timeout=30,
+        timeout=time_limit(600),
     )
 
     assert completed.returncode == 2

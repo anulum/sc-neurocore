@@ -25,6 +25,7 @@ from sc_neurocore.datasets.event_samples import read_event_sample
 from sc_neurocore.datasets.manifest import build_manifest
 from tests.event_dataset_support import nmnist_event_bytes, write_nmnist
 from sc_neurocore.accel.mojo.isa_baseline import pin_isa
+from tools.host_limits import time_limit
 
 
 @pytest.fixture(scope="module")
@@ -37,7 +38,7 @@ def go_recording_library(tmp_path_factory: pytest.TempPathFactory) -> Path:
         cwd=root / "src/sc_neurocore/accel/go",
         check=True,
         capture_output=True,
-        timeout=120,
+        timeout=time_limit(1800),
     )
     return output
 
@@ -61,7 +62,7 @@ def rust_recording_library(tmp_path_factory: pytest.TempPathFactory) -> Path:
         ],
         check=True,
         capture_output=True,
-        timeout=120,
+        timeout=time_limit(1800),
     )
     return target / "release/libsc_neurocore_nmnist.so"
 
@@ -88,7 +89,7 @@ def mojo_recording_library(tmp_path_factory: pytest.TempPathFactory) -> Path:
         ),
         check=True,
         capture_output=True,
-        timeout=120,
+        timeout=time_limit(1800),
     )
     return output
 

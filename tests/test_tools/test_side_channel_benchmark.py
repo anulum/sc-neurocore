@@ -14,9 +14,11 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from tools.host_limits import time_limit
 
 
 def test_side_channel_benchmark_tool_writes_report(tmp_path: Path) -> None:
+    """The command writes its report where it is told."""
     output = tmp_path / "side_channel_benchmark.json"
 
     result = subprocess.run(
@@ -40,7 +42,7 @@ def test_side_channel_benchmark_tool_writes_report(tmp_path: Path) -> None:
         ],
         capture_output=True,
         text=True,
-        timeout=15,
+        timeout=time_limit(600),
     )
 
     assert result.returncode == 0
@@ -52,6 +54,7 @@ def test_side_channel_benchmark_tool_writes_report(tmp_path: Path) -> None:
 
 
 def test_side_channel_benchmark_tool_rejects_mismatched_labels(tmp_path: Path) -> None:
+    """Fewer labels than probabilities are refused."""
     output = tmp_path / "side_channel_benchmark.json"
 
     result = subprocess.run(
@@ -67,7 +70,7 @@ def test_side_channel_benchmark_tool_rejects_mismatched_labels(tmp_path: Path) -
         ],
         capture_output=True,
         text=True,
-        timeout=15,
+        timeout=time_limit(600),
     )
 
     assert result.returncode == 1

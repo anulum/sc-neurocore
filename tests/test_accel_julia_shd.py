@@ -24,6 +24,7 @@ from sc_neurocore.datasets.event_samples import read_event_sample
 from sc_neurocore.datasets.manifest import SampleRecord
 from tests.test_accel_go_shd_abi import recording_file as recording_file
 from tests.julia_runtimes import require_julia_runtime
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize("channel", ["1.11", "release"])
@@ -49,7 +50,7 @@ def test_julia_shd_direct_cli_preserves_selected_row_and_float16_widening(
         ],
         check=True,
         capture_output=True,
-        timeout=20,
+        timeout=time_limit(600),
     )
     magic, count, label = struct.unpack_from("<4sQq", result.stdout)
     assert magic == b"SHD1" and len(result.stdout) == 20 + count * 8
@@ -80,7 +81,7 @@ def test_julia_shd_cli_refuses_index_and_budget_without_partial_output(
             "libhdf5_serial.so",
         ],
         capture_output=True,
-        timeout=20,
+        timeout=time_limit(600),
     )
     assert result.returncode == 1 and result.stdout == b""
 
@@ -118,7 +119,7 @@ def test_julia_shd_cli_refuses_real_hdf5_format_damage(recording_file: Path, dam
             "libhdf5_serial.so",
         ],
         capture_output=True,
-        timeout=20,
+        timeout=time_limit(600),
     )
     assert result.returncode == 1 and result.stdout == b""
 
@@ -139,7 +140,7 @@ def test_public_julia_shd_return_type_is_inferred(recording_file: Path) -> None:
         ],
         check=True,
         capture_output=True,
-        timeout=20,
+        timeout=time_limit(600),
     )
 
 
@@ -154,7 +155,7 @@ def julia_shd_executable() -> Path:
             "print(joinpath(Sys.BINDIR, Base.julia_exename()))",
         ],
         text=True,
-        timeout=20,
+        timeout=time_limit(600),
     )
     executable = Path(path).resolve()
     assert executable.is_absolute() and executable.is_file()

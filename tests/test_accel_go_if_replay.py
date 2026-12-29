@@ -16,6 +16,7 @@ import numpy.typing as npt
 
 from sc_neurocore.conversion import ConvertedSNN
 from sc_neurocore.conversion.if_parameters import OutputMode
+from tools.host_limits import time_limit
 
 
 def _go_values(values: npt.NDArray[np.float64]) -> str:
@@ -129,6 +130,6 @@ def test_go_native_complete_state_and_chunk_continuation(tmp_path: Path) -> None
         cwd=module,
         capture_output=True,
         check=True,
-        timeout=120,
+        timeout=time_limit(1800),
     )
     assert completed.stdout == b"".join(expected)

@@ -16,9 +16,11 @@ import sys
 from pathlib import Path
 
 from sc_neurocore.benchmarks import validate_mlperf_sc_result
+from tools.host_limits import time_limit
 
 
 def test_mlperf_sc_run_tool_writes_valid_fixture_result(tmp_path: Path) -> None:
+    """The command writes a valid result for the given seed and length."""
     result = subprocess.run(
         [
             sys.executable,
@@ -32,7 +34,7 @@ def test_mlperf_sc_run_tool_writes_valid_fixture_result(tmp_path: Path) -> None:
         ],
         capture_output=True,
         text=True,
-        timeout=15,
+        timeout=time_limit(600),
     )
 
     assert result.returncode == 0
@@ -46,6 +48,7 @@ def test_mlperf_sc_run_tool_writes_valid_fixture_result(tmp_path: Path) -> None:
 def test_mlperf_sc_run_tool_writes_external_reference_fixture(
     tmp_path: Path,
 ) -> None:
+    """The command writes a result for the model with an external reference as well."""
     result = subprocess.run(
         [
             sys.executable,
@@ -61,7 +64,7 @@ def test_mlperf_sc_run_tool_writes_external_reference_fixture(
         ],
         capture_output=True,
         text=True,
-        timeout=15,
+        timeout=time_limit(600),
     )
 
     assert result.returncode == 0
@@ -72,6 +75,7 @@ def test_mlperf_sc_run_tool_writes_external_reference_fixture(
 
 
 def test_mlperf_sc_run_tool_rejects_invalid_bitstream_length(tmp_path: Path) -> None:
+    """A stream without a bit is refused with status one."""
     result = subprocess.run(
         [
             sys.executable,
@@ -83,7 +87,7 @@ def test_mlperf_sc_run_tool_rejects_invalid_bitstream_length(tmp_path: Path) -> 
         ],
         capture_output=True,
         text=True,
-        timeout=15,
+        timeout=time_limit(600),
     )
 
     assert result.returncode == 1

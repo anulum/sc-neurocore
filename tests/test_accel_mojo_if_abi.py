@@ -22,6 +22,7 @@ from tests.test_accel_go_if_abi import (
     test_pinned_complete_result_buffers_and_caller_custody as complete_buffer_contract,
 )
 from sc_neurocore.accel.mojo.isa_baseline import pin_isa
+from tools.host_limits import time_limit
 
 
 @pytest.fixture(scope="module")
@@ -50,7 +51,7 @@ def library(tmp_path_factory: pytest.TempPathFactory) -> Path:
         ),
         capture_output=True,
         check=True,
-        timeout=120,
+        timeout=time_limit(1800),
     )
     return target
 

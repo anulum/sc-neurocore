@@ -21,6 +21,7 @@ import pytest
 
 from sc_neurocore.accel import sigmoid_rate as backends
 from sc_neurocore.neurons.models.sigmoid_rate import SigmoidRateNeuron
+from tools.host_limits import time_limit
 
 _REPOSITORY = Path(__file__).resolve().parents[1]
 _COMPILED_BACKENDS = ("rust", "julia", "go", "mojo")
@@ -130,6 +131,7 @@ def test_requested_backend_reports_unavailable(
 
 class _RejectingCAbi:
     def sigmoid_rate_simulate_c(self, *_args: object) -> int:
+        """Refuse every request, as a kernel does with a contract it cannot take."""
         return -1
 
 
@@ -193,10 +195,10 @@ fn main() {{
         check=True,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(1800),
     )
     completed = subprocess.run(
-        [str(binary)], check=True, capture_output=True, text=True, timeout=30
+        [str(binary)], check=True, capture_output=True, text=True, timeout=time_limit(600)
     )
     actual = np.asarray([float(value) for value in completed.stdout.splitlines()])
     reference = SigmoidRateNeuron(**_CONFIG).simulate(6, 3.0, backend="python")

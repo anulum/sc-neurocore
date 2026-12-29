@@ -17,6 +17,7 @@ import pytest
 
 from sc_neurocore.accel.dvs_recordings import read_dvs_recording
 from tests.julia_runtimes import require_julia_runtime
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize("channel", ["1.11", "release"])
@@ -107,7 +108,7 @@ main(ARGS[2:end])
         ],
         check=True,
         capture_output=True,
-        timeout=90,
+        timeout=time_limit(1800),
     )
     offset = 0
     for path in cases:
@@ -155,7 +156,7 @@ def test_julia_native_production_cli_refusals_and_frame(
             "63" if damage == "budget" else "64",
         ],
         capture_output=True,
-        timeout=30,
+        timeout=time_limit(600),
     )
     if damage == "none":
         assert result.returncode == 0 and result.stdout[:12] == b"DVS1\x08\0\0\0\0\0\0\0"

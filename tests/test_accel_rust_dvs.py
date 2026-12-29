@@ -17,6 +17,7 @@ import numpy.typing as npt
 import pytest
 
 from sc_neurocore.accel.dvs_recordings import read_dvs_recording
+from tools.host_limits import time_limit
 
 
 @pytest.fixture(scope="module")
@@ -38,7 +39,7 @@ def rust_dvs_executable(tmp_path_factory: pytest.TempPathFactory) -> Path:
         ],
         check=True,
         capture_output=True,
-        timeout=120,
+        timeout=time_limit(1800),
     )
     return target / "release/sc-neurocore-dvs"
 
@@ -46,7 +47,10 @@ def rust_dvs_executable(tmp_path_factory: pytest.TempPathFactory) -> Path:
 def native(executable: Path, path: Path, budget: int = 64 * 1024 * 1024) -> npt.NDArray[np.float64]:
     """Decode the complete production transport frame without substituting the reader."""
     result = subprocess.run(
-        [str(executable), str(path), str(budget)], check=True, capture_output=True, timeout=10
+        [str(executable), str(path), str(budget)],
+        check=True,
+        capture_output=True,
+        timeout=time_limit(600),
     )
     assert result.stdout[:4] == b"DVS1"
     count = struct.unpack("<Q", result.stdout[4:12])[0]
@@ -139,7 +143,9 @@ def test_rust_inert_header_reference_decisions(
         expected = read_dvs_recording(path, maximum_bytes=64, backend="numpy")
     except ValueError:
         result = subprocess.run(
-            [str(rust_dvs_executable), str(path), "64"], capture_output=True, timeout=10
+            [str(rust_dvs_executable), str(path), "64"],
+            capture_output=True,
+            timeout=time_limit(600),
         )
         assert result.returncode != 0 and result.stdout == b""
         assert b"panicked" not in result.stderr
@@ -160,7 +166,7 @@ def test_rust_recording_refusal(tmp_path: Path, rust_dvs_executable: Path, damag
     result = subprocess.run(
         [str(rust_dvs_executable), str(path), "63" if damage == "budget" else "64"],
         capture_output=True,
-        timeout=10,
+        timeout=time_limit(600),
     )
     assert result.returncode != 0 and result.stdout == b""
 
@@ -178,7 +184,7 @@ def test_rust_structural_nesting_limit(
         expected = read_dvs_recording(path, maximum_bytes=0, backend="numpy")
     except ValueError:
         result = subprocess.run(
-            [str(rust_dvs_executable), str(path), "0"], capture_output=True, timeout=10
+            [str(rust_dvs_executable), str(path), "0"], capture_output=True, timeout=time_limit(600)
         )
         assert result.returncode != 0 and result.stdout == b""
     else:
@@ -224,6 +230,8 @@ def test_rust_native_argument_and_parent_refusal(
     rust_dvs_executable: Path, arguments: list[str]
 ) -> None:
     """Malformed native arguments and absent expected parents refuse before file access."""
-    result = subprocess.run([str(rust_dvs_executable), *arguments], capture_output=True, timeout=10)
+    result = subprocess.run(
+        [str(rust_dvs_executable), *arguments], capture_output=True, timeout=time_limit(600)
+    )
     assert result.returncode != 0 and result.stdout == b""
     assert b"panicked" not in result.stderr

@@ -5,6 +5,8 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 
+"""The demonstration that sweeps the error of stochastic products."""
+
 from __future__ import annotations
 
 import csv
@@ -12,12 +14,14 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+from tools.host_limits import time_limit
 
 REPO = Path(__file__).resolve().parents[1]
 SCRIPT = REPO / "examples/dm02_sc_error_sweep.py"
 
 
 def test_dm02_runs_hh_derived_sc_sweep(tmp_path: Path) -> None:
+    """The script writes the table and the picture of the sweep."""
     csv_path = tmp_path / "sweep.csv"
     png_path = tmp_path / "sweep.png"
     env = os.environ | {"PYTHONPATH": str(REPO / "src"), "MPLBACKEND": "Agg"}
@@ -27,7 +31,7 @@ def test_dm02_runs_hh_derived_sc_sweep(tmp_path: Path) -> None:
         env=env,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=time_limit(600),
         check=False,
     )
 

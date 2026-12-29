@@ -22,6 +22,7 @@ from tests.test_accel_mojo_if_abi import library as mojo_library
 from tests.test_conversion_go_native import library as go_library
 from tests.test_conversion_native_replay import library as rust_library
 from tests.julia_runtimes import juliacall_host_environment, require_julia_runtime
+from tools.host_limits import time_limit
 
 __all__ = ["ROOT", "SCRIPT", "environment", "rust_library", "go_library", "mojo_library"]
 
@@ -73,7 +74,7 @@ def environment(
         env=configured,
         capture_output=True,
         check=True,
-        timeout=120,
+        timeout=time_limit(1800),
     )
     return configured
 
@@ -106,7 +107,7 @@ def test_complete_public_command_binds_all_five_runtime_receipts(
         env=environment,
         capture_output=True,
         text=True,
-        timeout=300,
+        timeout=time_limit(1800),
     )
     assert result.returncode == 0, result.stdout + result.stderr
     record = json.loads(output.read_text())
@@ -165,7 +166,7 @@ def test_invalid_capture_arguments_preserve_existing_report(
         ),
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(600),
     )
     assert result.returncode == 2
     assert output.read_text() == "prior owner report"
@@ -193,7 +194,7 @@ def test_missing_installed_provider_prevents_comparison_publication(
         env=settings,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(600),
     )
     assert result.returncode != 0 and "absent.so" in result.stderr
     assert output.read_text() == "prior owner report"

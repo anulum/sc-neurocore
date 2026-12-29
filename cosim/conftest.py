@@ -17,6 +17,7 @@ import subprocess
 import tempfile
 
 import pytest
+from tools.host_limits import time_limit
 
 HDL_DIR = pathlib.Path(__file__).resolve().parent.parent / "hdl"
 BUILD_ROOT = pathlib.Path(__file__).resolve().parent / "build"
@@ -68,7 +69,7 @@ def verilator_available() -> bool:
             [exe, "--version"],
             capture_output=True,
             text=True,
-            timeout=10,
+            timeout=time_limit(600),
             env=env,
         )
         if result.returncode != 0:
@@ -126,20 +127,26 @@ def compile_and_run_verilator(
     testbench: str | None,
     build_dir: pathlib.Path,
     stimuli_file: pathlib.Path | None = None,
-    timeout: int = 120,
-) -> subprocess.CompletedProcess:
+) -> subprocess.CompletedProcess[str]:
     """Compile HDL with Verilator and run the simulation.
 
-    Args:
-        top_module: Name of the top Verilog module.
-        hdl_files: List of HDL filenames (relative to hdl/).
-        testbench: Optional testbench filename (relative to hdl/).
-        build_dir: Directory for build artifacts.
-        stimuli_file: Optional stimuli file to copy into build dir.
-        timeout: Max seconds for compilation + simulation.
+    Parameters
+    ----------
+    top_module : str
+        Name of the top Verilog module.
+    hdl_files : list of str
+        HDL files, relative to ``hdl/``.
+    testbench : str or None
+        Test bench, relative to ``hdl/``.
+    build_dir : pathlib.Path
+        Folder for what the build writes.
+    stimuli_file : pathlib.Path or None
+        Stimuli to copy beside the build.
 
-    Returns:
-        CompletedProcess with stdout/stderr.
+    Returns
+    -------
+    subprocess.CompletedProcess
+        The simulation, or the build if that failed, with its output.
     """
     work_dir = build_dir / top_module
     work_dir.mkdir(parents=True, exist_ok=True)
@@ -176,7 +183,7 @@ def compile_and_run_verilator(
         verilate_cmd,
         capture_output=True,
         text=True,
-        timeout=timeout,
+        timeout=time_limit(600),
         cwd=str(work_dir),
         env=env,
     )
@@ -197,22 +204,22 @@ def compile_and_run_verilator(
         [str(sim_exe)],
         capture_output=True,
         text=True,
-        timeout=timeout,
+        timeout=time_limit(600),
         cwd=str(work_dir),
         env=env,
     )
     return sim_result
 
 
-def read_results_file(path: pathlib.Path) -> list[dict]:
+def read_results_file(path: pathlib.Path) -> list[dict[str, int | str | bool]]:
     """Parse a Verilator results file (space-separated key=value per line)."""
-    results = []
+    results: list[dict[str, int | str | bool]] = []
     if not path.exists():
         return results
     for line in path.read_text().strip().split("\n"):
         if not line.strip():
             continue
-        entry = {}
+        entry: dict[str, int | str | bool] = {}
         for token in line.split():
             if "=" in token:
                 k, v = token.split("=", 1)

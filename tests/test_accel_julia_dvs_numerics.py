@@ -19,6 +19,7 @@ import pytest
 from sc_neurocore.accel.dvs_recordings import read_dvs_recording
 from tests.test_accel_julia_dvs_literals import recording
 from tests.julia_runtimes import require_julia_runtime
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize("channel", ["1.11", "release"])
@@ -103,7 +104,7 @@ main(ARGS[2:end])
         ],
         capture_output=True,
         check=True,
-        timeout=90,
+        timeout=time_limit(1800),
     )
     offset = 0
     for path in paths:

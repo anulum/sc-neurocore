@@ -18,6 +18,7 @@ import pytest
 
 from sc_neurocore.accel.dvs_recordings import read_dvs_recording
 from sc_neurocore.accel.mojo.isa_baseline import pin_isa
+from tools.host_limits import time_limit
 
 
 @pytest.fixture(scope="module")
@@ -37,7 +38,7 @@ def mojo_dvs_executable(tmp_path_factory: pytest.TempPathFactory) -> Path:
         ],
         check=True,
         capture_output=True,
-        timeout=30,
+        timeout=time_limit(600),
     )
     executable = directory / "dvs-reader"
     subprocess.run(
@@ -60,7 +61,7 @@ def mojo_dvs_executable(tmp_path_factory: pytest.TempPathFactory) -> Path:
         ),
         check=True,
         capture_output=True,
-        timeout=120,
+        timeout=time_limit(1800),
     )
     return executable
 
@@ -68,7 +69,10 @@ def mojo_dvs_executable(tmp_path_factory: pytest.TempPathFactory) -> Path:
 def native(executable: Path, path: Path, budget: int = 64 * 1024 * 1024) -> npt.NDArray[np.float64]:
     """Decode the complete production transport frame without substituting the reader."""
     result = subprocess.run(
-        [str(executable), str(path), str(budget)], check=True, capture_output=True, timeout=10
+        [str(executable), str(path), str(budget)],
+        check=True,
+        capture_output=True,
+        timeout=time_limit(600),
     )
     assert result.stdout[:4] == b"DVS1"
     count = struct.unpack("<Q", result.stdout[4:12])[0]
@@ -161,7 +165,9 @@ def test_mojo_inert_header_reference_decisions(
         expected = read_dvs_recording(path, maximum_bytes=64, backend="numpy")
     except ValueError:
         result = subprocess.run(
-            [str(mojo_dvs_executable), str(path), "64"], capture_output=True, timeout=10
+            [str(mojo_dvs_executable), str(path), "64"],
+            capture_output=True,
+            timeout=time_limit(600),
         )
         assert result.returncode != 0 and result.stdout == b""
         assert b"panicked" not in result.stderr
@@ -182,7 +188,7 @@ def test_mojo_recording_refusal(tmp_path: Path, mojo_dvs_executable: Path, damag
     result = subprocess.run(
         [str(mojo_dvs_executable), str(path), "63" if damage == "budget" else "64"],
         capture_output=True,
-        timeout=10,
+        timeout=time_limit(600),
     )
     assert result.returncode != 0 and result.stdout == b""
 
@@ -200,7 +206,7 @@ def test_mojo_structural_nesting_limit(
         expected = read_dvs_recording(path, maximum_bytes=0, backend="numpy")
     except ValueError:
         result = subprocess.run(
-            [str(mojo_dvs_executable), str(path), "0"], capture_output=True, timeout=10
+            [str(mojo_dvs_executable), str(path), "0"], capture_output=True, timeout=time_limit(600)
         )
         assert result.returncode != 0 and result.stdout == b""
     else:
@@ -246,6 +252,8 @@ def test_mojo_native_argument_and_parent_refusal(
     mojo_dvs_executable: Path, arguments: list[str]
 ) -> None:
     """Malformed native arguments and absent expected parents refuse before file access."""
-    result = subprocess.run([str(mojo_dvs_executable), *arguments], capture_output=True, timeout=10)
+    result = subprocess.run(
+        [str(mojo_dvs_executable), *arguments], capture_output=True, timeout=time_limit(600)
+    )
     assert result.returncode != 0 and result.stdout == b""
     assert b"panicked" not in result.stderr

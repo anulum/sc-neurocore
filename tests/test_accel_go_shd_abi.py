@@ -16,6 +16,7 @@ from pathlib import Path
 import h5py
 import numpy as np
 import pytest
+from tools.host_limits import time_limit
 
 
 class Recording(ctypes.Structure):
@@ -45,7 +46,7 @@ def shd_library(tmp_path_factory: pytest.TempPathFactory) -> Path:
         cwd=Path(__file__).resolve().parents[1] / "src/sc_neurocore/accel/go",
         check=True,
         capture_output=True,
-        timeout=120,
+        timeout=time_limit(1800),
     )
     return path
 
@@ -135,7 +136,7 @@ def test_shared_shd_result_preserves_values_and_can_be_released_and_reused(
         ],
         check=True,
         capture_output=True,
-        timeout=20,
+        timeout=time_limit(600),
     )
 
 
@@ -154,7 +155,7 @@ def test_shared_shd_refusal_does_not_allocate_or_publish_partial_output(
         ],
         check=True,
         capture_output=True,
-        timeout=20,
+        timeout=time_limit(600),
     )
 
 

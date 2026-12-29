@@ -19,6 +19,7 @@ import pytest
 
 from sc_neurocore.accel.dvs_recordings import read_dvs_recording
 from tests.test_accel_go_dvs_recordings import go_dvs_executable as go_dvs_executable
+from tools.host_limits import time_limit
 
 
 @pytest.fixture(scope="module", params=["short", "magic", "count", "budget", "payload", "trailing"])
@@ -60,7 +61,7 @@ def malformed_go_command(
         cwd=source,
         capture_output=True,
         check=True,
-        timeout=120,
+        timeout=time_limit(1800),
     )
     return executable
 
@@ -75,7 +76,7 @@ def test_public_reader_refuses_actual_native_transport_mutation(
         [str(malformed_go_command), str(recording), "64", str(os.getpid())],
         capture_output=True,
         check=True,
-        timeout=5,
+        timeout=time_limit(600),
     )
     assert command.returncode == 0
     monkeypatch.setenv("SC_NEUROCORE_DVS_GO_EXE", str(malformed_go_command))
@@ -136,7 +137,7 @@ finally:
         env={**os.environ, "SC_NEUROCORE_DVS_GO_EXE": str(go_dvs_executable)},
         capture_output=True,
         check=True,
-        timeout=10,
+        timeout=time_limit(600),
     )
     receipt = json.loads(result.stdout)
     assert receipt["interrupted"] is True and receipt["reaped"] > 0
@@ -160,7 +161,7 @@ def slow_go_command(tmp_path_factory: pytest.TempPathFactory) -> Path:
         cwd=source,
         check=True,
         capture_output=True,
-        timeout=120,
+        timeout=time_limit(1800),
     )
     return executable
 

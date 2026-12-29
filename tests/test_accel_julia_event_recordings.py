@@ -23,6 +23,7 @@ from sc_neurocore.datasets.event_samples import read_event_sample
 from sc_neurocore.datasets.manifest import build_manifest
 from tests.event_dataset_support import nmnist_event_bytes, write_nmnist
 from tests.julia_runtimes import require_julia_runtime
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize("channel", ["1.11", "release"])
@@ -47,7 +48,7 @@ def test_julia_file_decoder_matches_numpy(tmp_path: Path, channel: str) -> None:
         ],
         check=True,
         capture_output=True,
-        timeout=60,
+        timeout=time_limit(600),
     )
     actual = np.fromfile(output, dtype=np.float64).reshape(-1, 4)
     np.testing.assert_array_equal(actual, decode_nmnist_recording(raw, backend="numpy"))

@@ -18,11 +18,14 @@ import numpy as np
 
 from sc_neurocore.accel import escape_rate as backends
 from sc_neurocore.accel.mojo.isa_baseline import pin_isa
+from tools.host_limits import time_limit
 
 _REPOSITORY = Path(__file__).resolve().parents[1]
 
 
-def _contract() -> tuple[float | int, ...]:
+def _contract() -> tuple[
+    float, float, float, float, float, float, float, float, float, int, int, float
+]:
     return (-70.0, -70.0, -70.0, -50.0, 10.0, 0.001, 3.0, 1.0, 1.0, 0xACE1, 1, 0.0)
 
 
@@ -72,7 +75,7 @@ def test_go_c_shared_build_reproduces_the_committed_header(tmp_path: Path) -> No
         check=True,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(1800),
     )
     library = ctypes.CDLL(str(output))
     assert library.escape_rate_simulate_c is not None
@@ -88,7 +91,7 @@ def test_mojo_shared_build_exports_the_real_batch_symbol(tmp_path: Path, mojo_cl
         check=True,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(1800),
     )
     library = ctypes.CDLL(str(output))
     assert library.escape_rate_simulate_c is not None

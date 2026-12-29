@@ -6,12 +6,15 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — CLI contract tests for the experimental alternative-path runner
 
+"""The command that runs one experimental route beside its reference."""
+
 from __future__ import annotations
 
 import os
 import subprocess
 import sys
 from pathlib import Path
+from tools.host_limits import time_limit
 
 
 # Derive the repo root from this file's location — a hard-coded absolute
@@ -29,12 +32,13 @@ def _runner_env() -> dict[str, str]:
     return env
 
 
-def test_runner_lists_routes():
+def test_runner_lists_routes() -> None:
+    """The list names the demonstration, memory and physics routes."""
     result = subprocess.run(
         [sys.executable, RUNNER, "--list-routes"],
         capture_output=True,
         text=True,
-        timeout=20,
+        timeout=time_limit(600),
         cwd=REPO_ROOT,
         env=_runner_env(),
     )
@@ -48,7 +52,8 @@ def test_runner_lists_routes():
     assert "solver.lif.subthreshold-exact" in result.stdout
 
 
-def test_runner_writes_demo_report(tmp_path):
+def test_runner_writes_demo_report(tmp_path: Path) -> None:
+    """The demonstration route writes its report where it is told."""
     out = tmp_path / "experimental_demo.json"
     result = subprocess.run(
         [
@@ -61,7 +66,7 @@ def test_runner_writes_demo_report(tmp_path):
         ],
         capture_output=True,
         text=True,
-        timeout=20,
+        timeout=time_limit(600),
         cwd=REPO_ROOT,
         env=_runner_env(),
     )
