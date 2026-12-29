@@ -6,6 +6,6 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore bounded fuzz release requirements
 
-numpy==2.5.5
+numpy==2.6.0
 hypothesis==6.179.0
 pytest==9.2.0

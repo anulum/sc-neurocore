@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6899
+expected_file_count = 6900
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -978,6 +978,10 @@ rationale = "Browser sign-in limits, account replacement, expiry, contention and
 [[file]]
 path = "tests/test_studio_event_detection.py"
 rationale = "A template without a reset gives one spike per crossing from the page to the replay."
+
+[[file]]
+path = "tests/test_studio_head_requests.py"
+rationale = "A Studio that enforces its route policies refuses HEAD where no policy names it, and the GET route does not run."
 
 [[file]]
 path = "tests/test_studio_jobs_process_control.py"

@@ -8,6 +8,7 @@ Contact: www.anulum.li | protoscience@anulum.li
 SC-NeuroCore — changelog fragment
 -->
 
-The Python locks take the releases that came out in the last week of December, among them FastAPI 0.169.1, annotated-types
-0.9.0, coverage 7.18.1, Hypothesis 6.179.0, maturin 1.17.1 and juliacall 0.9.38. The snapshot tests run with syrupy 8.0.1.
-No package is lowered.
+The Python locks take the releases that came out in the last week of December, among them NumPy 2.6.0, FastAPI 0.170.1,
+annotated-types 0.9.0, HTTPX2 2.18.4, coverage 7.18.1, Hypothesis 6.179.0, maturin 1.17.3 and juliacall 0.9.38. The
+snapshot tests run with syrupy 8.0.2. No package is lowered. FastAPI answers a HEAD request with the headers of the GET
+route now; a Studio that enforces its route policies still refuses HEAD where no policy names it.
