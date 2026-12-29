@@ -139,6 +139,26 @@ def test_a_declaration_rebuilds_the_identical_encoder(encoder: InputEncoder) -> 
     assert declaration["schema"] == ENCODER_SCHEMA
 
 
+@pytest.mark.parametrize(
+    ("whole", "fraction"),
+    [
+        (EventBinning(1, 3, 2, 2), EventBinning(1.0, 3, 2, 2)),
+        (PoissonRates(3, dt_ms=2), PoissonRates(3, dt_ms=2.0)),
+        (FirstSpikeLatency(3, tau=5), FirstSpikeLatency(3, tau=5.0)),
+    ],
+    ids=lambda encoder: type(encoder).__name__,
+)
+def test_a_setting_given_as_a_whole_number_has_the_digest_of_its_equal(
+    whole: InputEncoder, fraction: InputEncoder
+) -> None:
+    """Equal encoders have one digest, also after the declaration was read back from a file."""
+    assert whole == fraction
+    assert whole.digest == fraction.digest
+    assert (
+        encoder_from_declaration(json.loads(json.dumps(whole.declaration()))).digest == whole.digest
+    )
+
+
 def test_a_rebuilt_rate_encoder_draws_the_same_spikes() -> None:
     """The seed is part of the declaration, so both encoders draw the same spikes."""
     rates = np.linspace(0.0, 1.0, 16)
