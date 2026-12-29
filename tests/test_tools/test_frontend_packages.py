@@ -47,10 +47,11 @@ def page(tmp_path: Path) -> Path:
     """
     (tmp_path / RECORD).parent.mkdir(parents=True)
     shutil.copy2(ROOT / LOCK, tmp_path / LOCK)
+    lock = json.loads((ROOT / LOCK).read_text(encoding="utf-8"))["packages"]
     packages = {
         folder: package
-        for folder, package in locked_packages(ROOT, LOCK).items()
-        if not package.get("optional")
+        for folder, package in lock.items()
+        if folder and not (package.get("optional") or package.get("devOptional"))
     }
     write_record(tmp_path, packages)
     return tmp_path
@@ -70,14 +71,17 @@ def write_record(root: Path, packages: dict[str, Any]) -> None:
 
 
 def test_an_installation_of_the_lock_agrees(page: Path) -> None:
-    """The optional packages of other systems may be missing.
+    """Both kinds of optional packages may be missing, and the page itself is no package.
 
     Parameters
     ----------
     page : Path
         A tree whose record holds every required package.
     """
-    assert any(entry.get("optional") for entry in locked_packages(page, LOCK).values())
+    lock = json.loads((page / LOCK).read_text(encoding="utf-8"))["packages"]
+    assert "" in lock
+    for kind in ("optional", "devOptional"):
+        assert any(entry.get(kind) for entry in lock.values())
     assert frontend_package_problems(page) == []
 
 
