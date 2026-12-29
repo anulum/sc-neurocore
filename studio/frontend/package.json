@@ -32,7 +32,7 @@
     "zustand": "5.1.1"
   },
   "overrides": {
-    "adm-zip": "0.6.1",
+    "adm-zip": "0.6.3",
     "dompurify": "3.5.0",
     "minimatch": "11.0.27",
     "nanoid": "3.3.20",
@@ -51,7 +51,7 @@
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.4.0",
     "@vitest/coverage-v8": "5.1.2",
-    "adm-zip": "0.6.1",
+    "adm-zip": "0.6.3",
     "eslint": "10.17.0",
     "eslint-plugin-jsdoc": "65.10.3",
     "happy-dom": "21.0.4",
