@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from email.message import Message
 import hashlib
+import http.client
 import io
 import json
 import os
@@ -281,8 +282,11 @@ def test_a_refused_tunnel_is_retried_and_the_real_provider_answers(tmp_path: Pat
     assert report["coverage_complete"] is True and len(report["pages"]) == 1
     receipt = json.loads((tmp_path / "packet/response-1-receipt.json").read_text())
     assert receipt["http_status"] == 200
+    # CPython 3.16 has an OSError of its own for a tunnel that the proxy refuses.
+    refused = getattr(http.client, "ProxyTunnelError", OSError)
+    assert issubclass(refused, OSError)
     assert receipt["retried_attempts"] == [
-        {"http_status": None, "error_type": "URLError", "reason_type": "OSError"}
+        {"http_status": None, "error_type": "URLError", "reason_type": refused.__name__}
     ]
     response = (tmp_path / "packet/response-1.json").read_bytes()
     assert receipt["response_sha256"] == hashlib.sha256(response).hexdigest()
