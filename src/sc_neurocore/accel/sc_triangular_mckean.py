@@ -102,26 +102,23 @@ def simulate_sc_triangular_mckean(
         raise RuntimeError(f"{selected} SC triangular McKean backend is unavailable")
     result = _run(config, drive, selected)
     out: dict[str, object] = {}
-    for key in ("voltages", "recovery"):
+    finals: dict[str, object] = {}
+    for key, final_key, initial in (
+        ("voltages", "v_final", config[0]),
+        ("recovery", "w_final", config[1]),
+    ):
         values = np.ascontiguousarray(result[key], dtype=np.float64)
-        if values.shape != (drive.size,) or not np.isfinite(values).all():
+        final = float(cast(float, result[final_key]))
+        # A trace is one finite value for each step and ends in the final state.
+        ends = values.shape == (drive.size,) and final == (values[-1] if drive.size else initial)
+        if not ends or not np.isfinite(values).all():
             raise FloatingPointError(f"SC triangular McKean backend returned malformed {key}")
-        out[key] = values
+        out[key], finals[final_key] = values, final
     events = np.ascontiguousarray(result["events"], dtype=np.int64)
     if events.shape != (drive.size,) or not np.isin(events, (0, 1)).all():
         raise FloatingPointError("SC triangular McKean backend returned malformed events")
     out["events"] = events
-    for trace_key, final_key, initial in (
-        ("voltages", "v_final", config[0]),
-        ("recovery", "w_final", config[1]),
-    ):
-        value = float(cast(float, result[final_key]))
-        trace = cast(npt.NDArray[np.float64], out[trace_key])
-        expected = initial if drive.size == 0 else float(trace[-1])
-        if not np.isfinite(value) or value != expected:
-            raise FloatingPointError(f"SC triangular McKean {final_key} disagrees with trace")
-        out[final_key] = value
-    return out
+    return {**out, **finals}
 
 
 __all__ = [

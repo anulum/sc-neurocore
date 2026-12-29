@@ -11,7 +11,7 @@
 from __future__ import annotations
 
 import importlib
-import sys
+from contextlib import suppress
 from collections.abc import Mapping
 from typing import Any, Protocol, TypeAlias, cast
 
@@ -48,11 +48,15 @@ class _NativeRunner(Protocol):
 
 
 def _engine_class() -> type[Any] | None:
+    """Return the field of the installed engine, or ``None`` where this host has no usable one.
+
+    Engines before 4.0 have a field of fixed parameters. It cannot run the batch.
+    """
     try:
-        module = importlib.import_module("sc_neurocore_engine")
-        return cast(type[Any], module.AmariNeuralField)
+        field = importlib.import_module("sc_neurocore_engine").AmariNeuralField
     except (ImportError, AttributeError):
         return None
+    return field if "tau" in str(getattr(field, "__text_signature__", "")) else None
 
 
 def _native_module(backend: str) -> Any:
@@ -106,11 +110,10 @@ def _normalise(
 ) -> AmariResult:
     normalized: AmariResult = {}
     for key, shape in (("states", (steps, n)), ("mean_rates", (steps,)), ("final_state", (n,))):
-        try:
+        values: FloatArray | None = None
+        with suppress(KeyError, TypeError, ValueError, OverflowError):
             values = np.ascontiguousarray(result[key], dtype=np.float64)
-        except (KeyError, TypeError, ValueError, OverflowError) as exc:
-            raise FloatingPointError(f"Amari backend returned invalid {key}") from exc
-        if values.shape != shape or not np.isfinite(values).all():
+        if values is None or values.shape != shape or not np.isfinite(values).all():
             raise FloatingPointError(f"Amari backend returned malformed {key}")
         normalized[key] = values
     rates = normalized["mean_rates"]
@@ -168,11 +171,6 @@ def _simulate_rust(
     engine_class = _engine_class()
     if engine_class is None:
         raise RuntimeError("rust Amari field backend is unavailable")
-    signature = str(getattr(engine_class, "__text_signature__", ""))
-    if "tau" not in signature:
-        module = sys.modules.get(engine_class.__module__)
-        origin = getattr(module, "__file__", "unknown")
-        raise RuntimeError(f"Rust Amari field extension is stale: {signature} from {origin}")
     field = engine_class(
         n=state.size,
         tau=tau,

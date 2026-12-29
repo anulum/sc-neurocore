@@ -27,11 +27,13 @@ class _Runner(Protocol):
     def __call__(self, *args: object) -> Mapping[str, object]: ...
 
 
-def _rust_module() -> Any | None:
+def _rust_batch() -> _Runner | None:
+    """Return the batch of the installed engine, or ``None`` where this host has none."""
     try:
-        return importlib.import_module("sc_neurocore_engine.sc_neurocore_engine")
+        engine = importlib.import_module("sc_neurocore_engine.sc_neurocore_engine")
     except ImportError:
         return None
+    return cast("_Runner | None", getattr(engine, "py_benda_herz_simulate", None))
 
 
 def _native_module(backend: str) -> Any:
@@ -54,8 +56,7 @@ def backend_available(backend: str) -> bool:
     if backend == "python":
         return True
     if backend == "rust":
-        module = _rust_module()
-        return module is not None and hasattr(module, "py_benda_herz_simulate")
+        return _rust_batch() is not None
     if backend == "julia":
         try:
             importlib.import_module("sc_neurocore.accel.julia.neurons")._ensure_benda_herz_loaded()
@@ -162,15 +163,13 @@ def simulate_benda_herz(
     selected = auto_backend() if backend == "auto" else backend
     if selected not in PARITY_ATOL:
         raise ValueError(f"unknown Benda-Herz backend: {selected}")
-    if not backend_available(selected):
+    rust = _rust_batch() if selected == "rust" else None
+    if rust is None and not backend_available(selected):
         raise RuntimeError(f"{selected} Benda-Herz backend is unavailable")
     if selected == "python":
         result = _python(config, drive)
-    elif selected == "rust":
-        module = _rust_module()
-        if module is None:
-            raise RuntimeError("rust Benda-Herz backend is unavailable")
-        result = cast(_Runner, module.py_benda_herz_simulate)(*config, drive)
+    elif rust is not None:
+        result = rust(*config, drive)
     elif selected == "julia":
         result = importlib.import_module("sc_neurocore.accel.julia.neurons").simulate_benda_herz(
             drive, **dict(zip(_NAMES, config, strict=True))

@@ -208,12 +208,8 @@ def simulate_rust_complete(
         n_steps,
         current,
     )
-    raw_events = result[3]
-    events: object
-    if isinstance(raw_events, (bytes, bytearray, memoryview)):
-        events = np.frombuffer(raw_events, dtype=np.uint8).copy()
-    else:
-        events = raw_events
+    # The engine gives one byte for each step; a list of integers from 0 to 255 reads the same.
+    events = np.frombuffer(bytes(result[3]), dtype=np.uint8).copy()
     return (
         result[0],
         result[1],

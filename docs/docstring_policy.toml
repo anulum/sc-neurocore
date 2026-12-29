@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7070
+expected_file_count = 7071
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -12279,6 +12279,10 @@ rationale = "Keep the CI job reader's lookups, ordering and refusals tested."
 [[file]]
 path = "tests/test_amari_field_backends.py"
 rationale = "Keep the Amari field backend parity and CI build contracts documented."
+
+[[file]]
+path = "tests/test_amari_field_older_engine.py"
+rationale = "An engine is a lane of the field only if its field takes the parameters."
 
 [[file]]
 path = "tests/test_benchmark_toolchain_probe.py"
