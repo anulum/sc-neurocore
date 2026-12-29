@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+from contextlib import suppress
+from functools import cache
 from typing import Any
 
 import numpy as np
@@ -20,7 +22,31 @@ from sc_neurocore.accel.julia.kernel import JuliaKernel
 from sc_neurocore.accel.julia.neurons._runtime import KERNEL_DIR, is_julia_error
 
 _KERNEL = JuliaKernel(KERNEL_DIR / "adaptive_threshold_if.jl", "AdaptiveThresholdIFAccel")
-_ensure_loaded = _KERNEL.require
+
+
+def _run(function: str, *arguments: Any) -> Any:
+    """Call a function of the kernel and raise its allocation error as a ``MemoryError``."""
+    try:
+        return _KERNEL.run(function, *arguments)
+    except Exception as error:
+        failure: Any = error
+        if is_julia_error(error) and _KERNEL.require().is_memory_error(failure.exception):
+            raise MemoryError("adaptive-threshold trace buffers cannot be allocated") from error
+        raise
+
+
+@cache
+def _ensure_loaded() -> Any:
+    """Return the Julia module and compile the path of its allocation error beforehand.
+
+    Julia compiles a method when it is first called, and that takes memory. If the path has to be compiled after an
+    allocation failed, that can fail too: the caller then sees an unnamed error of the bridge, or the process ends.
+    One real allocation error is therefore sent to Python while there is memory.
+    """
+    module = _KERNEL.require()
+    with suppress(MemoryError):
+        _run("raise_memory_error")
+    return module
 
 
 def simulate_adaptive_threshold_if(
@@ -81,31 +107,26 @@ def simulate_adaptive_threshold_if(
         If the batch fails in another way; that error is passed on as it is.
     """
     drive = finite_vector(current, "current")
+    _ensure_loaded()
     v_out = np.empty(drive.size, dtype=np.float64)
     theta_out = np.empty(drive.size, dtype=np.float64)
     spikes_out = np.empty(drive.size, dtype=np.float64)
-    try:
-        v_final, theta_final, spike_count = _KERNEL.run(
-            "simulate_adaptive_threshold_if_b",
-            v_init,
-            theta_init,
-            v_rest,
-            v_reset,
-            theta_rest,
-            delta_theta,
-            tau_m,
-            tau_theta,
-            dt,
-            drive,
-            v_out,
-            theta_out,
-            spikes_out,
-        )
-    except Exception as error:
-        failure: Any = error
-        if is_julia_error(error) and _KERNEL.require().is_memory_error(failure.exception):
-            raise MemoryError("adaptive-threshold trace buffers cannot be allocated") from error
-        raise
+    v_final, theta_final, spike_count = _run(
+        "simulate_adaptive_threshold_if_b",
+        v_init,
+        theta_init,
+        v_rest,
+        v_reset,
+        theta_rest,
+        delta_theta,
+        tau_m,
+        tau_theta,
+        dt,
+        drive,
+        v_out,
+        theta_out,
+        spikes_out,
+    )
     return {
         "v": v_out,
         "theta": theta_out,

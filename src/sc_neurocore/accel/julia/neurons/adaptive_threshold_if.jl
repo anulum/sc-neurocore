@@ -17,6 +17,7 @@ export AdaptiveThresholdIFCandidateError,
     is_candidate_error,
     is_configuration_error,
     is_memory_error,
+    raise_memory_error,
     reset!,
     simulate,
     simulate_adaptive_threshold_if_b,
@@ -42,6 +43,9 @@ is_candidate_error(error)::Bool = error isa AdaptiveThresholdIFCandidateError
 
 """Classify real Julia allocation exhaustion for the Python MemoryError boundary."""
 is_memory_error(error)::Bool = error isa OutOfMemoryError
+
+"""Throw a real allocation error, so that its way to Python is compiled before memory runs short."""
+raise_memory_error() = throw(OutOfMemoryError())
 
 mutable struct AdaptiveThresholdIFNeuronState
     v::Float64

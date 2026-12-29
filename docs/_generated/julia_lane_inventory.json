@@ -3498,7 +3498,7 @@
     },
     {
       "path": "src/sc_neurocore/accel/julia/neurons/adaptive_threshold_if.jl",
-      "sha256": "6d49add063b0bf6c6b49880ccacaa0a773ca9c81d2bc00cd13a3f17b3c190ca9",
+      "sha256": "abce3f49ca3c0d507ee877951145c3258755d424a49bc0e96db1626ad83937b8",
       "parses": true,
       "authoritative": false,
       "loaded": true,
@@ -9190,7 +9190,7 @@
     },
     {
       "python": "src/sc_neurocore/accel/julia/neurons/adaptive_threshold_if.py",
-      "line": 22,
+      "line": 24,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/adaptive_threshold_if.jl"
     },

@@ -11,12 +11,18 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 import subprocess
 import sys
 
+from tools.host_limits import time_limit
 
-def test_julia_trace_memory_error_preserves_drive_and_recovers() -> None:
-    """Exercise the maintained facade after warming the real Julia error classifier."""
+
+def test_julia_trace_memory_error_preserves_drive_and_recovers(tmp_path: Path) -> None:
+    """Refuse a batch whose traces do not fit, without compiling anything while memory is short.
+
+    Julia writes every method it compiles to the file named by ``PYTHON_JULIACALL_TRACE_COMPILE``.
+    """
     program = r"""
 import hashlib
 import json
@@ -26,14 +32,14 @@ import sys
 import numpy as np
 from sc_neurocore.accel.adaptive_threshold_if import simulate_python
 from sc_neurocore.accel.julia.neurons.adaptive_threshold_if import simulate_adaptive_threshold_if
-from sc_neurocore.accel.julia.neurons._runtime import JULIA_MAIN
 
 parameters = (-63.5, -52.5, -68., -67., -49., 4.5, 8., 42., .05)
-simulate_adaptive_threshold_if(*parameters, np.zeros(3))
-assert JULIA_MAIN is not None
-assert JULIA_MAIN.AdaptiveThresholdIFAccel.is_memory_error(JULIA_MAIN.OutOfMemoryError())
 drive = np.full(300_000, 1.25)
 drive.setflags(write=False)
+# For Julia a read-only drive is a type of its own; this compiles the kernel for it.
+simulate_adaptive_threshold_if(*parameters, drive[:3])
+compiled = Path(os.environ['PYTHON_JULIACALL_TRACE_COMPILE'])
+assert 'AdaptiveThresholdIFAccel' in compiled.read_text()
 before = hashlib.sha256(memoryview(drive)).hexdigest()
 pressure = sys.platform == 'linux'
 if pressure:
@@ -46,6 +52,7 @@ if pressure:
     assert previous[1] == resource.RLIM_INFINITY or limit <= previous[1]
     print(json.dumps({'phase': 'entering', 'virtual_bytes': virtual,
                       'headroom_bytes': budget, 'trace_bytes': drive.nbytes}), flush=True)
+    warmed = compiled.read_text()
     resource.setrlimit(resource.RLIMIT_AS, (limit, previous[1]))
     try:
         simulate_adaptive_threshold_if(*parameters, drive)
@@ -57,6 +64,7 @@ if pressure:
     finally:
         resource.setrlimit(resource.RLIMIT_AS, previous)
     assert resource.getrlimit(resource.RLIMIT_AS) == previous
+    assert compiled.read_text() == warmed, compiled.read_text()[len(warmed):]
 assert hashlib.sha256(memoryview(drive)).hexdigest() == before
 assert not drive.flags.writeable
 actual = simulate_adaptive_threshold_if(*parameters, drive[:128])
@@ -73,6 +81,7 @@ print(json.dumps({'pressure': pressure, 'drive_preserved': True, 'recovery': Tru
         "OMP_NUM_THREADS": "1",
         "JULIA_NUM_THREADS": "1",
         "JULIA_PKG_OFFLINE": "true",
+        "PYTHON_JULIACALL_TRACE_COMPILE": str(tmp_path / "compiled.jl"),
     }
     environment.pop("PYTHONPATH", None)
     process = subprocess.run(
@@ -81,7 +90,7 @@ print(json.dumps({'pressure': pressure, 'drive_preserved': True, 'recovery': Tru
         env=environment,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(300),
         check=False,
     )
     assert process.returncode == 0, (process.returncode, process.stdout, process.stderr)
