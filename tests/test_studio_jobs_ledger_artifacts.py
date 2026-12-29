@@ -25,12 +25,13 @@ from sc_neurocore.studio.platform.jobs_context import StudioJobContext
 from sc_neurocore.studio.platform.jobs_models import (
     StudioJobRejected,
 )
+from tools.host_limits import time_limit
 
 
 def _job_manager(root: Path) -> StudioJobManager:
     """Open a manager over the shared root, reconciling on construction."""
     return StudioJobManager(
-        root=root, allowed_kinds=frozenset({"analysis"}), default_timeout_seconds=30.0
+        root=root, allowed_kinds=frozenset({"analysis"}), default_timeout_seconds=time_limit(120)
     )
 
 
@@ -65,7 +66,7 @@ class TestArtifactCustody:
             return {"written": True}
 
         submitted = manager.submit(kind="analysis", owner="alice", request_id=None, task=task)
-        sealed = manager.wait(submitted.job_id, timeout_seconds=5.0)
+        sealed = manager.wait(submitted.job_id, timeout_seconds=time_limit(300))
         assert sealed.status == "completed"
         writer = _ledger(root)
         history = writer.transitions(sealed.job_id)
@@ -97,7 +98,7 @@ class TestArtifactCustody:
             return {"written": True}
 
         record = manager.submit(kind="analysis", owner="alice", request_id="req-3", task=task)
-        done = manager.wait(record.job_id, 30.0)
+        done = manager.wait(record.job_id, time_limit(300))
         assert done.status == "completed"
         assert done.artifacts != ()
 

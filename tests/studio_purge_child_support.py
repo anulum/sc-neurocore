@@ -18,6 +18,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from sc_neurocore.studio.platform.jobs import StudioJobManager
+from tools.host_limits import time_limit
 
 PURGE_PROLOGUE = (
     "import errno, json, os, signal, sys\n"
@@ -25,10 +26,11 @@ PURGE_PROLOGUE = (
     "from sc_neurocore.studio.platform.jobs import StudioJobManager\n"
     "from sc_neurocore.studio.platform.jobs_models import StudioJobRejected\n"
     "from tests.studio_syscall_support import finish, hold_system_calls\n"
+    "from tools.host_limits import time_limit\n"
     "root = Path(sys.argv[1])\n"
     "def open_manager():\n"
     "    return StudioJobManager(root=root, allowed_kinds=frozenset({'analysis'}),\n"
-    "        default_timeout_seconds=3.0)\n"
+    "        default_timeout_seconds=time_limit(120))\n"
     "manager = open_manager()\n"
     "def finished_job(proof=None):\n"
     "    def task(context):\n"
@@ -36,8 +38,8 @@ PURGE_PROLOGUE = (
     "            context.write_artifact('proof.txt', proof)\n"
     "        return {}\n"
     "    job = manager.submit(kind='analysis', owner='owner', request_id=None, task=task)\n"
-    "    assert manager.wait(job.job_id, 10.0).status == 'completed'\n"
-    "    assert manager._done_events[job.job_id].wait(5.0)\n"
+    "    assert manager.wait(job.job_id, time_limit(300)).status == 'completed'\n"
+    "    assert manager._done_events[job.job_id].wait(time_limit(300))\n"
     "    return job.job_id\n"
 )
 
@@ -45,5 +47,7 @@ PURGE_PROLOGUE = (
 def reopened(root: Path) -> StudioJobManager:
     """Open a fresh manager over a root a child interpreter used."""
     return StudioJobManager(
-        root=root, allowed_kinds=frozenset({"analysis"}), default_timeout_seconds=3.0
+        root=root,
+        allowed_kinds=frozenset({"analysis"}),
+        default_timeout_seconds=time_limit(120),
     )

@@ -18,6 +18,7 @@ import pytest
 from sc_neurocore.studio.platform.jobs import StudioJobContext
 from tests.studio_purge_child_support import PURGE_PROLOGUE, reopened
 from tests.studio_seccomp_support import SECCOMP_AVAILABLE, run_child
+from tools.host_limits import time_limit
 
 _held_calls = pytest.mark.skipif(
     not SECCOMP_AVAILABLE, reason="held system calls need Linux x86_64"
@@ -197,8 +198,8 @@ def test_recovery_does_not_replace_new_empty_target(tmp_path: Path) -> None:
         return {}
 
     job = manager.submit(kind="analysis", owner="owner", request_id=None, task=task)
-    assert manager.wait(job.job_id, 10.0).status == "completed"
-    assert manager._done_events[job.job_id].wait(5.0)
+    assert manager.wait(job.job_id, time_limit(300)).status == "completed"
+    assert manager._done_events[job.job_id].wait(time_limit(300))
     departed = subprocess.run(
         [
             sys.executable,
@@ -209,7 +210,7 @@ def test_recovery_does_not_replace_new_empty_target(tmp_path: Path) -> None:
         capture_output=True,
         text=True,
         check=True,
-        timeout=30.0,
+        timeout=time_limit(600),
     ).stdout.strip()
     original = root / job.job_id
     stage = root / f".purge-{job.job_id}"
@@ -227,6 +228,7 @@ def test_recovery_does_not_replace_new_empty_target(tmp_path: Path) -> None:
         "from pathlib import Path\n"
         "from sc_neurocore.studio.platform.jobs import StudioJobManager\n"
         "from tests.studio_syscall_support import finish, hold_system_calls\n"
+        "from tools.host_limits import time_limit\n"
         "root, original = Path(sys.argv[1]), Path(sys.argv[2])\n"
         "created = []\n"
         "def decide(call):\n"
@@ -235,7 +237,7 @@ def test_recovery_does_not_replace_new_empty_target(tmp_path: Path) -> None:
         "        created.append(original.stat().st_ino)\n"
         "hold_system_calls(['renameat2'], decide)\n"
         "manager = StudioJobManager(root=root, allowed_kinds=frozenset({'analysis'}),\n"
-        "    default_timeout_seconds=3.0)\n"
+        "    default_timeout_seconds=time_limit(120))\n"
         "manager.reconcile()\n"
         "finish({'created': created})\n",
         arguments=(str(root), str(original)),

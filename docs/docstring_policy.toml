@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6945
+expected_file_count = 6946
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -24563,6 +24563,10 @@ rationale = "State the buffer element limit of a model constructor and how its e
 [[file]]
 path = "tests/studio_progress_support.py"
 rationale = "Share the client and helpers of the Studio progress endpoint tests."
+
+[[file]]
+path = "tests/studio_purge_child_support.py"
+rationale = "Start of the child programs that purge jobs with held system calls."
 
 [[file]]
 path = "tests/test_ei_network_engine_binding.py"

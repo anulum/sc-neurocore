@@ -17,11 +17,12 @@ import pytest
 from sc_neurocore.studio.platform.jobs import StudioJobManager
 from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
 from tests.studio_jobs_failure_tasks import restore_record_on_cancellation
+from tools.host_limits import time_limit
 
 
 def _await_file(path: Path) -> None:
     """Wait for an actual worker checkpoint with a bounded deadline."""
-    deadline = time.monotonic() + 20.0
+    deadline = time.monotonic() + time_limit(300)
     while not path.is_file():
         assert time.monotonic() < deadline, f"Worker did not write {path.name}"
         time.sleep(0.01)
@@ -35,7 +36,7 @@ def test_missing_live_record_stops_worker_and_retains_safe_failure(
     manager = StudioJobManager(
         root=tmp_path,
         allowed_kinds=frozenset({"analysis"}),
-        default_timeout_seconds=30.0,
+        default_timeout_seconds=time_limit(120),
         max_concurrent_jobs=1,
         max_queued_jobs=0,
     )
@@ -70,7 +71,7 @@ def test_missing_live_record_stops_worker_and_retains_safe_failure(
             (work_dir / ".restore_row.json").write_text(json.dumps(original))
             connection.execute("DELETE FROM jobs WHERE job_id=?", (submitted.job_id,))
         _await_file(work_dir / "restored.txt")
-        terminal = manager.wait(submitted.job_id, 20.0)
+        terminal = manager.wait(submitted.job_id, time_limit(300))
         assert terminal.status == "failed" and terminal.error is not None
         assert submitted.job_id in terminal.error
         public = terminal.to_public_dict()["error"]
@@ -96,5 +97,5 @@ def test_missing_live_record_stops_worker_and_retains_safe_failure(
                     tuple(original.values()),
                 )
         manager.cancel(submitted.job_id)
-        manager.wait(submitted.job_id, 20.0)
+        manager.wait(submitted.job_id, time_limit(300))
         ledger.close()

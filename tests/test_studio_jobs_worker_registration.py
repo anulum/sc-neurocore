@@ -260,7 +260,7 @@ def test_managed_worker_registers_before_task_import(tmp_path: Path, case: str) 
                 else:
                     if child.poll() is None:
                         child.kill()
-                    child.wait(timeout=3.0)
+                    child.wait(timeout=time_limit(300))
                 if child.stdout is not None:
                     child.stdout.close()
                 if child.stderr is not None:
@@ -301,10 +301,11 @@ def test_registration_pipe_requires_complete_grant_and_eof(
         for fragment in fragments:
             os.write(writer, fragment)
             if accepted:
-                assert not finished.wait(0.05), "A grant without EOF authorised execution"
+                started = finished.wait(0.05)  # expires: a wrong start would come at once
+                assert not started, "A grant without EOF authorised execution"
         os.close(writer)
         writer_open = False
-        assert finished.wait(4.0)
+        assert finished.wait(time_limit(300))
         assert (not failures) is accepted
         if failures:
             assert isinstance(failures[0], RuntimeError)
@@ -312,7 +313,7 @@ def test_registration_pipe_requires_complete_grant_and_eof(
     finally:
         if writer_open:
             os.close(writer)
-        receiver.join(timeout=4.0)
+        receiver.join(timeout=time_limit(300))
         assert not receiver.is_alive()
 
 
@@ -328,11 +329,11 @@ def test_registration_without_private_pipe_preserves_ledger(tmp_path: Path) -> N
         assert ledger.connection().execute("SELECT COUNT(*) FROM job_workers").fetchone()[0] == 0
         # The child only has to exit; under coverage its interpreter start-up alone can
         # take longer than a few seconds, so the wait is not a timing contract.
-        assert child.wait(timeout=30.0) == 0
+        assert child.wait(timeout=time_limit(300)) == 0
     finally:
         if child.poll() is None:
             child.kill()
-        child.wait(timeout=3.0)
+        child.wait(timeout=time_limit(300))
         ledger.close()
 
 

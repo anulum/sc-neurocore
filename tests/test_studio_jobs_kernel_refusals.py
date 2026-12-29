@@ -23,9 +23,10 @@ def test_worker_thread_limit_keeps_private_cause_and_releases_capacity(tmp_path:
             from pathlib import Path
             from sc_neurocore.studio.platform.jobs import StudioJobManager
             from tests.studio_syscall_support import finish, hold_system_calls
+            from tools.host_limits import time_limit
 
             manager = StudioJobManager(root=Path(sys.argv[1]),
-                allowed_kinds=frozenset({'analysis'}), default_timeout_seconds=15.0,
+                allowed_kinds=frozenset({'analysis'}), default_timeout_seconds=time_limit(120),
                 max_concurrent_jobs=1, max_queued_jobs=0)
             original = resource.getrlimit(resource.RLIMIT_NPROC)
             main_thread = threading.get_native_id()
@@ -44,13 +45,13 @@ def test_worker_thread_limit_keeps_private_cause_and_releases_capacity(tmp_path:
             try:
                 job = manager.submit(kind='analysis', owner='operator', request_id=None,
                     task=lambda context: {})
-                terminal = manager.wait(job.job_id, 20.0)
+                terminal = manager.wait(job.job_id, time_limit(300))
             finally:
                 resource.setrlimit(resource.RLIMIT_NPROC, original)
             snapshot = manager.status()
             retry = manager.submit(kind='analysis', owner='operator', request_id=None,
                 task=lambda context: {'restored': True})
-            recovered = manager.wait(retry.job_id, 20.0)
+            recovered = manager.wait(retry.job_id, time_limit(300))
             finish({'observation': observation, 'status': terminal.status,
                 'private': terminal.error, 'public': terminal.to_public_dict()['error'],
                 'active': snapshot.active_count, 'unreaped': list(manager.unreaped_workers),
@@ -80,15 +81,16 @@ def test_kernel_refused_group_signals_keep_an_honest_public_outcome(tmp_path: Pa
             from sc_neurocore.studio.platform.jobs_process_state import group_survivors
             from tests.studio_seccomp_support import Refusal, install_refusals
             from tests.studio_syscall_support import finish
+            from tools.host_limits import time_limit
 
             root = Path(sys.argv[1])
             manager = StudioJobManager(root=root, allowed_kinds=frozenset({'analysis'}),
-                default_timeout_seconds=15.0, max_concurrent_jobs=1, max_queued_jobs=0)
+                default_timeout_seconds=time_limit(120), max_concurrent_jobs=1, max_queued_jobs=0)
             install_refusals([Refusal('kill', errno.EPERM)])
             submitted = manager.submit_process_task(kind='analysis', owner='operator',
                 request_id=None, payload={}, task_path=
                 'tests.studio_job_tasks:task_leaving_descendant')
-            terminal = manager.wait(submitted.job_id, 30.0)
+            terminal = manager.wait(submitted.job_id, time_limit(300))
             ledger = StudioJobLedger(root=root)
             row = ledger.connection().execute(
                 'SELECT group_id FROM job_workers WHERE job_id=?',
@@ -99,7 +101,7 @@ def test_kernel_refused_group_signals_keep_an_honest_public_outcome(tmp_path: Pa
                 assert int((root / submitted.job_id / 'group.pid').read_text()) == group
                 snapshot = manager.status()
                 observer = StudioJobManager(root=root,
-                    allowed_kinds=frozenset({'analysis'}), default_timeout_seconds=15.0,
+                    allowed_kinds=frozenset({'analysis'}), default_timeout_seconds=time_limit(120),
                     max_concurrent_jobs=1, max_queued_jobs=0)
                 refused = False
                 try:
@@ -121,7 +123,7 @@ def test_kernel_refused_group_signals_keep_an_honest_public_outcome(tmp_path: Pa
                         signal.pidfd_send_signal(descriptor, signal.SIGKILL)
                     finally:
                         os.close(descriptor)
-                deadline = time.monotonic() + 10.0
+                deadline = time.monotonic() + time_limit(300)
                 while group_survivors(group) and time.monotonic() < deadline:
                     time.sleep(0.01)
                 ledger.close()

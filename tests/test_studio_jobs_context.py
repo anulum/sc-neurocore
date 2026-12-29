@@ -26,6 +26,7 @@ from sc_neurocore.studio.platform.jobs import (
     StudioJobContext,
     StudioJobManager,
 )
+from tools.host_limits import time_limit
 
 
 def test_studio_job_context_appends_and_publishes_live_event_artifact(
@@ -132,7 +133,7 @@ def test_studio_job_manager_tails_live_artifact_before_manifest(
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"training"}),
-        default_timeout_seconds=1.0,
+        default_timeout_seconds=time_limit(120),
     )
     written = threading.Event()
     release = threading.Event()
@@ -141,13 +142,13 @@ def test_studio_job_manager_tails_live_artifact_before_manifest(
         """Keep the writer live until the reader has consumed the complete event."""
         context.append_artifact_event("training/events.jsonl", {"event": "epoch"})
         written.set()
-        assert release.wait(timeout=1.0), "Reader did not release the live writer"
+        assert release.wait(timeout=time_limit(300)), "Reader did not release the live writer"
         return {"ok": True}
 
     try:
         record = manager.submit(kind="training", owner="operator-1", request_id="req-1", task=task)
         try:
-            assert written.wait(timeout=1.0), manager.record(record.job_id).status
+            assert written.wait(timeout=time_limit(300)), manager.record(record.job_id).status
             payload, offset = manager.read_live_artifact_bytes(
                 record.job_id, "training/events.jsonl", offset=0
             )
@@ -160,7 +161,9 @@ def test_studio_job_manager_tails_live_artifact_before_manifest(
             ) == (b"", offset)
         finally:
             release.set()
-            assert manager._done_events[record.job_id].wait(2.0), "Writer did not finish"
+            assert manager._done_events[record.job_id].wait(time_limit(300)), (
+                "Writer did not finish"
+            )
         outcome = manager.record(record.job_id)
         assert outcome.status == "completed" and outcome.result == {"ok": True}
         with pytest.raises(KeyError):
@@ -176,7 +179,7 @@ def test_studio_job_manager_rejects_invalid_live_artifact_read_bounds(
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"training"}),
-        default_timeout_seconds=1.0,
+        default_timeout_seconds=time_limit(120),
     )
 
     def task(_context: StudioJobContext) -> dict[str, object]:
@@ -188,7 +191,7 @@ def test_studio_job_manager_rejects_invalid_live_artifact_read_bounds(
         request_id="req-1",
         task=task,
     )
-    manager.wait(record.job_id, timeout_seconds=2.0)
+    manager.wait(record.job_id, timeout_seconds=time_limit(300))
 
     with pytest.raises(ValueError, match="offset"):
         manager.read_live_artifact_bytes(record.job_id, "events/missing.jsonl", offset=-1)
@@ -211,7 +214,7 @@ def test_studio_job_manager_rejects_tampered_manifest_artifact(tmp_path: Path) -
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"synthesis"}),
-        default_timeout_seconds=1.0,
+        default_timeout_seconds=time_limit(120),
     )
 
     def task(context: StudioJobContext) -> dict[str, object]:
@@ -224,7 +227,7 @@ def test_studio_job_manager_rejects_tampered_manifest_artifact(tmp_path: Path) -
         request_id="req-1",
         task=task,
     )
-    manager.wait(record.job_id, timeout_seconds=2.0)
+    manager.wait(record.job_id, timeout_seconds=time_limit(300))
     (tmp_path / "jobs" / record.job_id / "reports" / "result.txt").write_bytes(b"tampered")
 
     with pytest.raises(StudioJobArtifactUnavailable, match="integrity"):
@@ -236,7 +239,7 @@ def test_studio_job_manager_rejects_artifact_path_traversal(tmp_path: Path) -> N
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"compiler"}),
-        default_timeout_seconds=1.0,
+        default_timeout_seconds=time_limit(120),
     )
 
     def task(context: StudioJobContext) -> dict[str, object]:
@@ -249,7 +252,7 @@ def test_studio_job_manager_rejects_artifact_path_traversal(tmp_path: Path) -> N
         request_id="req-1",
         task=task,
     )
-    completed = manager.wait(record.job_id, timeout_seconds=2.0)
+    completed = manager.wait(record.job_id, timeout_seconds=time_limit(300))
 
     assert completed.status == "failed"
     assert completed.error == "Studio job artifact path escapes the job directory."

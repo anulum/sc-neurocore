@@ -26,13 +26,16 @@ from tests.studio_seccomp_support import SECCOMP_AVAILABLE, run_child
 from sc_neurocore.studio.platform.jobs_reaper import (
     reap_process_group,
 )
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize("token", ["0", "corrupt"])
 def test_unknown_supervisor_token_retains_queued_custody(tmp_path: Path, token: str) -> None:
     """Public reconciliation must not release a queue on malformed live identity."""
     manager = StudioJobManager(
-        root=tmp_path, allowed_kinds=frozenset({"analysis"}), default_timeout_seconds=3.0
+        root=tmp_path,
+        allowed_kinds=frozenset({"analysis"}),
+        default_timeout_seconds=time_limit(120),
     )
     host, pid, _ = supervisor_identity().split(":", 2)
     identity = f"{host}:{pid}:{token}"
@@ -91,6 +94,7 @@ _CUSTODY_CHILD = (
     "from sc_neurocore.studio.platform.jobs_process_state import group_survivors\n"
     "from tests.studio_seccomp_support import Refusal, install_refusals\n"
     "from tests.studio_syscall_support import finish\n"
+    "from tools.host_limits import time_limit\n"
     "root, trigger = Path(sys.argv[1]), sys.argv[2]\n"
     "def open_manager(timeout):\n"
     "    return StudioJobManager(root=root, allowed_kinds=frozenset({'analysis'}),\n"
@@ -107,7 +111,7 @@ _CUSTODY_CHILD = (
     "        descriptor = os.pidfd_open(pid)\n"
     "        signal.pidfd_send_signal(descriptor, signal.SIGKILL)\n"
     "        os.close(descriptor)\n"
-    "    deadline = time.monotonic() + 10.0\n"
+    "    deadline = time.monotonic() + time_limit(300)\n"
     "    while group_survivors(group) and time.monotonic() < deadline:\n"
     "        time.sleep(0.01)\n"
     "    return not group_survivors(group)\n"
@@ -135,7 +139,7 @@ def test_successful_worker_stops_descendants_before_releasing_capacity(
             "record = manager.submit_process_task(kind='analysis', owner='operator',\n"
             "    request_id=None, payload={}, task_path=\n"
             "    'tests.studio_job_tasks:task_leaving_descendant')\n"
-            "outcome = wait_for_descendant_job(manager, record.job_id, 30.0)\n"
+            "outcome = wait_for_descendant_job(manager, record.job_id, time_limit(300))\n"
             "group = int((root / record.job_id / 'group.pid').read_text())\n"
             "row = manager._ledger.connection().execute(\n"
             "    'SELECT * FROM job_workers WHERE job_id=?', (record.job_id,)).fetchone()\n"
@@ -195,7 +199,9 @@ def test_successful_worker_stops_descendants_before_releasing_capacity(
         assert manager._admission.snapshot().running == 0
     finally:
         try:
-            assert manager._done_events[record.job_id].wait(2.0), "Supervisor did not finish"
+            assert manager._done_events[record.job_id].wait(time_limit(300)), (
+                "Supervisor did not finish"
+            )
         finally:
             manager.close()
 
@@ -210,12 +216,13 @@ def test_unreaped_process_retains_capacity(tmp_path: Path, trigger: str) -> None
     stored artifacts, so the supervisor's next observation fails.
     """
     result = run_child(
-        _CUSTODY_CHILD + "manager = open_manager(3.0 if trigger == 'timeout' else 30.0)\n"
+        _CUSTODY_CHILD
+        + "manager = open_manager(time_limit(3.0 if trigger == 'timeout' else 120))\n"
         "record = manager.submit_process_task(kind='analysis', owner='operator',\n"
         "    request_id=None, payload={'seconds': 120},\n"
         "    task_path='tests.studio_job_tasks:process_sleep_task')\n"
         "registered = 'SELECT group_id FROM job_workers WHERE job_id=?'\n"
-        "deadline = time.monotonic() + 15.0\n"
+        "deadline = time.monotonic() + time_limit(300)\n"
         "row = None\n"
         "while row is None and time.monotonic() < deadline:\n"
         "    row = manager._ledger.connection().execute(registered, (record.job_id,)).fetchone()\n"
@@ -228,13 +235,13 @@ def test_unreaped_process_retains_capacity(tmp_path: Path, trigger: str) -> None
         "    with closing(sqlite3.connect(manager.ledger_path, isolation_level=None)) as other:\n"
         "        other.execute(\"UPDATE jobs SET artifacts='[{}]' WHERE job_id=?\", (record.job_id,))\n"
         "# The corrupt row is readable again only once the supervisor settled it.\n"
-        "done = manager._done_events[record.job_id].wait(20.0)\n"
+        "done = manager._done_events[record.job_id].wait(time_limit(300))\n"
         "outcome = manager.record(record.job_id)\n"
         "out = {'status': outcome.status, 'error': outcome.error, 'done': done,\n"
         "    'running_hold': running_hold,\n"
         "    'alive': os.path.exists(f'/proc/{worker}') and worker in group_survivors(worker),\n"
         "    'running': manager._admission.snapshot().running}\n"
-        "observer = open_manager(3.0)\n"
+        "observer = open_manager(time_limit(120))\n"
         "out['hold'] = observer.process_reservation_hold(record.job_id)\n"
         "out['observed'] = observer._admission.snapshot().running\n"
         "out['observer_full'] = queue_full(observer)\n"

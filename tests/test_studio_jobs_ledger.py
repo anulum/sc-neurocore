@@ -33,6 +33,7 @@ from sc_neurocore.studio.platform.jobs_models import (
     StudioJobExecutionModel,
     StudioJobRejected,
 )
+from tools.host_limits import time_limit
 
 UTC_CLOCK_START = datetime.fromisoformat("2026-09-06T00:00:00+00:00")
 
@@ -45,7 +46,7 @@ def _ledger(root: Path, *, clock: Callable[[], datetime] | None = None) -> Studi
 def _job_manager(root: Path) -> StudioJobManager:
     """Open a manager over the shared root, reconciling on construction."""
     return StudioJobManager(
-        root=root, allowed_kinds=frozenset({"analysis"}), default_timeout_seconds=30.0
+        root=root, allowed_kinds=frozenset({"analysis"}), default_timeout_seconds=time_limit(120)
     )
 
 

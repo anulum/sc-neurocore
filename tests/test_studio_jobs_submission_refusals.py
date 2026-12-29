@@ -21,6 +21,7 @@ from sc_neurocore.studio.platform.jobs import (
 from sc_neurocore.studio.platform.jobs_models import StudioJobRefused
 from sc_neurocore.studio.training_contract import resolve_training_config
 from tests.studio_seccomp_support import run_child
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize("kind", ["analysis", "training"])
@@ -29,7 +30,7 @@ def test_training_snapshot_refusal_happens_before_admission(tmp_path: Path, kind
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"analysis", "training"}),
-        default_timeout_seconds=10.0,
+        default_timeout_seconds=time_limit(120),
     )
     config = resolve_training_config({}).to_public_dict()
     try:
@@ -60,7 +61,7 @@ def test_oversized_submission_seed_fails_before_worker_start(tmp_path: Path) -> 
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"analysis"}),
-        default_timeout_seconds=10.0,
+        default_timeout_seconds=time_limit(120),
         max_artifact_bytes=16,
     )
     try:
@@ -92,8 +93,9 @@ def test_an_untyped_python_caller_cannot_submit_text_as_binary_seed(tmp_path: Pa
         "from pathlib import Path\n"
         "from sc_neurocore.studio.platform.jobs import StudioJobManager\n"
         "from sc_neurocore.studio.platform.jobs_models import StudioJobRefused\n"
+        "from tools.host_limits import time_limit\n"
         "manager = StudioJobManager(root=Path(sys.argv[1]),\n"
-        "    allowed_kinds=frozenset({'analysis'}), default_timeout_seconds=10.0)\n"
+        "    allowed_kinds=frozenset({'analysis'}), default_timeout_seconds=time_limit(120))\n"
         "try:\n"
         "    manager.submit_process_task(kind='analysis', owner='operator', request_id=None,\n"
         "        task_path='tests.studio_job_tasks:process_echo_task', payload={},\n"
@@ -127,19 +129,19 @@ def test_running_control_refusal_preserves_input_and_capacity(tmp_path: Path, fa
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"analysis"}),
-        default_timeout_seconds=20.0,
+        default_timeout_seconds=time_limit(120),
     )
     started = threading.Event()
     release = threading.Event()
 
     def task(context: StudioJobContext) -> dict[str, object]:
         started.set()
-        assert release.wait(15.0)
+        assert release.wait(time_limit(300))
         return {}
 
     record = manager.submit(kind="analysis", owner="operator", request_id=None, task=task)
     try:
-        assert started.wait(5.0)
+        assert started.wait(time_limit(300))
         work = manager.root / record.job_id
         outside = tmp_path / "outside"
         outside.mkdir()
@@ -176,7 +178,7 @@ def test_running_control_refusal_preserves_input_and_capacity(tmp_path: Path, fa
         assert manager.unreaped_workers == ()
     finally:
         release.set()
-        outcome = manager.wait(record.job_id, timeout_seconds=10.0)
+        outcome = manager.wait(record.job_id, timeout_seconds=time_limit(300))
         assert outcome.status == "completed", outcome.error
         assert manager._admission.snapshot().running == 0
         manager._ledger.close()

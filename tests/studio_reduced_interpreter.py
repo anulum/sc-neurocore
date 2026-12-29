@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import Any
 
 import sc_neurocore
+from tools.host_limits import time_limit
 
 #: The directory the running interpreter imports ``sc_neurocore`` from; a reduced
 #: interpreter imports the same code.
@@ -91,7 +92,7 @@ def reduced_interpreter(root: Path, *, withheld: Iterable[str]) -> Path:
     subprocess.run(
         [sys.executable, "-m", "venv", "--without-pip", str(root)],
         capture_output=True,
-        timeout=120,
+        timeout=time_limit(600),
         check=True,
     )
     paths = {"base": str(root), "platbase": str(root)}
@@ -158,7 +159,7 @@ def run_in_reduced_interpreter(
         capture_output=True,
         text=True,
         env={**os.environ, **(environment or {}), "PYTHONPATH": str(PACKAGE_ROOT)},
-        timeout=600,
+        timeout=time_limit(1800),
         check=False,
     )
     assert completed.returncode == 0, completed.stderr

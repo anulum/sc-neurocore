@@ -27,6 +27,7 @@ from sc_neurocore.studio.platform import StudioRuntimeSettings
 from sc_neurocore.studio.platform.jobs import StudioJobManager
 from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
 from sc_neurocore.studio.platform.storage_isolated_jobs import IsolatedJobManager
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -45,7 +46,7 @@ def after_the_ledger():
     print("main closed:", closed(facts["main"]))
     print("ended closed:", closed(facts["ended"]))
     facts["go"].set()
-    print("daemon:", facts["result"] if facts["done"].wait(30) else "no answer")
+    print("daemon:", facts["result"] if facts["done"].wait(float(sys.argv[2])) else "no answer")
 
 atexit.register(after_the_ledger)
 
@@ -82,7 +83,7 @@ def daemon():
 
 
 threading.Thread(target=daemon, daemon=True).start()
-ready.wait(30)
+ready.wait(float(sys.argv[2]))
 facts["main"] = ledger.connection()
 ended = []
 worker = threading.Thread(target=lambda: ended.append(ledger.connection()))
@@ -98,12 +99,18 @@ def exit_report(tmp_path_factory: pytest.TempPathFactory) -> subprocess.Complete
     env = dict(os.environ)
     env["PYTHONPATH"] = os.pathsep.join(filter(None, [str(ROOT / "src"), env.get("PYTHONPATH")]))
     return subprocess.run(
-        [sys.executable, "-c", EXIT_CHILD, str(tmp_path_factory.mktemp("ledger"))],
+        [
+            sys.executable,
+            "-c",
+            EXIT_CHILD,
+            str(tmp_path_factory.mktemp("ledger")),
+            str(time_limit(300)),
+        ],
         cwd=ROOT,
         env=env,
         capture_output=True,
         text=True,
-        timeout=300,
+        timeout=time_limit(1800),
         check=False,
     )
 
@@ -129,7 +136,7 @@ def _open_in_threads(ledger: StudioJobLedger, count: int) -> list[sqlite3.Connec
         connection = ledger.connection()
         connection.execute("SELECT COUNT(*) FROM jobs").fetchone()
         opened.append(connection)
-        all_open.wait(timeout=30)
+        all_open.wait(timeout=time_limit(300))
 
     threads = [threading.Thread(target=use) for _ in range(count)]
     for thread in threads:
@@ -184,18 +191,18 @@ def test_close_all_retires_a_live_threads_connection_for_its_owner_to_close(
     def hold_then_reuse() -> None:
         connections.append(ledger.connection())
         opened.set()
-        release.wait(timeout=30)
+        release.wait(timeout=time_limit(300))
         connections.append(ledger.connection())
         reopened.set()
 
     thread = threading.Thread(target=hold_then_reuse)
     thread.start()
     try:
-        assert opened.wait(timeout=30)
+        assert opened.wait(timeout=time_limit(300))
         ledger.close_all()
         assert not _closed(connections[0])
         release.set()
-        assert reopened.wait(timeout=30)
+        assert reopened.wait(timeout=time_limit(300))
     finally:
         release.set()
         thread.join()
@@ -214,11 +221,11 @@ def test_close_still_closes_only_the_callers_connection(tmp_path: Path) -> None:
     def hold() -> None:
         other.append(ledger.connection())
         started.set()
-        release.wait(timeout=30)
+        release.wait(timeout=time_limit(300))
 
     thread = threading.Thread(target=hold)
     thread.start()
-    started.wait(timeout=30)
+    started.wait(timeout=time_limit(300))
     ledger.close()
     try:
         assert _closed(mine)
@@ -243,7 +250,9 @@ def test_a_collected_ledger_closes_every_connection_it_opened(tmp_path: Path) ->
 def test_closing_a_manager_closes_its_ledger(tmp_path: Path) -> None:
     """``StudioJobManager.close`` releases the ledger connections of every thread."""
     manager = StudioJobManager(
-        root=tmp_path, allowed_kinds=frozenset({"analysis"}), default_timeout_seconds=30.0
+        root=tmp_path,
+        allowed_kinds=frozenset({"analysis"}),
+        default_timeout_seconds=time_limit(120),
     )
     connections = [manager._ledger.connection(), *_open_in_threads(manager._ledger, 2)]
 

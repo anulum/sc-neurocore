@@ -20,6 +20,7 @@ from sc_neurocore.studio.platform.jobs_ledger_schema import StudioJobSubmission
 from sc_neurocore.studio.platform.jobs_ledger_supervisor import supervisor_identity
 from sc_neurocore.studio.platform.jobs_models import StudioJobRefused
 from sc_neurocore.studio.platform.jobs_shared_admission import SharedJobAdmission
+from tools.host_limits import time_limit
 
 JOB = "sj_0000000000000001"
 
@@ -57,7 +58,7 @@ def test_a_live_peer_cannot_heartbeat_another_supervisors_lease(tmp_path: Path) 
         owner.close()
         if child.poll() is None:
             child.kill()
-        child.wait(timeout=10.0)
+        child.wait(timeout=time_limit(300))
 
 
 @pytest.mark.parametrize("custody", ["active", "prepared", "reserved"])
@@ -128,7 +129,7 @@ def test_invalid_retained_job_identifier_cannot_discard_a_record(tmp_path: Path)
         manager = StudioJobManager(
             root=ledger.path.parent,
             allowed_kinds=frozenset({"analysis"}),
-            default_timeout_seconds=10.0,
+            default_timeout_seconds=time_limit(120),
         )
         try:
             with pytest.raises(StudioJobRefused) as refused:

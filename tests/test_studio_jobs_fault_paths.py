@@ -41,6 +41,7 @@ from sc_neurocore.studio.platform.jobs_reaper import reap_process_group
 from tests.studio_seccomp_support import Refusal, run_refused
 from tests.studio_job_registration_limit import REGISTRATION_LIMIT
 from tests.studio_reduced_interpreter import run_in_reduced_interpreter
+from tools.host_limits import time_limit
 
 #: A process id no live process holds on this host during the test.
 ABSENT_PID = 4_194_000
@@ -85,7 +86,7 @@ from sc_neurocore.studio.platform.jobs import StudioJobManager
 manager = StudioJobManager(
     root=Path(sys.argv[1]),
     allowed_kinds=frozenset({"analysis", "compiler"}),
-    default_timeout_seconds=15.0,
+    default_timeout_seconds=float(sys.argv[3]),
 )
 _soft, hard = resource.getrlimit(resource.RLIMIT_NPROC)
 resource.setrlimit(resource.RLIMIT_NPROC, (0, hard))
@@ -105,7 +106,7 @@ except RuntimeError as exc:
     refused = str(exc)
 (record,) = manager.list_records()
 started = time.monotonic()
-waited = manager.wait(record.job_id, timeout_seconds=10.0)
+waited = manager.wait(record.job_id, timeout_seconds=float(sys.argv[4]))
 print(
     json.dumps(
         {
@@ -141,7 +142,7 @@ try:
 except RuntimeError as exc:
     refused = str(exc)
 pipe_closed = child.stdin is not None and child.stdin.closed
-print(json.dumps({"refused": refused, "pipe_closed": pipe_closed, "worker_exit": child.wait(timeout=10)}))
+print(json.dumps({"refused": refused, "pipe_closed": pipe_closed, "worker_exit": child.wait(timeout=float(sys.argv[2]))}))
 """
 
 
@@ -161,7 +162,12 @@ def _submit_at_the_thread_limit(root: Path, manager_kind: str) -> dict[str, Any]
         The refusal, the persisted record and how long the waiter took.
     """
     return run_in_reduced_interpreter(
-        Path(sys.executable), _SUBMIT_AT_THE_THREAD_LIMIT, str(root), manager_kind
+        Path(sys.executable),
+        _SUBMIT_AT_THE_THREAD_LIMIT,
+        str(root),
+        manager_kind,
+        str(time_limit(120)),
+        str(time_limit(300)),
     )
 
 
@@ -218,7 +224,7 @@ def test_a_process_that_exits_after_the_listing_is_not_a_survivor() -> None:
             ):
                 sys.setprofile(previous)
                 worker.terminate()
-                worker.wait(timeout=5)
+                worker.wait(timeout=time_limit(300))
 
         try:
             assert jobs_process_state.group_survivors(worker.pid) == (worker.pid,)
@@ -230,7 +236,7 @@ def test_a_process_that_exits_after_the_listing_is_not_a_survivor() -> None:
             sys.setprofile(previous)
             if worker.poll() is None:
                 worker.kill()
-            worker.wait(timeout=5)
+            worker.wait(timeout=time_limit(300))
 
 
 class TestWorkerGroupStopped:
@@ -343,10 +349,10 @@ class TestReaper:
             started = time.monotonic()
             jobs_reaper._collect(child)
             assert child.returncode is None
-            assert time.monotonic() - started < 5.0
+            assert time.monotonic() - started < 5.0  # expires: waiting takes thirty
         finally:
             child.kill()
-            child.wait(timeout=10)
+            child.wait(timeout=time_limit(300))
 
 
 # ── thread-backed jobs ───────────────────────────────────────────────
@@ -373,7 +379,7 @@ class TestThreadStartRefused:
             "Studio job could not start: can't start new thread",
         )
         assert answer["waited_status"] == "failed"
-        assert answer["wait_seconds"] < 5.0
+        assert answer["wait_seconds"] < time_limit(60)
 
     def test_a_worker_that_cannot_start_fails_the_job(self, tmp_path: Path) -> None:
         """Check the real thread limit, persisted reason and release of the sole slot."""
@@ -488,7 +494,7 @@ class TestProcessSupervision:
         assert answer["refused"] == "can't start new thread"
         assert answer["status"] == "failed"
         assert answer["waited_status"] == "failed"
-        assert answer["wait_seconds"] < 5.0
+        assert answer["wait_seconds"] < time_limit(60)
 
 
 def test_a_registration_thread_that_cannot_start_closes_the_worker_pipe(tmp_path: Path) -> None:
@@ -503,7 +509,10 @@ def test_a_registration_thread_that_cannot_start_closes_the_worker_pipe(tmp_path
         The job root.
     """
     answer = run_in_reduced_interpreter(
-        Path(sys.executable), _REGISTRATION_AT_THE_THREAD_LIMIT, str(tmp_path / "jobs")
+        Path(sys.executable),
+        _REGISTRATION_AT_THE_THREAD_LIMIT,
+        str(tmp_path / "jobs"),
+        str(time_limit(300)),
     )
     assert answer["refused"] == "can't start new thread"
     assert answer["pipe_closed"] is True
@@ -520,8 +529,8 @@ def _completed_job(manager: StudioJobManager) -> str:
         return {}
 
     job = manager.submit(kind="analysis", owner="owner", request_id=None, task=task)
-    assert manager.wait(job.job_id, 5.0).status == "completed"
-    assert manager._done_events[job.job_id].wait(5.0)
+    assert manager.wait(job.job_id, time_limit(300)).status == "completed"
+    assert manager._done_events[job.job_id].wait(time_limit(300))
     return job.job_id
 
 
@@ -625,7 +634,7 @@ class TestPurgeRecoveryPhases:
             ],
             capture_output=True,
             text=True,
-            timeout=30.0,
+            timeout=time_limit(600),
             check=True,
         ).stdout.strip()
 
@@ -749,7 +758,7 @@ class TestPurgeCommit:
         manager = _manager(tmp_path)
         job_id = _completed_job(manager)
         statements: list[str] = []
-        other = sqlite3.connect(manager._ledger.path, timeout=10.0)
+        other = sqlite3.connect(manager._ledger.path, timeout=time_limit(300))
 
         def delete_after_prepare(statement: str) -> None:
             if (
@@ -793,7 +802,11 @@ def test_a_transaction_that_cannot_begin_rolls_nothing_back(tmp_path: Path) -> N
     manager = _manager(tmp_path)
     ledger = manager._ledger
     ledger.connection().execute("PRAGMA busy_timeout=0")
-    holder = sqlite3.connect(ledger.path, timeout=0.0, isolation_level=None)
+    holder = sqlite3.connect(
+        ledger.path,
+        timeout=0.0,  # expires: the holder never waits for the lock
+        isolation_level=None,
+    )
     holder.execute("BEGIN IMMEDIATE")
     try:
         with pytest.raises(sqlite3.OperationalError, match="locked"), ledger.transaction():

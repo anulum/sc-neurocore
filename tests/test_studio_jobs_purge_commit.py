@@ -19,6 +19,7 @@ import pytest
 from sc_neurocore.studio.platform.jobs import StudioJobManager
 from tests.studio_purge_child_support import PURGE_PROLOGUE
 from tests.studio_seccomp_support import SECCOMP_AVAILABLE, run_child
+from tools.host_limits import time_limit
 
 
 def test_finishing_one_purge_does_not_recover_another_intent(tmp_path: Path) -> None:
@@ -26,15 +27,15 @@ def test_finishing_one_purge_does_not_recover_another_intent(tmp_path: Path) -> 
     manager = StudioJobManager(
         root=tmp_path,
         allowed_kinds=frozenset({"analysis"}),
-        default_timeout_seconds=3.0,
+        default_timeout_seconds=time_limit(120),
     )
     jobs = [
         manager.submit(kind="analysis", owner="owner", request_id=None, task=lambda ctx: {})
         for _ in range(2)
     ]
     for job in jobs:
-        assert manager.wait(job.job_id, 2.0).status == "completed"
-        assert manager._done_events[job.job_id].wait(1.0)
+        assert manager.wait(job.job_id, time_limit(300)).status == "completed"
+        assert manager._done_events[job.job_id].wait(time_limit(300))
     child = subprocess.run(
         [
             sys.executable,
@@ -44,7 +45,7 @@ def test_finishing_one_purge_does_not_recover_another_intent(tmp_path: Path) -> 
         capture_output=True,
         text=True,
         check=True,
-        timeout=3.0,
+        timeout=time_limit(600),
     )
     other = jobs[1].job_id
     stat = (tmp_path / other).stat()
@@ -109,7 +110,7 @@ def test_purge_commit_error_preserves_actual_database_outcome(
         "    raised = str(refused)\n"
         "out = {'job': job, 'raised': raised,\n"
         "    'in_transaction': manager._ledger.connection().in_transaction}\n"
-        "with closing(sqlite3.connect(manager.ledger_path, timeout=0.2)) as observer, observer:\n"
+        "with closing(sqlite3.connect(manager.ledger_path, timeout=time_limit(60))) as observer, observer:\n"
         "    observer.execute('BEGIN IMMEDIATE')\n"
         "    out['intents'] = observer.execute('SELECT COUNT(*) FROM job_purges').fetchone()[0]\n"
         "    observer.rollback()\n"

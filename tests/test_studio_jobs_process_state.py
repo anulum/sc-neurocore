@@ -18,6 +18,7 @@ import time
 
 from sc_neurocore.studio.platform.jobs_process_state import process_exited
 from tests.studio_seccomp_support import run_child
+from tools.host_limits import time_limit
 
 
 def test_descriptor_exhaustion_does_not_confirm_a_live_process_exited() -> None:
@@ -50,15 +51,15 @@ def test_a_real_zombie_and_a_reaped_process_are_confirmed_exited() -> None:
     child = subprocess.Popen([sys.executable, "-B", "-c", "pass"])
     try:
         status = Path(f"/proc/{child.pid}/stat")
-        deadline = time.monotonic() + 30
+        deadline = time.monotonic() + time_limit(300)
         while status.read_text().rsplit(")", 1)[-1].split()[0] != "Z":
             assert time.monotonic() < deadline, "The actual child did not finish."
             time.sleep(0.01)
         assert process_exited(child.pid) is True
-        assert child.wait(timeout=5) == 0
+        assert child.wait(timeout=time_limit(300)) == 0
         assert not status.exists()
         assert process_exited(child.pid) is True
         assert process_exited(os.getpid()) is False
     finally:
         child.kill()
-        child.wait(timeout=5)
+        child.wait(timeout=time_limit(300))

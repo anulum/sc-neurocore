@@ -224,7 +224,7 @@ def test_studio_job_manager_rejects_invalid_process_inputs(tmp_path: Path) -> No
             request_id="req-1",
             task_path="tests.studio_job_tasks:process_echo_task",
             payload={},
-            timeout_seconds=0,
+            timeout_seconds=0,  # expires: a job without time is refused
         )
 
 

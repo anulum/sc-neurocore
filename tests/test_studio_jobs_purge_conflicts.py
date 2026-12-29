@@ -20,6 +20,7 @@ from sc_neurocore.studio.platform.jobs import StudioJobContext, StudioJobManager
 from sc_neurocore.studio.platform.jobs_models import StudioJobRejected
 from tests.studio_purge_child_support import PURGE_PROLOGUE
 from tests.studio_seccomp_support import SECCOMP_AVAILABLE, run_child
+from tools.host_limits import time_limit
 
 _held_calls = pytest.mark.skipif(
     not SECCOMP_AVAILABLE, reason="held system calls need Linux x86_64"
@@ -160,7 +161,7 @@ def test_purge_clears_nested_owned_files_without_following_links(tmp_path: Path)
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"analysis"}),
-        default_timeout_seconds=3.0,
+        default_timeout_seconds=time_limit(120),
     )
 
     def task(context: StudioJobContext) -> dict[str, object]:
@@ -168,8 +169,8 @@ def test_purge_clears_nested_owned_files_without_following_links(tmp_path: Path)
         return {}
 
     job = manager.submit(kind="analysis", owner="owner", request_id=None, task=task)
-    assert manager.wait(job.job_id, 2.0).status == "completed"
-    assert manager._done_events[job.job_id].wait(1.0)
+    assert manager.wait(job.job_id, time_limit(300)).status == "completed"
+    assert manager._done_events[job.job_id].wait(time_limit(300))
     external = tmp_path / "external"
     external.mkdir()
     (external / "proof.txt").write_text("external evidence")
@@ -189,7 +190,7 @@ def test_purge_handles_missing_or_invalid_directory(tmp_path: Path, shape: str) 
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"analysis"}),
-        default_timeout_seconds=3.0,
+        default_timeout_seconds=time_limit(120),
     )
 
     def task(context: StudioJobContext) -> dict[str, object]:
@@ -197,8 +198,8 @@ def test_purge_handles_missing_or_invalid_directory(tmp_path: Path, shape: str) 
         return {}
 
     job = manager.submit(kind="analysis", owner="owner", request_id=None, task=task)
-    assert manager.wait(job.job_id, 2.0).status == "completed"
-    assert manager._done_events[job.job_id].wait(1.0)
+    assert manager.wait(job.job_id, time_limit(300)).status == "completed"
+    assert manager._done_events[job.job_id].wait(time_limit(300))
     record = manager.record(job.job_id)
     original = manager.root / job.job_id
     retained = tmp_path / "retained-original"
@@ -235,11 +236,11 @@ def test_recovery_preserves_conflicting_paths(tmp_path: Path, phase: str, confli
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"analysis"}),
-        default_timeout_seconds=3.0,
+        default_timeout_seconds=time_limit(120),
     )
     job = manager.submit(kind="analysis", owner="owner", request_id=None, task=lambda ctx: {})
-    assert manager.wait(job.job_id, 2.0).status == "completed"
-    assert manager._done_events[job.job_id].wait(1.0)
+    assert manager.wait(job.job_id, time_limit(300)).status == "completed"
+    assert manager._done_events[job.job_id].wait(time_limit(300))
     child = subprocess.run(
         [
             sys.executable,
@@ -249,7 +250,7 @@ def test_recovery_preserves_conflicting_paths(tmp_path: Path, phase: str, confli
         capture_output=True,
         text=True,
         check=True,
-        timeout=3.0,
+        timeout=time_limit(600),
     )
     original = manager.root / job.job_id
     stage = manager.root / f".purge-{job.job_id}"

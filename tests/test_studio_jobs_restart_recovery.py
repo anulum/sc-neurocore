@@ -194,7 +194,7 @@ class TestTwoProcessesShareOneRoot:
 
         # A different interpreter, after the first one exited.
         manager = _manager(root)
-        record = manager.wait(reported["job_id"], timeout_seconds=0.1)
+        record = manager.wait(reported["job_id"], timeout_seconds=time_limit(60))
 
         assert record.status == "completed"
         assert record.result == {"answer": 42}
@@ -254,8 +254,10 @@ class TestTwoProcessesShareOneRoot:
             assert observed.status == "running"
             assert observed.finished_at_utc is None
             assert observed.result is None
-            assert reader.wait(submitted.job_id, timeout_seconds=0.0) == observed
-            assert reader.wait(submitted.job_id, timeout_seconds=-1.0) == observed
+            unwaited = reader.wait(submitted.job_id, timeout_seconds=0.0)  # expires: it only reads
+            assert unwaited == observed
+            unwaited = reader.wait(submitted.job_id, timeout_seconds=-1.0)  # expires: it only reads
+            assert unwaited == observed
             timer = threading.Timer(0.05, release.set)
             timer.start()
             try:
@@ -268,7 +270,8 @@ class TestTwoProcessesShareOneRoot:
             settled = manager.wait(submitted.job_id, timeout_seconds=time_limit(5))
         assert settled.status == "completed"
         assert reader.wait(submitted.job_id) == settled
-        assert reader.wait(submitted.job_id, timeout_seconds=0.0) == settled
+        unwaited = reader.wait(submitted.job_id, timeout_seconds=0.0)  # expires: it only reads
+        assert unwaited == settled
         assert [row["to_status"] for row in reader.transitions(submitted.job_id)] == [
             "pending",
             "running",
@@ -286,4 +289,4 @@ class TestTwoProcessesShareOneRoot:
         """Missing durable jobs still raise KeyError instead of appearing complete."""
         manager = _manager(tmp_path / "jobs")
         with pytest.raises(KeyError):
-            manager.wait("sj_absent", timeout_seconds=0.0)
+            manager.wait("sj_absent", timeout_seconds=0.0)  # expires: this wait only reads

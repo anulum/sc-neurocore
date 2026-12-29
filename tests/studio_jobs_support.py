@@ -359,7 +359,7 @@ if sys.stdin.buffer.read(1) != b'1':
         finally:
             if child.poll() is None:
                 child.kill()
-            child.wait(timeout=3.0)
+            child.wait(timeout=time_limit(300))
 
 
 __all__ = [

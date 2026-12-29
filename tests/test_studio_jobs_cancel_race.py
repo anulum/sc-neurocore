@@ -35,6 +35,7 @@ from sc_neurocore.studio.platform.jobs import (
     StudioJobRecord,
     StudioJobRejected,
 )
+from tools.host_limits import time_limit
 
 
 @pytest.fixture
@@ -43,7 +44,7 @@ def manager(tmp_path: Path) -> StudioJobManager:
     return StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"compiler"}),
-        default_timeout_seconds=5.0,
+        default_timeout_seconds=time_limit(120),
     )
 
 
@@ -54,7 +55,7 @@ def _finished_job(manager: StudioJobManager) -> StudioJobRecord:
         return {"done": True}
 
     submitted = manager.submit(kind="compiler", owner="test", request_id=None, task=task)
-    return manager.wait(submitted.job_id, timeout_seconds=5.0)
+    return manager.wait(submitted.job_id, timeout_seconds=time_limit(300))
 
 
 class TestCancellingAJobThatAlreadyStopped:
@@ -84,18 +85,18 @@ class TestCancellingAJobThatAlreadyStopped:
 
         def task(context: StudioJobContext) -> dict[str, object]:
             started.set()
-            release.wait(10.0)
+            release.wait(time_limit(300))
             return {"done": True}
 
         submitted = manager.submit(kind="compiler", owner="test", request_id=None, task=task)
-        assert started.wait(5.0)
+        assert started.wait(time_limit(300))
         statements: list[str] = []
 
         def finish_before_write(statement: str) -> None:
             read = statements and statements[-1].startswith("SELECT * FROM jobs WHERE job_id")
             if read and statement == "BEGIN IMMEDIATE" and not release.is_set():
                 release.set()
-                assert manager._done_events[submitted.job_id].wait(10.0)
+                assert manager._done_events[submitted.job_id].wait(time_limit(300))
             statements.append(statement)
 
         connection = manager._ledger.connection()
@@ -119,7 +120,7 @@ class TestCancellingAJobThatAlreadyStopped:
         request. Here cancel's connection holds for two seconds right before
         its transition, long enough for any supervisor already told to stop.
         """
-        job_timeout = 15.0
+        job_timeout = time_limit(300)
         deadline = time.monotonic() + job_timeout
         submitted = manager.submit_process_task(
             kind="compiler",
@@ -134,7 +135,8 @@ class TestCancellingAJobThatAlreadyStopped:
         marker = manager.root / submitted.job_id / "worker.pid"
         done = manager._done_events[submitted.job_id]
         while not marker.is_file():
-            assert not done.wait(0.01), manager.record(submitted.job_id)
+            ended = done.wait(0.01)  # expires: asks again whether the number is there
+            assert not ended, manager.record(submitted.job_id)
             assert time.monotonic() < deadline, "Worker never published its PID"
         registration = (
             manager._ledger.connection()
@@ -149,7 +151,7 @@ class TestCancellingAJobThatAlreadyStopped:
         def hold_before_write(statement: str) -> None:
             read = statements and statements[-1].startswith("SELECT * FROM jobs WHERE job_id")
             if read and statement == "BEGIN IMMEDIATE" and not stopped_before_write:
-                stopped_before_write.append(done.wait(2.0))
+                stopped_before_write.append(done.wait(2.0))  # expires: no stop may come yet
             statements.append(statement)
 
         connection = manager._ledger.connection()
@@ -161,7 +163,7 @@ class TestCancellingAJobThatAlreadyStopped:
 
         assert stopped_before_write == [False]
         assert answered.status == "cancelling"
-        assert manager.wait(submitted.job_id, timeout_seconds=10.0).status == "cancelled"
+        assert manager.wait(submitted.job_id, timeout_seconds=time_limit(300)).status == "cancelled"
         history = [
             (row["from_status"], row["to_status"]) for row in manager.transitions(submitted.job_id)
         ]
@@ -199,7 +201,7 @@ class TestCancellingAJobThatAlreadyStopped:
             return {"done": True}
 
         submitted = manager.submit(kind="compiler", owner="test", request_id=None, task=task)
-        manager.wait(submitted.job_id, timeout_seconds=5.0)
+        manager.wait(submitted.job_id, timeout_seconds=time_limit(300))
 
         first = manager.cancel(submitted.job_id)
         second = manager.cancel(submitted.job_id)

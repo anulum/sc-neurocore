@@ -33,6 +33,7 @@ from sc_neurocore.studio.platform.jobs_ledger_schema import (
 from sc_neurocore.studio.platform.jobs_ledger_supervisor import supervisor_identity
 from sc_neurocore.studio.platform.jobs_models import StudioJobRejected
 from sc_neurocore.studio.platform.jobs_shared_admission import SharedJobAdmission
+from tools.host_limits import time_limit
 
 
 def _admit(
@@ -210,7 +211,7 @@ def _owner() -> subprocess.Popen[bytes]:
 def _exit(process: subprocess.Popen[bytes]) -> None:
     if process.poll() is None:
         process.kill()
-    process.wait(timeout=10)
+    process.wait(timeout=time_limit(300))
 
 
 @pytest.mark.parametrize("queue_commits", [1, 2], ids=["initial-reservation", "still-waiting"])
@@ -332,10 +333,10 @@ def test_delegated_admission_refuses_peer_exit_while_sqlite_writer_waits(tmp_pat
         with ThreadPoolExecutor(max_workers=1) as pool:
             with holder.transaction():
                 future = pool.submit(submit)
-                assert waiting.wait(timeout=10)
+                assert waiting.wait(timeout=time_limit(300))
                 _exit(owner)
             with pytest.raises(StudioJobRejected, match="exited during admission"):
-                future.result(timeout=10)
+                future.result(timeout=time_limit(300))
         assert holder.list_records() == ()
         assert (
             holder.connection()
@@ -410,13 +411,13 @@ def test_simultaneous_same_mutation_admits_only_one_job(tmp_path: Path) -> None:
     replay = StorageAdmissionReplay("operator", "simultaneous", "b" * 64)
 
     def submit(index: int) -> StudioJobSubmission:
-        barrier.wait(timeout=3)
+        barrier.wait(timeout=time_limit(300))
         return _admit(admissions[index], job_id=f"sj_{index + 1:016d}", replay=replay)
 
     try:
         with ThreadPoolExecutor(max_workers=2) as pool:
             futures = [pool.submit(submit, index) for index in range(2)]
-            outcomes = [future.result(timeout=5) for future in futures]
+            outcomes = [future.result(timeout=time_limit(300)) for future in futures]
         assert sum(not outcome.duplicate for outcome in outcomes) == 1
         assert outcomes[0].record.job_id == outcomes[1].record.job_id
         assert len(ledgers[0].list_records()) == 1
@@ -491,7 +492,7 @@ def test_queued_timeout_records_refusal_and_releases_its_reservation(tmp_path: P
                 experiment_sha256=None,
                 admission=None,
                 execution_model="process",
-                timeout_seconds=0.15,
+                timeout_seconds=0.15,  # expires: the only place is taken
                 replay=replay,
             )
         assert admission.snapshot().queued == 0

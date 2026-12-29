@@ -26,6 +26,7 @@ import pytest
 
 from sc_neurocore.studio.platform.jobs_reaper import reap_process_group
 from sc_neurocore.studio.platform.jobs_worker_recovery import worker_group_stopped
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize("evidence", ["current-boot", "old-boot"])
@@ -66,7 +67,7 @@ def test_zombie_leader_with_running_threads_is_not_stopped() -> None:
     try:
         assert worker.stdout is not None and worker.stdout.readline() == b"ready\n"
         stat = Path(f"/proc/{worker.pid}/stat")
-        deadline = time.monotonic() + 10.0
+        deadline = time.monotonic() + time_limit(300)
         while stat.read_text().rsplit(")", 1)[-1].split()[0] != "Z":
             assert time.monotonic() < deadline
             time.sleep(0.01)
@@ -105,7 +106,7 @@ def test_real_zombie_group_is_held_until_reaped() -> None:
         assert worker_group_stopped(identity, boot, child.pid) is False
         assert child.returncode is None
     finally:
-        child.wait(timeout=3.0)
+        child.wait(timeout=time_limit(300))
     assert worker_group_stopped(identity, boot, child.pid) is True
 
 

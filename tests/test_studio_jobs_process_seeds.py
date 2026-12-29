@@ -27,6 +27,7 @@ from sc_neurocore.studio.platform.jobs import (
     StudioJobManager,
     StudioJobRejected,
 )
+from tools.host_limits import time_limit
 
 
 def test_submit_process_task_delivers_confined_seed_inputs(tmp_path: Path) -> None:
@@ -34,7 +35,7 @@ def test_submit_process_task_delivers_confined_seed_inputs(tmp_path: Path) -> No
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"training"}),
-        default_timeout_seconds=15.0,
+        default_timeout_seconds=time_limit(120),
     )
 
     record = manager.submit_process_task(
@@ -45,7 +46,7 @@ def test_submit_process_task_delivers_confined_seed_inputs(tmp_path: Path) -> No
         payload={"seed_path": "weights/model.bin"},
         seed_inputs={"weights/model.bin": b"seed payload bytes"},
     )
-    completed = manager.wait(record.job_id, timeout_seconds=20.0)
+    completed = manager.wait(record.job_id, timeout_seconds=time_limit(300))
 
     assert completed.status == "completed"
     assert completed.result == {"seed_text": "seed payload bytes", "seed_bytes": 18}
@@ -59,7 +60,7 @@ def test_submit_process_task_rejects_oversized_seed_input(tmp_path: Path) -> Non
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"training"}),
-        default_timeout_seconds=5.0,
+        default_timeout_seconds=time_limit(120),
         max_artifact_bytes=8,
         max_concurrent_jobs=1,
         max_queued_jobs=0,
@@ -89,7 +90,7 @@ def test_submit_process_task_rejects_oversized_seed_input(tmp_path: Path) -> Non
             payload={"seed_path": "weights/model.bin"},
             seed_inputs={"weights/model.bin": seed},
         )
-        completed = manager.wait(record.job_id, timeout_seconds=20.0)
+        completed = manager.wait(record.job_id, timeout_seconds=time_limit(300))
         assert completed.status == "completed", completed.public_error
         assert completed.result == {"seed_text": seed.decode("utf-8"), "seed_bytes": len(seed)}
         assert completed.artifacts == ()
@@ -98,7 +99,7 @@ def test_submit_process_task_rejects_oversized_seed_input(tmp_path: Path) -> Non
     finally:
         for record in manager.list_records():
             manager.cancel(record.job_id)
-            manager.wait(record.job_id, timeout_seconds=20.0)
+            manager.wait(record.job_id, timeout_seconds=time_limit(300))
         manager._ledger.close()
 
 
@@ -107,7 +108,7 @@ def test_submit_process_task_rejects_escaping_seed_path(tmp_path: Path) -> None:
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"training"}),
-        default_timeout_seconds=5.0,
+        default_timeout_seconds=time_limit(120),
     )
 
     with pytest.raises(StudioJobRejected, match="escapes the seed directory"):

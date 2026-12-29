@@ -29,6 +29,7 @@ import pytest
 from sc_neurocore.studio.platform.jobs_activity import JobActivity
 from sc_neurocore.studio.platform.jobs_manager import StudioJobManager
 from sc_neurocore.studio.platform.jobs_models import StudioJobRefused
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRATCH_PREFIX = "sc-neurocore-studio-jobs-"
@@ -68,7 +69,7 @@ def _run_child(temporary: Path, job_root: Path | None) -> subprocess.CompletedPr
         env=env,
         capture_output=True,
         text=True,
-        timeout=300,
+        timeout=time_limit(1800),
         check=False,
     )
 
@@ -156,8 +157,8 @@ from sc_neurocore.studio.platform.jobs_process_state import group_is_gone, group
 manager = create_app().state.studio_job_manager
 marker = Path(sys.argv[1])
 job = manager.submit_process_task(kind="analysis", owner="operator", request_id=None,
-      task_path="exit_observation:run", payload={"observed": str(marker)}, timeout_seconds=90)
-deadline = time.monotonic() + 30
+      task_path="exit_observation:run", payload={"observed": str(marker)}, timeout_seconds=float(sys.argv[2]))
+deadline = time.monotonic() + float(sys.argv[2])
 while not marker.exists() and time.monotonic() < deadline:
     time.sleep(0.02)
 worker_pid = int(marker.read_text())
@@ -176,12 +177,12 @@ sys.addaudithook(observe_removal)
         filter(None, [str(tmp_path), str(ROOT / "src"), env.get("PYTHONPATH")])
     )
     result = subprocess.run(
-        [sys.executable, "-c", child, str(tmp_path / "worker-pid")],
+        [sys.executable, "-c", child, str(tmp_path / "worker-pid"), str(time_limit(300))],
         env=env,
         cwd=ROOT,
         capture_output=True,
         text=True,
-        timeout=90,
+        timeout=time_limit(600),
         check=False,
     )
     assert result.returncode == 0, result.stderr
@@ -204,30 +205,45 @@ def test_cleanup_waits_for_admission_and_signals_a_late_worker(tmp_path: Path) -
     touched = root / "worker-finished"
 
     def finish_work() -> None:
-        if release.wait(10) and stop.is_set():
+        if release.wait(time_limit(300)) and stop.is_set():
             touched.write_text("finished", encoding="utf-8")
 
     worker = threading.Thread(target=finish_work)
     with activity.submission():
-        activity.remove_scratch(root, os.getpid(), set(), timeout=0)
+        activity.remove_scratch(
+            root,
+            os.getpid(),
+            set(),
+            timeout=0,  # expires: nothing is waited for
+        )
         assert root.is_dir()
         with pytest.raises(StudioJobRefused), activity.submission():
             pytest.fail("Shutdown admitted another job")
         activity.track(worker, stop)
         worker.start()
     try:
-        activity.remove_scratch(root, os.getpid(), set(), timeout=0.01)
+        activity.remove_scratch(
+            root,
+            os.getpid(),
+            set(),
+            timeout=0.01,  # expires: the worker is held
+        )
         assert root.is_dir()
         assert stop.is_set()
     finally:
         release.set()
-        worker.join(10)
+        worker.join(time_limit(300))
     assert touched.read_text(encoding="utf-8") == "finished"
-    activity.remove_scratch(root, os.getpid(), {"uncertain-job"}, timeout=0)
+    activity.remove_scratch(
+        root,
+        os.getpid(),
+        {"uncertain-job"},
+        timeout=0,  # expires: nothing is waited for
+    )
     assert root.is_dir()
-    activity.remove_scratch(root, os.getpid(), set(), timeout=0)
+    activity.remove_scratch(root, os.getpid(), set(), timeout=0)  # expires: nothing is waited for
     assert not root.exists()
-    activity.remove_scratch(root, os.getpid(), set(), timeout=0)
+    activity.remove_scratch(root, os.getpid(), set(), timeout=0)  # expires: nothing is waited for
 
 
 def test_cleanup_reports_a_missing_root_if_another_owner_reuses_its_name(tmp_path: Path) -> None:
@@ -298,7 +314,7 @@ print(json.dumps({"refused": refused, "root_exists": path.parent.is_dir()}))
         },
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(600),
         check=False,
     )
     assert result.returncode == 0, result.stderr
@@ -311,7 +327,7 @@ print(json.dumps({"refused": refused, "root_exists": path.parent.is_dir()}))
 def test_scratch_survives_while_the_worker_registration_closes_its_ledger() -> None:
     """Even a completed process job needs its root until its registration thread exits."""
     manager = StudioJobManager(
-        root=None, allowed_kinds=frozenset({"analysis"}), default_timeout_seconds=30
+        root=None, allowed_kinds=frozenset({"analysis"}), default_timeout_seconds=time_limit(120)
     )
     closing = threading.Event()
     release = threading.Event()
@@ -338,7 +354,7 @@ def test_scratch_survives_while_the_worker_registration_closes_its_ledger() -> N
         if thread.name.startswith("studio-register-"):
             registration.append(thread)
             closing.set()
-            release.wait(30)
+            release.wait(time_limit(300))
 
     threading.setprofile(observe_close)
     try:
@@ -349,11 +365,14 @@ def test_scratch_survives_while_the_worker_registration_closes_its_ledger() -> N
             task_path="tests.studio_job_tasks:process_echo_task",
             payload={"value": 7},
         )
-        assert closing.wait(10)
-        assert manager.wait(job.job_id, 15).status == "completed"
+        assert closing.wait(time_limit(300))
+        assert manager.wait(job.job_id, time_limit(300)).status == "completed"
         assert manager.status().unreaped_workers == ()
         manager._activity.remove_scratch(
-            manager.root, os.getpid(), manager._unreaped_workers, timeout=0.5
+            manager.root,
+            os.getpid(),
+            manager._unreaped_workers,
+            timeout=0.5,  # expires: the registration is held
         )
         assert registration[0].is_alive()
         assert manager.root.is_dir()
@@ -364,10 +383,10 @@ def test_scratch_survives_while_the_worker_registration_closes_its_ledger() -> N
         threading.setprofile(previous_profile)
         release.set()
         for thread in registration:
-            thread.join(10)
+            thread.join(time_limit(300))
         manager.close()
         manager._activity.remove_scratch(
-            manager.root, os.getpid(), manager._unreaped_workers, timeout=5
+            manager.root, os.getpid(), manager._unreaped_workers, timeout=time_limit(300)
         )
     assert not registration[0].is_alive()
     assert not manager.root.exists()

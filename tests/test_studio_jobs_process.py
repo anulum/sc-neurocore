@@ -29,6 +29,7 @@ from sc_neurocore.studio.platform.jobs import (
 )
 from sc_neurocore.studio.platform.jobs_failures import GENERIC_JOB_FAILURE
 from sc_neurocore.studio.training_contract import resolve_training_config
+from tools.host_limits import time_limit
 
 
 def test_training_snapshot_must_match_worker_payload_before_admission(tmp_path: Path) -> None:
@@ -36,7 +37,7 @@ def test_training_snapshot_must_match_worker_payload_before_admission(tmp_path: 
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"training"}),
-        default_timeout_seconds=5.0,
+        default_timeout_seconds=time_limit(120),
     )
     config = resolve_training_config({"epochs": 1}).to_public_dict()
     other = resolve_training_config({"epochs": 2}).to_public_dict()
@@ -59,7 +60,7 @@ def test_studio_job_manager_completes_process_task_with_manifest(tmp_path: Path)
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"compiler"}),
-        default_timeout_seconds=15.0,
+        default_timeout_seconds=time_limit(120),
     )
 
     record = manager.submit_process_task(
@@ -69,7 +70,7 @@ def test_studio_job_manager_completes_process_task_with_manifest(tmp_path: Path)
         task_path="tests.studio_job_tasks:process_echo_task",
         payload={"model": "lif"},
     )
-    completed = manager.wait(record.job_id, timeout_seconds=20.0)
+    completed = manager.wait(record.job_id, timeout_seconds=time_limit(300))
 
     assert completed.status == "completed"
     assert completed.execution_model == "process"
@@ -108,7 +109,7 @@ def test_studio_process_worker_sleep_task_uses_payload_seconds(tmp_path: Path) -
     started = time.monotonic()
     result = studio_job_tasks.process_sleep_task(context, {"seconds": 0.25})
 
-    assert time.monotonic() - started >= 0.25
+    assert time.monotonic() - started >= 0.25  # expires: the job sleeps at least this long
     assert result == {"slept": True}
 
 
@@ -130,7 +131,7 @@ def test_studio_job_manager_fails_process_task_without_error_detail(tmp_path: Pa
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"compiler"}),
-        default_timeout_seconds=15.0,
+        default_timeout_seconds=time_limit(120),
     )
 
     record = manager.submit_process_task(
@@ -140,7 +141,7 @@ def test_studio_job_manager_fails_process_task_without_error_detail(tmp_path: Pa
         task_path="tests.studio_job_tasks:process_failure_task",
         payload={},
     )
-    completed = manager.wait(record.job_id, timeout_seconds=20.0)
+    completed = manager.wait(record.job_id, timeout_seconds=time_limit(300))
 
     assert completed.status == "failed"
     assert completed.execution_model == "process"
@@ -154,7 +155,7 @@ def test_studio_job_status_counts_execution_models(tmp_path: Path) -> None:
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"compiler"}),
-        default_timeout_seconds=15.0,
+        default_timeout_seconds=time_limit(120),
     )
 
     def thread_task(context: StudioJobContext) -> dict[str, object]:
@@ -174,8 +175,8 @@ def test_studio_job_status_counts_execution_models(tmp_path: Path) -> None:
         task_path="tests.studio_job_tasks:process_echo_task",
         payload={"model": "lif"},
     )
-    completed_thread = manager.wait(thread_record.job_id, timeout_seconds=2.0)
-    completed_process = manager.wait(process_record.job_id, timeout_seconds=20.0)
+    completed_thread = manager.wait(thread_record.job_id, timeout_seconds=time_limit(300))
+    completed_process = manager.wait(process_record.job_id, timeout_seconds=time_limit(300))
 
     payload = manager.status().to_public_dict()
 

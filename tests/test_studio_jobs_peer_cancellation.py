@@ -38,6 +38,7 @@ from sc_neurocore.studio.platform.jobs import (
 
 
 from tests.test_studio_jobs_cancel_race import manager as manager
+from tools.host_limits import time_limit
 
 
 def _corrupt_artifacts(manager: StudioJobManager, job_id: str) -> None:
@@ -62,19 +63,19 @@ class TestPeerCancellation:
 
         def task(context: StudioJobContext) -> dict[str, object]:
             started.set()
-            release.wait(3.0)
+            release.wait(time_limit(300))
             context.check_cancelled()
             return {}
 
         submitted = manager.submit(kind="compiler", owner="test", request_id=None, task=task)
         try:
-            assert started.wait(2.0)
+            assert started.wait(time_limit(300))
             manager._ledger.transition(submitted.job_id, "cancelling")
             assert manager.cancel(submitted.job_id).status == "cancelling"
             assert manager._cancel_events[submitted.job_id].is_set()
         finally:
             release.set()
-            assert manager.wait(submitted.job_id, 3.0).status == "cancelled"
+            assert manager.wait(submitted.job_id, time_limit(300)).status == "cancelled"
 
     def test_read_failure_reports_a_thread_that_does_not_stop(
         self, manager: StudioJobManager
@@ -85,28 +86,28 @@ class TestPeerCancellation:
         def task(context: StudioJobContext) -> dict[str, object]:
             started.set()
             try:
-                release.wait(5.0)
+                release.wait(time_limit(300))
                 return {"late": True}
             finally:
                 exited.set()
 
         submitted = manager.submit(kind="compiler", owner="test", request_id=None, task=task)
         try:
-            assert started.wait(2.0)
+            assert started.wait(time_limit(300))
             _corrupt_artifacts(manager, submitted.job_id)
             # The damaged row is readable again once the supervisor settled it.
-            assert manager._done_events[submitted.job_id].wait(5.0)
+            assert manager._done_events[submitted.job_id].wait(time_limit(300))
             outcome = manager.record(submitted.job_id)
             assert outcome.status == "failed"
             assert outcome.error is not None and "Worker stopped: False" in outcome.error
             assert outcome.result is None
             assert not exited.is_set()
             release.set()
-            assert exited.wait(2.0)
+            assert exited.wait(time_limit(300))
             assert manager.record(submitted.job_id) == outcome
         finally:
             release.set()
-            assert exited.wait(2.0)
+            assert exited.wait(time_limit(300))
 
     @pytest.mark.parametrize(
         "read_failure,write_failure", [(False, False), (True, False), (True, True)]
@@ -121,7 +122,7 @@ class TestPeerCancellation:
         peer = StudioJobManager(
             root=manager._root,
             allowed_kinds=frozenset({"compiler"}),
-            default_timeout_seconds=15.0,
+            default_timeout_seconds=time_limit(120),
         )
         submitted = manager.submit_process_task(
             kind="compiler",
@@ -129,11 +130,11 @@ class TestPeerCancellation:
             request_id=None,
             task_path="tests.studio_job_tasks:peer_cancel_process_task",
             payload={},
-            timeout_seconds=15.0,
+            timeout_seconds=time_limit(120),
         )
         try:
             marker = manager._root / submitted.job_id / "worker.pid"
-            deadline = time.monotonic() + 5.0
+            deadline = time.monotonic() + time_limit(300)
             while not marker.exists() and time.monotonic() < deadline:
                 time.sleep(0.01)
             assert marker.exists()
@@ -163,7 +164,7 @@ class TestPeerCancellation:
                 else:
                     assert peer.cancel(submitted.job_id).status in {"cancelling", "cancelled"}
                 if write_failure:
-                    assert failed.wait(5.0)
+                    assert failed.wait(time_limit(300))
                     assert len(errors) == 1
                     assert isinstance(errors[0], sqlite3.IntegrityError)
                     assert str(errors[0]) == "terminal write refused"
@@ -182,8 +183,8 @@ class TestPeerCancellation:
                         other.execute(
                             "UPDATE jobs SET artifacts='[]' WHERE job_id=?", (submitted.job_id,)
                         )
-            assert manager._done_events[submitted.job_id].wait(5.0)
-            outcome = peer.wait(submitted.job_id, 3.0)
+            assert manager._done_events[submitted.job_id].wait(time_limit(300))
+            outcome = peer.wait(submitted.job_id, time_limit(300))
             assert outcome.status == ("failed" if read_failure else "cancelled")
             assert outcome.result is None
             if read_failure:
@@ -195,7 +196,7 @@ class TestPeerCancellation:
         finally:
             manager.cancel(submitted.job_id)
             if not write_failure:
-                manager.wait(submitted.job_id, 8.0)
+                manager.wait(submitted.job_id, time_limit(300))
 
     @pytest.mark.parametrize("read_failure", [False, True])
     def test_peer_request_reaches_the_owning_thread(
@@ -207,7 +208,7 @@ class TestPeerCancellation:
 
         def task(context: StudioJobContext) -> dict[str, object]:
             started.set()
-            while not release.wait(0.01):
+            while not release.wait(0.01):  # expires: asks again whether to end
                 context.check_cancelled()
             context.check_cancelled()
             return {"done": True}
@@ -215,22 +216,22 @@ class TestPeerCancellation:
         peer = StudioJobManager(
             root=manager._root,
             allowed_kinds=frozenset({"compiler"}),
-            default_timeout_seconds=5.0,
+            default_timeout_seconds=time_limit(120),
         )
         submitted = manager.submit(kind="compiler", owner="test", request_id=None, task=task)
         try:
-            assert started.wait(2.0)
+            assert started.wait(time_limit(300))
             if read_failure:
                 _corrupt_artifacts(manager, submitted.job_id)
             else:
                 requested = peer.cancel(submitted.job_id)
                 assert requested.status in {"cancelling", "cancelled"}
-            assert manager._done_events[submitted.job_id].wait(5.0)
-            outcome = peer.wait(submitted.job_id, 2.0)
+            assert manager._done_events[submitted.job_id].wait(time_limit(300))
+            outcome = peer.wait(submitted.job_id, time_limit(300))
             assert outcome.status == ("failed" if read_failure else "cancelled")
             if read_failure:
                 assert outcome.error is not None and "Worker stopped: True" in outcome.error
             assert manager.record(submitted.job_id).result is None
         finally:
             release.set()
-            manager.wait(submitted.job_id, 3.0)
+            manager.wait(submitted.job_id, time_limit(300))

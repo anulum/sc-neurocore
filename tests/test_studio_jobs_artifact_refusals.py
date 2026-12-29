@@ -23,6 +23,7 @@ from sc_neurocore.studio.platform.jobs_models import StudioJobArtifactRefused
 from sc_neurocore.studio.platform.storage_artifact_client import artifact_request, exchange_artifact
 from sc_neurocore.studio.platform.storage_record_protocol import StorageRequester
 from tests.studio_storage_generation_support import Authority
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize("reader", ["declared", "live"])
@@ -32,7 +33,7 @@ def test_public_reader_refuses_replaced_artifact_symlink(tmp_path: Path, reader:
     retained = tmp_path / "retained.txt"
     retained.write_bytes(b"retained outside the job")
     manager = StudioJobManager(
-        root=root, allowed_kinds=frozenset({"analysis"}), default_timeout_seconds=5.0
+        root=root, allowed_kinds=frozenset({"analysis"}), default_timeout_seconds=time_limit(120)
     )
 
     def task(context: StudioJobContext) -> dict[str, object]:
@@ -42,7 +43,7 @@ def test_public_reader_refuses_replaced_artifact_symlink(tmp_path: Path, reader:
 
     try:
         submitted = manager.submit(kind="analysis", owner="operator", request_id=None, task=task)
-        record = manager.wait(submitted.job_id, 5.0)
+        record = manager.wait(submitted.job_id, time_limit(300))
         assert record.status == "completed" and len(record.artifacts) == 1
         artifact = root / record.job_id / "report.txt"
         artifact.unlink()
@@ -66,7 +67,9 @@ def test_public_reader_refuses_replaced_artifact_symlink(tmp_path: Path, reader:
 def test_public_reader_retains_job_after_manifest_refusal(tmp_path: Path, fault: str) -> None:
     """Missing bytes or an invalid retained size refuse reads without deleting custody."""
     manager = StudioJobManager(
-        root=tmp_path, allowed_kinds=frozenset({"analysis"}), default_timeout_seconds=5.0
+        root=tmp_path,
+        allowed_kinds=frozenset({"analysis"}),
+        default_timeout_seconds=time_limit(120),
     )
 
     def task(context: StudioJobContext) -> dict[str, object]:
@@ -76,7 +79,7 @@ def test_public_reader_retains_job_after_manifest_refusal(tmp_path: Path, fault:
 
     try:
         submitted = manager.submit(kind="analysis", owner="operator", request_id=None, task=task)
-        record = manager.wait(submitted.job_id, 5.0)
+        record = manager.wait(submitted.job_id, time_limit(300))
         assert record.status == "completed"
         if fault == "missing-file":
             (tmp_path / record.job_id / "report.txt").unlink()
@@ -103,7 +106,9 @@ def test_public_reader_retains_job_after_manifest_refusal(tmp_path: Path, fault:
 def test_real_storage_reader_refuses_missing_sealed_bytes(tmp_path: Path) -> None:
     """The actual authority returns exact sealed bytes or an authored unavailable reason."""
     manager = StudioJobManager(
-        root=tmp_path, allowed_kinds=frozenset({"analysis"}), default_timeout_seconds=5.0
+        root=tmp_path,
+        allowed_kinds=frozenset({"analysis"}),
+        default_timeout_seconds=time_limit(120),
     )
 
     def task(context: StudioJobContext) -> dict[str, object]:
@@ -114,7 +119,7 @@ def test_real_storage_reader_refuses_missing_sealed_bytes(tmp_path: Path) -> Non
     authority = Authority(manager._ledger)
     try:
         submitted = manager.submit(kind="analysis", owner="operator", request_id=None, task=task)
-        record = manager.wait(submitted.job_id, 5.0)
+        record = manager.wait(submitted.job_id, time_limit(300))
         assert record.status == "completed"
         requester = StorageRequester(principal_id="operator", roles=("studio.admin",))
         for available in (True, False):
@@ -133,7 +138,7 @@ def test_real_storage_reader_refuses_missing_sealed_bytes(tmp_path: Path) -> Non
                     request,
                     expected_service_uid=os.getuid(),
                     max_bytes=4096,
-                    deadline=time.monotonic() + 10.0,
+                    deadline=time.monotonic() + time_limit(300),
                 )
                 assert payload.payload == b"data" and payload.artifact == record.artifacts[0]
             else:
@@ -143,7 +148,7 @@ def test_real_storage_reader_refuses_missing_sealed_bytes(tmp_path: Path) -> Non
                         request,
                         expected_service_uid=os.getuid(),
                         max_bytes=4096,
-                        deadline=time.monotonic() + 10.0,
+                        deadline=time.monotonic() + time_limit(300),
                     )
                 assert isinstance(caught.value, AuthoredRefusal)
                 assert str(caught.value) == "Studio job artifact is unavailable."

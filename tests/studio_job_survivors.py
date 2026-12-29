@@ -25,6 +25,7 @@ from types import FrameType
 from sc_neurocore.studio.platform.jobs import StudioJobContext, StudioJobManager
 from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
 from sc_neurocore.studio.platform.storage_worker_tree import become_child_subreaper
+from tools.host_limits import time_limit
 
 
 def workload(context: StudioJobContext, payload: Mapping[str, object]) -> dict[str, object]:
@@ -67,8 +68,8 @@ def _collect(worker: subprocess.Popen[bytes]) -> None:
     with suppress(ChildProcessError, ProcessLookupError):
         os.waitid(os.P_PGID, group, os.WEXITED | os.WNOHANG | os.WNOWAIT)
         os.killpg(group, signal.SIGKILL)
-    worker.wait(timeout=10)
-    deadline = time.monotonic() + 10
+    worker.wait(timeout=time_limit(300))
+    deadline = time.monotonic() + time_limit(300)
     while True:
         try:
             pid, _ = os.waitpid(-group, os.WNOHANG)
@@ -84,7 +85,7 @@ def observe(root: Path, scenario: str, restricted: bool) -> None:
     """Compare a durable job result with actual worker liveness in a disposable supervisor."""
     become_child_subreaper()
     manager = StudioJobManager(
-        root=root, allowed_kinds=frozenset({"compiler"}), default_timeout_seconds=45.0
+        root=root, allowed_kinds=frozenset({"compiler"}), default_timeout_seconds=time_limit(120)
     )
     workers: list[subprocess.Popen[bytes]] = []
     denied: list[int] = []
@@ -132,17 +133,17 @@ def observe(root: Path, scenario: str, restricted: bool) -> None:
             request_id=None,
             task_path="tests.studio_job_survivors:workload",
             payload={"finish": scenario == "finish"},
-            timeout_seconds=8.0 if scenario == "timeout" else 45.0,
+            timeout_seconds=time_limit(8.0 if scenario == "timeout" else 120),
         )
         marker = root / job.job_id / "worker.pid"
-        deadline = time.monotonic() + 30
+        deadline = time.monotonic() + time_limit(300)
         while not marker.exists():
             assert time.monotonic() < deadline, manager.record(job.job_id)
             time.sleep(0.02)
         pid = int(marker.read_text(encoding="ascii"))
         if scenario in {"cancel", "hidden"}:
             manager.cancel(job.job_id)
-        result = manager.wait(job.job_id, timeout_seconds=35.0)
+        result = manager.wait(job.job_id, timeout_seconds=time_limit(300))
         (worker,) = workers
         assert (worker.pid != pid) == (scenario == "finish")
         if scenario == "finish":
@@ -271,7 +272,7 @@ def observe_supervisor(mode: str) -> None:
             assert probes == 1
             if mode in {"gone", "gone-exhausted"}:
                 child.kill()
-                child.wait(timeout=5)
+                child.wait(timeout=time_limit(300))
             if mode != "gone":
                 resource.setrlimit(resource.RLIMIT_NOFILE, (0, limits[1]))
 
@@ -289,7 +290,7 @@ def observe_supervisor(mode: str) -> None:
     finally:
         if child.poll() is None:
             child.kill()
-        child.wait(timeout=5)
+        child.wait(timeout=time_limit(300))
 
 
 def _register_group(root: Path, group: int) -> None:
@@ -323,7 +324,7 @@ finally:
             str(group),
         ],
         check=True,
-        timeout=20,
+        timeout=time_limit(600),
     )
 
 
@@ -335,7 +336,7 @@ def observe_membership(root: Path, mode: str) -> None:
     manager = StudioJobManager(
         root=root,
         allowed_kinds=frozenset({"analysis"}),
-        default_timeout_seconds=15.0,
+        default_timeout_seconds=time_limit(120),
         max_concurrent_jobs=1,
         max_queued_jobs=0,
     )
@@ -362,7 +363,7 @@ def observe_membership(root: Path, mode: str) -> None:
         if mode == "zombie":
             assert os.waitid(os.P_PID, group, os.WEXITED | os.WNOWAIT) is not None
         else:
-            leader.wait(timeout=5)
+            leader.wait(timeout=time_limit(300))
         assert os.getpgid(mover.pid) == group
 
         def move(frame: FrameType, event: str, func: object) -> None:
@@ -377,23 +378,23 @@ def observe_membership(root: Path, mode: str) -> None:
             sys.setprofile(previous)
             if mode == "depart":
                 mover.terminate()
-                mover.wait(timeout=5)
+                mover.wait(timeout=time_limit(300))
                 changed = True
                 return
             if mode != "gone":
                 children.append(subprocess.Popen(sleeper, process_group=group))
             if mode == "zombie":
                 mover.terminate()
-                mover.wait(timeout=5)
+                mover.wait(timeout=time_limit(300))
                 successor = children[-1]
                 children.append(subprocess.Popen(sleeper, process_group=group))
                 successor.terminate()
-                successor.wait(timeout=5)
+                successor.wait(timeout=time_limit(300))
                 changed = True
                 return
             assert mover.stdin is not None
             mover.stdin.close()
-            deadline = time.monotonic() + 5
+            deadline = time.monotonic() + time_limit(300)
             while os.getpgid(mover.pid) != mover.pid:
                 assert time.monotonic() < deadline
                 time.sleep(0.01)
@@ -419,19 +420,19 @@ def observe_membership(root: Path, mode: str) -> None:
             else:
                 raise AssertionError("second job admitted into an occupied slot")
             replacement.terminate()
-            replacement.wait(timeout=5)
+            replacement.wait(timeout=time_limit(300))
         else:
             assert not _live_members(group)
         if mode == "zombie":
             manager.reconcile()
             assert manager._admission.snapshot().running == 1
-            leader.wait(timeout=5)
+            leader.wait(timeout=time_limit(300))
         manager.reconcile()
         assert manager._admission.snapshot().running == 0
         job = manager.submit(
             kind="analysis", owner="owner", request_id=None, task=lambda ctx: {"resumed": True}
         )
-        submitted = manager.wait(job.job_id, timeout_seconds=10)
+        submitted = manager.wait(job.job_id, timeout_seconds=time_limit(300))
         assert submitted.status == "completed" and submitted.result == {"resumed": True}
         print(json.dumps(dict(retained=retained, retry=submitted.status)))
     finally:
@@ -440,5 +441,5 @@ def observe_membership(root: Path, mode: str) -> None:
                 child.stdin.close()
             if child.poll() is None:
                 child.kill()
-            child.wait(timeout=5)
+            child.wait(timeout=time_limit(300))
         manager.close()

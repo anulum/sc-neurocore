@@ -123,7 +123,10 @@ def test_studio_process_terminate_falls_back_to_kill() -> None:
             del timeout
             self.wait_calls += 1
             if self.wait_calls == 1:
-                raise subprocess.TimeoutExpired(cmd="worker", timeout=1.0)
+                raise subprocess.TimeoutExpired(
+                    cmd="worker",
+                    timeout=1.0,  # expires: the first wait for the worker ends without it
+                )
             return 0
 
         def kill(self) -> None:

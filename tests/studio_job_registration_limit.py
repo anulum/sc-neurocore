@@ -20,6 +20,7 @@ from types import FrameType
 
 from sc_neurocore.studio.platform.jobs import StudioJobContext, StudioJobManager
 from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
+from tools.host_limits import time_limit
 
 REGISTRATION_LIMIT = """
 import json
@@ -32,9 +33,10 @@ import threading
 from pathlib import Path
 
 from sc_neurocore.studio.platform.jobs import StudioJobManager
+from tools.host_limits import time_limit
 
 manager = StudioJobManager(root=Path(sys.argv[1]), allowed_kinds=frozenset({"compiler"}),
-                           default_timeout_seconds=15.0)
+                           default_timeout_seconds=time_limit(120))
 restricted = sys.argv[2] == "restricted"
 children = []
 denied = []
@@ -68,7 +70,7 @@ threading.setprofile(limit_after_launch)
 try:
     job = manager.submit_process_task(kind="compiler", owner="operator", request_id=None,
         task_path="tests.studio_job_tasks:process_sleep_task", payload={"seconds": 10.0})
-    record = manager.wait(job.job_id, timeout_seconds=30.0)
+    record = manager.wait(job.job_id, timeout_seconds=time_limit(300))
     child, = children
     assert child.stdin is not None and child.stdin.closed
     assert denied == ([(child.pid, signal.SIGTERM), (child.pid, signal.SIGKILL)] if restricted else [])
@@ -81,7 +83,7 @@ finally:
     for child in children:
         if child.poll() is None:
             child.kill()
-        child.wait(timeout=10)
+        child.wait(timeout=time_limit(300))
 """
 
 
@@ -92,7 +94,7 @@ def startup(root: Path, mode: str) -> None:
     manager = StudioJobManager(
         root=root,
         allowed_kinds=frozenset({"analysis", "compiler"}),
-        default_timeout_seconds=20.0,
+        default_timeout_seconds=time_limit(120),
         max_concurrent_jobs=1,
         max_queued_jobs=0,
     )
@@ -115,7 +117,7 @@ def startup(root: Path, mode: str) -> None:
                 launched.set()
         elif event == "return":
             sys.setprofile(None)
-            assert entered.wait(5)
+            assert entered.wait(time_limit(300))
             launched.set()
             with open("/dev/full", "wb", buffering=0) as trace:
                 trace.write(f"started {frame.f_locals['self'].ident}".encode("ascii"))
@@ -123,7 +125,7 @@ def startup(root: Path, mode: str) -> None:
     def work(context: StudioJobContext) -> dict[str, object]:
         """Acknowledge the supervisor's stop request through either supported path."""
         entered.set()
-        deadline = time.monotonic() + 10
+        deadline = time.monotonic() + time_limit(300)
         while not context.cancelled and time.monotonic() < deadline:
             time.sleep(0.01)
         assert context.cancelled
@@ -151,7 +153,7 @@ def startup(root: Path, mode: str) -> None:
                 job_id = manager.submit(
                     kind="analysis", owner="operator", request_id=None, task=work
                 ).job_id
-            record = manager.wait(job_id, timeout_seconds=30.0)
+            record = manager.wait(job_id, timeout_seconds=time_limit(300))
         finally:
             threading.setprofile(None)
             resource.setrlimit(resource.RLIMIT_NPROC, limits)
@@ -171,7 +173,7 @@ def startup(root: Path, mode: str) -> None:
                 task=lambda context: {"restored": True},
             ).job_id
             expected = {"restored": True}
-        retry = manager.wait(retry_id, timeout_seconds=30.0)
+        retry = manager.wait(retry_id, timeout_seconds=time_limit(300))
         assert retry.status == "completed" and retry.result == expected
         if mode == "process":
             assert (

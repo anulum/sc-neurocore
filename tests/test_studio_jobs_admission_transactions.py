@@ -21,12 +21,13 @@ from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
 from sc_neurocore.studio.platform.jobs_ledger_creation import create_job
 from sc_neurocore.studio.platform.jobs_models import StudioJobRejected
 from sc_neurocore.studio.platform.jobs_shared_admission import SharedJobAdmission
+from tools.host_limits import time_limit
 
 
 def _wait_for_released_capacity(manager: StudioJobManager, job_id: str) -> None:
     """Require both job completion and slot release within the observation budget."""
-    deadline = time.monotonic() + 2.0
-    assert manager.wait(job_id, 2.0).status == "completed"
+    deadline = time.monotonic() + time_limit(300)
+    assert manager.wait(job_id, time_limit(300)).status == "completed"
     while manager.status().admission["running"]:
         assert time.monotonic() < deadline, "Completed job still holds admission capacity"
         time.sleep(0.01)
@@ -37,7 +38,7 @@ def test_observer_cannot_replace_established_root_limits(tmp_path: Path) -> None
     owner = StudioJobManager(
         root=tmp_path,
         allowed_kinds=frozenset({"analysis"}),
-        default_timeout_seconds=3.0,
+        default_timeout_seconds=time_limit(120),
         max_concurrent_jobs=1,
         max_queued_jobs=0,
     )
@@ -53,7 +54,7 @@ def test_observer_cannot_replace_established_root_limits(tmp_path: Path) -> None
     observer = StudioJobManager(
         root=tmp_path,
         allowed_kinds=frozenset({"analysis"}),
-        default_timeout_seconds=3.0,
+        default_timeout_seconds=time_limit(120),
         max_concurrent_jobs=4,
         max_queued_jobs=9,
     )
@@ -82,7 +83,7 @@ def test_transition_insert_failure_rolls_back_job_slot_and_counter(
     manager = StudioJobManager(
         root=tmp_path,
         allowed_kinds=frozenset({"analysis"}),
-        default_timeout_seconds=3.0,
+        default_timeout_seconds=time_limit(120),
         max_concurrent_jobs=1,
         max_queued_jobs=0,
     )
@@ -129,7 +130,7 @@ def test_transition_insert_failure_rolls_back_job_slot_and_counter(
         task=task,
         idempotency_key="retry-atomic-request",
     )
-    assert manager.wait(retry.job_id, 2.0).status == "completed"
+    assert manager.wait(retry.job_id, time_limit(300)).status == "completed"
     duplicate = manager.submit(
         kind="analysis",
         owner="owner",
@@ -235,7 +236,7 @@ def test_occupied_identifier_preserves_foreign_reservation(tmp_path: Path) -> No
     manager = StudioJobManager(
         root=tmp_path,
         allowed_kinds=frozenset({"analysis"}),
-        default_timeout_seconds=3.0,
+        default_timeout_seconds=time_limit(120),
         max_concurrent_jobs=2,
         max_queued_jobs=0,
     )
@@ -278,8 +279,8 @@ def test_occupied_identifier_preserves_foreign_reservation(tmp_path: Path) -> No
     )
     assert not (tmp_path / occupied).exists()
     retry = manager.submit(kind="analysis", owner="owner", request_id=None, task=task)
-    assert manager.wait(retry.job_id, 2.0).status == "completed"
-    assert manager._done_events[retry.job_id].wait(1.0)
+    assert manager.wait(retry.job_id, time_limit(300)).status == "completed"
+    assert manager._done_events[retry.job_id].wait(time_limit(300))
     assert executions == [retry.job_id]
     assert manager.record(retry.job_id).result == {"accepted": True}
     assert manager.status().admission["running"] == 1

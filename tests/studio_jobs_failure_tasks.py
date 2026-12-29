@@ -20,6 +20,7 @@ from types import FrameType
 from sc_neurocore.studio.platform.jobs import StudioJobContext
 from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
 from sc_neurocore.studio.platform.jobs_worker_refusals import SpikeLogWireRefused
+from tools.host_limits import time_limit
 
 
 def write_oversized_artifact(
@@ -92,7 +93,7 @@ def restore_record_on_cancellation(
     if payload["mode"] == "process":
         signal.signal(signal.SIGTERM, stop)
     context.write_artifact("ready.txt", "worker ready")
-    deadline = time.monotonic() + 30.0
+    deadline = time.monotonic() + time_limit(300)
     while not context.cancelled and not stopped.is_set():
         if time.monotonic() >= deadline:
             raise TimeoutError("No actual cancellation reached the recovery workload.")

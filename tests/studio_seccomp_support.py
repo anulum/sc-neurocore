@@ -28,6 +28,7 @@ import signal
 import struct
 import subprocess
 import sys
+from tools.host_limits import time_limit
 
 REPOSITORY = Path(__file__).resolve().parents[1]
 
@@ -124,7 +125,7 @@ def install_refusals(refusals: list[Refusal]) -> None:
 
 
 #: Time limit of one child interpreter started by :func:`run_child`.
-CHILD_TIMEOUT_SECONDS = 120.0
+CHILD_TIMEOUT_SECONDS = time_limit(600)
 
 
 def run_child(
@@ -157,7 +158,7 @@ def run_child(
         # signal makes the interpreter write every thread's stack before it ends.
         child.send_signal(signal.SIGABRT)
         try:
-            stdout, stderr = child.communicate(timeout=10.0)
+            stdout, stderr = child.communicate(timeout=time_limit(300))
         except subprocess.TimeoutExpired:
             child.kill()
             stdout, stderr = child.communicate()

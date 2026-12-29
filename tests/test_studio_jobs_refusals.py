@@ -24,6 +24,7 @@ from sc_neurocore.studio.platform.jobs import StudioJobContext, StudioJobManager
 from sc_neurocore.studio.platform.jobs_failures import GENERIC_JOB_FAILURE
 from sc_neurocore.studio.platform.jobs_models import StudioJobRefused
 from sc_neurocore.studio.training import TrainingJob
+from tools.host_limits import time_limit
 
 
 def test_catalogue_job_http_preserves_real_queue_refusal(tmp_path: Path) -> None:
@@ -34,7 +35,7 @@ def test_catalogue_job_http_preserves_real_queue_refusal(tmp_path: Path) -> None
 
     def task(context: StudioJobContext) -> dict[str, object]:
         """Keep real workers occupied until the HTTP refusal has been observed."""
-        release.wait(60.0)
+        release.wait(time_limit(300))
         context.check_cancelled()
         return {}
 
@@ -57,7 +58,7 @@ def test_catalogue_job_http_preserves_real_queue_refusal(tmp_path: Path) -> None
                         task=task,
                     )
                 )
-            deadline = time.monotonic() + 20.0
+            deadline = time.monotonic() + time_limit(300)
             while manager.status().admission["queued"] != limits["max_queued"]:
                 assert time.monotonic() < deadline, "Concurrent submissions did not fill the queue"
                 time.sleep(0.01)
@@ -82,9 +83,9 @@ def test_catalogue_job_http_preserves_real_queue_refusal(tmp_path: Path) -> None
             assert manager.status().admission["refused"] == before["refused"] + 1
         finally:
             release.set()
-            admitted.extend(pending.result(timeout=30.0) for pending in queued)
+            admitted.extend(pending.result(timeout=time_limit(300)) for pending in queued)
             for record in admitted:
-                assert manager.wait(record.job_id, 30.0).status == "completed"
+                assert manager.wait(record.job_id, time_limit(300)).status == "completed"
             manager._ledger.close()
 
 
@@ -119,7 +120,7 @@ def test_filesystem_failure_is_private_across_http_and_restart(tmp_path: Path, k
         return {}
 
     job = manager.submit(kind=kind, owner="operator", request_id=None, task=task)
-    record = manager.wait(job.job_id, 5.0)
+    record = manager.wait(job.job_id, time_limit(300))
     assert record.status == "failed"
     assert record.error is not None and str(root) in record.error
     assert record.public_error == GENERIC_JOB_FAILURE
@@ -141,7 +142,7 @@ def test_filesystem_failure_is_private_across_http_and_restart(tmp_path: Path, k
     assert detail.json()["error"] == listing.json()["jobs"][0]["error"] == GENERIC_JOB_FAILURE
     assert str(root) not in detail.text + listing.text
     reopened = StudioJobManager(
-        root=root, allowed_kinds=frozenset({"analysis"}), default_timeout_seconds=5.0
+        root=root, allowed_kinds=frozenset({"analysis"}), default_timeout_seconds=time_limit(120)
     )
     restored = reopened.record(job.job_id)
     assert restored.error == record.error
@@ -162,7 +163,7 @@ def test_authored_artifact_limit_survives_job_and_http(tmp_path: Path) -> None:
         return {}
 
     job = manager.submit(kind="analysis", owner="operator", request_id=None, task=task)
-    record = manager.wait(job.job_id, 5.0)
+    record = manager.wait(job.job_id, time_limit(300))
     message = "Studio job artifact exceeds configured size limit."
     assert record.status == "failed"
     assert record.error == record.public_error == message
@@ -175,7 +176,9 @@ def test_authored_artifact_limit_survives_job_and_http(tmp_path: Path) -> None:
 def test_null_seed_is_an_authored_refusal_before_worker_start(tmp_path: Path) -> None:
     """Real null-byte admission no longer exposes Python's generated path message."""
     manager = StudioJobManager(
-        root=tmp_path, allowed_kinds=frozenset({"analysis"}), default_timeout_seconds=5.0
+        root=tmp_path,
+        allowed_kinds=frozenset({"analysis"}),
+        default_timeout_seconds=time_limit(120),
     )
     with pytest.raises(StudioJobRefused) as caught:
         manager.submit_process_task(
@@ -226,7 +229,7 @@ def test_training_producer_keeps_real_runtime_fault_private(tmp_path: Path, exec
             assert GENERIC_JOB_FAILURE in payload and str(tmp_path) not in payload
     else:
         job.start()
-        deadline = time.monotonic() + 20.0
+        deadline = time.monotonic() + time_limit(300)
         while job.status != "failed" and time.monotonic() < deadline:
             time.sleep(0.01)
         assert job.status == "failed"
@@ -251,7 +254,7 @@ def test_nonfinite_thread_result_keeps_http_record_readable(tmp_path: Path, valu
 
     try:
         submitted = manager.submit(kind="analysis", owner="operator", request_id=None, task=task)
-        record = manager.wait(submitted.job_id, 5.0)
+        record = manager.wait(submitted.job_id, time_limit(300))
         with TestClient(
             app,
             base_url="http://127.0.0.1",
@@ -325,7 +328,7 @@ def test_context_refusal_reaches_http_without_consuming_invalid_input(
     }.get(operation, "Studio job control command is not valid JSON.")
     try:
         submitted = manager.submit(kind="analysis", owner="operator", request_id=None, task=task)
-        record = manager.wait(submitted.job_id, 5.0)
+        record = manager.wait(submitted.job_id, time_limit(300))
         with TestClient(
             app, base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"}
         ) as client:

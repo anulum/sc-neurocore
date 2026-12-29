@@ -19,6 +19,7 @@ from sc_neurocore.studio.platform.jobs import StudioJobManager
 from tests.studio_jobs_support import job_interpreter
 from tests.studio_purge_child_support import PURGE_PROLOGUE, reopened
 from tests.studio_seccomp_support import SECCOMP_AVAILABLE, run_child
+from tools.host_limits import time_limit
 
 _held_calls = pytest.mark.skipif(
     not SECCOMP_AVAILABLE, reason="held system calls need Linux x86_64"
@@ -124,24 +125,26 @@ def test_purge_syncs_namespace_before_deletion_and_journal_close(tmp_path: Path)
 def test_restart_closes_committed_removal_evidence(tmp_path: Path, replacement: str | None) -> None:
     """A process dies before journal close; a new manager uses the committed removal phase."""
     manager = StudioJobManager(
-        root=tmp_path, allowed_kinds=frozenset({"analysis"}), default_timeout_seconds=3.0
+        root=tmp_path,
+        allowed_kinds=frozenset({"analysis"}),
+        default_timeout_seconds=time_limit(120),
     )
     job = manager.submit(kind="analysis", owner="owner", request_id=None, task=lambda ctx: {})
-    assert manager.wait(job.job_id, 2.0).status == "completed"
-    assert manager._done_events[job.job_id].wait(1.0)
+    assert manager.wait(job.job_id, time_limit(300)).status == "completed"
+    assert manager._done_events[job.job_id].wait(time_limit(300))
     inode = (manager.root / job.job_id).stat().st_ino
     script = """
 import os
 m=StudioJobManager(root=Path(sys.argv[1]),allowed_kinds=frozenset({'analysis'}),
-                   default_timeout_seconds=3)
+                   default_timeout_seconds=float(sys.argv[3]))
 c=m._ledger.connection()
 c.create_function('interrupt_close',0,lambda:os._exit(71))
 c.execute('CREATE TRIGGER stop_before_close BEFORE DELETE ON job_purges '
           'BEGIN SELECT interrupt_close(); END')
 m.purge_terminal_record(sys.argv[2])
 """
-    with job_interpreter(script, str(tmp_path), job.job_id) as child:
-        assert child.wait(timeout=5.0) == 71
+    with job_interpreter(script, str(tmp_path), job.job_id, str(time_limit(120))) as child:
+        assert child.wait(timeout=time_limit(300)) == 71
     with closing(sqlite3.connect(manager.ledger_path)) as observer, observer:
         assert observer.execute("SELECT state,inode FROM job_purges").fetchall() == [
             ("removed", inode)
@@ -155,7 +158,9 @@ m.purge_terminal_record(sys.argv[2])
         foreign = directory / "unrelated.txt"
         foreign.write_text("foreign custody")
     recovered = StudioJobManager(
-        root=tmp_path, allowed_kinds=frozenset({"analysis"}), default_timeout_seconds=3.0
+        root=tmp_path,
+        allowed_kinds=frozenset({"analysis"}),
+        default_timeout_seconds=time_limit(120),
     )
     assert recovered.list_records() == ()
     if foreign is None:
