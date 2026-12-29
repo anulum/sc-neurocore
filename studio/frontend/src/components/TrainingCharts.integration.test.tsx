@@ -17,7 +17,7 @@ import type { TrainingEpochMetrics } from "../api/client";
 import { jobReaches, startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import { useStudioStore } from "../stores/studio";
 import { trainingRequestBody } from "../trainingRequest";
-import TrainingMonitor from "./TrainingMonitor";
+import TrainingMonitor, { metricChartDescription } from "./TrainingMonitor";
 
 const dom = window as unknown as Window;
 const settings = dom.happyDOM.settings.fetch;
@@ -236,4 +236,11 @@ it.each([
       expect(Number(text)).toBeLessThanOrEqual(1);
     }
   }
+});
+
+it("says of a series without a number that it has none, and names no epoch where there is none", () => {
+  const lost = [epochOf(0, 0, Number.NaN), epochOf(1, 1, Number.NaN)].map((epoch) => ({ ...epoch }));
+  expect(metricChartDescription(lost, "epoch", ["train_loss", "val_loss"]))
+    .toBe("train loss from 0.000 to 1.000; val loss: no values, over epochs 0–1.");
+  expect(metricChartDescription([], "epoch", ["val_loss"])).toBe("val loss: no values, over epochs –.");
 });
