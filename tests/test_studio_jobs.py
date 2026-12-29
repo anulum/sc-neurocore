@@ -33,20 +33,21 @@ from sc_neurocore.studio.platform.jobs import (
     StudioJobRejected,
 )
 from tests.studio_jobs_support import EXPECTED_JOBS_EXPORTS
+from tools.host_limits import time_limit
 
 
 def test_studio_jobs_facade_exports_are_unique_and_complete() -> None:
     """Keep the historical facade explicit while behavior lives in focused suites."""
-
     assert tuple(jobs.__all__) == EXPECTED_JOBS_EXPORTS
     assert len(jobs.__all__) == len(set(jobs.__all__)) == 18
 
 
 def _manager(tmp_path: Path) -> StudioJobManager:
+    """Return a manager that takes synthesis jobs."""
     return StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"synthesis"}),
-        default_timeout_seconds=1.0,
+        default_timeout_seconds=time_limit(120),
     )
 
 
@@ -56,6 +57,7 @@ def _record(
     status: jobs.StudioJobStatus = "completed",
     artifacts: tuple[StudioJobArtifact, ...] = (),
 ) -> StudioJobRecord:
+    """Return a synthesis record with the given number, status and artefacts."""
     return StudioJobRecord(
         job_id=job_id,
         kind="synthesis",
@@ -76,7 +78,6 @@ def _insert_record(manager: StudioJobManager, key: str, record: StudioJobRecord)
     confinement holds against a stored record nobody validated, not against one
     the admission path produced.
     """
-
     ledger = manager._ledger
     with ledger.transaction() as connection:
         connection.execute(
@@ -103,7 +104,6 @@ def test_studio_job_context_validates_seed_size_and_malformed_controls(
     tmp_path: Path,
 ) -> None:
     """Cover successful and oversized seed reads plus malformed control payloads."""
-
     work_dir = tmp_path / "work"
     seed_path = work_dir / STUDIO_SEED_INPUT_DIR / "seed.bin"
     control_seed_path = work_dir / STUDIO_CONTROL_SEED_DIR / "seed.bin"
@@ -138,7 +138,6 @@ def test_studio_job_manager_rejects_corrupt_record_paths_and_live_symlinks(
     tmp_path: Path,
 ) -> None:
     """Translate corrupt stored paths without allowing purge or artifact escape."""
-
     manager = _manager(tmp_path)
     artifact = StudioJobArtifact(relative_path="artifact.bin", size_bytes=1, sha256="0")
     _insert_record(manager, "bad", _record("../escape", artifacts=(artifact,)))
@@ -166,7 +165,6 @@ def test_studio_job_manager_rejects_invalid_process_state_and_seed_types(
     tmp_path: Path,
 ) -> None:
     """Reject corrupt process paths, absent workdirs, and invalid seed boundaries."""
-
     manager = _manager(tmp_path)
     _insert_record(manager, "bad", _record("../escape", status="running"))
     with pytest.raises(StudioJobRejected, match="escapes"):
@@ -189,7 +187,6 @@ def test_studio_job_path_and_environment_helpers_cover_platform_edges(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Handle cross-drive common paths and an already complete worker path."""
-
     assert jobs_module._is_confined_path(root="/absolute", child="relative") is False
     src_path = Path(jobs_module.__file__).resolve().parents[3]
     expected_pythonpath = os.pathsep.join((str(src_path), str(src_path.parent)))

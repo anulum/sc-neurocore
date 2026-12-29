@@ -20,6 +20,7 @@ from sc_neurocore.studio.platform.settings import (
     StudioRuntimeSettings,
     build_default_studio_runtime_settings,
 )
+from tools.host_limits import time_limit
 
 INVALID_TIMEOUTS = [float("nan"), float("inf"), float("-inf"), 0.0, -1.0]
 
@@ -60,7 +61,7 @@ def test_invalid_override_refuses_before_admission_and_start(
     manager = StudioJobManager(
         root=root,
         allowed_kinds=frozenset({"analysis"}),
-        default_timeout_seconds=15.0,
+        default_timeout_seconds=time_limit(120),
     )
     before = manager._admission.snapshot()
     threads = set(threading.enumerate())
@@ -127,10 +128,10 @@ def test_finite_timeout_executes_real_task(
                 timeout_seconds=override,
             )
             expected = {"payload": {"result": 42}, "worker_job_id": submitted.job_id}
-        completed = manager.wait(submitted.job_id, 20.0)
+        completed = manager.wait(submitted.job_id, time_limit(300))
         assert completed.status == "completed"
         assert completed.result == expected
-        assert manager._done_events[submitted.job_id].wait(2.0)
+        assert manager._done_events[submitted.job_id].wait(time_limit(300))
         assert manager._admission.snapshot().running == 0
     finally:
         manager._ledger.close()

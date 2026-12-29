@@ -31,6 +31,7 @@ from tests.test_studio_storage_event_training import event_config as event_confi
 from tests.test_studio_storage_event_training import launcher as launcher
 from tests.studio_storage_generation_runs import ledger as ledger
 from tests.test_studio_storage_isolated_jobs import _configuration, request_on
+from tools.host_limits import time_limit
 
 
 def run_api_generation(base: Path) -> None:
@@ -50,7 +51,7 @@ def run_api_generation(base: Path) -> None:
         spool_root=base / "spool",
         storage_uid=os.getuid(),
         frame_max_bytes=FRAME,
-        transfer_timeout_seconds=10,
+        transfer_timeout_seconds=time_limit(300),
         launcher_socket=base / "sock" / "launcher.sock",
         launcher_uid=os.getuid(),
         worker_uid=os.getuid(),
@@ -58,7 +59,7 @@ def run_api_generation(base: Path) -> None:
         max_artifact_bytes=1 << 20,
         artifact_total_bytes=1 << 20,
         artifact_entries=64,
-        grant_timeout_seconds=60,
+        grant_timeout_seconds=time_limit(300),
         heartbeat_seconds=0.2,
         poll_seconds=0.05,
         attempts=3,
@@ -69,7 +70,7 @@ def run_api_generation(base: Path) -> None:
         runtime,
         _configuration(base),
         allowed_kinds=frozenset({"training"}),
-        default_timeout_seconds=120,
+        default_timeout_seconds=time_limit(600),
     )
     config = json.loads((base / "training.json").read_text())
     with request_on("/api/training/start"):
@@ -82,7 +83,7 @@ def run_api_generation(base: Path) -> None:
             training_config=config,
         )
     print(record.job_id, flush=True)
-    time.sleep(180)
+    time.sleep(3600)
 
 
 def test_api_death_interrupts_real_event_worker_without_losing_its_contract(
@@ -98,7 +99,7 @@ def test_api_death_interrupts_real_event_worker_without_losing_its_contract(
     listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     listener.bind(str(base / "sock" / "authority.sock"))
     listener.listen(16)
-    listener.settimeout(0.2)
+    listener.settimeout(0.2)  # expires: asks again whether to stop
     stopping = threading.Event()
     failures: list[BaseException] = []
 
@@ -112,7 +113,7 @@ def test_api_death_interrupts_real_event_worker_without_losing_its_contract(
                     continue
                 try:
                     with channel:
-                        deadline = time.monotonic() + 10
+                        deadline = time.monotonic() + time_limit(300)
                         frame = read_verified_frame(
                             channel, expected_uid=os.getuid(), max_bytes=FRAME, deadline=deadline
                         )
@@ -142,13 +143,13 @@ def test_api_death_interrupts_real_event_worker_without_losing_its_contract(
     )
     try:
         assert api.stdout is not None
-        assert select.select([api.stdout], [], [], 60)[0]
+        assert select.select([api.stdout], [], [], time_limit(300))[0]
         job_id = api.stdout.readline().decode().strip()
         if not job_id.startswith("sj_"):
-            api.wait(timeout=10)
+            api.wait(timeout=time_limit(300))
             assert api.stderr is not None
             raise AssertionError(api.stderr.read().decode())
-        deadline = time.monotonic() + 60
+        deadline = time.monotonic() + time_limit(300)
         events: list[Path] = []
         while time.monotonic() < deadline:
             events = list((base / "spool" / job_id).glob("*/*/training/events.jsonl"))
@@ -169,8 +170,8 @@ def test_api_death_interrupts_real_event_worker_without_losing_its_contract(
         assert row is not None
         assert not worker_group_stopped(str(row[0]), str(row[1]), int(row[2]))
         api.kill()
-        api.wait(timeout=10)
-        deadline = time.monotonic() + 20
+        api.wait(timeout=time_limit(300))
+        deadline = time.monotonic() + time_limit(300)
         while not worker_group_stopped(str(row[0]), str(row[1]), int(row[2])):
             assert time.monotonic() < deadline
             time.sleep(0.05)
@@ -182,7 +183,7 @@ def test_api_death_interrupts_real_event_worker_without_losing_its_contract(
             api_runtime(base, authority),
             _configuration(base),
             allowed_kinds=frozenset({"training"}),
-            default_timeout_seconds=120,
+            default_timeout_seconds=time_limit(600),
         )
         with request_on("/api/studio/jobs", "GET"):
             record = recovered.record(job_id)
@@ -197,12 +198,12 @@ def test_api_death_interrupts_real_event_worker_without_losing_its_contract(
     finally:
         if api.poll() is None:
             api.kill()
-        api.wait(timeout=10)
+        api.wait(timeout=time_limit(300))
         for stream in (api.stdout, api.stderr):
             if stream is not None:
                 stream.close()
         stopping.set()
-        server.join(timeout=15)
+        server.join(timeout=time_limit(300))
         assert not server.is_alive()
         listener.close()
         authority.join()

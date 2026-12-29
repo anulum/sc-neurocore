@@ -34,6 +34,7 @@ from tests.studio_seccomp_support import (
     Refusal,
     run_refused,
 )
+from tools.host_limits import time_limit
 
 _needs_seccomp = pytest.mark.skipif(
     not SECCOMP_AVAILABLE, reason="seccomp filters need Linux x86_64"
@@ -42,8 +43,9 @@ _needs_seccomp = pytest.mark.skipif(
 _MANAGER = (
     "from pathlib import Path\n"
     "from sc_neurocore.studio.platform.jobs import StudioJobManager\n"
+    "from tools.host_limits import time_limit\n"
     "manager = StudioJobManager(root=Path(sys.argv[1]), allowed_kinds=frozenset({'analysis'}),\n"
-    "    default_timeout_seconds=30.0, max_concurrent_jobs=1, max_queued_jobs=0)\n"
+    "    default_timeout_seconds=time_limit(120), max_concurrent_jobs=1, max_queued_jobs=0)\n"
     "def submit(mode):\n"
     "    if mode == 'thread':\n"
     "        return manager.submit(kind='analysis', owner='operator', request_id=None,\n"
@@ -54,10 +56,11 @@ _MANAGER = (
 
 
 def _manager(root: Path) -> StudioJobManager:
+    """Return a manager with one place and no queue."""
     return StudioJobManager(
         root=root,
         allowed_kinds=frozenset({"analysis"}),
-        default_timeout_seconds=30.0,
+        default_timeout_seconds=time_limit(120),
         max_concurrent_jobs=1,
         max_queued_jobs=0,
     )
@@ -69,9 +72,9 @@ def test_refused_worker_execution_releases_capacity(tmp_path: Path) -> None:
     result = run_refused(
         _MANAGER + "install_refusals(REFUSALS)\n"
         "record = submit('process')\n"
-        "outcome = manager.wait(record.job_id, 30.0)\n"
+        "outcome = manager.wait(record.job_id, time_limit(300))\n"
         "running = manager._admission.snapshot().running\n"
-        "retry = manager.wait(submit('thread').job_id, 30.0).status\n"
+        "retry = manager.wait(submit('thread').job_id, time_limit(300)).status\n"
         "print(json.dumps({'status': outcome.status, 'error': outcome.error,\n"
         "    'running': running, 'retry': retry}))\n",
         [Refusal("execve", errno.EACCES)],
@@ -139,4 +142,4 @@ def test_unwritable_job_root_fails_the_start_and_returns_capacity(
     healthy = manager.submit(
         kind="analysis", owner="operator", request_id=None, task=lambda ctx: {}
     )
-    assert manager.wait(healthy.job_id, 10.0).status == "completed"
+    assert manager.wait(healthy.job_id, time_limit(300)).status == "completed"

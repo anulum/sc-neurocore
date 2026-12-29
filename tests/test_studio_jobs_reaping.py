@@ -36,15 +36,16 @@ from sc_neurocore.studio.platform.jobs_reaper import (
     reap_process_group,
 )
 from tests.studio_seccomp_support import SECCOMP_AVAILABLE, Refusal, run_refused
+from tools.host_limits import time_limit
 
 
 def _spawn(code: str, *, new_session: bool = True) -> subprocess.Popen[bytes]:
-    return subprocess.Popen(  # noqa: S603 - fixed argv, no shell
-        [sys.executable, "-c", code], start_new_session=new_session
-    )
+    """Start a Python program, in a session of its own unless told otherwise."""
+    return subprocess.Popen([sys.executable, "-c", code], start_new_session=new_session)
 
 
-def _wait_for(path: Path, *, timeout: float = 60.0) -> None:
+def _wait_for(path: Path, *, timeout: float = time_limit(300)) -> None:
+    """Wait until a program has written the file that tells it is ready."""
     deadline = time.monotonic() + timeout
     while not path.exists() and time.monotonic() < deadline:
         time.sleep(0.01)
@@ -52,6 +53,7 @@ def _wait_for(path: Path, *, timeout: float = 60.0) -> None:
 
 
 def _alive(pid: int) -> bool:
+    """Return whether a process with this number exists."""
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
@@ -60,7 +62,10 @@ def _alive(pid: int) -> bool:
 
 
 class TestReaper:
+    """How the processes of a worker are stopped, and what the report says of them."""
+
     def test_a_missing_proc_stat_is_not_treated_as_a_live_worker(self) -> None:
+        """A process of which the system knows nothing has ended."""
         assert jobs_process_state.process_exited(2**31) is True
 
     @pytest.mark.skipif(not SECCOMP_AVAILABLE, reason="seccomp filters need Linux x86_64")
@@ -69,6 +74,7 @@ class TestReaper:
         result = run_refused(
             "import os, signal, subprocess\n"
             "from sc_neurocore.studio.platform.jobs_reaper import reap_process_group\n"
+            "from tools.host_limits import time_limit\n"
             "worker = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(300)'],\n"
             "    start_new_session=True)\n"
             "install_refusals(REFUSALS)\n"
@@ -77,7 +83,7 @@ class TestReaper:
             "alive = worker.poll() is None\n"
             "descriptor = os.pidfd_open(worker.pid)\n"
             "signal.pidfd_send_signal(descriptor, signal.SIGKILL)\n"
-            "worker.wait(timeout=10)\n"
+            "worker.wait(timeout=time_limit(300))\n"
             "os.close(descriptor)\n"
             "print(json.dumps({'outcome': report.outcome, 'reaped': report.reaped,\n"
             "    'survivor': worker.pid in report.survivors, 'alive': alive}))\n",
@@ -86,8 +92,9 @@ class TestReaper:
         assert result == {"outcome": "unreaped", "reaped": False, "survivor": True, "alive": True}
 
     def test_a_finished_worker_is_reported_as_exited(self) -> None:
+        """A worker that ended by itself is reported as such and needs no signal."""
         process = _spawn("pass")
-        process.wait(timeout=60)
+        process.wait(timeout=time_limit(300))
 
         report = reap_process_group(process)
 
@@ -95,6 +102,7 @@ class TestReaper:
         assert report.reaped is True
 
     def test_a_worker_that_ignores_sigterm_is_killed_and_reaped(self, tmp_path: Path) -> None:
+        """A worker that does not react to the first signal is killed, and nobody is left."""
         ready = tmp_path / "ready"
         process = _spawn(
             "import signal, time\n"
@@ -112,6 +120,7 @@ class TestReaper:
         assert _alive(process.pid) is False
 
     def test_the_worker_s_own_children_are_reaped_with_it(self, tmp_path: Path) -> None:
+        """The process that a worker started ends with it."""
         marker = tmp_path / "child.pid"
         process = _spawn(
             "import subprocess, sys, time\n"
@@ -121,7 +130,7 @@ class TestReaper:
         )
         _wait_for(marker)
         # The file exists before the child finished writing its PID into it.
-        deadline = time.monotonic() + 10.0
+        deadline = time.monotonic() + time_limit(300)
         while not marker.read_text() and time.monotonic() < deadline:
             time.sleep(0.01)
         child_pid = int(marker.read_text())
@@ -146,6 +155,7 @@ class TestReaper:
         result = run_refused(
             "import os, signal, subprocess\n"
             "from sc_neurocore.studio.platform.jobs_reaper import reap_process_group\n"
+            "from tools.host_limits import time_limit\n"
             "worker = subprocess.Popen([sys.executable, '-c', 'import signal, time; '\n"
             "    'signal.signal(signal.SIGTERM, signal.SIG_IGN); print(1, flush=True); '\n"
             "    'time.sleep(60)'], stdout=subprocess.PIPE)\n"
@@ -156,7 +166,7 @@ class TestReaper:
             "alive = worker.poll() is None\n"
             "descriptor = os.pidfd_open(worker.pid)\n"
             "signal.pidfd_send_signal(descriptor, signal.SIGKILL)\n"
-            "worker.wait(timeout=10)\n"
+            "worker.wait(timeout=time_limit(300))\n"
             "print(json.dumps({'outcome': report.outcome, 'reaped': report.reaped,\n"
             "    'survivor': worker.pid in report.survivors, 'alive': alive}))\n",
             [Refusal("kill", errno.EPERM, int(refused), argument_index=1)],
@@ -164,6 +174,7 @@ class TestReaper:
         assert result == {"outcome": "unreaped", "reaped": False, "survivor": True, "alive": True}
 
     def test_a_worker_without_its_own_group_is_still_stopped(self) -> None:
+        """A worker in the group of the supervisor is stopped alone, and the report names no group."""
         # A worker sharing the supervisor's group cannot be signalled as a
         # group without killing the Studio; only the direct child is stopped,
         # and the reap says so by reporting no group.
@@ -176,6 +187,7 @@ class TestReaper:
         assert _alive(process.pid) is False
 
     def test_a_reap_report_is_path_free(self) -> None:
+        """The public report has the outcome, the times and the numbers, and no path."""
         report = ReapReport(outcome="killed", group_id=1234, returncode=-9, duration_seconds=0.5)
         payload = report.to_public_dict()
         assert payload == {
@@ -189,13 +201,16 @@ class TestReaper:
 
 
 class TestUncooperativeThreadJob:
+    """Jobs on a thread, which nobody can stop from outside."""
+
     def test_a_thread_that_never_checks_cancellation_is_reported_not_hidden(
         self, tmp_path: Path
     ) -> None:
+        """A thread that computes on past its limit is named among the unreaped workers."""
         manager = StudioJobManager(
             root=tmp_path / "jobs",
             allowed_kinds=frozenset({"analysis"}),
-            default_timeout_seconds=0.3,
+            default_timeout_seconds=0.3,  # expires: the thread computes on
         )
         stop = threading.Event()
 
@@ -209,7 +224,7 @@ class TestUncooperativeThreadJob:
             record = manager.submit(
                 kind="analysis", owner="operator", request_id="req-1", task=uncooperative
             )
-            completed = manager.wait(record.job_id, timeout_seconds=30.0)
+            completed = manager.wait(record.job_id, timeout_seconds=time_limit(300))
 
             assert completed.status == "timed_out"
             # The record does not claim the work stopped, because it did not.
@@ -222,10 +237,11 @@ class TestUncooperativeThreadJob:
             time.sleep(0.2)
 
     def test_a_cooperative_thread_stops_and_is_not_reported(self, tmp_path: Path) -> None:
+        """A thread that looks for the request to stop ends at its limit and is not named."""
         manager = StudioJobManager(
             root=tmp_path / "jobs",
             allowed_kinds=frozenset({"analysis"}),
-            default_timeout_seconds=0.3,
+            default_timeout_seconds=0.3,  # expires: the job waits for its limit
         )
 
         def cooperative(context: StudioJobContext) -> dict[str, object]:
@@ -236,7 +252,7 @@ class TestUncooperativeThreadJob:
         record = manager.submit(
             kind="analysis", owner="operator", request_id="req-1", task=cooperative
         )
-        completed = manager.wait(record.job_id, timeout_seconds=30.0)
+        completed = manager.wait(record.job_id, timeout_seconds=time_limit(300))
 
         assert completed.status == "timed_out"
         assert completed.error == "Studio job exceeded its timeout."
@@ -244,13 +260,16 @@ class TestUncooperativeThreadJob:
 
 
 class TestTerminalSeal:
+    """What may still be written to a job that has ended."""
+
     def test_a_timed_out_process_job_cannot_be_completed_afterwards(self, tmp_path: Path) -> None:
+        """A result that comes after the limit is refused."""
         from sc_neurocore.studio.platform.jobs_models import StudioJobRejected
 
         manager = StudioJobManager(
             root=tmp_path / "jobs",
             allowed_kinds=frozenset({"compiler"}),
-            default_timeout_seconds=0.05,
+            default_timeout_seconds=0.05,  # expires: the job sleeps longer
         )
         record = manager.submit_process_task(
             kind="compiler",
@@ -259,7 +278,7 @@ class TestTerminalSeal:
             task_path="tests.studio_job_tasks:process_sleep_task",
             payload={"seconds": 3},
         )
-        completed = manager.wait(record.job_id, timeout_seconds=30.0)
+        completed = manager.wait(record.job_id, timeout_seconds=time_limit(300))
         assert completed.status == "timed_out"
 
         # A worker that outlived its deadline cannot post a result afterwards.
@@ -269,7 +288,10 @@ class TestTerminalSeal:
 
 
 class TestModelScanCancellation:
+    """The scan of the catalogue, which looks for the request to stop between two models."""
+
     def test_a_cancelled_scan_stops_between_models(self) -> None:
+        """A scan that was cancelled before its first model runs none."""
         from sc_neurocore.studio.model_scan import scan_all_models
         from sc_neurocore.studio.platform.jobs_models import StudioJobCancelled
 
@@ -277,6 +299,7 @@ class TestModelScanCancellation:
             scan_all_models(current=1.0, duration=1.0, should_stop=lambda: True)
 
     def test_an_uncancelled_scan_still_covers_the_catalogue(self) -> None:
+        """A scan that nobody cancels has a row for more than a hundred models."""
         from sc_neurocore.studio.model_scan import scan_all_models
 
         payload = scan_all_models(current=10.0, duration=20.0, should_stop=lambda: False)

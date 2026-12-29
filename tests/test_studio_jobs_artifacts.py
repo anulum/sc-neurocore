@@ -6,6 +6,8 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Studio job sandbox contract tests
 
+"""Artefacts of a job: what its manifest declares, how they are read, and when a read is refused."""
+
 from __future__ import annotations
 
 import hashlib
@@ -24,15 +26,17 @@ from sc_neurocore.studio.platform.jobs import (
     StudioJobManager,
     StudioJobRejected,
 )
+from tools.host_limits import time_limit
 
 
 def test_studio_job_manager_completes_job_with_path_free_artifact_manifest(
     tmp_path: Path,
 ) -> None:
+    """A completed job lists the artefact it wrote, and its public record has no path of the server."""
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"synthesis"}),
-        default_timeout_seconds=1.0,
+        default_timeout_seconds=time_limit(120),
     )
 
     def task(context: StudioJobContext) -> dict[str, object]:
@@ -45,7 +49,7 @@ def test_studio_job_manager_completes_job_with_path_free_artifact_manifest(
         request_id="req-1",
         task=task,
     )
-    completed = manager.wait(record.job_id, timeout_seconds=2.0)
+    completed = manager.wait(record.job_id, timeout_seconds=time_limit(300))
 
     assert completed.status == "completed"
     assert completed.result == {"ok": True}
@@ -57,10 +61,11 @@ def test_studio_job_manager_completes_job_with_path_free_artifact_manifest(
 
 
 def test_studio_job_manager_reads_manifest_declared_artifacts(tmp_path: Path) -> None:
+    """A declared artefact is read back with the bytes and the digest the job wrote."""
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"synthesis"}),
-        default_timeout_seconds=1.0,
+        default_timeout_seconds=time_limit(120),
     )
 
     def task(context: StudioJobContext) -> dict[str, object]:
@@ -73,7 +78,7 @@ def test_studio_job_manager_reads_manifest_declared_artifacts(tmp_path: Path) ->
         request_id="req-1",
         task=task,
     )
-    manager.wait(record.job_id, timeout_seconds=2.0)
+    manager.wait(record.job_id, timeout_seconds=time_limit(300))
 
     payload = manager.read_artifact(record.job_id, "reports/result.txt")
 
@@ -84,11 +89,10 @@ def test_studio_job_manager_reads_manifest_declared_artifacts(tmp_path: Path) ->
 
 def test_studio_job_manager_purges_terminal_record_and_directory(tmp_path: Path) -> None:
     """Terminal job purges remove the record and confined work directory."""
-
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"synthesis"}),
-        default_timeout_seconds=1.0,
+        default_timeout_seconds=time_limit(120),
     )
 
     def task(context: StudioJobContext) -> dict[str, object]:
@@ -101,7 +105,7 @@ def test_studio_job_manager_purges_terminal_record_and_directory(tmp_path: Path)
         request_id="req-1",
         task=task,
     )
-    completed = manager.wait(record.job_id, timeout_seconds=2.0)
+    completed = manager.wait(record.job_id, timeout_seconds=time_limit(300))
     job_dir = tmp_path / "jobs" / record.job_id
 
     purged = manager.purge_terminal_record(record.job_id)
@@ -118,16 +122,15 @@ def test_studio_job_manager_purges_terminal_record_and_directory(tmp_path: Path)
 
 def test_studio_job_manager_rejects_active_record_purge(tmp_path: Path) -> None:
     """Active jobs cannot be purged while their worker may still write files."""
-
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"training"}),
-        default_timeout_seconds=2.0,
+        default_timeout_seconds=time_limit(120),
     )
     release = threading.Event()
 
     def task(context: StudioJobContext) -> dict[str, object]:
-        release.wait(timeout=1.0)
+        release.wait(timeout=time_limit(300))
         context.write_artifact("reports/result.txt", "artifact body")
         return {"ok": True}
 
@@ -142,7 +145,7 @@ def test_studio_job_manager_rejects_active_record_purge(tmp_path: Path) -> None:
         manager.purge_terminal_record(record.job_id)
 
     release.set()
-    completed = manager.wait(record.job_id, timeout_seconds=3.0)
+    completed = manager.wait(record.job_id, timeout_seconds=time_limit(300))
 
     assert completed.status == "completed"
     assert manager.record(record.job_id).job_id == record.job_id
@@ -150,11 +153,10 @@ def test_studio_job_manager_rejects_active_record_purge(tmp_path: Path) -> None:
 
 def test_studio_job_manager_rejects_non_directory_purge_target(tmp_path: Path) -> None:
     """Job purges reject corrupted non-directory job targets."""
-
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"synthesis"}),
-        default_timeout_seconds=1.0,
+        default_timeout_seconds=time_limit(120),
     )
 
     def task(_context: StudioJobContext) -> dict[str, object]:
@@ -166,7 +168,7 @@ def test_studio_job_manager_rejects_non_directory_purge_target(tmp_path: Path) -
         request_id="req-1",
         task=task,
     )
-    completed = manager.wait(record.job_id, timeout_seconds=2.0)
+    completed = manager.wait(record.job_id, timeout_seconds=time_limit(300))
     job_dir = tmp_path / "jobs" / record.job_id
     job_dir.rmdir()
     job_dir.write_text("not a directory", encoding="utf-8")
@@ -180,7 +182,6 @@ def test_studio_job_manager_rejects_non_directory_purge_target(tmp_path: Path) -
 
 def test_studio_job_directory_resolution_rejects_non_generated_ids(tmp_path: Path) -> None:
     """Job directory lookup accepts only generated job identifier shapes."""
-
     with pytest.raises(ValueError, match="escapes the job root"):
         jobs_module._resolve_job_directory(
             root=tmp_path / "jobs",

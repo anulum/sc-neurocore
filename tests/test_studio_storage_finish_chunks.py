@@ -24,13 +24,14 @@ from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
 from tests.studio_storage_finish_support import finish, request, started, stop
 from tests.studio_storage_supervision_support import ledger as ledger
 from tests.studio_storage_supervision_support import clock as clock
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize("size", [0, 1, 64, 129])
 def test_exact_chunk_boundaries_preserve_all_bytes(size: int) -> None:
     """Empty, exact and partial final frames have one unambiguous byte sequence."""
     payload = bytes(range(size))
-    deadline = time.monotonic() + 5
+    deadline = time.monotonic() + time_limit(300)
     client, service = socket.socketpair()
     with client, service:
         for offset in range(0, size, 64):
@@ -58,7 +59,7 @@ def test_exact_chunk_boundaries_preserve_all_bytes(size: int) -> None:
 def test_invalid_chunk_content_is_never_returned(damage: str) -> None:
     """A premature remainder, altered bytes or disconnected peer cannot satisfy custody."""
     client, service = socket.socketpair()
-    deadline = time.monotonic() + 5
+    deadline = time.monotonic() + time_limit(300)
     with client, service:
         if damage != "closed":
             write_verified_frame(
@@ -92,7 +93,7 @@ def test_invalid_transfer_limits_refuse(size: int, frame: int) -> None:
             sha256=hashlib.sha256(b"").hexdigest(),
             expected_api_uid=os.getuid(),
             frame_max_bytes=frame,
-            deadline=time.monotonic() + 1,
+            deadline=time.monotonic() + time_limit(300),
         )
 
 

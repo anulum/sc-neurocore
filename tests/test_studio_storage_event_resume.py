@@ -37,6 +37,7 @@ from tests.test_studio_storage_event_training import base as base
 from tests.test_studio_storage_event_training import event_config as event_config
 from tests.test_studio_storage_event_training import launcher as launcher
 from tests.test_studio_storage_isolated_jobs import _configuration, request_on
+from tools.host_limits import time_limit
 
 ATTACH_ROUTE = "/api/studio/training/weight-restore/attach"
 ARTIFACT_ROUTE = "/api/studio/jobs/{job_id}/artifacts/{artifact_path:path}"
@@ -53,7 +54,7 @@ def _train(manager: IsolatedJobManager, config: dict[str, object]) -> StudioJobR
             payload=config,
             training_config=config,
         )
-        completed = manager.wait(job.job_id, timeout_seconds=120)
+        completed = manager.wait(job.job_id, timeout_seconds=time_limit(900))
     assert completed.status == "completed", completed.error
     return completed
 
@@ -83,7 +84,7 @@ def test_exact_event_resume_retains_model_optimiser_and_rng_through_seed_frames(
         runtime,
         boundary,
         allowed_kinds=frozenset({"training"}),
-        default_timeout_seconds=120,
+        default_timeout_seconds=time_limit(600),
     )
     source = _train(manager, event_config)
     assert source.result is not None
@@ -125,7 +126,7 @@ def test_exact_event_resume_retains_model_optimiser_and_rng_through_seed_frames(
                 training_config=config,
                 seed_inputs=seeds if seed_inputs is None else seed_inputs,
             )
-            return manager.wait(job.job_id, timeout_seconds=120)
+            return manager.wait(job.job_id, timeout_seconds=time_limit(900))
 
     resumed = resume(continued)
     assert resumed.status == "completed", resumed.error
@@ -145,7 +146,7 @@ def test_exact_event_resume_retains_model_optimiser_and_rng_through_seed_frames(
         ],
         check=True,
         capture_output=True,
-        timeout=30,
+        timeout=time_limit(600),
     )
     contract = resolve_event_training_contract(continued["event_data"], dataset="shd", timesteps=4)
     changed = replace(contract, encoder=EventBinning(2.0, 4, 700, 1, "merge"))

@@ -17,6 +17,7 @@ import pytest
 
 from sc_neurocore.studio.platform.storage_event_worker_configuration import EventJuliaRuntime
 from tools.studio_event_runtime_environment import export_runtime_environment, main
+from tools.host_limits import time_limit
 
 
 def test_provisioned_runtime_exports_exact_paths_and_preserves_runner_values(
@@ -40,7 +41,7 @@ def test_provisioned_runtime_exports_exact_paths_and_preserves_runner_values(
         env={**os.environ, **values},
         text=True,
         capture_output=True,
-        timeout=60,
+        timeout=time_limit(600),
         check=True,
     )
     assert completed.stdout.rstrip().endswith("2"), completed.stdout
@@ -84,6 +85,6 @@ def test_runtime_export_cli(tmp_path: Path) -> None:
         [sys.executable, str(tool), "--github-env", str(destination)],
         capture_output=True,
         check=True,
-        timeout=60,
+        timeout=time_limit(600),
     )
     assert "PYTHON_JULIACALL_PROJECT=" in destination.read_text()

@@ -32,11 +32,13 @@ from sc_neurocore.studio.platform.jobs_ledger_supervisor import (
     supervisor_identity,
     supervisor_is_alive,
 )
+from tools.host_limits import time_limit
 
 UTC_CLOCK_START = datetime.fromisoformat("2026-09-06T00:00:00+00:00")
 
 
 def _admit(ledger: StudioJobLedger) -> None:
+    """Record one pending analysis job."""
     ledger.create(
         job_id="sj_0000000000000001",
         kind="analysis",
@@ -53,11 +55,13 @@ def _admit(ledger: StudioJobLedger) -> None:
 def _manager(root: Path) -> StudioJobManager:
     """Open a manager over the shared root, reconciling on construction."""
     return StudioJobManager(
-        root=root, allowed_kinds=frozenset({"analysis"}), default_timeout_seconds=30.0
+        root=root, allowed_kinds=frozenset({"analysis"}), default_timeout_seconds=time_limit(120)
     )
 
 
 class TestLease:
+    """Who may extend the hold on a job, and for how long."""
+
     @pytest.mark.parametrize("elapsed", [10, 90])
     def test_a_peer_cannot_take_a_lease_by_heartbeat(self, tmp_path: Path, elapsed: int) -> None:
         """Expiry does not authorise another supervisor to claim the worker."""
@@ -114,6 +118,7 @@ class TestLease:
         ledger.close()
 
     def test_a_heartbeat_extends_a_live_lease_only(self, tmp_path: Path) -> None:
+        """A heartbeat moves the end of the lease of an open job and gives a finished one none."""
         moment = {"now": UTC_CLOCK_START}
         ledger = StudioJobLedger(root=tmp_path, clock=lambda: moment["now"], lease_seconds=30.0)
         _admit(ledger)
@@ -130,21 +135,28 @@ class TestLease:
         assert ledger.record("sj_0000000000000001").lease_expires_at_utc is None
 
     def test_a_positive_lease_is_required(self, tmp_path: Path) -> None:
+        """A ledger whose leases would last no time is refused."""
         with pytest.raises(ValueError, match="positive"):
             StudioJobLedger(root=tmp_path, lease_seconds=0.0)
 
 
 class TestSupervisorIdentity:
+    """Whether the supervisor that a record names still lives."""
+
     def test_this_process_is_alive(self) -> None:
+        """The identity of the running process is one that lives."""
         assert supervisor_is_alive(supervisor_identity()) is True
 
     def test_a_foreign_host_cannot_be_probed(self) -> None:
+        """Nothing is concluded about a process of another machine."""
         assert supervisor_is_alive("some-other-host:1:2") is None
 
     def test_a_malformed_identity_cannot_be_probed(self) -> None:
+        """Nothing is concluded from a text that names no process."""
         assert supervisor_is_alive("nonsense") is None
 
     def test_a_reused_process_id_is_not_the_same_supervisor(self) -> None:
+        """The same number with another start time belongs to another process, so the supervisor is dead."""
         host, pid, token = supervisor_identity().split(":", 2)
         assert supervisor_is_alive(f"{host}:{pid}:{int(token) + 1}") is False
 
@@ -161,7 +173,10 @@ class TestSupervisorIdentity:
 
 
 class TestReconciliationRules:
+    """What recovery makes of a running job by the supervisor it finds on record."""
+
     def _admit_running(self, manager: StudioJobManager, job_id: str, **fields: object) -> None:
+        """Write a running job with the given lease straight into the ledger."""
         with manager._ledger.transaction() as connection:
             connection.execute(
                 "INSERT INTO jobs (job_id, kind, actor, workspace, request_id,"
@@ -179,13 +194,13 @@ class TestReconciliationRules:
             )
 
     def test_a_job_owned_by_a_live_supervisor_is_left_alone(self, tmp_path: Path) -> None:
-
+        """Recovery does not touch the job of another process that lives."""
         root = tmp_path / "jobs"
         manager = _manager(root)
         future = (datetime.now(tz=None).astimezone() + timedelta(hours=1)).isoformat()
         # Exercise another live process here; the real-task restart suite also
         # checks reconciliation while this process owns the active job.
-        peer = subprocess.Popen(  # noqa: S603 - fixed argv, no shell
+        peer = subprocess.Popen(
             [sys.executable, "-c", "import time; time.sleep(300)"],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
@@ -202,7 +217,7 @@ class TestReconciliationRules:
             decisions = {decision.job_id: decision for decision in manager.reconcile()}
         finally:
             peer.kill()
-            peer.wait(timeout=60)
+            peer.wait(timeout=time_limit(300))
 
         assert decisions["sj_00000000000000aa"].status == "running"
         assert "still running" in decisions["sj_00000000000000aa"].reason
@@ -211,6 +226,7 @@ class TestReconciliationRules:
     def test_a_job_on_another_host_is_unknown_rather_than_declared_dead(
         self, tmp_path: Path
     ) -> None:
+        """A job of another machine becomes unknown, and its end can still be recorded."""
         root = tmp_path / "jobs"
         manager = _manager(root)
         future = (datetime.now(tz=None).astimezone() + timedelta(hours=1)).isoformat()

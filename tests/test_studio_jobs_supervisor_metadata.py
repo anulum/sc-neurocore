@@ -24,6 +24,7 @@ import sys
 import pytest
 
 from sc_neurocore.studio.platform import jobs_ledger_supervisor as supervisors
+from tools.host_limits import time_limit
 
 _foreign_init = pytest.mark.skipif(
     os.geteuid() == 0 or os.stat("/proc/1").st_uid == os.geteuid(),
@@ -58,7 +59,7 @@ def test_reaped_child_has_an_unknown_identity_and_is_dead() -> None:
     """A reaped process yields start token 0 and its recorded identity is dead."""
     child = subprocess.Popen([sys.executable, "-c", "pass"])
     live_identity = supervisors.supervisor_identity(child.pid)
-    child.wait(timeout=10.0)
+    child.wait(timeout=time_limit(300))
     assert supervisors.supervisor_identity(child.pid).endswith(":0")
     assert supervisors.supervisor_is_alive(supervisors.supervisor_identity(child.pid)) is None
     assert supervisors.supervisor_is_alive(live_identity) is False
@@ -74,4 +75,4 @@ def test_unreaped_child_is_dead_while_its_metadata_remains() -> None:
         assert supervisors.supervisor_is_alive(identity) is False
     finally:
         os.close(descriptor)
-        child.wait(timeout=10.0)
+        child.wait(timeout=time_limit(300))

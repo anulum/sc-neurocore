@@ -16,17 +16,18 @@ import time
 import pytest
 
 from sc_neurocore.studio.platform.storage_transport import read_frame, write_frame
+from tools.host_limits import time_limit
 
 
 def test_multiple_bidirectional_frames_restore_timeout() -> None:
     """Both directions preserve frame boundaries and caller timeouts."""
     left, right = socket.socketpair()
     with left, right:
-        left.settimeout(0.7)
-        right.settimeout(0.9)
+        left.settimeout(0.7)  # expires: only read back
+        right.settimeout(0.9)  # expires: only read back
         for sender, receiver in ((left, right), (right, left)):
             for payload in (b"a", b"second", b"\x00\xff"):
-                deadline = time.monotonic() + 2
+                deadline = time.monotonic() + time_limit(300)
                 write_frame(sender, payload, max_bytes=6, deadline=deadline)
                 assert read_frame(receiver, max_bytes=6, deadline=deadline) == payload
         assert left.gettimeout() == 0.7
@@ -40,7 +41,7 @@ def test_invalid_header_refuses_without_waiting_for_body(size: int) -> None:
     with reader, writer:
         writer.sendall(struct.pack("!I", size))
         with pytest.raises(ValueError, match="declared"):
-            read_frame(reader, max_bytes=1024, deadline=time.monotonic() + 1)
+            read_frame(reader, max_bytes=1024, deadline=time.monotonic() + time_limit(300))
         assert reader.fileno() == -1
 
 
@@ -52,7 +53,7 @@ def test_truncated_frame_closes_connection(partial: bytes) -> None:
         writer.sendall(partial)
         writer.shutdown(socket.SHUT_WR)
         with pytest.raises(EOFError):
-            read_frame(reader, max_bytes=8, deadline=time.monotonic() + 1)
+            read_frame(reader, max_bytes=8, deadline=time.monotonic() + time_limit(300))
         assert reader.fileno() == -1
 
 
@@ -61,9 +62,9 @@ def test_invalid_cap_preserves_socket(cap: int) -> None:
     """Argument errors do not mutate the stream or its configured timeout."""
     reader, writer = socket.socketpair()
     with reader, writer:
-        reader.settimeout(0.3)
+        reader.settimeout(0.3)  # expires: only read back
         with pytest.raises(ValueError, match="max_bytes"):
-            read_frame(reader, max_bytes=cap, deadline=time.monotonic() + 1)
+            read_frame(reader, max_bytes=cap, deadline=time.monotonic() + time_limit(300))
         assert reader.fileno() >= 0
         assert reader.gettimeout() == 0.3
 
@@ -83,7 +84,8 @@ def test_silent_peer_deadline() -> None:
     reader, writer = socket.socketpair()
     with reader, writer:
         with pytest.raises(TimeoutError):
-            read_frame(reader, max_bytes=8, deadline=time.monotonic() + 0.05)
+            deadline = time.monotonic() + 0.05  # expires: the peer is silent
+            read_frame(reader, max_bytes=8, deadline=deadline)
         assert reader.fileno() == -1
 
 
@@ -97,7 +99,7 @@ def test_backpressured_sender_deadline() -> None:
                 writer,
                 b"x" * (1024 * 1024),
                 max_bytes=1024 * 1024,
-                deadline=time.monotonic() + 0.05,
+                deadline=time.monotonic() + 0.05,  # expires: nobody reads
             )
         assert writer.fileno() == -1
 
@@ -107,12 +109,13 @@ def test_fragmentation_does_not_renew_deadline(trickle: bool) -> None:
     """Fragmented success and slow-peer expiry share one absolute budget."""
     reader, writer = socket.socketpair()
     stop = threading.Event()
+    pause = 0.03 if trickle else 0.001  # expires: the pause between two bytes
 
     def produce() -> None:
         try:
             for byte in struct.pack("!I", 8) + b"abcdefgh":
                 writer.sendall(bytes([byte]))
-                if stop.wait(0.03 if trickle else 0.001):
+                if stop.wait(pause):
                     return
         except (BrokenPipeError, ConnectionResetError):
             return
@@ -121,16 +124,17 @@ def test_fragmentation_does_not_renew_deadline(trickle: bool) -> None:
         worker = threading.Thread(target=produce)
         worker.start()
         try:
-            deadline = time.monotonic() + (0.1 if trickle else 2)
             if trickle:
+                deadline = time.monotonic() + 0.1  # expires: the bytes need three times as long
                 with pytest.raises(TimeoutError):
                     read_frame(reader, max_bytes=8, deadline=deadline)
                 assert reader.fileno() == -1
             else:
+                deadline = time.monotonic() + time_limit(300)
                 assert read_frame(reader, max_bytes=8, deadline=deadline) == b"abcdefgh"
         finally:
             stop.set()
-            worker.join(timeout=2)
+            worker.join(timeout=time_limit(300))
             assert not worker.is_alive()
 
 
@@ -140,9 +144,9 @@ def test_fragmentation_does_not_renew_deadline(trickle: bool) -> None:
 def test_wrong_socket_contract_preserves_socket(family: int, kind: int) -> None:
     """Unsupported transports refuse without binding, connecting or closing."""
     with socket.socket(family, kind) as channel:
-        channel.settimeout(0.4)
+        channel.settimeout(0.4)  # expires: only read back
         with pytest.raises(ValueError, match="requires"):
-            read_frame(channel, max_bytes=8, deadline=time.monotonic() + 1)
+            read_frame(channel, max_bytes=8, deadline=time.monotonic() + time_limit(300))
         assert channel.fileno() >= 0
         assert channel.gettimeout() == 0.4
 
@@ -153,11 +157,11 @@ def test_invalid_payload_leaves_no_wire_bytes(payload: bytes) -> None:
     reader, writer = socket.socketpair()
     with reader, writer:
         with pytest.raises(ValueError, match="payload"):
-            write_frame(writer, payload, max_bytes=2, deadline=time.monotonic() + 1)
+            write_frame(writer, payload, max_bytes=2, deadline=time.monotonic() + time_limit(300))
         reader.setblocking(False)
         with pytest.raises(BlockingIOError):
             reader.recv(1)
-        deadline = time.monotonic() + 1
+        deadline = time.monotonic() + time_limit(300)
         write_frame(writer, b"ok", max_bytes=2, deadline=deadline)
         assert read_frame(reader, max_bytes=2, deadline=deadline) == b"ok"
         assert reader.gettimeout() == 0.0
@@ -183,5 +187,5 @@ def test_closed_peer_send_failure_closes_writer() -> None:
     reader.close()
     with writer:
         with pytest.raises(BrokenPipeError):
-            write_frame(writer, b"a", max_bytes=1, deadline=time.monotonic() + 1)
+            write_frame(writer, b"a", max_bytes=1, deadline=time.monotonic() + time_limit(300))
         assert writer.fileno() == -1

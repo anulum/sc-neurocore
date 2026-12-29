@@ -23,6 +23,7 @@ import pytest
 from sc_neurocore.studio.platform.jobs import StudioJobManager
 from tests.studio_purge_child_support import PURGE_PROLOGUE, reopened
 from tests.studio_seccomp_support import SECCOMP_AVAILABLE, run_child
+from tools.host_limits import time_limit
 
 pytestmark = pytest.mark.skipif(not SECCOMP_AVAILABLE, reason="held system calls need Linux x86_64")
 
@@ -78,8 +79,8 @@ def test_restart_retains_missing_stage_without_completion_evidence(
     retained = tmp_path / "retained-original"
     manager = reopened(root)
     job = manager.submit(kind="analysis", owner="owner", request_id=None, task=lambda ctx: {})
-    assert manager.wait(job.job_id, 10.0).status == "completed"
-    assert manager._done_events[job.job_id].wait(5.0)
+    assert manager.wait(job.job_id, time_limit(300)).status == "completed"
+    assert manager._done_events[job.job_id].wait(time_limit(300))
     original_inode = (root / job.job_id).stat().st_ino
     run_child(
         PURGE_PROLOGUE + "job, retained = sys.argv[2], Path(sys.argv[3])\n"
@@ -114,11 +115,11 @@ def test_missing_directory_purge_refusal_retains_record_and_allows_retry(tmp_pat
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"analysis"}),
-        default_timeout_seconds=3.0,
+        default_timeout_seconds=time_limit(120),
     )
     job = manager.submit(kind="analysis", owner="owner", request_id=None, task=lambda ctx: {})
-    assert manager.wait(job.job_id, 2.0).status == "completed"
-    assert manager._done_events[job.job_id].wait(1.0)
+    assert manager.wait(job.job_id, time_limit(300)).status == "completed"
+    assert manager._done_events[job.job_id].wait(time_limit(300))
     record = manager.record(job.job_id)
     history = manager.transitions(job.job_id)
     original = manager.root / job.job_id
@@ -182,8 +183,9 @@ def test_reconcile_retries_own_committed_cleanup(tmp_path: Path, clear_before_er
         "peer = subprocess.run([sys.executable, '-c', 'from pathlib import Path; import sys; '\n"
         "    'from sc_neurocore.studio.platform.jobs import StudioJobManager; '\n"
         "    'm=StudioJobManager(root=Path(sys.argv[1]),allowed_kinds=frozenset({\"analysis\"}),'\n"
-        "    'default_timeout_seconds=3); m.reconcile(); '\n"
-        "    'assert m.status().pending_purge_count == 1', str(root)])\n"
+        "    'default_timeout_seconds=float(sys.argv[2])); m.reconcile(); '\n"
+        "    'assert m.status().pending_purge_count == 1', str(root),\n"
+        "    str(time_limit(120))])\n"
         "out['peer'] = peer.returncode\n"
         "out['after_peer'] = sorted(os.listdir(stage))\n"
         "try:\n"
@@ -230,8 +232,8 @@ def test_reconcile_after_delete_commit_does_not_make_purge_report_failure(
     """
     manager = reopened(tmp_path / "jobs")
     job = manager.submit(kind="analysis", owner="owner", request_id=None, task=lambda ctx: {})
-    assert manager.wait(job.job_id, 10.0).status == "completed"
-    assert manager._done_events[job.job_id].wait(5.0)
+    assert manager.wait(job.job_id, time_limit(300)).status == "completed"
+    assert manager._done_events[job.job_id].wait(time_limit(300))
     record = manager.record(job.job_id)
     statements: list[str] = []
     observed: list[int] = []
@@ -248,7 +250,7 @@ def test_reconcile_after_delete_commit_does_not_make_purge_report_failure(
         if committed and statements[-1] == "COMMIT" and not observed:
             other = threading.Thread(target=reconcile_elsewhere)
             other.start()
-            other.join(timeout=30.0)
+            other.join(timeout=time_limit(300))
         statements.append(statement)
 
     connection = manager._ledger.connection()

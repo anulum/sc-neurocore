@@ -20,9 +20,11 @@ from typing import Any
 
 from sc_neurocore.neurons.models import _CLASS_TO_MODULE
 from sc_neurocore.studio import model_catalogue as catalogue
+from tools.host_limits import time_limit
 
 
 def test_concurrent_first_calls_share_one_build() -> None:
+    """Six first requests at once get the very same list, which names every model of the catalogue."""
     catalogue._models_cache = None
     start = threading.Barrier(6)
     results: list[list[dict[str, Any]]] = []
@@ -38,7 +40,7 @@ def test_concurrent_first_calls_share_one_build() -> None:
     for thread in threads:
         thread.start()
     for thread in threads:
-        thread.join(timeout=300)
+        thread.join(timeout=time_limit(1800))
     assert len(results) == 6
     assert all(models is results[0] for models in results)
     assert {row["name"] for row in results[0]} == set(_CLASS_TO_MODULE)

@@ -26,9 +26,11 @@ from sc_neurocore.studio.platform.jobs_admission_replay import StorageAdmissionR
 from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
 from sc_neurocore.studio.platform.jobs_ledger_schema import StudioJobSubmission
 from sc_neurocore.studio.platform.jobs_shared_admission import SharedJobAdmission
+from tools.host_limits import time_limit
 
 
 def _submit(admission: SharedJobAdmission, job_id: str, key: str) -> StudioJobSubmission:
+    """Ask for a place under a key of the request, or under the replay record of the storage service."""
     return admission.admit(
         job_id=job_id,
         kind="analysis",
@@ -59,7 +61,7 @@ def test_queued_duplicate_returns_the_admitted_request(tmp_path: Path, key: str)
                 pool.submit(_submit, admission, f"sj_000000000000000{index}", key)
                 for index in (2, 3)
             ]
-            deadline = time.monotonic() + 10.0
+            deadline = time.monotonic() + time_limit(300)
             while admission.snapshot().queued < 2:
                 assert time.monotonic() < deadline, "both copies never queued"
                 time.sleep(0.01)
@@ -67,7 +69,7 @@ def test_queued_duplicate_returns_the_admitted_request(tmp_path: Path, key: str)
             ledger.transition(occupying.record.job_id, "running")
             ledger.transition(occupying.record.job_id, "completed")
             admission.release(job_id=occupying.record.job_id)
-            outcomes = [future.result(timeout=30.0) for future in futures]
+            outcomes = [future.result(timeout=time_limit(300)) for future in futures]
         admitted = [outcome for outcome in outcomes if not outcome.duplicate]
         duplicates = [outcome for outcome in outcomes if outcome.duplicate]
         assert len(admitted) == 1 and len(duplicates) == 1

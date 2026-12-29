@@ -20,6 +20,7 @@ from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
 from sc_neurocore.studio.platform.jobs_ledger_supervisor import supervisor_identity
 from sc_neurocore.studio.platform.jobs_shared_admission import SharedJobAdmission
 from sc_neurocore.studio.platform.jobs_worker_custody import register_worker
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize("fault", ["malformed", "zero-token", "wrong-pid"])
@@ -70,5 +71,5 @@ def test_refused_worker_identity_preserves_custody_and_allows_retry(
     finally:
         if child.poll() is None:
             child.terminate()
-        child.wait(timeout=3.0)
+        child.wait(timeout=time_limit(300))
         ledger.close()

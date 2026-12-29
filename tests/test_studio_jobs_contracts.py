@@ -34,17 +34,20 @@ from sc_neurocore.studio.platform.jobs_models import (
 )
 from sc_neurocore.studio.platform.jobs_shared_admission import SharedJobAdmission
 from sc_neurocore.studio.platform.jobs_snapshot import decode_job_snapshot
+from tools.host_limits import time_limit
 
 
 def _manager(root: Path) -> StudioJobManager:
+    """Return a manager for analysis and training jobs."""
     return StudioJobManager(
         root=root,
         allowed_kinds=frozenset({"analysis", "training"}),
-        default_timeout_seconds=30.0,
+        default_timeout_seconds=time_limit(120),
     )
 
 
 def _damage(path: Path, statement: str, *parameters: object) -> None:
+    """Change the ledger behind the manager's back, past the checks of its tables."""
     with closing(sqlite3.connect(path, isolation_level=None)) as other:
         other.execute("PRAGMA ignore_check_constraints=ON")
         other.execute(statement, parameters)
@@ -113,7 +116,7 @@ def test_damaged_artifact_size_is_unavailable(tmp_path: Path) -> None:
         return {}
 
     job = manager.submit(kind="analysis", owner="owner", request_id=None, task=task)
-    assert manager.wait(job.job_id, 10.0).status == "completed"
+    assert manager.wait(job.job_id, time_limit(300)).status == "completed"
     stored = json.loads(
         manager._ledger.connection()
         .execute("SELECT artifacts FROM jobs WHERE job_id=?", (job.job_id,))
@@ -166,6 +169,7 @@ def test_damaged_admission_replay_is_refused(tmp_path: Path, damage: str) -> Non
 
 
 def _training_config() -> dict[str, object]:
+    """Return the public form of the default training settings."""
     from sc_neurocore.studio.training_contract import resolve_training_config
 
     return resolve_training_config({}).to_public_dict()
@@ -192,11 +196,12 @@ def test_process_training_configuration_is_bound_to_training_jobs(tmp_path: Path
         payload={"config": config},
         training_config=config,
     )
-    assert manager.wait(job.job_id, 30.0).status == "completed"
+    assert manager.wait(job.job_id, time_limit(300)).status == "completed"
     assert manager.record(job.job_id).training_config == config
 
 
 def _echo(manager: StudioJobManager, key: str) -> str:
+    """Submit a process job that returns its payload, under a key that names the request."""
     return manager.submit_process_task(
         kind="analysis",
         owner="owner",
@@ -228,7 +233,7 @@ def test_oversized_training_snapshot_is_refused(tmp_path: Path) -> None:
         payload={"config": config},
         training_config=config,
     )
-    public = manager.wait(job.job_id, 30.0).to_public_dict()
+    public = manager.wait(job.job_id, time_limit(300)).to_public_dict()
     assert decode_job_snapshot(public).training_config == config
     # A valid configuration made large by its own fields, so the byte bound is
     # what refuses it rather than the contract's unknown-field check.

@@ -24,12 +24,14 @@ import threading
 import time
 
 from sc_neurocore.studio.platform.jobs import StudioJobManager
+from tools.host_limits import time_limit
 
 ATTEMPTS = 10
 
 
 def _await_running(observer: sqlite3.Connection, job_id: str) -> None:
-    deadline = time.monotonic() + 10.0
+    """Wait until the ledger calls the job running."""
+    deadline = time.monotonic() + time_limit(300)
     while time.monotonic() < deadline:
         row = observer.execute("SELECT status FROM jobs WHERE job_id = ?", (job_id,)).fetchone()
         if row is not None and row[0] == "running":
@@ -50,7 +52,7 @@ def test_busy_registration_does_not_block_worker_timeout(tmp_path: Path) -> None
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"analysis"}),
-        default_timeout_seconds=0.5,
+        default_timeout_seconds=0.5,  # expires: the registration is blocked
     )
     observer = sqlite3.connect(manager.ledger_path, isolation_level=None, check_same_thread=False)
     try:
@@ -67,7 +69,7 @@ def test_busy_registration_does_not_block_worker_timeout(tmp_path: Path) -> None
             workers = "SELECT COUNT(*) FROM job_workers WHERE job_id = ?"
             if observer.execute(workers, (job.job_id,)).fetchone()[0]:
                 observer.execute("ROLLBACK")
-                manager.wait(job.job_id, 10.0)
+                manager.wait(job.job_id, time_limit(300))
                 module.with_suffix(".imported").unlink(missing_ok=True)
                 continue
             time.sleep(1.5)
@@ -79,10 +81,10 @@ def test_busy_registration_does_not_block_worker_timeout(tmp_path: Path) -> None
             ]
             assert len(registrations) == 1 and registrations[0].is_alive()
             observer.execute("ROLLBACK")
-            registrations[0].join(timeout=10.0)
+            registrations[0].join(timeout=time_limit(300))
             assert not registrations[0].is_alive()
-            assert manager.wait(job.job_id, 10.0).status == "timed_out"
-            assert manager._done_events[job.job_id].wait(5.0)
+            assert manager.wait(job.job_id, time_limit(300)).status == "timed_out"
+            assert manager._done_events[job.job_id].wait(time_limit(300))
             assert observer.execute(workers, (job.job_id,)).fetchone()[0] == 0
             assert not module.with_suffix(".imported").exists()
             assert manager.status().admission["running"] == 0

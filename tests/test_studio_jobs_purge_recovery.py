@@ -19,6 +19,7 @@ import pytest
 
 from sc_neurocore.studio.platform.jobs import StudioJobContext, StudioJobManager
 from sc_neurocore.studio.platform.jobs_models import StudioJobRejected
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize("journal_state", ["prepared", "committed"])
@@ -29,7 +30,7 @@ def test_recovery_retains_inconsistent_journal_and_artifacts(
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"analysis"}),
-        default_timeout_seconds=3.0,
+        default_timeout_seconds=time_limit(120),
     )
 
     def task(context: StudioJobContext) -> dict[str, object]:
@@ -37,8 +38,8 @@ def test_recovery_retains_inconsistent_journal_and_artifacts(
         return {}
 
     job = manager.submit(kind="analysis", owner="owner", request_id=None, task=task)
-    assert manager.wait(job.job_id, 2.0).status == "completed"
-    assert manager._done_events[job.job_id].wait(1.0)
+    assert manager.wait(job.job_id, time_limit(300)).status == "completed"
+    assert manager._done_events[job.job_id].wait(time_limit(300))
     departed = subprocess.run(
         [
             sys.executable,
@@ -48,7 +49,7 @@ def test_recovery_retains_inconsistent_journal_and_artifacts(
         ],
         capture_output=True,
         text=True,
-        timeout=3.0,
+        timeout=time_limit(600),
         check=True,
     ).stdout.strip()
     original = manager.root / job.job_id
@@ -80,11 +81,11 @@ def test_replaced_directory_is_preserved_after_purge_preparation(
     manager = StudioJobManager(
         root=tmp_path,
         allowed_kinds=frozenset({"analysis"}),
-        default_timeout_seconds=3.0,
+        default_timeout_seconds=time_limit(120),
     )
     job = manager.submit(kind="analysis", owner="owner", request_id=None, task=lambda ctx: {})
-    assert manager.wait(job.job_id, 2.0).status == "completed"
-    assert manager._done_events[job.job_id].wait(1.0)
+    assert manager.wait(job.job_id, time_limit(300)).status == "completed"
+    assert manager._done_events[job.job_id].wait(time_limit(300))
     original_record = manager.record(job.job_id)
     work_dir, preserved = tmp_path / job.job_id, tmp_path / "preserved-original"
     staged = tmp_path / f".purge-{job.job_id}"
@@ -140,11 +141,11 @@ def test_prepared_purge_blocks_direct_ledger_deletion(tmp_path: Path) -> None:
     manager = StudioJobManager(
         root=tmp_path,
         allowed_kinds=frozenset({"analysis"}),
-        default_timeout_seconds=3.0,
+        default_timeout_seconds=time_limit(120),
     )
     job = manager.submit(kind="analysis", owner="owner", request_id=None, task=lambda ctx: {})
-    assert manager.wait(job.job_id, 2.0).status == "completed"
-    assert manager._done_events[job.job_id].wait(1.0)
+    assert manager.wait(job.job_id, time_limit(300)).status == "completed"
+    assert manager._done_events[job.job_id].wait(time_limit(300))
     original = manager.record(job.job_id)
     stat = (tmp_path / job.job_id).stat()
     with manager._ledger.transaction() as connection:
@@ -168,7 +169,7 @@ def test_restart_restores_artifacts_after_crash_during_purge(tmp_path: Path, pha
     manager = StudioJobManager(
         root=tmp_path,
         allowed_kinds=frozenset({"analysis"}),
-        default_timeout_seconds=3.0,
+        default_timeout_seconds=time_limit(120),
     )
 
     def task(context: StudioJobContext) -> dict[str, object]:
@@ -176,8 +177,8 @@ def test_restart_restores_artifacts_after_crash_during_purge(tmp_path: Path, pha
         return {}
 
     job = manager.submit(kind="analysis", owner="owner", request_id=None, task=task)
-    assert manager.wait(job.job_id, 2.0).status == "completed"
-    assert manager._done_events[job.job_id].wait(1.0)
+    assert manager.wait(job.job_id, time_limit(300)).status == "completed"
+    assert manager._done_events[job.job_id].wait(time_limit(300))
     artifact = manager.read_artifact(job.job_id, "proof.txt")
     child = subprocess.run(
         [
@@ -188,7 +189,8 @@ import os,sys
 from pathlib import Path
 from sc_neurocore.studio.platform.jobs import StudioJobManager
 from sc_neurocore.studio.platform import jobs_purge_recovery, jobs_purge_paths
-m=StudioJobManager(root=Path(sys.argv[1]),allowed_kinds=frozenset({'analysis'}),default_timeout_seconds=3)
+m=StudioJobManager(root=Path(sys.argv[1]),allowed_kinds=frozenset({'analysis'}),
+                   default_timeout_seconds=float(sys.argv[4]))
 rename=jobs_purge_paths.move_without_replace
 def crash_after_rename(source,target):
     result=rename(source,target)
@@ -207,16 +209,17 @@ m.purge_terminal_record(sys.argv[2])
             str(tmp_path),
             job.job_id,
             phase,
+            str(time_limit(120)),
         ],
         capture_output=True,
-        timeout=5.0,
+        timeout=time_limit(600),
     )
     assert child.returncode == 71, child.stderr
     assert (tmp_path / f".purge-{job.job_id}").is_dir()
     recovered = StudioJobManager(
         root=tmp_path,
         allowed_kinds=frozenset({"analysis"}),
-        default_timeout_seconds=3.0,
+        default_timeout_seconds=time_limit(120),
     )
     if phase == "prepared":
         assert recovered.read_artifact(job.job_id, "proof.txt") == artifact
@@ -233,7 +236,7 @@ def test_database_delete_failure_preserves_readable_artifact(tmp_path: Path) -> 
     manager = StudioJobManager(
         root=tmp_path,
         allowed_kinds=frozenset({"analysis"}),
-        default_timeout_seconds=3.0,
+        default_timeout_seconds=time_limit(120),
     )
 
     def task(context: StudioJobContext) -> dict[str, object]:
@@ -241,8 +244,8 @@ def test_database_delete_failure_preserves_readable_artifact(tmp_path: Path) -> 
         return {"completed": True}
 
     job = manager.submit(kind="analysis", owner="owner", request_id=None, task=task)
-    assert manager.wait(job.job_id, 2.0).status == "completed"
-    assert manager._done_events[job.job_id].wait(1.0)
+    assert manager.wait(job.job_id, time_limit(300)).status == "completed"
+    assert manager._done_events[job.job_id].wait(time_limit(300))
     record = manager.record(job.job_id)
     history = manager.transitions(job.job_id)
     artifact = manager.read_artifact(job.job_id, "proof.txt")

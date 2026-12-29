@@ -40,7 +40,7 @@ def _held_directories(*paths: Path) -> set[int]:
 
 def test_start_stop_restart_owns_only_its_socket_and_descriptors(tmp_path: Path) -> None:
     """A real endpoint can restart without changing ledger bytes or leaking handles."""
-    config, ledger, gateway = _boundary(tmp_path)
+    config, ledger, gateway = _boundary(tmp_path, timeout=0.25)  # expires: no client comes
     before = ledger.path.read_bytes()
     listener = StorageRecordListener(config, ledger=ledger, gateway=gateway)
     baseline = _held_directories(config.authority_root, config.socket_path.parent)

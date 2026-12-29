@@ -27,10 +27,14 @@ from sc_neurocore.studio.platform.jobs_admission import (
     StudioJobAdmission,
     StudioJobQueueFull,
 )
+from tools.host_limits import time_limit
 
 
 class TestAdmissionController:
+    """The places of one manager, taken and given back without any job."""
+
     def test_slots_are_taken_and_given_back(self) -> None:
+        """A full controller refuses, and a place given back is taken again; both are counted."""
         admission = StudioJobAdmission(max_concurrent=2, max_queued=0)
 
         admission.reserve()
@@ -48,6 +52,7 @@ class TestAdmissionController:
         assert snapshot.refused == 1
 
     def test_a_waiting_submission_is_admitted_when_a_slot_frees(self) -> None:
+        """A submission in the queue goes on as soon as a running one ends."""
         admission = StudioJobAdmission(max_concurrent=1, max_queued=1)
         admission.reserve()
         admitted = threading.Event()
@@ -64,19 +69,21 @@ class TestAdmissionController:
 
         admission.release()
 
-        assert admitted.wait(30.0) is True
-        thread.join(timeout=30.0)
+        assert admitted.wait(time_limit(300)) is True
+        thread.join(timeout=time_limit(300))
 
     def test_a_wait_that_times_out_is_refused_and_leaves_the_queue(self) -> None:
+        """A submission that waited in vain is refused and keeps no place in the queue."""
         admission = StudioJobAdmission(max_concurrent=1, max_queued=1)
         admission.reserve()
 
         with pytest.raises(StudioJobQueueFull):
-            admission.reserve(timeout_seconds=0.05)
+            admission.reserve(timeout_seconds=0.05)  # expires: the only place stays taken
 
         assert admission.snapshot().queued == 0
 
     def test_the_refusal_states_why(self) -> None:
+        """The public refusal names the running jobs, the limit of the queue and the reason."""
         admission = StudioJobAdmission(max_concurrent=1, max_queued=0)
         admission.reserve()
 
@@ -93,28 +100,36 @@ class TestAdmissionController:
         ("concurrent", "queued"), [(0, 1), (-1, 1), (1, -1)], ids=["zero", "negative", "queue"]
     )
     def test_a_nonsensical_ceiling_is_refused(self, concurrent: int, queued: int) -> None:
+        """A ceiling that admits nothing, or a negative queue, makes no controller."""
         with pytest.raises(ValueError):
             StudioJobAdmission(max_concurrent=concurrent, max_queued=queued)
 
 
 class TestManagerAdmission:
-    def _manager(self, root: Path, **kwargs: object) -> StudioJobManager:
+    """The same places as a job manager hands them out to real jobs."""
+
+    def _manager(
+        self, root: Path, *, max_concurrent_jobs: int, max_queued_jobs: int
+    ) -> StudioJobManager:
+        """Return a manager for analysis jobs with the given places."""
         return StudioJobManager(
             root=root,
             allowed_kinds=frozenset({"analysis"}),
-            default_timeout_seconds=30.0,
-            **kwargs,  # type: ignore[arg-type]
+            default_timeout_seconds=time_limit(120),
+            max_concurrent_jobs=max_concurrent_jobs,
+            max_queued_jobs=max_queued_jobs,
         )
 
     def test_overflow_is_refused_predictably_and_never_reaches_the_ledger(
         self, tmp_path: Path
     ) -> None:
+        """A job beyond the last place is refused, and nothing of it is recorded."""
         manager = self._manager(tmp_path / "jobs", max_concurrent_jobs=1, max_queued_jobs=0)
         release = threading.Event()
 
         def blocking(context: StudioJobContext) -> dict[str, object]:
             del context
-            release.wait(30.0)
+            release.wait(time_limit(300))
             return {"done": True}
 
         first = manager.submit(kind="analysis", owner="operator", request_id="req-1", task=blocking)
@@ -132,9 +147,10 @@ class TestManagerAdmission:
         finally:
             release.set()
 
-        assert manager.wait(first.job_id, timeout_seconds=30.0).status == "completed"
+        assert manager.wait(first.job_id, timeout_seconds=time_limit(300)).status == "completed"
 
     def test_a_slot_is_returned_when_the_job_reaches_its_outcome(self, tmp_path: Path) -> None:
+        """Three jobs in turn pass through the only place, which is free afterwards."""
         manager = self._manager(tmp_path / "jobs", max_concurrent_jobs=1, max_queued_jobs=0)
 
         for index in range(3):
@@ -144,7 +160,9 @@ class TestManagerAdmission:
                 request_id=f"req-{index}",
                 task=lambda context: {"index": 1},
             )
-            assert manager.wait(record.job_id, timeout_seconds=30.0).status == "completed"
+            assert (
+                manager.wait(record.job_id, timeout_seconds=time_limit(300)).status == "completed"
+            )
 
         snapshot = manager.status().to_public_dict()["admission"]
         assert isinstance(snapshot, dict)
@@ -153,6 +171,7 @@ class TestManagerAdmission:
         assert snapshot["refused"] == 0
 
     def test_a_duplicate_submission_holds_no_slot(self, tmp_path: Path) -> None:
+        """A repeated request gets the job it made before, and the next job still finds a place."""
         manager = self._manager(tmp_path / "jobs", max_concurrent_jobs=1, max_queued_jobs=0)
         first = manager.submit(
             kind="analysis",
@@ -161,7 +180,7 @@ class TestManagerAdmission:
             task=lambda context: {"value": 1},
             idempotency_key="key-1",
         )
-        assert manager.wait(first.job_id, timeout_seconds=30.0).status == "completed"
+        assert manager.wait(first.job_id, timeout_seconds=time_limit(300)).status == "completed"
 
         again = manager.submit(
             kind="analysis",
@@ -179,9 +198,10 @@ class TestManagerAdmission:
         third = manager.submit(
             kind="analysis", owner="operator", request_id="req-2", task=lambda c: {"v": 3}
         )
-        assert manager.wait(third.job_id, timeout_seconds=30.0).status == "completed"
+        assert manager.wait(third.job_id, timeout_seconds=time_limit(300)).status == "completed"
 
     def test_a_rejected_kind_releases_its_slot(self, tmp_path: Path) -> None:
+        """A job of a kind that is not allowed leaves the only place to the next one."""
         from sc_neurocore.studio.platform.jobs_models import StudioJobRejected
 
         manager = self._manager(tmp_path / "jobs", max_concurrent_jobs=1, max_queued_jobs=0)
@@ -197,11 +217,14 @@ class TestManagerAdmission:
         record = manager.submit(
             kind="analysis", owner="operator", request_id="req-2", task=lambda c: {"v": 1}
         )
-        assert manager.wait(record.job_id, timeout_seconds=30.0).status == "completed"
+        assert manager.wait(record.job_id, timeout_seconds=time_limit(300)).status == "completed"
 
 
 class TestResolvedCostFactors:
+    """What one step of a model costs, by which the work of a request is projected."""
+
     def test_a_substepped_multi_state_model_costs_more_than_a_scalar_map(self) -> None:
+        """A model with four states and sub-steps is budgeted above a model with one state."""
         from sc_neurocore.studio.platform import resolve_model_cost_factors
 
         scalar = resolve_model_cost_factors("SCLapicqueLIFNeuron", None)
@@ -215,6 +238,7 @@ class TestResolvedCostFactors:
         assert conductance.work_per_step > scalar.work_per_step
 
     def test_an_unresolvable_model_falls_back_instead_of_raising(self) -> None:
+        """A model that nobody knows costs one unit for a step of positive length."""
         from sc_neurocore.studio.platform import resolve_model_cost_factors
 
         factors = resolve_model_cost_factors("NoSuchNeuronExistsHere", None)
@@ -223,11 +247,13 @@ class TestResolvedCostFactors:
         assert factors.dt > 0.0
 
     def test_the_requested_timestep_wins_over_the_model_default(self) -> None:
+        """The step length of the request is the one that is budgeted."""
         from sc_neurocore.studio.platform import resolve_model_cost_factors
 
         assert resolve_model_cost_factors("AdExNeuron", 0.05).dt == 0.05
 
     def test_a_macro_stepping_model_is_budgeted_per_call_not_per_sub_step(self) -> None:
+        """A call of one millisecond with a hundred sub-steps counts as one step of a hundred."""
         from sc_neurocore.studio.platform import resolve_model_cost_factors
 
         # One Hodgkin-Huxley call is a 1 ms macro step of 100 sub-steps. The

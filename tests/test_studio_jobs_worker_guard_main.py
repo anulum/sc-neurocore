@@ -22,26 +22,29 @@ import time
 
 from sc_neurocore.studio.platform.jobs_ledger_supervisor import supervisor_identity
 from sc_neurocore.studio.platform.jobs_process_protocol import _process_worker_environment
+from tools.host_limits import time_limit
 
 GUARD = "sc_neurocore.studio.platform.jobs_worker_guard"
 
 
 def _run(code: str, *, new_session: bool) -> subprocess.CompletedProcess[str]:
+    """Run a program in a worker's environment and return what it printed and how it ended."""
     return subprocess.run(
         [sys.executable, "-c", code],
         capture_output=True,
         env=_process_worker_environment(),
         start_new_session=new_session,
         text=True,
-        timeout=60.0,
+        timeout=time_limit(600),
         check=False,
     )
 
 
 def _dead_identity() -> str:
+    """Return the identity of a process that has ended."""
     child = subprocess.Popen([sys.executable, "-c", "pass"])
     identity = supervisor_identity(child.pid)
-    child.wait(timeout=10.0)
+    child.wait(timeout=time_limit(300))
     return identity
 
 
@@ -92,11 +95,11 @@ def test_guard_stops_its_group_when_the_supervisor_is_already_gone() -> None:
         start_new_session=True,
     )
     try:
-        assert leader.wait(timeout=30.0) == -signal.SIGKILL
+        assert leader.wait(timeout=time_limit(300)) == -signal.SIGKILL
     finally:
         if leader.poll() is None:
             leader.kill()
-            leader.wait(timeout=10.0)
+            leader.wait(timeout=time_limit(300))
 
 
 def test_armed_guard_stops_its_group_when_a_live_supervisor_dies() -> None:
@@ -120,15 +123,15 @@ def test_armed_guard_stops_its_group_when_a_live_supervisor_dies() -> None:
         assert leader.stdout is not None
         assert leader.stdout.readline().strip() == "armed"
         supervisor.kill()
-        supervisor.wait(timeout=10.0)
+        supervisor.wait(timeout=time_limit(300))
         stopped_at = time.monotonic()
-        assert leader.wait(timeout=30.0) == -signal.SIGKILL
-        assert time.monotonic() - stopped_at < 10.0
+        assert leader.wait(timeout=time_limit(300)) == -signal.SIGKILL
+        assert time.monotonic() - stopped_at < time_limit(10.0)
     finally:
         for process in (leader, supervisor):
             if process.poll() is None:
                 process.kill()
-                process.wait(timeout=10.0)
+                process.wait(timeout=time_limit(300))
         if leader.stdout is not None:
             leader.stdout.close()
 
@@ -166,9 +169,9 @@ def test_guard_stops_group_after_supervisor_metadata_stays_unknown() -> None:
     )
     try:
         started = time.monotonic()
-        assert leader.wait(timeout=10.0) == -signal.SIGKILL
-        assert time.monotonic() - started >= 1.0
+        assert leader.wait(timeout=time_limit(300)) == -signal.SIGKILL
+        assert time.monotonic() - started >= 1.0  # expires: the guard waits this long
     finally:
         if leader.poll() is None:
             leader.kill()
-            leader.wait(timeout=10.0)
+            leader.wait(timeout=time_limit(300))

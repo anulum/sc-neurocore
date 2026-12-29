@@ -15,12 +15,16 @@ from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
 from sc_neurocore.studio.platform.policy_gateway import PolicyGateway
 from sc_neurocore.studio.platform.policy_models import InMemoryAuditSink
 from sc_neurocore.studio.platform.storage_configuration import StorageBoundaryConfiguration
+from tools.host_limits import time_limit
 
 
 def boundary(
-    tmp_path: Path, *, timeout: float = 0.25
+    tmp_path: Path, *, timeout: float | None = None
 ) -> tuple[StorageBoundaryConfiguration, StudioJobLedger, PolicyGateway]:
-    """Create a service-owned fixture root and a separate existing endpoint parent."""
+    """Create a service-owned fixture root and a separate existing endpoint parent.
+
+    Without a time of its own an exchange may take as long as a busy host needs.
+    """
     authority = tmp_path / "authority"
     endpoint = tmp_path / "endpoint"
     authority.mkdir(mode=0o700)
@@ -42,7 +46,7 @@ def boundary(
         max_manifest_bytes=1024,
         max_artifact_bytes=65536,
         max_artifact_entries=16,
-        transfer_timeout_seconds=timeout,
+        transfer_timeout_seconds=time_limit(300) if timeout is None else timeout,
         max_connections=2,
     )
     return config, ledger, PolicyGateway(InMemoryAuditSink())

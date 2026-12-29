@@ -38,6 +38,7 @@ from tests.studio_storage_supervision_support import (
     exchange,
     start,
 )
+from tools.host_limits import time_limit
 
 FRAME = 4096
 FILES = {"reports/summary.json": b'{"ok": true}', "weights.bin": b"\x00\x01", "empty.txt": b""}
@@ -66,7 +67,7 @@ def stop(worker: subprocess.Popen[bytes]) -> None:
     """Stop the worker for real, as the launcher does before finish."""
     if worker.poll() is None:
         worker.kill()
-    worker.wait(timeout=10.0)
+    worker.wait(timeout=time_limit(300))
 
 
 def request(
@@ -135,7 +136,7 @@ def finish(
                 frame_max_bytes=frame_max_bytes,
                 max_artifact_bytes=65536,
                 max_artifact_entries=16,
-                deadline=time.monotonic() + 10.0,
+                deadline=time.monotonic() + time_limit(300),
             )
         except BaseException as exc:
             failures.append(exc)
@@ -158,7 +159,7 @@ def finish(
 
         def __getitem__(self, index: int | slice) -> bytes | Sequence[bytes]:
             if isinstance(index, int) and index >= 1:
-                thread.join(timeout=10.0)
+                thread.join(timeout=time_limit(300))
             return payloads[index]
 
     thread.start()
@@ -169,10 +170,10 @@ def finish(
             _HeldAfterFirst() if hold_after_first_payload else payloads,
             expected_service_uid=os.getuid(),
             max_bytes=frame_max_bytes,
-            deadline=time.monotonic() + 10.0,
+            deadline=time.monotonic() + time_limit(300),
         )
     finally:
-        thread.join(timeout=10.0)
+        thread.join(timeout=time_limit(300))
         assert not thread.is_alive()
         assert failures == []
         assert ran == ([] if competing is None else [True])

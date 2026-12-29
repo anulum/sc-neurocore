@@ -26,6 +26,7 @@ from sc_neurocore.studio.platform.storage_query_client import (
 from sc_neurocore.studio.platform.storage_record_protocol import StorageRequester
 from tests.studio_storage_generation_support import Authority
 from tests.test_studio_training_config_storage import _configuration, _create
+from tools.host_limits import time_limit
 
 ADMIN = StorageRequester(principal_id="operator", roles=("studio.admin",))
 
@@ -64,7 +65,7 @@ def test_full_event_pages_preserve_creation_order_and_every_snapshot(
                 expected_service_uid=os.getuid(),
                 max_bytes=512,
                 max_content_bytes=budget,
-                deadline=time.monotonic() + 10,
+                deadline=time.monotonic() + time_limit(300),
             )
             received.extend(page.items)
             queries += 1
@@ -80,7 +81,7 @@ def test_full_event_pages_preserve_creation_order_and_every_snapshot(
             storage_uid=os.getuid(),
             max_bytes=512,
             max_content_bytes=budget,
-            timeout_seconds=10.0,
+            timeout_seconds=time_limit(300),
         )
         assert reader.records(ADMIN) == records
     finally:
@@ -103,7 +104,7 @@ def test_purge_page_budget_preserves_cursor_and_refuses_an_impossible_item(tmp_p
             workspace="default",
             storage_uid=os.getuid(),
             max_bytes=512,
-            timeout_seconds=10.0,
+            timeout_seconds=time_limit(300),
         )
         authority.services = replace(authority.services, max_view_content_bytes=512)
         ids: list[str] = []

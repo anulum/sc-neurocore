@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6958
+expected_file_count = 6995
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -27891,3 +27891,151 @@ rationale = "Check how the hosted job builds the evolution helper."
 [[file]]
 path = "tests/test_fault_injection/test_layer_fault_counts.py"
 rationale = "Check bit counts across every neuron while keeping the replay length per stream."
+
+[[file]]
+path = "tests/studio_storage_finish_support.py"
+rationale = "A started job with a real worker, and a real finish exchange over a socket pair."
+
+[[file]]
+path = "tests/studio_storage_listener_support.py"
+rationale = "Build one real local listener namespace for focused Unix socket tests."
+
+[[file]]
+path = "tests/studio_storage_supervision_support.py"
+rationale = "Real ledger admission and socket-pair exchange shared by supervision tests."
+
+[[file]]
+path = "tests/test_studio_catalogue_single_build.py"
+rationale = "A page asks for the model list, its facets and a query at the same moment."
+
+[[file]]
+path = "tests/test_studio_event_runtime_environment.py"
+rationale = "Exercise real Julia initialization and runner environment file publication."
+
+[[file]]
+path = "tests/test_studio_evidence_bundle_artifact_custody.py"
+rationale = "Bind exported bytes to the source record, not merely to reader assertions."
+
+[[file]]
+path = "tests/test_studio_jobs.py"
+rationale = "Sentinel and adversarial edges for the split Studio jobs test suite."
+
+[[file]]
+path = "tests/test_studio_jobs_admission.py"
+rationale = "How many jobs run at once, and what the overflow is told."
+
+[[file]]
+path = "tests/test_studio_jobs_admission_startup.py"
+rationale = "How many jobs run at once, and what the overflow is told."
+
+[[file]]
+path = "tests/test_studio_jobs_artifacts.py"
+rationale = "Artefacts of a job: what its manifest declares, how they are read, and when a read is refused."
+
+[[file]]
+path = "tests/test_studio_jobs_contracts.py"
+rationale = "Contract edges of the job ledger and manager, driven by real inputs."
+
+[[file]]
+path = "tests/test_studio_jobs_ledger_recovery.py"
+rationale = "Leases, supervisor identity, and what recovery concludes from them."
+
+[[file]]
+path = "tests/test_studio_jobs_purge_recovery.py"
+rationale = "Storage failures during purge must not destroy a retained job's artifacts."
+
+[[file]]
+path = "tests/test_studio_jobs_purge_retry.py"
+rationale = "Public reconciliation retries committed cleanup without taking another owner's intent."
+
+[[file]]
+path = "tests/test_studio_jobs_purge_routes.py"
+rationale = "Exercise the real paginated operator route without granting purge mutation authority."
+
+[[file]]
+path = "tests/test_studio_jobs_queued_duplicates.py"
+rationale = "Two identical requests queued at once resolve to one job, never two."
+
+[[file]]
+path = "tests/test_studio_jobs_read_memory_bounds.py"
+rationale = "Oversized files must fail by contract without first allocating their contents."
+
+[[file]]
+path = "tests/test_studio_jobs_reaping.py"
+rationale = "Stopping a job has to stop the work, or say that it did not."
+
+[[file]]
+path = "tests/test_studio_jobs_registration_shutdown.py"
+rationale = "A blocked authority write must not prevent the supervisor from terminating compute."
+
+[[file]]
+path = "tests/test_studio_jobs_routes.py"
+rationale = "The routes that list jobs, show one and hand out its artefacts, with their roles and their refusals."
+
+[[file]]
+path = "tests/test_studio_jobs_shared_admission.py"
+rationale = "How many jobs run at once, and what the overflow is told."
+
+[[file]]
+path = "tests/test_studio_jobs_supervisor_metadata.py"
+rationale = "Probe failures do not prove death; an actually reaped process does."
+
+[[file]]
+path = "tests/test_studio_jobs_thread.py"
+rationale = "Jobs on a thread: what the manager refuses, and how a job ends, is cancelled or runs out of time."
+
+[[file]]
+path = "tests/test_studio_jobs_timeout_bounds.py"
+rationale = "Execution deadlines must be finite before configuration or admission has effects."
+
+[[file]]
+path = "tests/test_studio_jobs_worker_custody.py"
+rationale = "Refused registration preserves real job custody and permits a valid retry."
+
+[[file]]
+path = "tests/test_studio_jobs_worker_guard_main.py"
+rationale = "Reject malformed guard invocations and stop the group when custody is lost."
+
+[[file]]
+path = "tests/test_studio_storage_admission_protocol.py"
+rationale = "Exercise exact admission metadata over the verified Unix framing surface."
+
+[[file]]
+path = "tests/test_studio_storage_artifact_chunks.py"
+rationale = "Receive actual socket frames under independent client content and frame limits."
+
+[[file]]
+path = "tests/test_studio_storage_event_admission.py"
+rationale = "Admit full recording declarations through real sockets and durable replay."
+
+[[file]]
+path = "tests/test_studio_storage_event_api_death.py"
+rationale = "Keep the authority alive while a real API generation dies during training."
+
+[[file]]
+path = "tests/test_studio_storage_event_resume.py"
+rationale = "Compare full resumed states from actual storage, launcher and worker paths."
+
+[[file]]
+path = "tests/test_studio_storage_finish_chunks.py"
+rationale = "Transfer actual frame chunks and refuse truncation, wrong boundaries and digests."
+
+[[file]]
+path = "tests/test_studio_storage_native_event_training.py"
+rationale = "Compare complete checkpoint states from actual native and NumPy worker generations."
+
+[[file]]
+path = "tests/test_studio_storage_query_pages.py"
+rationale = "Verify complete large pages and their cursors over real SQLite and sockets."
+
+[[file]]
+path = "tests/test_studio_storage_seed_files.py"
+rationale = "Prove real Unix transfer into private files and failure cleanup."
+
+[[file]]
+path = "tests/test_studio_storage_seed_ingress.py"
+rationale = "Exercise bounded seed receipt over real Unix sockets."
+
+[[file]]
+path = "tests/test_studio_storage_transport.py"
+rationale = "Exercise storage byte framing with real Unix stream sockets."

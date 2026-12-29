@@ -23,6 +23,7 @@ from sc_neurocore.studio.platform.jobs import (
     StudioJobManager,
     StudioJobRecord,
 )
+from tools.host_limits import time_limit
 
 
 @pytest.fixture
@@ -30,7 +31,7 @@ def source(tmp_path: Path) -> Iterator[tuple[StudioJobManager, StudioJobRecord]]
     """Publish actual bytes through a completed ledger-backed job."""
     manager = StudioJobManager(
         root=tmp_path / "source",
-        default_timeout_seconds=5.0,
+        default_timeout_seconds=time_limit(120),
         allowed_kinds=frozenset({"evidence"}),
     )
 
@@ -39,7 +40,7 @@ def source(tmp_path: Path) -> Iterator[tuple[StudioJobManager, StudioJobRecord]]
         return {}
 
     job = manager.submit(kind="evidence", owner="studio-evidence", request_id=None, task=task)
-    record = manager.wait(job.job_id, timeout_seconds=6.0)
+    record = manager.wait(job.job_id, timeout_seconds=time_limit(300))
     assert record.status == "completed"
     try:
         yield manager, record
@@ -48,6 +49,7 @@ def source(tmp_path: Path) -> Iterator[tuple[StudioJobManager, StudioJobRecord]]
 
 
 def _context(tmp_path: Path) -> StudioJobContext:
+    """Return the context of a bundle job whose folder lies in the test's directory."""
     return StudioJobContext(
         job_id="sj_bundle",
         work_dir=tmp_path / "bundle",

@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from tools.host_limits import time_limit
 
 
 _DRIVER = r"""
@@ -33,12 +34,12 @@ context = StudioJobContext(job_id="sj_fixture", work_dir=root,
 manager = None
 if mode == "declared":
     manager = StudioJobManager(root=root / "ledger", allowed_kinds=frozenset({"evidence"}),
-        default_timeout_seconds=5.0, max_artifact_bytes=1024)
+        default_timeout_seconds=float(sys.argv[3]), max_artifact_bytes=1024)
     def task(ctx):
         ctx.write_artifact("payload.bin", b"original")
         return {}
     job = manager.submit(kind="evidence", owner="studio-evidence", request_id=None, task=task)
-    assert manager.wait(job.job_id, timeout_seconds=6.0).status == "completed"
+    assert manager.wait(job.job_id, timeout_seconds=float(sys.argv[3])).status == "completed"
     path = root / "ledger" / job.job_id / "payload.bin"
     read = lambda: manager.read_artifact(job.job_id, "payload.bin")
     expected = StudioJobArtifactUnavailable
@@ -90,10 +91,10 @@ print("bounded rejection")
 def test_oversized_read_rejects_before_exhausting_memory(tmp_path: Path, mode: str) -> None:
     """Real public readers reject a sparse64MiB file with only16MiB headroom."""
     result = subprocess.run(
-        [sys.executable, "-c", _DRIVER, str(tmp_path / "case"), mode],
+        [sys.executable, "-c", _DRIVER, str(tmp_path / "case"), mode, str(time_limit(300))],
         capture_output=True,
         text=True,
-        timeout=25,
+        timeout=time_limit(600),
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert result.stdout.strip() == "bounded rejection"

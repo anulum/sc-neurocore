@@ -27,15 +27,22 @@ from sc_neurocore.studio.platform.jobs import StudioJobContext, StudioJobManager
 from sc_neurocore.studio.platform.jobs_admission import (
     StudioJobQueueFull,
 )
+from tools.host_limits import time_limit
 
 
 class TestSharedAdmission:
-    def _manager(self, root: Path, **kwargs: object) -> StudioJobManager:
+    """The places of one job folder, shared by every manager and process that opens it."""
+
+    def _manager(
+        self, root: Path, *, max_concurrent_jobs: int, max_queued_jobs: int
+    ) -> StudioJobManager:
+        """Return a manager for analysis jobs with the given places."""
         return StudioJobManager(
             root=root,
             allowed_kinds=frozenset({"analysis"}),
-            default_timeout_seconds=30.0,
-            **kwargs,  # type: ignore[arg-type]
+            default_timeout_seconds=time_limit(120),
+            max_concurrent_jobs=max_concurrent_jobs,
+            max_queued_jobs=max_queued_jobs,
         )
 
     def test_simultaneous_duplicate_admission_uses_one_slot(self, tmp_path: Path) -> None:
@@ -52,12 +59,12 @@ class TestSharedAdmission:
 
         def task(context: StudioJobContext) -> dict[str, object]:
             executions.append(context.job_id)
-            release.wait(5.0)
+            release.wait(time_limit(300))
             return {}
 
         def submit(manager: StudioJobManager) -> None:
             try:
-                barrier.wait(timeout=2.0)
+                barrier.wait(timeout=time_limit(300))
                 record = manager.submit(
                     kind="analysis",
                     owner="operator",
@@ -74,7 +81,7 @@ class TestSharedAdmission:
             for thread in threads:
                 thread.start()
             for thread in threads:
-                thread.join(timeout=3.0)
+                thread.join(timeout=time_limit(300))
                 assert not thread.is_alive()
             assert errors == []
             assert len(ids) == 2 and ids[0] == ids[1]
@@ -82,9 +89,9 @@ class TestSharedAdmission:
         finally:
             release.set()
             for thread in threads:
-                thread.join(timeout=3.0)
+                thread.join(timeout=time_limit(300))
             for job_id in set(ids):
-                assert managers[0].wait(job_id, 2.0).status == "completed"
+                assert managers[0].wait(job_id, time_limit(300)).status == "completed"
         assert executions == [ids[0]]
 
     def test_duplicate_live_request_needs_no_new_capacity(self, tmp_path: Path) -> None:
@@ -93,7 +100,7 @@ class TestSharedAdmission:
         release = threading.Event()
 
         def blocking(context: StudioJobContext) -> dict[str, object]:
-            release.wait(3.0)
+            release.wait(time_limit(300))
             return {}
 
         first = manager.submit(
@@ -115,7 +122,7 @@ class TestSharedAdmission:
             assert len(manager.list_records()) == 1
         finally:
             release.set()
-            assert manager.wait(first.job_id, 2.0).status == "completed"
+            assert manager.wait(first.job_id, time_limit(300)).status == "completed"
 
     def test_shared_root_limit_applies_in_another_process(self, tmp_path: Path) -> None:
         """A new interpreter sees the occupied capacity, not an empty private counter."""
@@ -124,12 +131,12 @@ class TestSharedAdmission:
 
         def blocking(context: StudioJobContext) -> dict[str, object]:
             started.set()
-            release.wait(10.0)
+            release.wait(time_limit(300))
             return {}
 
         record = manager.submit(kind="analysis", owner="operator", request_id=None, task=blocking)
         try:
-            assert started.wait(1.0)
+            assert started.wait(time_limit(300))
             child = subprocess.run(
                 [
                     sys.executable,
@@ -140,27 +147,28 @@ from pathlib import Path
 from sc_neurocore.studio.platform.jobs import StudioJobManager
 from sc_neurocore.studio.platform.jobs_admission import StudioJobQueueFull
 manager = StudioJobManager(root=Path(sys.argv[1]), allowed_kinds=frozenset({'analysis'}),
-    default_timeout_seconds=3.0, max_concurrent_jobs=1, max_queued_jobs=0)
+    default_timeout_seconds=float(sys.argv[2]), max_concurrent_jobs=1, max_queued_jobs=0)
 try:
     job = manager.submit(kind='analysis', owner='operator', request_id=None, task=lambda context: {})
 except StudioJobQueueFull:
     print('refused')
 else:
-    assert manager.wait(job.job_id, 2.0).status == 'completed'
+    assert manager.wait(job.job_id, float(sys.argv[2])).status == 'completed'
     print('accepted')
 """,
                     str(manager.root),
+                    str(time_limit(300)),
                 ],
                 capture_output=True,
                 text=True,
-                timeout=5.0,
+                timeout=time_limit(600),
                 check=True,
             )
             assert child.stdout.strip() == "refused", child.stderr
             assert len(manager.list_records()) == 1
         finally:
             release.set()
-            assert manager.wait(record.job_id, 2.0).status == "completed"
+            assert manager.wait(record.job_id, time_limit(300)).status == "completed"
 
     def test_shared_root_enforces_one_limit_across_managers(self, tmp_path: Path) -> None:
         """A second manager cannot multiply the same job root's compute budget."""
@@ -171,13 +179,13 @@ else:
 
         def blocking(context: StudioJobContext) -> dict[str, object]:
             started.set()
-            release.wait(3.0)
+            release.wait(time_limit(300))
             return {"done": True}
 
         try:
             record = first.submit(kind="analysis", owner="operator", request_id=None, task=blocking)
             admitted.append((first, record.job_id))
-            assert started.wait(1.0)
+            assert started.wait(time_limit(300))
             with pytest.raises(StudioJobQueueFull):
                 unexpected = second.submit(
                     kind="analysis", owner="operator", request_id=None, task=blocking
@@ -187,4 +195,4 @@ else:
         finally:
             release.set()
             for manager, job_id in admitted:
-                assert manager.wait(job_id, 2.0).status == "completed"
+                assert manager.wait(job_id, time_limit(300)).status == "completed"

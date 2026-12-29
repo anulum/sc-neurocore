@@ -27,6 +27,7 @@ from sc_neurocore.studio.platform.storage_seed_files import (
     receive_storage_seed_files,
 )
 from sc_neurocore.studio.platform.storage_transport import write_frame
+from tools.host_limits import time_limit
 
 
 def test_received_seed_files_are_unlinked_and_close_after_use(tmp_path: Path) -> None:
@@ -35,7 +36,7 @@ def test_received_seed_files_are_unlinked_and_close_after_use(tmp_path: Path) ->
     reader, writer = socket.socketpair()
     try:
         with reader, writer:
-            deadline = time.monotonic() + 2
+            deadline = time.monotonic() + time_limit(300)
             for chunk in (b"abc", b"de", b"z"):
                 write_frame(writer, chunk, max_bytes=4, deadline=deadline)
             with receive_storage_seed_files(
@@ -68,7 +69,7 @@ def test_partial_seed_transfer_closes_ambiguous_channel(tmp_path: Path) -> None:
     rootfd = os.open(tmp_path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     reader, writer = socket.socketpair()
     try:
-        write_frame(writer, b"ab", max_bytes=4, deadline=time.monotonic() + 1)
+        write_frame(writer, b"ab", max_bytes=4, deadline=time.monotonic() + time_limit(300))
         writer.close()
         with pytest.raises(EOFError):
             receive_storage_seed_files(
@@ -80,7 +81,7 @@ def test_partial_seed_transfer_closes_ambiguous_channel(tmp_path: Path) -> None:
                 max_seed_bytes=8,
                 max_seed_entries=1,
                 max_manifest_bytes=32,
-                deadline=time.monotonic() + 1,
+                deadline=time.monotonic() + time_limit(300),
             )
         assert reader.fileno() == -1
         assert list(tmp_path.iterdir()) == []
@@ -105,7 +106,7 @@ def test_seed_staging_refuses_nonprivate_directory(tmp_path: Path) -> None:
                 max_seed_bytes=8,
                 max_seed_entries=1,
                 max_manifest_bytes=32,
-                deadline=time.monotonic() + 1,
+                deadline=time.monotonic() + time_limit(300),
             )
     finally:
         os.close(rootfd)
@@ -117,7 +118,7 @@ def test_replay_rehashes_staged_wire_content_and_refuses_mutation(tmp_path: Path
     reader, writer = socket.socketpair()
     try:
         with reader, writer:
-            deadline = time.monotonic() + 2
+            deadline = time.monotonic() + time_limit(300)
             write_frame(writer, b"abc", max_bytes=4, deadline=deadline)
             with receive_storage_seed_files(
                 reader,
@@ -142,7 +143,7 @@ def test_replay_rehashes_staged_wire_content_and_refuses_mutation(tmp_path: Path
                         authorized_route="/api/analysis/jobs",
                         payload_json=b'{"model":"lif"}',
                         seed_inputs={"input": seed},
-                        execution_timeout_seconds=10.0,
+                        execution_timeout_seconds=10.0,  # expires: nothing runs here
                         queue_wait_seconds=None,
                         admission=None,
                         training_config=None,

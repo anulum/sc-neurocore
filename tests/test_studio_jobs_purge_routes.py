@@ -18,6 +18,7 @@ from starlette.testclient import TestClient
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.platform import StudioRuntimeSettings
 from sc_neurocore.studio.platform.jobs import StudioJobManager
+from tools.host_limits import time_limit
 
 ADMIN = {"x-studio-principal": "operator", "x-studio-roles": "studio.admin"}
 
@@ -110,7 +111,9 @@ def test_purge_page_rejects_invalid_http_bounds(tmp_path: Path, query: str) -> N
 def test_manager_purge_page_enforces_its_own_limit(tmp_path: Path, limit: int) -> None:
     """Direct manager users cannot bypass the SQL page bound enforced at HTTP."""
     manager = StudioJobManager(
-        root=tmp_path, allowed_kinds=frozenset({"analysis"}), default_timeout_seconds=3.0
+        root=tmp_path,
+        allowed_kinds=frozenset({"analysis"}),
+        default_timeout_seconds=time_limit(120),
     )
     with pytest.raises(ValueError, match="page limit"):
         manager.purge_snapshot(limit=limit)

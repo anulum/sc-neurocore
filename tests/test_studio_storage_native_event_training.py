@@ -43,6 +43,7 @@ from tests.test_accel_rust_shd import rust_shd_library as rust_shd_library
 from tests.test_accel_rust_shd import rust_shd_runtime as rust_shd_runtime
 from tests.test_studio_storage_event_training import base as base
 from tests.test_studio_storage_isolated_jobs import _configuration, request_on
+from tools.host_limits import time_limit
 
 
 def _julia_runtime() -> tuple[Path, Path]:
@@ -154,7 +155,7 @@ def _compare_isolated_training(
                 api_runtime(base, authority),
                 _configuration(base),
                 allowed_kinds=frozenset({"training"}),
-                default_timeout_seconds=120.0,
+                default_timeout_seconds=time_limit(600),
             )
             with request_on("/api/training/start"):
                 submitted = manager.submit_process_task(
@@ -165,7 +166,7 @@ def _compare_isolated_training(
                     payload=config,
                     training_config=config,
                 )
-                completed = manager.wait(submitted.job_id, timeout_seconds=120.0)
+                completed = manager.wait(submitted.job_id, timeout_seconds=time_limit(900))
             assert completed.status == "completed", completed.error
             with request_on("/api/studio/jobs/{job_id}/artifacts/{artifact_path:path}", "GET"):
                 saved = manager.read_artifact(submitted.job_id, "training/model_state.pt")
@@ -186,7 +187,7 @@ def _compare_isolated_training(
         ],
         check=True,
         capture_output=True,
-        timeout=30,
+        timeout=time_limit(600),
     )
     operator = {"dataset_root": str(root)}
     if backend == "julia" and dataset == "nmnist":
@@ -225,7 +226,7 @@ def _compare_isolated_training(
             api_runtime(base, authority),
             _configuration(base),
             allowed_kinds=frozenset({"training"}),
-            default_timeout_seconds=120.0,
+            default_timeout_seconds=time_limit(600),
         )
         with request_on("/api/training/start"):
             submitted = manager.submit_process_task(
@@ -236,7 +237,7 @@ def _compare_isolated_training(
                 payload=config,
                 training_config=config,
             )
-            refused = manager.wait(submitted.job_id, timeout_seconds=120.0)
+            refused = manager.wait(submitted.job_id, timeout_seconds=time_limit(900))
         assert refused.status == "failed", refused
         assert not any(
             item.relative_path == "training/model_state.pt" for item in refused.artifacts

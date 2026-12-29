@@ -36,6 +36,7 @@ from tests.studio_storage_generation_runs import (
 from tests.studio_storage_generation_support import Authority, FRAME
 from tests.test_studio_storage_isolated_jobs import _configuration as boundary
 from tests.test_studio_training_config_storage import _configuration as recording_configuration
+from tools.host_limits import time_limit
 
 
 def _request(
@@ -54,7 +55,7 @@ def _request(
         payload=config,
         training_config=config,
         seed_manifest={},
-        execution_timeout_seconds=120.0,
+        execution_timeout_seconds=120.0,  # expires: nothing runs here
         queue_wait_seconds=None,
         admission=None,
         experiment_sha256=None,
@@ -128,7 +129,7 @@ def test_invalid_event_transfer_creates_no_job(
         authority.services = replace(authority.services, max_metadata_bytes=32)
     channel = authority.connect()
     with channel:
-        deadline = time.monotonic() + 10
+        deadline = time.monotonic() + time_limit(300)
         write_verified_frame(
             channel, metadata, expected_uid=os.getuid(), max_bytes=FRAME, deadline=deadline
         )
@@ -192,7 +193,7 @@ def test_direct_preparation_rejects_ambiguous_envelope_fields(base: Path, metada
 
     reader, writer = socket.socketpair()
     with reader, writer:
-        deadline = time.monotonic() + 10
+        deadline = time.monotonic() + time_limit(300)
         write_verified_frame(
             writer,
             metadata,

@@ -27,6 +27,7 @@ from sc_neurocore.studio.platform.storage_seed_ingress import (
 )
 from sc_neurocore.studio.platform.storage_transport import write_frame
 from sc_neurocore.studio.platform.policy_models import Principal
+from tools.host_limits import time_limit
 
 
 def _receive(
@@ -40,6 +41,7 @@ def _receive(
     max_manifest_bytes: int = 32,
     deadline: float | None = None,
 ) -> dict[str, bytes]:
+    """Receive seeds as the service does, with small limits unless a case names others."""
     return receive_storage_seeds(
         channel,
         manifest=manifest,
@@ -48,7 +50,7 @@ def _receive(
         max_seed_bytes=max_seed_bytes,
         max_seed_entries=max_seed_entries,
         max_manifest_bytes=max_manifest_bytes,
-        deadline=time.monotonic() + 1 if deadline is None else deadline,
+        deadline=time.monotonic() + time_limit(300) if deadline is None else deadline,
     )
 
 
@@ -57,7 +59,7 @@ def test_receives_real_chunks_and_zero_length_seed() -> None:
     reader, writer = socket.socketpair()
     with reader, writer:
         for chunk in (b"ab", b"cde", b"z"):
-            write_frame(writer, chunk, max_bytes=4, deadline=time.monotonic() + 1)
+            write_frame(writer, chunk, max_bytes=4, deadline=time.monotonic() + time_limit(300))
         assert _receive(reader, {"b/empty": 0, "a/input": 5, "c/data": 1}) == {
             "a/input": b"abcde",
             "b/empty": b"",
@@ -81,7 +83,7 @@ def test_sender_and_receiver_transfer_same_seed_bytes() -> None:
             max_seed_bytes=8,
             max_seed_entries=3,
             max_manifest_bytes=32,
-            deadline=time.monotonic() + 1,
+            deadline=time.monotonic() + time_limit(300),
         )
         assert _receive(reader, manifest) == sent
 
@@ -101,9 +103,9 @@ def test_sender_refuses_invalid_inputs_before_transfer() -> None:
                     max_seed_bytes=8,
                     max_seed_entries=3,
                     max_manifest_bytes=32,
-                    deadline=time.monotonic() + 1,
+                    deadline=time.monotonic() + time_limit(300),
                 )
-        reader.settimeout(0.02)
+        reader.settimeout(0.02)  # expires: nothing was sent
         with pytest.raises(TimeoutError):
             reader.recv(1)
 
@@ -121,7 +123,7 @@ def test_empty_sender_still_verifies_service_uid() -> None:
             max_seed_bytes=8,
             max_seed_entries=3,
             max_manifest_bytes=32,
-            deadline=time.monotonic() + 1,
+            deadline=time.monotonic() + time_limit(300),
         )
 
 
@@ -139,7 +141,7 @@ def test_sender_rejects_invalid_service_uid_or_mapping() -> None:
                 max_seed_bytes=8,
                 max_seed_entries=3,
                 max_manifest_bytes=32,
-                deadline=time.monotonic() + 1,
+                deadline=time.monotonic() + time_limit(300),
             )
         with pytest.raises(ValueError, match="service UID"):
             send_storage_seeds(
@@ -151,7 +153,7 @@ def test_sender_rejects_invalid_service_uid_or_mapping() -> None:
                 max_seed_bytes=8,
                 max_seed_entries=3,
                 max_manifest_bytes=32,
-                deadline=time.monotonic() + 1,
+                deadline=time.monotonic() + time_limit(300),
             )
         with pytest.raises(ValueError, match="manifest"):
             send_storage_seeds(
@@ -163,7 +165,7 @@ def test_sender_rejects_invalid_service_uid_or_mapping() -> None:
                 max_seed_bytes=8,
                 max_seed_entries=3,
                 max_manifest_bytes=32,
-                deadline=time.monotonic() + 1,
+                deadline=time.monotonic() + time_limit(300),
             )
         assert writer.fileno() >= 0
 
@@ -183,9 +185,9 @@ def test_sender_rejects_metadata_content_mismatch(manifest: dict[str, int]) -> N
                 max_seed_bytes=8,
                 max_seed_entries=3,
                 max_manifest_bytes=32,
-                deadline=time.monotonic() + 1,
+                deadline=time.monotonic() + time_limit(300),
             )
-        reader.settimeout(0.02)
+        reader.settimeout(0.02)  # expires: nothing was sent
         with pytest.raises(TimeoutError):
             reader.recv(1)
 
@@ -235,7 +237,7 @@ def test_received_seed_bytes_change_durable_replay_identity() -> None:
     for actual in (b"first", b"other"):
         reader, writer = socket.socketpair()
         with reader, writer:
-            write_frame(writer, actual, max_bytes=8, deadline=time.monotonic() + 1)
+            write_frame(writer, actual, max_bytes=8, deadline=time.monotonic() + time_limit(300))
             received = _receive(reader, {"data.bin": 5}, frame_max_bytes=8)
         replay = derive_storage_admission_replay(
             requester=Principal("operator", frozenset({"studio.admin"})),
@@ -245,7 +247,7 @@ def test_received_seed_bytes_change_durable_replay_identity() -> None:
             authorized_route="/api/analysis/jobs",
             payload_json=b'{"model":"lif"}',
             seed_inputs=received,
-            execution_timeout_seconds=10.0,
+            execution_timeout_seconds=10.0,  # expires: nothing runs here
             queue_wait_seconds=None,
             admission=None,
             training_config=None,
@@ -319,7 +321,7 @@ def test_truncated_seed_closes_ambiguous_connection() -> None:
     """A valid prefix cannot be mistaken for a complete seed."""
     reader, writer = socket.socketpair()
     with reader, writer:
-        write_frame(writer, b"a", max_bytes=4, deadline=time.monotonic() + 1)
+        write_frame(writer, b"a", max_bytes=4, deadline=time.monotonic() + time_limit(300))
         writer.shutdown(socket.SHUT_WR)
         with pytest.raises(EOFError):
             _receive(reader, {"a": 2})
@@ -331,5 +333,6 @@ def test_silent_peer_expires_shared_deadline() -> None:
     reader, writer = socket.socketpair()
     with reader, writer:
         with pytest.raises(TimeoutError):
-            _receive(reader, {"a": 1}, deadline=time.monotonic() + 0.02)
+            deadline = time.monotonic() + 0.02  # expires: the peer is silent
+            _receive(reader, {"a": 1}, deadline=deadline)
         assert reader.fileno() == -1

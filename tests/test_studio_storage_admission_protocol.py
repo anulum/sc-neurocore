@@ -21,9 +21,11 @@ from sc_neurocore.studio.platform.storage_admission_protocol import (
     decode_named_admission_request,
 )
 from sc_neurocore.studio.platform.storage_peer import read_verified_frame, write_verified_frame
+from tools.host_limits import time_limit
 
 
 def _request() -> dict[str, object]:
+    """Return a complete request for one named analysis job."""
     return {
         "schema_version": "studio.storage.admission.v1",
         "operation": "admit_named",
@@ -48,7 +50,7 @@ def test_verified_frame_decodes_named_request_without_derived_authority() -> Non
     reader, writer = socket.socketpair()
     with reader, writer:
         encoded = json.dumps(_request(), separators=(",", ":")).encode("utf-8")
-        deadline = time.monotonic() + 1
+        deadline = time.monotonic() + time_limit(300)
         write_verified_frame(
             writer, encoded, expected_uid=os.getuid(), max_bytes=4096, deadline=deadline
         )

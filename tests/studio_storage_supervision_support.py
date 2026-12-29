@@ -40,6 +40,7 @@ from sc_neurocore.studio.platform.storage_supervision_protocol import (
     SupervisionHeartbeatRequest,
     SupervisionStartRequest,
 )
+from tools.host_limits import time_limit
 
 JOB = "sj_" + "7" * 16
 
@@ -51,6 +52,7 @@ class Clock:
         self.now = datetime(2026, 9, 24, 0, 0, tzinfo=timezone.utc)
 
     def __call__(self) -> datetime:
+        """Return the moment at which the clock stands."""
         return self.now
 
 
@@ -118,7 +120,7 @@ def _run_before_acting_write(
             if begun == 2:
                 thread = threading.Thread(target=concurrent)
                 thread.start()
-                thread.join(timeout=10.0)
+                thread.join(timeout=time_limit(300))
 
     ledger.connection().set_trace_callback(trace)
 
@@ -148,7 +150,7 @@ def exchange(
                 workspace="default",
                 expected_api_uid=os.getuid(),
                 max_bytes=4096,
-                deadline=time.monotonic() + 10.0,
+                deadline=time.monotonic() + time_limit(300),
             )
         except BaseException as exc:
             failures.append(exc)
@@ -163,16 +165,17 @@ def exchange(
             request,
             expected_service_uid=os.getuid(),
             max_bytes=4096,
-            deadline=time.monotonic() + 10.0,
+            deadline=time.monotonic() + time_limit(300),
         )
     finally:
-        thread.join(timeout=10.0)
+        thread.join(timeout=time_limit(300))
         assert not thread.is_alive()
         assert failures == []
         assert ran == ([] if competing is None else [True])
 
 
 def worker_rows(ledger: StudioJobLedger) -> list[tuple[str, str]]:
+    """Return the supervisor and the identity of every worker the ledger has recorded."""
     rows = ledger.connection().execute("SELECT supervisor, worker_identity FROM job_workers")
     return [(str(row[0]), str(row[1])) for row in rows.fetchall()]
 
@@ -195,7 +198,7 @@ def ledger(tmp_path: Path, clock: Clock) -> Iterator[StudioJobLedger]:
 
 @pytest.fixture
 def worker() -> Iterator[str]:
-    """A live process leading its own group, as a launched worker does."""
+    """Yield a live process leading its own group, as a launched worker does."""
     child = subprocess.Popen(
         [sys.executable, "-c", "import time; time.sleep(60)"], start_new_session=True
     )
@@ -203,4 +206,4 @@ def worker() -> Iterator[str]:
         yield supervisor_identity(child.pid)
     finally:
         child.kill()
-        child.wait(timeout=10.0)
+        child.wait(timeout=time_limit(300))

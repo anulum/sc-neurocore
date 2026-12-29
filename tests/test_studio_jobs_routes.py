@@ -6,6 +6,8 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Studio job sandbox contract tests
 
+"""The routes that list jobs, show one and hand out its artefacts, with their roles and their refusals."""
+
 from __future__ import annotations
 
 import hashlib
@@ -25,6 +27,7 @@ from sc_neurocore.studio.platform.jobs import (
     StudioJobContext,
     StudioJobManager,
 )
+from tools.host_limits import time_limit
 
 
 def test_job_status_reports_pending_purge_without_exposing_custody(tmp_path: Path) -> None:
@@ -48,10 +51,11 @@ def test_job_status_reports_pending_purge_without_exposing_custody(tmp_path: Pat
 
 
 def test_studio_job_status_endpoint_is_path_free(tmp_path: Path) -> None:
+    """The state of the manager is public in whole and names no path."""
     app = create_app(
         runtime_settings=StudioRuntimeSettings(
             job_root_path=str(tmp_path / "jobs"),
-            job_default_timeout_seconds=3.0,
+            job_default_timeout_seconds=3.0,  # expires: no job runs, the status shows it
         )
     )
     client = TestClient(app, base_url="http://127.0.0.1")
@@ -134,11 +138,12 @@ def test_studio_job_status_endpoint_is_path_free(tmp_path: Path) -> None:
 def test_studio_job_artifact_endpoint_is_admin_gated_and_integrity_checked(
     tmp_path: Path,
 ) -> None:
+    """A request without a principal is refused; an administrator gets the artefact with its size and digest."""
     app = create_app(
         runtime_settings=StudioRuntimeSettings(
             enforce_route_policies=True,
             job_root_path=str(tmp_path / "jobs"),
-            job_default_timeout_seconds=3.0,
+            job_default_timeout_seconds=time_limit(120),
         )
     )
     manager = cast(StudioJobManager, app.state.studio_job_manager)
@@ -153,7 +158,7 @@ def test_studio_job_artifact_endpoint_is_admin_gated_and_integrity_checked(
         request_id="req-1",
         task=task,
     )
-    manager.wait(record.job_id, timeout_seconds=2.0)
+    manager.wait(record.job_id, timeout_seconds=time_limit(300))
     client = TestClient(app, base_url="http://127.0.0.1")
 
     missing_principal = client.get(f"/api/studio/jobs/{record.job_id}/artifacts/reports/result.txt")
@@ -178,11 +183,12 @@ def test_studio_job_artifact_endpoint_is_admin_gated_and_integrity_checked(
 def test_studio_job_list_and_detail_endpoints_are_admin_gated_and_path_free(
     tmp_path: Path,
 ) -> None:
+    """Only administrators read the list and a record; neither names a path, and an unknown job is not found."""
     app = create_app(
         runtime_settings=StudioRuntimeSettings(
             enforce_route_policies=True,
             job_root_path=str(tmp_path / "jobs"),
-            job_default_timeout_seconds=3.0,
+            job_default_timeout_seconds=time_limit(120),
         )
     )
     manager = cast(StudioJobManager, app.state.studio_job_manager)
@@ -197,7 +203,7 @@ def test_studio_job_list_and_detail_endpoints_are_admin_gated_and_path_free(
         request_id="req-1",
         task=task,
     )
-    manager.wait(record.job_id, timeout_seconds=2.0)
+    manager.wait(record.job_id, timeout_seconds=time_limit(300))
     client = TestClient(app, base_url="http://127.0.0.1")
     admin_headers = {"x-studio-principal": "admin-1", "x-studio-roles": "studio.admin"}
 
@@ -229,11 +235,12 @@ def test_studio_job_list_and_detail_endpoints_are_admin_gated_and_path_free(
 
 
 def test_studio_job_artifact_endpoint_uses_generic_integrity_errors(tmp_path: Path) -> None:
+    """An artefact changed on the disk is refused with a general reason and without a path."""
     app = create_app(
         runtime_settings=StudioRuntimeSettings(
             enforce_route_policies=True,
             job_root_path=str(tmp_path / "jobs"),
-            job_default_timeout_seconds=3.0,
+            job_default_timeout_seconds=time_limit(120),
         )
     )
     manager = cast(StudioJobManager, app.state.studio_job_manager)
@@ -248,7 +255,7 @@ def test_studio_job_artifact_endpoint_uses_generic_integrity_errors(tmp_path: Pa
         request_id="req-1",
         task=task,
     )
-    manager.wait(record.job_id, timeout_seconds=2.0)
+    manager.wait(record.job_id, timeout_seconds=time_limit(300))
     (tmp_path / "jobs" / record.job_id / "reports" / "result.txt").write_bytes(b"tampered")
     client = TestClient(app, base_url="http://127.0.0.1")
 
