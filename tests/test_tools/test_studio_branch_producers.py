@@ -148,6 +148,19 @@ def test_empty_run_with_consistent_counts(completed: Path, tmp_path: Path) -> No
     _refuse_cases(tmp_path / "reports", completed, producer)
 
 
+def test_a_record_that_declares_an_entity_is_refused(completed: Path, tmp_path: Path) -> None:
+    """The record of the cases comes from outside, so its reader expands no entity."""
+    producer = shutil.copytree(completed, tmp_path / "declared")
+    record = producer / "cases.xml"
+    head, body = record.read_text(encoding="utf-8").split("?>", 1)
+    record.write_text(f'{head}?><!DOCTYPE r [<!ENTITY e "x">]>{body}', encoding="utf-8")
+    refused = _check(tmp_path / "reports", completed, producer)
+    assert refused.returncode == 1 and not refused.stdout
+    assert "Studio branch check failed: EntitiesForbidden(name='e'" in refused.stderr
+    assert "Traceback" not in refused.stderr
+    assert not (tmp_path / "reports").exists()
+
+
 def _refuse_cases(output: Path, complete: Path, incomplete: Path) -> None:
     """Require a refusal naming the failing producer and no staged publication."""
     refused = _check(output, complete, incomplete)

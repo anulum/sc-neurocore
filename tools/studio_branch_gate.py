@@ -25,10 +25,10 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 from typing import Any
-import xml.etree.ElementTree as ET
 
 from coverage import CoverageData
 from coverage.exceptions import CoverageException
+from defusedxml import ElementTree as ET
 
 from tools.host_limits import time_limit
 from tools.studio_guard_manifest import Expectations, expectations
