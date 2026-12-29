@@ -216,22 +216,29 @@ def test_changed_parameters_are_exported_instead_of_stale_definitions() -> None:
 
 
 @pytest.mark.parametrize(
-    "contract",
+    ("contract", "reason"),
     [
-        5,
-        "not JSON",
-        "[]",
-        "{}",
-        '{"schema_version":"unknown","nodes":[],"edges":[]}',
-        '{"schema_version":"sc-neurocore.nir-order.v1","nodes":[5],"edges":[]}',
-        '{"schema_version":"sc-neurocore.nir-order.v1","nodes":[],"edges":[]}',
+        (5, "order must be JSON text"),
+        ("not JSON", "order is not readable JSON"),
+        ('{"nodes":[],"nodes":[]}', "Duplicate NIR metadata member 'nodes'"),
+        ("[]", "order fields differ"),
+        ("{}", "order fields differ"),
+        ('{"schema_version":"unknown","nodes":[],"edges":[]}', "unsupported order schema"),
+        (
+            '{"schema_version":"sc-neurocore.nir-order.v1","nodes":[5],"edges":[]}',
+            "node order must contain names",
+        ),
+        (
+            '{"schema_version":"sc-neurocore.nir-order.v1","nodes":[],"edges":[]}',
+            "node order differs from topology",
+        ),
     ],
 )
-def test_malformed_or_stale_order_refused_at_public_import(contract: Any) -> None:
-    """Reject an order declaration that is malformed or no longer names this graph."""
+def test_malformed_or_stale_order_refused_at_public_import(contract: Any, reason: str) -> None:
+    """Reject an order that is malformed or no longer names this graph, and say why."""
     graph = _chain(nir.Linear(np.eye(4)), (4,))
     graph.metadata[GRAPH_ORDER_KEY] = contract
-    with pytest.raises(ValueError, match="graph order metadata"):
+    with pytest.raises(ValueError, match=f"^Invalid NIR graph order metadata: {reason}$"):
         from_nir(graph)
 
 
