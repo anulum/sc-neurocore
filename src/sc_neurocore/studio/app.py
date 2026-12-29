@@ -14,9 +14,10 @@ import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.requests import HTTPConnection
 
 from sc_neurocore.studio.api import build_studio_routers
 from sc_neurocore.studio.api.common import (
@@ -120,6 +121,20 @@ __all__ = [
 ]
 
 
+async def _require_declared_head(connection: HTTPConnection) -> None:
+    """Allow HEAD only when the selected Studio operation declares it.
+
+    FastAPI 0.170 can dispatch HEAD to a GET operation. The router has
+    already selected the route here, including any explicit HEAD handler.
+    A download, benchmark or event stream must not run to answer a request
+    for headers alone. WebSocket connections have no HTTP method.
+    """
+    if connection.scope.get("method") == "HEAD":
+        methods: set[str] = connection.scope["route"].methods
+        if "HEAD" not in methods:
+            raise StarletteHTTPException(405, headers={"Allow": ", ".join(sorted(methods))})
+
+
 @asynccontextmanager
 async def _close_job_manager_on_shutdown(application: FastAPI) -> AsyncIterator[None]:
     """Close the job manager's ledger connections when the application shuts down."""
@@ -148,6 +163,7 @@ def create_app(runtime_settings: StudioRuntimeSettings | None = None) -> FastAPI
         version="1.0.0",
         docs_url=None,
         redoc_url=None,
+        dependencies=[Depends(_require_declared_head)],
         lifespan=_close_job_manager_on_shutdown,
     )
     application.add_exception_handler(RequestValidationError, request_validation_error_handler)
