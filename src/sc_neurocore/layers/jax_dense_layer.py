@@ -117,8 +117,9 @@ class JaxSCDenseLayer:
             start = int(np.random.SeedSequence().generate_state(1)[0])
         else:
             start = self.seed
-        self.rng_key = jax.random.PRNGKey(start)
-        self.weights = self._initialise_weights()
+        # JAX asks for one use of each key: one draws the weights, the other goes to the noise.
+        weights_key, self.rng_key = jax.random.split(jax.random.PRNGKey(start))
+        self.weights = self._initialise_weights(weights_key)
 
     @staticmethod
     def _positive_int(name: str, value: int) -> None:
@@ -160,9 +161,9 @@ class JaxSCDenseLayer:
             if self.seed < 0 or self.seed > _MAX_JAX_SEED:
                 raise ValueError(f"seed must be in [0, {_MAX_JAX_SEED}]")
 
-    def _initialise_weights(self) -> Any:
+    def _initialise_weights(self, key: Array) -> Any:
         if self.weights is None:
-            return jax.random.normal(self.rng_key, (self.n_neurons, self.n_inputs)) * 0.1
+            return jax.random.normal(key, (self.n_neurons, self.n_inputs)) * 0.1
 
         arr = jnp.asarray(self.weights)
         if not np.issubdtype(np.dtype(arr.dtype), np.floating):

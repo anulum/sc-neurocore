@@ -15,7 +15,7 @@ from typing import Any
 import numpy as np
 import pytest
 
-pytest.importorskip("jax")
+jax = pytest.importorskip("jax")
 
 from sc_neurocore.accel.jax_backend import to_jax, to_host
 from sc_neurocore.export.onnx_exporter import SCOnnxExporter
@@ -82,6 +82,19 @@ def test_jax_dense_layers_without_a_seed_differ() -> None:
         layer.step(np.zeros(6))
     assert not np.any(to_host(first.weights) == to_host(second.weights))
     assert not np.any(to_host(first.v) == to_host(second.v))
+
+
+def test_jax_dense_layer_draws_weights_and_noise_from_keys_of_their_own() -> None:
+    """The seed is split once: one key draws the weights, the other one only the noise."""
+    weights_key, noise_key = jax.random.split(jax.random.PRNGKey(7))
+    layer = JaxSCDenseLayer(n_neurons=3, n_inputs=2, neuron_params={"noise_std": 0.5}, seed=7)
+
+    assert np.array_equal(
+        to_host(layer.weights), to_host(jax.random.normal(weights_key, (3, 2)) * 0.1)
+    )
+    layer.step(np.zeros(3, dtype=np.float32))
+    _, first = jax.random.split(noise_key)
+    assert np.allclose(to_host(layer.v), to_host(jax.random.normal(first, (3,)) * 0.5), rtol=1e-6)
 
 
 def test_jax_dense_layer_projects_input_vector_through_dense_weights() -> None:
