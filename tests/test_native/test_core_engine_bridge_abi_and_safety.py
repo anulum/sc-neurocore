@@ -13,51 +13,11 @@ from __future__ import annotations
 import ctypes as ct
 import math
 from pathlib import Path
-import shutil
-import subprocess
 
 import numpy as np
 import pytest
 
 from sc_neurocore._native import core_engine_bridge as ceb
-
-
-def _repo_root() -> Path:
-    """Return the repository root containing ``crates/core_engine``."""
-    return Path(__file__).resolve().parents[2]
-
-
-@pytest.fixture(scope="module")
-def compiled_core_engine_path(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """Return a real compiled ``libcore_engine.so`` built into a temporary target dir."""
-    if ceb._LIB_PATH.exists():
-        return ceb._LIB_PATH
-    cargo = shutil.which("cargo")
-    manifest = _repo_root() / "crates" / "core_engine" / "Cargo.toml"
-    if cargo is None or not manifest.exists():
-        pytest.fail("neither prebuilt libcore_engine.so nor cargo toolchain is available")
-    target_dir = tmp_path_factory.mktemp("core_engine_target")
-    completed = subprocess.run(
-        [
-            cargo,
-            "build",
-            "--offline",
-            "--manifest-path",
-            str(manifest),
-            "--target-dir",
-            str(target_dir),
-        ],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if completed.returncode != 0:
-        pytest.fail(f"cargo build --offline failed:\n{completed.stdout}\n{completed.stderr}")
-    so_path = target_dir / "debug" / "libcore_engine.so"
-    if not so_path.exists():
-        dylib_candidates = list((target_dir / "debug").glob("libcore_engine.*"))
-        pytest.fail(f"compiled shared library missing; found: {dylib_candidates}")
-    return so_path
 
 
 @pytest.fixture(autouse=True)

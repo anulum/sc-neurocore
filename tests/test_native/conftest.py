@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — The compiled core engine and bridges beside it
+
+"""Fixtures shared by the tests of the core-engine bridge."""
+
+from __future__ import annotations
+
+import shutil
+import subprocess
+from pathlib import Path
+from types import ModuleType
+
+import pytest
+from core_engine_bridge_support import bridge_beside
+
+from sc_neurocore._native import core_engine_bridge
+
+
+@pytest.fixture(scope="session")
+def compiled_core_engine_path(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Return the installed core engine, or build it into a temporary folder.
+
+    Parameters
+    ----------
+    tmp_path_factory : pytest.TempPathFactory
+        Place for the build.
+
+    Returns
+    -------
+    Path
+        A real ``libcore_engine.so``.
+    """
+    installed = Path(core_engine_bridge.__file__).parent / "libcore_engine.so"
+    if installed.exists():
+        return installed
+    cargo = shutil.which("cargo")
+    manifest = Path(__file__).resolve().parents[2] / "crates" / "core_engine" / "Cargo.toml"
+    if cargo is None or not manifest.exists():
+        pytest.fail("neither prebuilt libcore_engine.so nor cargo toolchain is available")
+    target = tmp_path_factory.mktemp("core_engine_target")
+    command = [cargo, "build", "--offline", "--manifest-path", str(manifest)]
+    completed = subprocess.run(
+        [*command, "--target-dir", str(target)], capture_output=True, text=True, check=False
+    )
+    if completed.returncode != 0:
+        pytest.fail(f"cargo build --offline failed:\n{completed.stdout}\n{completed.stderr}")
+    built = target / "debug" / "libcore_engine.so"
+    if not built.exists():
+        pytest.fail(f"no shared library in {sorted(built.parent.glob('libcore_engine.*'))}")
+    return built
+
+
+@pytest.fixture
+def native_bridge(tmp_path: Path, compiled_core_engine_path: Path) -> ModuleType:
+    """Return a bridge that found the compiled core engine beside itself."""
+    return bridge_beside(tmp_path / "with_engine", compiled_core_engine_path)
+
+
+@pytest.fixture
+def plain_bridge(tmp_path: Path) -> ModuleType:
+    """Return a bridge that found no library beside itself."""
+    return bridge_beside(tmp_path / "without_engine", None)
