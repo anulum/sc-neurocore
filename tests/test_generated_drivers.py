@@ -46,7 +46,7 @@ def _leaky(rest: float, tau: float, gain: float) -> EquationNeuron:
 
 def _python(directory: Path, cell: WrappedNeuron, steps: list[Step]) -> list[int]:
     """Take the steps in Python: 0 or -1 for each value, then the counts as they are read."""
-    driver = python_driver(_HOST("cell", cell.ports.parameter_widths), cell)
+    driver = python_driver(_HOST("membrane", cell.ports.parameter_widths), cell)
     answers = []
     for name, *values in steps:
         if name == "wait":
@@ -72,24 +72,24 @@ def _program(directory: Path, cell: WrappedNeuron, header: str, steps: list[Step
         if name == "wait":
             statements.append(f"transfer('t', 0, {int(values[0])});")
         elif name == "get_spikes":
-            statements.append("SHOW(cell_get_spikes());")
+            statements.append("SHOW(membrane_get_spikes());")
         elif not values:
-            statements.append(f"cell_{name}();")
+            statements.append(f"membrane_{name}();")
         else:
             value = {math.inf: "INFINITY", -math.inf: "-INFINITY"}.get(values[0], repr(values[0]))
-            statements.append(f"SHOW(cell_{name}({value.replace('nan', 'NAN')}));")
+            statements.append(f"SHOW(membrane_{name}({value.replace('nan', 'NAN')}));")
     return run_c(directory, cell, header, statements)
 
 
 def _c(directory: Path, cell: WrappedNeuron, steps: list[Step]) -> list[int]:
     """Take the steps in C with the header of the host driver."""
-    header = _HOST("cell", cell.ports.parameter_widths, language="c")
+    header = _HOST("membrane", cell.ports.parameter_widths, language="c")
     return _program(directory, cell, header, steps)
 
 
 def _riscv(directory: Path, cell: WrappedNeuron, steps: list[Step]) -> list[int]:
     """Take the steps in C with the header for a RISC-V core and a bus of its own."""
-    return _program(directory, cell, _CORE("cell", dict.fromkeys(NAMES, WIDTH)), steps)
+    return _program(directory, cell, _CORE("membrane", dict.fromkeys(NAMES, WIDTH)), steps)
 
 
 Driver = Callable[[Path, WrappedNeuron, list[Step]], list[int]]
@@ -177,7 +177,7 @@ def test_the_python_driver_reads_a_register_as_its_value(tmp_path: Path, value: 
     """A negative word comes back negative, from its encoding, the register and its bits alone."""
     model = _leaky(0.25, 4.0, 2.0)
     with WrappedNeuron(tmp_path, model, model, NAMES, WIDTH, FRACTION) as cell:
-        driver = python_driver(_HOST("cell", {"rest": WIDTH}), cell)
+        driver = python_driver(_HOST("membrane", {"rest": WIDTH}), cell)
         driver.set_rest(value)
         assert driver.decode_q(cell.read(12)) == value
         assert driver.decode_q(driver.encode_q(value)) == value
@@ -202,7 +202,7 @@ def test_a_format_that_no_register_carries_is_refused(
 ) -> None:
     """A driver writes 32-bit registers, so a wider word has none."""
     with pytest.raises(ValueError, match=reason):
-        generate("cell", params, **options)
+        generate("membrane", params, **options)
 
 
 @needs_icarus
@@ -212,15 +212,18 @@ def test_a_parameter_has_the_range_of_its_own_width(tmp_path: Path) -> None:
     model = _leaky(0.25, 4.0, 2.0)
     highest = 4.0 - 2.0**-FRACTION
     with WrappedNeuron(tmp_path, model, model, NAMES, WIDTH, FRACTION) as cell:
-        driver = python_driver(_HOST("cell", {"rest": 12}), cell)
+        driver = python_driver(_HOST("membrane", {"rest": 12}), cell)
         driver.set_rest(highest)
         with pytest.raises(ValueError, match=r"4\.0 does not fit 12 bits"):
             driver.set_rest(4.0)
         driver.set_current(4.0)
         assert [cell.read(4), cell.read(12)] == [_word(4.0), _word(highest)]
-        for header in (_HOST("cell", {"rest": 12}, language="c"), _CORE("cell", {"rest": 12})):
+        for header in (
+            _HOST("membrane", {"rest": 12}, language="c"),
+            _CORE("membrane", {"rest": 12}),
+        ):
             cell.write(12, 0)
-            body = [f"SHOW(cell_set_rest({value}));" for value in (highest, 4.0)]
+            body = [f"SHOW(membrane_set_rest({value}));" for value in (highest, 4.0)]
             assert run_c(tmp_path, cell, header, body) == [0, -1]
             assert cell.read(12) == _word(highest)
 
@@ -231,12 +234,12 @@ def test_a_format_without_fraction_bits_takes_whole_numbers(tmp_path: Path) -> N
     """The nearest whole number is written, the even one of two."""
     model = _leaky(0.25, 4.0, 2.0)
     with WrappedNeuron(tmp_path, model, model, NAMES, WIDTH, FRACTION) as cell:
-        driver = python_driver(_HOST("cell", {"rest": WIDTH}, fraction=0), cell)
+        driver = python_driver(_HOST("membrane", {"rest": WIDTH}, fraction=0), cell)
         for value, word in ((2.5, 2), (3.5, 4), (6.75, 7)):
             driver.set_rest(value)
             assert cell.read(12) == word
-        header = _CORE("cell", {"rest": WIDTH}, fraction=0)
-        assert run_c(tmp_path, cell, header, ["SHOW(cell_set_rest(3.5));"]) == [0]
+        header = _CORE("membrane", {"rest": WIDTH}, fraction=0)
+        assert run_c(tmp_path, cell, header, ["SHOW(membrane_set_rest(3.5));"]) == [0]
         assert cell.read(12) == 4
 
 
@@ -281,7 +284,7 @@ def test_register_rounding_at_both_limits(
     with WrappedNeuron(tmp_path, model, model, ("rest",), data_width, fraction) as cell:
         observed: list[int] = []
         if target == "python":
-            source = _HOST("cell", params, data_width=data_width, fraction=fraction)
+            source = _HOST("membrane", params, data_width=data_width, fraction=fraction)
             driver = python_driver(source, cell)
             for value in values:
                 try:
@@ -293,11 +296,13 @@ def test_register_rounding_at_both_limits(
                 observed.append(cell.read(12))
         else:
             header = (
-                _HOST("cell", params, language="c", data_width=data_width, fraction=fraction)
+                _HOST("membrane", params, language="c", data_width=data_width, fraction=fraction)
                 if target == "c"
-                else _CORE("cell", params, data_width=data_width, fraction=fraction)
+                else _CORE("membrane", params, data_width=data_width, fraction=fraction)
             )
-            body = [f"SHOW(cell_set_rest({value.hex()})); SHOW(mmio_read(12));" for value in values]
+            body = [
+                f"SHOW(membrane_set_rest({value.hex()})); SHOW(mmio_read(12));" for value in values
+            ]
             observed = run_c(tmp_path, cell, header, body)
         expected: list[int] = []
         register = 0
@@ -318,16 +323,16 @@ def test_riscv_sensor_current_preserves_last_word(tmp_path: Path, width: int) ->
     fraction = 16
     maximum = (1 << (width - 1)) - 1
     model = _leaky(0.25, 4.0, 2.0)
-    header = _CORE("cell", dict.fromkeys(NAMES, width), data_width=width, fraction=fraction)
+    header = _CORE("membrane", dict.fromkeys(NAMES, width), data_width=width, fraction=fraction)
     high = (maximum / (1 << fraction)).hex()
-    reader = "cell_read_current_wide" if width > 25 else "cell_read_current"
+    reader = "membrane_read_current_wide" if width > 25 else "membrane_read_current"
     sample_type = "double" if width > 25 else "float"
     board = f"{sample_type} {reader}(void) {{ return {high}; }}"
-    body = [f"SHOW(cell_set_current({reader}()));", "SHOW(mmio_read(4));"]
+    body = [f"SHOW(membrane_set_current({reader}()));", "SHOW(mmio_read(4));"]
     with WrappedNeuron(tmp_path, model, model, NAMES, width, fraction) as cell:
         assert run_c(tmp_path, cell, header, body, board_source=board) == [0, maximum]
         if width > 25:
-            legacy = "float cell_read_current(void) { return -1.5f; }"
+            legacy = "float membrane_read_current(void) { return -1.5f; }"
             expected = (-3 << (fraction - 1)) % (1 << 32)
             assert run_c(tmp_path, cell, header, body, board_source=legacy) == [0, expected]
 
@@ -335,10 +340,10 @@ def test_riscv_sensor_current_preserves_last_word(tmp_path: Path, width: int) ->
 @pytest.mark.parametrize("width", [25, 26, 32])
 def test_sensor_current_type_reaches_both_rtos_loops(width: int) -> None:
     """Both task templates must carry the selected sample without narrowing."""
-    reader = "cell_read_current_wide" if width > 25 else "cell_read_current"
+    reader = "membrane_read_current_wide" if width > 25 else "membrane_read_current"
     sample_type = "double" if width > 25 else "float"
-    freertos = _CORE("cell", {}, data_width=width, fraction=16, rtos="freertos")
-    zephyr = _CORE("cell", {}, data_width=width, fraction=16, rtos="zephyr")
+    freertos = _CORE("membrane", {}, data_width=width, fraction=16, rtos="freertos")
+    zephyr = _CORE("membrane", {}, data_width=width, fraction=16, rtos="zephyr")
     assert f"{sample_type} I = {reader}();" in freertos
-    assert "cell_set_current(I);" in freertos
-    assert f"cell_set_current({reader}());" in zephyr
+    assert "membrane_set_current(I);" in freertos
+    assert f"membrane_set_current({reader}());" in zephyr
