@@ -227,6 +227,7 @@ def test_module_entry_opens_its_real_window_and_closes_the_owned_backend(
                 time.sleep(0.025)
                 renderer = _renderer_process(application.pid)
                 identifier = _window_identifier(application.pid)
+            assert identifier == initial_identifier, "Mounting the page replaced the window."
             (tmp_path / "before-close.json").write_text(
                 json.dumps(
                     {

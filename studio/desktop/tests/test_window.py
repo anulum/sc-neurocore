@@ -14,6 +14,7 @@ import fcntl
 import json
 import os
 import signal
+import subprocess
 import time
 import urllib.request
 from collections.abc import Callable, Iterator
@@ -23,7 +24,16 @@ from pathlib import Path
 from threading import Thread
 
 import pytest
-from PySide6.QtCore import QCoreApplication, QEvent, QEventLoop, QThread, Qt, QTimer, QUrl
+from PySide6.QtCore import (
+    QCoreApplication,
+    QEvent,
+    QEventLoop,
+    QObject,
+    QThread,
+    Qt,
+    QTimer,
+    QUrl,
+)
 from PySide6.QtTest import QTest
 from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile
 from PySide6.QtWebEngineWidgets import QWebEngineView
@@ -32,6 +42,7 @@ from PySide6.QtWidgets import QLabel, QPushButton
 from sc_neurocore.studio.desktop.runtime import DesktopBackend
 from sc_neurocore.studio.desktop.configuration import DesktopConfiguration, write_configuration
 from sc_neurocore.studio.desktop.window import StudioWindow
+from tools.host_limits import time_limit
 
 pytestmark = pytest.mark.usefixtures("application")
 
@@ -120,6 +131,52 @@ def _health(backend: DesktopBackend, origin: str) -> None:
     with opener.open(origin + "/api/health", timeout=5) as response:
         assert json.loads(response.read(1024)) == {"status": "ok"}
     assert backend.returncode is None
+
+
+class _QuitKeyDuringMount(QObject):
+    """Press Ctrl+Q on the private display when the shown window receives its first new child.
+
+    Mounting the interface adds that child, so the key falls between the startup panel and
+    the browser view without a waiting time.
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.native_window: int | None = None
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        """Send one real key to the window as it is before the mount."""
+        if event.type() == QEvent.Type.ChildAdded and self.native_window is None:
+            assert isinstance(watched, StudioWindow)
+            self.native_window = int(watched.winId())
+            window = str(self.native_window)
+            for action in (
+                ["windowactivate", "--sync", window],
+                ["key", "--clearmodifiers", "ctrl+q"],
+            ):
+                subprocess.run(["xdotool", *action], check=True, timeout=time_limit(60))
+        return False
+
+
+@pytest.mark.usefixtures("window_manager")
+def test_quit_key_pressed_while_the_interface_is_mounted_closes_studio(
+    desktop_backend: DesktopBackend,
+) -> None:
+    """Keep one native window from startup to the interface, so that no key is lost.
+
+    Parameters
+    ----------
+    desktop_backend : DesktopBackend
+        Fresh owner whose admission lets the shown window mount its interface.
+    """
+    with _shown(desktop_backend) as window:
+        quit_key = _QuitKeyDuringMount()
+        window.installEventFilter(quit_key)
+        _wait(lambda: quit_key.native_window is not None)
+        assert window.instance is not None
+        assert int(window.winId()) == quit_key.native_window
+        _wait(lambda: not window.isVisible())
+        assert desktop_backend.returncode == 0
 
 
 def test_cached_previous_interface_cannot_replace_current_ui_or_erase_session(

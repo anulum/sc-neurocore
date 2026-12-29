@@ -15,6 +15,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QStandardPaths, QThread, QTimer, QUrl, Signal
 from PySide6.QtGui import QAction, QCloseEvent, QColor, QKeySequence
+from PySide6.QtQuickWidgets import QQuickWidget
 from PySide6.QtWebEngineCore import QWebEngineDownloadRequest, QWebEnginePage, QWebEngineProfile
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QFileDialog, QLabel, QMainWindow, QPushButton, QVBoxLayout, QWidget
@@ -88,6 +89,10 @@ class StudioWindow(QMainWindow):
         self._close_thread: _CloseThread | None = None
         self.setWindowTitle("SNN Studio")
         self.resize(1440, 960)
+        # The browser view draws through Qt Quick. The first such widget added to a window on
+        # screen makes Qt (6.4 and later) replace the native window, and the keys pressed until
+        # then go to the discarded one. A hidden widget from the beginning keeps one window.
+        QQuickWidget(self).hide()
         self._message("Starting Studio…")
         quit_action = QAction("Quit", self)
         quit_action.setShortcut(QKeySequence.StandardKey.Quit)
