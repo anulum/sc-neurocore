@@ -132,14 +132,18 @@ Kernel sources:
 | Mojo | `inject_{model}_c` | `src/sc_neurocore/accel/mojo/fault_injection/fault.mojo` |
 
 Each language has a generator of its own, so equal seeds do not give equal faults. The
-benchmark checks that the number of faults lies within 4σ of its binomial expectation on a
-stream of 1 Mbit; it does not check `GAUSSIAN_NOISE`.
+benchmark checks that the number of changed bits lies within 4σ of its binomial expectation on
+a stream of 1 Mbit. `GAUSSIAN_NOISE` changes a bit when the noise carries it over the threshold,
+half a unit away; at σ = 0.5 these are 15.87 % of the bits.
 
 ## 7. Speed of the kernels
 
 Median wall time of 5 calls on a stream of 1 Mbit, BER 1e-3, Gaussian σ = 0.5, with
 Python 3.12.3 and NumPy 2.2.6. The record is
-`benchmarks/results/bench_fault_injection.json`:
+`benchmarks/results/bench_fault_injection.json`. It dates from 17 April 2026, and no newer
+one is stored. `FaultInjector.inject` has changed since then and now checks every stream, so
+the Python column and the factors in the last column describe the version of April, not the
+present one:
 
 | Fault model | Python | Rust | Julia | Go | Mojo | Fastest |
 |---|---:|---:|---:|---:|---:|:---|

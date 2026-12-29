@@ -11,7 +11,7 @@
 
 For each of the 5 fault models (BIT_FLIP / STUCK_AT_0 / STUCK_AT_1 /
 DROPOUT / GAUSSIAN_NOISE), measure wall time for a single inject on a
-1 Mbit boolean array. Five backends compared:
+stream of 1 Mbit, one unsigned byte per bit. Five backends compared:
 
 1. **Python + NumPy** (the reference `FaultInjector.inject`)
 2. **Rust** via PyO3 (`py_inject_*_u8` in `sc_neurocore_engine`)
@@ -24,7 +24,8 @@ A backend that this host does not have is named with its reason and left out.
 RNG parity note: each backend uses a different RNG (NumPy PCG64, Rust
 Xoshiro256++, Julia Xoshiro, Go ChaCha8, Mojo SplitMix64) so bitwise parity is
 impossible. Parity is verified statistically — fault counts must fall
-within 4σ of Binomial(n, ber) mean on 1 Mbit streams at ber=1e-3.
+within 4σ of the binomial mean on 1 Mbit streams, at ber=1e-3 or, for
+Gaussian noise, at a standard deviation of 0.5.
 
 Usage:
     python benchmarks/bench_fault_injection.py
@@ -36,6 +37,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import math
 import platform
 import sys
 import time
@@ -190,15 +192,17 @@ def probe_mojo() -> dict:
 
 
 def _run_python(mdl: FaultModel, ber: float, rng_seed: int) -> tuple[float, int]:
-    bs = np.random.default_rng(rng_seed).integers(0, 2, N_BITS, dtype=np.uint8).astype(bool)
+    """Time the reference, which takes the strength of Gaussian noise under a name of its own."""
+    bs = np.random.default_rng(rng_seed).integers(0, 2, N_BITS, dtype=np.uint8)
     injector = FaultInjector(seed=rng_seed)
+    strength = {"noise_std" if mdl is FaultModel.GAUSSIAN_NOISE else "ber": ber}
     # warm
-    injector.inject(bs.copy(), mdl, ber)
+    injector.inject(bs.copy(), mdl, **strength)
     times: list[float] = []
     n_last = 0
     for _ in range(N_REPEATS):
         t0 = time.perf_counter()
-        _, n = injector.inject(bs.copy(), mdl, ber)
+        _, n = injector.inject(bs.copy(), mdl, **strength)
         times.append((time.perf_counter() - t0) * 1000.0)
         n_last = int(n)
     times.sort()
@@ -298,24 +302,19 @@ def _run_mojo(lib, sym: str, ber: float, rng_seed: int) -> tuple[float, int]:
 
 
 def _statistical_parity_ok(model_name: str, ber: float, n: int) -> bool:
-    """Return whether the number of faults fits the rate.
+    """Return whether the number of changed bits lies within 4σ of its binomial mean.
 
-    It lies within 4σ of the mean of Binomial(N_BITS, ber). STUCK_AT_* and DROPOUT get a loose
-    band, because they count only the bits that change, about N_BITS·ber/2.
+    BIT_FLIP changes every bit it hits, STUCK_AT_* and DROPOUT every second one of a stream with as
+    many ones as zeros. Gaussian noise with the standard deviation ``ber`` changes a bit when it
+    carries it over the threshold, which is half a unit away from zero and from one.
     """
     if model_name == "BIT_FLIP":
-        mean = N_BITS * ber
-        sigma = (N_BITS * ber * (1.0 - ber)) ** 0.5
-    elif model_name in ("STUCK_AT_0", "STUCK_AT_1", "DROPOUT"):
-        # ~half the masked bits actually change (prior 0.5 assumed)
-        mean = N_BITS * ber * 0.5
-        sigma = (N_BITS * ber * 0.5 * (1.0 - ber * 0.5)) ** 0.5
-    else:  # GAUSSIAN_NOISE — use empirical 0.5-prior flip rate near sigma=0.5
-        mean = 0.0
-        sigma = float("inf")  # skip parity for Gaussian (model-specific)
-        return True
-    lo, hi = mean - 4.0 * sigma, mean + 4.0 * sigma
-    return lo <= n <= hi
+        share = ber
+    elif model_name == "GAUSSIAN_NOISE":
+        share = math.erfc(0.5 / (ber * math.sqrt(2.0))) / 2.0
+    else:
+        share = ber * 0.5
+    return abs(n - N_BITS * share) <= 4.0 * math.sqrt(N_BITS * share * (1.0 - share))
 
 
 # ─────────────────────────── Main ────────────────────────────────────

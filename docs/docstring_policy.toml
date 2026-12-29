@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6926
+expected_file_count = 6927
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -906,6 +906,9 @@ rationale = "State how blocks join under a top module and which names they may h
 path = "tests/test_asic_flow/test_texts_of_the_caller.py"
 rationale = "Exercise the checks of names, words and paths in every generator of the ASIC flow."
 
+[[file]]
+path = "tests/test_bench_fault_injection.py"
+rationale = "The benchmark program of the fault injection kernels started for real, with a kernel that changes nothing and one that refuses, and its stored result."
 [[file]]
 path = "tests/test_bridges/test_photonic_noc_contracts.py"
 rationale = "Limits of the photonic bridge"
