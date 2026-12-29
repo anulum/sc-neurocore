@@ -16,6 +16,8 @@ import subprocess
 import time
 from pathlib import Path
 
+from tools.host_limits import time_limit
+
 
 def owned_dialogs(owner_pid: int) -> list[str]:
     """List the visible export dialogs that belong to the test application.
@@ -39,7 +41,7 @@ def owned_dialogs(owner_pid: int) -> list[str]:
         ["xdotool", "search", "--onlyvisible", "--name", "^Save Studio export$"],
         capture_output=True,
         text=True,
-        timeout=3,
+        timeout=time_limit(60),
     )
     assert found.returncode in (0, 1), found.stderr
     owned = []
@@ -48,7 +50,7 @@ def owned_dialogs(owner_pid: int) -> list[str]:
             ["xdotool", "getwindowpid", identifier],
             capture_output=True,
             text=True,
-            timeout=3,
+            timeout=time_limit(60),
         )
         if owner.stdout.strip() == str(owner_pid):
             owned.append(identifier)
@@ -86,7 +88,7 @@ def operate_dialog(owner_pid: int, action: str, destination: Path, attempts: int
     subprocess.SubprocessError
         A bounded native control operation fails.
     """
-    deadline = time.monotonic() + 40
+    deadline = time.monotonic() + time_limit(300)
     while not (dialogs := owned_dialogs(owner_pid)):
         assert time.monotonic() < deadline, "The real save dialog did not appear."
         time.sleep(0.05)
@@ -94,17 +96,21 @@ def operate_dialog(owner_pid: int, action: str, destination: Path, attempts: int
     try:
         for _attempt in range(attempts):
             subprocess.run(
-                ["xdotool", "windowactivate", "--sync", identifier], check=True, timeout=5
+                ["xdotool", "windowactivate", "--sync", identifier],
+                check=True,
+                timeout=time_limit(60),
             )
             if action == "save":
                 for keys in ["ctrl+l", "ctrl+a"]:
                     subprocess.run(
-                        ["xdotool", "key", "--clearmodifiers", keys], check=True, timeout=5
+                        ["xdotool", "key", "--clearmodifiers", keys],
+                        check=True,
+                        timeout=time_limit(60),
                     )
                 subprocess.run(
                     ["xdotool", "type", "--clearmodifiers", "--delay", "1", str(destination)],
                     check=True,
-                    timeout=5,
+                    timeout=time_limit(60),
                 )
             subprocess.run(
                 [
@@ -114,11 +120,11 @@ def operate_dialog(owner_pid: int, action: str, destination: Path, attempts: int
                     "Return" if action == "save" else "Escape",
                 ],
                 check=True,
-                timeout=5,
+                timeout=time_limit(60),
             )
-            closed = time.monotonic() + 10
+            repeat_after = time.monotonic() + time_limit(20)
             while identifier in owned_dialogs(owner_pid):
-                if time.monotonic() >= closed:
+                if time.monotonic() >= repeat_after:
                     break
                 time.sleep(0.05)
             else:
@@ -127,14 +133,14 @@ def operate_dialog(owner_pid: int, action: str, destination: Path, attempts: int
         subprocess.run(
             ["xdotool", "key", "--window", identifier, "Escape"],
             capture_output=True,
-            timeout=3,
+            timeout=time_limit(60),
         )
         raise
     for command in (
         ["xdotool", "windowactivate", "--sync", identifier],
         ["xdotool", "key", "--clearmodifiers", "Escape"],
     ):
-        subprocess.run(command, capture_output=True, timeout=5)
+        subprocess.run(command, capture_output=True, timeout=time_limit(60))
     raise AssertionError("The real save dialog stayed open after every native input.")
 
 

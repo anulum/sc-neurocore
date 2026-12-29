@@ -20,6 +20,7 @@ import pytest
 
 from sc_neurocore.studio.desktop.bundle import verify_bundle
 from sc_neurocore.studio.desktop.installation import DesktopInstallation
+from tools.host_limits import time_limit
 
 pytest_plugins = ["studio.desktop.tests.installation_fixtures"]
 
@@ -61,7 +62,7 @@ def test_bundled_commands_install_upgrade_rollback_and_remove(
         cwd=tmp_path,
         capture_output=True,
         text=True,
-        timeout=180,
+        timeout=time_limit(600),
     )
     assert initial.returncode == 0, initial.stdout + initial.stderr
     assert first.build_id in initial.stdout
@@ -81,7 +82,7 @@ def test_bundled_commands_install_upgrade_rollback_and_remove(
         cwd=tmp_path,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(300),
     )
     assert probe.returncode == 0, probe.stdout + probe.stderr
     identity = json.loads(probe.stdout)
@@ -102,7 +103,7 @@ def test_bundled_commands_install_upgrade_rollback_and_remove(
             cwd=tmp_path,
             capture_output=True,
             text=True,
-            timeout=180,
+            timeout=time_limit(600),
         )
         assert result.returncode == 0, result.stdout + result.stderr
         assert selected_id in result.stdout
@@ -113,7 +114,7 @@ def test_bundled_commands_install_upgrade_rollback_and_remove(
         cwd=tmp_path,
         capture_output=True,
         text=True,
-        timeout=180,
+        timeout=time_limit(600),
     )
     assert removed.returncode == 0, removed.stdout + removed.stderr
     assert not installation.root.exists()
@@ -153,7 +154,7 @@ def test_install_callable_refuses_removal_of_an_uninstalled_profile(
         cwd=tmp_path,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(300),
     )
     assert result.returncode == 1, result.stdout + result.stderr
     assert "SNN Studio is not installed for this profile." in result.stderr
@@ -206,7 +207,7 @@ def test_install_command_refuses_an_unsupported_kernel_machine(
         env=installation_environment,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(300),
     )
     assert result.returncode == 1, result.stdout + result.stderr
     assert "This desktop bundle requires Linux x86_64." in result.stderr

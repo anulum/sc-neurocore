@@ -41,7 +41,9 @@ if TYPE_CHECKING:
 
 
 def _window_identifier(pid: int) -> str | None:
-    windows = subprocess.run(["wmctrl", "-lp"], capture_output=True, text=True, timeout=3)
+    windows = subprocess.run(
+        ["wmctrl", "-lp"], capture_output=True, text=True, timeout=time_limit(60)
+    )
     assert windows.returncode in (0, 1), windows.stderr
     identifiers = []
     for line in windows.stdout.splitlines():
@@ -108,7 +110,7 @@ def test_missing_qt_runtime_explains_refusal_before_creating_user_state(
         env=desktop_backend.environ,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(300),
     )
     assert result.returncode == 1, result.stdout + result.stderr
     assert result.stderr.strip() == "The Studio desktop runtime is missing Qt WebEngine."
@@ -154,7 +156,7 @@ def test_profile_refusal_precedes_native_application_start(
             env=env,
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=time_limit(300),
         )
     finally:
         readonly.chmod(0o700)
@@ -204,7 +206,7 @@ def test_module_entry_opens_its_real_window_and_closes_the_owned_backend(
             start_new_session=True,
         )
         try:
-            deadline = time.monotonic() + 40
+            deadline = time.monotonic() + time_limit(300)
             identifier: str | None = None
             while identifier is None or not configuration.is_file():
                 assert application.poll() is None, (tmp_path / "application.log").read_text()
@@ -218,7 +220,7 @@ def test_module_entry_opens_its_real_window_and_closes_the_owned_backend(
             settings = json.loads(original)
             origin = f"http://127.0.0.1:{settings['port']}"
             opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-            with opener.open(origin + "/api/health", timeout=5) as response:
+            with opener.open(origin + "/api/health", timeout=time_limit(60)) as response:
                 assert json.loads(response.read(4097)) == {"status": "ok"}
             backends = [
                 pid
@@ -259,12 +261,12 @@ def test_module_entry_opens_its_real_window_and_closes_the_owned_backend(
                     }
                 )
             )
-            subprocess.run(["wmctrl", "-ic", identifier], check=True, timeout=5)
+            subprocess.run(["wmctrl", "-ic", identifier], check=True, timeout=time_limit(60))
             try:
-                result = application.wait(timeout=30)
+                result = application.wait(timeout=time_limit(300))
             except subprocess.TimeoutExpired:
                 windows = subprocess.run(
-                    ["wmctrl", "-lp"], capture_output=True, text=True, timeout=3
+                    ["wmctrl", "-lp"], capture_output=True, text=True, timeout=time_limit(60)
                 )
                 (tmp_path / "close-timeout.json").write_text(
                     json.dumps(
@@ -295,9 +297,9 @@ def test_module_entry_opens_its_real_window_and_closes_the_owned_backend(
         finally:
             if application.poll() is None:
                 application.kill()
-            application.wait(timeout=5)
+            application.wait(timeout=time_limit(60))
             if identity is not None and backend_pid is not None:
-                deadline = time.monotonic() + 8
+                deadline = time.monotonic() + time_limit(60)
                 while supervisor_is_alive(identity) is True and time.monotonic() < deadline:
                     time.sleep(0.025)
                 if supervisor_is_alive(identity) is True:

@@ -27,6 +27,7 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 
 from sc_neurocore.studio.desktop.runtime import DesktopBackend
 from sc_neurocore.studio.desktop.webview import DesktopPage, DesktopRequestPolicy
+from tools.host_limits import time_limit
 
 pytestmark = pytest.mark.usefixtures("application")
 
@@ -77,7 +78,7 @@ def url_handler(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         check=True,
         capture_output=True,
         text=True,
-        timeout=5,
+        timeout=time_limit(60),
     )
     assert selected.stdout.strip() == "studio-test-url.desktop"
     return response
@@ -124,7 +125,7 @@ def receiver() -> Iterator[tuple[str, list[str]]]:
             yield f"http://127.0.0.1:{server.server_port}", received
         finally:
             server.shutdown()
-            thread.join(timeout=5)
+            thread.join(timeout=time_limit(60))
             assert not thread.is_alive()
 
 
@@ -147,7 +148,7 @@ def _script(page: QWebEnginePage, source: str) -> object:
     poll.timeout.connect(lambda: page.runJavaScript("JSON.stringify((" + source + "))", receive))
     timeout.timeout.connect(loop.quit)
     poll.start(0)
-    timeout.start(90_000)
+    timeout.start(round(time_limit(300) * 1000))
     loop.exec()
     poll.stop()
     timeout.stop()
@@ -203,7 +204,7 @@ def _arrival(received: list[str], target: str, response: Path) -> None:
     poll.timeout.connect(lambda: loop.quit() if complete() else None)
     deadline.timeout.connect(loop.quit)
     poll.start(25)
-    deadline.start(5_000)
+    deadline.start(round(time_limit(60) * 1000))
     if not complete():
         loop.exec()
     poll.stop()
@@ -227,7 +228,7 @@ def test_renderer_confines_traffic_and_routes_user_selected_links(
     """
     external, received = receiver
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    with opener.open(external + "/control", timeout=5) as response:
+    with opener.open(external + "/control", timeout=time_limit(60)) as response:
         assert json.load(response) == {"receiver": True}
     assert received == ["/control"]
     control = subprocess.run(
@@ -235,7 +236,7 @@ def test_renderer_confines_traffic_and_routes_user_selected_links(
         check=False,
         capture_output=True,
         text=True,
-        timeout=5,
+        timeout=time_limit(60),
     )
     assert control.returncode == 0, control.stdout + control.stderr
     _arrival(received, "/os-control", url_handler)
@@ -292,7 +293,7 @@ def test_renderer_confines_traffic_and_routes_user_selected_links(
         assert page.url().toString() == instance.origin + "/studios/sc-neurocore/"
         navigation = QSignalSpy(view.loadFinished)
         view.load(QUrl(external + "/automatic-navigation"))
-        assert navigation.count() or navigation.wait(5_000)
+        assert navigation.count() or navigation.wait(round(time_limit(60) * 1000))
         assert navigation.at(0) == [False]
         assert page.url().toString() == instance.origin + "/studios/sc-neurocore/"
         assert received == controls

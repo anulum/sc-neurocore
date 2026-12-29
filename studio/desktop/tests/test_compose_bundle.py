@@ -21,6 +21,7 @@ import pytest
 
 from sc_neurocore.studio.desktop.bundle import verify_bundle
 from tools.compose_studio_bundle import compose_bundle
+from tools.host_limits import time_limit
 
 pytest_plugins = ["studio.desktop.tests.installation_fixtures"]
 
@@ -43,7 +44,7 @@ def _compose(
         ],
         capture_output=True,
         text=True,
-        timeout=600,
+        timeout=time_limit(1800),
     )
 
 

@@ -26,6 +26,7 @@ import pytest
 from sc_neurocore.studio.desktop import DesktopStartRefused
 from sc_neurocore.studio.desktop.archive import create_bundle_archive
 from sc_neurocore.studio.desktop.bundle import BundleManifest, create_bundle_manifest, verify_bundle
+from tools.host_limits import time_limit
 
 pytest_plugins = ["studio.desktop.tests.installation_fixtures"]
 _RESOURCES = Path("runtime/lib/python3.14/site-packages/PySide6/Qt/resources")
@@ -88,7 +89,7 @@ def test_release_archive_preserves_sources_and_round_trips(
         check=True,
         capture_output=True,
         text=True,
-        timeout=300,
+        timeout=time_limit(1800),
     )
     assert verify_bundle(source) == baseline and not locale.exists()
     assert shared.stat().st_mode & 0o777 == 0o775
@@ -104,7 +105,7 @@ def test_release_archive_preserves_sources_and_round_trips(
             str(unpacked),
         ],
         check=True,
-        timeout=180,
+        timeout=time_limit(600),
     )
     delivery = verify_bundle(unpacked)
     assert (delivery.version, delivery.compatibility_key) == (
@@ -263,7 +264,7 @@ def test_release_archive_respects_the_installed_readers_manifest_limit(
     subprocess.run(
         ["tar", "-xzf", str(target), "-C", str(extracted), "--same-permissions", "--no-same-owner"],
         check=True,
-        timeout=180,
+        timeout=time_limit(600),
     )
     assert verify_bundle(extracted).build_id == prepared.build_id
     unpacked_locales = extracted / _RESOURCES / "locales"

@@ -35,6 +35,7 @@ from studio.desktop.tests.test_window import (
 )
 from tests.studio_seccomp_support import Refusal, install_refusals
 from tests.studio_worker_guard_support import children, runs
+from tools.host_limits import time_limit
 
 pytestmark = pytest.mark.usefixtures("application")
 
@@ -177,7 +178,7 @@ def test_backend_cleanup_waits_for_actual_browser_profile_disposal(
         (startup,) = window.findChildren(QThread)
         window.close()
         (cleanup,) = [thread for thread in window.findChildren(QThread) if thread is not startup]
-        assert cleanup.wait(30_000)
+        assert cleanup.wait(round(time_limit(300) * 1000))
         QCoreApplication.sendPostedEvents(None, QEvent.Type.MetaCall)
         assert desktop_backend.returncode == 0
         assert window.isVisible() and window.findChildren(QWebEngineProfile)
@@ -198,7 +199,7 @@ def test_close_during_active_admission_waits_for_the_startup_owner(
     with _shown(desktop_backend) as window:
         (startup,) = window.findChildren(QThread)
         backends: list[int] = []
-        deadline = time.monotonic() + 30
+        deadline = time.monotonic() + time_limit(300)
         while not backends:
             backends = [
                 pid

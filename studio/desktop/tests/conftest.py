@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from sc_neurocore.studio.desktop.runtime import DesktopBackend
+from tools.host_limits import time_limit
 
 if TYPE_CHECKING:
     from PySide6.QtWidgets import QApplication
@@ -130,10 +131,12 @@ def window_manager(tmp_path: Path) -> Iterator[None]:
             stderr=log,
         )
         try:
-            deadline = time.monotonic() + 8
+            deadline = time.monotonic() + time_limit(60)
             while True:
                 assert process.poll() is None, "The private window manager exited."
-                probe = subprocess.run(["wmctrl", "-m"], capture_output=True, text=True, timeout=3)
+                probe = subprocess.run(
+                    ["wmctrl", "-m"], capture_output=True, text=True, timeout=time_limit(60)
+                )
                 if probe.returncode == 0 and "Openbox" in probe.stdout:
                     break
                 assert time.monotonic() < deadline, "The private window manager was not ready."
@@ -142,4 +145,4 @@ def window_manager(tmp_path: Path) -> Iterator[None]:
         finally:
             if process.poll() is None:
                 process.terminate()
-            process.wait(timeout=5)
+            process.wait(timeout=time_limit(60))

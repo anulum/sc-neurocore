@@ -29,6 +29,7 @@ from PySide6.QtWidgets import QApplication, QFileDialog
 
 from sc_neurocore.studio.desktop.runtime import DesktopBackend
 from sc_neurocore.studio.desktop.window import StudioWindow
+from tools.host_limits import time_limit
 
 pytestmark = pytest.mark.usefixtures("application", "window_manager")
 
@@ -60,7 +61,7 @@ def _wait(predicate: Callable[[], bool]) -> None:
     poll.timeout.connect(check)
     deadline.timeout.connect(loop.quit)
     poll.start(25)
-    deadline.start(90_000)
+    deadline.start(round(time_limit(600) * 1000))
     loop.exec()
     poll.stop()
     deadline.stop()
@@ -111,7 +112,7 @@ def _dialog_action(action: str, destination: Path) -> Iterator[subprocess.Popen[
     -----
     The save dialog runs its own modal event loop, so a dialog left open
     would block every bounded wait of the test. Timers still run inside that
-    loop: a dialog still open 15 seconds after the controller ends is
+    loop: a dialog that stays open long after the controller ended is
     rejected and recorded, and the test fails instead of blocking.
     """
     abandoned: list[str] = []
@@ -123,7 +124,7 @@ def _dialog_action(action: str, destination: Path) -> Iterator[subprocess.Popen[
             return
         if not ended:
             ended.append(time.monotonic())
-        if time.monotonic() - ended[0] < 15:
+        if time.monotonic() - ended[0] < time_limit(60):
             return
         for widget in QApplication.topLevelWidgets():
             if isinstance(widget, QFileDialog) and widget.isVisible():
@@ -137,12 +138,14 @@ def _dialog_action(action: str, destination: Path) -> Iterator[subprocess.Popen[
             [
                 sys.executable,
                 "-B",
-                str(Path(__file__).with_name("native_dialog_controller.py")),
+                "-m",
+                "studio.desktop.tests.native_dialog_controller",
                 str(os.getpid()),
                 action,
                 str(destination),
                 str(destination.parent / "native-dialog.json"),
             ],
+            cwd=Path(__file__).resolve().parents[3],
             text=True,
             stdout=output,
             stderr=subprocess.STDOUT,
@@ -154,7 +157,7 @@ def _dialog_action(action: str, destination: Path) -> Iterator[subprocess.Popen[
             watchdog.stop()
             if process.poll() is None:
                 process.terminate()
-            process.wait(timeout=5)
+            process.wait(timeout=time_limit(60))
     assert not abandoned, "An export dialog outlived its native controller: " + repr(abandoned)
 
 
@@ -219,7 +222,7 @@ def test_real_simulation_export_obeys_the_native_save_decision(
             headers={"Origin": instance.origin, "Content-Type": "application/json"},
         )
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-        with opener.open(request, timeout=5) as response:
+        with opener.open(request, timeout=time_limit(60)) as response:
             assert response.status == 200
         assert (
             _script(

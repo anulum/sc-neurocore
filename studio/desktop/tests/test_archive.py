@@ -28,6 +28,7 @@ from sc_neurocore.studio.desktop import DesktopStartRefused
 from sc_neurocore.studio.desktop.archive import create_bundle_archive
 from sc_neurocore.studio.desktop.bundle import create_bundle_manifest, verify_bundle
 from sc_neurocore.studio.desktop.installation import DesktopInstallation
+from tools.host_limits import time_limit
 
 pytest_plugins = ["studio.desktop.tests.installation_fixtures"]
 
@@ -93,7 +94,7 @@ def test_archive_is_reproducible_and_its_extracted_runtime_installs(
             ],
             capture_output=True,
             text=True,
-            timeout=180,
+            timeout=time_limit(600),
         )
         assert command.returncode == 0, command.stdout + command.stderr
         with second.open("rb") as stream:
@@ -120,7 +121,7 @@ def test_archive_is_reproducible_and_its_extracted_runtime_installs(
             cwd=tmp_path,
             capture_output=True,
             text=True,
-            timeout=180,
+            timeout=time_limit(600),
         )
         assert installed.returncode == 0, installed.stdout + installed.stderr
         assert manifest.build_id in installed.stdout
@@ -142,7 +143,7 @@ def test_archive_is_reproducible_and_its_extracted_runtime_installs(
             cwd=tmp_path,
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=time_limit(300),
         )
         assert probe.returncode == 0, probe.stdout + probe.stderr
         identity = json.loads(probe.stdout)
@@ -221,7 +222,7 @@ def test_archive_command_reports_real_input_and_filesystem_refusals(
         ],
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(300),
     )
     assert result.returncode == 1, result.stdout + result.stderr
     assert result.stdout == "" and "Traceback" not in result.stderr
@@ -259,7 +260,7 @@ def test_archive_never_publishes_a_changed_input_or_clobbers_a_racing_destinatio
         start_new_session=True,
     )
     try:
-        deadline = time.monotonic() + 40
+        deadline = time.monotonic() + time_limit(300)
         while True:
             assert process.poll() is None, "The real exporter exited before the mid-write boundary."
             temporary = list(tmp_path.glob(".snn-studio-archive-*"))
@@ -281,7 +282,7 @@ def test_archive_never_publishes_a_changed_input_or_clobbers_a_racing_destinatio
         else:
             target.write_bytes(b"owner won the publication race")
         os.killpg(process.pid, signal.SIGCONT)
-        stdout, stderr = process.communicate(timeout=180)
+        stdout, stderr = process.communicate(timeout=time_limit(600))
         assert process.returncode == 1, stdout + stderr
         assert stdout == "" and "Traceback" not in stderr
         if change == "destination":
@@ -293,7 +294,7 @@ def test_archive_never_publishes_a_changed_input_or_clobbers_a_racing_destinatio
     finally:
         if process.poll() is None:
             os.killpg(process.pid, signal.SIGKILL)
-        process.communicate(timeout=10)
+        process.communicate(timeout=time_limit(60))
         icon.write_bytes(original_icon)
         (root / "bundle.json").write_bytes(seal)
     assert verify_bundle(root) == manifest

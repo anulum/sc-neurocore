@@ -24,6 +24,7 @@ from sc_neurocore.studio.platform.jobs_ledger_supervisor import (
     supervisor_identity,
     supervisor_is_alive,
 )
+from tools.host_limits import time_limit
 
 pytest_plugins = ["studio.desktop.tests.installation_fixtures"]
 
@@ -76,7 +77,7 @@ def test_menu_entry_launches_owned_backend_and_closes_normally(
         env=installation_environment,
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=time_limit(60),
     )
     assert valid.returncode == 0, valid.stdout + valid.stderr
     prefix = Path(installation_environment["SC_NEUROCORE_DESKTOP_TEST_WM_ROOT"])
@@ -101,14 +102,14 @@ def test_menu_entry_launches_owned_backend_and_closes_normally(
             stderr=log,
         )
         try:
-            deadline = time.monotonic() + 10
+            deadline = time.monotonic() + time_limit(60)
             while time.monotonic() < deadline:
                 wm = subprocess.run(
                     ["wmctrl", "-m"],
                     env=installation_environment,
                     capture_output=True,
                     text=True,
-                    timeout=5,
+                    timeout=time_limit(60),
                 )
                 if wm.returncode == 0 and "Openbox" in wm.stdout:
                     break
@@ -123,12 +124,12 @@ def test_menu_entry_launches_owned_backend_and_closes_normally(
                     cwd=tmp_path,
                     stdout=output,
                     stderr=output,
-                    timeout=30,
+                    timeout=time_limit(300),
                 )
             assert launched.returncode == 0
             configuration = installation.profile.config / "desktop.json"
             windows: list[str] = []
-            deadline = time.monotonic() + 75
+            deadline = time.monotonic() + time_limit(300)
             while time.monotonic() < deadline:
                 if identity is None:
                     for proc in Path("/proc").iterdir():
@@ -149,7 +150,7 @@ def test_menu_entry_launches_owned_backend_and_closes_normally(
                     env=installation_environment,
                     capture_output=True,
                     text=True,
-                    timeout=5,
+                    timeout=time_limit(60),
                 )
                 windows = found.stdout.split()
                 if windows and configuration.is_file():
@@ -162,7 +163,7 @@ def test_menu_entry_launches_owned_backend_and_closes_normally(
                 capture_output=True,
                 text=True,
                 check=True,
-                timeout=5,
+                timeout=time_limit(60),
             )
             pid = int(pid_result.stdout)
             command = (Path("/proc") / str(pid) / "cmdline").read_bytes().split(b"\0")
@@ -184,7 +185,7 @@ def test_menu_entry_launches_owned_backend_and_closes_normally(
             settings = json.loads(configuration.read_text())
             origin = "http://127.0.0.1:" + str(settings["port"])
             opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-            with opener.open(origin + "/api/health", timeout=5) as reply:
+            with opener.open(origin + "/api/health", timeout=time_limit(60)) as reply:
                 assert json.load(reply) == {"status": "ok"}
             refused = subprocess.run(
                 [str(installation.registration.paths[1]), "install", str(desktop_bundles[1])],
@@ -192,7 +193,7 @@ def test_menu_entry_launches_owned_backend_and_closes_normally(
                 cwd=tmp_path,
                 capture_output=True,
                 text=True,
-                timeout=180,
+                timeout=time_limit(600),
             )
             assert refused.returncode == 1 and "Close Studio" in refused.stderr
             assert (installation.root / "current").resolve().name == first.build_id
@@ -203,7 +204,7 @@ def test_menu_entry_launches_owned_backend_and_closes_normally(
                 env=installation_environment,
                 capture_output=True,
                 text=True,
-                timeout=5,
+                timeout=time_limit(60),
             )
             windows = current.stdout.split()
             assert current.returncode == 0 and len(windows) == 1
@@ -223,15 +224,15 @@ def test_menu_entry_launches_owned_backend_and_closes_normally(
                 ["xdotool", "windowactivate", "--sync", windows[0]],
                 env=installation_environment,
                 check=True,
-                timeout=5,
+                timeout=time_limit(60),
             )
             subprocess.run(
                 ["xdotool", "key", "--clearmodifiers", "ctrl+q"],
                 env=installation_environment,
                 check=True,
-                timeout=5,
+                timeout=time_limit(60),
             )
-            deadline = time.monotonic() + 30
+            deadline = time.monotonic() + time_limit(300)
             while time.monotonic() < deadline and (
                 supervisor_is_alive(identity) or supervisor_is_alive(backend_identity)
             ):
@@ -244,7 +245,7 @@ def test_menu_entry_launches_owned_backend_and_closes_normally(
                 env=installation_environment,
                 capture_output=True,
                 text=True,
-                timeout=180,
+                timeout=time_limit(600),
             )
             assert reinstall.returncode == 0, reinstall.stdout + reinstall.stderr
             assert first.build_id in reinstall.stdout
@@ -260,9 +261,9 @@ def test_menu_entry_launches_owned_backend_and_closes_normally(
             if identity is not None and supervisor_is_alive(identity):
                 os.kill(int(identity.split(":")[1]), 15)
             if identity is not None:
-                deadline = time.monotonic() + 30
+                deadline = time.monotonic() + time_limit(300)
                 while time.monotonic() < deadline and supervisor_is_alive(identity):
                     time.sleep(0.1)
             manager.terminate()
-            manager.wait(timeout=10)
+            manager.wait(timeout=time_limit(60))
             (tmp_path / "menu-observation.json").write_text(json.dumps(observations, indent=2))

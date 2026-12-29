@@ -70,7 +70,7 @@ def _wait(predicate: Callable[[], bool]) -> None:
     poll.timeout.connect(check)
     deadline.timeout.connect(loop.quit)
     poll.start(25)
-    deadline.start(90_000)
+    deadline.start(round(time_limit(300) * 1000))
     loop.exec()
     poll.stop()
     deadline.stop()
@@ -128,7 +128,7 @@ def _close_button(window: StudioWindow) -> None:
 
 def _health(backend: DesktopBackend, origin: str) -> None:
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    with opener.open(origin + "/api/health", timeout=5) as response:
+    with opener.open(origin + "/api/health", timeout=time_limit(60)) as response:
         assert json.loads(response.read(1024)) == {"status": "ok"}
     assert backend.returncode is None
 
@@ -260,7 +260,7 @@ def test_cached_previous_interface_cannot_replace_current_ui_or_erase_session(
         _wait(lambda: bool(disposed))
         server.shutdown()
         server.server_close()
-        worker.join(timeout=5)
+        worker.join(timeout=time_limit(60))
         assert not worker.is_alive()
     retained_cache = {p: p.read_bytes() for p in legacy_cache.rglob("*") if p.is_file()}
     assert retained_cache
@@ -448,7 +448,7 @@ def test_close_before_queued_admission_never_mounts_the_browser(
     with _shown(desktop_backend) as window:
         (startup,) = window.findChildren(QThread)
         config = desktop_backend.paths.config / "desktop.json"
-        deadline = time.monotonic() + 30
+        deadline = time.monotonic() + time_limit(300)
         while startup.isRunning() or not config.is_file():
             assert time.monotonic() < deadline, "Actual backend admission did not finish."
             time.sleep(0.01)

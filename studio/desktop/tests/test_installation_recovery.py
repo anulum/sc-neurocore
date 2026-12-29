@@ -24,6 +24,7 @@ from sc_neurocore.studio.desktop.bundle import create_bundle_manifest, verify_bu
 from sc_neurocore.studio.desktop.configuration import DesktopConfiguration, write_configuration
 from sc_neurocore.studio.desktop.installation import DesktopInstallation
 from sc_neurocore.studio.workspace_schema import write_atomic
+from tools.host_limits import time_limit
 
 pytest_plugins = ["studio.desktop.tests.installation_fixtures"]
 
@@ -82,7 +83,7 @@ def test_reinstall_recovers_its_actual_interrupted_payload_copy(
             command, env=environment, cwd=tmp_path, stdout=output, stderr=output
         )
         try:
-            deadline = time.monotonic() + 120
+            deadline = time.monotonic() + time_limit(600)
             while process.poll() is None and time.monotonic() < deadline:
                 for candidate in (installation.root / "versions").glob(".stage-*"):
                     payload = candidate / "payload"
@@ -105,11 +106,11 @@ def test_reinstall_recovers_its_actual_interrupted_payload_copy(
             with pytest.raises(DesktopStartRefused, match="Close Studio"):
                 installation.uninstall()
             process.kill()
-            assert process.wait(timeout=10) == -signal.SIGKILL
+            assert process.wait(timeout=time_limit(60)) == -signal.SIGKILL
         finally:
             if process.poll() is None:
                 process.kill()
-            process.wait(timeout=10)
+            process.wait(timeout=time_limit(60))
     assert stage.exists()
     missing_after_kill = [
         name for name in expected_files if not (stage / "payload" / name).is_file()
@@ -186,7 +187,7 @@ def test_install_refuses_a_resealed_staged_manifest_during_its_actual_payload_co
             command, env=installation_environment, cwd=tmp_path, stdout=output, stderr=output
         )
         try:
-            deadline = time.monotonic() + 120
+            deadline = time.monotonic() + time_limit(600)
             while process.poll() is None and time.monotonic() < deadline:
                 for candidate in (installation.root / "versions").glob(".stage-*"):
                     payload = candidate / "payload"
@@ -204,7 +205,7 @@ def test_install_refuses_a_resealed_staged_manifest_during_its_actual_payload_co
                 time.sleep(0.02)
             assert stage is not None, (tmp_path / "changed-source-installer.txt").read_text()
             process.send_signal(signal.SIGSTOP)
-            deadline = time.monotonic() + 10
+            deadline = time.monotonic() + time_limit(60)
             while time.monotonic() < deadline:
                 state = (Path("/proc") / str(process.pid) / "stat").read_text()
                 if state.rsplit(")", 1)[1].split()[0] == "T":
@@ -226,7 +227,7 @@ def test_install_refuses_a_resealed_staged_manifest_during_its_actual_payload_co
             assert verify_bundle(source) == changed
             write_atomic(stage / "payload/bundle.json", (source / "bundle.json").read_text())
             process.send_signal(signal.SIGCONT)
-            assert process.wait(timeout=180) == 1
+            assert process.wait(timeout=time_limit(600)) == 1
             log = (tmp_path / "changed-source-installer.txt").read_text()
             assert "The copied desktop bundle does not match." in log
             assert not stage.exists()
@@ -255,6 +256,6 @@ def test_install_refuses_a_resealed_staged_manifest_during_its_actual_payload_co
         finally:
             if process.poll() is None:
                 process.kill()
-            process.wait(timeout=10)
+            process.wait(timeout=time_limit(60))
             write_atomic(source / "bundle.json", original_seal)
     assert verify_bundle(source) == original

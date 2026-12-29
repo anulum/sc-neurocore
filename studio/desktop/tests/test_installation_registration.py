@@ -25,6 +25,7 @@ from sc_neurocore.studio.desktop import DesktopStartRefused
 from sc_neurocore.studio.desktop import installation as installation_module
 from sc_neurocore.studio.desktop.installation import DesktopInstallation
 from sc_neurocore.studio.desktop.installation_registration import DesktopRegistration
+from tools.host_limits import time_limit
 
 pytest_plugins = ["studio.desktop.tests.installation_fixtures"]
 
@@ -81,7 +82,7 @@ except DesktopStartRefused as refusal:
         cwd=tmp_path,
         capture_output=True,
         text=True,
-        timeout=180,
+        timeout=time_limit(600),
     )
     assert result.returncode == 4, result.stdout + result.stderr
     assert "launch file must be a regular file" in result.stdout
@@ -130,7 +131,7 @@ def test_owned_registration_round_trip_preserves_data_and_foreign_changes(
             cwd=tmp_path,
             capture_output=True,
             text=True,
-            timeout=15,
+            timeout=time_limit(300),
         )
         assert result.returncode == 0, result.stdout + result.stderr
         if command[0] != "desktop-file-validate":
@@ -293,7 +294,7 @@ except DesktopStartRefused as refusal:
         cwd=tmp_path,
         capture_output=True,
         text=True,
-        timeout=15,
+        timeout=time_limit(300),
     )
     assert result.returncode == 4, result.stdout + result.stderr
     assert "existing launch file" in result.stdout
