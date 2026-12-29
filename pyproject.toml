@@ -238,7 +238,7 @@ assurance = [
     "safetensors==0.8.0",
     "tomli==2.5.0",
     "types-defusedxml==0.7.0.20261226",
-    "types-setuptools==84.2.0.20261204",
+    "types-setuptools==84.2.0.20261229",
     "pip-audit==2.10.1",
     "reuse==6.3.0",
     "urllib3>=2.8.1,<3",

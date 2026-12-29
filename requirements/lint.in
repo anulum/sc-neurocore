@@ -6,4 +6,4 @@ numpy
 safetensors==0.8.0
 tomli==2.5.0
 types-defusedxml==0.7.0.20261226
-types-setuptools==84.2.0.20261204
+types-setuptools==84.2.0.20261229

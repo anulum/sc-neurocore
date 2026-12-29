@@ -3188,9 +3188,9 @@ typer==0.27.3 \
     # via
     #   gdsfactory
     #   kfactory
-types-pyyaml==6.0.12.20261226 \
-    --hash=sha256:2d7464f60c2ebd63502e8498f3d5dd04c5eb36b22bf2610855ca9a73ed5809c3 \
-    --hash=sha256:bc72ae110960900c6538e9c1e734d8a79f322479984ed85a1dbd4e0198da20b1
+types-pyyaml==6.0.12.20261229 \
+    --hash=sha256:2b66296b12c4d482ef45177a6a3011bc6e2fb75b44cca14e772ceb39a669ffb4 \
+    --hash=sha256:2e12e227d5c8715aaa9347c150ea0605b04fbb86d136167cdd54341acc690a6f
     # via gdsfactory
 typing-extensions==4.16.0 \
     --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8 \
