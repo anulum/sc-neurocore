@@ -359,14 +359,56 @@ module sc_shd_event_axi_formal (
         end
     end
 
-    // 8. Cover witnesses:
+    // 8. An accepted start begins with an empty frame store: words written before it belong
+    //    to no frame of the new run.
+    always @(posedge clk) begin
+        if (rst_n && f_start_r)
+            assert(f_frame_buf == 560'd0);
+    end
+
+    // 9. A write with no active byte lane changes nothing and starts nothing, whatever the
+    //    core does. Offsets that take writes answer OKAY, all others SLVERR.
+    wire       f_no_lanes = f_wr_en && (S_AXI_WSTRB == 4'd0);
+    wire [6:0] f_wr_word  = f_axi_awaddr[8:2];
+    wire       f_writable = f_wr_aligned &&
+                            ((f_wr_word <= 7'h01) ||
+                             ((f_wr_word >= 7'h05) && (f_wr_word <= 7'h0A)) ||
+                             ((f_wr_word >= 7'h24) && (f_wr_word <= 7'h27)) ||
+                             (f_wr_word == 7'h2A) ||
+                             ((f_wr_word >= 7'h2E) && (f_wr_word <= 7'h3F)));
+    always @(posedge clk) begin
+        if (past_valid && $past(rst_n) && rst_n && $past(f_no_lanes)) begin
+            assert(S_AXI_BVALID);
+            assert(S_AXI_BRESP == ($past(f_writable) ? 2'b00 : 2'b10));
+            assert(!f_start_r);
+            assert(!f_frame_valid_r);
+            assert(!f_load_we_r);
+            assert(f_core_t_orig == $past(f_core_t_orig));
+            assert(f_frame_buf == $past(f_frame_buf));
+            assert(f_sealed == $past(f_sealed));
+            assert(f_load_count == $past(f_load_count));
+            assert(f_crc_state == $past(f_crc_state));
+            assert(f_expected_crc32 == $past(f_expected_crc32));
+            assert(f_crc_mismatch == $past(f_crc_mismatch));
+            assert(f_count_short == $past(f_count_short));
+            assert(f_commit_refused == $past(f_commit_refused));
+            assert(f_refused_busy == $past(f_refused_busy));
+            assert(f_refused_range == $past(f_refused_range));
+        end
+    end
+
+    // 10. Cover witnesses:
     //    - full integrity-checked load -> seal -> start -> frame_ready -> commit;
     //    - CRC mismatch refusal on seal;
     //    - refused loader write while busy;
     //    - refused out-of-range LOAD_WDATA_HI commit;
-    //    - refused SPIKE_COMMIT while !frame_ready.
+    //    - refused SPIKE_COMMIT while !frame_ready;
+    //    - an accepted start with frame words written before it;
+    //    - a write without byte lanes to SPIKE_COMMIT while a frame could be committed.
     always @(posedge clk) begin
         if (past_valid && rst_n) begin
+            cover(f_start_r && ($past(f_frame_buf) != 560'd0));
+            cover(f_no_lanes && (f_wr_word == 7'h0A) && f_core_frame_ready && !f_frame_valid_r && !f_start_r);
             cover(f_sealed && f_frame_valid_r && f_core_frame_ready);
             cover(f_crc_mismatch && !f_sealed);
             cover(f_count_short && !f_sealed && (f_load_crc32 == f_expected_crc32));

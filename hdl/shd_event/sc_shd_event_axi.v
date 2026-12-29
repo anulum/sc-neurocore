@@ -10,7 +10,8 @@
 //
 //   Offset       Dir  Name              Description
 //   -----------  ---  ----------------  ----------------------------------------------------
-//   0x000        R/W  CTRL              W: [0]=start (requires idle, sealed, 1 <= T_ORIG <= 1024)
+//   0x000        R/W  CTRL              W: [0]=start (requires idle, sealed, 1 <= T_ORIG <= 1024);
+//                                       an accepted start clears frame_buf
 //                                       R: [1]=busy, [2]=done (sticky until start),
 //                                          [3]=frame_ready, [4]=error, [5]=overflow,
 //                                          [6]=commit_refused (sticky until start)
@@ -39,6 +40,12 @@
 //   0x0B0..0x0B4 -    RESERVED          Reads 0; writes refused with SLVERR
 //   0x0B8..0x0FC W    FRAME_COUNT_0..17 Write-only (reads 0); 140 4-bit channel counts
 //                                       (FRAME_COUNT_17[31:16] == 0 enforced via SLVERR)
+//
+// Byte lanes and the frame store:
+//   A write with no active byte lane (WSTRB == 0) changes nothing and starts nothing. An offset
+//   that takes writes answers OKAY, every other one SLVERR.
+//   SPIKE_IN and FRAME_COUNT write the same frame_buf. In a frame written through both groups
+//   the last write to a channel counts.
 //
 // Integrity-checked load note:
 //   CRC-32 detects accidental transfer corruption; it does not authenticate the network.
@@ -368,13 +375,16 @@ module sc_shd_event_axi #(
     wire is_mapped_wr           = is_ctrl_w || is_t_orig_w || is_spike_in_w ||
                                   is_spike_commit_w || is_loader_rw_w || is_frame_cnt_w;
 
+    // Some offsets act on the write itself. Without an active byte lane nothing is written,
+    // so nothing may happen there either.
+    wire wr_lanes               = |S_AXI_WSTRB;
     wire start_req              = S_AXI_WSTRB[0] && S_AXI_WDATA[0];
     wire start_admissible       = !wrapper_busy && !load_we_r && sealed &&
                                   (t_orig_reg >= 16'd1) && (t_orig_reg <= T_MAX);
     wire ctrl_err               = is_ctrl_w && start_req && !start_admissible;
-    wire commit_err             = is_spike_commit_w && !status_frame_ready;
-    wire loader_busy_err        = is_loader_rw_w && (wrapper_busy || load_we_r);
-    wire loader_range_err       = is_wdata_hi_w && !loader_busy_err &&
+    wire commit_err             = is_spike_commit_w && wr_lanes && !status_frame_ready;
+    wire loader_busy_err        = is_loader_rw_w && wr_lanes && (wrapper_busy || load_we_r);
+    wire loader_range_err       = is_wdata_hi_w && wr_lanes && !loader_busy_err &&
                                   !is_valid_load_target(load_target_reg);
     wire frame_cnt17_err        = (wr_word == 6'h3F) &&
                                   ((S_AXI_WSTRB[2] && (S_AXI_WDATA[23:16] != 8'd0)) ||
@@ -443,7 +453,7 @@ module sc_shd_event_axi #(
                 end
             end
 
-            if (wr_en && !write_error) begin
+            if (wr_en && wr_lanes && !write_error) begin
                 case (wr_word)
                     6'h00: begin
                         if (start_req) begin
@@ -451,6 +461,7 @@ module sc_shd_event_axi #(
                             core_t_orig    <= t_orig_reg;
                             done_sticky    <= 1'b0;
                             commit_refused <= 1'b0;
+                            frame_buf      <= {FRAME_BITS{1'b0}};
                         end
                     end
                     6'h01: t_orig_reg <= merged_t_orig[15:0];

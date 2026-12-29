@@ -181,7 +181,9 @@ group's earlier design study as Golden Reference #0, it computes the exact same
   out-of-context synthesis and placed-and-routed implementation of
   `sc_shd_event_axi` (`P=8`, `THETA1=72`, `THETA2=51`, `V1_WIDTH=22`,
   `V2_WIDTH=17`, `CAP1=62`, `CAP2=39`, `WSHAPE=6`, `QSHAPE=12`) on
-  `xc7z020clg400-1` at a `100 MHz` (`10.000 ns`) target:
+  `xc7z020clg400-1` at a `100 MHz` (`10.000 ns`) target. The reports are of
+  23 November 2026; the completion read, the byte-lane rule and the cleared frame store came
+  into the wrapper after them, and the run has not been repeated since:
   - **Synthesised (`vivado_sc_shd_event_axi_synth_{util,hier_util,timing}_xc7z020_100mhz.rpt`):**
     `12,549 / 53,200` LUTs (`23.59%`: `12,509` logic + `40` `RAMD64E`),
     `14,068 / 106,400` FFs (`13.22%`), `21 / 140` Block RAM Tiles
@@ -218,7 +220,7 @@ group's earlier design study as Golden Reference #0, it computes the exact same
   (`0x000..0x0FC`) keeping every `0x00..0x8C` offset compatible with `hdl/pynq/sc_shd_driver.py`
   except `0x08..0x10`. Core `rst_n` is driven by `S_AXI_ARESETN` alone, `done_sticky`
   edge-detects `done`, `hdl/formal/sc_shd_event_axi.sby` proves and covers the loader,
-  reserved-offset, target-range, and stepping invariants.
+  reserved-offset, target-range, stepping, byte-lane and frame-store invariants.
   `hdl/formal/sc_shd_event_completion.sby` checks CTRL through completion, reset and
   restart with an abstract core and seal. Run both tasks from `hdl/formal` with
   `sby -f sc_shd_event_completion.sby`. The event tests also align an AXI read with
@@ -242,7 +244,7 @@ group's earlier design study as Golden Reference #0, it computes the exact same
 
 | Offset | Access | Name | Description |
 | --- | :---: | --- | --- |
-| `0x00` | R/W | `CTRL` | W: `[0]=start` (requires idle, `sealed`, `1 <= T_ORIG <= 1024`); R: `[1]=busy`, `[2]=done` (sticky), `[3]=frame_ready`, `[4]=error`, `[5]=overflow`, `[6]=commit_refused` (sticky) |
+| `0x00` | R/W | `CTRL` | W: `[0]=start` (requires idle, `sealed`, `1 <= T_ORIG <= 1024`; an accepted start clears `frame_buf`); R: `[1]=busy`, `[2]=done` (sticky), `[3]=frame_ready`, `[4]=error`, `[5]=overflow`, `[6]=commit_refused` (sticky) |
 | `0x04` | R/W | `T_ORIG` | `[15:0]` input step count (reset `250`, valid `1..1024`) |
 | `0x08..0x10` | — | `RESERVED` | Reserved on the event bitstream (the event core's layer scaling is fixed at synthesis by its parameters); read `0`; writes refused with `SLVERR` |
 | `0x14..0x24` | W | `SPIKE_IN_0..4` | Write-only (read `0`); 140 binary spike bits expanded to `{3'b000, b}` nibbles |
@@ -259,3 +261,11 @@ group's earlier design study as Golden Reference #0, it computes the exact same
 | `0xAC` | R | `LOAD_STATUS` | `[0]=sealed`, `[1]=crc_mismatch`, `[2]=refused_busy`, `[3]=refused_range` (sticky until `LOAD_CTRL.clear`), `[4]=count_short` (the last seal was refused because `LOAD_COUNT` was not the full network's 4,940 words for `P = 8`) |
 | `0xB0..0xB4` | — | `RESERVED` | Read `0`; writes refused with `SLVERR` |
 | `0xB8..0xFC` | W | `FRAME_COUNT_0..17` | Write-only (read `0`); 140 4-bit channel counts (`FRAME_COUNT_17[31:16] == 0` enforced via `SLVERR`) |
+
+A write with no active byte lane (`WSTRB == 0`) changes nothing and starts nothing: an
+offset that takes writes answers `OKAY`, every other one `SLVERR`.
+
+`SPIKE_IN_0..4` and `FRAME_COUNT_0..17` write the same frame store. Write every frame after
+the start it belongs to: an accepted start clears the store, a refused one keeps it. A
+client may leave out words that are zero. In a frame written through both groups the last
+write to a channel counts, so use one group per frame.

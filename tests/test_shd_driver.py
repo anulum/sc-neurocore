@@ -73,6 +73,9 @@ def _load_driver_module() -> ModuleType:
 drv = _load_driver_module()
 
 
+OUTPUT_OFFSETS = tuple(drv.REG_OUT_V_BASE + 4 * index for index in range(20))
+
+
 class EventAxiBusModel:
     """Deterministic register-accurate behavioural model of ``sc_shd_event_axi``."""
 
@@ -512,6 +515,67 @@ def test_load_network_and_event_inference_count_and_bool_modes() -> None:
     assert drv.REG_SPIKE_IN_4 in bool_offsets
     assert drv.REG_FRAME_COUNT_0 not in bool_offsets
     assert sum(1 for off, _ in bus.writes if off == drv.REG_SPIKE_COMMIT) == 9
+
+
+class SharedRasterBus(EventAxiBusModel):
+    """The bus model, with an owner of the raster who writes into it once the run has started."""
+
+    def __init__(self, raster: np.ndarray) -> None:
+        super().__init__()
+        self.raster = raster
+
+    def write(self, offset: int, value: int) -> None:
+        """Write the register, then let the owner of the raster change it."""
+        super().write(offset, value)
+        if offset == drv.REG_CTRL:
+            self.raster[...] = 1 if self.raster.dtype == np.bool_ else 20
+
+
+@pytest.mark.parametrize("dtype", [np.bool_, np.int64, np.uint8])
+def test_the_driver_sends_the_raster_it_has_checked(dtype: type[np.generic]) -> None:
+    """A raster that changes during the run reaches the board as it was at the call.
+
+    The changed integers lie above 15, so sending them would also cut them to a nibble
+    after the range check has passed.
+    """
+    raster = np.random.default_rng(5).integers(0, 2, size=(6, 140)).astype(dtype)
+    checked = raster.copy()
+    bus = SharedRasterBus(raster)
+    accel = drv.SHDAccelerator(bus)
+    accel.load_network(FIXTURE_NETWORK, auto_increment=True)
+
+    sums = accel.run_event(raster)
+
+    assert not np.array_equal(raster, checked)
+    assert np.array_equal(np.stack(bus.captured_frames), checked.astype(np.int64))
+    net = ref.IntNetwork.from_json(FIXTURE_NETWORK.read_text(encoding="utf-8"))
+    assert np.array_equal(sums, ref.run(net, checked.astype(np.int64)).astype(np.int32))
+
+
+class SharedRasterLegacyBus(ScriptedBus):
+    """The scripted bus, with an owner of the raster who clears it once the run has started."""
+
+    def __init__(self, raster: np.ndarray) -> None:
+        super().__init__({drv.REG_CTRL: [0x2, 0x4], **dict.fromkeys(OUTPUT_OFFSETS, 0)})
+        self.raster = raster
+
+    def write(self, offset: int, value: int) -> None:
+        """Write the register, then let the owner of the raster change it."""
+        super().write(offset, value)
+        if offset == drv.REG_CTRL:
+            self.raster[...] = 0
+
+
+def test_the_legacy_mode_sends_the_raster_of_the_call() -> None:
+    """The older wrapper gets the raster as it was at the call, too."""
+    raster = np.ones((4, 140), dtype=np.uint8)
+    bus = SharedRasterLegacyBus(raster)
+
+    drv.SHDAccelerator(bus).classify(raster)
+
+    assert not raster.any()
+    first_words = [value for offset, value in bus.writes if offset == drv.REG_SPIKE_IN_0]
+    assert first_words == [0xFFFF_FFFF] * 4 + [0] * 30
 
 
 def test_legacy_wrapper_mode_and_signed_voltages_preserved() -> None:

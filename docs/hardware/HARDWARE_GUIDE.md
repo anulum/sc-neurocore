@@ -279,6 +279,12 @@ reset can use one fresh CTRL read to check that transient. Check all error
 flags and reject persistent idle. A second read cannot identify the run
 across a restart or reset. The driver continues to reject idle without done.
 
+The 4.3.0 image also acts on writes without an active byte lane: one to
+`SPIKE_COMMIT` commits a frame, one to `LOAD_WDATA_HI` a load word. It keeps
+frame words written before a start for the first frame of the run. With that
+image, send writes with all byte lanes and write all five or all eighteen
+words of every frame, as `sc_shd_driver.py` does.
+
 ## 13. Next steps
 
 - Use BENCHMARKS.md to record performance and accuracy data.

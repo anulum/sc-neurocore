@@ -78,6 +78,9 @@ LUTRAM) on `xc7z020clg400-1` (`100 MHz` target constraint):
   analysed by static timing). Physical board execution, hardware latency, and
   power are not measured.
 
+The reports are of 23 November 2026. The completion read, the byte-lane rule and the
+cleared frame store came into the wrapper after them; the run has not been repeated since.
+
 ---
 
 ## Repeated model trajectories

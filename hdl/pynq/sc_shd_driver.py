@@ -621,7 +621,8 @@ class SHDAccelerator:
         spike_raster : np.ndarray
             2-D array of shape ``(T, 140)`` with ``1 <= T <= 1024``; either
             ``bool`` dtype (sent via ``SPIKE_IN_0..4``) or integer dtype with
-            values in ``0..15`` (sent via ``FRAME_COUNT_0..17``).
+            values in ``0..15`` (sent via ``FRAME_COUNT_0..17``). It is copied at the
+            call; a change of the array during the run does not reach the board.
         max_poll_iters : int, default 100000
             Maximum MMIO status reads per ``frame_ready`` or ``done`` wait.
 
@@ -642,7 +643,9 @@ class SHDAccelerator:
         if max_poll_iters < 1:
             raise ValueError(f"max_poll_iters must be >= 1, got {max_poll_iters}")
 
-        arr = np.asarray(spike_raster)
+        # The transfer lasts as long as the board needs. What is checked here is what is sent,
+        # so the caller's array is copied before the check and not read again.
+        arr = np.array(spike_raster)
         if arr.ndim != 2 or arr.shape[1] != N_INPUT:
             raise ValueError(f"expected (T, {N_INPUT}) raster, got shape {arr.shape}")
         t_orig = int(arr.shape[0])
@@ -653,7 +656,7 @@ class SHDAccelerator:
         if not is_bool:
             if arr.dtype.kind not in ("i", "u"):
                 raise ValueError(f"spike_raster must have bool or integer dtype, got {arr.dtype}")
-            int_arr = np.asarray(arr, dtype=np.int64)
+            int_arr = arr.astype(np.int64)
             if int(int_arr.min()) < 0 or int(int_arr.max()) > COUNT_MAX:
                 raise ValueError(
                     f"integer frame counts must lie in 0..{COUNT_MAX} before bus transfer"
@@ -700,7 +703,7 @@ class SHDAccelerator:
         Parameters
         ----------
         spike_raster : np.ndarray
-            Boolean or ``0..15`` integer array of shape ``(T, 140)``.
+            Boolean or ``0..15`` integer array of shape ``(T, 140)``, copied at the call.
         max_poll_iters : int, default 100000
             Maximum MMIO status reads per ``frame_ready`` or ``done`` wait.
 
@@ -724,7 +727,7 @@ class SHDAccelerator:
         Parameters
         ----------
         spike_raster : np.ndarray
-            Input raster of shape ``(T, 140)``.
+            Input raster of shape ``(T, 140)``, copied at the call.
         mode : {"legacy", "event"}, default "legacy"
             ``"legacy"`` targets ``sc_shd_axi_wrapper`` (30 zero-padded tail
             commits); ``"event"`` targets ``sc_shd_event_axi`` via
@@ -756,7 +759,8 @@ class SHDAccelerator:
         if max_poll_iters < 1:
             raise ValueError(f"max_poll_iters must be >= 1, got {max_poll_iters}")
 
-        t_orig = spike_raster.shape[0]
+        raster = np.array(spike_raster)
+        t_orig = raster.shape[0]
         self._mmio.write(_T_ORIG, t_orig)
 
         self._mmio.write(_CTRL, 1)
@@ -764,7 +768,7 @@ class SHDAccelerator:
         t_total = t_orig + 30
         for t in range(t_total):
             if t < t_orig:
-                row = spike_raster[t]
+                row = raster[t]
             else:
                 row = np.zeros(140, dtype=np.uint8)
 

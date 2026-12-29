@@ -340,6 +340,44 @@ module tb_sc_shd_event_axi;
         end
     endtask
 
+    // The readable registers and the frame store, in one word to compare.
+    task read_state(output [879:0] state);
+        begin
+            axi_read(ADDR_CTRL, rd_val);           state[31:0]    = rd_val;
+            axi_read(ADDR_T_ORIG, rd_val);         state[63:32]   = rd_val;
+            axi_read(ADDR_LOAD_CTRL, rd_val);      state[95:64]   = rd_val;
+            axi_read(ADDR_LOAD_TARGET, rd_val);    state[127:96]  = rd_val;
+            axi_read(ADDR_LOAD_WDATA_LO, rd_val);  state[159:128] = rd_val;
+            axi_read(ADDR_LOAD_WDATA_HI, rd_val);  state[191:160] = rd_val;
+            axi_read(ADDR_LOAD_COUNT, rd_val);     state[223:192] = rd_val;
+            axi_read(ADDR_LOAD_CRC32, rd_val);     state[255:224] = rd_val;
+            axi_read(ADDR_EXPECTED_CRC32, rd_val); state[287:256] = rd_val;
+            axi_read(ADDR_LOAD_STATUS, rd_val);    state[319:288] = rd_val;
+            state[879:320] = dut.frame_buf;
+        end
+    endtask
+
+    // A write with no active byte lane changes nothing: a mapped offset answers OKAY in every
+    // state of the core, a reserved or read-only one SLVERR as always.
+    task write_all_offsets_without_lanes;
+        reg [879:0] state_before;
+        reg [879:0] state_after;
+        reg         mapped;
+        begin
+            read_state(state_before);
+            for (k = 0; k < 64; k = k + 1) begin
+                mapped = (k <= 1) || ((k >= 5) && (k <= 10)) || ((k >= 36) && (k <= 39)) ||
+                         (k == 42) || (k >= 46);
+                axi_write_ext(k[8:0] * 9'd4, 32'hFFFF_FFFF, 4'h0, 0, 0,
+                              mapped ? RESP_OKAY : RESP_SLVERR);
+            end
+            read_state(state_after);
+            if (state_after !== state_before)
+                $fatal(1, "A write without byte lanes changed the state: %h -> %h",
+                       state_before, state_after);
+        end
+    endtask
+
     task run_negative_suite;
         reg [31:0] one_word_crc;
         reg [4:0]  saved_d2_0;
@@ -528,6 +566,20 @@ module tb_sc_shd_event_axi;
             if (dut.frame_buf[559:544] !== 16'h4321)
                 $fatal(1, "Refused FRAME_COUNT_17 write mutated frame_buf");
 
+            // 7a. Writes without byte lanes while idle, sealed and with a frame word written
+            write_all_offsets_without_lanes();
+
+            // 7b. One active byte lane is enough: its byte changes, the other ones keep their value
+            axi_write_ext(ADDR_T_ORIG, 32'hFFFF_FFAB, 4'h1, 0, 0, RESP_OKAY);
+            axi_write_ext(ADDR_T_ORIG, 32'hFFFF_CDFF, 4'h2, 0, 0, RESP_OKAY);
+            axi_read(ADDR_T_ORIG, rd_val);
+            if (rd_val !== 32'h0000_CDAB)
+                $fatal(1, "Expected T_ORIG=0xCDAB after two writes of one lane, got 0x%08x", rd_val);
+            axi_write_ext(ADDR_T_ORIG, 32'hFFFF_0002, 4'h3, 0, 0, RESP_OKAY);
+            axi_read(ADDR_T_ORIG, rd_val);
+            if (rd_val !== 32'd2)
+                $fatal(1, "Expected T_ORIG=2 after a write of two lanes, got 0x%08x", rd_val);
+
             // 8. Commit while idle (!frame_ready): SLVERR, commit_refused=1, frame_buf preserved
             axi_write_err(ADDR_SPIKE_COMMIT, 32'd1);
             axi_read(ADDR_CTRL, rd_val);
@@ -535,11 +587,15 @@ module tb_sc_shd_event_axi;
             if (dut.frame_buf[559:544] !== 16'h4321)
                 $fatal(1, "Idle refused commit cleared frame_buf");
 
-            // 9. Start T_ORIG=2: clears commit_refused; test loader busy refusal while running
-            axi_write_ok(ADDR_CTRL, 32'd1);
+            // 9. Start T_ORIG=2 through byte lane 0 alone: clears commit_refused; test loader busy
+            //    refusal while running
+            axi_write_ext(ADDR_CTRL, 32'hFFFF_FF01, 4'h1, 0, 0, RESP_OKAY);
             axi_read(ADDR_CTRL, rd_val);
             if (rd_val[6] !== 1'b0 || rd_val[1] !== 1'b1)
                 $fatal(1, "Accepted start did not clear commit_refused or set busy");
+            // 9a. The words written before the start belong to no frame of this run
+            if (dut.frame_buf !== 560'd0)
+                $fatal(1, "Accepted start kept frame words of the time before it");
 
             axi_write_err(ADDR_CTRL, 32'd1);
             axi_write_err(ADDR_LOAD_TARGET, 32'd7);
@@ -551,9 +607,23 @@ module tb_sc_shd_event_axi;
             if (rd_val !== 32'h0000_0005)
                 $fatal(1, "Expected refused_busy=1 & sealed=1 (0x5), got 0x%08x", rd_val);
 
-            // Commit frame 0, then immediately attempt back-to-back commit while !frame_ready
+            // 9b. A refused start keeps the words of the frame that is being written, and writes
+            //     without byte lanes neither commit it nor touch the loader of the busy core
             wait_frame_ready();
-            axi_write_ok(ADDR_SPIKE_COMMIT, 32'd1);
+            axi_write_ok(ADDR_FRAME_CNT_17, 32'h0000_1234);
+            axi_write_err(ADDR_CTRL, 32'd1);
+            write_all_offsets_without_lanes();
+            if (dut.frame_buf !== {16'h1234, 544'd0})
+                $fatal(1, "Refused start or write without lanes changed the open frame");
+            axi_write_ok(ADDR_FRAME_CNT_17, 32'd0);
+
+            // Commit frame 0 through one byte lane, then immediately attempt back-to-back commit
+            // while !frame_ready
+            axi_write_ext(ADDR_SPIKE_COMMIT, 32'd1, 4'h8, 0, 0, RESP_OKAY);
+            axi_write_ext(ADDR_SPIKE_COMMIT, 32'd1, 4'h0, 0, 0, RESP_OKAY);
+            axi_read(ADDR_CTRL, rd_val);
+            if (rd_val[6] !== 1'b0)
+                $fatal(1, "A commit without byte lanes counted as refused");
             axi_write_err(ADDR_SPIKE_COMMIT, 32'd1);
             axi_read(ADDR_CTRL, rd_val);
             if (rd_val[6] !== 1'b1)
