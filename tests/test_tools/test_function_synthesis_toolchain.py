@@ -156,6 +156,8 @@ import threading
 import time
 from tools.function_synthesis_toolchain import SynthesisToolchain, SynthesisToolError
 from tools.host_limits import time_limit
+# A shell that starts a run in the background lets its programs ignore the interrupt.
+signal.signal(signal.SIGINT, signal.default_int_handler)
 root, mode = Path(sys.argv[1]), sys.argv[3]
 tools = SynthesisToolchain.inspect(root / "inspection", yosys=sys.argv[2], timeout=time_limit(30))
 command = root / "command"
