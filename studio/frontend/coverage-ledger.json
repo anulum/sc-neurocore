@@ -1088,10 +1088,8 @@
       "branches": 100
     },
     "src/studioAnalysisJobRunner.ts": {
-      "statements": 97.87,
-      "branches": 95.45,
-      "reason": "The default frontend cohort leaves 1 statement and 1 branch unexercised.",
-      "todo": "Start and reattach to a real analysis after the browser reloads and verify the terminal outcome belongs to the original request."
+      "statements": 100,
+      "branches": 100
     },
     "src/studioAnalysisJobSelection.ts": {
       "statements": 100,

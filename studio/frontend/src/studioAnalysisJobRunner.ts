@@ -187,8 +187,11 @@ export async function runStudioAnalysisJob(
     if (!live) {
       return;
     }
+    const ended = isAnalysisJobTerminalPhase(state.phase);
+    // The run ends with this state, so what the observer starts now is not reported as part of it.
+    if (ended) live = false;
     options.onState?.(state);
-    if (isAnalysisJobTerminalPhase(state.phase) && resolveTerminal !== null) {
+    if (ended && resolveTerminal !== null) {
       resolveTerminal(state);
       resolveTerminal = null;
     }

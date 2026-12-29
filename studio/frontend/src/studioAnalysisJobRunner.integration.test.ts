@@ -12,6 +12,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 
 import { initialAnalysisJobState, type AnalysisJobPhase, type AnalysisJobViewState } from "./analysisJob";
 import { buildAnalysisJobRequest } from "./analysisJobRequest";
+import { createAnalysisJobSession, type AnalysisJobSession } from "./analysisJobSession";
 import { fetchStudioJobRecord, submitAnalysisJob } from "./api/client";
 import { startCandidateTestServer, type CandidateTestServer } from "./candidateTestServer";
 import { failureText } from "./failureText";
@@ -218,6 +219,20 @@ describe("runStudioAnalysisJob", () => {
     expect(outcome).toMatchObject({ ok: false, error: "Signed out.", stage: "session", state: { phase: "failed" } });
     expect(patches).toEqual([START, studioAnalysisFailureState("Signed out.")]);
     expect(requests).toEqual([]);
+  });
+
+  it("reports its own job and no other, also to an observer that starts the next one at its end", async () => {
+    const refused = logarithm(-1), built = buildAnalysisJobRequest(refused.simulation, refused.selection);
+    if (!built.ok) throw new Error(built.error);
+    let session: AnalysisJobSession | undefined;
+    const outcome = await run(refused, {
+      createSession: (options) => (session = createAnalysisJobSession(options)),
+      onState: ({ phase }) => { if (phase === "failed") void session?.startJob(built.value); },
+    });
+    expect(session?.getState().phase).toBe("submitting");
+    expect(phases()).toEqual(["idle", "submitting", "failed"]);
+    expect(states.at(-1)).toBe(outcome.state);
+    await expectSilence();
   });
 
   // Both answers below are the service's own; what a caller that is shown them writes into them is then judged again.
