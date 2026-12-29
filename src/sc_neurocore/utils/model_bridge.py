@@ -18,13 +18,66 @@ import numpy as np
 logger = logging.getLogger(__name__)
 
 
-def normalize_weights(weights: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
-    """Scale weights linearly to [0, 1] for unipolar streams; equal weights become 0.5."""
+def normalize_weights(
+    weights: np.ndarray[Any, Any], *, encoding: str = "unipolar"
+) -> np.ndarray[Any, Any]:
+    """Scale a weight matrix for unipolar or bipolar bitstreams.
+
+    Parameters
+    ----------
+    weights : np.ndarray[Any, Any]
+        Nonempty array of Boolean, integer or finite real floating point values.
+    encoding : str, default="unipolar"
+        The bitstream encoding of the receiving layer, ``"unipolar"`` or ``"bipolar"``.
+
+    Returns
+    -------
+    np.ndarray[Any, Any]
+        Values of the original shape. For unipolar streams the minimum maps to zero
+        and the maximum to one. A constant maps to one half. For bipolar streams
+        each weight is divided by the largest magnitude, preserving the signs
+        and leaving an all-zero matrix at zero.
+
+    Raises
+    ------
+    TypeError
+        If the array has a nonnumeric or complex data type.
+    ValueError
+        If the encoding is unknown, or the array is empty or contains an infinity
+        or a NaN.
+    """
+    if weights.dtype.kind not in "biuf":
+        raise TypeError("weights must be real numbers or Booleans")
+    if weights.size == 0:
+        raise ValueError("cannot scale an empty weight array")
     w_min = weights.min()
     w_max = weights.max()
+    if not np.isfinite(w_min) or not np.isfinite(w_max):
+        raise ValueError("weights must be finite")
+    if encoding == "bipolar":
+        # Take the absolute value after conversion. The magnitude of the smallest
+        # signed integer is one greater than the largest positive integer.
+        magnitude = max(abs(w_min.item()), abs(w_max.item()))
+        dtype = weights.dtype.type if weights.dtype.kind == "f" else np.float64
+        signed: np.ndarray[Any, Any] = np.divide(weights, magnitude or 1, dtype=dtype)
+        return signed
+    if encoding != "unipolar":
+        raise ValueError("encoding must be 'unipolar' or 'bipolar'")
     if w_max == w_min:
         uniform: np.ndarray[Any, Any] = np.ones_like(weights) * 0.5
         return uniform
+    if weights.dtype.kind in "biu":
+        # Each distance fits in uint64, even across zero. Subtract modulo 2**64
+        # before converting to float so that adjacent large integers stay distinct.
+        offsets = weights.astype(np.uint64)
+        offsets -= np.asarray(w_min).astype(np.uint64)
+        probabilities: np.ndarray[Any, Any] = offsets / float(int(w_max) - int(w_min))
+        return probabilities
+    if w_min < 0 < w_max and max(-w_min, w_max) > np.finfo(weights.dtype).max / 2:
+        # Halving both sides preserves the ratios and keeps the span finite.
+        weights = weights * 0.5
+        w_min = weights.min()
+        w_max = weights.max()
     normalised: np.ndarray[Any, Any] = (weights - w_min) / (w_max - w_min)
     return normalised
 
@@ -96,38 +149,59 @@ class SCBridge:
 
     @staticmethod
     def load_from_state_dict(state_dict: Dict[str, Any], layer_mapping: Dict[str, Any]) -> None:
-        """
-        Load weights from a state_dict (numpy or torch tensors) into SC layers.
+        """Load the matching dense matrices from a checkpoint.
 
-        Args:
-            state_dict: Dictionary mapping "layer_name.weight" to arrays.
-            layer_mapping: Dictionary mapping "layer_name" to SCLayer instances.
+        Parameters
+        ----------
+        state_dict : Dict[str, Any]
+            NumPy arrays or CPU tensors under keys of the form ``name.weight``.
+        layer_mapping : Dict[str, Any]
+            Layer instances keyed by name. Each matrix uses its layer's
+            ``sc_mode``, defaulting to unipolar if the layer has no such attribute.
+            Missing entries, sparse layers, layers without weights and matrices
+            of a different shape are skipped.
+
+        Raises
+        ------
+        TypeError
+            If a matching matrix has a nonnumeric or complex data type.
+        ValueError
+            If a matching layer has an unknown encoding, or its matrix is empty
+            or contains an infinity or a NaN. All matching matrices are scaled
+            before the first layer is updated.
         """
         logger.info("SCBridge: Loading model weights...")
-
+        pending: list[tuple[Any, np.ndarray[Any, Any]]] = []
         for name, layer in layer_mapping.items():
             # Look for weight key
             weight_key = f"{name}.weight"
 
             if weight_key in state_dict:
-                w = np.array(state_dict[weight_key])
+                w = np.asarray(state_dict[weight_key])
                 logger.info("  Found weights for %s: shape %s", name, w.shape)
-
-                # Normalize for SC
-                w_norm = normalize_weights(w)
 
                 # Scaled weights would connect all neurons of a layer with sparse connections.
                 present = None if hasattr(layer, "weights_csr") else layer_weights(layer)
                 if present is None:
                     logger.warning("  Layer %s does not have 'weights' attribute.", name)
-                elif present.shape == w_norm.shape:
-                    store_layer_weights(layer, w_norm)
+                elif present.shape == w.shape:
+                    encoding = getattr(layer, "sc_mode", "unipolar")
+                    try:
+                        scaled = normalize_weights(w, encoding=encoding)
+                    except TypeError as exc:
+                        raise TypeError(f"Cannot load {weight_key}: {exc}") from exc
+                    except ValueError as exc:
+                        raise ValueError(f"Cannot load {weight_key}: {exc}") from exc
+                    pending.append((layer, scaled))
                 else:
                     logger.warning(
                         "  Shape mismatch for %s. SC: %s, Dict: %s", name, present.shape, w.shape
                     )
             else:
                 logger.debug("  No weights found for %s", name)
+
+        for layer, scaled_weights in pending:
+            store_layer_weights(layer, scaled_weights)
 
     @staticmethod
     def export_to_numpy(layers: Dict[str, Any]) -> Dict[str, np.ndarray[Any, Any]]:

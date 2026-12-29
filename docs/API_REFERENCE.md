@@ -85333,12 +85333,35 @@ stream
 Bridge between standard DL frameworks (like PyTorch) and SC-NeuroCore.
 
 - **load_from_state_dict**(state_dict, layer_mapping)
-  - Load weights from a state_dict (numpy or torch tensors) into SC layers.
+  - Load the matching dense matrices from a checkpoint.
 - **export_to_numpy**(layers)
   - Export the weights of the layers as a dictionary of NumPy arrays.
 
-### Function `normalize_weights(weights)`
-Scale weights linearly to &#91;0, 1&#93; for unipolar streams; equal weights become 0.5.
+### Function `normalize_weights(weights, *, encoding)`
+Scale a weight matrix for unipolar or bipolar bitstreams.
+
+Parameters
+----------
+weights : np.ndarray&#91;Any, Any&#93;
+    Nonempty array of Boolean, integer or finite real floating point values.
+encoding : str, default="unipolar"
+    The bitstream encoding of the receiving layer, ``"unipolar"`` or ``"bipolar"``.
+
+Returns
+-------
+np.ndarray&#91;Any, Any&#93;
+    Values of the original shape. For unipolar streams the minimum maps to zero
+    and the maximum to one. A constant maps to one half. For bipolar streams
+    each weight is divided by the largest magnitude, preserving the signs
+    and leaving an all-zero matrix at zero.
+
+Raises
+------
+TypeError
+    If the array has a nonnumeric or complex data type.
+ValueError
+    If the encoding is unknown, or the array is empty or contains an infinity
+    or a NaN.
 
 ### Function `layer_weights(layer)`
 Give the weights that a layer computes with.

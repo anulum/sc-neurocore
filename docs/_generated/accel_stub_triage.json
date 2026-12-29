@@ -11096,7 +11096,7 @@
         "numeric": [
           "numpy calls"
         ],
-        "operators": 2,
+        "operators": 5,
         "basis": "a"
       },
       "stubs": [
@@ -11104,7 +11104,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/model_bridge.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "23/42",
+          "verbatim_line_share": "21/42",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -11113,7 +11113,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/utils/model_bridge.jl",
           "rule": "header",
-          "verbatim_line_share": "12/48",
+          "verbatim_line_share": "11/48",
           "loaders": [],
           "named_by": [],
           "declared": null
