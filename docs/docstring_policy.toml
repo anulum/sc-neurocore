@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6940
+expected_file_count = 6941
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -886,6 +886,10 @@ rationale = "Folded designs that the tests of the area estimate share."
 [[file]]
 path = "tests/formal_property_check_support.py"
 rationale = "Small designs and checkers for the property proofs"
+
+[[file]]
+path = "tests/interrupt_support.py"
+rationale = "Give the interrupt Python's own handler for the length of a test, also in a run that a shell started in the background."
 
 [[file]]
 path = "tests/module_reload.py"
@@ -10726,7 +10730,7 @@ rationale = "Reject damaged real validator artifacts without losing raw evidence
 
 [[file]]
 path = "tests/test_facet_receipt_interrupt_hold.py"
-rationale = "Hold an interrupt that lands while the validator starts until the process is owned, so cleanup stops and reaps it instead of leaving an orphan."
+rationale = "Send a real interrupt while the validator starts and require that cleanup stops and reaps it instead of leaving an orphan."
 
 [[file]]
 path = "tests/test_facet_receipt_provenance.py"

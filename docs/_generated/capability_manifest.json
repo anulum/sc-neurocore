@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6132
+    "test_files": 6133
   },
   "documentation": {
     "public_pages": [
@@ -3583,6 +3583,7 @@
       "tests/interfaces/test_dvs_input_performance.py",
       "tests/interfaces/test_dvs_input_surface.py",
       "tests/interfaces/test_dvs_input_validation.py",
+      "tests/interrupt_support.py",
       "tests/isa_objects.py",
       "tests/izhikevich2007_backends_support.py",
       "tests/jax_backend_support.py",

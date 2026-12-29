@@ -27,6 +27,7 @@ from tests.facet_receipt_budget_support import (
     poll_interval,
     usable_processors,
 )
+from tests.interrupt_support import python_interrupts
 from tools.facet_receipt import run_command
 
 
@@ -90,8 +91,8 @@ def test_native_recorder_reaps_the_started_child(tmp_path: Path, termination: st
     control = threading.Thread(target=interrupt_started_child)
     try:
         if termination == "interruption":
-            control.start()
-            with pytest.raises(KeyboardInterrupt):
+            with python_interrupts(), pytest.raises(KeyboardInterrupt):
+                control.start()
                 run_command(command, timeout=budget)
         else:
             status, counts, outcome, tool = run_command(command, timeout=budget)

@@ -26,6 +26,7 @@ from pathlib import Path
 import pytest
 
 from tests.facet_receipt_budget_support import command_budget, poll_interval
+from tests.interrupt_support import python_interrupts
 from tools.facet_receipt import run_command
 
 
@@ -120,8 +121,8 @@ def test_linux_interruption_kills_the_remaining_group_after_its_leader_exits(
     reaped: tuple[int, int] | None = None
     with _adopt_exited_child_descendants():
         try:
-            control.start()
-            with pytest.raises(KeyboardInterrupt):
+            with python_interrupts(), pytest.raises(KeyboardInterrupt):
+                control.start()
                 run_command(command, timeout=budget)
         finally:
             stopped.set()
