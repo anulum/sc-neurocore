@@ -270,6 +270,13 @@ func TestStalledClientDoesNotDelayAnother(t *testing.T) {
 	}
 }
 
+// TestNewHubLimitsEachMessage checks the time limit that the running service gives one message.
+func TestNewHubLimitsEachMessage(t *testing.T) {
+	if limit := NewHub(NewRingBuffer(1)).messageTimeout; limit != 15*time.Second {
+		t.Fatalf("one message may take %s", limit)
+	}
+}
+
 // TestStalledClientIsDisconnected ends the connection of a client that accepts nothing for the message time limit.
 func TestStalledClientIsDisconnected(t *testing.T) {
 	hub := NewHub(NewRingBuffer(8))

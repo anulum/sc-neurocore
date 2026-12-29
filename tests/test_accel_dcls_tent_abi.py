@@ -94,7 +94,10 @@ def test_a_null_buffer_is_refused(kernel: Kernel, missing: int) -> None:
     assert_untouched(outputs)
 
 
-@pytest.mark.parametrize("shape", [(0, 2), (2, 0), (-1, 2), (2, -1), (1 << 62, 4), (4, 1 << 62)])
+@pytest.mark.parametrize(
+    "shape",
+    [(0, 2), (2, 0), (-1, 2), (2, -1), (1 << 62, 4), (4, 1 << 62), (1 << 62, 1), (1, 1 << 62)],
+)
 def test_a_shape_that_no_memory_holds_is_refused(kernel: Kernel, shape: tuple[int, int]) -> None:
     """A product beyond the address range is refused like a size of zero, before any access."""
     outputs = marked_outputs()

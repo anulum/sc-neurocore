@@ -18,8 +18,8 @@ import (
 
 // TestPublishRefusesASlotThatCouldNotBeAllocated checks that memory which C refused publishes nothing.
 func TestPublishRefusesASlotThatCouldNotBeAllocated(t *testing.T) {
-	if publish(&conversion.ReplayResult{Output: []float64{1, 2}}, nil) {
-		t.Fatal("a result was published without a slot")
+	if status := publish(&conversion.ReplayResult{Output: []float64{1, 2}}, nil); status != -2 {
+		t.Fatalf("a result without a slot returned status %d", status)
 	}
 }
 
@@ -27,8 +27,8 @@ func TestPublishRefusesASlotThatCouldNotBeAllocated(t *testing.T) {
 func TestPublishStoresAHandleOfThePinnedOwner(t *testing.T) {
 	result := &conversion.ReplayResult{Output: []float64{3, 4}}
 	var slot uintptr
-	if !publish(result, unsafe.Pointer(&slot)) {
-		t.Fatal("a result with a slot was refused")
+	if status := publish(result, unsafe.Pointer(&slot)); status != 0 {
+		t.Fatalf("a result with a slot returned status %d", status)
 	}
 	handle := cgo.Handle(slot)
 	retained, ok := handle.Value().(*owner)

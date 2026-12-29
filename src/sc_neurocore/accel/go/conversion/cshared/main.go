@@ -43,15 +43,16 @@ func (o *owner) pin() {
 }
 
 // publish stores a handle of value's pinned owner in slot, C memory for one handle.
-// It refuses a slot that C could not allocate before it pins or retains anything.
-func publish(value *conversion.ReplayResult, slot unsafe.Pointer) bool {
+// It returns the status of sc_if_replay: 0, or -2 for a slot that C could not allocate,
+// refused before anything is pinned or retained.
+func publish(value *conversion.ReplayResult, slot unsafe.Pointer) C.int32_t {
 	if slot == nil {
-		return false
+		return -2
 	}
 	retained := &owner{result: value}
 	retained.pin()
 	*(*C.uintptr_t)(slot) = C.uintptr_t(cgo.NewHandle(retained))
-	return true
+	return 0
 }
 
 // sc_if_abi_version reports the exact ownership/buffer ABI version.
@@ -89,11 +90,10 @@ func sc_if_replay(request *C.sc_if_request, result *unsafe.Pointer) (status C.in
 		return -4
 	}
 	slot := C.sc_if_allocate_slot()
-	if !publish(value, slot) {
-		return -2
+	if status = publish(value, slot); status == 0 {
+		*result = slot
 	}
-	*result = slot
-	return 0
+	return status
 }
 
 // sc_if_buffer borrows a pinned numeric buffer, valid until exactly-once free.
