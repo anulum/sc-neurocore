@@ -29,7 +29,7 @@ from typing import cast
 
 _BACKENDS = ("python", "rust", "julia", "go", "mojo")
 _HARNESS = "benchmarks/bench_model_lapicque.py"
-_SOURCE_SHA256 = "de4dcf7a3a96779fcd5272a446baa267e6e1fdbab0eae3b56072bc5f85217d95"
+_SOURCE_SHA256 = "18f2daae36a554a8e6b66ba0d677e9991a20f552d9dfba3ed033a94be7a6904a"
 _TOOL_ID = 5  # CPython OPTIMIZER_ID; an existing optimizer/JIT owner is never displaced.
 _TOOL_NAME = "lapicque-raw-duration-return-observer"
 # Every single sys.monitoring event; a foreign callback can wait on any of them.

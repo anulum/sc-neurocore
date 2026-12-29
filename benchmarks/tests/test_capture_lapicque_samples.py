@@ -23,7 +23,7 @@ from typing import cast
 import pytest
 
 _BACKENDS = ("python", "rust", "julia", "go", "mojo")
-_HARNESS_SHA256 = "de4dcf7a3a96779fcd5272a446baa267e6e1fdbab0eae3b56072bc5f85217d95"
+_HARNESS_SHA256 = "18f2daae36a554a8e6b66ba0d677e9991a20f552d9dfba3ed033a94be7a6904a"
 
 
 def _object(value: object) -> dict[str, object]:
