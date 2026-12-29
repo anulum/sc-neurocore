@@ -100,6 +100,9 @@ def test_the_leaderboard_ranks_every_stored_result_before_it_cuts_its_page(
 ) -> None:
     """The best result leads although it arrived last; equal ones keep the order of arrival."""
     run = _small_run()
+    backends = run["backends"]
+    assert isinstance(backends, list)
+    del backends[1:]  # another measured backend may be faster than every stated speed-up
     for handle, speedup in (("slow", 2), ("first", 5), ("second", 5.0), ("best", 9.5)):
         stated = json.loads(_with_speedup(run, str(speedup)))["submission"]
         bc.store_contribution(stated, handle=handle, path=databank)
