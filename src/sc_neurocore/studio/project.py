@@ -16,7 +16,6 @@ here, as the same objects, so historical imports keep working.
 
 from __future__ import annotations
 
-import logging
 import os
 from pathlib import Path
 from collections.abc import Mapping
@@ -39,16 +38,11 @@ from sc_neurocore.studio.workspace_lock import (
     MAX_WORKSPACE_NAME_LENGTH,
     name_fits,
 )
-from sc_neurocore.studio.workspace_portability import (
-    WorkspaceValueNotPortable,
-    require_portable,
-)
-from sc_neurocore.studio.workspace_schema import PROJECT_PAYLOAD_VERSION, WorkspaceSchemaError
+from sc_neurocore.studio.workspace_portability import require_portable
+from sc_neurocore.studio.workspace_schema import PROJECT_PAYLOAD_VERSION
 from sc_neurocore.studio.workspace_store import WorkspaceStore, state_digest
 
 _PROJECTS_DIR = os.path.join(os.path.expanduser("~"), ".sc-neurocore", "studio", "projects")
-
-logger = logging.getLogger(__name__)
 
 #: How long a request waits for another writer of the same workspace before it
 #: is refused with HTTP 503. A request thread is a scarce resource, so this is
@@ -756,16 +750,33 @@ def import_project(
     actor: str | None = None,
     is_admin: bool = True,
 ) -> dict[str, Any]:
-    """Create a workspace from an exported document."""
+    """Create a workspace from an exported document.
+
+    Parameters
+    ----------
+    name : str
+        Name of the new workspace.
+    document : dict[str, Any]
+        The document that :func:`export_project` returned.
+    owner : str, default="local"
+        Account that owns the new workspace.
+    actor : str | None, default=None
+        Account that imports it.
+    is_admin : bool, default=True
+        Whether that account may act on every workspace.
+
+    Returns
+    -------
+    dict[str, Any]
+        The name, the first revision and the identity of the new project.
+
+    Raises
+    ------
+    WorkspaceSchemaError
+        The document is no workspace, or a later release wrote it. Nothing is stored.
+    """
     name = _safe_name(name)
-    store = _store()
-    try:
-        created = store.import_document(name, document, owner=owner, actor=actor, is_admin=is_admin)
-    except WorkspaceValueNotPortable:
-        raise
-    except WorkspaceSchemaError as exc:
-        logger.exception("Studio workspace import rejected for %s", name)
-        return {"error": f"Invalid workspace document: {exc}"}
+    created = _store().import_document(name, document, owner=owner, actor=actor, is_admin=is_admin)
     return {
         "imported": name,
         "revision": created.revision,

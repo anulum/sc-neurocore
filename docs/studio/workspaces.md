@@ -387,7 +387,7 @@ reapplying work that never conflicted with anything.
 | `GET /api/project/load/{name}?revision=N` | One revision as it was written; no later save can have altered it |
 | `POST /api/project/{name}/fork` (`new_name`, optional `revision`) | Copies one revision into a new workspace at revision 1, leaving the source alone |
 | `GET /api/projects/{name}/export` | A self-contained transfer document |
-| `POST /api/project/import` (`name`, `document`) | Creates a workspace from one |
+| `POST /api/project/import` (`name`, `document`) | Creates a workspace from one; a document that is no workspace is refused with HTTP 422 and `workspace_unreadable` |
 
 Forking or importing onto a name that is already in use is refused, not
 merged.

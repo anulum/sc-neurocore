@@ -236,6 +236,10 @@ class TestTransfer:
         )
 
         assert response.status_code == 422
+        assert response.json()["detail"] == {
+            "error": "workspace_unreadable",
+            "reason": "a legacy project payload must carry a 'state' object. Nothing was changed.",
+        }
         assert client.get("/api/project/load/arrived").status_code == 404
 
     def test_an_exported_document_carries_no_filesystem_path(self, client: TestClient) -> None:

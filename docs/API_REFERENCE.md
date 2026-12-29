@@ -77812,6 +77812,29 @@ WorkspaceReplaced
 ### Function `import_project(name, document, *, owner, actor, is_admin)`
 Create a workspace from an exported document.
 
+Parameters
+----------
+name : str
+    Name of the new workspace.
+document : dict&#91;str, Any&#93;
+    The document that :func:`export_project` returned.
+owner : str, default="local"
+    Account that owns the new workspace.
+actor : str | None, default=None
+    Account that imports it.
+is_admin : bool, default=True
+    Whether that account may act on every workspace.
+
+Returns
+-------
+dict&#91;str, Any&#93;
+    The name, the first revision and the identity of the new project.
+
+Raises
+------
+WorkspaceSchemaError
+    The document is no workspace, or a later release wrote it. Nothing is stored.
+
 ---
 
 ## Module `studio.project_dataset_approval`

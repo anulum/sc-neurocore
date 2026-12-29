@@ -423,20 +423,21 @@ def build_design_router(context: StudioApiContext) -> APIRouter:
 
     @router.post("/api/project/import")
     def api_project_import(data: dict[str, Any], request: Request) -> Any:
-        """Create a workspace from an exported document."""
+        """Create a workspace from an exported document.
+
+        A document that is no workspace is refused with HTTP 422 and the reason, in the
+        form of every other project that cannot be opened.
+        """
         name = data.get("name", "")
         document = data.get("document")
         if not name or not isinstance(document, dict):
             raise HTTPException(422, "name and document required")
         actor, is_admin = _project_access(request)
-        result = _safe(
+        return _safe(
             lambda: _run_project_call(
                 lambda: import_project(name, document, owner=actor, actor=actor, is_admin=is_admin)
             )
         )
-        if "error" in result:
-            raise HTTPException(422, result["error"])
-        return result
 
     @router.get("/api/graph/models")
     def api_graph_models() -> Any:

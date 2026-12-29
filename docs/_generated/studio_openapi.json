@@ -8804,7 +8804,7 @@
     },
     "/api/project/import": {
       "post": {
-        "description": "Create a workspace from an exported document.",
+        "description": "Create a workspace from an exported document.\n\nA document that is no workspace is refused with HTTP 422 and the reason, in the\nform of every other project that cannot be opened.",
         "operationId": "api_project_import_api_project_import_post",
         "requestBody": {
           "content": {

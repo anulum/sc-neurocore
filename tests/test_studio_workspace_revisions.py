@@ -515,10 +515,11 @@ class TestPublicProjectApi:
         """A foreign document is refused without echoing its content."""
         project = self._project_module(tmp_path, monkeypatch)
 
-        result = project.import_project("w", {"nonsense": "private-payload-token"})
+        with pytest.raises(WorkspaceSchemaError) as refusal:
+            project.import_project("w", {"nonsense": "private-payload-token"})
 
-        assert result["error"].startswith("Invalid workspace document: ")
-        assert "private-payload-token" not in result["error"]
+        assert str(refusal.value) == "a legacy project payload must carry a 'state' object"
+        assert project.list_projects() == []
 
     def test_a_legacy_single_file_project_is_still_readable(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
