@@ -10,4 +10,5 @@ SC-NeuroCore — changelog fragment
 `compiler.adaptive_precision.assign_lengths` keeps the limits that it is given. With `max_length` above 65,536 it still
 stopped there. With a smaller limit it cut a stream without a word: at a target of 0.01 a layer with one input needs
 18,445 bits and received 1,024. It warns now, with the error that the longest allowed stream keeps. Limits that are no
-powers of two ended in an unrelated refusal; the lengths between them are used.
+powers of two ended in an unrelated refusal; the lengths between them are used. With a `min_length` below 64,
+as by default (32), a stream is that short where the target allows it; 64 bits had been the least.
