@@ -192,11 +192,13 @@ def _expression_constants(
         if value is not None:
             literals.append((float(value), f"literal {value!r}", False))
             continue
-        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Pow):
-            _, exponent = classify_power(node.right, lowering)
-            if exponent is not None:
-                pending.append(node.left)
-                continue
+        if (
+            isinstance(node, ast.BinOp)
+            and isinstance(node.op, ast.Pow)
+            and classify_power(node.right, lowering)[1] is not None
+        ):
+            pending.append(node.left)
+            continue
         if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
             right = node.right
             divisor = signed_numeric_literal(right)
@@ -214,7 +216,10 @@ def _expression_constants(
 
 
 def _operand_field(kind: str, location: str) -> str:
-    """Map compiler locations back to the request, including DSL-generated reset constants."""
+    """Name the request field of a refused operand, whether this module or the compiler refused it.
+
+    A constant that the equation reader made of a reset text belongs to the reset.
+    """
     if kind == "constant" and location.endswith("_reset_val"):
         return "reset"
     if kind in {"parameter", "constant"}:
@@ -238,13 +243,14 @@ def _check_bindings(
             raise _input_error(field, f"{value!r} is not representable in {q_label} {span}")
     for name, value in neuron.initial_state.items():
         if not _representable(q, float(value)):
-            raise _input_error(
-                f"init.{name}", f"{value!r} is not representable in {q_label} {span}"
-            )
+            field = _operand_field("initial_state", name)
+            raise _input_error(field, f"{value!r} is not representable in {q_label} {span}")
     if not _representable(q, dt):
-        raise _input_error("dt", f"{dt!r} is not representable in {q_label} {span}")
+        field = _operand_field("time_step", "dt")
+        raise _input_error(field, f"{dt!r} is not representable in {q_label} {span}")
     if _encode(q, dt) == 0:
-        raise _input_error("dt", f"{dt!r} underflows the {q_label} resolution {q.resolution}")
+        field = _operand_field("time_step", "dt")
+        raise _input_error(field, f"{dt!r} underflows the {q_label} resolution {q.resolution}")
 
 
 def _reject_unrepresentable(

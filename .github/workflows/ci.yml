@@ -2414,6 +2414,14 @@ jobs:
           python -m coverage run -m pytest --no-cov -q \
             --basetemp="$namespace/pytest" --junitxml="$namespace/cases.xml" \
             tests/test_studio_precision_compare.py \
+            tests/test_studio_precision_signed_minimum.py \
+            tests/test_studio_compiler_sv_emit.py::test_compiled_divisor_refusal_points_to_the_authored_field \
+            tests/test_studio_compiler_sv_emit.py::test_precision_reports_the_first_bad_operand_and_keeps_all_reasons \
+            tests/test_studio_compiler_sv_emit.py::test_precision_executes_folded_constants_in_a_narrow_word \
+            tests/test_studio_compiler_sv_emit.py::test_precision_checks_power_bases_and_unsupported_operations \
+            tests/test_studio_event_detection.py::test_the_compiler_and_the_comparison_follow_the_rule \
+            tests/test_studio_event_detection.py::test_crossings_are_refused_beside_a_reset \
+            tests/test_studio_event_detection.py::test_an_unknown_rule_and_an_unreadable_reset_are_named \
             tests/test_hdl_gen/test_hardware_name_refusal.py
           python -m coverage json -o "$namespace/coverage.json"
           python - "$namespace/coverage.json" "$namespace/.coverage" "$namespace/.coverage-precision-statements" <<'PY'
@@ -2754,6 +2762,7 @@ jobs:
             tests/test_studio_model_documentation_availability.py::test_a_model_without_a_page_is_still_just_that_and_the_route_says_404\
             tests/test_studio_model_documentation_availability.py::test_a_damaged_descriptor_is_a_fault_and_not_a_missing_page\
             tests/test_studio_experiment_request_fields.py \
+            tests/test_studio_event_detection.py \
             tests/test_studio_macro_step_clock.py \
             tests/test_studio_model_simulate_contract.py::TestParameterContracts \
             tests/test_studio_model_simulate_contract.py::TestRejectedRequests \
@@ -2806,19 +2815,19 @@ jobs:
           floors = {
               root + "api/analysis_guards.py": ((190, 190), (42, 42)),
               root + "api/analysis_jobs.py": ((133, 133), (38, 38)),
-              root + "api/catalogue.py": ((124, 124), (12, 12)),
+              root + "api/catalogue.py": ((135, 135), (14, 14)),
               root + "api/host_jobs.py": ((40, 63), (2, 8)),
-              root + "api/schemas.py": ((388, 388), (20, 20)),
+              root + "api/schemas.py": ((401, 401), (20, 20)),
               root + "api/simulation.py": ((227, 235), (14, 14)),
               root + "characterize.py": ((135, 135), (24, 24)),
               root + "constructor_buffer_budget.py": ((6, 6), (0, 0)),
-              root + "experiment_spec.py": ((377, 377), (80, 80)),
+              root + "experiment_spec.py": ((386, 386), (80, 80)),
               root + "platform/analysis_limits.py": ((128, 128), (34, 34)),
-              root + "progress.py": ((351, 351), (86, 86)),
+              root + "progress.py": ((352, 352), (86, 86)),
               root + "model_run_contract.py": ((377, 377), (134, 134)),
               root + "model_simulate.py": ((144, 144), (36, 36)),
               root + "firing_pattern.py": ((43, 43), (18, 18)),
-              root + "simulation.py": ((142, 142), (48, 48)),
+              root + "simulation.py": ((143, 143), (48, 48)),
           }
           if not report["meta"]["branch_coverage"] or report["files"].keys() != floors.keys():
               raise SystemExit("Scientific replay coverage must include every declared file and its branches.")
