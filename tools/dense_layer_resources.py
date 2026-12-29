@@ -59,6 +59,7 @@ from sc_neurocore.energy.fpga_costs import (
     FamilyCosts,
 )
 from tools.host_limits import time_limit
+from tools.json_sidecar import write_and_date_sidecar
 from tools.yosys_synth import preprocess_hdl
 from tools.yosys_synth_targets import PARAMETERS
 
@@ -530,7 +531,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--jobs", type=int, default=1, help="tools that run at the same time")
     arguments = parser.parse_args(argv)
     if arguments.measure:
-        RECORD.write_text(json.dumps(measure(arguments.jobs), indent=1) + "\n", encoding="utf-8")
+        write_and_date_sidecar(RECORD, json.dumps(measure(arguments.jobs), indent=1) + "\n")
     record = json.loads(RECORD.read_text(encoding="utf-8"))
     for family in SYNTHESIS:
         for kind, sizes in (("fitted", FITTED), ("held out", HELD_OUT)):

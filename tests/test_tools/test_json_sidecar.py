@@ -184,20 +184,52 @@ def test_the_command_starts_as_the_manual_says(tmp_path: Path) -> None:
 
 
 def _owned_outputs(tree: ast.Module, owned: list[str]) -> bool:
-    """Say whether a constant of a program names a JSON file with a sidecar and the program writes."""
-    named = any(
-        isinstance(node, ast.Constant)
-        and isinstance(node.value, str)
-        and node.value.endswith(".json")
-        and any(f"/{path}".endswith(f"/{node.value}") for path in owned)
-        for statement in tree.body
-        if isinstance(statement, (ast.Assign, ast.AnnAssign)) and statement.value is not None
-        for node in ast.walk(statement.value)
-    )
-    return named and any(
-        isinstance(node, ast.Attribute) and node.attr in {"write_text", "write_bytes", "dump"}
+    """Say whether a program names a JSON file with a sidecar and writes it past this module.
+
+    It does when a constant that names such a file is written directly, or when the program writes
+    files and imports nothing of this module.
+    """
+    constants: set[str] = set()
+    for statement in tree.body:
+        if not isinstance(statement, (ast.Assign, ast.AnnAssign)) or statement.value is None:
+            continue
+        if any(
+            isinstance(node, ast.Constant)
+            and isinstance(node.value, str)
+            and node.value.endswith(".json")
+            and any(f"/{path}".endswith(f"/{node.value}") for path in owned)
+            for node in ast.walk(statement.value)
+        ):
+            targets = statement.targets if isinstance(statement, ast.Assign) else [statement.target]
+            constants |= {target.id for target in targets if isinstance(target, ast.Name)}
+    writes = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Attribute) and node.attr in {"write_text", "write_bytes", "dump"}
+    ]
+    direct = any(isinstance(node.value, ast.Name) and node.value.id in constants for node in writes)
+    dated = any(
+        isinstance(node, ast.ImportFrom) and node.module == "tools.json_sidecar"
         for node in ast.walk(tree)
     )
+    return bool(constants) and (direct or (bool(writes) and not dated))
+
+
+@pytest.mark.parametrize(
+    ("body", "undated"),
+    [
+        ("RECORD.write_text(text)", True),
+        ("write_and_date_sidecar(RECORD, text)", False),
+        ("circuit.write_text(source)\nwrite_and_date_sidecar(RECORD, text)", False),
+        ("write_and_date_sidecar(OTHER, text)\nRECORD.write_text(text)", True),
+        ("arguments.output.write_text(text)", True),
+    ],
+)
+def test_a_program_is_undated_when_it_writes_its_record_itself(body: str, undated: bool) -> None:
+    """Other files that a program writes do not count when the record goes through this module."""
+    imported = "from tools.json_sidecar import write_and_date_sidecar\n"
+    program = f'{imported if "sidecar" in body else ""}RECORD = ROOT / "kept.json"\n{body}\n'
+    assert _owned_outputs(ast.parse(program), ["results/kept.json"]) is undated
 
 
 def test_every_program_that_writes_a_record_with_a_sidecar_dates_it() -> None:

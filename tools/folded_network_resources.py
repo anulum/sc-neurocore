@@ -65,6 +65,7 @@ from tools.dense_layer_resources import (
     synthesise,
     versions,
 )
+from tools.json_sidecar import write_and_date_sidecar
 
 ROOT = Path(__file__).resolve().parents[1]
 RECORD = ROOT / "benchmarks" / "results" / "folded_network_resources.json"
@@ -402,7 +403,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             keep: Path = arguments.keep or Path(folder)
             keep.mkdir(parents=True, exist_ok=True)
             record = measure(arguments.jobs, keep)
-        RECORD.write_text(json.dumps(record, indent=1) + "\n", encoding="utf-8")
+        write_and_date_sidecar(RECORD, json.dumps(record, indent=1) + "\n")
     record = json.loads(RECORD.read_text(encoding="utf-8"))
     for family in SYNTHESIS:
         for kind, sizes in (("fitted", FITTED[family]), ("held out", HELD_OUT[family])):
