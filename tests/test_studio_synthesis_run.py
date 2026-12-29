@@ -59,6 +59,24 @@ def test_a_log_that_is_no_utf_8_does_not_stop_the_synthesis() -> None:
     assert result["resources"] == run_synthesis(plain, "ice40")["resources"]
 
 
+@pytest.mark.skipif(shutil.which("yosys") is None, reason="yosys is not installed")
+@pytest.mark.parametrize("target", ["ice40", "ecp5", "gowin", "xilinx"])
+def test_a_display_and_an_assertion_are_no_hardware(target: str) -> None:
+    """Statements for a simulator add no cell, so nextpnr has none that it cannot place.
+
+    Parameters
+    ----------
+    target : str
+        Family of the device.
+    """
+    plain = "module top(input clk, a, output reg y); always @(posedge clk) y <= a; endmodule\n"
+    source = plain.replace("y <= a;", 'begin y <= a; $display("%b", a); assert(a == a); end')
+    result = run_synthesis(source, target)
+    assert result["success"] is True
+    assert result["resources"] == run_synthesis(plain, target)["resources"]
+    assert result["resources"]["ffs"] == 1
+
+
 def test_failed_yosys_discards_written_netlist(monkeypatch: pytest.MonkeyPatch) -> None:
     """A complete netlist written before a fatal Yosys error must never reach routing.
 

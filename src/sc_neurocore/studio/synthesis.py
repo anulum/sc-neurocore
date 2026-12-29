@@ -487,8 +487,13 @@ def _run_synthesis_in_directory(
         # not run, and built a 256x16 memory from 64 LUT-RAMs. For iCE40 and
         # ECP5 the two are the same command. Yosys 0.70 emits portless
         # $scopeinfo debug cells on flattening, which nextpnr 0.6 cannot
-        # place ("no BELs remaining to implement cell type '$scopeinfo'").
-        f"read_verilog -sv {v_path.name}; {synth_cmd}; delete t:$scopeinfo; write_json {json_path.name}",
+        # place ("no BELs remaining to implement cell type '$scopeinfo'"). Nor
+        # can any nextpnr place the $print cell of a $display or the cell of
+        # an assertion. Neither is hardware; an assertion is not even read,
+        # for the registers that feed its cell would stay, and the constants
+        # that feed a $print cell go with the last clean.
+        f"read_verilog -sv -noassert -noassume {v_path.name}; {synth_cmd}; "
+        f"delete t:$scopeinfo t:$print; clean; write_json {json_path.name}",
         encoding="utf-8",
     )
 
