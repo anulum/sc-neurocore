@@ -8,7 +8,7 @@
 
 """Verify the ``hdl/shd_event/`` RTL tree, synthesis report, and cosimulation driver.
 
-Checks the 15-file inventory, pairwise-unique digests, absence of target preprocessor
+Checks the target file inventory, pairwise-unique digests, absence of target preprocessor
 conditionals, pinned comment-stripped digests of Golden Reference #0, kept Yosys
 ``synth_xilinx`` block-RAM inference report, and bit-exact cosimulation across the
 ``generic`` and ``xilinx_7series`` filelists in both Icarus Verilog and Verilator.
@@ -18,9 +18,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
-import runpy
 import shutil
 import subprocess
 import sys
@@ -32,6 +32,7 @@ import pytest
 from tools import cosim_shd_event_core as cosim
 from tools import shd_int_reference as ref
 from tools.benchmark_evidence_gate import tracked_files
+from tools.host_limits import time_limit
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 EVENT_DIR = REPO_ROOT / "hdl" / "shd_event"
@@ -40,7 +41,7 @@ EVENT_DIR = REPO_ROOT / "hdl" / "shd_event"
 SPDX_TAG = "SPDX-License-" + "Identifier: AGPL-3.0-or-later"
 FIXTURE_NETWORK = REPO_ROOT / "hdl" / "fixtures" / "shd_int_network.json"
 SYNTH_XILINX_REPORT = REPO_ROOT / "hdl" / "reports" / "sc_shd_event_p_xc7z020_synth_xilinx.txt"
-SIM_TIMEOUT_S = 900.0
+SIM_TIMEOUT_S = time_limit(900.0)
 
 EXPECTED_EVENT_FILES = frozenset(
     {
@@ -80,6 +81,7 @@ PINNED_COMMENT_STRIPPED_SHA256 = {
 
 
 def _trained_net() -> ref.IntNetwork:
+    """Read the integer network shipped with the SHD hardware examples."""
     return ref.IntNetwork.from_json(FIXTURE_NETWORK.read_text(encoding="utf-8"))
 
 
@@ -90,6 +92,7 @@ def _random_net(
     d1: npt.NDArray[np.int64] | None = None,
     d2: npt.NDArray[np.int64] | None = None,
 ) -> ref.IntNetwork:
+    """Generate a reproducible network with the requested delays and precision."""
     rng = np.random.default_rng(seed)
     return ref.IntNetwork(
         frac_bits=int(rng.integers(0, 4)) if frac_bits is None else frac_bits,
@@ -104,6 +107,7 @@ def _random_net(
 
 
 def _sparse_frames(seed: int, steps: int) -> npt.NDArray[np.int64]:
+    """Generate sparse input counts at the native event width."""
     rng = np.random.default_rng(seed)
     mask = rng.integers(0, 10, (steps, ref.N_INPUT)) == 0
     counts = rng.integers(1, 8, (steps, ref.N_INPUT), dtype=np.int64)
@@ -179,7 +183,7 @@ def test_pinned_golden_reference_comment_stripped_digests() -> None:
         assert hashlib.sha256(stripped).hexdigest() == expected_sha, rel
 
 
-def test_target_filelists_resolve_and_lint_in_both_synthesis_modes(tmp_path: Path) -> None:
+def test_target_filelists_resolve_and_lint_in_both_synthesis_modes() -> None:
     """All three target filelists resolve existing paths and pass Verilator lint twice."""
     parsed_entries: dict[str, list[str]] = {}
     for name in ("generic.f", "ihp_sg13g2.f", "xilinx_7series.f"):
@@ -198,16 +202,12 @@ def test_target_filelists_resolve_and_lint_in_both_synthesis_modes(tmp_path: Pat
     assert "hdl/shd_event/tech/generic/sc_mem.v" in parsed_entries["ihp_sg13g2.f"]
     assert "hdl/shd_event/tech/generic/cells_clkgate.v" in parsed_entries["xilinx_7series.f"]
 
-    ihp_stub = tmp_path / "ihp_lgcp_stub.v"
-    ihp_stub.write_text(
-        "(* blackbox *)\nmodule sg13g2_lgcp_1 (output GCLK, input GATE, input CLK);\nendmodule\n",
-        encoding="utf-8",
-    )
+    gate = REPO_ROOT / "tests/fixtures/shd_event/sg13g2_lgcp_1.v"
     verilator_bin = shutil.which("verilator")
     assert verilator_bin is not None
     for name in ("generic.f", "ihp_sg13g2.f", "xilinx_7series.f"):
         for synth_flag in ((), ("-DSYNTHESIS",)):
-            extra = (str(ihp_stub),) if name == "ihp_sg13g2.f" else ()
+            extra = (str(gate),) if name == "ihp_sg13g2.f" else ()
             completed = subprocess.run(
                 [
                     verilator_bin,
@@ -228,7 +228,7 @@ def test_target_filelists_resolve_and_lint_in_both_synthesis_modes(tmp_path: Pat
                 capture_output=True,
                 text=True,
                 check=False,
-                timeout=120.0,
+                timeout=time_limit(120.0),
             )
             assert completed.returncode == 0, completed.stderr
 
@@ -363,63 +363,131 @@ def test_generic_and_xilinx_produce_identical_accumulators_and_counters(tmp_path
         assert gr.counters == xr.counters
 
 
+@pytest.fixture
+def recordings() -> tuple[npt.NDArray[np.int64], npt.NDArray[np.int64]]:
+    """Supply two complete recordings with different lengths and winning classes."""
+    return _sparse_frames(3, 7), _sparse_frames(8, 6)
+
+
+def _event_arguments(tmp_path: Path, *samples: npt.NDArray[np.int64]) -> list[str]:
+    """Store every input frame and label each recording with the integer reference."""
+    net = _trained_net()
+    bundle = tmp_path / "recordings.npz"
+    np.savez(
+        bundle,
+        frames=np.concatenate(samples),
+        lengths=np.array([len(sample) for sample in samples], dtype=np.int64),
+        labels=np.array([np.argmax(ref.run(net, sample)) for sample in samples], dtype=np.int64),
+    )
+    return [str(FIXTURE_NETWORK), str(bundle), "--timeout-seconds", str(SIM_TIMEOUT_S)]
+
+
 def test_cli_main_and_bucket_overflow_detection(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
+    recordings: tuple[npt.NDArray[np.int64], npt.NDArray[np.int64]],
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """The CLI returns 0 on clean bit-exact runs and 1 when a tiny bucket overflows."""
-    net = _trained_net()
-    net_path = tmp_path / "net.json"
-    net_path.write_text(net.to_json() + "\n", encoding="utf-8")
+    """Compare both targets and require the command to identify each lost accumulation."""
+    arguments = _event_arguments(tmp_path, *recordings)
+    assert cosim.main([*arguments, "--target", "xilinx_7series"]) == 0
+    xilinx = json.loads(capsys.readouterr().out)
+    assert xilinx["target"] == "xilinx_7series"
+    assert xilinx["cycles_total"] > 0
 
-    f0 = np.zeros((3, 140), dtype=np.int64)
-    f0[0, :6] = 5
-    npz_path = tmp_path / "bundle.npz"
-    np.savez(
-        npz_path,
-        frames=f0,
-        lengths=np.array([3], dtype=np.int64),
-        labels=np.array([int(np.argmax(ref.run(net, f0)))], dtype=np.int64),
+    command = [sys.executable, "-m", "tools.cosim_shd_event_core", *arguments]
+    result = subprocess.run(
+        command, cwd=REPO_ROOT, capture_output=True, text=True, timeout=time_limit(1800), check=True
     )
+    generic = json.loads(result.stdout)
+    assert generic == {
+        "target": "generic",
+        "samples": 2,
+        "lanes": 8,
+        "cycles_total": xilinx["cycles_total"],
+        "rtl_correct": 2,
+        "accumulator_mismatches": 0,
+        "first_mismatches": [],
+        "overflow_samples": 0,
+    }
+    assert xilinx == {**generic, "target": "xilinx_7series"}
 
-    rc_ok = cosim.main(
-        [str(net_path), str(npz_path), "--timeout-seconds", "300", "--target", "xilinx_7series"]
+    overflow = subprocess.run(
+        [*command, "--cap1", "1"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=time_limit(1800),
+        check=False,
     )
-    out_ok = json.loads(capsys.readouterr().out)
-    assert rc_ok == 0
-    assert out_ok["accumulator_mismatches"] == 0
-    assert out_ok["overflow_samples"] == 0
-    assert out_ok["rtl_correct"] == 1
-
-    zero_delay_net = _random_net(
-        9,
-        d1=np.zeros(ref.N_INPUT, dtype=np.int64),
-        d2=np.zeros(ref.N_HIDDEN, dtype=np.int64),
-    )
-    zd_path = tmp_path / "zd_net.json"
-    zd_path.write_text(zero_delay_net.to_json() + "\n", encoding="utf-8")
-    rc_ovf = cosim.main([str(zd_path), str(npz_path), "--cap1", "1", "--timeout-seconds", "300"])
-    out_ovf = json.loads(capsys.readouterr().out)
-    assert rc_ovf == 1
-    assert out_ovf["overflow_samples"] == 1
-
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        ["cosim_shd_event_core.py", str(net_path), str(npz_path), "--timeout-seconds", "300"],
-    )
-    with pytest.raises(SystemExit) as exc_info:
-        runpy.run_path(str(REPO_ROOT / "tools" / "cosim_shd_event_core.py"), run_name="__main__")
-    assert exc_info.value.code == 0
-    capsys.readouterr()
+    assert overflow.returncode == 1
+    report = json.loads(overflow.stdout)
+    assert report["overflow_samples"] == 2
+    assert report["accumulator_mismatches"] == 2
+    assert report["first_mismatches"] == [0, 1]
 
 
-def test_driver_input_and_environment_refusals(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
+def test_overflow_fails_even_when_accumulators_match(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Invalid parameters, stimulus shapes, missing simulators and truncated outputs fail closed."""
+    """Events delayed beyond the first layer's last step still consume bucket space."""
+    net = _trained_net()
+    late = np.zeros((1, ref.N_INPUT), dtype=np.int64)
+    late[0, net.d1 > ref.DELAY_HALF] = 1
+    arguments = _event_arguments(tmp_path, late)
+    assert cosim.main(arguments) == 0
+    clean = json.loads(capsys.readouterr().out)
+    assert clean["accumulator_mismatches"] == clean["overflow_samples"] == 0
+    assert clean["rtl_correct"] == 1
+    assert cosim.main([*arguments, "--cap1", "1"]) == 1
+    assert json.loads(capsys.readouterr().out) == {**clean, "overflow_samples": 1}
+
+
+@pytest.mark.parametrize(
+    ("flags", "diagnostic"),
+    [
+        ([], "requires Icarus Verilog (iverilog and vvp)"),
+        (["--verilator"], "requires verilator on PATH"),
+    ],
+)
+def test_cli_requires_selected_simulator(tmp_path: Path, flags: list[str], diagnostic: str) -> None:
+    """An empty search path must report the missing simulator without a result."""
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    arguments = _event_arguments(tmp_path, _sparse_frames(3, 7))
+    result = subprocess.run(
+        [sys.executable, "-m", "tools.cosim_shd_event_core", *arguments, *flags],
+        cwd=REPO_ROOT,
+        env={**os.environ, "PATH": str(empty)},
+        capture_output=True,
+        text=True,
+        timeout=time_limit(60),
+        check=False,
+    )
+    assert result.returncode == 1
+    assert result.stdout == ""
+    assert diagnostic in result.stderr
+
+
+def test_simulation_requires_all_results(
+    tmp_path: Path, recordings: tuple[npt.NDArray[np.int64], npt.NDArray[np.int64]]
+) -> None:
+    """Discard the testbench output, then recover both ordered results on the same inputs."""
+    net = _trained_net()
+    output = tmp_path / "outputs.txt"
+    output.symlink_to(os.devnull)
+    with pytest.raises(RuntimeError, match="testbench wrote 0 results for 2 samples"):
+        cosim.simulate(net, recordings, timeout_seconds=SIM_TIMEOUT_S, work=tmp_path)
+    output.unlink()
+
+    results = cosim.simulate(net, recordings, timeout_seconds=SIM_TIMEOUT_S, work=tmp_path)
+    expected = [ref.run(net, sample).tolist() for sample in recordings]
+    assert np.argmax(expected[0]) != np.argmax(expected[1])
+    assert [result.rtl for result in results] == expected
+    assert all(result.matches and not result.overflow for result in results)
+
+
+def test_driver_input_refusals(tmp_path: Path) -> None:
+    """Reject invalid stimulus counts, hardware parameters, targets and time limits."""
     net = _trained_net()
     valid_frame = np.zeros((1, 140), dtype=np.int64)
 
@@ -434,47 +502,23 @@ def test_driver_input_and_environment_refusals(
     with pytest.raises(ValueError, match="timeout_seconds"):
         cosim.simulate(net, [valid_frame], timeout_seconds=0.0)
     with pytest.raises(ValueError, match="target"):
-        cosim.simulate(net, [valid_frame], timeout_seconds=10.0, target="unknown")
-
-    monkeypatch.setattr(shutil, "which", lambda _name: None)
-    with pytest.raises(RuntimeError, match="Icarus Verilog"):
-        cosim.simulate(net, [valid_frame], timeout_seconds=10.0, verilator=False)
-    with pytest.raises(RuntimeError, match="verilator"):
-        cosim.simulate(net, [valid_frame], timeout_seconds=10.0, verilator=True)
-
-    def _fake_build(
-        work: Path,
-        params: dict[str, int],
-        *,
-        target: str,
-        verilator: bool,
-        timeout_seconds: float,
-    ) -> list[str]:
-        del params, target, verilator, timeout_seconds
-        (work / "outputs.txt").write_text("", encoding="utf-8")
-        return [sys.executable, "-c", "pass"]
-
-    monkeypatch.setattr(cosim, "_build", _fake_build)
-    with pytest.raises(RuntimeError, match="results for"):
-        cosim.simulate(net, [valid_frame], timeout_seconds=10.0, work=tmp_path / "trunc")
+        cosim.simulate(net, [valid_frame], timeout_seconds=SIM_TIMEOUT_S, target="unknown")
 
 
 def test_event_relative_files_uses_git_tracking_and_falls_back_outside_git(
     tmp_path: Path,
 ) -> None:
-    """Untracked build artefacts in a Git checkout are ignored; non-Git trees fall back to disk."""
-    non_git = tmp_path / "non_git"
-    (non_git / "hdl" / "shd_event" / "sub").mkdir(parents=True)
-    (non_git / "hdl" / "shd_event" / "sample.v").write_text(
-        "module m; endmodule\n", encoding="utf-8"
-    )
-    assert _event_relative_files(non_git) == {"sample.v"}
+    """A source export lists both files. A checkout lists only the tracked one."""
+    event = tmp_path / "hdl" / "shd_event"
+    event.mkdir(parents=True)
+    for name in ("sc_cg.v", "sc_lanes.v"):
+        shutil.copyfile(EVENT_DIR / name, event / name)
+    assert _event_relative_files(tmp_path) == {"sc_cg.v", "sc_lanes.v"}
 
-    git_root = tmp_path / "git_case"
-    event_sub = git_root / "hdl" / "shd_event"
-    event_sub.mkdir(parents=True)
-    (event_sub / "tracked.v").write_text("module t; endmodule\n", encoding="utf-8")
-    (event_sub / "scratch.vvp").write_text("untracked\n", encoding="utf-8")
-    subprocess.run(["git", "init", "-q", str(git_root)], check=True)
-    subprocess.run(["git", "-C", str(git_root), "add", "hdl/shd_event/tracked.v"], check=True)
-    assert _event_relative_files(git_root) == {"tracked.v"}
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True, timeout=time_limit(60))
+    subprocess.run(
+        ["git", "-C", str(tmp_path), "add", "hdl/shd_event/sc_lanes.v"],
+        check=True,
+        timeout=time_limit(60),
+    )
+    assert _event_relative_files(tmp_path) == {"sc_lanes.v"}

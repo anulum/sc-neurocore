@@ -4,7 +4,7 @@
 // © Code 2020–2026 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
-// SC-NeuroCore — Clock gate for the SHD completion test
+// SC-NeuroCore — Clock gate for SHD event simulation and lint
 
 `timescale 1ns / 1ps
 
@@ -13,6 +13,7 @@
 // its initial value. This simulation uses no reset or cell delays.
 module sg13g2_lgcp_1(input wire CLK, GATE, output wire GCLK);
     reg held;
-    always @(*) if (!CLK) held <= GATE;
+    // While the latch is transparent, CLK holds GCLK low.
+    always_latch if (!CLK) held = GATE;
     assign GCLK = CLK && held;
 endmodule
