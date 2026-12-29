@@ -25,7 +25,7 @@ class TestSpinPoolMPS:
         pool = SpinPoolMPS(n_sites=8)
         assert pool.n_sites == 8
         assert pool.bond_dim == 16
-        assert pool._measurement_count == 0
+        assert pool.get_status()["measurement_count"] == 0
 
     def test_entanglement_map_normalised(self) -> None:
         """Entanglement map should sum to 1 after init."""
@@ -39,7 +39,7 @@ class TestSpinPoolMPS:
         pool.apply_measurement(3, 1.0)
         # Site 3 should have higher entanglement after measurement
         assert pool.entanglement_map[3] > initial[3]
-        assert pool._measurement_count == 1
+        assert pool.get_status()["measurement_count"] == 1
 
     def test_normalisation_preserved(self) -> None:
         """Entanglement map should remain normalised after measurements."""
@@ -75,7 +75,7 @@ class TestSpinPoolMPS:
         pool.apply_measurement(0, 1.0)
         pool.apply_measurement(1, 1.0)
         pool.reset()
-        assert pool._measurement_count == 0
+        assert pool.get_status()["measurement_count"] == 0
         assert abs(np.sum(pool.entanglement_map) - 1.0) < 1e-10
 
     def test_state_roundtrip(self) -> None:
@@ -88,7 +88,7 @@ class TestSpinPoolMPS:
         pool2 = SpinPoolMPS(n_sites=8)
         pool2.set_state(state)
         np.testing.assert_array_almost_equal(pool.entanglement_map, pool2.entanglement_map)
-        assert pool2._measurement_count == 2
+        assert pool2.get_status()["measurement_count"] == 2
 
     def test_scpn_payload(self) -> None:
         """SCPN payload exposes entanglement and ATP observable arrays."""
@@ -158,6 +158,55 @@ class TestSpinPoolMPS:
         assert np.sum(restored.entanglement_map) == pytest.approx(1.0)
         np.testing.assert_allclose(restored.entanglement_map, [0.5, 0.5], atol=1e-12)
 
+    @pytest.mark.parametrize("field", ["n_sites", "tensors", "entanglement_map"])
+    def test_a_checkpoint_cannot_shorten_a_pair(self, field: str) -> None:
+        """One field from a one-spin run must not overwrite any part of a working pair."""
+        pool = SpinPoolMPS(n_sites=2)
+        pool.set_statevector(np.array([0, 1, -1, 0], dtype=np.complex128) / np.sqrt(2))
+        before = pool.get_state()
+        candidate = SpinPoolMPS(n_sites=2).get_state()
+        candidate[field] = SpinPoolMPS(n_sites=1).get_state()[field]
+
+        with pytest.raises(ValueError, match="spin sites"):
+            pool.set_state(candidate)
+        assert pool.get_state() == before
+        assert pool.get_local_atp_efficiency(1) == pytest.approx(1.0)
+
+    @pytest.mark.parametrize("shape", [(1, 2), (1, 1, 1), (1, 2, 0), (1, 2, 2), (2, 2, 1)])
+    def test_a_broken_bond_cannot_replace_a_site(self, shape: tuple[int, ...]) -> None:
+        """Each site has two amplitudes and joins its neighbours along matching bonds."""
+        pool = SpinPoolMPS(n_sites=2)
+        before = pool.get_state()
+        candidate = pool.get_state()
+        candidate["tensors"][1] = np.ones(shape, dtype=np.complex128)
+
+        with pytest.raises(ValueError, match="Tensor 1 must have shape|right bond of size 1"):
+            pool.set_state(candidate)
+        assert pool.get_state() == before
+
+    def test_single_spin_checkpoint_preserves_a_local_measurement(self) -> None:
+        """One-site preparations still round-trip without a singlet observable."""
+        source = SpinPoolMPS(n_sites=1)
+        source.set_statevector(np.array([0, 1], dtype=np.complex128))
+        source.apply_measurement(0)
+        restored = SpinPoolMPS(n_sites=1)
+        restored.set_state(source.get_state())
+        assert restored.get_state() == source.get_state()
+        np.testing.assert_array_equal(restored.to_statevector(), [0, 1])
+
+    def test_restoring_diagnostics_keeps_the_prepared_pair(self) -> None:
+        """A record with no tensors can update the map without erasing a singlet."""
+        observations = SpinPoolMPS(n_sites=2)
+        observations.apply_measurement(1)
+        record = observations.get_state()
+        record.pop("tensors")
+        pair = SpinPoolMPS(n_sites=2)
+        pair.set_statevector(np.array([0, 1, -1, 0], dtype=np.complex128) / np.sqrt(2))
+        pair.set_state(record)
+        assert pair.get_status()["measurement_count"] == 1
+        np.testing.assert_array_equal(pair.entanglement_map, observations.entanglement_map)
+        assert pair.get_local_atp_efficiency(0) == pytest.approx(1.0)
+
     def test_corrupted_checkpoint_zero_norm_fails_on_statevector_export(self) -> None:
         """Corrupted zero-norm checkpoint tensors fail on exact export."""
         pool = SpinPoolMPS(n_sites=2)
@@ -174,11 +223,23 @@ class TestSpinPoolMPS:
             pool.to_statevector()
 
     def test_single_site_pool_rejects_two_site_atp_observable(self) -> None:
-        """A one-site pool cannot expose the two-site ATP observable."""
+        """One spin can be measured, but neither it nor its payload can report a singlet."""
         pool = SpinPoolMPS(n_sites=1)
+        state = np.array([0.0, 1.0], dtype=np.complex128)
+        pool.set_statevector(state)
 
-        with pytest.raises(IndexError, match="Two-site RDM requires"):
+        with pytest.raises(IndexError, match="Two-site RDM requires two adjacent sites"):
             pool.get_local_atp_efficiency(0)
+        with pytest.raises(IndexError, match="two adjacent sites"):
+            pool.to_scpn_payload()
+        with pytest.raises(IndexError, match="site_idx 1 out of range"):
+            pool.get_local_atp_efficiency(1)
+
+        np.testing.assert_array_equal(pool.to_statevector(), state)
+        assert pool.get_status()["measurement_count"] == 0
+        pool.apply_measurement(0)
+        assert pool.get_status()["measurement_count"] == 1
+        np.testing.assert_array_equal(pool.to_statevector(), state)
 
     def test_atp_observable_rejects_out_of_range_public_site(self) -> None:
         """ATP observable rejects public site indices outside the spin pool."""

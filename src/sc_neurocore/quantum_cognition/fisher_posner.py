@@ -50,6 +50,8 @@ import math
 import operator
 from typing import Any
 
+from sc_neurocore.refusals import AuthoredRefusal
+
 from .spin_pool import SpinPoolMPS
 
 
@@ -93,6 +95,14 @@ def _positive_unit_float(value: float, name: str) -> float:
     return result
 
 
+def _require_spin_pair(n_sites: int) -> None:
+    """Refuse a pool too short for the pump to measure a singlet."""
+    if n_sites < 2:
+        raise AuthoredRefusal(
+            "Fisher-Posner neurons require at least two spin sites to measure a singlet"
+        )
+
+
 def _validate_neuron_id(neuron_id: int, n_sites: int) -> int:
     """Return a concrete spin-pool site index for a public neuron id."""
     if not isinstance(neuron_id, int) or isinstance(neuron_id, bool):
@@ -107,30 +117,40 @@ def _validate_neuron_id(neuron_id: int, n_sites: int) -> int:
 class HybridFisherPosnerLIF:
     """LIF neuron with quantum-metabolic coupling via spin pool.
 
+    The input checks raise ``ValueError`` if the site is out of range
+    or a neuron parameter falls outside its domain. A one-site pool
+    raises ``AuthoredRefusal``, a subclass of ``ValueError``.
+
     Parameters
     ----------
     neuron_id : int
         Site index in the spin pool (determines entanglement location).
     spin_pool : SpinPoolMPS
-        Shared spin pool providing non-local ATP modulation.
-    dt : float
+        Pool with at least two sites. The pump uses the singlet
+        probability of the neuron's site and a neighbour.
+    dt : float, default=1.0
         Integration timestep in ms.
-    v_rest : float
+    v_rest : float, default=-70.0
         Resting membrane potential in mV.
-    v_threshold : float
+    v_threshold : float, default=-50.0
         Spike threshold in mV.
-    v_reset : float
+    v_reset : float, default=-70.0
         Post-spike reset potential in mV.
-    tau_m : float
+    tau_m : float, default=20.0
         Membrane time constant in ms.
-    atp_initial : float
+    atp_initial : float, default=1.0
         Initial ATP level (normalised, 0–1).
-    atp_consumption : float
+    atp_consumption : float, default=0.05
         ATP consumed per spike.
-    atp_basal_regeneration : float
+    atp_basal_regeneration : float, default=0.001
         First-order ATP recovery rate independent of Posner singlet yield.
         Posner efficiency modulates this baseline rather than replacing
         cellular metabolism.
+
+    Raises
+    ------
+    TypeError
+        If the pool or the site index has the wrong type.
     """
 
     def __init__(
@@ -149,6 +169,7 @@ class HybridFisherPosnerLIF:
         if not isinstance(spin_pool, SpinPoolMPS):
             raise TypeError(f"spin_pool must be SpinPoolMPS, got {type(spin_pool).__name__}")
         neuron_id = _validate_neuron_id(neuron_id, spin_pool.n_sites)
+        _require_spin_pair(spin_pool.n_sites)
 
         self.id = neuron_id
         self.spin_pool = spin_pool
@@ -300,7 +321,13 @@ class HybridFisherPosnerLIFNeuron:
     atp_basal_regeneration : float, default=0.001
         Recovery of the resource in one step without the pool.
     n_sites : int, default=32
-        Sites of the shared pool.
+        Number of sites in the shared pool. A singlet needs at least two.
+
+    Notes
+    -----
+    A non-integer site count raises ``TypeError``. The wrapper raises
+    ``ValueError`` for fewer than two sites or a parameter outside its
+    domain. A refused neuron takes no site in the pool.
     """
 
     _shared_pools: dict[int, SpinPoolMPS] = {}
@@ -319,11 +346,11 @@ class HybridFisherPosnerLIFNeuron:
         n_sites: int = 32,
     ) -> None:
         n_sites = operator.index(n_sites)
-        if n_sites not in self._shared_pools:
-            self._shared_pools[n_sites] = SpinPoolMPS(n_sites=n_sites)
-        pool = self._shared_pools[n_sites]
+        pool = self._shared_pools.get(n_sites)
+        if pool is None:
+            _require_spin_pair(n_sites)
+            pool = SpinPoolMPS(n_sites=n_sites)
         site_idx = self._next_site.get(n_sites, 0)
-        self._next_site[n_sites] = (site_idx + 1) % n_sites
 
         self._inner = HybridFisherPosnerLIF(
             neuron_id=site_idx,
@@ -337,6 +364,8 @@ class HybridFisherPosnerLIFNeuron:
             atp_consumption=atp_consumption,
             atp_basal_regeneration=atp_basal_regeneration,
         )
+        self._shared_pools[n_sites] = pool
+        self._next_site[n_sites] = (site_idx + 1) % n_sites
 
     def step(self, I_in: float) -> int:
         """Advance one timestep, return 1 if spiked else 0."""

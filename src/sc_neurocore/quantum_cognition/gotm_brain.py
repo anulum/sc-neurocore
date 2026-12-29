@@ -133,7 +133,8 @@ class GOTMBrain:
     Parameters
     ----------
     n_neurons : int, default=32
-        Number of neurons (also determines spin pool sites and qubit count).
+        Number of neurons. Each gets one spin site, so the shared pool
+        needs at least two neurons for the singlet measurement.
     bridge_backend : str, default="emulated"
         Quantum bridge backend (``"emulated"``, ``"pennylane"``,
         ``"ibm_aer"``, ``"ibm_qiskit"``, or ``"auto"``). The default is
@@ -148,7 +149,7 @@ class GOTMBrain:
     Raises
     ------
     ValueError
-        ``n_neurons`` is below 1.
+        ``n_neurons`` is below 2.
     """
 
     def __init__(
@@ -158,8 +159,8 @@ class GOTMBrain:
         seed: int | None = 42,
         llm_endpoint: Any = None,
     ) -> None:
-        if n_neurons < 1:
-            raise ValueError(f"n_neurons must be >= 1, got {n_neurons}")
+        if n_neurons < 2:
+            raise ValueError(f"n_neurons must be >= 2 for a pair of spin sites, got {n_neurons}")
 
         self.n_neurons = n_neurons
         self.pool = SpinPoolMPS(n_sites=n_neurons)
@@ -455,7 +456,8 @@ class GOTMBrain:
         Raises
         ------
         ValueError
-            The state is one of a brain with another number of neurons.
+            The neuron count differs or the spin sites in the saved pool
+            do not match the neurons in this brain.
         """
         import json
 

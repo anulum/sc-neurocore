@@ -15,11 +15,14 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
+from sc_neurocore.network import Population
+from sc_neurocore.neurons.model_catalogue import load_descriptor
 from sc_neurocore.quantum_cognition.fisher_posner import (
     HybridFisherPosnerLIF,
     HybridFisherPosnerLIFNeuron,
 )
 from sc_neurocore.quantum_cognition.spin_pool import SpinPoolMPS
+from sc_neurocore.refusals import AuthoredRefusal
 
 
 def test_the_wrapper_spikes_like_the_neuron_it_wraps() -> None:
@@ -69,11 +72,40 @@ def test_the_wrapper_exposes_its_potentials() -> None:
     assert repr(neuron).startswith("HybridFisherPosnerLIFNeuron(HybridFisherPosnerLIF(id=")
 
 
-@pytest.mark.parametrize("n_sites", [0, -2])
-def test_a_pool_without_sites_is_refused_every_time(n_sites: int) -> None:
-    """A refused size leaves no pool behind for the next neuron."""
+def test_smallest_declared_pool_supplies_a_pair() -> None:
+    """The catalogue starts at the first size for which both sites can drive the neuron."""
+    descriptor = load_descriptor("HybridFisherPosnerLIFNeuron")
+    assert descriptor is not None
+    bounds = next(p.value_range for p in descriptor.parameters if p.name == "n_sites")
+    assert bounds is not None and bounds[0] == 2
+    size = int(bounds[0])
+    first = HybridFisherPosnerLIFNeuron(n_sites=size)
+    with pytest.raises(AuthoredRefusal, match="at least two spin sites"):
+        HybridFisherPosnerLIFNeuron(n_sites=size - 1)
+    with pytest.raises(ValueError, match="tau_m"):
+        HybridFisherPosnerLIFNeuron(n_sites=size, tau_m=0.0)
+    second = HybridFisherPosnerLIFNeuron(n_sites=size)
+    assert first.spin_pool is second.spin_pool
+    assert {first.get_state()["neuron_id"], second.get_state()["neuron_id"]} == {0, 1}
+    singlet = first.spin_pool.get_local_atp_efficiency(0)
+    assert first.step(0.0) == second.step(0.0) == 0
+    assert first.v == second.v == pytest.approx(-70.0 + (2.0 * singlet - 1.0) / 20.0)
+
+
+def test_population_forwards_the_spin_count_to_the_model() -> None:
+    """A population of two neurons still needs two sites in the pool it requests."""
+    model = "HybridFisherPosnerLIFNeuron"
+    with pytest.raises(AuthoredRefusal, match="at least two spin sites"):
+        Population(model=model, n=2, params={"n_sites": 1})
+    population = Population(model=model, n=2, params={"n_sites": 2})
+    np.testing.assert_array_equal(population.step_all(np.array([0.0, 500.0])), [0, 1])
+
+
+@pytest.mark.parametrize("n_sites", [-2, 0, 1])
+def test_a_pool_without_a_pair_is_refused_every_time(n_sites: int) -> None:
+    """Every short pool reports the minimum a neuron can actually use."""
     for _ in range(2):
-        with pytest.raises(ValueError, match="n_sites must be >= 1"):
+        with pytest.raises(AuthoredRefusal, match="at least two spin sites"):
             HybridFisherPosnerLIFNeuron(n_sites=n_sites)
 
 

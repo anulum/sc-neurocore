@@ -493,7 +493,10 @@ def main(argv: list[str] | None = None) -> int:
         "--max-chunks", type=_at_least(1), default=None, help="Max chunks to process"
     )
     p_learn.add_argument(
-        "--n-neurons", type=_at_least(1), default=32, help="Number of neurons (default: 32)"
+        "--n-neurons",
+        type=_at_least(2),
+        default=32,
+        help="Number of neurons (minimum 2, default 32)",
     )
     p_learn.add_argument("--seed", type=_at_least(0), default=42, help="Random seed")
     p_learn.add_argument("--model", default=None, help="LLM model alias (e.g. qwq:32b, gemma4:e4b)")
@@ -518,7 +521,10 @@ def main(argv: list[str] | None = None) -> int:
         "--max-chunks", type=_at_least(1), default=50, help="Max chunks per cycle (default: 50)"
     )
     p_daemon.add_argument(
-        "--n-neurons", type=_at_least(1), default=32, help="Number of neurons (default: 32)"
+        "--n-neurons",
+        type=_at_least(2),
+        default=32,
+        help="Number of neurons (minimum 2, default 32)",
     )
     p_daemon.add_argument("--seed", type=_at_least(0), default=42, help="Random seed")
     p_daemon.add_argument("--model", default=None, help="LLM model alias")

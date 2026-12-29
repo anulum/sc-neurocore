@@ -66,13 +66,16 @@ When ATP is depleted, the neuron experiences *metabolic failure* — it cannot f
 
 ## 2. Public Surface
 
-The module re-exports the quantum cognition public surface from `sc_neurocore.quantum_cognition.__init__`:
+The table lists selected symbols and the modules that define them. Import
+`SpinCouplingTensor`, `QuantumCognitionLayerMetadata` and `HAS_PENNYLANE`
+from their respective modules.
 
 | Symbol | Source file | Role |
 |--------|-------------|------|
 | `SpinPoolMPS` | `spin_pool.py` | Pure-state MPS spin storage with bounded exact Hamiltonian evolution |
 | `SpinCouplingTensor` | `spin_pool.py` | Explicit two-site 3×3 coupling tensor in MHz |
-| `HybridFisherPosnerLIF` | `fisher_posner.py` | LIF neuron with quantum-metabolic coupling |
+| `HybridFisherPosnerLIF` | `fisher_posner.py` | LIF neuron coupled to a spin pair |
+| `HybridFisherPosnerLIFNeuron` | `fisher_posner.py` | Population model for a shared spin pool |
 | `RadicalPairModel` | `radical_pair.py` | Density-matrix radical-pair singlet-yield model |
 | `RadicalPairParams` | `radical_pair.py` | Radical-pair rates, lifetime, exchange, and hyperfine tensors |
 | `FisherPosnerQuantumBridge` | `bridge_adapter.py` | PennyLane, explicit Aer, IBM Quantum, or emulated bridge |
@@ -116,6 +119,15 @@ SpinPoolMPS(
 - `seed` — random generator seed for Born-rule measurement sampling
 
 Raises `ValueError` for `n_sites < 1`, `bond_dim < 1`, `correlation_length ≤ 0`, or `update_rate ∉ (0, 1]`.
+
+One site is enough to prepare a state and measure that spin. A singlet requires
+two adjacent sites. For a one-site pool, `get_local_atp_efficiency(0)` and
+`to_scpn_payload()` raise `IndexError` and leave the state unchanged.
+
+When you restore a pool with `set_state()`, the site count, tensor chain
+and diagnostic map must fit the receiving pool. The loader checks the
+dimensions before replacing the current state. For example, a two-site
+pool refuses a checkpoint that contains only one site tensor.
 
 ### 3.2 Methods
 
@@ -174,8 +186,12 @@ HybridFisherPosnerLIF(
 )
 ```
 
-`neuron_id` must be an integer site index in the provided `spin_pool`;
-booleans and non-integer aliases are rejected. Voltage parameters and input
+Both `HybridFisherPosnerLIF` and the population model `HybridFisherPosnerLIFNeuron`
+require at least two sites for the pump current. A one-site pool raises
+`ValueError` at construction. The last site pairs with its left neighbour.
+
+`neuron_id` must be an integer site index in the provided `spin_pool`.
+The constructor rejects booleans and non-integer aliases. Voltage parameters and input
 currents must be finite, `dt` and `tau_m` must be strictly positive,
 `atp_initial` must be in `[0, 1]`, `atp_consumption` must be in `(0, 1]`,
 and `atp_basal_regeneration` must be non-negative. Invalid `step(I_in)` calls
@@ -200,15 +216,17 @@ On successful spike, calls `spin_pool.apply_measurement(neuron_id, 1.0)` creatin
 
 | Method | sc-neurocore protocol |
 |--------|----------------------|
-| `step(current)` → spike indicator | ✅ via `tuple[float, bool]` |
-| `get_state()` → dict | ✅ returns Vm, ATP, counters |
-| `reset_state()` / `reset()` | ✅ both aliases |
+| `step(current)` | The population model returns 0 or 1. The direct neuron returns voltage and a spike flag. |
+| `get_state()` | Both return voltage, ATP level and counters |
+| `reset_state()` / `reset()` | Both restore the initial neuron state |
 
 ### 4.4 Telemetry Counters
 
-- `_total_spikes` — successful action potentials
-- `_metabolic_failures` — suprathreshold events blocked by ATP depletion
-- `_total_steps` — integration steps since last reset
+Read these keys from `get_state()` on either model.
+
+- `total_spikes` counts action potentials.
+- `metabolic_failures` counts threshold crossings blocked by ATP depletion.
+- `total_steps` counts integration steps since the last reset.
 
 ---
 
@@ -343,6 +361,10 @@ QuantumStudioHook(
 | `get_entanglement_snapshot()` | `dict` | Timestamped archive/stream snapshot with status summary |
 | `to_json_event()` | `str` | Compact single-line JSON event for NDJSON or SSE bridges |
 
+The layer metadata is available even for a single spin. The other three
+methods report ATP efficiency, so each raises `IndexError` if the pool
+has no adjacent pair.
+
 ### 7.3 `QuantumCognitionLayerMetadata` Dataclass
 
 ```python
@@ -362,12 +384,12 @@ class QuantumCognitionLayerMetadata:
 
 The Python spin-pool path is the publication reference for `get_local_atp_efficiency()` because it computes the two-site singlet RDM.  Rust, Mojo, and Julia are benchmark telemetry kernels; they do not infer ATP efficiency from the telemetry map.
 
-| Language | File | LOC | API Status |
-|----------|------|-----|------------|
-| Python | `spin_pool.py` | 216 | Reference implementation |
-| Mojo 0.26 | `spin_pool.mojo` | 145 | Telemetry benchmark kernel |
-| Rust | `spin_pool.rs` | 180 | Telemetry benchmark kernel; ATP efficiency fails closed |
-| Julia | `spin_pool.jl` | 124 | Telemetry benchmark kernel; ATP efficiency fails closed |
+| Language | File | ATP measurement |
+|----------|------|-----------------|
+| Python | `spin_pool.py` | Computes the singlet probability for two adjacent sites |
+| Mojo | `spin_pool.mojo` | Reports telemetry only |
+| Rust | `spin_pool.rs` | Returns an error for ATP efficiency |
+| Julia | `spin_pool.jl` | Raises an error for ATP efficiency |
 
 ### 7.1 Mojo Kernel — `QuantumSpinChainMPS`
 
@@ -443,12 +465,12 @@ end
 
 | Surface | How it's wired | Verifier |
 |---------|---------------|----------|
-| `from sc_neurocore.quantum_cognition import *` | `__init__.py` re-exports 4 classes | `tests/test_quantum_cognition_package_import.py::TestPackageImport` |
+| `from sc_neurocore.quantum_cognition import SpinPoolMPS, HybridFisherPosnerLIF` | The package exports the pool and the neuron | `tests/test_quantum_cognition_package_import.py::TestPackageImport` |
 | `pip install sc-neurocore[quantum-cognition]` | Pulls `[quantum]` (Qiskit + PennyLane) and `watchdog` | `pyproject.toml`, `[project.optional-dependencies]` |
 | `FisherPosnerQuantumBridge(backend="auto")` | Falls back to emulated without PennyLane | `test_an_installation_without_the_packages` |
-| `HybridFisherPosnerLIF.step()` → `spin_pool.apply_measurement()` | Bidirectional quantum-classical feedback | `test_spike_feedback_to_spin_pool` |
+| `HybridFisherPosnerLIF.step()` → `spin_pool.apply_measurement()` | A spike measures one spin of the pair | `test_spike_projects_a_prepared_pair` |
 | `FisherPosnerQuantumBridge.to_qpu_artifact_metadata()` | Dict compatible with QPUBridgeArtifact | `test_the_metadata_names_the_backend_that_ran` |
-| Non-locality: spike at A → efficiency change at B | Exponential decay kernel | `TestNonLocality` (2 tests) |
+| Singlet probability at a distant pair | Supply a coupling tensor to `evolve_exact()` | `test_explicit_hamiltonian_changes_distal_observable` |
 
 ### 8.1 Cross-Repo Integration Map
 
@@ -477,8 +499,9 @@ No cross-repo code changes were required — the existing bridges already suppor
 
 ## 8B. CLI SNN Stimuli
 
-The module CLI writes optional SNN stimulus records when `learn` or `daemon`
-processes content:
+Both `learn` and `daemon` take `--n-neurons` from 2 upwards, with a default of 32.
+They reject a smaller count before opening a saved state. To write SNN stimulus
+records for the pages of a repository, use
 
 ```bash
 python -m sc_neurocore.quantum_cognition learn /path/to/repo --snn-dir ./snn_stimuli
@@ -610,7 +633,10 @@ GOTMBrain(
 )
 ```
 
-Creates `n_neurons` `HybridFisherPosnerLIF` neurons sharing a single `SpinPoolMPS`, plus a `FisherPosnerQuantumBridge` for phase optimisation.  The default uses explicit emulation for deterministic repository-learning runs; pass `"pennylane"`, `"ibm_aer"`, or `"ibm_qiskit"` when that backend is intentionally part of the experiment.
+Each of the `n_neurons` Fisher-Posner neurons gets one site in a shared `SpinPoolMPS`.
+Construction raises `ValueError` for fewer than two neurons. The
+`FisherPosnerQuantumBridge` uses emulation by default for deterministic runs.
+Select `"pennylane"`, `"ibm_aer"`, or `"ibm_qiskit"` to use one of those backends.
 
 ### 8B.2 Learning Loop
 
@@ -675,35 +701,45 @@ not a biological claim, and not a production decision system.  Future
 self-learning brain promotion remains gated on explicit hardware-validation
 evidence, reproducible run packs, and separate public release criteria.
 
-### 10.4 Population integration (P2)
+### 10.4 Population integration
 
-`HybridFisherPosnerLIF` implements `get_state()`, `reset_state()`, and `step()` as the neurons of a population do, but is not yet registered in the `Population(model=...)` lazy registry.  This would enable `Population(model="HybridFisherPosnerLIF", n=100)` with automatic network integration.
+Use the registered model name `HybridFisherPosnerLIFNeuron`. The number of
+neurons and the number of sites are separate parameters. All instances with
+the same pool size in the process share that pool and take its sites in turn.
+
+```python
+import numpy as np
+from sc_neurocore.network import Population
+
+population = Population(model="HybridFisherPosnerLIFNeuron", n=2, params={"n_sites": 2})
+spikes = population.step_all(np.array([0.0, 500.0]))
+np.testing.assert_array_equal(spikes, [0, 1])
+```
 
 ---
 
 ## 11. Example Usage
 
-### 11.1 Basic Non-Local Coupling
+### 11.1 A spike measures one spin of a singlet
+
+The smallest pool that can drive the neuron holds a pair. Prepare a singlet
+and drive the neuron at site 0 past threshold. The spike measures that spin.
+Either possible outcome leaves a product state with singlet probability ½.
+At the end of the chain, site 1 reads the same pair as site 0.
 
 ```python
-from sc_neurocore.quantum_cognition import SpinPoolMPS, HybridFisherPosnerLIF
+import numpy as np
+from sc_neurocore.quantum_cognition import HybridFisherPosnerLIF, SpinPoolMPS
 
-# Create shared spin pool (8 nuclear spin sites)
-pool = SpinPoolMPS(n_sites=8)
+pool = SpinPoolMPS(n_sites=2)
+pool.set_statevector(np.array([0, 1, -1, 0], dtype=np.complex128) / np.sqrt(2))
+neuron = HybridFisherPosnerLIF(0, pool)
+before = pool.get_local_atp_efficiency(1)
+voltage, fired = neuron.step(500.0)
+after = pool.get_local_atp_efficiency(1)
 
-# Create two neurons sharing the same quantum substrate
-neuron_A = HybridFisherPosnerLIF(0, pool)
-neuron_B = HybridFisherPosnerLIF(7, pool)
-
-# Drive neuron A — observe non-local effects on neuron B
-eff_B_before = pool.get_local_atp_efficiency(7)
-for _ in range(200):
-    neuron_A.step(50.0)  # Strong input → spikes → measurements
-eff_B_after = pool.get_local_atp_efficiency(7)
-
-print(f"Neuron A spikes: {neuron_A._total_spikes}")
-print(f"Neuron B ATP efficiency: {eff_B_before:.4f} → {eff_B_after:.4f}")
-# Non-local effect: efficiency at site 7 changed due to spikes at site 0
+assert fired and neuron.get_state()["total_spikes"] == 1
+np.testing.assert_allclose([before, after], [1.0, 0.5])
 ```
 
 ### 11.2 Quantum Bridge with PennyLane
@@ -743,7 +779,8 @@ print(meta["visual_config"])  # {"color": "#00f2ff", "node_style": "glow"}
 # Streaming data for live graphs
 data = hook.get_realtime_data()
 print(data["entanglement_map"])   # [0.25, 0.25, 0.25, 0.25]
-print(data["atp_efficiencies"])   # [0.625, 0.625, 0.625, 0.625]
+# The initial state |0000> has no singlet component on any adjacent pair.
+assert data["atp_efficiencies"] == [0.0, 0.0, 0.0, 0.0]
 
 # Single-line telemetry event for NDJSON/SSE transport
 event = hook.to_json_event("quantum_snapshot")
@@ -755,27 +792,20 @@ assert "\n" not in event
 ## 12. Tests
 
 ```bash
-# Focused quantum cognition suite
-PYTHONPATH=src python -m pytest tests/test_quantum_cognition*.py -q
+PYTHONPATH=src python -m pytest -q tests/test_quantum_cognition/ \
+    tests/test_quantum_cognition_*.py tests/test_gotm_brain_*.py
 ```
 
-| Test file | Test class | Tests | What's covered |
-|-----------|------------|:-----:|----------------|
-| `test_quantum_cognition.py` | `TestSpinPoolMPS` | 13 | Init, validation, measurement, ATP efficiency, state roundtrip, reset, SCPN payload |
-| | `TestHybridFisherPosnerLIF` | 9 | Spiking, metabolic failure, ATP regeneration, spike feedback, state, repr |
-| | `TestNonLocality` | 2 | Distal efficiency change, proximity gradient |
-| | `TestFisherPosnerQuantumBridge` | 9 | Emulated + PennyLane backends, sync, gradient, validation |
-| | `TestQuantumStudioHook` | 6 | Metadata, realtime data, snapshot payload, compact JSON event, repr |
-| | `TestPackageImport` | 2 | All symbols importable, tier label |
-| `test_gotm_brain.py` | `TestContentChunk` | 2 | Create, to_dict |
-| | `TestTextExtraction` | 5 | Python docstrings, Rust doc comments, chunking, skip dirs |
-| | `TestIndexFile` | 4 | Python, markdown, Rust indexing, unknown ext |
-| | `TestIndexRepo` | 4 | Full repo walk, `__pycache__` skip, error handling, weight sorting |
-| | `TestEmbedChunks` | 4 | Shape, normalisation, determinism, content discrimination |
-| | `TestGOTMBrain` | 13 | Init, validation, LLM guidance, process, learn_step, learn_from_repo, state, history, reset, entanglement evolution |
-| | `TestLearningStep` | 1 | to_dict serialisation |
-| | `TestPackageImport` | 1 | New symbols importable |
-| | **Total** | **74** | |
+| Test files under `tests/` | What they check |
+|----------------------------|-----------------|
+| `test_quantum_cognition/test_spin_pool.py` | State preparation, measurement of one spin, singlet probability, checkpoints and payloads |
+| `test_quantum_cognition/test_fisher_posner_hybrid_fisher_posner_lif*.py` | Minimum pool size, site allocation, spike feedback, population calls and reset |
+| `test_quantum_cognition_non_locality.py` | Explicit coupling and the separate telemetry map |
+| `test_quantum_cognition_fisher_posner_quantum_bridge.py` | Backend selection, synchronisation and validation |
+| `test_quantum_cognition_quantum_studio_hook.py` | Layer metadata, snapshots and JSON events |
+| `test_quantum_cognition_package_import.py` | Public imports |
+| `test_gotm_brain_*.py` | Content indexing, embeddings, learning steps and persistence |
+| `test_quantum_cognition_command_line.py` | Argument checks, learning, saved state and daemon shutdown |
 
 ---
 

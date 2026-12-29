@@ -55481,30 +55481,40 @@ clear_screen : bool
 ### Class `HybridFisherPosnerLIF`
 LIF neuron with quantum-metabolic coupling via spin pool.
 
+The input checks raise ``ValueError`` if the site is out of range
+or a neuron parameter falls outside its domain. A one-site pool
+raises ``AuthoredRefusal``, a subclass of ``ValueError``.
+
 Parameters
 ----------
 neuron_id : int
     Site index in the spin pool (determines entanglement location).
 spin_pool : SpinPoolMPS
-    Shared spin pool providing non-local ATP modulation.
-dt : float
+    Pool with at least two sites. The pump uses the singlet
+    probability of the neuron's site and a neighbour.
+dt : float, default=1.0
     Integration timestep in ms.
-v_rest : float
+v_rest : float, default=-70.0
     Resting membrane potential in mV.
-v_threshold : float
+v_threshold : float, default=-50.0
     Spike threshold in mV.
-v_reset : float
+v_reset : float, default=-70.0
     Post-spike reset potential in mV.
-tau_m : float
+tau_m : float, default=20.0
     Membrane time constant in ms.
-atp_initial : float
+atp_initial : float, default=1.0
     Initial ATP level (normalised, 0–1).
-atp_consumption : float
+atp_consumption : float, default=0.05
     ATP consumed per spike.
-atp_basal_regeneration : float
+atp_basal_regeneration : float, default=0.001
     First-order ATP recovery rate independent of Posner singlet yield.
     Posner efficiency modulates this baseline rather than replacing
     cellular metabolism.
+
+Raises
+------
+TypeError
+    If the pool or the site index has the wrong type.
 
 - **__init__**(neuron_id, spin_pool, dt, v_rest, v_threshold, v_reset, tau_m, atp_initial, atp_consumption, atp_basal_regeneration)
 - **step**(I_in)
@@ -55551,7 +55561,13 @@ atp_consumption : float, default=0.05
 atp_basal_regeneration : float, default=0.001
     Recovery of the resource in one step without the pool.
 n_sites : int, default=32
-    Sites of the shared pool.
+    Number of sites in the shared pool. A singlet needs at least two.
+
+Notes
+-----
+A non-integer site count raises ``TypeError``. The wrapper raises
+``ValueError`` for fewer than two sites or a parameter outside its
+domain. A refused neuron takes no site in the pool.
 
 - **__init__**(dt, v_rest, v_threshold, v_reset, tau_m, atp_initial, atp_consumption, atp_basal_regeneration, n_sites)
 - **step**(I_in)
@@ -55636,7 +55652,8 @@ neural system that learns from GOTM content.
 Parameters
 ----------
 n_neurons : int, default=32
-    Number of neurons (also determines spin pool sites and qubit count).
+    Number of neurons. Each gets one spin site, so the shared pool
+    needs at least two neurons for the singlet measurement.
 bridge_backend : str, default="emulated"
     Quantum bridge backend (``"emulated"``, ``"pennylane"``,
     ``"ibm_aer"``, ``"ibm_qiskit"``, or ``"auto"``). The default is
@@ -55651,7 +55668,7 @@ llm_endpoint : Any, default=None
 Raises
 ------
 ValueError
-    ``n_neurons`` is below 1.
+    ``n_neurons`` is below 2.
 
 - **__init__**(n_neurons, bridge_backend, seed, llm_endpoint)
 - **get_llm_guidance**(context_summary)
@@ -55805,14 +55822,23 @@ The full state |Ψ⟩ = Σ Tr(A¹&#91;σ₁&#93;·A²&#91;σ₂&#93;·…·Aⁿ&
 
 Parameters
 ----------
-n_sites : int
-    Number of nuclear spin sites.
-bond_dim : int
+n_sites : int, default=8
+    Number of nuclear spin sites. A single site supports state
+    preparation and measurement. ATP efficiency requires a pair.
+bond_dim : int, default=16
     Maximum bond dimension (controls entanglement capacity).
-correlation_length : float
+correlation_length : float, default=2.0
     Initialisation parameter for inter-site correlation decay.
-update_rate : float
+update_rate : float, default=0.1
     Mixing rate α for entanglement map updates on spike events.
+seed : int | None, default=42
+    Random seed for spin measurements.
+
+Raises
+------
+ValueError
+    If the site count, bond dimension or correlation length is not
+    positive, or if the update rate is outside (0, 1&#93;.
 
 - **__init__**(n_sites, bond_dim, correlation_length, update_rate, seed)
 - **to_statevector**(\*, max_sites)
@@ -55832,11 +55858,11 @@ update_rate : float
 - **get_state**()
   - Return full internal state for checkpointing.
 - **set_state**(state)
-  - Restore internal state from a checkpoint dictionary.
+  - Restore a checkpoint without changing the number of spin sites.
 - **reset**()
   - Reset to product state.
 - **to_scpn_payload**()
-  - Produce metadata compatible with SCPNDatastream format.
+  - Return the spin data for an SCPNDatastream.
 - **__repr__**()
   - Return a concise diagnostic summary for logs and dashboards.
 

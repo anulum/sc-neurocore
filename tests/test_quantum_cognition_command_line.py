@@ -28,6 +28,7 @@ from typing import Any
 
 import pytest
 
+from sc_neurocore.quantum_cognition import GOTMBrain
 from sc_neurocore.quantum_cognition import __main__ as command_line
 from tools.host_limits import time_limit
 
@@ -239,11 +240,49 @@ def test_records_that_cannot_be_written_do_not_end_the_learning(
     assert "SNN stimulus write failed" in caplog.text
 
 
+def test_learning_refuses_a_saved_pair_missing_one_site(pages: Path, tmp_path: Path) -> None:
+    """A damaged pool is refused before a learning step or a write to the saved run."""
+    state = tmp_path / "state.json"
+    options = ["learn", pages, "--state-file", state, "--max-chunks", 1, "--n-neurons", 2]
+    learned = _run(tmp_path, *options)
+    assert learned.returncode == 0, learned.stderr
+    record = _state(state)
+    record["pool_state"]["tensors"].pop()
+    damaged = json.dumps(record).encode("utf-8")
+    state.write_bytes(damaged)
+
+    refused = _run(tmp_path, *options)
+    assert refused.returncode == 2, refused.stderr
+    assert "holds no state of a brain with 2 neurons" in refused.stderr
+    assert state.read_bytes() == damaged
+
+
+def test_learning_requires_a_pair_and_keeps_its_state(pages: Path, tmp_path: Path) -> None:
+    """A two-neuron run can resume after both commands refuse one neuron."""
+    with pytest.raises(ValueError, match="n_neurons must be >= 2"):
+        GOTMBrain(n_neurons=1)
+
+    state = tmp_path / "state.json"
+    options = [pages, "--state-file", state, "--max-chunks", 1, "--n-neurons"]
+    learned = _run(tmp_path, "learn", *options, 2)
+    assert learned.returncode == 0, learned.stderr
+    before = state.read_bytes()
+    for command in ("learn", "daemon"):
+        refused = _run(tmp_path, command, *options, 1)
+        assert refused.returncode == 2, refused.stderr
+        assert "argument --n-neurons: '1' is not a whole number from 2 on" in refused.stderr
+        assert state.read_bytes() == before
+
+    resumed = _run(tmp_path, "learn", *options, 2)
+    assert resumed.returncode == 0, resumed.stderr
+    assert _state(state)["total_steps"] == 2
+
+
 @pytest.mark.parametrize(
     ("option", "value", "smallest"),
     [
-        ("--n-neurons", "0", 1),
-        ("--n-neurons", "many", 1),
+        ("--n-neurons", "0", 2),
+        ("--n-neurons", "many", 2),
         ("--max-chunks", "-1", 1),
         ("--sleep", "-5", 0),
         ("--seed", "-1", 0),

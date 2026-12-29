@@ -51,7 +51,11 @@ When $V \geq V_\text{threshold}$ after the update:
 | `atp_initial` | 1.0 | – | Resource at the start, 0 to 1 |
 | `atp_consumption` | 0.05 | – | Resource that one spike takes, above 0 up to 1 |
 | `atp_basal_regeneration` | 0.001 | per step | Recovery without the spin pool |
-| `n_sites` | 32 | – | Sites of the spin pool |
+| `n_sites` | 32 | – | Sites in the shared pool, at least 2 |
+
+Studio offers 2 to 100 sites. Both neuron constructors raise `ValueError` for
+a single site because the pump needs a pair. A refused neuron takes no site
+in the shared pool.
 
 A value outside its range and a current that is not finite are refused with a
 `ValueError`.

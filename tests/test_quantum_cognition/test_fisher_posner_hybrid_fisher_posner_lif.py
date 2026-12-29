@@ -12,13 +12,16 @@ from __future__ import annotations
 
 from typing import cast
 
+import numpy as np
 import pytest
+
 from sc_neurocore.quantum_cognition.fisher_posner import (
     HybridFisherPosnerLIF,
 )
 from sc_neurocore.quantum_cognition.spin_pool import (
     SpinPoolMPS,
 )
+from sc_neurocore.refusals import AuthoredRefusal
 
 PoolAndNeuron = tuple[SpinPoolMPS, HybridFisherPosnerLIF]
 
@@ -51,11 +54,8 @@ class TestHybridFisherPosnerLIF:
     def test_suprathreshold_spike(self, pool_and_neuron: PoolAndNeuron) -> None:
         """Large input should trigger a spike."""
         _, neuron = pool_and_neuron
-        for _ in range(50):
-            _, spiked = neuron.step(100.0)
-            if spiked:
-                break
-        assert neuron._total_spikes > 0
+        assert any(neuron.step(100.0)[1] for _ in range(50))
+        assert neuron.get_state()["total_spikes"] == 1
 
     def test_metabolic_failure(self, pool_and_neuron: PoolAndNeuron) -> None:
         """Depleted ATP should prevent spiking (metabolic failure)."""
@@ -64,7 +64,7 @@ class TestHybridFisherPosnerLIF:
         neuron.Vm = -45.0  # above threshold
         _, spiked = neuron.step(100.0)
         assert not spiked
-        assert neuron._metabolic_failures > 0
+        assert neuron.get_state()["metabolic_failures"] == 1
 
     def test_atp_regeneration(self, pool_and_neuron: PoolAndNeuron) -> None:
         """ATP should regenerate over time via quantum efficiency."""
@@ -77,14 +77,9 @@ class TestHybridFisherPosnerLIF:
     def test_spike_feeds_back_to_pool(self, pool_and_neuron: PoolAndNeuron) -> None:
         """Spiking should call apply_measurement on the spin pool."""
         pool, neuron = pool_and_neuron
-        initial_count = pool._measurement_count
-        # Drive to spike
-        for _ in range(100):
-            _, spiked = neuron.step(100.0)
-            if spiked:
-                break
-        if neuron._total_spikes > 0:
-            assert pool._measurement_count > initial_count
+        initial_count = pool.get_status()["measurement_count"]
+        assert any(neuron.step(100.0)[1] for _ in range(100))
+        assert pool.get_status()["measurement_count"] == initial_count + 1
 
     def test_v_property(self, pool_and_neuron: PoolAndNeuron) -> None:
         """The v property aliases Vm in both directions."""
@@ -101,7 +96,7 @@ class TestHybridFisherPosnerLIF:
         neuron.reset_state()
         assert neuron.Vm == -70.0
         assert neuron.atp_level == 1.0
-        assert neuron._total_spikes == 0
+        assert neuron.get_state()["total_spikes"] == 0
 
     def test_get_state(self, pool_and_neuron: PoolAndNeuron) -> None:
         """The state snapshot names the neuron and reports its membrane and ATP."""
@@ -110,6 +105,23 @@ class TestHybridFisherPosnerLIF:
         assert "neuron_id" in state
         assert "Vm" in state
         assert "atp_level" in state
+
+    def test_neuron_requires_a_pair_before_its_first_step(self) -> None:
+        """A valid site on its own cannot supply the singlet probability."""
+        pool = SpinPoolMPS(n_sites=1)
+        with pytest.raises(AuthoredRefusal, match="at least two spin sites"):
+            HybridFisherPosnerLIF(neuron_id=0, spin_pool=pool)
+
+    @pytest.mark.parametrize("site", [0, 1])
+    def test_spike_projects_a_prepared_pair(self, site: int) -> None:
+        """Measuring either spin leaves half the singlet probability at the other site."""
+        pool = SpinPoolMPS(n_sites=2, seed=42)
+        pool.set_statevector(np.array([0, 1, -1, 0], dtype=np.complex128) / np.sqrt(2))
+        neuron = HybridFisherPosnerLIF(site, pool)
+        assert pool.get_local_atp_efficiency(1 - site) == pytest.approx(1.0)
+        assert neuron.step(500.0) == (-70.0, True)
+        assert pool.get_status()["measurement_count"] == 1
+        assert pool.get_local_atp_efficiency(1 - site) == pytest.approx(0.5)
 
     def test_invalid_neuron_id(self) -> None:
         """A neuron index outside the spin pool is refused."""

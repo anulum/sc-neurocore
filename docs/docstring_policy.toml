@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6944
+expected_file_count = 6945
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -3299,6 +3299,10 @@ rationale = "Public quantum cognition telemetry hook used by Studio dashboards a
 [[file]]
 path = "src/sc_neurocore/quantum_cognition/fisher_posner.py"
 rationale = "Public Fisher-Posner quantum-metabolic LIF neuron surface with validated physical parameter domains."
+
+[[file]]
+path = "src/sc_neurocore/quantum_cognition/spin_pool.py"
+rationale = "Spin state preparation, single-site measurements and the adjacent pair needed for ATP efficiency."
 
 [[file]]
 path = "src/sc_neurocore/quantum_cognition/__main__.py"

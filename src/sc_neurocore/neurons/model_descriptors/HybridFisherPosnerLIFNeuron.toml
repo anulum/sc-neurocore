@@ -98,7 +98,7 @@ default = 32.0
 unit = "1"
 meaning = "number of Posner-molecule binding sites"
 range = [
-    1.0,
+    2.0,
     100.0,
 ]
 

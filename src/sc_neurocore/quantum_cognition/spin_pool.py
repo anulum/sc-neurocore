@@ -73,14 +73,23 @@ class SpinPoolMPS:
 
     Parameters
     ----------
-    n_sites : int
-        Number of nuclear spin sites.
-    bond_dim : int
+    n_sites : int, default=8
+        Number of nuclear spin sites. A single site supports state
+        preparation and measurement. ATP efficiency requires a pair.
+    bond_dim : int, default=16
         Maximum bond dimension (controls entanglement capacity).
-    correlation_length : float
+    correlation_length : float, default=2.0
         Initialisation parameter for inter-site correlation decay.
-    update_rate : float
+    update_rate : float, default=0.1
         Mixing rate α for entanglement map updates on spike events.
+    seed : int | None, default=42
+        Random seed for spin measurements.
+
+    Raises
+    ------
+    ValueError
+        If the site count, bond dimension or correlation length is not
+        positive, or if the update rate is outside (0, 1].
     """
 
     def __init__(
@@ -294,7 +303,9 @@ class SpinPoolMPS:
         """
         n = self.n_sites
         if site < 0 or site >= n - 1:
-            raise IndexError(f"Two-site RDM requires 0 <= site < {n - 1}, got {site}")
+            raise IndexError(
+                f"Two-site RDM requires two adjacent sites, got n_sites={n} and site={site}"
+            )
 
         # Contract from left up to site
         L = np.ones((1, 1), dtype=np.complex128)
@@ -505,10 +516,23 @@ class SpinPoolMPS:
     def get_local_atp_efficiency(self, site_idx: int) -> float:
         """Return ATP hydrolysis probability at a given site.
 
-        Computes the quantum observable directly:
-        ``Tr(ρ₁₂ · |ψ⁻⟩⟨ψ⁻|)`` on the adjacent two-site reduced density
-        matrix.  The diagnostic entanglement map is intentionally excluded
-        so this method cannot manufacture ATP gain from a classical proxy.
+        Parameters
+        ----------
+        site_idx : int
+            Site to pair with its right neighbour, or its left neighbour
+            at the end of the chain.
+
+        Returns
+        -------
+        float
+            Singlet probability ``Tr(ρ₁₂ · |ψ⁻⟩⟨ψ⁻|)`` from the two-site
+            reduced density matrix. The diagnostic entanglement map has
+            no effect on this probability. Reading it leaves the state unchanged.
+
+        Raises
+        ------
+        IndexError
+            If the site lies outside the pool or the pool has only one site.
         """
         if not 0 <= site_idx < self.n_sites:
             raise IndexError(f"site_idx {site_idx} out of range for {self.n_sites} sites")
@@ -552,15 +576,54 @@ class SpinPoolMPS:
             "measurement_count": self._measurement_count,
         }
 
+    def _check_sites(self, tensors: list[np.ndarray[Any, Any]]) -> None:
+        """Check the two physical amplitudes per site and the bonds of an open chain."""
+        if len(tensors) != self.n_sites:
+            raise ValueError(f"Expected {self.n_sites} spin sites, got {len(tensors)} tensors")
+        left = 1
+        for site, tensor in enumerate(tensors):
+            if tensor.ndim != 3 or tensor.shape[:2] != (left, 2) or tensor.shape[2] == 0:
+                raise ValueError(
+                    f"Tensor {site} must have shape ({left}, 2, a positive bond size), "
+                    f"got {tensor.shape}"
+                )
+            left = tensor.shape[2]
+        if left != 1:
+            raise ValueError(f"The final tensor must have a right bond of size 1, got {left}")
+
     def set_state(self, state: dict[str, Any]) -> None:
-        """Restore internal state from a checkpoint dictionary."""
+        """Restore a checkpoint without changing the number of spin sites.
+
+        Parameters
+        ----------
+        state : dict[str, Any]
+            A checkpoint from ``get_state``. A missing tensor list keeps the
+            current state vector. A missing diagnostic map is recomputed.
+
+        Raises
+        ------
+        ValueError
+            If the site count, tensor chain or map does not fit this pool.
+        """
+        if state.get("n_sites", self.n_sites) != self.n_sites:
+            raise ValueError(f"Checkpoint must describe {self.n_sites} spin sites")
+        tensors = self.tensors
         if "tensors" in state:
-            self.tensors = [np.asarray(t, dtype=np.complex128) for t in state["tensors"]]
+            tensors = [np.array(t, dtype=np.complex128) for t in state["tensors"]]
+            self._check_sites(tensors)
+        diagnostics = None
         if "entanglement_map" in state:
-            self.entanglement_map = np.asarray(state["entanglement_map"], dtype=np.float64)
-        else:
+            diagnostics = np.array(state["entanglement_map"], dtype=np.float64)
+            if diagnostics.shape != (self.n_sites,):
+                raise ValueError(f"Expected one diagnostic for each of {self.n_sites} spin sites")
+        count = int(state.get("measurement_count", 0))
+
+        self.tensors = tensors
+        if diagnostics is None:
             self._update_entanglement_map()
-        self._measurement_count = int(state.get("measurement_count", 0))
+        else:
+            self.entanglement_map = diagnostics
+        self._measurement_count = count
 
     def reset(self) -> None:
         """Reset to product state."""
@@ -569,7 +632,16 @@ class SpinPoolMPS:
         self._measurement_count = 0
 
     def to_scpn_payload(self) -> dict[str, Any]:
-        """Produce metadata compatible with SCPNDatastream format."""
+        """Return the spin data for an SCPNDatastream.
+
+        On a single site the ATP measurement raises ``IndexError``
+        before a payload can be returned.
+
+        Returns
+        -------
+        dict[str, Any]
+            Pool size, diagnostic map and ATP efficiencies at all sites.
+        """
         return {
             "quantum_cognition_spin_pool": {
                 "n_sites": self.n_sites,
