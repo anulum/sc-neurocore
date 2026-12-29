@@ -47,8 +47,8 @@ def first(client: TestClient, root: Path) -> dict[str, Any]:
     assert comment["state_sha256"] == state_digest(READ)
     path = root / "study" / "revisions" / "1.json"
     text = path.read_text(encoding="utf-8")
-    assert text.count("0.1") == 1
-    path.write_text(text.replace("0.1", "0.2"), encoding="utf-8")
+    assert text.count('"dt": 0.1') == 1
+    path.write_text(text.replace('"dt": 0.1', '"dt": 0.2'), encoding="utf-8")
     return comment
 
 

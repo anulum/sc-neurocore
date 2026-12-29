@@ -186,7 +186,8 @@ def test_a_retry_finds_its_comment_after_the_revision_was_changed(
     read = state_digest({"dt": 0.1})
     first = _send(client, "Hello.", submission_key=KEY, state_sha256=read)
     path = study.parent / "revisions" / "1.json"
-    path.write_text(path.read_text(encoding="utf-8").replace("0.1", "0.3"), encoding="utf-8")
+    text = path.read_text(encoding="utf-8")
+    path.write_text(text.replace('"dt": 0.1', '"dt": 0.3'), encoding="utf-8")
     again = _send(client, "Hello.", submission_key=KEY, state_sha256=read)
     assert (again.status_code, again.json()) == (200, first.json())
     fresh = _send(client, "Hello.", submission_key=OTHER_KEY, state_sha256=read)
