@@ -10,7 +10,7 @@
 
 from __future__ import annotations
 
-from .api import analyze_arithmetic, analyze_ir_arithmetic
+from .api import analyse_arithmetic, analyse_ir_arithmetic
 from .report import ArithmeticAnalysis, ArithmeticLoss
 
-__all__ = ["ArithmeticAnalysis", "ArithmeticLoss", "analyze_arithmetic", "analyze_ir_arithmetic"]
+__all__ = ["ArithmeticAnalysis", "ArithmeticLoss", "analyse_arithmetic", "analyse_ir_arithmetic"]

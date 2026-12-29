@@ -159,7 +159,7 @@ def _analyze(
     )
 
 
-def analyze_arithmetic(
+def analyse_arithmetic(
     neuron: EquationNeuron,
     q_format: QFormat,
     *,
@@ -225,7 +225,7 @@ def analyze_arithmetic(
     return _analyze(neuron, q, bounds or {}, param_ports, from_reset, pipelined)
 
 
-def analyze_ir_arithmetic(
+def analyse_ir_arithmetic(
     text: str, *, bounds: InputBounds | None = None, from_reset: bool = False
 ) -> ArithmeticAnalysis:
     """Verify and replay a source-bound native graph before diagnosing its arithmetic.
@@ -235,7 +235,7 @@ def analyze_ir_arithmetic(
     text : str
         Native equation IR with its original source payload.
     bounds : InputBounds | None, default=None
-        State and drive intervals in model units, as in `analyze_arithmetic`.
+        State and drive intervals in model units, as in `analyse_arithmetic`.
     from_reset : bool, default=False
         Restrict the trial to the initial state and zero drive.
 

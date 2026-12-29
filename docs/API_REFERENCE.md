@@ -15354,7 +15354,7 @@ Add without imposing a premature width.
 
 ## Module `compiler.arithmetic_analysis.api`
 
-### Function `analyze_arithmetic(neuron, q_format, *, bounds, param_ports, from_reset, pipelined, overflow, rounding, function_lowering, random_precision)`
+### Function `analyse_arithmetic(neuron, q_format, *, bounds, param_ports, from_reset, pipelined, overflow, rounding, function_lowering, random_precision)`
 Check one enabled transition of an equation neuron for signed overflow.
 
 Parameters
@@ -15396,7 +15396,7 @@ Invalid domains, arithmetic choices and unrepresentable source operands raise Va
 A proof concerns narrowing in one transition. It cannot establish model
 accuracy, the error inside a function unit or a trajectory invariant.
 
-### Function `analyze_ir_arithmetic(text, *, bounds, from_reset)`
+### Function `analyse_ir_arithmetic(text, *, bounds, from_reset)`
 Verify and replay a source-bound native graph before diagnosing its arithmetic.
 
 Parameters
@@ -15404,7 +15404,7 @@ Parameters
 text : str
     Native equation IR with its original source payload.
 bounds : InputBounds | None, default=None
-    State and drive intervals in model units, as in `analyze_arithmetic`.
+    State and drive intervals in model units, as in `analyse_arithmetic`.
 from_reset : bool, default=False
     Restrict the trial to the initial state and zero drive.
 

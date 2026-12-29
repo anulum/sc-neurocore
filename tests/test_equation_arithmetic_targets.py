@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from sc_neurocore.compiler.arithmetic_analysis import analyze_arithmetic, analyze_ir_arithmetic
+from sc_neurocore.compiler.arithmetic_analysis import analyse_arithmetic, analyse_ir_arithmetic
 from sc_neurocore.compiler.equation_ir_compiler import compile_to_ir, recompile_ir
 from sc_neurocore.compiler.hardware_numeric_contract import hardware_numeric_contract
 from sc_neurocore.compiler.intelligence.bit_true_kernel import generate_bittrue_kernel_from_neuron
@@ -125,13 +125,13 @@ def test_all_drives_across_the_four_generated_targets(mode: str, tmp_path: Path)
     neuron = EquationNeuron(_MAP.copy(), method="map")
     rtl = compile_to_verilog(neuron, "arith", function_lowering=mode)
     graph = compile_to_ir(neuron, "arith", function_lowering=mode).graph.to_text()
-    report = analyze_arithmetic(neuron, QFormat(8, 8), function_lowering=mode)
+    report = analyse_arithmetic(neuron, QFormat(8, 8), function_lowering=mode)
     assert [(loss.location, loss.required_bits) for loss in report.losses] == [
         ("equation product", 20),
         ("equation square", 24),
         ("equation commit", 17),
     ]
-    assert report == analyze_ir_arithmetic(graph)
+    assert report == analyse_ir_arithmetic(graph)
     assert compile_to_verilog(neuron, "arith", function_lowering=mode) == rtl
     replayed = recompile_ir(graph).graph
     assert replayed.to_text() == graph
@@ -192,7 +192,7 @@ def test_replay_does_not_treat_a_registered_product_as_combinational() -> None:
     model = EquationNeuron({"v": "10 * I"}, method="map")
     graph = compile_to_ir(model, pipeline_stages=1)
     assert graph.pipeline_registers > 0
-    report = analyze_ir_arithmetic(graph.graph.to_text(), from_reset=True)
+    report = analyse_ir_arithmetic(graph.graph.to_text(), from_reset=True)
     assert report.verdict == "unknown" and not report.witness
     assert report.next_state["v"] == (-32768, 32767)
     with pytest.raises(ValueError, match="history"):
@@ -205,4 +205,4 @@ def test_analysis_rejects_a_graph_with_changed_source() -> None:
     altered = graph.replace(b"10 * I".hex(), b"11 * I".hex())
     assert altered != graph
     with pytest.raises(ValueError):
-        analyze_ir_arithmetic(altered)
+        analyse_ir_arithmetic(altered)

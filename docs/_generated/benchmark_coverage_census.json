@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 25,
-    "outdated": 155,
+    "current": 21,
+    "outdated": 159,
     "reviewed": 0,
     "unbound": 177
   },
@@ -2658,7 +2658,10 @@
       "name": "bench_equation_program.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "src/sc_neurocore/compiler/hardware_numeric_contract.py"
+      ],
+      "currency": "outdated",
       "name": "bench_function_call_domains.json"
     },
     {
@@ -2799,7 +2802,10 @@
       "name": "bench_sc_stochastic_rate_adaptation.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "src/sc_neurocore/compiler/hardware_numeric_contract.py"
+      ],
+      "currency": "outdated",
       "name": "bench_verilog_compiler.json"
     },
     {
@@ -4296,7 +4302,12 @@
       "name": "local_python_2026-12-10_equation_ir_signed_division.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "src/sc_neurocore/compiler/arithmetic_analysis/__init__.py",
+        "src/sc_neurocore/compiler/arithmetic_analysis/api.py",
+        "src/sc_neurocore/compiler/hardware_numeric_contract.py"
+      ],
+      "currency": "outdated",
       "name": "local_python_2026-12-10_graph_proof_call_domain_equation_ir.json"
     },
     {
@@ -4426,7 +4437,12 @@
       "name": "local_python_2026-12-10_graph_proof_equation_ir.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "src/sc_neurocore/compiler/arithmetic_analysis/__init__.py",
+        "src/sc_neurocore/compiler/arithmetic_analysis/api.py",
+        "src/sc_neurocore/compiler/hardware_numeric_contract.py"
+      ],
+      "currency": "outdated",
       "name": "local_python_2026-12-10_native_denominator_equation_ir.json"
     },
     {

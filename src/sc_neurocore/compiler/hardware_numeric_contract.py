@@ -39,7 +39,7 @@ from typing import Literal
 
 from ..neurons.equation_builder import EquationNeuron
 from . import expr_lut_tables
-from .arithmetic_analysis import ArithmeticAnalysis, analyze_arithmetic
+from .arithmetic_analysis import ArithmeticAnalysis, analyse_arithmetic
 from ._fixed_divisor import _FixedValue
 from .signed_literals import literal_reciprocal, signed_numeric_literal
 from .equation_lowering import (
@@ -515,7 +515,7 @@ def _reset_analysis(
             )
         except (ValueError, NotImplementedError):
             return None
-    return analyze_arithmetic(
+    return analyse_arithmetic(
         neuron,
         q_format,
         from_reset=True,

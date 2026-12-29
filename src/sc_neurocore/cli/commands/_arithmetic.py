@@ -15,7 +15,7 @@ import json
 import sys
 from fractions import Fraction
 
-from sc_neurocore.compiler.arithmetic_analysis import ArithmeticAnalysis, analyze_arithmetic
+from sc_neurocore.compiler.arithmetic_analysis import ArithmeticAnalysis, analyse_arithmetic
 from sc_neurocore.compiler.hardware_numeric_contract import EncodedQuantity
 from sc_neurocore.compiler.q_format import QFormat
 from sc_neurocore.neurons.equation_builder import EquationNeuron
@@ -134,7 +134,7 @@ def check_arithmetic(
             continue
         domain = _telemetry(bounds, bits, frac, formats[-1][2]) if label == "LP " else bounds
         fmt = QFormat(bits - frac, frac)
-        report = analyze_arithmetic(
+        report = analyse_arithmetic(
             neuron,
             fmt,
             bounds=domain,

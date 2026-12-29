@@ -296,17 +296,17 @@ for every signed input, even though storing `I + 100` alone would saturate at
 the upper rail. Use the equation report to see where a value changes.
 
 ```python
-from sc_neurocore.compiler.arithmetic_analysis import analyze_arithmetic
+from sc_neurocore.compiler.arithmetic_analysis import analyse_arithmetic
 from sc_neurocore.compiler.q_format import QFormat
 from sc_neurocore.neurons.equation_builder import EquationNeuron
 
 model = EquationNeuron({"v": "10 * I"}, method="map")
 word = QFormat(8, 8)
-safe = analyze_arithmetic(model, word, bounds={"I": (-12, 12)})
+safe = analyse_arithmetic(model, word, bounds={"I": (-12, 12)})
 safe.require_fit()
 assert safe.next_state["v"] == (-30720, 30720)
 
-bad = analyze_arithmetic(model, word, bounds={"I": (13, 13)})
+bad = analyse_arithmetic(model, word, bounds={"I": (13, 13)})
 assert bad.verdict == "witnessed_loss"
 assert bad.witnessed_losses[0].before == (33280, 33280)
 assert bad.next_state["v"] == (-32256, -32256)
@@ -324,7 +324,7 @@ defaults and zero drive.
 Each result covers **one model step**, including internal substeps,
 integration stages, the threshold and selected event assignments.
 Match the circuit's `rounding`, `overflow`, `function_lowering` and pipeline
-settings. For a native graph, `analyze_ir_arithmetic(graph.to_text(), bounds=...)`
+settings. For a native graph, `analyse_ir_arithmetic(graph.to_text(), bounds=...)`
 uses the saved settings after verifying that the source reproduces the graph.
 
 | Verdict | Meaning |
