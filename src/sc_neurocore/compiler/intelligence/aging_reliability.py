@@ -122,7 +122,30 @@ def predict_aging(
     temperature_c: float = 85.0,
     years: float = 10.0,
 ) -> AgingPrediction:
-    """Predict end-of-life Fmax after transistor aging."""
+    """Predict end-of-life Fmax after transistor aging.
+
+    Heat shortens the time: with the Arrhenius factors of :func:`predict_reliability`, ``years`` at
+    ``temperature_c`` count as many years more at 25 °C. The slow-down grows with the fourth root
+    (NBTI) and the square root (HCI) of that time and with the second and the fourth power of the
+    voltage. The starting values, 3 % and 1.5 % after ten years at 25 °C and 0.9 V, are assumptions
+    and no data of a process.
+
+    Parameters
+    ----------
+    initial_fmax_mhz : float
+        Maximum clock of the new part.
+    voltage_v : float, default=0.9
+        Supply voltage.
+    temperature_c : float, default=85.0
+        Junction temperature in operation.
+    years : float, default=10.0
+        Time in operation.
+
+    Returns
+    -------
+    AgingPrediction
+        The slow-down in per cent, at most 50, and the maximum clock that is left.
+    """
     _require_finite_positive(initial_fmax_mhz, "initial_fmax_mhz")
     _require_finite_positive(voltage_v, "voltage_v")
     _require_celsius_above_absolute_zero(temperature_c, "temperature_c")
@@ -135,13 +158,13 @@ def predict_aging(
 
     nbti_temp_accel = math.exp(0.55 / k_b_ev * (1.0 / t_ref_k - 1.0 / t_op_k))
     hci_temp_accel = math.exp(0.20 / k_b_ev * (1.0 / t_ref_k - 1.0 / t_op_k))
-    nbti_time_factor = (time_years / 10.0) ** 0.25 if time_years > 0.0 else 0.0
-    hci_time_factor = (time_years / 10.0) ** 0.50 if time_years > 0.0 else 0.0
+    nbti_time_factor = (time_years * nbti_temp_accel / 10.0) ** 0.25
+    hci_time_factor = (time_years * hci_temp_accel / 10.0) ** 0.50
     nbti_voltage_factor = (voltage_v / 0.9) ** 2.0
     hci_voltage_factor = (voltage_v / 0.9) ** 4.0
 
-    nbti_pct = 3.0 * nbti_time_factor * nbti_temp_accel * nbti_voltage_factor
-    hci_pct = 1.5 * hci_time_factor * hci_temp_accel * hci_voltage_factor
+    nbti_pct = 3.0 * nbti_time_factor * nbti_voltage_factor
+    hci_pct = 1.5 * hci_time_factor * hci_voltage_factor
 
     total_degradation = min(nbti_pct + hci_pct, 50.0)
     degraded = initial_fmax_mhz * (1 - total_degradation / 100)

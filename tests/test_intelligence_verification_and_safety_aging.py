@@ -10,7 +10,9 @@
 
 from __future__ import annotations
 
+import math
 import unittest
+
 from sc_neurocore.compiler.intelligence import (
     predict_aging,
 )
@@ -54,3 +56,29 @@ class TestAging(unittest.TestCase):
         for kwargs, message in invalid_cases:
             with self.assertRaisesRegex(ValueError, message):
                 predict_aging(**kwargs)
+
+    def test_heat_counts_as_a_longer_time(self) -> None:
+        """Ten hot years slow a part down as much as the longer time at 25 °C that they stand for."""
+        for hot_c, energy_ev, field in (
+            (85.0, 0.55, "nbti_degradation_pct"),
+            (85.0, 0.20, "hci_degradation_pct"),
+            (125.0, 0.55, "nbti_degradation_pct"),
+        ):
+            factor = math.exp(energy_ev / 8.617333262e-5 * (1 / 298.15 - 1 / (hot_c + 273.15)))
+            hot = predict_aging(500.0, years=10.0, temperature_c=hot_c)
+            cool = predict_aging(500.0, years=10.0 * factor, temperature_c=25.0)
+            self.assertAlmostEqual(getattr(hot, field), getattr(cool, field), delta=0.01)
+
+    def test_the_usual_temperatures_stay_below_the_limit(self) -> None:
+        """From 25 to 125 °C ten years give different answers, and none is the limit of 50 %."""
+        found = [
+            predict_aging(500.0, temperature_c=float(t)).degradation_pct for t in range(25, 126, 10)
+        ]
+        self.assertEqual(found[0], 4.5)
+        self.assertEqual(found, sorted(set(found)))
+        self.assertLess(found[-1], 50.0)
+
+    def test_a_new_part_has_its_full_clock(self) -> None:
+        """No time in operation gives no slow-down, whatever the temperature."""
+        new = predict_aging(500.0, years=0.0, temperature_c=125.0)
+        self.assertEqual((new.degradation_pct, new.degraded_fmax_mhz), (0.0, 500.0))

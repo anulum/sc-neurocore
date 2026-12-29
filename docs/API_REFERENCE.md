@@ -18756,6 +18756,28 @@ Predict MTTF from voltage, temperature, and technology node.
 ### Function `predict_aging(initial_fmax_mhz, *, voltage_v, temperature_c, years)`
 Predict end-of-life Fmax after transistor aging.
 
+Heat shortens the time: with the Arrhenius factors of :func:`predict_reliability`, ``years`` at
+``temperature_c`` count as many years more at 25 °C. The slow-down grows with the fourth root
+(NBTI) and the square root (HCI) of that time and with the second and the fourth power of the
+voltage. The starting values, 3 % and 1.5 % after ten years at 25 °C and 0.9 V, are assumptions
+and no data of a process.
+
+Parameters
+----------
+initial_fmax_mhz : float
+    Maximum clock of the new part.
+voltage_v : float, default=0.9
+    Supply voltage.
+temperature_c : float, default=85.0
+    Junction temperature in operation.
+years : float, default=10.0
+    Time in operation.
+
+Returns
+-------
+AgingPrediction
+    The slow-down in per cent, at most 50, and the maximum clock that is left.
+
 ---
 
 ## Module `compiler.intelligence.approximate_computing`

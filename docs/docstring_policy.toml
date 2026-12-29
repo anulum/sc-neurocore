@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6936
+expected_file_count = 6937
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -494,6 +494,10 @@ rationale = "Describe the limits of the ranking and the power limit that is refu
 [[file]]
 path = "src/sc_neurocore/compiler/intelligence/dispatch_planner.py"
 rationale = "Describe how the time constants divide the variables."
+
+[[file]]
+path = "src/sc_neurocore/compiler/intelligence/aging_reliability.py"
+rationale = "Describe how heat, time and voltage enter the two estimates."
 
 [[file]]
 path = "src/sc_neurocore/compiler/intelligence/target_comparison.py"

@@ -1121,18 +1121,19 @@ Duty cycle: 0.40
 
 ### §70. Aging-Aware Timing Predictor — `predict_aging()`
 
-Predicts circuit degradation over time due to NBTI and HCI, generating
-derated timing bounds to ensure the hardware meets timing closure years after deployment.
+Estimates how much slower a circuit becomes through NBTI and HCI, for a timing
+margin that still holds years after deployment. Heat counts as a longer time in
+operation. The starting values are assumptions and no data of a process.
 
 ```python
 from sc_neurocore.compiler.intelligence import predict_aging
 
-aging = predict_aging(500.0, years=10, temperature_c=25.0)
+aging = predict_aging(500.0, years=10, temperature_c=85.0)
 print(f"Degraded Fmax: {aging.degraded_fmax_mhz} MHz")
 ```
 
 ```text
-Degraded Fmax: 477.5 MHz
+Degraded Fmax: 448.8 MHz
 ```
 
 ---
