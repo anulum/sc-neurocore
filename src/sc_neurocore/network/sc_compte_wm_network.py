@@ -501,10 +501,10 @@ class SCCompteWMNetwork:
         gabaa = gabaa + inh_spikes
         next_state = SCCompteWMNetworkState(
             step_index=step_index + 1,
-            v_exc_mv=cast(FloatArray, np.asarray(v_exc, dtype=np.float64)),
-            v_inh_mv=cast(FloatArray, np.asarray(v_inh, dtype=np.float64)),
-            refractory_exc_ms=cast(FloatArray, np.asarray(ref_exc, dtype=np.float64)),
-            refractory_inh_ms=cast(FloatArray, np.asarray(ref_inh, dtype=np.float64)),
+            v_exc_mv=np.asarray(v_exc, dtype=np.float64),
+            v_inh_mv=np.asarray(v_inh, dtype=np.float64),
+            refractory_exc_ms=np.asarray(ref_exc, dtype=np.float64),
+            refractory_inh_ms=np.asarray(ref_inh, dtype=np.float64),
             external_ampa_exc=np.asarray(ext_exc, dtype=np.float64),
             external_ampa_inh=np.asarray(ext_inh, dtype=np.float64),
             recurrent_nmda=np.asarray(nmda, dtype=np.float64),

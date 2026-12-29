@@ -39,7 +39,8 @@ def _normalize_modality(name: str, values: Any) -> Array:
     arr_min = float(np.min(array))
     arr_max = float(np.max(array))
     if arr_max > arr_min:
-        return (array - arr_min) / (arr_max - arr_min)
+        scaled: Array = (array - arr_min) / (arr_max - arr_min)
+        return scaled
     return np.zeros_like(array, dtype=float)
 
 

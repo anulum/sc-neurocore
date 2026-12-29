@@ -300,7 +300,8 @@ def _gpfa_log_likelihood(
 
     logdet_r_big = float(n_bins * np.sum(np.log(r_diag)))
     logdet_sigma = logdet_m + logdet_k + logdet_r_big
-    return np.float64(-0.5 * (quad + logdet_sigma + n_obs * np.log(2.0 * np.pi)))
+    evidence: np.float64 = np.float64(-0.5 * (quad + logdet_sigma + n_obs * np.log(2.0 * np.pi)))
+    return evidence
 
 
 def gpfa_pca_init(

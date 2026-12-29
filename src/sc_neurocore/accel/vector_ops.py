@@ -155,10 +155,10 @@ def unpack_bitstream(
         # Extract bits: (batch, num_chunks, 64)
         bits = ((packed[:, :, None] & (1 << np.arange(64, dtype=np.uint64))) > 0).astype(np.uint8)
         # Reshape to (batch, num_chunks * 64)
-        unpacked = bits.reshape(batch_size, num_chunks * 64)
+        rows = bits.reshape(batch_size, num_chunks * 64)
         if batch_size == 0:
             return np.empty((0, length), dtype=np.uint8)
-        result_batch: np.ndarray[Any, Any] = unpacked[:, :length]
+        result_batch: np.ndarray[Any, Any] = rows[:, :length]
         return result_batch
 
 

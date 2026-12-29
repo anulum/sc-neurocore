@@ -21685,6 +21685,7 @@ ValueError
 Bit-true mixed fixed-point dense operator compiled from float weights.
 
 - **__post_init__**()
+  - Check the format and the raw values of the weights.
 - **output_size**()
   - Number of dense output channels.
 - **input_size**()

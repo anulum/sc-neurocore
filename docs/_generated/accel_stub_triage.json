@@ -1680,7 +1680,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/augmentation/curriculum.jl",
           "rule": "header",
-          "verbatim_line_share": "13/72",
+          "verbatim_line_share": "12/72",
           "loaders": [],
           "named_by": [],
           "declared": null
@@ -5068,7 +5068,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/sc_conv_layer.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "7/22",
+          "verbatim_line_share": "6/22",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -5077,7 +5077,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/layers/sc_conv_layer.jl",
           "rule": "header",
-          "verbatim_line_share": "4/37",
+          "verbatim_line_share": "3/37",
           "loaders": [],
           "named_by": [],
           "declared": null
@@ -9367,7 +9367,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/waveform_codec.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "127/222",
+          "verbatim_line_share": "126/222",
           "loaders": [],
           "named_by": [
             "tests/test_waveform_codec_polyglot_contracts.py"

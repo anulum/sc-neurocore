@@ -350,6 +350,8 @@ class PrecisionConfig:
         """Scale without narrowing extended floats or overflowing NumPy integers."""
         if isinstance(value, np.integer):
             value = int(value)
+        elif isinstance(value, np.floating):
+            value = np.longdouble(value)  # every NumPy float fits without rounding
         return Fraction(*value.as_integer_ratio()) * (1 << self.fraction)
 
     def can_represent(self, value: float | np.integer[Any] | np.floating[Any]) -> bool:

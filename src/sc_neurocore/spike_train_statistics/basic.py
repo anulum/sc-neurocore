@@ -76,7 +76,8 @@ def spike_times(binary_train: np.ndarray[Any, Any], dt: float = 0.001) -> np.nda
     """
     arr = _require_finite_train(binary_train)
     step_s = _require_non_negative_dt(dt)
-    return np.where(arr > 0)[0] * step_s
+    times: np.ndarray[Any, Any] = np.where(arr > 0)[0] * step_s
+    return times
 
 
 def isi(binary_train: np.ndarray[Any, Any], dt: float = 0.001) -> np.ndarray[Any, Any]:

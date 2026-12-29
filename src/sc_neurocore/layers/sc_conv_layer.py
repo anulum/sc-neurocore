@@ -147,6 +147,6 @@ class SCConv2DLayer:
                 idx += 1
 
         filters = self.kernels.reshape(self.out_channels, -1)  # (out, C_in*k*k)
-        output = filters @ col.T  # (out, H_out*W_out)
+        output: NDArray[np.float64] = filters @ col.T  # (out, H_out*W_out)
 
         return output.reshape(self.out_channels, H_out, W_out)

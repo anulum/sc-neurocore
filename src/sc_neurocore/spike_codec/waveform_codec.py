@@ -657,9 +657,9 @@ class WaveformCodec:
         parts.append(struct.pack("!H", len(templates)))
         if templates:
             tmpl_arr = np.array(templates, dtype=np.float32)
-            tmpl_max = max(np.abs(tmpl_arr).max(), 1e-6)
+            tmpl_max = max(float(np.abs(tmpl_arr).max()), 1e-6)
             tmpl_q = np.clip(tmpl_arr / tmpl_max * 127, -127, 127).astype(np.int8)
-            parts.append(struct.pack("!f", float(tmpl_max)))
+            parts.append(struct.pack("!f", tmpl_max))
             parts.append(tmpl_q.tobytes())
         else:
             parts.append(struct.pack("!f", 0.0))
@@ -734,7 +734,7 @@ class WaveformCodec:
         first = background[0].astype(np.float32)
         delta = np.diff(background, axis=0)
         # Rounded to float32 first: the decoder derives the step from the stored float32.
-        dmax = float(np.float32(max(np.abs(delta).max(), 1e-6))) if delta.size else 1e-6
+        dmax = float(np.float32(max(float(np.abs(delta).max()), 1e-6))) if delta.size else 1e-6
         half = (1 << self.quantize_bits) // 2
         step = _background_step(dmax, self.quantize_bits)
         if background.shape[1] > 1:

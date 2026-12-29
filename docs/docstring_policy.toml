@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6898
+expected_file_count = 6899
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -507,6 +507,10 @@ rationale = "Describe the entity that wraps the Verilog module."
 [[file]]
 path = "src/sc_neurocore/compiler/intelligence/weight_rom.py"
 rationale = "Weight ROM generation utilities for synaptic connections."
+
+[[file]]
+path = "src/sc_neurocore/compiler/mixed_dense_quantization.py"
+rationale = "Dense operators whose weights and outputs have a fixed-point format of their own."
 
 [[file]]
 path = "src/sc_neurocore/compiler/multi_target.py"

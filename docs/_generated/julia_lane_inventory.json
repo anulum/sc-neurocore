@@ -1128,7 +1128,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/augmentation/curriculum.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "13/72",
+      "verbatim_line_share": "12/72",
       "transcription_candidates": []
     },
     {
@@ -3037,7 +3037,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/layers/sc_conv_layer.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "4/37",
+      "verbatim_line_share": "3/37",
       "transcription_candidates": []
     },
     {

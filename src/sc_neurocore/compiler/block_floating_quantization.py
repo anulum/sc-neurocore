@@ -131,7 +131,8 @@ class CompiledBlockFloatingDense:
             rounding="nearest",
             clip=True,
         )
-        return input_codes.astype(np.float64) / self.input_fmt.scale
+        rounded: np.ndarray[Any, Any] = input_codes.astype(np.float64) / self.input_fmt.scale
+        return rounded
 
     def forward_float(self, inputs: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
         """Return dense outputs from BFP weights and quantised fixed-point inputs."""

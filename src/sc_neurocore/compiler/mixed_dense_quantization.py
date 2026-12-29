@@ -39,6 +39,7 @@ class CompiledMixedDense:
     fmt: QFormatMixed
 
     def __post_init__(self) -> None:
+        """Check the format and the raw values of the weights."""
         if not isinstance(self.fmt, QFormatMixed):
             raise TypeError("fmt must be a QFormatMixed")
         if not math.isfinite(self.tensor_scale) or self.tensor_scale <= 0.0:
@@ -171,7 +172,9 @@ class CompiledMixedDense:
 
     def forward_float(self, inputs: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
         """Return dense outputs reconstructed from saturated accumulator codes."""
-        return self.forward_accumulator_codes(inputs).astype(np.float64) / self.fmt.accum_fmt.scale
+        codes = self.forward_accumulator_codes(inputs).astype(np.float64)
+        outputs: np.ndarray[Any, Any] = codes / self.fmt.accum_fmt.scale
+        return outputs
 
 
 def compile_dense_mixed_precision(

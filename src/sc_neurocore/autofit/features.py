@@ -26,7 +26,8 @@ def extract_spike_times(
     voltage: np.ndarray[Any, Any], threshold: float = 0.0, dt: float = 1.0
 ) -> np.ndarray[Any, Any]:
     """Find spike times from a voltage trace via threshold crossing."""
-    return _upward_crossings(voltage, threshold).astype(np.float64) * dt
+    times: np.ndarray[Any, Any] = _upward_crossings(voltage, threshold).astype(np.float64) * dt
+    return times
 
 
 def extract_features(

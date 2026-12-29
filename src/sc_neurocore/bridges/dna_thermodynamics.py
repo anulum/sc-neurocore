@@ -83,7 +83,7 @@ def _fallback_secondary_structure(sequence: str) -> tuple[float, str, list[tuple
     for span in range(1, n):
         for i in range(0, n - span):
             j = i + span
-            best = dp[i + 1, j]
+            best: float = dp[i + 1, j]
             trace[i][j] = ("skip_i", i + 1, j)
 
             if dp[i, j - 1] < best:

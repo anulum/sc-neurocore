@@ -124,7 +124,7 @@ def _value_signature(value: object, _open: frozenset[int] = frozenset()) -> str:
         return f"bool:{value!r}"
     if isinstance(value, (int, np.integer)):
         return f"number:{int(value)}/1"
-    if isinstance(value, (float, np.floating)):
+    if isinstance(value, (float, np.float16, np.float32, np.float64, np.longdouble)):
         if not np.isfinite(value):
             return INCOMPARABLE
         numerator, denominator = value.as_integer_ratio()

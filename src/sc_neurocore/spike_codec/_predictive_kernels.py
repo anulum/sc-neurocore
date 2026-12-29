@@ -227,7 +227,7 @@ def _predict_and_xor_lfsr(
         for ch in range(N):
             target = 255 if row[ch] else 0
             rates_q8[ch] += (alpha_q8 * (target - rates_q8[ch])) >> 8
-            rates_q8[ch] = max(0, min(255, rates_q8[ch]))
+            rates_q8[ch] = max(0, min(255, int(rates_q8[ch])))
 
     return errors, correct
 
@@ -260,6 +260,6 @@ def _xor_and_recover_lfsr(
         for ch in range(N):
             target = 255 if row[ch] else 0
             rates_q8[ch] += (alpha_q8 * (target - rates_q8[ch])) >> 8
-            rates_q8[ch] = max(0, min(255, rates_q8[ch]))
+            rates_q8[ch] = max(0, min(255, int(rates_q8[ch])))
 
     return spikes

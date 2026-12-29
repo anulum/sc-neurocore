@@ -152,7 +152,7 @@ class SpikeCurriculum:
         # Add noise
         noise = self.noise_rate(epoch)
         if noise > 0:
-            noise_spikes = (rng.random(out.shape) < noise).astype(np.float64)
+            noise_spikes = np.asarray(rng.random(out.shape) < noise, dtype=np.float64)
             out = np.clip(out + noise_spikes, 0, 1)
 
         return out.astype(spikes.dtype)

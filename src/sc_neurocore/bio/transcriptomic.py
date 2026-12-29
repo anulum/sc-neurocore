@@ -343,7 +343,8 @@ class GeneformerInterface:
             weights = np.exp(scores)
             weights /= weights.sum(axis=-1, keepdims=True) + 1e-30
             output[:, s:e] = weights @ vh
-        return output @ self._w_o
+        attended: np.ndarray[Any, Any] = output @ self._w_o
+        return attended
 
     def encode_cell(
         self,

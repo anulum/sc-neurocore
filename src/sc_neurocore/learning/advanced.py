@@ -813,6 +813,7 @@ class StructuralPlasticity:
             return
         n_grow = min(n_pruned, max(1, int(self.growth_rate * len(projection.data))))
         zero_indices = np.where(projection.data == 0.0)[0]
+        chosen: np.ndarray[Any, Any]
         if self._rng is None:
             chosen = np.random.choice(zero_indices, size=n_grow, replace=False)
             projection.data[chosen] = np.random.uniform(0.001, 0.05, size=chosen.size)
