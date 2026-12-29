@@ -348,7 +348,7 @@ it("goes on asking about a job whose machine cannot be reached, until it is know
     expect([away.states.at(-1)?.phase, away.free()]).toEqual(["unknown", false]);
     const asked = requests.length;
     await expect.poll(() => requests.length).toBeGreaterThan(asked + 2);
-    expect(new Set(requests.slice(asked))).toEqual(new Set([`GET /api/studio/jobs/${id(away)}`]));
+    expect(new Set(requests.slice(asked))).toEqual(new Set([`GET /api/analysis/jobs/${id(away)}`]));
 
     // The other machine turns out to be this one, and the worker is gone too.
     process.kill(next.pid, "SIGKILL");

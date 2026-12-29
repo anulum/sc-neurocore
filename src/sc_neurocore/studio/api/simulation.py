@@ -40,6 +40,11 @@ from sc_neurocore.studio.api.analysis_jobs import (
     submit_analysis_job,
 )
 from sc_neurocore.studio.api.common import _safe
+from sc_neurocore.studio.api.requested_jobs import (
+    RequestedJobs,
+    add_requested_job_routes,
+    requester_of,
+)
 from sc_neurocore.studio.api.runtime import StudioApiContext
 from sc_neurocore.studio.api.schemas import (
     MODEL_RUN_ERROR_RESPONSES,
@@ -82,6 +87,7 @@ from sc_neurocore.studio.firing_pattern import classify_firing_pattern
 from sc_neurocore.studio.model_run_contract import ModelInputError
 from sc_neurocore.studio.network import simulate_ei_network
 from sc_neurocore.studio.platform import AnalysisBudget, AnalysisBudgetError
+from sc_neurocore.studio.platform.requested_jobs import is_analysis_job
 from sc_neurocore.studio.replay_pack import build_replay_pack, pinned_experiment
 from sc_neurocore.studio.simulation_cache import CACHE_RAW_ELEMENT_LIMIT as CACHE_RAW_ELEMENT_LIMIT
 from sc_neurocore.studio.simulation_cache import SimulationCache
@@ -226,10 +232,16 @@ def build_simulation_router(context: StudioApiContext) -> APIRouter:
             return submit_analysis_job(
                 studio_job_manager,
                 req,
+                owner=requester_of(request),
                 request_id=request_id if isinstance(request_id, str) else None,
             )
         except (AnalysisBudgetError, AnalysisJobValidationError, ExperimentRejected) as exc:
             raise HTTPException(status_code=422, detail=exc.to_public_detail()) from None
+
+    add_requested_job_routes(
+        router,
+        RequestedJobs(studio_job_manager, "/api/analysis/jobs", "analysis_job", is_analysis_job),
+    )
 
     @router.post("/api/simulate", responses=MODEL_RUN_ERROR_RESPONSES)
     def api_simulate(req: SimulateRequest) -> Any:

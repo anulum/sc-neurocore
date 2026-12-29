@@ -135,7 +135,7 @@ describe("receipt and poll job binding", () => {
       execution_mode: "async_job",
       job_id: "sj_scan_1",
       schema_version: "studio.model-scan.job.v1",
-      status_route: "/api/studio/jobs/sj_scan_1",
+      status_route: "/api/models/scan/jobs/sj_scan_1",
       job: {
         job_id: "sj_scan_1",
         kind: "model_scan",
@@ -292,7 +292,7 @@ describe("asynchronous catalogue job contract", () => {
   };
   const receipt = {
     execution_mode: "async_job", schema_version: "studio.model-scan.job.v1",
-    job_id: job.job_id, status_route: "/api/studio/jobs/sj_scan", job,
+    job_id: job.job_id, status_route: "/api/models/scan/jobs/sj_scan", job,
   };
 
   it("retains process provenance and failure details across submission and polling", () => {
@@ -304,7 +304,7 @@ describe("asynchronous catalogue job contract", () => {
     [null, "invalid"], [{ ...receipt, schema_version: "" }, "schema_invalid"],
     [{ ...receipt, execution_mode: "sync" }, "mode_invalid"],
     [{ ...receipt, job_id: "" }, "job_id_invalid"],
-    [{ ...receipt, status_route: "/api/studio/jobs/sj_other" }, "status_route_invalid"],
+    [{ ...receipt, status_route: "/api/models/scan/jobs/sj_other" }, "status_route_invalid"],
     [{ ...receipt, job: null }, "job_missing"],
     [{ ...receipt, job: { ...job, status: "unconfirmed" } }, "status_invalid"],
   ] as const)("rejects an unusable receipt (%s)", (input, reason) => {

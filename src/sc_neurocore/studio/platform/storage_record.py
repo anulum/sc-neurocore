@@ -26,6 +26,7 @@ from sc_neurocore.studio.platform.storage_peer import (
 )
 from sc_neurocore.studio.platform.storage_record_protocol import decode_record_request
 from sc_neurocore.studio.platform.recording_artifact import recording_job_limit
+from sc_neurocore.studio.platform.requested_jobs import is_analysis_job, is_model_scan_job
 from sc_neurocore.studio.platform.storage_view_content import send_view_content
 
 _ROUTE = "/api/studio/jobs/{job_id}"
@@ -145,6 +146,14 @@ def serve_record_read(
                     or (
                         request.authorized_route == "/api/recordings/jobs/{job_id}"
                         and recording_job_limit(record) is None
+                    )
+                    or (
+                        request.authorized_route == "/api/analysis/jobs/{job_id}"
+                        and not is_analysis_job(record)
+                    )
+                    or (
+                        request.authorized_route == "/api/models/scan/jobs/{job_id}"
+                        and not is_model_scan_job(record)
                     )
                     or (
                         request.authorized_route == "/api/graph/jobs/{job_id}"

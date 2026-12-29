@@ -897,7 +897,9 @@ The synchronous HTTP and streamed scans use the same catalogue budget.
 Studio counts the samples on each model's own clock up to the scan runner's
 step cap, then weights them by the model's integration substeps and state
 variables. The budget checks both the largest model cost and the sum. Use
-`POST /api/models/scan/jobs` when the scan exceeds a synchronous limit.
+`POST /api/models/scan/jobs` when the scan exceeds a synchronous limit. You follow and
+cancel [your own analysis and scan jobs](../studio/job-ledger.md#own-analysis-and-scan-jobs)
+at the address on the receipt.
 
 ## Analysis validity and metric contracts
 

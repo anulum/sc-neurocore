@@ -223,7 +223,7 @@ def test_named_admission_is_dispatched_with_staged_seeds(
         return admission.admit(
             job_id=JOB,
             kind=prepared.task.kind,
-            actor=prepared.task.owner,
+            actor=prepared.task.owner_for(prepared.replay.requester),
             workspace="default",
             request_id=None,
             idempotency_key=None,

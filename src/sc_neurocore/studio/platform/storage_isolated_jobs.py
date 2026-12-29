@@ -208,6 +208,20 @@ class IsolatedJobManager:
                     "/api/graph/jobs/{job_id}/cancel",
                     "/api/graph/jobs/{job_id}/result",
                 }
+                else "/api/analysis/jobs/{job_id}"
+                if _delegation().route
+                in {
+                    "/api/analysis/jobs",
+                    "/api/analysis/jobs/{job_id}",
+                    "/api/analysis/jobs/{job_id}/cancel",
+                }
+                else "/api/models/scan/jobs/{job_id}"
+                if _delegation().route
+                in {
+                    "/api/models/scan/jobs",
+                    "/api/models/scan/jobs/{job_id}",
+                    "/api/models/scan/jobs/{job_id}/cancel",
+                }
                 else "/api/recordings/jobs/{job_id}"
                 if _delegation().route
                 in {
@@ -302,9 +316,11 @@ class IsolatedJobManager:
         the admitted registered task, independently of the cancellation route.
         """
         signal_worker = self._threads.is_service_task(job_id) and _delegation().route not in {
+            "/api/analysis/jobs/{job_id}/cancel",
             "/api/candidates/jobs/{job_id}/cancel",
             "/api/graph/jobs/{job_id}/cancel",
             "/api/fits/jobs/{job_id}/cancel",
+            "/api/models/scan/jobs/{job_id}/cancel",
             "/api/recordings/jobs/{job_id}/cancel",
             "/api/studio/jobs/{job_id}/cancel",
         }
@@ -316,8 +332,12 @@ class IsolatedJobManager:
                     job_id,
                     requester=_delegation().requester,
                     authorized_route=(
-                        "/api/fits/jobs/{job_id}/cancel"
+                        "/api/analysis/jobs/{job_id}/cancel"
+                        if _delegation().route == "/api/analysis/jobs/{job_id}/cancel"
+                        else "/api/fits/jobs/{job_id}/cancel"
                         if _delegation().route == "/api/fits/jobs/{job_id}/cancel"
+                        else "/api/models/scan/jobs/{job_id}/cancel"
+                        if _delegation().route == "/api/models/scan/jobs/{job_id}/cancel"
                         else "/api/studio/jobs/{job_id}/cancel"
                         if _delegation().route == "/api/studio/jobs/{job_id}/cancel"
                         else "/api/candidates/jobs/{job_id}/cancel"

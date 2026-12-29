@@ -10,13 +10,17 @@
 
 from __future__ import annotations
 
+import json
 import time
 
 import pytest
 
 from sc_neurocore.studio.api.fits import FitRequest, fit_problem
+from sc_neurocore.studio.api.host_job_tasks import HOST_ANALYSIS_TASK
 from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
+from sc_neurocore.studio.platform.jobs_models import StudioJobRefused
 from sc_neurocore.studio.platform.policy_models import Principal
+from sc_neurocore.studio.platform.requested_jobs import ANALYSIS_TASK_MARK
 from sc_neurocore.studio.platform.storage_isolated_jobs import IsolatedJobManager
 from sc_neurocore.studio.platform.storage_requester import delegated
 from tests.studio_storage_generation_support import Authority
@@ -87,16 +91,17 @@ def test_service_cancel_reply_loss_retains_legacy_stop(
     authority: Authority,
 ) -> None:
     """An admitted service task retains cancellation after an actual lost reply."""
-    from tests.studio_storage_generation_runs import LONG
-
     operator = Principal("operator", frozenset({"studio.admin"}))
-    with delegated(operator, method="POST", route="/api/analysis/jobs", request_id="service-start"):
+    request = {"equations": ["dv/dt=(I-v)/10"], "duration": 100_000, "dt": 0.1}
+    with delegated(
+        operator, method="POST", route="/api/studio/host-jobs", request_id="service-start"
+    ):
         job = manager.submit_process_task(
             kind="analysis",
-            owner="studio",
+            owner="studio-host-analysis",
             request_id=None,
-            task_path="sc_neurocore.studio.api.analysis_jobs:execute_analysis_process_task",
-            payload=LONG,
+            task_path=HOST_ANALYSIS_TASK,
+            payload={"envelope_json": json.dumps({"operation": "simulate", "request": request})},
         )
     try:
         with delegated(
@@ -139,3 +144,47 @@ def test_acknowledged_cancel_of_recovered_job_has_no_local_worker(
     ):
         assert manager.cancel(JOB).status == "completed"
     assert manager.generation_failures == {}
+
+
+@pytest.mark.parametrize(
+    ("principal", "owner", "reason"),
+    [
+        (Principal("operator", frozenset({"studio.admin"})), "studio", "owner differs"),
+        (None, "studio", "requires authenticated identity"),
+    ],
+    ids=["studio-owner-from-an-authenticated-requester", "local-mode-without-a-requester"],
+)
+def test_analysis_submission_is_refused_without_the_requester_as_owner(
+    manager: IsolatedJobManager, principal: Principal | None, owner: str, reason: str
+) -> None:
+    """Under isolated storage an analysis job is owned by its authenticated requester.
+
+    A ``studio``-owned submission is refused even from an authenticated admin, and a
+    local-mode submission with no authenticated requester is refused, not admitted as
+    ``studio``.
+
+    Parameters
+    ----------
+    manager : IsolatedJobManager
+        The isolated storage job manager.
+    principal : Principal or None
+        The delegated requester, or ``None`` for local mode.
+    owner : str
+        The owner the route would submit.
+    reason : str
+        A fragment of the expected refusal.
+    """
+    from tests.studio_storage_generation_runs import LONG
+
+    with (
+        delegated(principal, method="POST", route="/api/analysis/jobs", request_id="refused"),
+        pytest.raises(StudioJobRefused, match=reason),
+    ):
+        manager.submit_process_task(
+            kind="analysis",
+            owner=owner,
+            request_id=None,
+            task_path="sc_neurocore.studio.api.analysis_jobs:execute_analysis_process_task",
+            payload=LONG,
+            admission={ANALYSIS_TASK_MARK: "simulate"},
+        )

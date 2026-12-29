@@ -101,7 +101,7 @@ it("finds the same completed curve through the receipt and its site-relative and
   expect(record).toMatchObject({ job_id: receipt.job_id, status: "completed", result: { currents: [0, 25, 50] } });
 
   const route = receipt.status_route;
-  expect(route).toBe(`/api/studio/jobs/${receipt.job_id}`);
+  expect(route).toBe(`/api/analysis/jobs/${receipt.job_id}`);
   expect(await fetchStudioJobAtStatusRoute(route)).toEqual(record);
   expect(await fetchStudioJobAtStatusRoute(route.slice("/api".length))).toEqual(record);
   expect(await fetchStudioJobAtStatusRoute(route.slice("/api/".length))).toEqual(record);

@@ -42,6 +42,7 @@ from sc_neurocore.studio.platform.policy_models import Principal
 from sc_neurocore.studio.platform.settings import StudioRuntimeSettings
 from sc_neurocore.studio.platform.storage_configuration import StorageBoundaryConfiguration
 from sc_neurocore.studio.platform.storage_isolated_jobs import IsolatedJobManager
+from sc_neurocore.studio.platform.requested_jobs import ANALYSIS_TASK_MARK
 from sc_neurocore.studio.platform.storage_requester import delegated
 from sc_neurocore.studio.platform.studio_job_service import StudioJobService
 from tests.studio_storage_finish_support import FILES, finish, request, started, stop
@@ -115,7 +116,7 @@ def _submit(
     payload: dict[str, object],
     *,
     kind: str = "analysis",
-    owner: str = "studio",
+    owner: str = "operator",
     task_path: str = TASK,
     idempotency_key: str | None = None,
     workspace: str | None = None,
@@ -134,6 +135,7 @@ def _submit(
         timeout_seconds=timeout_seconds,
         training_config=training_config,
         seed_inputs=seed_inputs,
+        admission={ANALYSIS_TASK_MARK: payload.get("analysis")} if task_path == TASK else None,
     ).job_id
 
 
@@ -254,7 +256,7 @@ def test_control_refuses_a_pending_authority_job_without_changing_its_record(
     admit(ledger, supervisor=supervisor_identity())
     before = ledger.record(JOB)
     assert before.status == "pending"
-    with request_on(ANALYSIS):
+    with request_on("/api/studio/jobs/{job_id}", "GET"):
         assert manager.record(JOB) == before
         with pytest.raises(StudioJobRejected) as caught:
             manager.send_control_command(JOB, command={"action": "pause"})

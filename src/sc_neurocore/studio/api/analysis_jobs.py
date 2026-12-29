@@ -62,6 +62,7 @@ from sc_neurocore.studio.platform.jobs_worker_refusals import (
     HEATMAP_INCOMPLETE_MESSAGE,
     WorkerRunRefused,
 )
+from sc_neurocore.studio.platform.requested_jobs import ANALYSIS_TASK_MARK, LOCAL_OWNER
 from sc_neurocore.studio.platform.studio_job_service import StudioJobService
 from sc_neurocore.studio.request_faults import first_fault
 
@@ -364,6 +365,7 @@ def submit_analysis_job(
     job_manager: StudioJobService,
     req: AnalysisJobRequest,
     *,
+    owner: str = LOCAL_OWNER,
     request_id: str | None = None,
 ) -> dict[str, Any]:
     """Validate and submit one analysis job; return the public job receipt.
@@ -374,6 +376,8 @@ def submit_analysis_job(
         Existing job admission and custody owner.
     req : AnalysisJobRequest
         Scientific analysis request, validated before admission.
+    owner : str
+        Who asked for the job and may follow it; the local owner without an identity.
     request_id : str or None
         Middleware-normalized HTTP trace, if submitted through an HTTP route.
         This is neither an identity assertion nor an idempotency key.
@@ -396,7 +400,7 @@ def submit_analysis_job(
     try:
         record = job_manager.submit_process_task(
             kind="analysis",
-            owner="studio",
+            owner=owner,
             request_id=request_id,
             task_path="sc_neurocore.studio.api.analysis_jobs:execute_analysis_process_task",
             payload={
@@ -404,6 +408,7 @@ def submit_analysis_job(
                 "payload": payload_dump,
                 "parameter_order": list(payload_dump.get("params") or {}),
             },
+            admission={ANALYSIS_TASK_MARK: analysis},
         )
     except StudioJobQueueFull:
         raise
@@ -416,7 +421,7 @@ def submit_analysis_job(
         "job_id": record.job_id,
         "projected_simulations": sim_count,
         "schema_version": "studio.analysis.job.v1",
-        "status_route": f"/api/studio/jobs/{record.job_id}",
+        "status_route": f"/api/analysis/jobs/{record.job_id}",
         "duration_ms": duration,
         "dt_ms": dt,
     }

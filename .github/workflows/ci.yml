@@ -2978,6 +2978,8 @@ jobs:
             tests/test_studio_storage_query_protocol.py \
             tests/test_studio_storage_record.py \
             tests/test_studio_storage_record_client.py \
+            tests/test_studio_job_status_authz.py \
+            tests/test_studio_requested_jobs_isolated.py \
             tests/test_studio_recordings.py \
             tests/test_studio_recordings_isolated.py \
             tests/test_studio_project_dataset_export.py \

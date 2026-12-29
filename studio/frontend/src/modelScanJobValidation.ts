@@ -411,7 +411,7 @@ export function validateModelScanJobReceipt(
   if (!isNonEmptyString(receipt.job_id)) {
     return { ok: false, error: "model_scan_job_receipt_job_id_invalid" };
   }
-  if (receipt.status_route !== `/api/studio/jobs/${receipt.job_id}`) {
+  if (receipt.status_route !== `/api/models/scan/jobs/${receipt.job_id}`) {
     return { ok: false, error: "model_scan_job_receipt_status_route_invalid" };
   }
   if (!isRecord(receipt.job)) {

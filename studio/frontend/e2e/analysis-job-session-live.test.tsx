@@ -33,7 +33,7 @@ afterAll(() => {
 
 const dom = window as unknown as Window;
 const get = useStudioStore.getState;
-const pollPath = /^\/api\/studio\/jobs\/[^/]+$/;
+const pollPath = /^\/api\/analysis\/jobs\/[^/]+$/;
 
 /** One response the test holds back from the page until it lets it through. */
 interface HeldResponse {
@@ -371,7 +371,7 @@ it("submits once when the run control is pressed twice before the page redraws",
     const jobs = await serviceJobs(bench.server.origin);
     expect(jobs.map(job => job.status)).toEqual(["completed"]);
     const reads = polls(bench.asked);
-    expect(new Set(reads)).toEqual(new Set(jobs.map(job => `GET /api/studio/jobs/${job.job_id}`)));
+    expect(new Set(reads)).toEqual(new Set(jobs.map(job => `GET /api/analysis/jobs/${job.job_id}`)));
     expect(polls(bench.requests)).toEqual(reads.map(request => `${request} 200`));
   } finally {
     await bench.close();
@@ -545,7 +545,7 @@ it("shows a job that finished before its first status read and reads it only onc
     await waitForUpdate(() => get().fiResult?.analysis_metadata.status === "completed", 15_000);
     expect(get().fiResult?.analysis_metadata.status).toBe("completed");
     await idle(1_500);
-    expect(polls(bench.requests)).toEqual([`GET /api/studio/jobs/${job.job_id} 200`]);
+    expect(polls(bench.requests)).toEqual([`GET /api/analysis/jobs/${job.job_id} 200`]);
   } finally {
     await bench.close();
   }

@@ -186,7 +186,7 @@ describe("receipt and poll binding", () => {
     execution_mode: "async_job",
     job_id: "sj_a1",
     schema_version: "studio.analysis.job.v1",
-    status_route: "/api/studio/jobs/sj_a1",
+    status_route: "/api/analysis/jobs/sj_a1",
     job: jobEnvelope(),
   };
 

@@ -77,6 +77,18 @@ COMPUTE_ROUTES: tuple[tuple[str, str, RouteVisibility, str], ...] = (
         "studio.analysis.job",
     ),
     (
+        "GET",
+        "/api/analysis/jobs/{job_id}",
+        RouteVisibility.AUTHENTICATED,
+        "studio.analysis.job_status",
+    ),
+    (
+        "POST",
+        "/api/analysis/jobs/{job_id}/cancel",
+        RouteVisibility.AUTHENTICATED,
+        "studio.analysis.job_cancel",
+    ),
+    (
         "POST",
         "/api/compare",
         RouteVisibility.AUTHENTICATED,

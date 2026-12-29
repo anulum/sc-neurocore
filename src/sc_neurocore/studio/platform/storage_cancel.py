@@ -43,11 +43,18 @@ from sc_neurocore.studio.platform.storage_peer import (
     require_storage_supervisor_identity,
 )
 from sc_neurocore.studio.platform.recording_artifact import recording_job_limit
+from sc_neurocore.studio.platform.requested_jobs import is_analysis_job, is_model_scan_job
 from sc_neurocore.studio.platform.storage_view_content import send_view_content, view_content_limit
 
 
 def _requester_owns_cancelled_job(current: StudioJobRecord, request: StorageCancelRequest) -> bool:
-    """Keep scientific job families and their cancellation routes actor-bound."""
+    """Keep scientific job families and their cancellation routes actor-bound.
+
+    The policy of the general address has asked for the administrator already, so an analysis or a
+    scan of another person ends there. At its own address each belongs to who submitted it.
+    """
+    analysis_job = is_analysis_job(current)
+    model_scan = is_model_scan_job(current)
     candidate = current.kind == "analysis" and current.admission.get("candidate_operation") in (
         "simulate",
         "review",
@@ -56,6 +63,8 @@ def _requester_owns_cancelled_job(current: StudioJobRecord, request: StorageCanc
     laboratory = current.admission.get("laboratory_task") in {"fit", "fit_replay", "cohort"}
     recording = recording_job_limit(current) is not None
     route_matches = {
+        "/api/analysis/jobs/{job_id}/cancel": analysis_job,
+        "/api/models/scan/jobs/{job_id}/cancel": model_scan,
         "/api/recordings/jobs/{job_id}/cancel": recording,
         "/api/candidates/jobs/{job_id}/cancel": candidate,
         "/api/graph/jobs/{job_id}/cancel": graph,
@@ -64,7 +73,8 @@ def _requester_owns_cancelled_job(current: StudioJobRecord, request: StorageCanc
     route = request.authorized_route
     if route is not None and route in route_matches and not route_matches[route]:
         return False
-    return not (candidate or graph or laboratory or recording) or (
+    requested = (analysis_job or model_scan) and route != "/api/studio/jobs/{job_id}/cancel"
+    return not (requested or candidate or graph or laboratory or recording) or (
         request.requester is not None and current.owner == request.requester.principal_id
     )
 

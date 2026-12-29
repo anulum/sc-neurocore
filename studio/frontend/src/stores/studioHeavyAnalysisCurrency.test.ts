@@ -47,7 +47,7 @@ beforeAll(async () => {
     beforeAsyncRequest: ({ request }) => {
       const path = new URL(request.url).pathname;
       if (request.method === "POST" && path === "/api/analysis/jobs") submitted.push(path);
-      const job = /^\/api\/studio\/jobs\/([^/]+)$/.exec(path);
+      const job = /^\/api\/analysis\/jobs\/([^/]+)$/.exec(path);
       if (request.method === "GET" && job !== null) lastJob = job[1] ?? "";
       return Promise.resolve();
     },

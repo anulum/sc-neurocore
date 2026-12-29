@@ -17,6 +17,11 @@ from fastapi import APIRouter, HTTPException, Query, Request
 
 from sc_neurocore.studio.api.analysis_guards import _guard_model_scan_request
 from sc_neurocore.studio.api.common import _safe
+from sc_neurocore.studio.api.requested_jobs import (
+    RequestedJobs,
+    add_requested_job_routes,
+    requester_of,
+)
 from sc_neurocore.studio.api.runtime import StudioApiContext
 from sc_neurocore.studio.api.schemas import (
     BenchmarkContributeRequest,
@@ -60,6 +65,7 @@ from sc_neurocore.studio.models import (
 from sc_neurocore.studio.parameter_range_ends import refused_range_ends
 from sc_neurocore.studio.platform.jobs_admission import StudioJobQueueFull
 from sc_neurocore.studio.platform.jobs_models import StudioJobRefused, StudioJobRejected
+from sc_neurocore.studio.platform.requested_jobs import is_model_scan_job
 from sc_neurocore.studio.templates import get_template, list_templates
 
 
@@ -136,7 +142,7 @@ def build_catalogue_router(context: StudioApiContext) -> APIRouter:
         """Submit a full-catalogue model scan as an asynchronous Studio job.
 
         Returns a path-free job record immediately. Poll
-        ``GET /api/studio/jobs/{job_id}`` for completion; the completed job
+        ``GET /api/models/scan/jobs/{job_id}`` for completion; the completed job
         ``result`` carries ``studio.model-scan.v1`` payload with evidence class.
         """
         duration = 100.0
@@ -146,7 +152,7 @@ def build_catalogue_router(context: StudioApiContext) -> APIRouter:
         try:
             record = studio_job_manager.submit_process_task(
                 kind="model_scan",
-                owner="studio",
+                owner=requester_of(request),
                 request_id=request_id if isinstance(request_id, str) else None,
                 task_path="sc_neurocore.studio.api.model_scan_jobs:execute_model_scan_process_task",
                 payload={"current": current, "duration": duration},
@@ -166,8 +172,15 @@ def build_catalogue_router(context: StudioApiContext) -> APIRouter:
             "job": public,
             "job_id": record.job_id,
             "schema_version": "studio.model-scan.job.v1",
-            "status_route": f"/api/studio/jobs/{record.job_id}",
+            "status_route": f"/api/models/scan/jobs/{record.job_id}",
         }
+
+    add_requested_job_routes(
+        router,
+        RequestedJobs(
+            studio_job_manager, "/api/models/scan/jobs", "model_scan_job", is_model_scan_job
+        ),
+    )
 
     @router.get("/api/models/facets")
     def api_model_facets() -> Any:

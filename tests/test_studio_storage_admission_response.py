@@ -67,7 +67,7 @@ def _admit(
     return admission.admit(
         job_id=job_id,
         kind="analysis",
-        actor="studio",
+        actor="operator",
         workspace="default",
         request_id=request_id,
         idempotency_key=None,

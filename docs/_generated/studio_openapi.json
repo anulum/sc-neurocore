@@ -5097,6 +5097,90 @@
         "summary": "Api Analysis Job"
       }
     },
+    "/api/analysis/jobs/{job_id}": {
+      "get": {
+        "description": "Return the state of a job that the caller asked for, with its result once it is done.",
+        "operationId": "analysis_job_status_api_analysis_jobs__job_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Analysis Job Status Api Analysis Jobs  Job Id  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Analysis Job Status"
+      }
+    },
+    "/api/analysis/jobs/{job_id}/cancel": {
+      "post": {
+        "description": "Ask for the end of a job that the caller asked for, and return its present state.",
+        "operationId": "analysis_job_cancel_api_analysis_jobs__job_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Analysis Job Cancel Api Analysis Jobs  Job Id  Cancel Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Analysis Job Cancel"
+      }
+    },
     "/api/benchmarks/contribute": {
       "post": {
         "description": "Persist an opt-in contribution, preserving only authored domain refusals.",
@@ -7698,7 +7782,7 @@
     },
     "/api/models/scan/jobs": {
       "post": {
-        "description": "Submit a full-catalogue model scan as an asynchronous Studio job.\n\nReturns a path-free job record immediately. Poll\n``GET /api/studio/jobs/{job_id}`` for completion; the completed job\n``result`` carries ``studio.model-scan.v1`` payload with evidence class.",
+        "description": "Submit a full-catalogue model scan as an asynchronous Studio job.\n\nReturns a path-free job record immediately. Poll\n``GET /api/models/scan/jobs/{job_id}`` for completion; the completed job\n``result`` carries ``studio.model-scan.v1`` payload with evidence class.",
         "operationId": "api_model_scan_job_api_models_scan_jobs_post",
         "responses": {
           "200": {
@@ -7715,6 +7799,90 @@
           }
         },
         "summary": "Api Model Scan Job"
+      }
+    },
+    "/api/models/scan/jobs/{job_id}": {
+      "get": {
+        "description": "Return the state of a job that the caller asked for, with its result once it is done.",
+        "operationId": "model_scan_job_status_api_models_scan_jobs__job_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Model Scan Job Status Api Models Scan Jobs  Job Id  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Model Scan Job Status"
+      }
+    },
+    "/api/models/scan/jobs/{job_id}/cancel": {
+      "post": {
+        "description": "Ask for the end of a job that the caller asked for, and return its present state.",
+        "operationId": "model_scan_job_cancel_api_models_scan_jobs__job_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Model Scan Job Cancel Api Models Scan Jobs  Job Id  Cancel Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Model Scan Job Cancel"
       }
     },
     "/api/models/simulate": {

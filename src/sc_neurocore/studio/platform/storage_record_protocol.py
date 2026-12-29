@@ -46,9 +46,11 @@ class StorageRecordRequest(BaseModel):
     requester: StorageRequester | None
     authorized_route: (
         Literal[
+            "/api/analysis/jobs/{job_id}",
             "/api/fits/jobs/{job_id}",
             "/api/candidates/jobs/{job_id}",
             "/api/graph/jobs/{job_id}",
+            "/api/models/scan/jobs/{job_id}",
             "/api/recordings/jobs/{job_id}",
         ]
         | None

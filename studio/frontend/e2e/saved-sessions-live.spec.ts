@@ -164,7 +164,7 @@ async function analyseSavedSession(page: Page, name: string): Promise<FICurveRes
   const receipt = parseStudioJson(await accepted.text()) as AnalysisJobReceipt;
   expect(receipt).toMatchObject({ analysis: "fi_curve", execution_mode: "async_job" });
   await expect(page.getByTestId("evidence-cart-strip")).toContainText("1 artefact (analysis:1)");
-  expect(receipt.status_route).toBe(`/api/studio/jobs/${receipt.job_id}`);
+  expect(receipt.status_route).toBe(`/api/analysis/jobs/${receipt.job_id}`);
   // Keep the request in Chromium, where both page addresses resolve to this service.
   const reply = await page.evaluate(async (route) => {
     const response = await fetch(route, { cache: "no-store" });

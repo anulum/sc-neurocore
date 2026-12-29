@@ -31,6 +31,18 @@ DISCOVERY_ROUTES: tuple[tuple[str, str, RouteVisibility, str], ...] = (
         RouteVisibility.AUTHENTICATED,
         "studio.models.scan.job",
     ),
+    (
+        "GET",
+        "/api/models/scan/jobs/{job_id}",
+        RouteVisibility.AUTHENTICATED,
+        "studio.models.scan.job_status",
+    ),
+    (
+        "POST",
+        "/api/models/scan/jobs/{job_id}/cancel",
+        RouteVisibility.AUTHENTICATED,
+        "studio.models.scan.job_cancel",
+    ),
     ("GET", "/api/models/facets", RouteVisibility.PUBLIC, "studio.models.read"),
     ("GET", "/api/models/{name}/doc", RouteVisibility.PUBLIC, "studio.models.read"),
     ("GET", "/api/models/query", RouteVisibility.PUBLIC, "studio.models.read"),

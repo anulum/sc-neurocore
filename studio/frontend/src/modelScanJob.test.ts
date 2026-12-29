@@ -60,7 +60,7 @@ function receipt(
     job: jobRecord({ status: "pending" }),
     job_id: "sj_scan_1",
     schema_version: "studio.model-scan.job.v1",
-    status_route: "/api/studio/jobs/sj_scan_1",
+    status_route: "/api/models/scan/jobs/sj_scan_1",
     ...overrides,
   };
 }
@@ -234,7 +234,7 @@ describe("reduceModelScanJob", () => {
     const state = reduceModelScanJob(submitting, {
       type: "submit_succeeded", receipt: receipt({ job: jobRecord({ status }) }),
     });
-    expect(state).toMatchObject({ phase: status, error: null, jobId: "sj_scan_1", statusRoute: "/api/studio/jobs/sj_scan_1" });
+    expect(state).toMatchObject({ phase: status, error: null, jobId: "sj_scan_1", statusRoute: "/api/models/scan/jobs/sj_scan_1" });
     expect(canSubmitModelScanJob(state)).toBe(false);
   });
 
@@ -251,7 +251,7 @@ describe("reduceModelScanJob", () => {
   it("refuses the receipt of another job, and a result without its record", () => {
     const submitting = reduceModelScanJob(initialModelScanJobState(), { type: "submit_started" });
     const other = reduceModelScanJob(submitting, {
-      type: "submit_succeeded", receipt: receipt({ status_route: "/api/studio/jobs/other" }),
+      type: "submit_succeeded", receipt: receipt({ status_route: "/api/models/scan/jobs/other" }),
     });
     // Without a route there is nothing to ask about.
     expect(other).toMatchObject({
@@ -342,7 +342,7 @@ describe("catalogue scan guards", () => {
     const asked: string[] = [];
     const session = createModelScanJobSession({
       api: {
-        submit: () => Promise.resolve(receipt({ status_route: "/api/studio/jobs/other" })),
+        submit: () => Promise.resolve(receipt({ status_route: "/api/models/scan/jobs/other" })),
         fetchJob: (route) => { asked.push(route); return Promise.resolve(jobRecord({ status: "running" })); },
       },
     });

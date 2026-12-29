@@ -195,7 +195,7 @@ def test_candidate_registration_requires_matching_operation_and_both_input_diges
             task.validate_admission(
                 authorized_route=route, payload=changed_payload, admission=changed_admission
             )
-    service = resolve_named_studio_task("model.scan", authorized_route="/api/models/scan/jobs")
+    service = resolve_named_studio_task("host.analysis", authorized_route="/api/studio/host-jobs")
     assert service.owner_for(None) == service.owner
     service.validate_admission(authorized_route=service.routes[0], payload={}, admission=None)
 

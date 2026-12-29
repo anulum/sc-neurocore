@@ -149,6 +149,27 @@ per-model errors and configuration/result digests. Successful job completion
 does not imply that every model was classified successfully: inspect
 `error_count` and `failed_models`.
 
+<a id="own-analysis-and-scan-jobs"></a>
+**Own analysis and scan jobs**
+
+An analysis job and a catalogue scan belong to the person who submitted them. The
+receipt names the address to follow in `status_route`:
+
+| Submission | State and result | Cancellation |
+| --- | --- | --- |
+| `POST /api/analysis/jobs` | `GET /api/analysis/jobs/{job_id}` | `POST /api/analysis/jobs/{job_id}/cancel` |
+| `POST /api/models/scan/jobs` | `GET /api/models/scan/jobs/{job_id}` | `POST /api/models/scan/jobs/{job_id}/cancel` |
+
+Where Studio asks for an identity, only that person gets an answer here. A job of another
+person, a job of another kind and an unknown job all answer 404, so an address does not
+tell whether a foreign job exists. A cancellation that the state of the job does not allow
+answers 409, and 503 says that the job service gave no usable answer. The state of the job
+is unknown then, because the service may have accepted the request: read the job again, or
+repeat the cancellation, which is safe. Without identities, on a local installation, every
+job has the owner `studio` and the same addresses work. Administrators still read every job
+at `/api/studio/jobs/{job_id}` and cancel it at `/api/studio/jobs/{job_id}/cancel`. Jobs
+that an earlier version submitted keep the owner `studio`; follow them there.
+
 <a id="catalogue-scan-checks"></a>
 **Catalogue scan checks**
 

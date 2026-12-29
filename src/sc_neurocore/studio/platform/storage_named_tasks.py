@@ -227,6 +227,7 @@ _TASKS = (
         "studio",
         "sc_neurocore.studio.api.analysis_jobs:execute_analysis_process_task",
         ("/api/analysis/jobs",),
+        requester_owned=True,
     ),
     NamedStudioTask(
         "model.scan",
@@ -234,6 +235,7 @@ _TASKS = (
         "studio",
         "sc_neurocore.studio.api.model_scan_jobs:execute_model_scan_process_task",
         ("/api/models/scan/jobs",),
+        requester_owned=True,
     ),
     NamedStudioTask(
         "audit.quarantine_archive",

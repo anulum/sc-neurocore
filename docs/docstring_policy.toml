@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6918
+expected_file_count = 6923
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -749,6 +749,10 @@ path = "src/sc_neurocore/studio/api/decisions.py"
 rationale = "Decide on requests in worker threads, because a decision waits for its audit row."
 
 [[file]]
+path = "src/sc_neurocore/studio/api/requested_jobs.py"
+rationale = "Routes on which a person reads and cancels their own analysis and model-scan jobs, and nobody else's."
+
+[[file]]
 path = "src/sc_neurocore/studio/api/system.py"
 rationale = "Expose Studio health, capability, and operator-status adapters."
 
@@ -791,6 +795,10 @@ rationale = "Integrity, quarantine, and export helpers for the Studio JSONL audi
 [[file]]
 path = "src/sc_neurocore/studio/platform/policy_models.py"
 rationale = "Immutable contracts shared by Studio policy and audit components."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/requested_jobs.py"
+rationale = "Which job records belong to the analysis and the model-scan address, by a mark that admission sets."
 
 [[file]]
 path = "src/sc_neurocore/studio/simulation_cache.py"
@@ -1000,6 +1008,10 @@ path = "tests/test_studio_head_requests.py"
 rationale = "A Studio that enforces its route policies refuses HEAD where no policy names it, and the GET route does not run."
 
 [[file]]
+path = "tests/test_studio_job_status_authz.py"
+rationale = "Two people and an administrator over the real application: own, foreign and unknown analysis and scan jobs."
+
+[[file]]
 path = "tests/test_studio_jobs_process_control.py"
 rationale = "Documents what each control command, refusal and expiry of a worker process has to show."
 
@@ -1008,8 +1020,15 @@ path = "tests/test_studio_jobs_restart_recovery.py"
 rationale = "States what a restarted Studio must know about the jobs of a process that is gone."
 
 [[file]]
+path = "tests/test_studio_laboratory_cancel_reply_loss.py"
+rationale = "Cancellation of a Studio laboratory job whose reply is lost, changed with the check of its owner."
+[[file]]
 path = "tests/test_studio_replay_pack_contradictions.py"
 rationale = "Studio replay packs that contradict themselves"
+
+[[file]]
+path = "tests/test_studio_requested_jobs_isolated.py"
+rationale = "Own analysis and scan jobs through the real storage authority and launcher, with refused, damaged and lost answers."
 
 [[file]]
 path = "tests/test_studio_templates_hodgkin_huxley_rates.py"

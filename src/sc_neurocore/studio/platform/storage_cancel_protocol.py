@@ -33,7 +33,9 @@ from sc_neurocore.studio.platform.storage_record_protocol import StorageRequeste
 CANCEL_SCHEMA_VERSION: Final[Literal["studio.storage.cancel.v2"]] = "studio.storage.cancel.v2"
 CANCEL_ROUTE: Final = ("POST", "/api/training/stop")
 CancelAuthorizedRoute = Literal[
+    "/api/analysis/jobs/{job_id}/cancel",
     "/api/fits/jobs/{job_id}/cancel",
+    "/api/models/scan/jobs/{job_id}/cancel",
     "/api/studio/jobs/{job_id}/cancel",
     "/api/candidates/jobs/{job_id}/cancel",
     "/api/graph/jobs/{job_id}/cancel",

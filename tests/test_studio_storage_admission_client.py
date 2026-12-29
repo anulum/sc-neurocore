@@ -186,7 +186,7 @@ def test_correlated_result_uses_sent_snapshot_after_caller_mutates_request(
             outcome = admission.admit(
                 job_id="sj_0000000000000001",
                 kind=prepared.task.kind,
-                actor=prepared.task.owner,
+                actor=prepared.task.owner_for(prepared.replay.requester),
                 workspace=configuration.workspace,
                 request_id=original.request_id,
                 idempotency_key=None,

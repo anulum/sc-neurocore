@@ -41,7 +41,7 @@ it("shows the worker's catalogue evidence, filters by its firing patterns, and r
     settings.interceptor = {
       afterAsyncResponse: ({ request }) => {
         const path = new URL(request.url).pathname;
-        if (path.startsWith("/api/studio/jobs/")) polls.add(path);
+        if (path.startsWith("/api/models/scan/jobs/")) polls.add(path);
         return Promise.resolve();
       },
     };
@@ -61,7 +61,7 @@ it("shows the worker's catalogue evidence, filters by its firing patterns, and r
     const record = await fetchStudioJobAtStatusRoute(route);
     expect(record.execution_model).toBe("process");
     expect(record.status).toBe("completed");
-    expect(route).toBe(`/api/studio/jobs/${record.job_id}`);
+    expect(route).toBe(`/api/models/scan/jobs/${record.job_id}`);
     const result = validateModelScanJobResult(record.result);
     if (!result.ok) throw new Error(result.error);
     const { models, scan_metadata: metadata } = result.value;

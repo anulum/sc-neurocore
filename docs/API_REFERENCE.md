@@ -63106,7 +63106,7 @@ Raises
 ValueError
     The envelope or selected analysis payload is invalid.
 
-### Function `submit_analysis_job(job_manager, req, *, request_id)`
+### Function `submit_analysis_job(job_manager, req, *, owner, request_id)`
 Validate and submit one analysis job; return the public job receipt.
 
 Parameters
@@ -63115,6 +63115,8 @@ job_manager : StudioJobService
     Existing job admission and custody owner.
 req : AnalysisJobRequest
     Scientific analysis request, validated before admission.
+owner : str
+    Who asked for the job and may follow it; the local owner without an identity.
 request_id : str or None
     Middleware-normalized HTTP trace, if submitted through an HTTP route.
     This is neither an identity assertion nor an idempotency key.
@@ -63889,6 +63891,52 @@ Route signed project attachments through the actor-owned Studio job service.
 
 ### Function `build_recordings_router(context)`
 Build standalone recording routes over the configured job and storage authority.
+
+---
+
+## Module `studio.api.requested_jobs`
+
+### Class `RequestedJobs`
+The jobs of one family, open to the person who asked for each of them.
+
+Attributes
+----------
+manager : StudioJobService
+    The embedded job manager or the isolated storage service.
+address : str
+    The address that submits a job; the two routes stand below it.
+family : str
+    Name of the family in the error codes, for example ``analysis_job``.
+belongs : Callable&#91;&#91;StudioJobRecord&#93;, bool&#93;
+    Whether a record is a job of this family.
+
+- **read**(job_id, request)
+  - Return a job of this family that the caller asked for.
+- **cancel**(job_id, request)
+  - Ask for the end of a job of this family that the caller asked for.
+
+### Function `requester_of(request)`
+Return who owns the jobs that a request submits.
+
+Parameters
+----------
+request : Request
+    A request that the policy layer has admitted.
+
+Returns
+-------
+str
+    The authenticated principal, or the local owner where no identity is asked for.
+
+### Function `add_requested_job_routes(router, jobs)`
+Add the status route and the cancellation route of one job family.
+
+Parameters
+----------
+router : APIRouter
+    The router that already submits the jobs of this family.
+jobs : RequestedJobs
+    The family with its address.
 
 ---
 
@@ -72874,6 +72922,36 @@ Apply the same staging contract in embedded and isolated Studio.
   - Lend a sealed source to job admission until the source is copied.
 - **close**()
   - Release every upload; active admissions release their own borrow.
+
+---
+
+## Module `studio.platform.requested_jobs`
+
+### Function `is_analysis_job(record)`
+Return whether a record was submitted through ``/api/analysis/jobs``.
+
+Parameters
+----------
+record : StudioJobRecord
+    The durable record of any job.
+
+Returns
+-------
+bool
+    True for an analysis job that carries its mark from admission.
+
+### Function `is_model_scan_job(record)`
+Return whether a record was submitted through ``/api/models/scan/jobs``.
+
+Parameters
+----------
+record : StudioJobRecord
+    The durable record of any job.
+
+Returns
+-------
+bool
+    True for a scan of the model catalogue.
 
 ---
 

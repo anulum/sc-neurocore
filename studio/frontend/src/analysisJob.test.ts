@@ -58,7 +58,7 @@ function receipt(overrides: Partial<AnalysisJobReceipt> = {}): AnalysisJobReceip
     job: jobRecord({ status: "pending" }),
     job_id: "sj_a1",
     schema_version: "studio.analysis.job.v1",
-    status_route: "/api/studio/jobs/sj_a1",
+    status_route: "/api/analysis/jobs/sj_a1",
     ...overrides,
   };
 }

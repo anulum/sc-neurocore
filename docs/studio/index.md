@@ -832,6 +832,11 @@ runtime features:
   control, weight-attach orchestration, and portable event codecs. The service
   remains Python/PyTorch-only; no Rust, Julia, Go, or Mojo training-service
   backend is wired or claimed.
+- `GET /api/analysis/jobs/{job_id}` and `GET /api/models/scan/jobs/{job_id}`
+  return a job to the signed-in person who submitted it, and the same address
+  with `/cancel` (`POST`) ends it. A job of another person, a job of another kind and an
+  unknown job all answer 404. The receipt of a submission names the address in
+  `status_route`.
 - `/api/studio/jobs` and `/api/studio/jobs/{job_id}` return admin-only,
   path-free job records for the Admin panel queue view. Records include job
   status, owner, request ID, timestamps, result metadata, and artifact

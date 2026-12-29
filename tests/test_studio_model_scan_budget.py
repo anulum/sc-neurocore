@@ -67,8 +67,7 @@ def test_http_scan_reports_stopped_job_and_reusable_capacity(
 ) -> None:
     """HTTP-submitted scans reflect real peer cancellation or execution timeout.
 
-    Cancellation uses the existing public manager because no HTTP cancellation
-    endpoint exists. This verifies backend lifecycle, not a browser Stop action.
+    The person who submitted the scan ends it at the address on the receipt.
     """
     client = model_scan_client
     response = client.post("/api/models/scan/jobs", headers={"x-request-id": "scan-custody-trace"})
@@ -83,7 +82,7 @@ def test_http_scan_reports_stopped_job_and_reusable_capacity(
     )
     try:
         if stop == "cancel":
-            observer.cancel(receipt["job_id"])
+            assert client.post(receipt["status_route"] + "/cancel").status_code == 200
         terminal = observer.wait(receipt["job_id"], time_limit(15.0))
         assert terminal.status == ("cancelled" if stop == "cancel" else "timed_out")
         visible = client.get(receipt["status_route"])
@@ -258,7 +257,7 @@ def test_model_scan_job_route_polls_to_completed_with_model_scan_schema(
     assert isinstance(payload["job_id"], str)
     assert payload["job_id"].startswith("sj_")
     status_route = payload["status_route"]
-    assert status_route == f"/api/studio/jobs/{payload['job_id']}"
+    assert status_route == f"/api/models/scan/jobs/{payload['job_id']}"
 
     health = client.get("/api/studio/jobs/status")
     assert health.status_code == 200
