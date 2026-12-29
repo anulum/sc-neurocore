@@ -243,7 +243,7 @@ def test_free_texts_stay_inside_their_comment_or_step() -> None:
 
 def test_certification_evidence_stays_well_formed() -> None:
     """The texts of a requirement come back from the document as they went in."""
-    texts = ('REQ"1', "a < b & c", "</design_ref><planted/>", "it's < & done")
+    texts = ("REQ\"1'\n\t\r<&>", "a < b & c", "</design_ref><planted/>", "it's < & done")
     document = generate_certification_evidence(
         "fine", [CertificationItem(*texts)], dal_level="<DAL>"
     )

@@ -15,10 +15,23 @@ IEC 61508 (industrial), or ISO 26262 (automotive).
 from __future__ import annotations
 
 from dataclasses import dataclass
+from html import escape
 from typing import Literal
-from xml.sax.saxutils import escape, quoteattr
 
 from sc_neurocore.hdl_gen._ident import sanitize_ident
+
+# A reader turns these three into blanks inside an attribute unless they are written as numbers.
+_BREAKS = str.maketrans({"\t": "&#9;", "\n": "&#10;", "\r": "&#13;"})
+
+
+def _content(text: str) -> str:
+    """Return the text as the content of an XML element."""
+    return escape(text, quote=False)
+
+
+def _attribute(text: str) -> str:
+    """Return the text as a quoted value of an XML attribute."""
+    return f'"{escape(text).translate(_BREAKS)}"'
 
 
 @dataclass
@@ -93,7 +106,7 @@ def generate_certification_evidence(
         "<certification_evidence>",
         f"  <module>{module_name}</module>",
         f"  <standard>{std_label}</standard>",
-        f"  <level>{escape(dal_level)}</level>",
+        f"  <level>{_content(dal_level)}</level>",
         f'  <summary total="{total}" passed="{pass_count}" '
         f'failed="{fail_count}" coverage="{pct:.1f}"/>',
         "  <traceability_matrix>",
@@ -102,10 +115,10 @@ def generate_certification_evidence(
     for item in items:
         lines.extend(
             [
-                f"    <requirement id={quoteattr(item.req_id)} status={quoteattr(item.status)}>",
-                f"      <description>{escape(item.description)}</description>",
-                f"      <design_ref>{escape(item.design_ref)}</design_ref>",
-                f"      <verification_ref>{escape(item.verification_ref)}</verification_ref>",
+                f"    <requirement id={_attribute(item.req_id)} status={_attribute(item.status)}>",
+                f"      <description>{_content(item.description)}</description>",
+                f"      <design_ref>{_content(item.design_ref)}</design_ref>",
+                f"      <verification_ref>{_content(item.verification_ref)}</verification_ref>",
                 "    </requirement>",
             ]
         )
