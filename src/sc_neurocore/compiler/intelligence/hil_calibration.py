@@ -114,7 +114,6 @@ def generate_hil_calibration(
     observables: tuple[str, ...] | None = None,
 ) -> HILCalibration:
     """Generate hardware-in-the-loop calibration protocol."""
-    module_name = sanitize_ident(module_name, "module name")
     checked_states(equations)
     if parameters is None:
         parameters = {var: (0.0, 1.0) for var in equations}
@@ -127,6 +126,7 @@ def generate_hil_calibration(
         settle_cycles,
         acceptance_tolerance,
     )
+    module_name = sanitize_ident(module_name, "module name")
     observable_names = tuple(observables or equations.keys())
     unknown_observables = [name for name in observable_names if name not in equations]
     if unknown_observables:

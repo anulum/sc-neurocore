@@ -21,6 +21,20 @@ class TestHILCalibrationContractEdges:
     tests never reach.
     """
 
+    @pytest.mark.parametrize("module_name", ["", " \t"])
+    def test_a_blank_module_name_is_rejected(self, module_name: str) -> None:
+        """The report and its files are named after the module.
+
+        Parameters
+        ----------
+        module_name : str
+            A name without a visible character.
+        """
+        from sc_neurocore.compiler.intelligence import generate_hil_calibration
+
+        with pytest.raises(ValueError, match="module_name must be non-empty"):
+            generate_hil_calibration(module_name, {"v": "expr"})
+
     def test_negative_settle_cycles_rejected(self) -> None:
         """Negative settle cycles are rejected."""
         from sc_neurocore.compiler.intelligence import generate_hil_calibration

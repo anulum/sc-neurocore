@@ -4314,6 +4314,7 @@
         "src/sc_neurocore/compiler/intelligence/dispatch_planner.py",
         "src/sc_neurocore/compiler/intelligence/drift_compensation.py",
         "src/sc_neurocore/compiler/intelligence/equivalence_sketch.py",
+        "src/sc_neurocore/compiler/intelligence/hil_calibration.py",
         "src/sc_neurocore/compiler/intelligence/multi_die_floorplan.py",
         "src/sc_neurocore/compiler/intelligence/supply_chain_risk.py",
         "src/sc_neurocore/compiler/intelligence/target_recommender.py"
@@ -4461,6 +4462,7 @@
         "src/sc_neurocore/compiler/intelligence/dispatch_planner.py",
         "src/sc_neurocore/compiler/intelligence/drift_compensation.py",
         "src/sc_neurocore/compiler/intelligence/equivalence_sketch.py",
+        "src/sc_neurocore/compiler/intelligence/hil_calibration.py",
         "src/sc_neurocore/compiler/intelligence/multi_die_floorplan.py",
         "src/sc_neurocore/compiler/intelligence/supply_chain_risk.py",
         "src/sc_neurocore/compiler/intelligence/target_recommender.py"
