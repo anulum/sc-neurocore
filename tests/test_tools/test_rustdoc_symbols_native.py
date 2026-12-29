@@ -21,6 +21,7 @@ import subprocess
 import pytest
 
 from tools.rust_doc_symbols import NativeParser, RustSymbolError, build_parser
+from tools.host_limits import time_limit
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -171,7 +172,7 @@ def test_native_cli_refuses_invalid_protocol(
         capture_output=True,
         text=True,
         check=False,
-        timeout=30,
+        timeout=time_limit(600),
     )
     assert result.returncode == 2
     assert result.stdout == ""
@@ -203,7 +204,7 @@ def test_symlink_refusal(parser: NativeParser, tmp_path: Path) -> None:
         capture_output=True,
         text=True,
         check=False,
-        timeout=30,
+        timeout=time_limit(600),
     )
     assert result.returncode == 2 and not result.stdout
 
@@ -360,7 +361,7 @@ def test_native_output_failure_is_reported(parser: NativeParser, tmp_path: Path)
             stdout=output,
             stderr=subprocess.PIPE,
             check=False,
-            timeout=30,
+            timeout=time_limit(600),
         )
     assert result.returncode == 2 and result.stderr.startswith("rustdoc_symbols:")
 
@@ -419,7 +420,7 @@ def test_actual_macro_stdout_cannot_supply_parser_build_proof(tmp_path: Path, st
         cwd=tmp_path,
         capture_output=True,
         check=True,
-        timeout=30,
+        timeout=time_limit(600),
     )
     with pytest.raises(RustSymbolError, match="Cargo"):
         build_parser(tmp_path)

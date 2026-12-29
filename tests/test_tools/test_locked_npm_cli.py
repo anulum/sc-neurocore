@@ -18,6 +18,7 @@ import subprocess
 import sys
 
 import pytest
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -77,14 +78,14 @@ def test_public_cli_refuses_unanswered_npm_identities(tmp_path: Path, condition:
         ["git", "init", "--initial-branch=main", str(checkout)],
         check=True,
         capture_output=True,
-        timeout=30,
+        timeout=time_limit(600),
     )
     subprocess.run(
         ["git", "add", "requirements", "package.json", "package-lock.json"],
         cwd=checkout,
         check=True,
         capture_output=True,
-        timeout=30,
+        timeout=time_limit(600),
     )
     target = tmp_path / "packet"
     process = subprocess.run(
@@ -104,7 +105,7 @@ def test_public_cli_refuses_unanswered_npm_identities(tmp_path: Path, condition:
         env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
         capture_output=True,
         text=True,
-        timeout=45,
+        timeout=time_limit(600),
         check=False,
     )
     assert process.returncode == 1

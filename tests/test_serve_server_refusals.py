@@ -13,12 +13,14 @@ from __future__ import annotations
 import http.client
 import json
 import threading
+import time
 from collections.abc import Iterator
 from typing import Any
 
 import pytest
 
 from sc_neurocore.serve.server import STEP_FAILED, ServeRefusal, SpikeServer
+from tools.host_limits import time_limit
 
 SECRET = "internal path /opt/model/weights.bin and a traceback line"
 
@@ -36,7 +38,7 @@ class _Network:
     def step(self, inputs: dict[str, Any]) -> dict[str, Any]:
         """Hold until released, then raise the chosen fault or echo the inputs."""
         self.entered.set()
-        self.release.wait(10)
+        self.release.wait(time_limit(300))
         if self.fault is not None:
             raise self.fault
         return {name: list(values) for name, values in inputs.items()}
@@ -62,7 +64,7 @@ def _post(
     """Send one POST and return the status and the decoded JSON answer."""
     assert server._server is not None
     connection = http.client.HTTPConnection(
-        "127.0.0.1", server._server.server_address[1], timeout=10
+        "127.0.0.1", server._server.server_address[1], timeout=time_limit(300)
     )
     connection.putrequest("POST", path)
     for name, value in (
@@ -160,14 +162,14 @@ def test_a_reset_waits_for_the_step_in_progress(served: tuple[SpikeServer, _Netw
         target=_post, args=(server, "/step", json.dumps({"inputs": {"a": [1.0]}}).encode())
     )
     stepping.start()
-    assert network.entered.wait(10)
+    assert network.entered.wait(time_limit(300))
     resetting = threading.Thread(target=_post, args=(server, "/reset", b""))
     resetting.start()
-    resetting.join(0.5)
+    resetting.join(0.5)  # expires: the reset has to wait for the step
     assert resetting.is_alive() and network.resets == 0
     network.release.set()
-    stepping.join(10)
-    resetting.join(10)
+    stepping.join(time_limit(300))
+    resetting.join(time_limit(300))
     assert network.resets == 1 and server._timestep == 0
 
 
@@ -200,17 +202,16 @@ def test_a_blocking_server_announces_itself_and_stops_on_request(
     server = SpikeServer(_Network(), port=0)
     serving = threading.Thread(target=server.start, kwargs={"blocking": True})
     serving.start()
-    for _ in range(200):
-        if server._server is not None:
-            break
-        threading.Event().wait(0.05)
+    deadline = time.monotonic() + time_limit(300)
+    while server._server is None and time.monotonic() < deadline:
+        time.sleep(0.05)
     assert server._server is not None
     assert _post(server, "/step", json.dumps({"inputs": {"a": [2.0]}}).encode()) == (
         200,
         {"outputs": {"a": [2.0]}, "timestep": 1},
     )
     server.stop()
-    serving.join(10)
+    serving.join(time_limit(300))
     assert not serving.is_alive()
     printed = capsys.readouterr().out
     assert "SC-NeuroCore inference server on 127.0.0.1:0" in printed

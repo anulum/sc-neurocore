@@ -21,6 +21,7 @@ import pytest
 
 from sc_neurocore.neurons import models
 from sc_neurocore.neurons.model_registry import MODEL_MODULES
+from tools.host_limits import time_limit
 
 
 def test_registry_resolves_every_public_model_class() -> None:
@@ -72,6 +73,6 @@ def test_discovery_in_a_fresh_interpreter_keeps_model_imports_lazy() -> None:
         capture_output=True,
         text=True,
         check=True,
-        timeout=30,
+        timeout=time_limit(600),
     )
     assert completed.stdout.strip() == "lazy-model-discovery-ok"

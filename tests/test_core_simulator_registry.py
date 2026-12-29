@@ -28,6 +28,7 @@ import numpy as np
 
 from sc_neurocore.core import backends
 from sc_neurocore.neurons.models.alpha import AlphaNeuron
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
@@ -85,7 +86,9 @@ def _run(
         model_id,
         json.dumps([str(rewrite[0]), rewrite[1]] if rewrite else None),
     ]
-    completed = subprocess.run(argv, capture_output=True, text=True, check=True, timeout=120)
+    completed = subprocess.run(
+        argv, capture_output=True, text=True, check=True, timeout=time_limit(1800)
+    )
     outcome: list[dict[str, object]] = json.loads(completed.stdout.strip().splitlines()[-1])
     return outcome
 
@@ -133,7 +136,7 @@ def test_the_metadata_is_scanned_once_per_process_until_cleared(tmp_path: Path) 
         capture_output=True,
         text=True,
         check=True,
-        timeout=120,
+        timeout=time_limit(1800),
     )
     assert completed.stdout.splitlines()[-2:] == [
         "not seen before the clear",
@@ -239,7 +242,7 @@ def test_a_checkout_without_installed_metadata_is_refused(tmp_path: Path) -> Non
         capture_output=True,
         text=True,
         check=True,
-        timeout=120,
+        timeout=time_limit(1800),
         env={**os.environ, "PYTHONNOUSERSITE": "1"},
     )
     assert "refused: no backend registered for 'alpha': no installed distribution metadata" in (

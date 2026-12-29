@@ -23,6 +23,7 @@ else:
 
 from tests.toolchain_support import require_executable
 from tests.benchmark_history_support import assert_committed_source_hashes
+from tools.host_limits import time_limit
 
 REPOSITORY = Path(__file__).resolve().parents[1]
 JULIA_ROOT = REPOSITORY / "src/sc_neurocore/accel/julia/sc_compte_wm_network"
@@ -69,7 +70,7 @@ def test_julia_network_native_parity_suite() -> None:
         check=False,
         capture_output=True,
         text=True,
-        timeout=180,
+        timeout=time_limit(1800),
     )
     assert executed.returncode == 0, executed.stdout + executed.stderr
     assert "SC Compte Julia network" in executed.stdout

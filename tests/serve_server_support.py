@@ -17,6 +17,7 @@ import urllib.request
 import numpy as np
 import pytest
 from sc_neurocore.serve import SpikeServer
+from tools.host_limits import time_limit
 
 
 class MockNetwork:
@@ -72,7 +73,7 @@ def _post(path: str, data: object) -> Any:
                 headers={"Content-Type": "application/json", "Connection": "close"},
                 method="POST",
             )
-            with urllib.request.urlopen(req, timeout=5) as resp:
+            with urllib.request.urlopen(req, timeout=time_limit(300)) as resp:
                 return json.loads(resp.read())
         except (ConnectionError, OSError):
             if attempt == 2:
@@ -89,7 +90,7 @@ def _get(path: str) -> Any:
                 f"http://127.0.0.1:{_HTTP_PORT}{path}",
                 headers={"Connection": "close"},
             )
-            with urllib.request.urlopen(req, timeout=5) as resp:
+            with urllib.request.urlopen(req, timeout=time_limit(300)) as resp:
                 return json.loads(resp.read())
         except (ConnectionError, OSError):
             if attempt == 2:

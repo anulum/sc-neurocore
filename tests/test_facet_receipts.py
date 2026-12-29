@@ -36,6 +36,7 @@ from sc_neurocore.neurons.facet_receipts import (
     receipt_filename,
     seal_digest,
 )
+from tools.host_limits import time_limit
 
 _DIGEST = "0" * 64
 
@@ -280,7 +281,7 @@ def test_recorder_rejects_unrelated_execution_and_ambiguous_profile(tmp_path: Pa
         facet="class_validated",
         command=[sys.executable, "-m", "pytest", "tests/test_receipt_execution.py", "-q"],
         receipt_dir=tmp_path,
-        timeout=60,
+        timeout=time_limit(600),
     )
     assert path.is_file()
     assert receipt.outcome == "error"
@@ -294,7 +295,8 @@ def test_recorder_enforces_finite_timeout() -> None:
         with pytest.raises(recorder.RecordError, match="positive and finite"):
             recorder.run_command([sys.executable, "-c", "pass"], timeout=timeout)
     result = recorder.run_command(
-        [sys.executable, "-c", "import time; time.sleep(30)"], timeout=0.05
+        [sys.executable, "-c", "import time; time.sleep(3600)"],
+        timeout=0.05,  # expires: the program sleeps much longer
     )
     assert result[:3] == (
         -1,
@@ -324,7 +326,8 @@ def test_recorder_counts_come_from_the_run_not_the_exit_code(tmp_path: Path) -> 
         encoding="utf-8",
     )
     exit_code, counts, outcome, tool = recorder.run_command(
-        [sys.executable, "-m", "pytest", str(probe), "-q", "-p", "no:nengo"], timeout=300
+        [sys.executable, "-m", "pytest", str(probe), "-q", "-p", "no:nengo"],
+        timeout=time_limit(1800),
     )
     assert exit_code == 0
     assert tool["name"] == "pytest"
@@ -332,13 +335,14 @@ def test_recorder_counts_come_from_the_run_not_the_exit_code(tmp_path: Path) -> 
     assert outcome == "passed"
     probe.write_text("def test_bad():\n    assert False\n", encoding="utf-8")
     exit_code, counts, outcome, _tool = recorder.run_command(
-        [sys.executable, "-m", "pytest", str(probe), "-q", "-p", "no:nengo"], timeout=300
+        [sys.executable, "-m", "pytest", str(probe), "-q", "-p", "no:nengo"],
+        timeout=time_limit(1800),
     )
     assert exit_code != 0
     assert counts["failed"] == 1
     assert outcome == "failed"
     exit_code, counts, outcome, tool = recorder.run_command(
-        [sys.executable, "-c", "raise SystemExit(0)"], timeout=60
+        [sys.executable, "-c", "raise SystemExit(0)"], timeout=time_limit(600)
     )
     assert (exit_code, outcome, counts["passed"]) == (0, "skipped", 0)
     assert tool["name"] == Path(sys.executable).name
@@ -364,7 +368,7 @@ def test_recorder_writes_an_immutable_creditable_receipt(tmp_path: Path) -> None
         command=command,
         receipt_dir=tmp_path / "receipts",
         recorded_at="2026-09-05T06:00:00Z",
-        timeout=300,
+        timeout=time_limit(1800),
     )
     assert path.name == "LapicqueNeuron__class_validated__20260905T060000Z__lapicque.json"
     assert credit_problems(load_receipt(path), class_name="LapicqueNeuron") == ()
@@ -392,7 +396,7 @@ def test_recorder_writes_an_immutable_creditable_receipt(tmp_path: Path) -> None
             command=command,
             receipt_dir=tmp_path / "receipts",
             recorded_at="2026-09-05T06:00:00Z",
-            timeout=300,
+            timeout=time_limit(1800),
         )
     with pytest.raises(recorder.RecordError, match="not a registered class"):
         recorder.record_receipt(

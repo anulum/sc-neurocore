@@ -18,6 +18,7 @@ import sys
 import pytest
 
 from tests.engine_requirement import installed_engine_origins, require_engine
+from tools.host_limits import time_limit
 
 require_engine()
 
@@ -222,7 +223,7 @@ def _run_consumer(mode: str, dimensions: tuple[int, int, int] = (1, 1, 1)) -> No
         capture_output=True,
         text=True,
         env=environment,
-        timeout=45,
+        timeout=time_limit(600),
         check=False,
     )
     assert result.returncode == 0, (result.returncode, result.stdout, result.stderr)

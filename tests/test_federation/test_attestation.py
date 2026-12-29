@@ -44,6 +44,7 @@ from sc_neurocore.federation import (  # noqa: E402
     seal_sc_inference,
     verify_envelope,
 )
+from tools.host_limits import time_limit
 
 
 def _signer_and_keyring() -> tuple[Ed25519Signer, Keyring]:
@@ -306,7 +307,7 @@ def test_signed_units_survive_real_browser_json_transport(count: int) -> None:
         capture_output=True,
         text=True,
         check=True,
-        timeout=10,
+        timeout=time_limit(600),
     )
     restored = json.loads(transported.stdout)
     for original, envelope in zip([inference, cosim], restored, strict=True):

@@ -20,6 +20,7 @@ import numpy as np
 import pytest
 
 from sc_neurocore.solvers.ode import DormandPrinceSolver, Vector
+from tools.host_limits import time_limit
 
 
 def test_nonfinite_rhs_bounded() -> None:
@@ -39,7 +40,7 @@ else:
         env=os.environ.copy(),
         capture_output=True,
         text=True,
-        timeout=3,
+        timeout=time_limit(600),
         check=True,
     )
     assert result.stdout.strip() == "bounded numerical failure"

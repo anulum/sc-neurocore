@@ -28,6 +28,7 @@ from sc_neurocore.spike_codec import (
     probe_codec,
 )
 from tests.engine_requirement import require_engine
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize(
@@ -184,7 +185,7 @@ np.testing.assert_array_equal(codec.decompress(packet, *raster.shape), raster)
         [sys.executable, "-I", "-B", "-c", program, str(module_path), error],
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(600),
         check=False,
     )
     assert completed.returncode == 0, completed.stdout + completed.stderr
@@ -217,14 +218,15 @@ if sys.platform == "linux":
 environment = os.environ.copy()
 for key in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
     environment[key] = "1"
-output = subprocess.check_output([sys.executable, *sys.argv[1:]], text=True, timeout=30,
-                                 env=environment)
+output = subprocess.check_output([sys.executable, *sys.argv[2:]], text=True,
+                                 timeout=float(sys.argv[1]), env=environment)
 print(json.dumps({"launcher_peak": launcher_peak, "first_call": json.loads(output)}))
 """
     command = [
         sys.executable,
         "-c",
         launcher,
+        str(time_limit(600)),
         str(benchmark),
         "first-call",
         str(source),
@@ -232,7 +234,7 @@ print(json.dumps({"launcher_peak": launcher_peak, "first_call": json.loads(outpu
         "8",
         "1",
     ]
-    result = json.loads(subprocess.check_output(command, text=True, timeout=45))
+    result = json.loads(subprocess.check_output(command, text=True, timeout=time_limit(600)))
     first_call = result["first_call"]
     assert first_call["packet_sha256"] == hashlib.sha256(packet).hexdigest()
     assert first_call["raster_sha256"] == hashlib.sha256(raster.tobytes()).hexdigest()

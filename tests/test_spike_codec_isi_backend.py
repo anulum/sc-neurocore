@@ -21,6 +21,7 @@ import numpy as np
 import pytest
 
 from sc_neurocore.spike_codec import SpikeCodec, probe_codec
+from tools.host_limits import time_limit
 
 _BACKENDS = probe_codec("isi").backend_choices
 
@@ -68,7 +69,7 @@ assert SpikeCodec(backend="python").backend == "python"
         [sys.executable, "-I", "-B", "-c", program],
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(600),
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr

@@ -40,6 +40,7 @@ from sc_neurocore.neurons.readiness import (
     verify_model,
 )
 from tools.ci_workflow_inventory import ci_job
+from tools.host_limits import time_limit
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 _DESCRIPTOR = "src/sc_neurocore/neurons/model_descriptors/LapicqueNeuron.toml"
@@ -97,8 +98,8 @@ def git_root(tmp_path: Path) -> Iterator[Path]:
     git = shutil.which("git")
     assert git is not None, "these cases need Git; a skip would hide the rule they hold"
     root = _root(tmp_path, "rust", list(_SOURCES))
-    subprocess.run([git, "init", "-q", str(root)], check=True, timeout=30)
-    subprocess.run([git, "-C", str(root), "add", "-A"], check=True, timeout=30)
+    subprocess.run([git, "init", "-q", str(root)], check=True, timeout=time_limit(600))
+    subprocess.run([git, "-C", str(root), "add", "-A"], check=True, timeout=time_limit(600))
     yield root
 
 
@@ -360,7 +361,7 @@ def _git_files(*patterns: str) -> set[str]:
         capture_output=True,
         text=True,
         check=True,
-        timeout=30,
+        timeout=time_limit(600),
     ).stdout
     return {path for path in listing.split("\0") if path}
 

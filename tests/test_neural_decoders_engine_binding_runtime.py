@@ -18,6 +18,7 @@ import sys
 import pytest
 
 from tests.engine_requirement import installed_engine_origins, require_engine
+from tools.host_limits import time_limit
 
 require_engine()
 
@@ -219,7 +220,7 @@ print(json.dumps({'operation': operation, 'pool': pool, 'pressure': pressure,
         env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "RAYON_NUM_THREADS": "1"},
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=time_limit(600),
     )
     assert process.returncode == 0, process.stdout + process.stderr
     report = json.loads(process.stdout)

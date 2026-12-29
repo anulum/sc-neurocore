@@ -24,6 +24,7 @@ import sc_neurocore
 from sc_neurocore.cli import main
 from sc_neurocore.spike_codec import probe_codec
 from tools.installed_codec_cases import acquisition
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize("damage", ("truncated", "checksum", "suffix", "magic"))
@@ -207,7 +208,7 @@ raise SystemExit(main(command))
         [sys.executable, "-I", "-B", "-c", child, str(package), *command],
         capture_output=True,
         text=True,
-        timeout=25,
+        timeout=time_limit(600),
     )
     assert result.returncode == 130, result.stderr
     assert json.loads(result.stderr)["error"] == "codec command interrupted"

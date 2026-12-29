@@ -353,9 +353,9 @@ def test_invalid_simulation_parameters() -> None:
     with pytest.raises(ValueError, match="lanes"):
         axi_cosim.pack_network_words(net, lanes=16)
     with pytest.raises(ValueError, match="timeout_seconds"):
-        axi_cosim.simulate_axi(net, [b_frames], timeout_seconds=0.0)
+        axi_cosim.simulate_axi(net, [b_frames], timeout_seconds=0.0)  # expires: zero is refused
     with pytest.raises(ValueError, match="timeout_seconds"):
-        axi_cosim.run_negative_protocol_suite(net, timeout_seconds=-1.0)
+        axi_cosim.run_negative_protocol_suite(net, timeout_seconds=-1.0)  # expires: refused
     with pytest.raises(ValueError, match="binary 0/1"):
         axi_cosim.simulate_axi(
             net,

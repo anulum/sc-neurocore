@@ -24,6 +24,7 @@ import pytest
 
 from tools.engine_abi_inventory import global_reference_identity, symbol_details
 from tests.test_tools.test_engine_abi_inventory import TOOL, run_cli
+from tools.host_limits import time_limit
 
 
 @pytest.fixture
@@ -163,7 +164,7 @@ def consumer_environment(
         capture_output=True,
         text=True,
         check=True,
-        timeout=60,
+        timeout=time_limit(600),
     )
     python = environment / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     location = subprocess.run(
@@ -172,7 +173,7 @@ def consumer_environment(
         capture_output=True,
         text=True,
         check=True,
-        timeout=30,
+        timeout=time_limit(600),
     )
     site_packages = Path(location.stdout.strip())
     package = site_packages / "sc_neurocore_engine"
@@ -223,7 +224,7 @@ def test_installed_guard_checks_both_loaded_origins(
         env=env,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=time_limit(600),
         check=False,
     )
     if external_extension:

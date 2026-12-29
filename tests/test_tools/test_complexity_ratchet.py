@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 from tools import complexity_ratchet as ratchet
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[2]
 MODULE = "src/sc_neurocore/model.py"
@@ -219,7 +220,9 @@ def test_the_command_reports_its_status(repository: Path) -> None:
     """The script itself exits with the verdict."""
     script = str(ROOT / "tools" / "complexity_ratchet.py")
     command = [sys.executable, script, "--root", str(repository)]
-    done = subprocess.run(command, capture_output=True, text=True, check=False, timeout=120)
+    done = subprocess.run(
+        command, capture_output=True, text=True, check=False, timeout=time_limit(1800)
+    )
     assert (done.returncode, done.stderr) == (0, "")
     assert "1 functions above 10, none above its ceiling" in done.stdout
 

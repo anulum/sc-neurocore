@@ -22,12 +22,13 @@ import pytest
 
 from tools import cosim_shd_int_core as cosim
 from tools import shd_int_reference as ref
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[1]
 NETWORK = ROOT / "hdl" / "fixtures" / "shd_int_network.json"
 # sha256 of the exported JSON, which the file holds followed by one newline.
 NETWORK_SHA256 = "6bb6f1387253ea5db78358d9d7076c71424e8668b9cd65e70ad14b189b0bf450"
-SIM_TIMEOUT_S = 900.0
+SIM_TIMEOUT_S = time_limit(1800)
 
 
 def _net() -> ref.IntNetwork:

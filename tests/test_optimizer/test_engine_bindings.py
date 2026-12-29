@@ -21,6 +21,7 @@ from tests.engine_requirement import installed_engine_origins, require_engine
 
 require_engine()
 import sc_neurocore_engine as engine
+from tools.host_limits import time_limit
 
 
 def test_exported_function_names_and_search_signature_are_stable() -> None:
@@ -158,7 +159,7 @@ def test_missing_search_inputs_raise_value_error_and_allow_retry(
         env=environment,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(600),
         check=False,
     )
     assert result.returncode == 0, (result.returncode, result.stdout, result.stderr)

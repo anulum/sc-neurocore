@@ -236,7 +236,7 @@ def test_stochastic_workload_checks_model_words_and_geometry(raw: object) -> Non
         lambda: SweepConfig(lengths=(16,), target="unsupported"),
         lambda: SweepConfig(lengths=(16,), clock_mhz=0),
         lambda: SweepConfig(lengths=(16,), voltage=-1),
-        lambda: SweepConfig(lengths=(16,), timeout_seconds=0),
+        lambda: SweepConfig(lengths=(16,), timeout_seconds=0),  # expires: zero is refused
         lambda: SweepConfig(lengths=(16,), minimum_accuracy=-0.1),
         lambda: SweepConfig(lengths=(16,), minimum_accuracy=1.1),
         lambda: SweepConfig(lengths=(16,), minimum_accuracy=float("nan")),

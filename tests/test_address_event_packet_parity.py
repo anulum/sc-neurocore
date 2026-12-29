@@ -20,6 +20,7 @@ import pytest
 
 from sc_neurocore.spike_codec import AERSpikeCodec, aer_codec, get_codec, probe_codec
 from tests.engine_requirement import require_engine
+from tools.host_limits import time_limit
 
 _PACKET = (
     b"AERX\x00\x00\x00\x14\x00\x00\x00\x03\x00\x00\x00\x03\x01"
@@ -174,7 +175,7 @@ np.testing.assert_array_equal(codec.decompress(codec.compress(raster)[0]), raste
         [sys.executable, "-I", "-B", "-c", program, str(expected), error],
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(600),
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr

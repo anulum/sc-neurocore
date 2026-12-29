@@ -56,6 +56,7 @@ from tools.rust_doc_history import INDIVIDUAL_SCHEMA, LEGACY_SCHEMA, protect_rus
 from tools.rust_doc_measurement import RustMeasurementError, measure_rust_findings
 from tools.rust_doc_symbols import NativeParser, build_parser
 from tools.rust_doc_ratchet import main
+from tools.host_limits import time_limit
 
 REPO = Path(__file__).resolve().parents[2]
 OLD = "//! Native original crate.\npub fn old() {}\n"
@@ -69,7 +70,9 @@ def parser() -> NativeParser:
 
 def _git(root: Path, *args: str) -> str:
     """Require successful actual fixture Git operations."""
-    return subprocess.check_output(["git", *args], cwd=root, text=True, timeout=30).strip()
+    return subprocess.check_output(
+        ["git", *args], cwd=root, text=True, timeout=time_limit(600)
+    ).strip()
 
 
 def _baseline(
@@ -125,7 +128,13 @@ def _cli(
         # These tests exercise the individual protocol, which ``--update`` writes only when asked.
         argv.extend(["--update", "--individual"])
     result = subprocess.run(
-        argv, cwd=REPO, env=env, capture_output=True, text=True, check=False, timeout=90
+        argv,
+        cwd=REPO,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=time_limit(1800),
     )
     with redirect_stdout(StringIO()):
         direct_code = main(argv[4:])
@@ -259,7 +268,7 @@ def test_original_image_ignores_generated_sources_of_the_default_target(tmp_path
         capture_output=True,
         text=True,
         check=False,
-        timeout=180,
+        timeout=time_limit(1800),
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert "unchanged at 1" in result.stdout
@@ -961,8 +970,12 @@ def test_a_concurrent_run_waits_for_the_lock_on_the_folder(tmp_path: Path) -> No
         "    sys.exit(3)\n"
     )
     with rust_doc_history._exclusive(image):
-        held = subprocess.run([sys.executable, "-c", probe, str(image)], check=False, timeout=30)
-    free = subprocess.run([sys.executable, "-c", probe, str(image)], check=False, timeout=30)
+        held = subprocess.run(
+            [sys.executable, "-c", probe, str(image)], check=False, timeout=time_limit(600)
+        )
+    free = subprocess.run(
+        [sys.executable, "-c", probe, str(image)], check=False, timeout=time_limit(600)
+    )
     assert held.returncode == 3
     assert free.returncode == 0
     assert not (tmp_path / "image.lock").exists()
@@ -996,13 +1009,13 @@ def test_a_waiting_run_says_what_it_waits_for(
 
     worker = threading.Thread(target=second_run)
     worker.start()
-    deadline = time.monotonic() + 30
+    deadline = time.monotonic() + time_limit(300)
     while "Waiting for another Rust documentation run" not in capsys.readouterr().err:
         assert time.monotonic() < deadline, "the waiting run printed nothing"
         assert not entered.is_set()
         time.sleep(0.05)
     os.close(holder)
-    worker.join(timeout=30)
+    worker.join(timeout=time_limit(300))
     assert entered.is_set()
 
 

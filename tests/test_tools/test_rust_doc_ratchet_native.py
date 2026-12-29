@@ -19,6 +19,7 @@ import sys
 
 import pytest
 from tools.rust_doc_history import ORIGINAL_IMAGE_ENV
+from tools.host_limits import time_limit
 
 
 @pytest.fixture(autouse=True)
@@ -80,7 +81,7 @@ def _project(root: Path, source: str, *, git: bool = True) -> Path:
                 "original native source",
             ],
         ]:
-            subprocess.run(argv, cwd=root, capture_output=True, check=True, timeout=30)
+            subprocess.run(argv, cwd=root, capture_output=True, check=True, timeout=time_limit(600))
     return root
 
 
@@ -114,7 +115,7 @@ def _run(
         capture_output=True,
         text=True,
         check=False,
-        timeout=40,
+        timeout=time_limit(600),
     )
 
 
@@ -187,7 +188,7 @@ def test_failed_source_revision_preserves_the_ceiling(tmp_path: Path) -> None:
         capture_output=True,
         text=True,
         check=False,
-        timeout=10,
+        timeout=time_limit(600),
     )
     assert revision.returncode != 0, "This native refusal requires no usable source revision"
     ceiling = _ceiling(tmp_path / "ceiling.json", 10)

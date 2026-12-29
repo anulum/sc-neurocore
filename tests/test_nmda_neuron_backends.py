@@ -26,6 +26,7 @@ from tests.engine_requirement import require_engine
 require_engine()
 import sc_neurocore_engine as engine
 from tests.julia_requirement import require_julia_executable
+from tools.host_limits import time_limit
 
 _ROOT = Path(__file__).resolve().parents[1]
 _SOURCE = np.array([-69.9700375, 0.0, 0.0, 0.0, 0.0])
@@ -112,10 +113,10 @@ fn main() {{
         check=True,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(1800),
     )
     lines = subprocess.run(
-        [str(binary)], check=True, capture_output=True, text=True, timeout=30
+        [str(binary)], check=True, capture_output=True, text=True, timeout=time_limit(600)
     ).stdout.splitlines()
     source_values = [float(value) for value in lines[0].split()]
     retained_values = [float(value) for value in lines[1].split()]
@@ -151,7 +152,7 @@ func main() {
         check=True,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(1800),
     ).stdout.splitlines()
     source_values = [float(value) for value in lines[0].split()]
     retained_values = [float(value) for value in lines[1].split()]
@@ -178,7 +179,7 @@ println("[",be,",",b.v,",",b.h,",",b.n,",",b.s_nmda,"]")
         check=True,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(1800),
     ).stdout.splitlines()
     source_values = np.asarray(json.loads(lines[0]), dtype=np.float64)
     retained_values = np.asarray(json.loads(lines[1]), dtype=np.float64)
@@ -208,11 +209,11 @@ def test_mojo_dual_identity_parity(tmp_path: Path, filename: str, expected: np.n
             str(binary),
         ]
     )
-    subprocess.run(command, check=True, timeout=120)
+    subprocess.run(command, check=True, timeout=time_limit(1800))
     values = [
         float(value)
         for value in subprocess.run(
-            [str(binary)], check=True, capture_output=True, text=True, timeout=30
+            [str(binary)], check=True, capture_output=True, text=True, timeout=time_limit(600)
         )
         .stdout.splitlines()[0]
         .split()

@@ -16,6 +16,7 @@ from pathlib import Path
 import subprocess
 
 from tests.benchmark_history_support import assert_committed_source_hashes
+from tools.host_limits import time_limit
 
 REPOSITORY = Path(__file__).resolve().parents[1]
 GO_ROOT = REPOSITORY / "src/sc_neurocore/accel/go"
@@ -50,7 +51,7 @@ def test_go_network_native_parity_suite() -> None:
         check=False,
         capture_output=True,
         text=True,
-        timeout=180,
+        timeout=time_limit(1800),
     )
     assert executed.returncode == 0, executed.stdout + executed.stderr
     assert "github.com/anulum/sc-neurocore/accel/sc_compte_wm_network" in executed.stdout
@@ -79,7 +80,7 @@ def test_go_network_public_surface_has_godoc() -> None:
         check=False,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=time_limit(600),
     )
     assert documented.returncode == 0, documented.stderr
     assert "SC-COMPTE-WM-NETWORK" in documented.stdout

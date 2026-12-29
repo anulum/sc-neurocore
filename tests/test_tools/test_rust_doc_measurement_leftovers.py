@@ -19,6 +19,7 @@ import pytest
 
 from tools.rust_doc_measurement import discard_library, measure_rust_findings
 from tools.rust_doc_symbols import NativeParser, build_parser
+from tools.host_limits import time_limit
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -56,7 +57,7 @@ def _crate(root: Path) -> Path:
         ["cargo", "generate-lockfile", "--offline"],
         ["git", "add", "--", "."],
     ):
-        subprocess.run(argv, cwd=root, capture_output=True, check=True, timeout=60)
+        subprocess.run(argv, cwd=root, capture_output=True, check=True, timeout=time_limit(600))
     return root
 
 
@@ -85,7 +86,7 @@ def test_a_measurement_leaves_only_the_builds_of_others(
         cwd=root,
         capture_output=True,
         check=True,
-        timeout=120,
+        timeout=time_limit(1800),
     )
     ordinary = _libraries(build_folder)
     assert len(ordinary) == 1

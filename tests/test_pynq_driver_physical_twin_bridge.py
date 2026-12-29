@@ -69,7 +69,7 @@ class TestPhysicalTwinBridge:
             return FakeSocket()
 
         monkeypatch.setattr("socket.create_connection", fake_create_connection)
-        bridge = PhysicalTwinBridge(mode="TCP", timeout_s=0.25)
+        bridge = PhysicalTwinBridge(mode="TCP", timeout_s=0.25)  # expires: only read back
 
         assert bridge.connected is False
         assert bridge.sync_step(0.5, 1) == pytest.approx(0.875)

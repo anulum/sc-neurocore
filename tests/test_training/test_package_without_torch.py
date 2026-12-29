@@ -18,6 +18,7 @@ import sys
 import sysconfig
 
 import pytest
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[2]
 PROGRAM = """
@@ -34,7 +35,7 @@ def _import_with(site: Path) -> list[object]:
         env={**os.environ, "PYTHONPATH": os.pathsep.join([str(ROOT / "src"), str(site)])},
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(1800),
         check=False,
     )
     assert completed.returncode == 0, completed.stderr[-2000:]

@@ -14,6 +14,7 @@ import ast
 from pathlib import Path
 import subprocess
 import sys
+from tools.host_limits import time_limit
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -142,7 +143,7 @@ def test_scoped_public_files_pass_numpy_docstring_rules() -> None:
         capture_output=True,
         text=True,
         check=False,
-        timeout=60,
+        timeout=time_limit(600),
     )
 
     assert completed.returncode == 0, (
@@ -159,7 +160,7 @@ def test_policy_preserves_trusted_rules_and_enrolls_changed_python() -> None:
         capture_output=True,
         text=True,
         check=False,
-        timeout=120,
+        timeout=time_limit(1800),
     )
     assert completed.returncode == 0, (
         f"Docstring policy scope or provenance refusal:\n{completed.stdout}\n{completed.stderr}"

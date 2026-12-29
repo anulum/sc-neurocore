@@ -18,6 +18,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+from tools.host_limits import time_limit
 
 _BENCHMARK = Path(__file__).resolve().parents[1] / "benchmarks/bench_predictive_codec.py"
 _LAUNCHER = """
@@ -35,7 +36,7 @@ if sys.platform == "linux":
 result = subprocess.check_output(
     [sys.executable, sys.argv[1], "first-call", sys.argv[2], "python", "ema", "1"],
     text=True,
-    timeout=30,
+    timeout=float(sys.argv[3]),
 )
 print(json.dumps({"launcher_peak": launcher_peak, "codec": json.loads(result)}))
 """
@@ -52,11 +53,11 @@ def test_first_call_measures_the_executed_interpreters_peak(tmp_path: Path) -> N
         dict.fromkeys(("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"), "1")
     )
     completed = subprocess.run(
-        [sys.executable, "-c", _LAUNCHER, str(_BENCHMARK), str(source)],
+        [sys.executable, "-c", _LAUNCHER, str(_BENCHMARK), str(source), str(time_limit(600))],
         check=True,
         capture_output=True,
         text=True,
-        timeout=45,
+        timeout=time_limit(600),
         env=environment,
     )
     result = json.loads(completed.stdout)

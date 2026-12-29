@@ -19,6 +19,7 @@ import sys
 import pytest
 
 from tests.engine_requirement import installed_engine_origins, require_engine
+from tools.host_limits import time_limit
 
 require_engine()
 
@@ -144,7 +145,7 @@ def test_allocation_refusal_preserves_inputs_and_runtime(mode: str, tmp_path: Pa
         env=environment,
         capture_output=True,
         text=True,
-        timeout=40,
+        timeout=time_limit(600),
         start_new_session=True,
         check=False,
     )

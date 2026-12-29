@@ -25,6 +25,7 @@ import pytest
 from sc_neurocore.accel import mojo as mojo_namespace
 from sc_neurocore.accel.mojo import runner as mojo_runner_module
 from sc_neurocore.accel.mojo.runner import MojoKernelRunner
+from tools.host_limits import time_limit
 
 posix_only = pytest.mark.skipif(
     sys.platform == "win32", reason="POSIX shell scripts stand in for the pixi executable"
@@ -165,7 +166,7 @@ def test_build_failure_returns_false_and_logs_it(
 def test_run_benchmark_parses_millisecond_lines(tmp_path: Path) -> None:
     """Lines with a label and a millisecond value become timings; other lines are ignored."""
     runner = _make_runner(tmp_path, 'printf "popcount: 1.25 ms\\nlfsr: 2.5ms\\nignored line\\n"\n')
-    assert runner.run_benchmark(timeout_sec=12) == {"popcount": 1.25, "lfsr": 2.5}
+    assert runner.run_benchmark(timeout_sec=time_limit(600)) == {"popcount": 1.25, "lfsr": 2.5}
 
 
 @posix_only

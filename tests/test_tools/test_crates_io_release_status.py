@@ -31,6 +31,7 @@ from tools.crates_io_release_status import (
     main,
     release_status,
 )
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -86,7 +87,7 @@ def registry(status: int, body: bytes = b"{}") -> Iterator[tuple[str, _Registry]
     finally:
         server.shutdown()
         server.server_close()
-        thread.join(timeout=10)
+        thread.join(timeout=time_limit(300))
 
 
 def test_the_engine_manifest_names_its_crate_and_version() -> None:
@@ -214,7 +215,7 @@ def test_the_script_runs_as_the_workflow_calls_it() -> None:
             cwd=ROOT,
             capture_output=True,
             text=True,
-            timeout=60,
+            timeout=time_limit(600),
             check=False,
         )
     assert completed.returncode == 0, completed.stderr
@@ -237,7 +238,10 @@ def test_a_registry_that_never_answers_fails_within_the_timeout() -> None:
     def query(port: int) -> None:
         try:
             release_status(
-                "sc_neurocore_engine", "4.0.0", f"http://127.0.0.1:{port}/api", timeout=0.5
+                "sc_neurocore_engine",
+                "4.0.0",
+                f"http://127.0.0.1:{port}/api",
+                timeout=0.5,  # expires: the registry never answers
             )
         except BaseException as error:
             outcome.append(error)
@@ -245,6 +249,6 @@ def test_a_registry_that_never_answers_fails_within_the_timeout() -> None:
     with socket.create_server(("127.0.0.1", 0)) as silent:
         worker = threading.Thread(target=query, args=(silent.getsockname()[1],), daemon=True)
         worker.start()
-        worker.join(timeout=10)
+        worker.join(timeout=time_limit(300))
         assert not worker.is_alive(), "the query waited past its timeout"
     assert len(outcome) == 1 and isinstance(outcome[0], TimeoutError)

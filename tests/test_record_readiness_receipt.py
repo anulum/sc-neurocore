@@ -21,6 +21,7 @@ from pathlib import Path
 import pytest
 
 from sc_neurocore.neurons.facet_receipts import credit_problems, load_receipt
+from tools.host_limits import time_limit
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 RECEIPTS = Path("src/sc_neurocore/neurons/facet_receipts")
@@ -79,7 +80,7 @@ def recording_checkout(tmp_path: Path) -> Iterator[Path]:
         cwd=REPO_ROOT,
         check=True,
         capture_output=True,
-        timeout=30,
+        timeout=time_limit(600),
     )
     try:
         # The checkout holds the committed head. Every file the tree under test changes
@@ -91,7 +92,7 @@ def recording_checkout(tmp_path: Path) -> Iterator[Path]:
             cwd=REPO_ROOT,
             check=True,
             capture_output=True,
-            timeout=30,
+            timeout=time_limit(600),
         ).stdout.decode("utf-8")
         for entry in filter(None, candidate.split("\0")):
             relative = Path(entry[3:])
@@ -107,7 +108,7 @@ def recording_checkout(tmp_path: Path) -> Iterator[Path]:
             cwd=REPO_ROOT,
             check=True,
             capture_output=True,
-            timeout=30,
+            timeout=time_limit(600),
         )
 
 
@@ -157,7 +158,7 @@ def run_publisher(checkout: Path, *arguments: str) -> subprocess.CompletedProces
         env=checkout_environment(checkout),
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(1800),
         check=False,
     )
 
@@ -177,7 +178,7 @@ def assert_views_current(checkout: Path) -> None:
             env=checkout_environment(checkout),
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=time_limit(600),
             check=False,
         )
         assert result.returncode == 0, result.stdout + result.stderr

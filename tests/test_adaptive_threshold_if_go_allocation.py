@@ -19,6 +19,7 @@ import subprocess
 import sys
 
 import pytest
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize("mode", ["abi", "facade"])
@@ -138,7 +139,7 @@ print(json.dumps({'mode': mode, 'reservation': reservation, 'pressure': pressure
         env=environment,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=time_limit(600),
         check=False,
     )
     assert process.returncode == 0, (mode, reservation, process.stdout, process.stderr)

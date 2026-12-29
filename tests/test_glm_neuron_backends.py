@@ -24,6 +24,7 @@ import pytest
 from sc_neurocore.neurons.models.glm_neuron import GLMNeuron
 from tests.engine_requirement import require_engine
 from tests.julia_requirement import require_julia_executable
+from tools.host_limits import time_limit
 
 _ROOT = Path(__file__).resolve().parents[1]
 _STEPS = 64
@@ -128,10 +129,10 @@ fn main() {{
         check=True,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(1800),
     )
     completed = subprocess.run(
-        [str(binary)], check=True, capture_output=True, text=True, timeout=30
+        [str(binary)], check=True, capture_output=True, text=True, timeout=time_limit(600)
     )
     np.testing.assert_allclose(
         _parse_trace(completed.stdout), _python_trace(), rtol=0.0, atol=1.0e-12
@@ -176,7 +177,7 @@ func main() {{
         check=True,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(1800),
     )
     np.testing.assert_allclose(
         _parse_trace(completed.stdout), _python_trace(), rtol=0.0, atol=1.0e-12
@@ -221,7 +222,7 @@ end
         check=True,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(1800),
     )
     np.testing.assert_allclose(
         _parse_trace(completed.stdout), _python_trace(), rtol=0.0, atol=1.0e-12

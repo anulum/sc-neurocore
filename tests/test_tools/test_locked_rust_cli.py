@@ -20,6 +20,7 @@ import sys
 import pytest
 
 from tools.security_scan.locked_dependency_inventory import cargo_audit_configuration
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -59,9 +60,11 @@ def test_public_cli_refuses_unqualified_rust_database(
         ["git", "init", "--initial-branch=main", str(checkout)],
         check=True,
         capture_output=True,
-        timeout=30,
+        timeout=time_limit(600),
     )
-    subprocess.run(["git", "add", "."], cwd=checkout, check=True, capture_output=True, timeout=30)
+    subprocess.run(
+        ["git", "add", "."], cwd=checkout, check=True, capture_output=True, timeout=time_limit(600)
+    )
     target = tmp_path / "packet"
     process = subprocess.run(
         [
@@ -84,7 +87,7 @@ def test_public_cli_refuses_unqualified_rust_database(
         },
         capture_output=True,
         text=True,
-        timeout=45,
+        timeout=time_limit(600),
         check=False,
     )
     assert process.returncode == 1

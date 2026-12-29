@@ -27,6 +27,7 @@ from tests.theta_backends_support import (
     _REPOSITORY,
     _run,
 )
+from tools.host_limits import time_limit
 
 
 def test_every_acceleration_backend_is_executable() -> None:
@@ -96,7 +97,7 @@ def test_rust_safety_executable_matches_python_trace() -> None:
         cwd=_REPOSITORY,
         capture_output=True,
         text=True,
-        timeout=180,
+        timeout=time_limit(1800),
         check=True,
     )
     rows = [

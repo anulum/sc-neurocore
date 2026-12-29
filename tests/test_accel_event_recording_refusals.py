@@ -25,6 +25,7 @@ import pytest
 
 from sc_neurocore.accel.event_recordings import decode_nmnist_recording
 from sc_neurocore.accel.julia.event_recordings import decode_julia_recording
+from tools.host_limits import time_limit
 
 _REFUSING_DECODER = """
 #include <stddef.h>
@@ -48,7 +49,7 @@ def refusing_library(tmp_path_factory: pytest.TempPathFactory) -> Path:
         ["cc", "-shared", "-fPIC", "-o", str(output), str(source)],
         check=True,
         capture_output=True,
-        timeout=120,
+        timeout=time_limit(1800),
     )
     return output
 

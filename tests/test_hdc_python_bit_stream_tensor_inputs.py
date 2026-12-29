@@ -21,6 +21,7 @@ from tests.engine_requirement import require_engine
 
 require_engine()
 from sc_neurocore_engine import BitStreamTensor, HDCVector
+from tools.host_limits import time_limit
 
 
 HDCItem = TypeVar("HDCItem")
@@ -187,7 +188,10 @@ else:
 assert BitStreamTensor.from_packed([1], 1).popcount() == 1
 """
     completed = subprocess.run(
-        [sys.executable, "-I", "-B", "-c", program], capture_output=True, text=True, timeout=30
+        [sys.executable, "-I", "-B", "-c", program],
+        capture_output=True,
+        text=True,
+        timeout=time_limit(600),
     )
     assert completed.returncode == 0, completed.stderr
 
@@ -218,7 +222,7 @@ assert BitStreamTensor.from_packed([1], 1).popcount() == 1
         [sys.executable, "-I", "-B", "-c", program, operation],
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(600),
     )
     assert completed.returncode == 0, completed.stderr
 

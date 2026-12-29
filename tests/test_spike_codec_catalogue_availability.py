@@ -17,6 +17,7 @@ import sys
 import pytest
 
 from sc_neurocore.spike_codec import CodecDescriptor, list_codec_descriptors, probe_codec
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize("policy", ["permission", "runtime", "extension"])
@@ -123,7 +124,7 @@ assert int(decoded.spike_raster.sum()) == result.n_spikes_detected
         [sys.executable, "-I", "-B", "-c", program, policy],
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(600),
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
@@ -299,7 +300,7 @@ assert "sc_neurocore.world_model" not in sys.modules
         [sys.executable, "-I", "-B", "-c", script, tested_module.__file__],
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(600),
         check=False,
     )
     assert completed.returncode == 0, completed.stdout + completed.stderr

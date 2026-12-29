@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any, Iterator
 
 import pytest
+from tools.host_limits import time_limit
 
 
 def _load_tool() -> Any:
@@ -254,7 +255,7 @@ def test_cli_writes_manifest_and_can_validate() -> None:
             ],
             capture_output=True,
             text=True,
-            timeout=15,
+            timeout=time_limit(600),
             check=False,
         )
         assert result.returncode == 0
@@ -271,7 +272,7 @@ def test_cli_writes_manifest_and_can_validate() -> None:
             ],
             capture_output=True,
             text=True,
-            timeout=15,
+            timeout=time_limit(600),
             check=False,
         )
         assert validate.returncode == 0

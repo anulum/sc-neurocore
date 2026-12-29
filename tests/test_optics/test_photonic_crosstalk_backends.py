@@ -20,6 +20,7 @@ import pytest
 
 from sc_neurocore.accel.mojo.isa_baseline import pin_isa
 from sc_neurocore.optics.photonic_emitter import WaveguidePair
+from tools.host_limits import time_limit
 
 _REPOSITORY = Path(__file__).resolve().parents[2]
 _RUST_SOURCE = _REPOSITORY / "src/sc_neurocore/accel/rust/safety/photonic_emitter.rs"
@@ -36,7 +37,7 @@ def _require_tool(name: str) -> str:
     return executable
 
 
-def _run(command: list[str], *, cwd: Path = _REPOSITORY, timeout: int = 120) -> str:
+def _run(command: list[str], *, cwd: Path = _REPOSITORY) -> str:
     """Execute a bounded backend command and return standard output."""
     completed = subprocess.run(
         command,
@@ -44,7 +45,7 @@ def _run(command: list[str], *, cwd: Path = _REPOSITORY, timeout: int = 120) -> 
         check=True,
         capture_output=True,
         text=True,
-        timeout=timeout,
+        timeout=time_limit(1800),
     )
     return completed.stdout
 

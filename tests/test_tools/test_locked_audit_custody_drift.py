@@ -23,6 +23,7 @@ import pytest
 
 from tools.security_scan.locked_dependency_audit import run_locked_audit
 from tools.security_scan.locked_dependency_reports import OSV_ATTEMPTS
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -52,14 +53,14 @@ def _checkout(directory: Path, lock_name: str, lock_bytes: bytes) -> Path:
         ["git", "init", "--initial-branch=main", str(directory)],
         check=True,
         capture_output=True,
-        timeout=30,
+        timeout=time_limit(600),
     )
     subprocess.run(
         ["git", "add", "requirements", lock_name],
         cwd=directory,
         check=True,
         capture_output=True,
-        timeout=30,
+        timeout=time_limit(600),
     )
     return lock
 
@@ -107,7 +108,7 @@ def test_input_changed_during_a_real_request_blocks_the_audit(tmp_path: Path) ->
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         listener.listen(1)
-        listener.settimeout(30)
+        listener.settimeout(time_limit(300))
         proxy = f"http://127.0.0.1:{listener.getsockname()[1]}"
         process = subprocess.Popen(
             [
@@ -142,7 +143,7 @@ def test_input_changed_during_a_real_request_blocks_the_audit(tmp_path: Path) ->
             for attempt in range(OSV_ATTEMPTS):
                 peer, _ = listener.accept()
                 with peer:
-                    peer.settimeout(30)
+                    peer.settimeout(time_limit(300))
                     received = b""
                     while b"\r\n\r\n" not in received:
                         chunk = peer.recv(4096)
@@ -151,7 +152,7 @@ def test_input_changed_during_a_real_request_blocks_the_audit(tmp_path: Path) ->
                     tunnels.append(received)
                     if attempt == 0:
                         lock.write_bytes(original + b"\n")
-            process.communicate(timeout=45)
+            process.communicate(timeout=time_limit(300))
         finally:
             if process.poll() is None:
                 process.kill()
@@ -222,7 +223,7 @@ def test_public_cli_refuses_a_pixi_lock_without_a_package_inventory(
         env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
         capture_output=True,
         text=True,
-        timeout=45,
+        timeout=time_limit(600),
         check=False,
     )
     assert process.returncode == 1

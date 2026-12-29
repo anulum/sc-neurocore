@@ -49,6 +49,7 @@ import pytest
 
 from tools import cosim_shd_event_axi as axi_cosim
 from tools import shd_int_reference as ref
+from tools.host_limits import time_limit
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DRIVER_PATH = REPO_ROOT / "hdl" / "pynq" / "sc_shd_driver.py"
@@ -988,7 +989,7 @@ endmodule
         check=True,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=time_limit(600),
     )
     subprocess.run(
         [vvp, "-n", str(tmp_path / "replay.vvp")],
@@ -996,7 +997,7 @@ endmodule
         check=True,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(1800),
     )
     lines = (tmp_path / "rtl_replay_out.txt").read_text(encoding="utf-8").strip().splitlines()
     assert len(lines) == 3

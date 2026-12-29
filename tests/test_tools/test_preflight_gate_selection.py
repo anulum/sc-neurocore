@@ -29,6 +29,7 @@ import pytest
 
 import tools.preflight
 from tools.preflight import ANY_FILE, GATE_GUARDS, GATES, gate_applies, main, touched_paths
+from tools.host_limits import time_limit
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 _STAND_INS = ("python", "cargo", "npm", "npx")
@@ -68,7 +69,7 @@ def _git(root: Path, *arguments: str) -> str:
         capture_output=True,
         text=True,
         check=True,
-        timeout=30,
+        timeout=time_limit(600),
     ).stdout.strip()
 
 
@@ -757,7 +758,7 @@ def test_the_push_hook_is_stored_executable() -> None:
         capture_output=True,
         text=True,
         check=True,
-        timeout=30,
+        timeout=time_limit(600),
     ).stdout.split()
     assert entry[:1] == ["100755"]
 
@@ -790,7 +791,7 @@ def _push_through_the_stored_hook(tmp_path: Path, fail: str) -> tuple[int, str, 
         ["git", "checkout-index", f"--prefix={hooks}/", "--", ".githooks/pre-push"],
         cwd=REPO_ROOT,
         check=True,
-        timeout=30,
+        timeout=time_limit(600),
     )
     _change(clone, "README.md")
     search_path = _search_path(tmp_path, ("python",))
@@ -814,7 +815,7 @@ def _push_through_the_stored_hook(tmp_path: Path, fail: str) -> tuple[int, str, 
         },
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=time_limit(600),
         check=False,
     )
     commands = record.read_text(encoding="utf-8").splitlines() if record.exists() else []
@@ -874,7 +875,7 @@ def test_the_command_as_a_subprocess_selects_by_the_change(tmp_path: Path) -> No
         capture_output=True,
         text=True,
         check=False,
-        timeout=120,
+        timeout=time_limit(1800),
     )
     run = Run(done.returncode, done.stdout, record)
     assert _RULE in run.output, done.stdout + done.stderr

@@ -25,6 +25,7 @@ else:
 
 from tests.julia_runtimes import require_julia_runtime
 from tools.security_scan.locked_dependency_inventory import julia_queries
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -66,7 +67,7 @@ def test_julia_queries_cover_runtime_generated_manifest(tmp_path: Path) -> None:
         text=True,
         capture_output=True,
         check=True,
-        timeout=240,
+        timeout=time_limit(1800),
     )
     raw = (tmp_path / "Manifest.toml").read_bytes()
     manifest = tomllib.loads(raw.decode("utf-8"))

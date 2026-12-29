@@ -31,6 +31,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from tools.host_limits import time_limit
 
 # The public surfaces a caller imports without asking for any native runtime.
 PUBLIC_IMPORTS = (
@@ -81,7 +82,7 @@ def _run_in_a_bare_interpreter(script: str, project: Path) -> tuple[list[str], s
         capture_output=True,
         text=True,
         env=environment,
-        timeout=600,
+        timeout=time_limit(1800),
         check=False,
     )
     assert completed.returncode == 0, completed.stderr[-2000:]

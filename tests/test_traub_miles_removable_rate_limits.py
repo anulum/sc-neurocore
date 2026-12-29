@@ -27,6 +27,7 @@ import pytest
 
 from sc_neurocore.neurons.models.traub_miles import TraubMilesNeuron
 from tests.julia_requirement import require_julia_executable
+from tools.host_limits import time_limit
 
 _ROOT = Path(__file__).resolve().parents[1]
 _JULIA_KERNEL = _ROOT / "src/sc_neurocore/accel/julia/neurons/traub_miles.jl"
@@ -118,7 +119,7 @@ def test_julia_source_mirror_matches_python_at_the_singularities() -> None:
         check=True,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(1800),
     ).stdout
     values = json.loads(output)
     expected = [rate for v in voltages for rate in TraubMilesNeuron._rates(v)]

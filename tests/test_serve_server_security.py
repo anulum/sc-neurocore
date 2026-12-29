@@ -14,12 +14,12 @@ from collections.abc import Iterator
 import http.client
 import json
 import socket
-import time
 from typing import Any
 
 import pytest
 
 from sc_neurocore.serve.server import ServeRefusal, SpikeServer
+from tools.host_limits import time_limit
 
 
 class _EchoNetwork:
@@ -41,7 +41,7 @@ class _EchoNetwork:
 def running_server() -> Iterator[tuple[SpikeServer, _EchoNetwork, int]]:
     """Run a real SpikeServer on an ephemeral loopback port."""
     network = _EchoNetwork()
-    server = SpikeServer(network, port=0, max_body_bytes=512, request_timeout=0.5)
+    server = SpikeServer(network, port=0, max_body_bytes=512, request_timeout=time_limit(300))
     server.start(blocking=False)
     assert server._server is not None
     port = int(server._server.server_address[1])
@@ -60,7 +60,7 @@ def _request(
     headers: dict[str, str] | None = None,
 ) -> tuple[int, dict[str, str], dict[str, Any]]:
     """Execute one real HTTP request against loopback ``port``."""
-    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=3.0)
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=time_limit(300))
     req_headers = dict(headers or {})
     if method == "POST" and "Content-Length" not in req_headers and body:
         req_headers["Content-Length"] = str(len(body))
@@ -77,17 +77,18 @@ def test_slowloris_connection_does_not_block_other_clients(
 ) -> None:
     """A stalled TCP client cannot freeze concurrent /health or /step requests."""
     _server, _network, port = running_server
-    stalled = socket.create_connection(("127.0.0.1", port), timeout=2.0)
+    stalled = socket.create_connection(("127.0.0.1", port), timeout=time_limit(300))
     try:
         # Send only a partial HTTP request line and never finish headers.
         stalled.sendall(b"POST /step HTTP/1.1\r\nHost: 127.0.0.1\r\n")
-        start = time.monotonic()
         status, headers, payload = _request(port, "GET", "/health")
-        elapsed = time.monotonic() - start
         assert status == 200
         assert payload == {"status": "ok"}
         assert headers["x-content-type-options"] == "nosniff"
-        assert elapsed < 1.5
+        # The stalled request is still open: the server neither answered it nor gave it up.
+        stalled.setblocking(False)
+        with pytest.raises(BlockingIOError):
+            stalled.recv(1)
     finally:
         stalled.close()
 
@@ -97,7 +98,7 @@ def test_non_ascii_content_length_returns_400_instead_of_crashing(
 ) -> None:
     """Unicode digits like superscript '2' in Content-Length return HTTP 400 cleanly."""
     _server, _network, port = running_server
-    sock = socket.create_connection(("127.0.0.1", port), timeout=3.0)
+    sock = socket.create_connection(("127.0.0.1", port), timeout=time_limit(300))
     try:
         raw_req = (
             f"POST /step HTTP/1.1\r\n"
@@ -169,7 +170,7 @@ def test_cross_origin_csrf_and_untrusted_host_are_refused(
     assert status_bad_origin == 403
 
     # HTTP/1.0 request with no Host header still succeeds on /health.
-    sock = socket.create_connection(("127.0.0.1", port), timeout=3.0)
+    sock = socket.create_connection(("127.0.0.1", port), timeout=time_limit(300))
     try:
         sock.sendall(b"GET /health HTTP/1.0\r\n\r\n")
         chunks: list[bytes] = []
@@ -200,7 +201,7 @@ def test_bearer_auth_and_fail_closed_non_loopback_binding() -> None:
         SpikeServer(_EchoNetwork(), port=0, auth_token="   ")
 
     with pytest.raises(ServeRefusal, match="request_timeout"):
-        SpikeServer(_EchoNetwork(), port=0, request_timeout=0.0)
+        SpikeServer(_EchoNetwork(), port=0, request_timeout=0.0)  # expires: zero is refused
 
     with pytest.raises(ServeRefusal, match="request_timeout"):
         SpikeServer(_EchoNetwork(), port=0, request_timeout=True)

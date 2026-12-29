@@ -24,6 +24,7 @@ from sc_neurocore.license import (
     set_license_key,
     validate_license_key,
 )
+from tools.host_limits import time_limit
 
 
 def teardown_function() -> None:
@@ -157,7 +158,7 @@ def test_post_json_with_httpx_reports_missing_dependency(monkeypatch: pytest.Mon
     monkeypatch.setitem(sys.modules, "httpx", None)
 
     with pytest.raises(SCDependencyError, match="\\[license\\]"):
-        _post_json_with_httpx("https://example.test", {"key": "scn"}, timeout=1.0)
+        _post_json_with_httpx("https://example.test", {"key": "scn"}, timeout=time_limit(300))
 
 
 def test_post_json_with_httpx_returns_decoded_object() -> None:
@@ -179,7 +180,7 @@ def test_post_json_with_httpx_returns_decoded_object() -> None:
     data = _post_json_with_httpx(
         "https://example.test",
         {"key": "scn"},
-        timeout=2.0,
+        timeout=time_limit(300),
         client_factory=make_client,
     )
 
@@ -211,10 +212,11 @@ def test_post_json_with_httpx_opens_the_installed_client_without_a_factory(
         return real_client(*args, transport=transport, **kwargs)
 
     monkeypatch.setattr(httpx, "Client", installed_client)
-    data = _post_json_with_httpx("https://example.test", {"key": "scn"}, timeout=2.0)
+    seconds = 2.0  # expires: nothing is sent, the number is only read back
+    data = _post_json_with_httpx("https://example.test", {"key": "scn"}, timeout=seconds)
 
     assert data == {"valid": True, "status": "active"}
-    assert opened == [{"follow_redirects": False, "timeout": 2.0}]
+    assert opened == [{"follow_redirects": False, "timeout": seconds}]
 
 
 def test_post_json_with_httpx_rejects_non_object_response() -> None:
@@ -234,7 +236,7 @@ def test_post_json_with_httpx_rejects_non_object_response() -> None:
         _post_json_with_httpx(
             "https://example.test",
             {"key": "scn"},
-            timeout=2.0,
+            timeout=time_limit(300),
             client_factory=make_client,
         )
 

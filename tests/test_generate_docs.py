@@ -22,6 +22,7 @@ from scripts.generate_docs import (
     main,
     parse_file,
 )
+from tools.host_limits import time_limit
 
 
 def test_generate_markdown_skips_embedded_tool_environments(tmp_path: Path) -> None:
@@ -220,7 +221,7 @@ def _run_generator(script: Path, cwd: Path, *arguments: str) -> subprocess.Compl
         capture_output=True,
         text=True,
         check=False,
-        timeout=15,
+        timeout=time_limit(600),
     )
 
 

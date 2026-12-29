@@ -29,6 +29,7 @@ from tools.security_scan.locked_dependency_inventory import (
     pixi_package_count,
     require_cargo_audit_configuration,
 )
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -75,7 +76,7 @@ def test_public_cli_refuses_a_directory_without_git_custody(tmp_path: Path) -> N
         env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
         text=True,
         capture_output=True,
-        timeout=45,
+        timeout=time_limit(600),
         check=False,
     )
     assert process.returncode == 1
@@ -119,10 +120,14 @@ def test_public_cli_refuses_incomplete_tracked_inputs(tmp_path: Path, condition:
         ["git", "init", "--initial-branch=main", str(checkout)],
         check=True,
         capture_output=True,
-        timeout=30,
+        timeout=time_limit(600),
     )
     subprocess.run(
-        ["git", "add", "requirements"], cwd=checkout, check=True, capture_output=True, timeout=30
+        ["git", "add", "requirements"],
+        cwd=checkout,
+        check=True,
+        capture_output=True,
+        timeout=time_limit(600),
     )
     if condition == "untracked-profile":
         subprocess.run(
@@ -130,7 +135,7 @@ def test_public_cli_refuses_incomplete_tracked_inputs(tmp_path: Path, condition:
             cwd=checkout,
             check=True,
             capture_output=True,
-            timeout=30,
+            timeout=time_limit(600),
         )
     elif condition != "no-lock":
         name = {"unsupported-lock": "unknown.lock", "orphan-sum": "go.sum"}.get(
@@ -142,7 +147,11 @@ def test_public_cli_refuses_incomplete_tracked_inputs(tmp_path: Path, condition:
         else:
             lock.write_text("tracked dependency input\n")
         subprocess.run(
-            ["git", "add", name], cwd=checkout, check=True, capture_output=True, timeout=30
+            ["git", "add", name],
+            cwd=checkout,
+            check=True,
+            capture_output=True,
+            timeout=time_limit(600),
         )
         if condition == "missing-lock":
             lock.unlink()
@@ -163,7 +172,7 @@ def test_public_cli_refuses_incomplete_tracked_inputs(tmp_path: Path, condition:
         env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
         text=True,
         capture_output=True,
-        timeout=45,
+        timeout=time_limit(600),
         check=False,
     )
     assert process.returncode == 1

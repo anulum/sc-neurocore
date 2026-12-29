@@ -22,6 +22,7 @@ from tools.check_changelog_fragments import (
     main,
     read_config,
 )
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[2]
 MARKER = "<!-- towncrier release notes start -->"
@@ -72,7 +73,7 @@ def test_the_repository_itself_is_in_order() -> None:
         capture_output=True,
         text=True,
         check=False,
-        timeout=120,
+        timeout=time_limit(1800),
     )
     assert done.returncode == 0, done.stderr
     assert "fragment(s) in order" in done.stdout

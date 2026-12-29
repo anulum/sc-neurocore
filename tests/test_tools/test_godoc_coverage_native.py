@@ -25,6 +25,7 @@ from tools.go_doc_measurement import (
     go_scope,
     measure_go_coverage,
 )
+from tools.host_limits import time_limit
 
 REPO = Path(__file__).resolve().parents[2]
 _SOURCE = """// Package sample provides the declaration fixture.
@@ -51,7 +52,7 @@ def native_parser(tmp_path_factory: pytest.TempPathFactory) -> Path:
         cwd=REPO,
         check=True,
         capture_output=True,
-        timeout=120,
+        timeout=time_limit(1800),
     )
     return binary
 
@@ -65,7 +66,7 @@ def _run(binary: Path, root: Path, paths: str, findings: Path) -> subprocess.Com
         text=True,
         capture_output=True,
         check=False,
-        timeout=15,
+        timeout=time_limit(600),
     )
 
 
@@ -354,7 +355,7 @@ def test_native_summary_output_failure_is_reported(tmp_path: Path, native_parser
             stdout=sink,
             stderr=subprocess.PIPE,
             check=False,
-            timeout=15,
+            timeout=time_limit(600),
         )
     assert result.returncode != 0 and output.read_bytes() == b""
 

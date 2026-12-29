@@ -25,6 +25,7 @@ from tests.engine_requirement import installed_engine_origins, require_engine
 
 require_engine()
 import sc_neurocore_engine as engine
+from tools.host_limits import time_limit
 
 
 class _GoldenCase(TypedDict):
@@ -232,7 +233,7 @@ print(json.dumps({'pressure_exercised': pressure, 'configured': configure, 'retr
         capture_output=True,
         text=True,
         env=environment,
-        timeout=40,
+        timeout=time_limit(600),
         check=False,
     )
     assert result.returncode == 0, (result.returncode, result.stdout, result.stderr)

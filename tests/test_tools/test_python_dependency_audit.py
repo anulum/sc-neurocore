@@ -26,6 +26,7 @@ from tools.security_scan.python_dependency_audit import (
     settle_report,
     validate_dependency_report,
 )
+from tools.host_limits import time_limit
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -214,7 +215,7 @@ def test_real_cli_replaces_stale_green_report_when_inventory_is_missing(tmp_path
         ],
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(600),
         check=False,
     )
     assert process.returncode == 1

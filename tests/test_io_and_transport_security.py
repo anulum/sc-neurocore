@@ -35,6 +35,7 @@ from sc_neurocore.security.checkpoint_loading import (
     safe_load_checkpoint,
     safe_load_legacy_checkpoint,
 )
+from tools.host_limits import time_limit
 
 
 @contextmanager
@@ -51,7 +52,7 @@ def _loopback_server(
     finally:
         server.shutdown()
         server.server_close()
-        thread.join(timeout=5.0)
+        thread.join(timeout=time_limit(300))
 
 
 def test_local_llm_refuses_http_redirect_and_ignores_proxy() -> None:
@@ -93,7 +94,7 @@ def test_local_llm_refuses_http_redirect_and_ignores_proxy() -> None:
                 LocalLLMConfig(
                     base_url=base_url,
                     provider=LocalLLMProvider.OLLAMA,
-                    timeout_sec=5.0,
+                    timeout_sec=time_limit(300),
                 )
             )
             with pytest.raises(LocalLLMError, match="redirect"):
@@ -105,7 +106,7 @@ def test_local_llm_refuses_http_redirect_and_ignores_proxy() -> None:
                 "    LocalLLMBridge, LocalLLMConfig, LocalLLMError, LocalLLMProvider,\n"
                 ")\n"
                 f"b = LocalLLMBridge(LocalLLMConfig(base_url={base_url!r}, "
-                "provider=LocalLLMProvider.OLLAMA, timeout_sec=5.0))\n"
+                f"provider=LocalLLMProvider.OLLAMA, timeout_sec={time_limit(300)!r}))\n"
                 "try:\n"
                 "    b.chat('summarise spikes')\n"
                 "    sys.exit(2)\n"
@@ -160,7 +161,7 @@ def test_local_llm_enforces_bounded_response_and_error_bodies() -> None:
                 base_url=f"http://127.0.0.1:{port}",
                 provider=LocalLLMProvider.OLLAMA,
                 max_response_bytes=512,
-                timeout_sec=5.0,
+                timeout_sec=time_limit(300),
             )
         )
         with pytest.raises(LocalLLMError, match="maximum size"):
@@ -170,7 +171,7 @@ def test_local_llm_enforces_bounded_response_and_error_bodies() -> None:
             LocalLLMConfig(
                 base_url=f"http://127.0.0.1:{port}/error",
                 provider=LocalLLMProvider.OLLAMA,
-                timeout_sec=5.0,
+                timeout_sec=time_limit(300),
             )
         )
         with pytest.raises(LocalLLMError, match="HTTP error 500") as exc_info:

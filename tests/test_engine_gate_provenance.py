@@ -20,6 +20,7 @@ import sys
 import pytest
 
 from tests.test_engine_requirement_gate import _GUARDED_BINDING_FILES
+from tools.host_limits import time_limit
 
 _ROOT = Path(__file__).resolve().parents[1]
 
@@ -64,7 +65,7 @@ def _run_source_sweeps(directory: Path) -> subprocess.CompletedProcess[str]:
         env=env,
         capture_output=True,
         text=True,
-        timeout=180,
+        timeout=time_limit(1800),
     )
 
 

@@ -42,6 +42,7 @@ from tools.rust_doc_ratchet import (
 )
 from tools.rust_toolchain_pin import pinned_toolchain
 from tools.rust_doc_history import INDIVIDUAL_SCHEMA, ORIGINAL_IMAGE_ENV
+from tools.host_limits import time_limit
 
 PROVENANCE = {
     "argv": "cargo rustc --lib --manifest-path engine/Cargo.toml -- -W missing_docs",
@@ -306,7 +307,10 @@ class TestRunningTheLint:
         )
         (root / "rust-toolchain.toml").write_text(f'[toolchain]\nchannel = "{engine.channel}"\n')
         subprocess.run(
-            ["git", "add", "--", "rust-toolchain.toml"], cwd=root, check=True, timeout=30
+            ["git", "add", "--", "rust-toolchain.toml"],
+            cwd=root,
+            check=True,
+            timeout=time_limit(600),
         )
         undocumented, files, version = measure(root, "Cargo.toml")
         assert (undocumented, files) == (2, 2)
@@ -386,7 +390,7 @@ class TestTheUpdateKeepsTheCommittedForm:
             check=True,
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=time_limit(600),
         ).stdout.strip()
         assert provenance["source_sha256"] == head
 

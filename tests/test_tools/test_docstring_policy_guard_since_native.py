@@ -31,6 +31,7 @@ from tests.docstring_policy_guard_support import (
 from tools.docstring_policy_git import BASELINE_VARIABLE, baseline_commit
 from tools.docstring_policy_guard import check_scope
 from tools.docstring_policy_scope import PolicyError
+from tools.host_limits import time_limit
 
 
 def _guard_since(
@@ -59,7 +60,7 @@ def _guard_since(
         capture_output=True,
         text=True,
         check=False,
-        timeout=40,
+        timeout=time_limit(600),
     )
 
 

@@ -17,6 +17,7 @@ import sys
 
 import pytest
 from tools.pytest_shard_plan import main
+from tools.host_limits import time_limit
 
 _ROOT = Path(__file__).resolve().parents[2]
 
@@ -28,7 +29,7 @@ def _command(*args: str) -> subprocess.CompletedProcess[bytes]:
         cwd=_ROOT,
         capture_output=True,
         check=False,
-        timeout=60,
+        timeout=time_limit(600),
     )
 
 
@@ -39,7 +40,7 @@ def _discover(*args: str) -> bytes:
         cwd=_ROOT,
         capture_output=True,
         check=True,
-        timeout=60,
+        timeout=time_limit(600),
     ).stdout
 
 

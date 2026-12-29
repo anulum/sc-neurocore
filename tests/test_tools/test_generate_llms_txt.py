@@ -21,6 +21,7 @@ from pathlib import Path
 import pytest
 from tools import generate_llms_txt as tool
 from tools.generate_llms_txt import Entry, LlmsTxtError, description, nav_entries, page_url
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -276,7 +277,7 @@ def test_the_committed_file_is_current_and_starts_with_the_site_name() -> None:
         capture_output=True,
         text=True,
         check=False,
-        timeout=120,
+        timeout=time_limit(1800),
     )
     assert done.returncode == 0, done.stderr
     assert "is current" in done.stdout

@@ -31,6 +31,7 @@ from tools.go_doc_measurement import (
     qualify_repository,
     validate_summary,
 )
+from tools.host_limits import time_limit
 
 REPO = Path(__file__).resolve().parents[2]
 _DOCUMENTED = "// Package sample supplies a documented API.\npackage sample\n// Answer returns one.\nfunc Answer() int { return 1 }\n"
@@ -63,7 +64,7 @@ def _project(root: Path) -> Path:
             "fixture",
         ],
     ):
-        subprocess.run(argv, cwd=root, check=True, capture_output=True, timeout=10)
+        subprocess.run(argv, cwd=root, check=True, capture_output=True, timeout=time_limit(600))
     return root
 
 
@@ -86,7 +87,7 @@ def _cli(root: Path, ceiling: Path) -> subprocess.CompletedProcess[str]:
         capture_output=True,
         text=True,
         check=False,
-        timeout=45,
+        timeout=time_limit(600),
     )
 
 
@@ -132,7 +133,7 @@ def test_retained_measurement_detects_actual_tracked_cohort_growth(tmp_path: Pat
     recorded = qualify_repository(root)
     recorded.verify(root, tracked=True)
     (root / "fresh.go").write_text(_DOCUMENTED, encoding="utf-8")
-    subprocess.run(["git", "add", "--", "fresh.go"], cwd=root, check=True, timeout=10)
+    subprocess.run(["git", "add", "--", "fresh.go"], cwd=root, check=True, timeout=time_limit(600))
     with pytest.raises(GoMeasurementError, match="cohort changed"):
         recorded.verify(root, tracked=True)
 
@@ -160,7 +161,7 @@ def test_actual_tracked_ambiguous_path_refuses_update(tmp_path: Path, name: str)
     """Actual Git paths cannot be trimmed or split into another parser input."""
     root = _project(tmp_path / "repo")
     (root / name).write_text("package hidden\nfunc Hidden() int { return 2 }\n", encoding="utf-8")
-    subprocess.run(["git", "add", "--", name], cwd=root, check=True, timeout=10)
+    subprocess.run(["git", "add", "--", name], cwd=root, check=True, timeout=time_limit(600))
     ceiling = tmp_path / "ceiling.json"
     ceiling.write_text('{"undocumented":10,"retain":"original"}', encoding="utf-8")
     retained = ceiling.read_bytes()
@@ -228,7 +229,7 @@ def test_actual_native_failures_preserve_private_ceiling(
     elif case == "undecodable":
         name = os.fsdecode(b"invalid\xff.go")
         (root / name).write_text(_DOCUMENTED, encoding="utf-8")
-        subprocess.run(["git", "add", "--", name], cwd=root, check=True, timeout=10)
+        subprocess.run(["git", "add", "--", name], cwd=root, check=True, timeout=time_limit(600))
     else:
         (root / "sample.go").write_text("package !!!\n", encoding="utf-8")
     ceiling = tmp_path / "ceiling.json"
@@ -257,7 +258,7 @@ def test_native_empty_git_cohort_stays_unmeasured(tmp_path: Path) -> None:
     """A repository without any tracked or new Go source yields no Go figure."""
     root = tmp_path / "empty"
     root.mkdir()
-    subprocess.run(["git", "init", "-q"], cwd=root, check=True, timeout=10)
+    subprocess.run(["git", "init", "-q"], cwd=root, check=True, timeout=time_limit(600))
     assert go_scope(root) == []
     assert measure_go(root).undocumented is None
 

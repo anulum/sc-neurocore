@@ -20,6 +20,7 @@ import subprocess
 import sys
 
 import pytest
+from tools.host_limits import time_limit
 
 _PATHS = {
     "native": "from sc_neurocore_engine.sc_neurocore_engine import SurrogateLif",
@@ -62,7 +63,11 @@ def test_a_refused_configuration_raises_value_error_in_a_live_interpreter(
         "    print('accepted')\n"
     )
     child = subprocess.run(
-        [sys.executable, "-c", program], capture_output=True, text=True, timeout=120, check=False
+        [sys.executable, "-c", program],
+        capture_output=True,
+        text=True,
+        timeout=time_limit(1800),
+        check=False,
     )
     assert child.returncode == 0, child.stderr[-2000:]
     assert child.stdout.strip().splitlines()[-1] == f"ValueError: {reason}"
@@ -79,7 +84,11 @@ def test_the_default_configuration_is_still_accepted(path: str) -> None:
     """
     program = f"{_PATHS[path]}\nlif = SurrogateLif()\nprint(lif.trace_len())\n"
     child = subprocess.run(
-        [sys.executable, "-c", program], capture_output=True, text=True, timeout=120, check=False
+        [sys.executable, "-c", program],
+        capture_output=True,
+        text=True,
+        timeout=time_limit(1800),
+        check=False,
     )
     assert child.returncode == 0, child.stderr[-2000:]
     assert child.stdout.strip().splitlines()[-1] == "0"

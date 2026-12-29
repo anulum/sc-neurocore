@@ -22,6 +22,7 @@ import pytest
 import yaml
 
 from tools.engine_wheel_smoke import EXPECTED_SPIKES, main, problem, spike_steps
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "tools/install_container_rust.sh"
@@ -104,7 +105,11 @@ def _install(*arguments: str) -> subprocess.CompletedProcess[str]:
     bash = shutil.which("bash")
     assert bash is not None
     return subprocess.run(
-        [bash, str(SCRIPT), *arguments], capture_output=True, text=True, check=False, timeout=60
+        [bash, str(SCRIPT), *arguments],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=time_limit(600),
     )
 
 

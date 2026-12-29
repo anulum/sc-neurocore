@@ -28,6 +28,7 @@ import pytest
 
 from sc_neurocore.neurons.models.astrocyte import AstrocyteModel
 from tests.julia_requirement import require_julia_executable
+from tools.host_limits import time_limit
 
 _HAS_ENGINE = importlib.util.find_spec("sc_neurocore_engine") is not None
 _JULIA_KERNEL = (
@@ -137,7 +138,7 @@ def test_julia_lane_matches_python_bit_for_bit() -> None:
         check=True,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(1800),
     ).stdout
     values = json.loads(output)
     python = AstrocyteModel()

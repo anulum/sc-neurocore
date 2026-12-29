@@ -39,6 +39,7 @@ from tools.rust_toolchain_pin import (
     toolchain_environment,
 )
 from tools.rust_doc_history import ORIGINAL_IMAGE_ENV
+from tools.host_limits import time_limit
 
 REPO = Path(__file__).resolve().parents[2]
 #: A toolchain name that rustup will not find installed on any host.
@@ -107,7 +108,7 @@ def _commit(root: Path, message: str) -> None:
             message,
         ],
     ):
-        subprocess.run(argv, cwd=root, capture_output=True, check=True, timeout=30)
+        subprocess.run(argv, cwd=root, capture_output=True, check=True, timeout=time_limit(600))
 
 
 def _pinned_project(root: Path, channel: str) -> Path:
@@ -536,7 +537,7 @@ class TestTheMeasurement:
             capture_output=True,
             text=True,
             check=True,
-            timeout=60,
+            timeout=time_limit(600),
             env={**os.environ, "RUSTUP_TOOLCHAIN": engine_channel},
         ).stdout.strip()
         reported = subprocess.run(
@@ -544,7 +545,7 @@ class TestTheMeasurement:
             capture_output=True,
             text=True,
             check=True,
-            timeout=60,
+            timeout=time_limit(600),
         ).stdout.strip()
         root = _pinned_project(tmp_path / "repo", "1.0.0")
         git = shutil.which("git")

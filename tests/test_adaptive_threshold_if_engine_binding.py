@@ -24,6 +24,7 @@ import pytest
 from sc_neurocore.accel.adaptive_threshold_if import simulate_python
 from sc_neurocore.neurons.models.adaptive_threshold_if import AdaptiveThresholdIFNeuron
 from tests.engine_requirement import installed_engine_origins, require_engine
+from tools.host_limits import time_limit
 
 _NATIVE = require_engine()
 _PARAMETERS = (-63.5, -52.5, -68.0, -67.0, -49.0, 4.5, 8.0, 42.0, 0.05)
@@ -313,7 +314,7 @@ print(json.dumps({'pressure': pressure, 'inputs_unchanged': True, 'recovery': Tr
             env=environment,
             capture_output=True,
             text=True,
-            timeout=40,
+            timeout=time_limit(600),
             check=False,
         )
         assert process.returncode == 0, (budget, process.returncode, process.stdout, process.stderr)

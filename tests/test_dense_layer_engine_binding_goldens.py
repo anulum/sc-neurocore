@@ -20,6 +20,7 @@ from typing import TypedDict, cast
 import pytest
 
 from tests.engine_requirement import installed_engine_origins, require_engine
+from tools.host_limits import time_limit
 
 require_engine()
 
@@ -154,7 +155,7 @@ def test_dense_nonendpoint_goldens_and_wrapping_seeds(case: _GoldenCase) -> None
         capture_output=True,
         text=True,
         env=environment,
-        timeout=45,
+        timeout=time_limit(600),
         check=False,
     )
     assert result.returncode == 0, (result.returncode, result.stdout, result.stderr)

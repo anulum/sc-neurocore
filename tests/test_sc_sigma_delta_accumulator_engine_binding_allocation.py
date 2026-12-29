@@ -19,6 +19,7 @@ import sys
 import pytest
 
 from tests.engine_requirement import installed_engine_origins, require_engine
+from tools.host_limits import time_limit
 
 require_engine()
 
@@ -138,7 +139,7 @@ def test_allocation_pressure_refuses_and_runtime_recovers(
         env=environment,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(600),
         start_new_session=True,
         check=False,
     )

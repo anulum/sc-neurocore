@@ -20,6 +20,7 @@ import pytest
 
 from sc_neurocore.network import Network, Population
 from sc_neurocore.serve.server import ServeRefusal, SpikeServer
+from tools.host_limits import time_limit
 
 
 def _build_two_population_network() -> tuple[Network, Population, Population]:
@@ -39,7 +40,9 @@ def _http_post_step(server: SpikeServer, payload: dict[str, Any]) -> tuple[int, 
     """Send a real HTTP POST /step request to ``server`` and decode the JSON response."""
     assert server._server is not None
     body = json.dumps(payload).encode("utf-8")
-    conn = http.client.HTTPConnection("127.0.0.1", server._server.server_address[1], timeout=10)
+    conn = http.client.HTTPConnection(
+        "127.0.0.1", server._server.server_address[1], timeout=time_limit(300)
+    )
     try:
         conn.request(
             "POST",

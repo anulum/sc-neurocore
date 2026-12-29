@@ -20,6 +20,7 @@ import sys
 import pytest
 
 from tests.engine_requirement import installed_engine_origins, require_engine
+from tools.host_limits import time_limit
 
 require_engine()
 
@@ -175,7 +176,7 @@ print(json.dumps({'surface': surface, 'method': method,
         capture_output=True,
         text=True,
         env=environment,
-        timeout=40,
+        timeout=time_limit(600),
         check=False,
     )
     assert result.returncode == 0, (result.returncode, result.stdout, result.stderr)

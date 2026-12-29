@@ -19,6 +19,7 @@ from pathlib import Path
 from types import ModuleType
 
 import pytest
+from tools.host_limits import time_limit
 
 REPO = Path(__file__).resolve().parents[2]
 TOOL = REPO / "tools/audit_model_docs.py"
@@ -615,7 +616,7 @@ def test_rendering_truncation_and_edge_cases(tmp_path: Path) -> None:
         capture_output=True,
         text=True,
         check=False,
-        timeout=30,
+        timeout=time_limit(600),
     )
     assert proc.returncode == 0
     assert "--out-dir" in proc.stdout

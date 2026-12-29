@@ -19,6 +19,7 @@ import pytest
 
 from sc_neurocore.accel import amari_field as backends
 from tools.ci_workflow_inventory import ci_job_text
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIMES = ("python", "rust", "julia", "go", "mojo")
@@ -112,14 +113,14 @@ fn main() {{
         check=True,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(1800),
     )
     observed = subprocess.run(
         [str(binary)],
         check=True,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(600),
     )
     actual = np.asarray(
         [[float(value) for value in line.split()] for line in observed.stdout.splitlines()]

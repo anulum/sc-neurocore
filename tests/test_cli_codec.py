@@ -27,6 +27,7 @@ from sc_neurocore.cli import main
 from sc_neurocore.cli.codec import samples
 from sc_neurocore.spike_codec import list_codec_descriptors, probe_codec
 from tools.installed_codec_cases import acquisition
+from tools.host_limits import time_limit
 
 _VARIANTS = tuple(
     (description.name, variant.name, description.input_kind)
@@ -261,7 +262,7 @@ raise SystemExit(main(["codec", "verify-many", first, second, third]))
         [sys.executable, "-B", "-c", child, str(package), *paths],
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(600),
         check=False,
     )
     assert result.returncode == 130, result.stderr
@@ -285,7 +286,7 @@ def batch_recovery(
                 cwd=work,
                 capture_output=True,
                 text=True,
-                timeout=90,
+                timeout=time_limit(1800),
                 check=False,
             )
             assert result.returncode == status and not result.stderr, result

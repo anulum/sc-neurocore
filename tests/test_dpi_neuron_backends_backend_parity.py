@@ -28,6 +28,7 @@ from tests.dpi_neuron_backends_support import (
     _run,
     _run_complete,
 )
+from tools.host_limits import time_limit
 
 
 def test_every_acceleration_backend_is_executable() -> None:
@@ -106,7 +107,7 @@ def test_rust_safety_executable_matches_configured_python_trace() -> None:
         env=environment,
         capture_output=True,
         text=True,
-        timeout=240,
+        timeout=time_limit(1800),
         check=True,
     )
     rows = [line.split() for line in completed.stdout.splitlines() if line.startswith("DPI_TRACE ")]

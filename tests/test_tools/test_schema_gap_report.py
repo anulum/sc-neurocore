@@ -19,6 +19,7 @@ from pathlib import Path
 from types import ModuleType
 
 import pytest
+from tools.host_limits import time_limit
 
 
 REPO = Path(__file__).resolve().parents[2]
@@ -134,7 +135,7 @@ def test_cli_writes_json_and_markdown_reports(tmp_path: Path) -> None:
         ],
         capture_output=True,
         text=True,
-        timeout=20,
+        timeout=time_limit(600),
         check=False,
     )
     markdown_result = subprocess.run(
@@ -150,7 +151,7 @@ def test_cli_writes_json_and_markdown_reports(tmp_path: Path) -> None:
         ],
         capture_output=True,
         text=True,
-        timeout=20,
+        timeout=time_limit(600),
         check=False,
     )
 

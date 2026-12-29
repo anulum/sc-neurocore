@@ -34,6 +34,7 @@ from tests.test_tools_go_doc_ratchet import go_repository
 from tools.go_doc_findings import measure_findings
 from tools.go_doc_history import LEGACY_CEILING_SCHEMA, protect_debt
 from tools.go_doc_measurement import GoMeasurementError, go_scope
+from tools.host_limits import time_limit
 
 REPO = Path(__file__).resolve().parents[2]
 _PACKAGE = "// Package sample supplies the test API.\npackage sample\n"
@@ -42,7 +43,9 @@ _OLD = _PACKAGE + "func Old() {}\n"
 
 def _git(root: Path, *args: str) -> str:
     """Run actual fixture Git commands and require successful native completion."""
-    return subprocess.check_output(["git", *args], cwd=root, text=True, timeout=10).strip()
+    return subprocess.check_output(
+        ["git", *args], cwd=root, text=True, timeout=time_limit(600)
+    ).strip()
 
 
 def _baseline(root: Path, source: str = _OLD) -> tuple[Path, Path]:
@@ -87,7 +90,7 @@ def _cli(root: Path, ceiling: Path, *, update: bool = False) -> subprocess.Compl
         capture_output=True,
         text=True,
         check=False,
-        timeout=90,
+        timeout=time_limit(1800),
     )
     current = measure_findings(root, go_scope(root))
     if result.returncode == 2:

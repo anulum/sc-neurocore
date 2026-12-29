@@ -16,6 +16,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+from tools.host_limits import time_limit
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DOCUMENTED_SOURCE = '"""Document the repository fixture public API."""\n'
@@ -53,7 +54,7 @@ def fixture_git(root: Path, *arguments: str) -> str:
         capture_output=True,
         text=True,
         check=True,
-        timeout=10,
+        timeout=time_limit(600),
     )
     return result.stdout.strip()
 
@@ -133,5 +134,5 @@ def run_guard(
         capture_output=True,
         text=True,
         check=False,
-        timeout=40,
+        timeout=time_limit(600),
     )

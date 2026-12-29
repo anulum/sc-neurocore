@@ -40,6 +40,7 @@ from tools.security_scan.locked_dependency_reports import (
     audit_osv_queries,
     osv_page_outcome,
 )
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[2]
 PENDING = [
@@ -117,14 +118,14 @@ def test_real_connection_refusal_blocks_cli_and_retains_transport(tmp_path: Path
         ["git", "init", "--initial-branch=main", str(checkout)],
         check=True,
         capture_output=True,
-        timeout=30,
+        timeout=time_limit(600),
     )
     subprocess.run(
         ["git", "add", "requirements", "Manifest.toml"],
         cwd=checkout,
         check=True,
         capture_output=True,
-        timeout=30,
+        timeout=time_limit(600),
     )
     target = tmp_path / "packet"
     with socket.socket() as reserved:
@@ -157,7 +158,7 @@ def test_real_connection_refusal_blocks_cli_and_retains_transport(tmp_path: Path
             env=environment,
             text=True,
             capture_output=True,
-            timeout=45,
+            timeout=time_limit(600),
             check=False,
         )
     assert process.returncode == 1
@@ -233,7 +234,9 @@ class _FlakyConnectProxy:
             if len(self.targets) <= self.refusals or target != "api.osv.dev:443":
                 client.sendall(b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n")
                 return
-            with socket.create_connection(("api.osv.dev", 443), timeout=30) as upstream:
+            with socket.create_connection(
+                ("api.osv.dev", 443), timeout=time_limit(300)
+            ) as upstream:
                 client.sendall(b"HTTP/1.1 200 Connection Established\r\n\r\n")
                 ends = [client, upstream]
                 while True:

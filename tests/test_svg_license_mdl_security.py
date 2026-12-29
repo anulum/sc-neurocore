@@ -28,6 +28,7 @@ from sc_neurocore.license import (
     validate_license_key,
 )
 from sc_neurocore.studio.svg_export import traces_to_svg
+from tools.host_limits import time_limit
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -185,7 +186,7 @@ def test_post_json_with_httpx_refuses_redirects_and_oversized_responses() -> Non
         _post_json_with_httpx(
             "https://api.polar.sh/v1/validate",
             {"key": "scn"},
-            timeout=2.0,
+            timeout=time_limit(300),
             client_factory=make_redirect_client,
         )
 
@@ -202,7 +203,7 @@ def test_post_json_with_httpx_refuses_redirects_and_oversized_responses() -> Non
         _post_json_with_httpx(
             "https://api.polar.sh/v1/validate",
             {"key": "scn"},
-            timeout=2.0,
+            timeout=time_limit(300),
             client_factory=make_oversized_client,
         )
 

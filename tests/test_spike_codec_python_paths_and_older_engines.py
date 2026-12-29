@@ -29,6 +29,7 @@ import pytest
 
 from sc_neurocore.spike_codec import AERSpikeCodec, DeltaSpikeCodec, SpikeCodec, probe_codec
 from sc_neurocore.spike_codec.wire_fields import uint32_field
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize("value", [-1, 1 << 32])
@@ -112,7 +113,11 @@ def _run_child(body: str, *, keep_isi: bool) -> None:
     take = _TAKE_THE_ISI_CODEC if keep_isi else "SYMBOLS = {}\n"
     program = textwrap.dedent(take) + textwrap.dedent(_INSTALL_THE_STAND_IN) + textwrap.dedent(body)
     done = subprocess.run(
-        [sys.executable, "-c", program], capture_output=True, text=True, timeout=300, check=False
+        [sys.executable, "-c", program],
+        capture_output=True,
+        text=True,
+        timeout=time_limit(1800),
+        check=False,
     )
     assert done.returncode == 0, done.stdout + done.stderr
 

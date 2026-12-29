@@ -18,6 +18,7 @@ import subprocess
 import sys
 
 import pytest
+from tools.host_limits import time_limit
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -73,7 +74,7 @@ def _measure(
         capture_output=True,
         text=True,
         check=False,
-        timeout=45,
+        timeout=time_limit(600),
     )
     assert result.returncode == 0, result.stdout + result.stderr
     report: dict[str, object] = json.loads(result.stdout)
@@ -125,7 +126,7 @@ def test_missing_ruff_is_unmeasured_in_an_actual_interpreter(tmp_path: Path) -> 
         capture_output=True,
         text=True,
         check=True,
-        timeout=10,
+        timeout=time_limit(600),
     )
     assert probe.stdout.strip() == "None", (
         "This native refusal lane requires an actual Ruff-free interpreter"
@@ -159,7 +160,7 @@ def _rust_project(root: Path, source: str) -> None:
             "original native source",
         ],
     ]:
-        subprocess.run(argv, cwd=root, capture_output=True, check=True, timeout=30)
+        subprocess.run(argv, cwd=root, capture_output=True, check=True, timeout=time_limit(600))
 
 
 @pytest.mark.parametrize("input_case", ["missing", "syntax", "missing_cargo"])
@@ -228,14 +229,14 @@ def test_missing_eslint_launcher_is_unmeasured(tmp_path: Path) -> None:
 def test_go_parser_keeps_real_failure_distinct_from_zero(tmp_path: Path, valid: bool) -> None:
     """The real Go parser retains its existing rejection and documented-zero contract."""
     assert shutil.which("go") is not None, "Actual Go is required for native validation"
-    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True, timeout=10)
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True, timeout=time_limit(600))
     source = (
         "// Package sample is documented.\npackage sample\n// Answer returns one.\nfunc Answer() int { return 1 }\n"
         if valid
         else "package !!!\n"
     )
     (tmp_path / "sample.go").write_text(source, encoding="utf-8")
-    subprocess.run(["git", "add", "sample.go"], cwd=tmp_path, check=True, timeout=10)
+    subprocess.run(["git", "add", "sample.go"], cwd=tmp_path, check=True, timeout=time_limit(600))
     shutil.copytree(REPO_ROOT / "tools/godoc_coverage", tmp_path / "tools/godoc_coverage")
     report = _measure(tmp_path, "go")
     if valid:
@@ -248,12 +249,12 @@ def test_go_parser_keeps_real_failure_distinct_from_zero(tmp_path: Path, valid: 
 def test_go_failed_source_revision_preserves_the_ceiling(tmp_path: Path) -> None:
     """The actual Go CLI must preserve a private ceiling when Git has no source revision."""
     assert shutil.which("go") is not None, "Actual Go is required for native validation"
-    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True, timeout=10)
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True, timeout=time_limit(600))
     (tmp_path / "sample.go").write_text(
         "// Package sample is documented.\npackage sample\n// Answer returns one.\nfunc Answer() int { return 1 }\n",
         encoding="utf-8",
     )
-    subprocess.run(["git", "add", "sample.go"], cwd=tmp_path, check=True, timeout=10)
+    subprocess.run(["git", "add", "sample.go"], cwd=tmp_path, check=True, timeout=time_limit(600))
     shutil.copytree(REPO_ROOT / "tools/godoc_coverage", tmp_path / "tools/godoc_coverage")
     ceiling = tmp_path / "ceiling.json"
     ceiling.write_text('{"undocumented":10,"preserve":"original"}', encoding="utf-8")
@@ -274,7 +275,7 @@ def test_go_failed_source_revision_preserves_the_ceiling(tmp_path: Path) -> None
         capture_output=True,
         text=True,
         check=False,
-        timeout=40,
+        timeout=time_limit(600),
     )
     assert result.returncode == 2, result.stdout + result.stderr
     assert "source revision" in result.stdout

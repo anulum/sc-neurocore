@@ -19,6 +19,7 @@ from pathlib import Path
 import pytest
 
 from tests.engine_requirement import installed_engine_origins, require_engine
+from tools.host_limits import time_limit
 
 require_engine()
 
@@ -218,7 +219,7 @@ def test_dense_input_refusal_preserves_state_and_recovers(
         capture_output=True,
         text=True,
         env=environment,
-        timeout=45,
+        timeout=time_limit(600),
         check=False,
     )
     assert result.returncode == 0, (result.returncode, result.stdout, result.stderr)
@@ -244,7 +245,7 @@ import sc_neurocore_engine as engine
 import sc_neurocore_engine.sc_neurocore_engine as native
 
 origins = json.loads(sys.argv[1])
-method, directory, fixture = sys.argv[2:]
+method, directory, fixture, seconds = sys.argv[2:]
 for module in (engine, native):
     path = Path(module.__file__).resolve()
     assert path.is_relative_to(Path(sys.prefix).resolve())
@@ -281,7 +282,8 @@ if alignment_refusal:
     ]
     if sys.platform == 'darwin':
         command.extend(['-undefined', 'dynamic_lookup'])
-    build = subprocess.run(command, capture_output=True, text=True, timeout=90, check=False)
+    build = subprocess.run(command, capture_output=True, text=True,
+                           timeout=float(seconds), check=False)
     assert build.returncode == 0, (build.returncode, build.stdout, build.stderr)
     assert not build.stderr, build.stderr
     sys.path.insert(0, directory)
@@ -353,11 +355,12 @@ def test_dense_numpy_output_allocator_refusal_recovers(method: str, tmp_path: Pa
             method,
             str(tmp_path),
             str(fixture),
+            str(time_limit(600)),
         ],
         capture_output=True,
         text=True,
         env=environment,
-        timeout=120,
+        timeout=time_limit(1800),
         check=False,
     )
     assert result.returncode == 0, (result.returncode, result.stdout, result.stderr)

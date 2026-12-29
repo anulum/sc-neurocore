@@ -16,6 +16,7 @@ from pathlib import Path
 from tests.qc_e2e_support import (
     _QC_DIR,
 )
+from tools.host_limits import time_limit
 
 
 class TestRustCompilation:
@@ -33,7 +34,7 @@ class TestRustCompilation:
             ["rustc", "--test", str(rs_path), "-o", out_path, "-C", "opt-level=2"],
             capture_output=True,
             text=True,
-            timeout=60,
+            timeout=time_limit(600),
         )
         assert result.returncode == 0, f"Compilation failed:\n{result.stderr}"
 
@@ -41,7 +42,7 @@ class TestRustCompilation:
             [out_path],
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=time_limit(600),
         )
         assert result.returncode == 0, f"Tests failed:\n{result.stdout}\n{result.stderr}"
         assert "test result: ok" in result.stdout

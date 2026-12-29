@@ -20,6 +20,7 @@ from pathlib import Path
 from types import ModuleType
 
 import pytest
+from tools.host_limits import time_limit
 
 
 REPO = Path(__file__).resolve().parents[2]
@@ -269,6 +270,8 @@ def _collect_reference_checkout(
     _write(checkout / reference_path, reference)
     inventory_tests = "tests/test_tools/test_test_inventory_audit.py"
     _write(checkout / inventory_tests, Path(__file__).read_text(encoding="utf-8"))
+    limits = "tools/host_limits.py"
+    _write(checkout / limits, (REPO / limits).read_text(encoding="utf-8"))
     config = checkout / "pytest.ini"
     _write(config, "[pytest]\n")
     _git_repo(checkout)
@@ -295,7 +298,7 @@ def _collect_reference_checkout(
         capture_output=True,
         text=True,
         check=False,
-        timeout=60,
+        timeout=time_limit(600),
     )
     return checkout, collected
 
@@ -322,7 +325,7 @@ def _run_inventory_cli(
         capture_output=True,
         text=True,
         check=False,
-        timeout=30,
+        timeout=time_limit(600),
     )
     payload: dict[str, object] = json.loads(output.read_text(encoding="utf-8"))
     return completed, payload

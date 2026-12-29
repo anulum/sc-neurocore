@@ -41,6 +41,7 @@ from tools.documentation_debt import (
     read_rustc_stderr,
     unmeasured,
 )
+from tools.host_limits import time_limit
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -377,7 +378,7 @@ def _rust_crate(root: Path) -> Path:
         ["git", "-c", "user.name=Debt sample", "-c", "user.email=debt@example.invalid"]
         + ["commit", "-qm", "original source"],
     ):
-        subprocess.run(argv, cwd=root, capture_output=True, check=True, timeout=30)
+        subprocess.run(argv, cwd=root, capture_output=True, check=True, timeout=time_limit(600))
     return root
 
 

@@ -22,6 +22,7 @@ import pytest
 
 from sc_neurocore.spike_codec import StreamingSpikeCodec, get_codec, probe_codec, streaming_codec
 from tests.engine_requirement import require_engine
+from tools.host_limits import time_limit
 
 _RASTER = np.array([[1, 0, 0], [0, 0, 1], [1, 0, 0]], dtype=np.int8)
 _FRAME = b"\x00\x03\x00\x03\x02\x05\x02"
@@ -176,7 +177,7 @@ np.testing.assert_array_equal(python.decompress(python.compress(raster)[0]), ras
         [sys.executable, "-I", "-B", "-c", code, str(expected), error],
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(600),
         check=False,
     )
     assert process.returncode == 0, process.stdout + process.stderr
@@ -209,21 +210,22 @@ if sys.platform == "linux":
 environment = os.environ.copy()
 for key in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
     environment[key] = "1"
-output = subprocess.check_output([sys.executable, *sys.argv[1:]], text=True, timeout=30,
-                                 env=environment)
+output = subprocess.check_output([sys.executable, *sys.argv[2:]], text=True,
+                                 timeout=float(sys.argv[1]), env=environment)
 print(json.dumps({"launcher_peak": launcher_peak, "first_call": json.loads(output)}))
 """
     command = [
         sys.executable,
         "-c",
         launcher,
+        str(time_limit(600)),
         str(benchmark),
         "first-call",
         str(source),
         backend,
         "8",
     ]
-    result = json.loads(subprocess.check_output(command, text=True, timeout=45))
+    result = json.loads(subprocess.check_output(command, text=True, timeout=time_limit(600)))
     first_call = result["first_call"]
     assert first_call["packet_sha256"] == hashlib.sha256(packet).hexdigest()
     assert first_call["decoded_sha256"] == hashlib.sha256(raster.tobytes()).hexdigest()

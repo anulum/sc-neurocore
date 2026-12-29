@@ -24,6 +24,7 @@ from sc_neurocore.neurons.models.sc_unit_capacitance_respiratory import (
     SCUnitCapacitanceRespiratoryNeuron,
 )
 from tests.julia_requirement import require_julia_executable
+from tools.host_limits import time_limit
 
 _ROOT = Path(__file__).resolve().parents[1]
 _ONE_STEP = np.array([-50.033785184435395, 0.009677458379988083, 0.5000008443290977])
@@ -52,7 +53,7 @@ def test_julia_source_mirror_matches_python() -> None:
             check=True,
             capture_output=True,
             text=True,
-            timeout=60,
+            timeout=time_limit(600),
         ).stdout
     )
     np.testing.assert_allclose(values[:3], _ONE_STEP, rtol=0, atol=2e-12)
@@ -67,10 +68,10 @@ def test_mojo_source_mirror_matches_python(tmp_path: Path) -> None:
     subprocess.run(
         pin_isa(["mojo", "build", "--disable-warnings", str(kernel), "-o", str(binary)]),
         check=True,
-        timeout=60,
+        timeout=time_limit(600),
     )
     lines = subprocess.run(
-        [str(binary)], check=True, capture_output=True, text=True, timeout=30
+        [str(binary)], check=True, capture_output=True, text=True, timeout=time_limit(600)
     ).stdout.splitlines()
     values = [float(value) for value in lines[0].split()]
     np.testing.assert_allclose(values[:3], _ONE_STEP, rtol=0, atol=2e-12)
@@ -100,7 +101,7 @@ def test_julia_sc_identity_matches_python() -> None:
             check=True,
             capture_output=True,
             text=True,
-            timeout=60,
+            timeout=time_limit(600),
         ).stdout
     )
     np.testing.assert_allclose(values[:3], _SC_ONE_STEP, rtol=0, atol=2e-12)
@@ -126,10 +127,10 @@ def test_mojo_sc_identity_matches_python(tmp_path: Path) -> None:
             ]
         ),
         check=True,
-        timeout=60,
+        timeout=time_limit(600),
     )
     lines = subprocess.run(
-        [str(binary)], check=True, capture_output=True, text=True, timeout=30
+        [str(binary)], check=True, capture_output=True, text=True, timeout=time_limit(600)
     ).stdout.splitlines()
     values = [float(value) for value in lines[0].split()]
     np.testing.assert_allclose(values[:3], _SC_ONE_STEP, rtol=0, atol=2e-12)

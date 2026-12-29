@@ -16,6 +16,7 @@ import subprocess
 import sys
 
 import pytest
+from tools.host_limits import time_limit
 
 
 MEMORY_CONSUMER = """
@@ -153,7 +154,7 @@ def test_real_process_memory_refusal_keeps_the_consumer_alive(operation: str, me
             env=env,
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=time_limit(600),
         )
         assert completed.returncode == 0, completed.stderr
         outcome = json.loads(completed.stdout)

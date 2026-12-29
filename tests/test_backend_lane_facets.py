@@ -41,6 +41,7 @@ from sc_neurocore.neurons.readiness import (
     declared_facets,
     facet_evidence_field,
 )
+from tools.host_limits import time_limit
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 _DIGEST = "0" * 64
@@ -344,6 +345,6 @@ def test_the_build_inputs_of_each_lane_are_its_tracked_manifests_locks_and_confi
             capture_output=True,
             text=True,
             check=True,
-            timeout=30,
+            timeout=time_limit(600),
         ).stdout.split()
         assert sorted(tracked) == listed

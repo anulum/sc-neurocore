@@ -133,8 +133,8 @@ def test_runner_records_actual_process_timeouts(tmp_path: Path) -> None:
         repo_root=REPO,
         output_dir=packet,
         paths=(SOURCE,),
-        pyright_timeout=0.000001,
-        mypy_timeout=0.000001,
+        pyright_timeout=0.000001,  # expires: no scanner is that fast
+        mypy_timeout=0.000001,  # expires: no scanner is that fast
     )
     assert summary["passed"] is False
     stored = json.loads((packet / "security/typing_scanner_summary.json").read_text())

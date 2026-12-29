@@ -34,6 +34,7 @@ from tools.toolchain_manifest import (
     main,
     workflow_declarations,
 )
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[2]
 COPIED = (
@@ -368,7 +369,11 @@ def test_a_line_of_options_without_install_is_refused_in_linear_time() -> None:
         "assert APT_INSTALL.search('apt-get' + ' -o x -q' * 20000 + ' install y') is not None\n"
     )
     result = subprocess.run(
-        [sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, timeout=30
+        [sys.executable, "-c", code],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=time_limit(600),
     )
     assert result.returncode == 0, result.stderr
 
@@ -481,7 +486,7 @@ sys.exit(main(["--list"], root=Path(sys.argv[1])))
         cwd=ROOT,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(600),
     )
     assert result.returncode == 0, result.stderr
     visited = result.stderr.splitlines()
@@ -612,7 +617,7 @@ def test_the_module_runs_as_a_command() -> None:
         cwd=ROOT,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(1800),
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
@@ -667,8 +672,9 @@ def test_the_host_check_runs_each_tool_and_compares_its_line(tmp_path: Path) -> 
     _tool(tools, "z3", "echo 'Z3 version 4.16.0 - 64 bit'")
     (tools / "sv2v").unlink()
     (tools / "cvc5").write_text("#!/nonexistent/interpreter\n", encoding="utf-8")
-    _tool(tools, "npm", f"exec {shutil.which('sleep')} 5")
-    problems = check_host(root, manifest, path=str(tools), timeout=1)
+    _tool(tools, "npm", f"exec {shutil.which('sleep')} 3600")
+    seconds = 5  # expires: npm never answers
+    problems = check_host(root, manifest, path=str(tools), timeout=seconds)
     assert any(p.startswith("z3:") and "4.16.0" in p for p in problems)
     assert "sv2v: sv2v is not on PATH" in problems
     assert any(

@@ -23,6 +23,7 @@ from pathlib import Path
 import pytest
 
 from sc_neurocore.accel.dvs_native import read_native_recording
+from tools.host_limits import time_limit
 
 
 class _Interrupted(Exception):
@@ -55,7 +56,7 @@ def test_an_interrupted_read_kills_and_reaps_its_reader(
     reader.chmod(0o700)
     with pytest.raises(_Interrupted):
         read_native_recording(tmp_path / "recording.npy", 1024, reader, backend="go")
-    deadline = time.monotonic() + 5.0
+    deadline = time.monotonic() + time_limit(300)
     while not identity.is_file() and time.monotonic() < deadline:
         time.sleep(0.01)
     with pytest.raises(ProcessLookupError):

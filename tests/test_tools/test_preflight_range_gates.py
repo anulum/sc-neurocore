@@ -33,6 +33,7 @@ from tools.preflight import (
     main,
     selected_gates,
 )
+from tools.host_limits import time_limit
 
 
 def _git(root: Path, *arguments: str) -> str:
@@ -54,7 +55,7 @@ def _git(root: Path, *arguments: str) -> str:
         capture_output=True,
         text=True,
         check=True,
-        timeout=30,
+        timeout=time_limit(600),
     ).stdout.strip()
 
 

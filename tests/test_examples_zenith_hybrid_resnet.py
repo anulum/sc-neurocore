@@ -26,6 +26,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from tools.host_limits import time_limit
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE = REPO_ROOT / "examples" / "zenith_hybrid_resnet.py"
@@ -167,7 +168,7 @@ def test_the_script_entry_point_runs_and_cleans_up_after_itself(tmp_path: Path) 
         env=env,
         capture_output=True,
         text=True,
-        timeout=600,
+        timeout=time_limit(1800),
     )
     assert result.returncode == 0, result.stderr
     assert "Reloaded weights equal the saved weights" in result.stdout

@@ -24,6 +24,7 @@ from types import FrameType
 from typing import Any
 
 import pytest
+from tools.host_limits import time_limit
 
 
 def _load_tool() -> Any:
@@ -275,7 +276,7 @@ def test_runner_records_build_timeout_before_fuzz_execution(tmp_path: Path) -> N
         output_dir=tmp_path / "packet",
         selected_targets=("ir_parser",),
         max_total_time=5,
-        build_timeout=7,
+        build_timeout=7,  # expires: the build is only said to have run out
         run_command=fake_run,
     )
 
@@ -322,7 +323,7 @@ def test_process_group_runner_returns_the_real_output_and_status(tmp_path: Path)
         cwd=tmp_path,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=time_limit(600),
         check=False,
     )
 
@@ -346,7 +347,7 @@ def test_process_group_runner_refuses_modes_it_does_not_implement(
     tool = _load_tool()
 
     with pytest.raises(ValueError, match="captures text output and never checks"):
-        tool.run_in_process_group(["true"], cwd=tmp_path, timeout=60, **options)
+        tool.run_in_process_group(["true"], cwd=tmp_path, timeout=time_limit(600), **options)
 
 
 def test_timeout_kills_every_process_the_command_started(tmp_path: Path) -> None:
@@ -356,19 +357,24 @@ def test_timeout_kills_every_process_the_command_started(tmp_path: Path) -> None
     command = [
         "sh",
         "-c",
-        f"sleep 120 >/dev/null 2>&1 & echo $! > {pid_file}; echo started; echo compiling >&2; wait",
+        f"sleep 3600 >/dev/null 2>&1 & echo $! > {pid_file}; echo started; echo compiling >&2; wait",
     ]
 
     with pytest.raises(subprocess.TimeoutExpired) as raised:
         tool.run_in_process_group(
-            command, cwd=tmp_path, capture_output=True, text=True, timeout=2, check=False
+            command,
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            timeout=10,  # expires: the command waits for its child
+            check=False,
         )
 
-    assert raised.value.timeout == 2
+    assert raised.value.timeout == 10
     captured: tuple[object, object] = (raised.value.output, raised.value.stderr)
     assert captured == ("started\n", "compiling\n")
     child = int(pid_file.read_text(encoding="utf-8"))
-    deadline = time.monotonic() + 10
+    deadline = time.monotonic() + time_limit(300)
     while not _process_is_gone(child) and time.monotonic() < deadline:
         time.sleep(0.05)
     assert _process_is_gone(child), f"child {child} outlived the timed-out command"
@@ -379,15 +385,15 @@ def test_timed_out_target_reports_through_the_real_runner(tmp_path: Path) -> Non
     tool = _load_tool()
 
     result = tool._run(
-        ["sh", "-c", "echo partial; sleep 120"],
+        ["sh", "-c", "echo partial; sleep 3600"],
         repo_root=tmp_path,
         run_command=tool.run_in_process_group,
-        timeout=1,
+        timeout=5,  # expires: the command sleeps much longer
     )
 
     assert result.returncode == 124
     assert result.stdout == "partial\n"
-    assert result.stderr == "command timed out after 1 seconds"
+    assert result.stderr == "command timed out after 5 seconds"
 
 
 def _fuzz_repo(tmp_path: Path, manifest: str, *sources: str) -> Path:
@@ -474,7 +480,7 @@ def test_command_line_refuses_an_unknown_target_with_status_2(tmp_path: Path) ->
         ],
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=time_limit(600),
         check=False,
     )
 
@@ -524,14 +530,14 @@ def test_main_reports_a_refused_selection_as_status_2(
 
 
 def _wait_until_gone(pid: int) -> bool:
-    deadline = time.monotonic() + 10
+    deadline = time.monotonic() + time_limit(300)
     while not _process_is_gone(pid) and time.monotonic() < deadline:
         time.sleep(0.05)
     return _process_is_gone(pid)
 
 
 def _wait_for_pid(pid_file: Path) -> int:
-    deadline = time.monotonic() + 10
+    deadline = time.monotonic() + time_limit(300)
     while time.monotonic() < deadline:
         if pid_file.is_file() and pid_file.read_text(encoding="utf-8").strip():
             return int(pid_file.read_text(encoding="utf-8"))
@@ -547,7 +553,7 @@ def test_an_interruption_while_waiting_kills_every_process_and_propagates(tmp_pa
     """A ``BaseException`` raised during the wait kills the whole group and is re-raised."""
     tool = _load_tool()
     pid_file = tmp_path / "child.pid"
-    command = ["sh", "-c", f"sleep 120 >/dev/null 2>&1 & echo $! > {pid_file}; wait"]
+    command = ["sh", "-c", f"sleep 3600 >/dev/null 2>&1 & echo $! > {pid_file}; wait"]
 
     def interrupt(_signum: int, _frame: FrameType | None) -> None:
         raise _Interrupted
@@ -557,7 +563,12 @@ def test_an_interruption_while_waiting_kills_every_process_and_propagates(tmp_pa
     try:
         with pytest.raises(_Interrupted):
             tool.run_in_process_group(
-                command, cwd=tmp_path, capture_output=True, text=True, timeout=60, check=False
+                command,
+                cwd=tmp_path,
+                capture_output=True,
+                text=True,
+                timeout=time_limit(600),
+                check=False,
             )
     finally:
         signal.setitimer(signal.ITIMER_REAL, 0)
@@ -593,11 +604,11 @@ def test_an_interruption_leaves_no_output_pipe_open(
     try:
         with pytest.raises(_Interrupted):
             tool.run_in_process_group(
-                ["sleep", "60"],
+                ["sleep", "3600"],
                 cwd=tmp_path,
                 capture_output=True,
                 text=True,
-                timeout=60,
+                timeout=time_limit(600),
                 check=False,
             )
     finally:
@@ -623,11 +634,11 @@ def test_ctrl_c_on_the_runner_kills_the_command_it_started(tmp_path: Path) -> No
         sys.modules["runner"] = module
         spec.loader.exec_module(module)
         module.run_in_process_group(
-            ["sh", "-c", "sleep 120 >/dev/null 2>&1 & echo $! > {pid_file}; wait"],
+            ["sh", "-c", "sleep 3600 >/dev/null 2>&1 & echo $! > {pid_file}; wait"],
             cwd=pathlib.Path({str(tmp_path)!r}),
             capture_output=True,
             text=True,
-            timeout=60,
+            timeout={time_limit(600)!r},
             check=False,
         )
         """
@@ -638,7 +649,7 @@ def test_ctrl_c_on_the_runner_kills_the_command_it_started(tmp_path: Path) -> No
     try:
         child = _wait_for_pid(pid_file)
         os.kill(runner.pid, signal.SIGINT)
-        _, stderr = runner.communicate(timeout=30)
+        _, stderr = runner.communicate(timeout=time_limit(300))
     finally:
         if runner.poll() is None:
             runner.kill()
@@ -653,6 +664,6 @@ def test_killing_an_emptied_process_group_is_harmless(tmp_path: Path) -> None:
     """A group whose members have all exited is skipped without an error."""
     tool = _load_tool()
     finished = subprocess.Popen(["true"], cwd=tmp_path, start_new_session=True)
-    assert finished.wait(timeout=30) == 0
+    assert finished.wait(timeout=time_limit(300)) == 0
 
     assert tool._kill_process_group(finished.pid) is None

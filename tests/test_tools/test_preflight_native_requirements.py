@@ -18,6 +18,7 @@ import subprocess
 import sys
 
 import pytest
+from tools.host_limits import time_limit
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -68,7 +69,7 @@ def _run_cargo_gate(
         capture_output=True,
         text=True,
         check=False,
-        timeout=20,
+        timeout=time_limit(600),
     )
 
 

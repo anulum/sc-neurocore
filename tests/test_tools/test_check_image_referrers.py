@@ -44,6 +44,7 @@ from tools.check_image_referrers import (
     main,
     summary,
 )
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[2]
 REPOSITORY = "anulum/sc-neurocore"
@@ -572,7 +573,7 @@ def test_the_script_runs_as_a_program(served: tuple[Origin, str]) -> None:
         ],
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=time_limit(600),
         check=False,
     )
     assert done.returncode == 0, done.stderr

@@ -19,6 +19,7 @@ from pathlib import Path
 import pytest
 
 from tools.engine_abi_contracts import JsonValue, differences, read_inventory, validate_json
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -49,7 +50,7 @@ def captured_contract_inventory(tmp_path_factory: pytest.TempPathFactory) -> byt
         cwd=ROOT,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(600),
         check=False,
     )
     assert result.returncode == 0, result.stderr
@@ -216,7 +217,7 @@ def test_cli_refuses_duplicate_capture_keys(
         cwd=ROOT,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(600),
         check=False,
     )
     assert result.returncode == 2
@@ -344,7 +345,7 @@ def test_cli_refuses_incomplete_identical_class_captures(live_capture: Path, fie
         cwd=ROOT,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(600),
         check=False,
     )
     assert result.returncode == 2

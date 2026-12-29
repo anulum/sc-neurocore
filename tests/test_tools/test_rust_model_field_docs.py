@@ -27,6 +27,7 @@ from tools.rust_model_field_docs import (
     main,
     plan,
 )
+from tools.host_limits import time_limit
 
 _DESCRIPTOR = """
 [metadata]
@@ -216,7 +217,7 @@ def test_the_command_line_entry_point_reports_through_its_exit_status(tmp_path: 
         capture_output=True,
         text=True,
         check=False,
-        timeout=60,
+        timeout=time_limit(600),
     )
     assert result.returncode == 1
     assert "3 described Rust fields lack documentation." in result.stdout

@@ -19,6 +19,7 @@ import pytest
 
 from sc_neurocore.accel import coba_lif as backends
 from sc_neurocore.neurons.models.coba_lif import COBALIFNeuron
+from tools.host_limits import time_limit
 
 _REPOSITORY = Path(__file__).resolve().parents[1]
 _COMPILED_BACKENDS = ("rust", "julia", "go", "mojo")
@@ -223,14 +224,14 @@ fn main() {{
         check=True,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(1800),
     )
     completed = subprocess.run(
         [str(binary)],
         check=True,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(600),
     )
     rows = [line.split() for line in completed.stdout.splitlines()]
     rust_events = [int(row[1]) for row in rows]

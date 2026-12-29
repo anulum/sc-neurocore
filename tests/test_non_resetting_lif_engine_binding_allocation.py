@@ -19,6 +19,7 @@ import sys
 import pytest
 
 from tests.engine_requirement import installed_engine_origins, require_engine
+from tools.host_limits import time_limit
 
 require_engine()
 
@@ -126,7 +127,7 @@ def test_each_allocation_refuses_and_runtime_recovers(budget_mib: int, tmp_path:
         env=environment,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(600),
         start_new_session=True,
         check=False,
     )

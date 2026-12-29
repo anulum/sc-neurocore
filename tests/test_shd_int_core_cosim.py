@@ -23,9 +23,10 @@ import pytest
 
 from tools import cosim_shd_int_core as cosim
 from tools import shd_int_reference as ref
+from tools.host_limits import time_limit
 
 # Generous per-step deadline for the build and for one simulation of the samples below.
-SIM_TIMEOUT_S = 900.0
+SIM_TIMEOUT_S = time_limit(1800)
 Z1 = np.zeros(ref.N_INPUT, dtype=np.int64)
 Z2 = np.zeros(ref.N_HIDDEN, dtype=np.int64)
 
@@ -197,4 +198,8 @@ def test_stimulus_writer_rejects_counts_outside_four_bits(tmp_path: Path) -> Non
 def test_simulate_requires_a_positive_deadline() -> None:
     """Simulation refuses a deadline that is not positive."""
     with pytest.raises(ValueError):
-        cosim.simulate(_random(0), [np.zeros((1, 140), dtype=np.int64)], timeout_seconds=0)
+        cosim.simulate(
+            _random(0),
+            [np.zeros((1, 140), dtype=np.int64)],
+            timeout_seconds=0,  # expires: zero is refused
+        )

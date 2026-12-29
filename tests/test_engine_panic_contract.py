@@ -21,13 +21,18 @@ import subprocess
 import sys
 import tomllib
 from pathlib import Path
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def _child(code: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [sys.executable, "-c", code], capture_output=True, text=True, timeout=120, check=False
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        timeout=time_limit(1800),
+        check=False,
     )
 
 

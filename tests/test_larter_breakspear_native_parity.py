@@ -24,6 +24,7 @@ from sc_neurocore.neurons.models.sc_decoupled_adaptation_ion_mass import (
     SCDecoupledAdaptationIonMassNeuron,
 )
 from tests.julia_requirement import require_julia_executable
+from tools.host_limits import time_limit
 
 _ROOT = Path(__file__).resolve().parents[1]
 _SOURCE = np.array([0.10851023903311285, 0.10395561081677293, 0.10024082963711924])
@@ -77,7 +78,7 @@ def test_julia_dual_identity_parity(
             check=True,
             capture_output=True,
             text=True,
-            timeout=60,
+            timeout=time_limit(600),
         ).stdout
     )
     np.testing.assert_allclose(values, expected, rtol=0, atol=2e-12)
@@ -104,7 +105,7 @@ def test_mojo_dual_identity_parity(tmp_path: Path, filename: str, expected: np.n
             str(binary),
         ]
     )
-    subprocess.run(command, check=True, timeout=60)
+    subprocess.run(command, check=True, timeout=time_limit(600))
     values = [
         float(value)
         for value in subprocess.run(
@@ -112,7 +113,7 @@ def test_mojo_dual_identity_parity(tmp_path: Path, filename: str, expected: np.n
             check=True,
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=time_limit(600),
         )
         .stdout.splitlines()[0]
         .split()

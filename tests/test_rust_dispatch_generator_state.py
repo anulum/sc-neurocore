@@ -32,6 +32,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from tools.host_limits import time_limit
 
 _REPO = Path(__file__).resolve().parents[1]
 
@@ -68,7 +69,7 @@ def _run(seed: int, backend: str) -> dict[str, object]:
         [sys.executable, "-c", _SCRIPT, str(seed), backend],
         capture_output=True,
         text=True,
-        timeout=300,
+        timeout=time_limit(1800),
         cwd=_REPO,
         env={"PYTHONPATH": str(_REPO / "src"), "PATH": ""},
         check=True,

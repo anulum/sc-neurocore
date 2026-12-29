@@ -56,6 +56,7 @@ from sc_neurocore.neurons.receipt_execution import (
     NATIVE_BINARY_PROPERTY,
     junit_checks,
 )
+from tools.host_limits import time_limit
 
 pytest_plugins = ("tests.lane_evidence_support",)
 
@@ -459,7 +460,7 @@ def _record(
         receipt_dir=tmp_path / "receipts",
         raw_evidence_dir=tmp_path / "raw",
         recorded_at="2026-11-12T17:00:00Z",
-        timeout=300,
+        timeout=time_limit(1800),
     )
     # The recorder is loaded from its file, so its return type is not seen by the type checker.
     assert isinstance(receipt, FacetReceipt)

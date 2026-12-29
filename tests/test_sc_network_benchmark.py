@@ -24,6 +24,7 @@ from typing import TypedDict, cast
 import pytest
 
 from tests.engine_requirement import require_engine
+from tools.host_limits import time_limit
 
 require_engine()
 
@@ -107,7 +108,7 @@ def test_cli_retains_every_numpy_and_native_repetition(
         capture_output=True,
         text=True,
         check=True,
-        timeout=120,
+        timeout=time_limit(1800),
     )
     after = datetime.now(timezone.utc)
     report = cast(_Report, json.loads(output.read_text(encoding="utf-8")))

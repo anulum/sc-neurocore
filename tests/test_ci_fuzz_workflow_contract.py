@@ -30,6 +30,7 @@ from typing import Any, cast
 
 import pytest
 import yaml
+from tools.host_limits import time_limit
 
 _ROOT = Path(__file__).resolve().parents[1]
 _WORKFLOW = _ROOT / ".github" / "workflows" / "fuzz.yml"
@@ -109,7 +110,7 @@ def _run_fuzz_step(tmp_path: Path, crashing: list[str]) -> tuple[int, list[str],
         env=env,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=time_limit(600),
         check=False,
     )
     ran = log.read_text(encoding="utf-8").split() if log.exists() else []
@@ -195,7 +196,7 @@ def test_an_invalid_time_budget_is_refused_before_fuzzing(tmp_path: Path, budget
         env={**os.environ, "MAX_TOTAL_TIME": budget},
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=time_limit(600),
         check=False,
     )
     assert done.returncode != 0

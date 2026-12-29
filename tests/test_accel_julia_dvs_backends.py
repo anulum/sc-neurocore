@@ -21,6 +21,7 @@ from sc_neurocore.datasets.manifest import SampleRecord
 from sc_neurocore.studio.platform.storage_event_worker_configuration import EventWorkerConfiguration
 import subprocess
 from tests.julia_runtimes import require_julia_runtime
+from tools.host_limits import time_limit
 
 
 @pytest.fixture(scope="module", params=["1.11", "release"])
@@ -35,7 +36,7 @@ def julia_dvs_executable(request: pytest.FixtureRequest) -> Path:
             "print(joinpath(Sys.BINDIR, Base.julia_exename()))",
         ],
         text=True,
-        timeout=20,
+        timeout=time_limit(600),
     )
     executable = Path(result).resolve()
     assert executable.is_absolute() and executable.is_file()

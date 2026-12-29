@@ -23,6 +23,7 @@ from tests.test_record_readiness_receipt import (
     recording_checkout as recording_checkout,
     run_publisher,
 )
+from tools.host_limits import time_limit
 
 
 def test_refresh_recovers_a_missing_view_without_recording(recording_checkout: Path) -> None:
@@ -49,7 +50,7 @@ def test_refresh_public_api_keeps_the_same_catalogue_views(recording_checkout: P
         env=checkout_environment(recording_checkout),
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=time_limit(600),
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
@@ -108,7 +109,7 @@ def test_existing_ownership_sidecar_is_preserved(recording_checkout: Path) -> No
         env=checkout_environment(recording_checkout),
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(600),
         check=False,
     )
     assert result.returncode == 2, result.stdout + result.stderr
@@ -137,7 +138,7 @@ def test_cosim_floor_refuses_a_changed_shared_compiler(recording_checkout: Path)
         env=checkout_environment(recording_checkout),
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(600),
         check=False,
     )
     assert result.returncode == 1, result.stdout + result.stderr

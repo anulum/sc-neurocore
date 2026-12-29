@@ -25,6 +25,7 @@ import pytest
 from sc_neurocore.accel import adaptive_threshold_if as public_backend
 from tests.single_neuron_batches import single_neuron_kernel
 from tools.ci_workflow_inventory import ci_job_text
+from tools.host_limits import time_limit
 
 _ROOT = Path(__file__).resolve().parents[1]
 _BACKENDS = ("go", "mojo")
@@ -376,7 +377,7 @@ def test_mojo_llvm_uses_signed_32_bit_count_and_status(tmp_path: Path, pixi_cli:
         check=True,
         capture_output=True,
         text=True,
-        timeout=180,
+        timeout=time_limit(1800),
     )
     llvm = llvm_path.read_text(encoding="utf-8")
     signature = re.search(

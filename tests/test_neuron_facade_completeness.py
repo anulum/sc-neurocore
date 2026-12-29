@@ -34,6 +34,7 @@ from sc_neurocore import neurons as facade
 from sc_neurocore.neurons import models as py_models
 from tests.engine_requirement import require_engine
 from tests.studio_reduced_interpreter import reduced_interpreter
+from tools.host_limits import time_limit
 
 _ROOT = Path(__file__).resolve().parents[1]
 _STEPS = 500
@@ -143,7 +144,7 @@ def _resolved_modules(env_extra: dict[str, str], python: Path | None = None) -> 
         capture_output=True,
         text=True,
         env=env,
-        timeout=600,
+        timeout=time_limit(1800),
     ).stdout
     return cast(dict[str, str], json.loads(out.strip().splitlines()[-1]))
 

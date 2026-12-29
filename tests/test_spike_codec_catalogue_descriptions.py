@@ -25,6 +25,7 @@ from sc_neurocore.spike_codec import (
     list_codec_descriptors,
     list_codecs,
 )
+from tools.host_limits import time_limit
 
 
 def test_cold_static_discovery_does_not_import_optional_backends() -> None:
@@ -53,7 +54,7 @@ assert "sc_neurocore.spike_codec.registry" not in sys.modules
         [sys.executable, "-I", "-B", "-c", program],
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(600),
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr

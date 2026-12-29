@@ -25,6 +25,7 @@ import tomllib
 from typing import Any, cast
 
 import yaml
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[1]
 CI_COMMAND = "ruff check --isolated --no-cache --ignore-noqa --select F403,F405 ."
@@ -82,7 +83,7 @@ def _ruff(arguments: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
         cwd=cwd,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(1800),
         check=False,
     )
 

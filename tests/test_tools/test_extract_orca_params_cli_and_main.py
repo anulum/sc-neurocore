@@ -24,6 +24,7 @@ from extract_orca_params_support import (
 from pathlib import (
     Path,
 )
+from tools.host_limits import time_limit
 
 
 def test_cli_writes_deterministic_json_file(tmp_path: Path) -> None:
@@ -35,7 +36,7 @@ def test_cli_writes_deterministic_json_file(tmp_path: Path) -> None:
         [sys.executable, str(TOOL), "--input", str(out), "--output", str(target)],
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(600),
         cwd=REPO,
     )
 
@@ -45,7 +46,7 @@ def test_cli_writes_deterministic_json_file(tmp_path: Path) -> None:
         [sys.executable, str(TOOL), "--input", str(out), "--output", str(target)],
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(600),
         cwd=REPO,
     )
     assert target.read_bytes() == first
@@ -61,7 +62,7 @@ def test_cli_stdout_when_no_output(tmp_path: Path) -> None:
         [sys.executable, str(TOOL), "--input", str(out)],
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(600),
         cwd=REPO,
     )
 
@@ -79,7 +80,7 @@ def test_cli_fails_closed_without_writing(tmp_path: Path) -> None:
         [sys.executable, str(TOOL), "--input", str(out), "--output", str(target)],
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(600),
         cwd=REPO,
     )
 

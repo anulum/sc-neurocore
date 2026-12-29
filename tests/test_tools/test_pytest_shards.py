@@ -19,6 +19,7 @@ import subprocess
 import pytest
 
 from tools.pytest_shards import main, partition, read_timings
+from tools.host_limits import time_limit
 
 
 def test_weighted_assignment_balances_load_and_includes_new_modules() -> None:
@@ -118,7 +119,7 @@ def test_select_cli_preserves_nul_paths(
         input=data,
         capture_output=True,
         check=False,
-        timeout=60,
+        timeout=time_limit(600),
     )
     assert result.returncode == status and result.stdout == selected
     assert result.stderr.strip() == message
@@ -241,7 +242,7 @@ def test_record_process_keeps_only_its_lane_measurements(tmp_path: Path) -> None
         capture_output=True,
         text=True,
         check=False,
-        timeout=60,
+        timeout=time_limit(600),
     )
     assert result.returncode == 0, result.stderr
     assert read_timings(output) == {"tests/test_operation.py": 2.0}

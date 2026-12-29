@@ -128,7 +128,11 @@ def test_a_directory_outside_git_is_refused_as_unavailable(
 
 
 @pytest.mark.parametrize(
-    "error", [OSError("no git"), subprocess.TimeoutExpired(cmd="git", timeout=60)]
+    "error",
+    [
+        OSError("no git"),
+        subprocess.TimeoutExpired(cmd="git", timeout=60),  # expires: only a sample of the error
+    ],
 )
 def test_git_that_cannot_run_is_refused(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, error: Exception

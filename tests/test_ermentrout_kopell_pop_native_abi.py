@@ -26,6 +26,7 @@ from sc_neurocore.accel import ermentrout_kopell_pop as public_backend
 from tests.native_lane_requirement import require_native_lane
 from tests.population_kernels import population_kernel
 from tools.ci_workflow_inventory import ci_job_text
+from tools.host_limits import time_limit
 
 _ROOT = Path(__file__).resolve().parents[1]
 _BACKENDS = ("go", "mojo")
@@ -286,7 +287,7 @@ def test_mojo_llvm_uses_signed_32_bit_count_and_status(tmp_path: Path, pixi_cli:
         check=True,
         capture_output=True,
         text=True,
-        timeout=180,
+        timeout=time_limit(1800),
     )
     llvm = llvm_path.read_text(encoding="utf-8")
     signature = re.search(

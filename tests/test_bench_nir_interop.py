@@ -19,6 +19,7 @@ import sys
 
 import pytest
 import sc_neurocore
+from tools.host_limits import time_limit
 
 pytest.importorskip("snntorch")
 pytest.importorskip("nirtorch")
@@ -69,7 +70,7 @@ def test_real_framework_benchmark_checks_each_path_before_reporting_times(tmp_pa
         env=env,
         capture_output=True,
         text=True,
-        timeout=45,
+        timeout=time_limit(600),
     )
     assert result.returncode == 0, result.stdout + result.stderr
     report = json.loads(output.read_text())

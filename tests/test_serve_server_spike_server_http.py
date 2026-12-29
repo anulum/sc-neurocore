@@ -18,6 +18,7 @@ import pytest
 
 from sc_neurocore.serve import SpikeServer
 from tests.serve_server_support import _HTTP_PORT, MockNetwork, _get, _post
+from tools.host_limits import time_limit
 
 
 @pytest.fixture(scope="module")
@@ -88,7 +89,7 @@ class TestSpikeServerHTTP:
             method="POST",
         )
         try:
-            urllib.request.urlopen(req, timeout=5)
+            urllib.request.urlopen(req, timeout=time_limit(300))
             pytest.fail("Should have raised")
         except urllib.error.HTTPError as e:
             assert e.code == 400

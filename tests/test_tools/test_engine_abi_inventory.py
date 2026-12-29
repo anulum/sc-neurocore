@@ -22,6 +22,7 @@ from pathlib import Path
 import pytest
 
 from tools import engine_abi_inventory
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[2]
 TOOL = ROOT / "tools/engine_abi_inventory.py"
@@ -48,7 +49,7 @@ def run_cli(*args: str, env: dict[str, str] | None = None) -> subprocess.Complet
         env=env,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(600),
         check=False,
     )
 

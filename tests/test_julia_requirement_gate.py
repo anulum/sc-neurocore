@@ -42,6 +42,7 @@ from tests.julia_requirement import (
     require_julia_package,
 )
 from tools.ci_workflow_inventory import ci_workflow_envs
+from tools.host_limits import time_limit
 
 _ROOT = Path(__file__).resolve().parents[1]
 
@@ -309,7 +310,7 @@ def test_collection_leaves_a_project_needing_resolution_unchanged(tmp_path: Path
         env=_environment_for(project),
         capture_output=True,
         text=True,
-        timeout=600,
+        timeout=time_limit(1800),
         check=False,
     )
     assert completed.returncode == 0, completed.stdout[-2000:] + completed.stderr[-2000:]
@@ -350,7 +351,7 @@ def _guard_in_a_fresh_interpreter(project: Path, environment: dict[str, str]) ->
         env=_environment_for(project),
         capture_output=True,
         text=True,
-        timeout=600,
+        timeout=time_limit(1800),
         check=True,
     )
     result: dict[str, object] = json.loads(completed.stdout.splitlines()[-1])

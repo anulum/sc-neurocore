@@ -22,6 +22,7 @@ from sc_neurocore.accel.mojo.isa_baseline import pin_isa
 from sc_neurocore.neurons.models.bertram_phantom import BertramPhantomBurster
 from sc_neurocore.neurons.models.sc_three_state_phantom import SCThreeStatePhantomBurster
 from tests.julia_requirement import require_julia_executable
+from tools.host_limits import time_limit
 
 _ROOT = Path(__file__).resolve().parents[1]
 _EXPECTED = np.array(
@@ -58,7 +59,7 @@ def test_julia_source_mirror_matches_python() -> None:
         check=True,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=time_limit(600),
     ).stdout
     values = json.loads(output)
     np.testing.assert_allclose(values[:4], _EXPECTED, rtol=0, atol=_NATIVE_ATOL)
@@ -73,10 +74,10 @@ def test_mojo_source_mirror_matches_python(tmp_path: Path) -> None:
     subprocess.run(
         pin_isa(["mojo", "build", str(kernel), "-o", str(binary)]),
         check=True,
-        timeout=60,
+        timeout=time_limit(600),
     )
     output = subprocess.run(
-        [str(binary)], check=True, capture_output=True, text=True, timeout=20
+        [str(binary)], check=True, capture_output=True, text=True, timeout=time_limit(600)
     ).stdout.split()
     values = [float(value) for value in output]
     np.testing.assert_allclose(values[:4], _LONG_EXPECTED, rtol=0, atol=5e-9)
@@ -105,7 +106,7 @@ def test_sc_julia_compatibility_mirror() -> None:
             check=True,
             capture_output=True,
             text=True,
-            timeout=60,
+            timeout=time_limit(600),
         ).stdout
     )
     np.testing.assert_allclose(values[:3], _SC_EXPECTED, rtol=0, atol=2e-12)
@@ -120,12 +121,12 @@ def test_sc_mojo_compatibility_mirror(tmp_path: Path) -> None:
     subprocess.run(
         pin_isa(["mojo", "build", str(kernel), "-o", str(binary)]),
         check=True,
-        timeout=60,
+        timeout=time_limit(600),
     )
     values = [
         float(value)
         for value in subprocess.run(
-            [str(binary)], check=True, capture_output=True, text=True, timeout=20
+            [str(binary)], check=True, capture_output=True, text=True, timeout=time_limit(600)
         ).stdout.split()
     ]
     np.testing.assert_allclose(values[:3], _SC_LONG_EXPECTED, rtol=0, atol=2e-11)

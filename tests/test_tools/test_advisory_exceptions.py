@@ -55,6 +55,7 @@ from tools.security_scan.advisory_exceptions import (
     newer_vendor_releases,
     read_url,
 )
+from tools.host_limits import time_limit
 
 RECORDED = ROOT / "tests/fixtures/grype_conda_python_3_15_0_cve_2025_15367.json"
 SOURCE = (
@@ -140,7 +141,7 @@ def vendor_source(url: str, digest: str) -> bytes:
     bytes
         The verified file.
     """
-    with urllib.request.urlopen(url, timeout=30) as response:  # nosec B310
+    with urllib.request.urlopen(url, timeout=time_limit(300)) as response:
         payload = response.read(SOURCE_READ_LIMIT)
     assert hashlib.sha256(payload).hexdigest() == digest
     return bytes(payload)
@@ -190,14 +191,14 @@ def test_recorded_finding_cannot_outlive_its_exact_vendor_proof(
         ["git", "init", "--initial-branch=main", str(checkout)],
         capture_output=True,
         check=True,
-        timeout=30,
+        timeout=time_limit(600),
     )
     subprocess.run(
         ["git", "add", "requirements", LOCK],
         cwd=checkout,
         capture_output=True,
         check=True,
-        timeout=30,
+        timeout=time_limit(600),
     )
     record = load_exceptions(table.read_bytes())[0]
     proof = prefix / record["proof_path"]
@@ -312,14 +313,14 @@ def test_exception_for_an_unaudited_lock_is_refused(tmp_path: Path) -> None:
         ["git", "init", "--initial-branch=main", str(checkout)],
         capture_output=True,
         check=True,
-        timeout=30,
+        timeout=time_limit(600),
     )
     subprocess.run(
         ["git", "add", "requirements", LOCK],
         cwd=checkout,
         capture_output=True,
         check=True,
-        timeout=30,
+        timeout=time_limit(600),
     )
     with pytest.raises(ValueError, match="unaudited lock"):
         conda_lock_decision(checkout, LOCK, [match], {artifact["id"]: artifact}, tmp_path)
@@ -451,7 +452,7 @@ def unreleased_checkout(
         ["git", "init", "--initial-branch=main", str(checkout)],
         ["git", "add", "requirements", LOCK],
     ):
-        subprocess.run(argv, cwd=checkout, capture_output=True, check=True, timeout=30)
+        subprocess.run(argv, cwd=checkout, capture_output=True, check=True, timeout=time_limit(600))
     record = load_exceptions(table.read_bytes())[0]
     proof = prefix / record["proof_path"]
     proof.parent.mkdir(parents=True)
@@ -736,7 +737,7 @@ def scripted_server(outcomes: list[Outcome]) -> Iterator[tuple[str, _ScriptedSer
     finally:
         server.shutdown()
         server.server_close()
-        thread.join(timeout=10)
+        thread.join(timeout=time_limit(300))
 
 
 @pytest.mark.parametrize(
@@ -1110,7 +1111,7 @@ def test_backported_fix_holds_only_for_the_release_that_carries_it(
         ["git", "init", "--initial-branch=main", str(checkout)],
         ["git", "add", "requirements", LOCK],
     ):
-        subprocess.run(argv, cwd=checkout, capture_output=True, check=True, timeout=30)
+        subprocess.run(argv, cwd=checkout, capture_output=True, check=True, timeout=time_limit(600))
     proof = prefix / proof_path
     proof.parent.mkdir(parents=True)
     proof.write_bytes(vendor_source(source, digest))

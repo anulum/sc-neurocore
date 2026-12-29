@@ -19,6 +19,7 @@ import subprocess
 import sys
 
 import pytest
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize(
@@ -73,7 +74,11 @@ def test_container_build_jobs_preserve_defaults_or_forward_explicit_limits(
     probe = "import json,os; print(json.dumps([os.environ.get(k) for k in " + repr(keys) + "]))"
     script = setup + "\nexec " + shlex.quote(sys.executable) + " -c " + shlex.quote(probe)
     result = subprocess.run(
-        [shell, "-ec", script], env=environment, capture_output=True, text=True, timeout=20
+        [shell, "-ec", script],
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=time_limit(600),
     )
     result.check_returncode()
     assert json.loads(result.stdout) == expected

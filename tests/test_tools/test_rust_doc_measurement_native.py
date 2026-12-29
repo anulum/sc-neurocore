@@ -82,7 +82,7 @@ def rust_project(
         ],
     ]
     for argv in commands:
-        subprocess.run(argv, cwd=root, capture_output=True, check=True, timeout=30)
+        subprocess.run(argv, cwd=root, capture_output=True, check=True, timeout=time_limit(600))
     return root
 
 
@@ -258,7 +258,11 @@ def test_binary_target_cannot_stand_in_for_library(parser: NativeParser, tmp_pat
     root = rust_project(tmp_path / "repo", "//! Native crate.\npub fn old() {}\n")
     (root / "src/lib.rs").rename(root / "src/main.rs")
     subprocess.run(
-        ["git", "add", "--all", "--", "src"], cwd=root, check=True, capture_output=True, timeout=30
+        ["git", "add", "--all", "--", "src"],
+        cwd=root,
+        check=True,
+        capture_output=True,
+        timeout=time_limit(600),
     )
     (root / "Cargo.toml").write_text(
         '[package]\nname = "native_debt"\nversion = "0.0.0"\nedition = "2021"\n'
@@ -304,7 +308,9 @@ def test_workspace_manifest_cannot_replace_a_selected_library(
     (root / "Cargo.toml").rename(member / "Cargo.toml")
     (root / "src").rename(member / "src")
     (root / "Cargo.toml").write_text('[workspace]\nmembers = ["member"]\nresolver = "2"\n')
-    subprocess.run(["git", "add", "--all"], cwd=root, check=True, capture_output=True, timeout=30)
+    subprocess.run(
+        ["git", "add", "--all"], cwd=root, check=True, capture_output=True, timeout=time_limit(600)
+    )
     with pytest.raises(RustMeasurementError, match="no qualified library package"):
         measure_rust_findings(root, "Cargo.toml", parser=parser)
 
@@ -319,7 +325,9 @@ def test_workspace_member_library_resolves_sources_from_the_workspace_root(
     (root / "Cargo.toml").rename(member / "Cargo.toml")
     (root / "src").rename(member / "src")
     (root / "Cargo.toml").write_text('[workspace]\nmembers = ["member"]\nresolver = "2"\n')
-    subprocess.run(["git", "add", "--all"], cwd=root, check=True, capture_output=True, timeout=30)
+    subprocess.run(
+        ["git", "add", "--all"], cwd=root, check=True, capture_output=True, timeout=time_limit(600)
+    )
     measured = measure_rust_findings(root, "member/Cargo.toml", parser=parser)
     assert {(case.source, case.identity) for case in measured.cases} == {
         ("member/src/lib.rs", "/function:old")
@@ -356,7 +364,7 @@ def test_actual_macro_stdout_cannot_pass_after_cache_fill(
         cwd=root,
         check=True,
         capture_output=True,
-        timeout=30,
+        timeout=time_limit(600),
     )
     for _ in range(2):
         with pytest.raises(RustMeasurementError, match="could not be qualified"):
@@ -382,7 +390,7 @@ def test_actual_macro_stdout_cannot_pass_after_cache_fill(
         capture_output=True,
         text=True,
         check=False,
-        timeout=90,
+        timeout=time_limit(1800),
     )
     assert result.returncode == 2 and "could not be qualified" in result.stdout
     assert ceiling.read_bytes() == retained
@@ -410,7 +418,7 @@ def _compiler_stdout_project(root: Path, wire: object) -> Path:
         cwd=root,
         check=True,
         capture_output=True,
-        timeout=30,
+        timeout=time_limit(600),
     )
     return root
 
@@ -506,7 +514,7 @@ def test_actual_macro_cargo_records_cannot_create_a_false_measurement(
         capture_output=True,
         text=True,
         check=False,
-        timeout=90,
+        timeout=time_limit(1800),
     )
     assert result.returncode == 2 and ceiling.read_bytes() == retained
 

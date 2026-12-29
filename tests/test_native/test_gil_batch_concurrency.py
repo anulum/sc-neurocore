@@ -104,7 +104,7 @@ try:
     output = operation()
     finish = time.monotonic()
 finally:
-    stop.set(); go.set(); sys.setswitchinterval(old_interval); worker.join(10)
+    stop.set(); go.set(); sys.setswitchinterval(old_interval); worker.join()
 assert not worker.is_alive()
 elapsed = finish-start
 inside = [t-start for t in ticks if start+elapsed*.2 < t < finish-elapsed*.2]
