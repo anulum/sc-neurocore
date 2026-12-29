@@ -10,12 +10,17 @@
 
 from __future__ import annotations
 
+import re
+from pathlib import Path
+
+from tests.neuron_rtl_support import needs_icarus, simulate
+
 
 class TestFormalEquivalence:
-    """Formal equivalence proof skeleton."""
+    """Outline of an equivalence argument."""
 
     def test_basic_sketch(self) -> None:
-        """The proof sketch has steps and an assertion."""
+        """The outline has steps and an assertion."""
         from sc_neurocore.compiler.intelligence import (
             generate_equivalence_sketch,
         )
@@ -51,3 +56,43 @@ class TestFormalEquivalence:
         s = generate_equivalence_sketch("sc_lif", {"v": "a + b"})
         assert "assert property" in s.assertions[0]
         assert "posedge clk" in s.assertions[0]
+
+    def test_the_estimate_is_one_step_of_the_format_for_each_operation(self) -> None:
+        """The circuit cuts the lower bits, so an operation can lose almost a whole step."""
+        from sc_neurocore.compiler.intelligence import generate_equivalence_sketch
+
+        s = generate_equivalence_sketch("sc_lif", {"v": "a + b * c", "u": "-v / d"}, fraction=8)
+        assert s.quantisation_bound == 4 / 256
+        assert "estimated" in s.proof_steps[-1]
+        assert "has to confirm it" in s.proof_steps[-1]
+
+    @needs_icarus
+    def test_the_template_accepts_the_estimate_and_no_more(self, tmp_path: Path) -> None:
+        """The compared expression holds up to three steps in both directions and fails at four."""
+        from sc_neurocore.compiler.intelligence import generate_equivalence_sketch
+
+        s = generate_equivalence_sketch("sc_lif", {"v": "a + b * c - d"})
+        found = re.fullmatch(
+            r"assert property \(@\(posedge clk\) disable iff \(rst\) (.+)\);", s.assertions[0]
+        )
+        assert found is not None
+        bench = f"""
+module bench;
+    reg signed [15:0] v_next, v_ref;
+    integer reference, difference;
+    initial begin
+        for (reference = -32764; reference <= 32763; reference = reference + 65527)
+            for (difference = -4; difference <= 4; difference = difference + 1) begin
+                v_ref = reference;
+                v_next = reference + difference;
+                $display("%0d %0d", difference, {found[1]});
+            end
+        v_ref = -32768;
+        v_next = 32767;
+        $display("wrapped %0d", {found[1]});
+        $finish(0);
+    end
+endmodule
+"""
+        lines = [f"{d} {int(abs(d) <= 3)}" for d in range(-4, 5)]
+        assert simulate(tmp_path, bench) == [*lines, *lines, "wrapped 0"]

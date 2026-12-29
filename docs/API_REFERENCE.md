@@ -19596,7 +19596,7 @@ Model whether an energy harvester can sustain the neural workload.
 ## Module `compiler.intelligence.equivalence_sketch`
 
 ### Class `EquivalenceSketch`
-Formal equivalence proof skeleton between ODE and RTL.
+Outline of an equivalence argument between ODE and RTL.
 
 Attributes
 ----------
@@ -19605,18 +19605,20 @@ module_name : str
 equations : dict&#91;str, str&#93;
     Source ODE equations.
 assertions : list&#91;str&#93;
-    SVA assertion strings for equivalence checking.
+    SVA templates that compare the signed words ``<state>_next`` and ``<state>_ref``; the
+    reader's own bench declares them.
 proof_steps : list&#91;str&#93;
-    Human-readable proof argument steps.
+    Human-readable steps of the argument.
 quantisation_bound : float
-    Maximum quantisation error bound.
+    Estimate of the error of one step, one least significant bit for each operation.
 
 
 ### Function `generate_equivalence_sketch(module_name, equations, *, data_width, fraction)`
-Generate a formal equivalence proof sketch for ODE→RTL translation.
+Generate the outline of an equivalence argument for ODE→RTL translation.
 
-Produces a structured argument that the compiled Verilog computes
-the same function as the source ODE within quantisation error.
+The estimate counts the operations of the equations. The circuit cuts the bits below the
+format, so one operation loses less than one least significant bit. A factor above 1 enlarges
+an earlier error, which the estimate does not follow.
 
 Parameters
 ----------
@@ -19624,15 +19626,15 @@ module_name : str
     Module name.
 equations : dict&#91;str, str&#93;
     ODE equations.
-data_width : int
+data_width : int, default=16
     Fixed-point total width.
-fraction : int
+fraction : int, default=8
     Fractional bits.
 
 Returns
 -------
 EquivalenceSketch
-    Proof skeleton with SVA assertions.
+    Steps, estimate and assertion templates.
 
 ---
 

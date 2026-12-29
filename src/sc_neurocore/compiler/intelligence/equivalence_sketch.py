@@ -6,10 +6,11 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Formal equivalence sketch
 
-"""Formal equivalence proof skeleton between ODE and RTL.
+"""Outline of an equivalence argument between ODE and RTL.
 
-This produces the analytic argument (quantisation-error bound + SVA assertion
-strings) that a compiled module tracks its source ODE within fixed-point error.
+This writes down the analytic argument (an estimate of the fixed-point error and SVA
+assertion templates) that a compiled module tracks its source ODE. It reads no RTL and
+proves nothing.
 For a *machine-checked* RTL↔RTL proof that a generated module matches an
 independent reference for every input up to a bounded depth — actually running a
 miter through SymbiYosys — use
@@ -25,7 +26,7 @@ from sc_neurocore.hdl_gen._ident import checked_states, comment_text, sanitize_i
 
 @dataclass
 class EquivalenceSketch:
-    """Formal equivalence proof skeleton between ODE and RTL.
+    """Outline of an equivalence argument between ODE and RTL.
 
     Attributes
     ----------
@@ -34,11 +35,12 @@ class EquivalenceSketch:
     equations : dict[str, str]
         Source ODE equations.
     assertions : list[str]
-        SVA assertion strings for equivalence checking.
+        SVA templates that compare the signed words ``<state>_next`` and ``<state>_ref``; the
+        reader's own bench declares them.
     proof_steps : list[str]
-        Human-readable proof argument steps.
+        Human-readable steps of the argument.
     quantisation_bound : float
-        Maximum quantisation error bound.
+        Estimate of the error of one step, one least significant bit for each operation.
     """
 
     module_name: str
@@ -55,10 +57,11 @@ def generate_equivalence_sketch(
     data_width: int = 16,
     fraction: int = 8,
 ) -> EquivalenceSketch:
-    """Generate a formal equivalence proof sketch for ODE→RTL translation.
+    """Generate the outline of an equivalence argument for ODE→RTL translation.
 
-    Produces a structured argument that the compiled Verilog computes
-    the same function as the source ODE within quantisation error.
+    The estimate counts the operations of the equations. The circuit cuts the bits below the
+    format, so one operation loses less than one least significant bit. A factor above 1 enlarges
+    an earlier error, which the estimate does not follow.
 
     Parameters
     ----------
@@ -66,21 +69,21 @@ def generate_equivalence_sketch(
         Module name.
     equations : dict[str, str]
         ODE equations.
-    data_width : int
+    data_width : int, default=16
         Fixed-point total width.
-    fraction : int
+    fraction : int, default=8
         Fractional bits.
 
     Returns
     -------
     EquivalenceSketch
-        Proof skeleton with SVA assertions.
+        Steps, estimate and assertion templates.
     """
     module_name = sanitize_ident(module_name, "module name")
     checked_states(equations)
     lsb = 2.0 ** (-fraction)
     max_val = 2.0 ** (data_width - fraction - 1) - lsb
-    q_bound = lsb / 2  # half-LSB quantisation error
+    q_bound = lsb  # the datapath truncates
 
     proof_steps = [
         f"1. Source ODE: {len(equations)} state variable(s)",
@@ -92,10 +95,10 @@ def generate_equivalence_sketch(
         [
             f"2. Fixed-point format: Q{data_width - fraction - 1}.{fraction} "
             f"({data_width}-bit, LSB = {lsb})",
-            f"3. Quantisation error bound: ε ≤ {q_bound} per operation",
+            f"3. The circuit truncates: the error of one operation is below ε = {q_bound}",
             f"4. Range: [{-max_val - lsb}, {max_val}]",
-            "5. Each arithmetic operation introduces ≤ ε truncation error",
-            "6. For N chained operations, total error ≤ N × ε",
+            "5. Assumption: no factor above 1 enlarges an earlier error",
+            "6. Then N operations together stay below N × ε",
         ]
     )
 
@@ -107,11 +110,11 @@ def generate_equivalence_sketch(
 
     accumulated_bound = total_ops * q_bound
     proof_steps.append(
-        f"7. Total operations: {total_ops}, accumulated bound: {accumulated_bound:.2e}"
+        f"7. Total operations: {total_ops}, accumulated estimate: {accumulated_bound:.2e}"
     )
     proof_steps.append(
-        "8. CONCLUSION: RTL output matches ODE within accumulated "
-        f"quantisation bound ε_total = {accumulated_bound:.2e}"
+        f"8. CONCLUSION: estimated error of one step ε_total = {accumulated_bound:.2e}; "
+        "a proof or a co-simulation has to confirm it"
     )
 
     # SVA assertions
@@ -119,7 +122,7 @@ def generate_equivalence_sketch(
     for sv in equations:
         assertions.append(
             f"assert property (@(posedge clk) disable iff (rst) "
-            f"|{sv}_next - {sv}_ref| <= {int(accumulated_bound * (1 << fraction))});"
+            f"{sv}_next - {sv}_ref <= {total_ops} && {sv}_ref - {sv}_next <= {total_ops});"
         )
 
     return EquivalenceSketch(

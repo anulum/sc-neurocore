@@ -46,11 +46,11 @@ for step in sketch.proof_steps[:4]:
 ```
 
 ```text
-0.0078125
+0.015625
 1. Source ODE: 1 state variable(s)
    v' = -(v - v_rest) / tau + I
 2. Fixed-point format: Q7.8 (16-bit, LSB = 0.00390625)
-3. Quantisation error bound: ε ≤ 0.001953125 per operation
+3. The circuit truncates: the error of one operation is below ε = 0.00390625
 ```
 
 **Use case**: A starting point for the verification plan of a generated module.
