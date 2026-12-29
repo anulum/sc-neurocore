@@ -29,6 +29,7 @@ from sc_neurocore.studio.dcls import (
     dcls_tent_profile,
     probe_backends,
 )
+from tests.bare_host import bare_host
 from tools.host_limits import time_limit
 
 RECORDED_BENCHMARK = (
@@ -87,6 +88,44 @@ def test_forward_parity_is_bit_exact_across_live_backends() -> None:
     live = [b for b in result["backends"] if b.get("live") and b.get("available")]
     assert any(b["backend"] == "python" for b in live)
     assert all(b["bit_exact"] for b in live)
+
+
+_ON_A_BARE_HOST = """
+import json
+from sc_neurocore.studio.dcls import dcls_forward_parity, probe_backends
+print(json.dumps({
+    "status": probe_backends(),
+    "parity": dcls_forward_parity([1, 0, 1, 1], [256, 128, 64, 32], 256, 512),
+}))
+"""
+
+
+def test_a_host_without_accelerators_reports_them_absent_and_still_answers(tmp_path: Path) -> None:
+    """Without the engine and the two libraries only Python computes, and each absence is stated.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Folder of the test, for the installation and its interpreter.
+    """
+    answer = bare_host(tmp_path, "dcls_tent").run(_ON_A_BARE_HOST)
+    status = {entry.pop("backend"): entry for entry in answer["status"]}
+    absent = {"available": False, "live": True}
+    assert status == {
+        "rust": absent,
+        "mojo": absent,
+        "go": absent,
+        "julia": {"available": True, "live": False},
+        "python": {"available": True, "live": True},
+    }
+
+    parity = answer["parity"]
+    assert parity["bit_exact"] is True
+    backends = {entry.pop("backend"): entry for entry in parity["backends"]}
+    assert {name: backends[name] for name in ("rust", "mojo", "go")} == dict.fromkeys(
+        ("rust", "mojo", "go"), absent
+    )
+    assert backends["python"]["bit_exact"] is True
 
 
 def test_julia_is_declared_but_never_run_in_the_server_process() -> None:

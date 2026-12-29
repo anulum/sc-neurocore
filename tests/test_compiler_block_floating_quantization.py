@@ -92,6 +92,7 @@ def test_dequantize_rejects_exponent_count_mismatch() -> None:
         {"mode": "not a mode"},
         {"input_fmt": "not a qformat"},
         {"mantissas": np.zeros(4)},
+        {"mantissas": np.zeros(8, dtype=np.int64)},
         {"mantissas": np.full((2, 4), 10**9, dtype=np.int64)},
         {"mantissas": np.full((2, 4), 1.9)},
         {"mantissas": np.full((2, 4), np.iinfo(np.int64).min)},

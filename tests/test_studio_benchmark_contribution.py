@@ -95,6 +95,19 @@ def test_store_and_leaderboard_roundtrip(databank: Path) -> None:
     assert {e["handle"] for e in board["entries"]} == {"ada", "grace"}
 
 
+def test_a_databank_without_a_contribution_has_an_empty_leaderboard(tmp_path: Path) -> None:
+    """Before the first contribution the file does not exist, and asking does not create it.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Folder of the test, without a databank.
+    """
+    path = tmp_path / "databank" / "contributions.jsonl"
+    assert bc.databank_leaderboard(path=path) == {"count": 0, "entries": []}
+    assert not path.parent.exists()
+
+
 def test_the_leaderboard_ranks_every_stored_result_before_it_cuts_its_page(
     client: TestClient, databank: Path
 ) -> None:

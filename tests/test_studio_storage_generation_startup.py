@@ -211,6 +211,50 @@ def test_a_worker_that_asked_then_ended_is_reported_as_having_asked(
     assert (record.started_at_utc, workers(ledger), reservations(ledger)) == (None, 0, [])
 
 
+def test_too_many_strangers_at_the_endpoint_fail_the_unstarted_job(
+    base: Path, relay: LauncherRelay, ledger: StudioJobLedger, authority: Authority
+) -> None:
+    """Connections of another process are counted, and one more than the budget ends the grant.
+
+    The worker is suspended before it asks. This process then connects once more often than the
+    runtime tolerates; its process ID is not the one that the launcher reported.
+
+    Parameters
+    ----------
+    base : Path
+        The test's namespace.
+    relay : LauncherRelay
+        The way to the real launcher service.
+    ledger : StudioJobLedger
+        The real ledger.
+    authority : Authority
+        The real storage authority handlers.
+    """
+    suspended = _suspend_the_launched_worker(relay)
+    suspend = relay.before_reply["launch"]
+    runtime = api_runtime(base, authority, launcher_socket=relay.path)
+
+    def suspend_and_connect(response: LauncherResponse) -> None:
+        """Hold the worker and leave connections of this process in the backlog."""
+        suspend(response)
+        (endpoint,) = base.rglob(GRANT_ENDPOINT_NAME)
+        for _ in range(runtime.attempts + 1):
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as stranger:
+                stranger.connect(str(endpoint))
+
+    relay.before_reply["launch"] = suspend_and_connect
+    admit(ledger, supervisor=supervisor_identity())
+    sealed(supervise_generation(runtime, analysis_job(SIMULATE), cancel=threading.Event()))
+    record = ledger.record(JOB)
+    assert (record.status, record.error, record.public_error) == (
+        "failed",
+        "Studio worker grant failed: worker grant refused unverified connections",
+        "Studio worker grant failed.",
+    )
+    assert (record.started_at_utc, workers(ledger), reservations(ledger)) == (None, 0, [])
+    assert process_exited(suspended[0])
+
+
 def test_a_worker_that_never_asks_is_waited_for_until_the_grant_deadline(
     base: Path, relay: LauncherRelay, ledger: StudioJobLedger, authority: Authority
 ) -> None:
