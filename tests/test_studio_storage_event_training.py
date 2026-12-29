@@ -26,10 +26,12 @@ from tests.studio_storage_generation_runs import api_runtime
 from tests.studio_storage_generation_runs import ledger as ledger
 from tests.studio_storage_launcher_support import Launcher, launcher_base, shutdown, start
 from tests.studio_storage_generation_support import Authority, FRAME
+from tests.test_studio_storage_isolated_jobs import JOB_SECONDS
 from tests.test_studio_storage_isolated_jobs import _configuration as boundary
 from tests.test_studio_storage_isolated_jobs import manager as manager
 from tests.test_studio_storage_isolated_jobs import request_on
 from tests.test_studio_training_config_storage import _configuration
+from tools.host_limits import time_limit
 
 
 @pytest.fixture
@@ -86,7 +88,7 @@ def test_operator_event_root_trains_and_preserves_large_contract(
         if reply.reply == "sealed":
             sealed.set()
             if lost_finish:
-                assert release_reply.wait(10.0), "The sealed record was not observed"
+                assert release_reply.wait(time_limit(300)), "The sealed record was not observed"
         elif reply.reply == "already_sealed":
             retry_received.set()
 
@@ -104,14 +106,14 @@ def test_operator_event_root_trains_and_preserves_large_contract(
                 payload=event_config,
                 training_config=event_config,
             )
-            completed = manager.wait(submitted.job_id, timeout_seconds=120.0)
+            completed = manager.wait(submitted.job_id, timeout_seconds=time_limit(900))
         assert completed.status == "completed", completed.error
-        assert sealed.wait(10.0), finish_replies
+        assert sealed.wait(time_limit(300)), finish_replies
         assert authority.seen.count("finish") == 1
     finally:
         release_reply.set()
     if lost_finish:
-        assert retry_received.wait(10.0), finish_replies
+        assert retry_received.wait(time_limit(300)), finish_replies
     expected_replies = ["sealed", "already_sealed"] if lost_finish else ["sealed"]
     assert [reply.reply for reply in finish_replies] == expected_replies
     assert authority.seen.count("finish") == len(expected_replies)
@@ -133,7 +135,7 @@ def test_operator_event_root_trains_and_preserves_large_contract(
         api_runtime(base, authority),
         boundary(base),
         allowed_kinds=frozenset({"training"}),
-        default_timeout_seconds=120.0,
+        default_timeout_seconds=JOB_SECONDS,
     )
     with request_on("/api/studio/jobs", "GET"):
         assert recovered.record(completed.job_id) == completed

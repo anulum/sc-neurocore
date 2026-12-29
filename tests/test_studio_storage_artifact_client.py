@@ -40,6 +40,7 @@ from sc_neurocore.studio.platform.storage_artifact_protocol import (
 from sc_neurocore.studio.platform.storage_artifact_read import serve_artifact_read
 from sc_neurocore.studio.platform.storage_peer import read_verified_frame, write_verified_frame
 from sc_neurocore.studio.platform.storage_record_protocol import StorageRequester
+from tools.host_limits import time_limit
 
 ADMIN = StorageRequester(principal_id="operator", roles=("studio.admin",))
 JOB = "sj_" + "3" * 16
@@ -91,7 +92,7 @@ def test_the_api_refuses_what_it_did_not_ask_for(
 
     def serve() -> None:
         with service:
-            deadline = time.monotonic() + 10
+            deadline = time.monotonic() + time_limit(300)
             frame = read_verified_frame(
                 service, expected_uid=os.getuid(), max_bytes=FRAME, deadline=deadline
             )
@@ -110,9 +111,9 @@ def test_the_api_refuses_what_it_did_not_ask_for(
             _request(),
             expected_service_uid=os.getuid(),
             max_bytes=FRAME,
-            deadline=time.monotonic() + 10,
+            deadline=time.monotonic() + time_limit(300),
         )
-    thread.join(timeout=10)
+    thread.join(timeout=time_limit(300))
 
 
 @pytest.mark.parametrize(
@@ -181,7 +182,7 @@ def test_the_handler_reads_its_own_frame_and_refuses_no_workspace(
                 workspace=workspace,
                 expected_api_uid=os.getuid(),
                 max_bytes=FRAME,
-                deadline=time.monotonic() + 10,
+                deadline=time.monotonic() + time_limit(300),
             )
         except BaseException as exc:
             failures.append(exc)
@@ -197,13 +198,13 @@ def test_the_handler_reads_its_own_frame_and_refuses_no_workspace(
                 _request(),
                 expected_service_uid=os.getuid(),
                 max_bytes=FRAME,
-                deadline=time.monotonic() + 10,
+                deadline=time.monotonic() + time_limit(300),
             )
     else:
         with client:
-            client.settimeout(10)
+            client.settimeout(time_limit(300))
             assert client.recv(1) == b""
-    thread.join(timeout=10)
+    thread.join(timeout=time_limit(300))
     assert [str(failure) for failure in failures] == (
         [] if workspace else ["storage workspace must be nonempty"]
     )

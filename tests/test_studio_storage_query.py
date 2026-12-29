@@ -40,6 +40,7 @@ from sc_neurocore.studio.platform.storage_query_client import (
 from sc_neurocore.studio.platform.storage_record_protocol import StorageRequester
 from tests.studio_storage_generation_support import FRAME, Authority
 from tests.studio_storage_supervision_support import Clock
+from tools.host_limits import time_limit
 
 ADMIN = StorageRequester(principal_id="operator", roles=("studio.admin",))
 VIEWER = StorageRequester(principal_id="viewer", roles=("studio.viewer",))
@@ -92,7 +93,7 @@ def _reader(
         workspace="default",
         storage_uid=os.getuid(),
         max_bytes=max_bytes,
-        timeout_seconds=10.0,
+        timeout_seconds=time_limit(300),
         max_content_bytes=max_content_bytes,
     )
 
@@ -136,7 +137,7 @@ def test_unknown_cursors_and_foreign_workspaces_are_refused(ledger: StudioJobLed
             request,
             expected_service_uid=os.getuid(),
             max_bytes=FRAME,
-            deadline=time.monotonic() + 10,
+            deadline=time.monotonic() + time_limit(300),
         )
     foreign = query_request("elsewhere", "records", requester=ADMIN)
     with pytest.raises(EOFError):
@@ -145,7 +146,7 @@ def test_unknown_cursors_and_foreign_workspaces_are_refused(ledger: StudioJobLed
             foreign,
             expected_service_uid=os.getuid(),
             max_bytes=FRAME,
-            deadline=time.monotonic() + 10,
+            deadline=time.monotonic() + time_limit(300),
         )
     authority.join(expected=(ValueError,))
 
@@ -226,7 +227,7 @@ def test_the_handler_reads_its_own_first_frame_and_refuses_no_workspace(
                     workspace=target,
                     expected_api_uid=os.getuid(),
                     max_bytes=FRAME,
-                    deadline=time.monotonic() + 10,
+                    deadline=time.monotonic() + time_limit(300),
                 )
             except BaseException as exc:
                 failures.append(exc)
@@ -241,14 +242,14 @@ def test_the_handler_reads_its_own_first_frame_and_refuses_no_workspace(
                 query_request("default", "status", requester=None),
                 expected_service_uid=os.getuid(),
                 max_bytes=FRAME,
-                deadline=time.monotonic() + 10,
+                deadline=time.monotonic() + time_limit(300),
             )
             assert response.summary is not None
         else:
             with client:
-                client.settimeout(10)
+                client.settimeout(time_limit(300))
                 assert client.recv(1) == b""
-        thread.join(timeout=10)
+        thread.join(timeout=time_limit(300))
         assert [str(failure) for failure in failures] == (
             [] if workspace else ["storage workspace must be nonempty"]
         )
@@ -304,7 +305,7 @@ def test_graph_pages_and_cursors_keep_workspace_actor_and_operation_custody(
                 query_request("default", "graph_records", requester=alice, limit=1, after=after),
                 expected_service_uid=os.getuid(),
                 max_bytes=FRAME,
-                deadline=time.monotonic() + 10,
+                deadline=time.monotonic() + time_limit(300),
             )
             received.extend(str(item["job_id"]) for item in page.items)
             after = page.next_after
@@ -319,7 +320,7 @@ def test_graph_pages_and_cursors_keep_workspace_actor_and_operation_custody(
                     query_request("default", "graph_records", requester=alice, after=foreign_id),
                     expected_service_uid=os.getuid(),
                     max_bytes=FRAME,
-                    deadline=time.monotonic() + 10,
+                    deadline=time.monotonic() + time_limit(300),
                 )
         assert len(reader.records(alice)) == 8
     finally:

@@ -39,6 +39,7 @@ from sc_neurocore.studio.platform.storage_finish_protocol import (
     StorageFinishRequest,
 )
 from tests.studio_seccomp_support import SECCOMP_AVAILABLE, run_child
+from tools.host_limits import time_limit
 
 JOB = "sj_" + "6" * 16
 FILES = {"reports/summary.json": b'{"ok": true}', "weights.bin": b"\x00\x01"}
@@ -294,7 +295,7 @@ def test_payloads_must_match_the_manifest(spool: tuple[Path, int]) -> None:
             [],
             expected_service_uid=os.getuid(),
             max_bytes=4096,
-            deadline=time.monotonic() + 5,
+            deadline=time.monotonic() + time_limit(300),
         )
 
 

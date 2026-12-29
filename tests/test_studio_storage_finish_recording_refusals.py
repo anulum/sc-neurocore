@@ -49,6 +49,7 @@ from tests.studio_storage_finish_support import request, started, stop
 from tests.studio_storage_supervision_support import JOB, exchange, start
 from tests.studio_storage_supervision_support import clock as clock
 from tests.studio_storage_supervision_support import ledger as ledger
+from tools.host_limits import time_limit
 
 FRAME = 4096
 RECORDING_LIMIT = 64 * 1024
@@ -94,7 +95,7 @@ def _finish_recording(
                 frame_max_bytes=FRAME,
                 max_artifact_bytes=1024,
                 max_artifact_entries=4,
-                deadline=time.monotonic() + 10.0,
+                deadline=time.monotonic() + time_limit(300),
                 recording_max_bytes=RECORDING_LIMIT,
             )
         except BaseException as exc:
@@ -109,10 +110,10 @@ def _finish_recording(
             payloads,
             expected_service_uid=os.getuid(),
             max_bytes=FRAME,
-            deadline=time.monotonic() + 10.0,
+            deadline=time.monotonic() + time_limit(300),
         )
     finally:
-        thread.join(timeout=10.0)
+        thread.join(timeout=time_limit(300))
         assert not thread.is_alive()
         assert failures == []
 

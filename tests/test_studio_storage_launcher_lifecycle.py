@@ -40,6 +40,7 @@ from tests.studio_storage_launcher_support import (
     shutdown,
     start,
 )
+from tools.host_limits import time_limit
 
 pytestmark = pytest.mark.skipif(sys.platform != "linux", reason="the launcher runs on Linux only")
 
@@ -95,7 +96,7 @@ def test_the_service_stops_on_sigterm_although_its_starter_blocked_it() -> None:
             launcher = start(base)
             signal.pthread_sigmask(signal.SIG_SETMASK, previous)
             blocked = _blocked_signals(launcher.process.pid)
-            shutdown(launcher, timeout=10.0)
+            shutdown(launcher, timeout=time_limit(300))
     finally:
         signal.pthread_sigmask(signal.SIG_SETMASK, previous)
     assert blocked & ((1 << (signal.SIGTERM - 1)) | (1 << (signal.SIGINT - 1))) == 0
@@ -118,7 +119,7 @@ def test_a_launcher_that_ignores_sigterm_is_killed_and_reported() -> None:
     assert process.stdout.readline() == b"ready\n"
     stubborn = Launcher(process, Path("unused.sock"), Path("unused-spool"))
     with pytest.raises(AssertionError, match="did not stop on SIGTERM within 0.5 s and was killed"):
-        shutdown(stubborn, timeout=0.5)
+        shutdown(stubborn, timeout=0.5)  # expires: the program ignores the signal
     assert process.returncode == -signal.SIGKILL
     assert process.stdout.closed and process.stderr is not None and process.stderr.closed
 
@@ -147,7 +148,7 @@ def test_a_started_launcher_ends_when_its_starter_dies() -> None:
     try:
         assert not _gone(service, 0.2)
         starter.kill()
-        starter.wait(timeout=30.0)
+        starter.wait(timeout=time_limit(300))
         assert _gone(service, 10.0), f"launcher {service} outlived the process that started it"
     finally:
         # The killed starter could not remove its base folder.

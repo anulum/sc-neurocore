@@ -99,7 +99,11 @@ def studio(base: Path, launcher: Launcher, ledger: StudioJobLedger) -> Iterator[
         return authority.connect()
 
     manager = IsolatedJobManager(
-        replace(api_runtime(base, authority), connect=connect),
+        # One case lets the time for an answer run out, so it is short and follows the host.
+        replace(
+            api_runtime(base, authority, transfer_timeout_seconds=time_limit(10.0)),
+            connect=connect,
+        ),
         _configuration(base),
         allowed_kinds=frozenset({"evidence"}),
         default_timeout_seconds=time_limit(120.0),

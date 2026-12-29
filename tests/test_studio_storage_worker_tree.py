@@ -35,6 +35,7 @@ from tests.studio_storage_tree_support import (
     reported,
     tree_for,
 )
+from tools.host_limits import time_limit
 
 
 def test_kill_stops_leader_children_and_grandchildren() -> None:
@@ -62,7 +63,7 @@ def test_kill_stops_leader_children_and_grandchildren() -> None:
         tokens = {pid: process_start_token(pid) for pid in descendants}
         assert tree.kill(rounds=5) is True
         assert tree.live() == ()
-        child.wait(timeout=10.0)
+        child.wait(timeout=time_limit(300))
         assert all(gone(pid, tokens[pid]) for pid in descendants)
     finally:
         finish(child, tree)
@@ -95,7 +96,7 @@ def test_setsid_double_fork_escape_stays_under_subreaper_leader() -> None:
         observe_until(tree, [escaped])
         token = process_start_token(escaped)
         assert tree.kill(rounds=5) is True
-        child.wait(timeout=10.0)
+        child.wait(timeout=time_limit(300))
         assert gone(escaped, token)
     finally:
         finish(child, tree)
@@ -116,7 +117,7 @@ def test_fork_storm_is_stopped_within_round_budget() -> None:
         reported(child)
         time.sleep(0.2)
         assert tree.kill(rounds=50) is True
-        child.wait(timeout=10.0)
+        child.wait(timeout=time_limit(300))
         tree.observe()
         assert tree.live() == ()
         survivors = [
@@ -137,7 +138,7 @@ def test_exited_leader_is_reported_without_live_members() -> None:
     tree = tree_for(child)
     try:
         reported(child)
-        child.wait(timeout=10.0)
+        child.wait(timeout=time_limit(300))
         tree.observe()
         assert tree.live() == ()
         assert tree.kill(rounds=1) is True
@@ -170,14 +171,14 @@ def test_close_releases_every_pidfd() -> None:
     tree = tree_for(child)
     try:
         reported(child)
-        deadline = time.monotonic() + 10.0
+        deadline = time.monotonic() + time_limit(300)
         while len(tree.live()) < 2 and time.monotonic() < deadline:
             tree.observe()
             time.sleep(0.02)
         members = tree.live()
         assert len(members) == 2
         tree.kill(rounds=5)
-        child.wait(timeout=10.0)
+        child.wait(timeout=time_limit(300))
         tree.close()
         for member in members:
             with pytest.raises(OSError):
@@ -186,7 +187,7 @@ def test_close_releases_every_pidfd() -> None:
     finally:
         if child.poll() is None:
             child.kill()
-            child.wait(timeout=5.0)
+            child.wait(timeout=time_limit(300))
         if child.stdout is not None:
             child.stdout.close()
 
@@ -231,7 +232,7 @@ _HARNESS = (
     "owned = int(leader.stdout.readline())\n"
     "tree = WorkerTree(TrackedProcess(leader.pid, os.pidfd_open(leader.pid),\n"
     "    process_start_token(leader.pid)))\n"
-    "deadline = time.monotonic() + 10.0\n"
+    "deadline = time.monotonic() + float(sys.argv[2])\n"
     "while not tree.owns(owned) and time.monotonic() < deadline:\n"
     "    tree.observe(); time.sleep(0.02)\n"
     "while state(owned)[1] != os.getpid() and time.monotonic() < deadline:\n"
@@ -256,11 +257,11 @@ _HARNESS = (
 def test_adopted_orphans_are_attributed_killed_and_reaped() -> None:
     """A subreaper kills unattributed adopted processes and keeps attributed ones."""
     completed = subprocess.run(
-        [sys.executable, "-c", _HARNESS, _OWNED_LEADER],
+        [sys.executable, "-c", _HARNESS, _OWNED_LEADER, str(time_limit(300))],
         env=_process_worker_environment(),
         capture_output=True,
         text=True,
-        timeout=60.0,
+        timeout=time_limit(600),
         check=False,
     )
     assert completed.returncode == 0, completed.stderr
@@ -281,9 +282,9 @@ def test_gone_counts_zombies_reaping_and_reused_pids_as_exited() -> None:
     assert gone(os.getpid(), process_start_token(os.getpid())) is False
     assert gone(os.getpid(), "0") is True
     child = subprocess.Popen([sys.executable, "-c", "pass"])
-    deadline = time.monotonic() + 10.0
+    deadline = time.monotonic() + time_limit(300)
     while not gone(child.pid) and time.monotonic() < deadline:
         time.sleep(0.01)
     assert gone(child.pid) is True
-    child.wait(timeout=10.0)
+    child.wait(timeout=time_limit(300))
     assert gone(child.pid) is True

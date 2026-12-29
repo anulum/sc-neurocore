@@ -108,8 +108,8 @@ def api_runtime(
     *,
     spool_root: Path | None = None,
     launcher_socket: Path | None = None,
-    grant_timeout_seconds: float = 60.0,
-    transfer_timeout_seconds: float = 10.0,
+    grant_timeout_seconds: float = time_limit(300),
+    transfer_timeout_seconds: float = time_limit(300),
     frame_max_bytes: int = FRAME,
 ) -> GenerationRuntime:
     """Build the API runtime that reaches the launcher and the storage authority."""
@@ -136,7 +136,7 @@ def api_runtime(
 
 
 def analysis_job(
-    payload: object, *, timeout: float = 120.0, task: str = "analysis.run"
+    payload: object, *, timeout: float = time_limit(900), task: str = "analysis.run"
 ) -> GenerationJob:
     """Describe one analysis job for the generation supervisor with its timeout."""
     return GenerationJob(

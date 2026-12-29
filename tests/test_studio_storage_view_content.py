@@ -31,6 +31,7 @@ from sc_neurocore.studio.platform.storage_record_protocol import (
 from sc_neurocore.studio.platform.storage_view_content import StorageViewContent, send_view_content
 from tests.studio_storage_generation_support import Authority
 from tests.test_studio_training_config_storage import _configuration, _create
+from tools.host_limits import time_limit
 
 FRAME = 512
 
@@ -106,7 +107,7 @@ def test_public_record_reader_accepts_full_content_and_refuses_bad_authority_fra
         """Send actual snapshot bytes or deliberately corrupt frames over a real peer."""
         try:
             with service:
-                deadline = time.monotonic() + 10
+                deadline = time.monotonic() + time_limit(300)
                 read_verified_frame(
                     service, expected_uid=os.getuid(), max_bytes=FRAME, deadline=deadline
                 )
@@ -146,7 +147,7 @@ def test_public_record_reader_accepts_full_content_and_refuses_bad_authority_fra
                     deadline=deadline,
                 )
                 if fault in {"correlation", "schema", "limit"}:
-                    service.settimeout(10)
+                    service.settimeout(time_limit(300))
                     assert service.recv(1) == b""
                     return
                 if fault == "chunk":
@@ -180,7 +181,7 @@ def test_public_record_reader_accepts_full_content_and_refuses_bad_authority_fra
                 request=request,
                 expected_service_uid=os.getuid(),
                 max_bytes=FRAME,
-                deadline=time.monotonic() + 10,
+                deadline=time.monotonic() + time_limit(300),
                 **arguments,
             )
             assert restored == record
@@ -192,12 +193,12 @@ def test_public_record_reader_accepts_full_content_and_refuses_bad_authority_fra
                     request=request,
                     expected_service_uid=os.getuid(),
                     max_bytes=FRAME,
-                    deadline=time.monotonic() + 10,
+                    deadline=time.monotonic() + time_limit(300),
                     **arguments,
                 )
     finally:
         client.close()
-        thread.join(timeout=10)
+        thread.join(timeout=time_limit(300))
     assert not thread.is_alive()
     assert [type(error) for error in failures] == (
         [ValueError] if fault in {"sender_limit", "mutable"} else []
@@ -222,7 +223,7 @@ def test_query_reader_rejects_bad_trusted_limits_before_connecting(
                 storage_uid=os.getuid(),
                 max_bytes=frame,
                 max_content_bytes=content,
-                timeout_seconds=1.0,
+                timeout_seconds=time_limit(300),
             )
         assert authority.seen == []
     finally:
@@ -255,7 +256,7 @@ def test_inline_response_obeys_independent_content_budget(record: StudioJobRecor
             body,
             expected_uid=os.getuid(),
             max_bytes=len(body) + 1024,
-            deadline=time.monotonic() + 10,
+            deadline=time.monotonic() + time_limit(300),
         )
         with pytest.raises(ValueError, match="content limit"):
             read_storage_record(
@@ -264,5 +265,5 @@ def test_inline_response_obeys_independent_content_budget(record: StudioJobRecor
                 expected_service_uid=os.getuid(),
                 max_bytes=len(body) + 1024,
                 max_content_bytes=1024,
-                deadline=time.monotonic() + 10,
+                deadline=time.monotonic() + time_limit(300),
             )

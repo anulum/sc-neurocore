@@ -66,6 +66,7 @@ from tests.studio_storage_launcher_support import (
     shutdown,
     start,
 )
+from tools.host_limits import time_limit
 
 
 @pytest.fixture
@@ -97,7 +98,7 @@ def test_launched_generation_runs_the_named_task_after_grant(launcher: Launcher)
             assert started.start_token is not None
             endpoint.grant(
                 ExpectedWorker(uid=os.getuid(), pid=started.pid, start_token=started.start_token),
-                deadline=time.monotonic() + 60.0,
+                deadline=time.monotonic() + time_limit(300),
                 max_refusals=1,
                 register=registered.append,
             )
@@ -272,10 +273,14 @@ def test_an_interpreter_that_hangs_is_refused_at_its_deadline(base: Path) -> Non
     config = _interpreter(base, "hanging-python", "exec sleep 60\n")
     started = time.monotonic()
     with pytest.raises(WorkerInterpreterRefused) as refused:
-        check_worker_interpreter(config, privileged=False, timeout=0.5)
+        check_worker_interpreter(
+            config,
+            privileged=False,
+            timeout=0.5,  # expires: the interpreter hangs
+        )
     # Far below the stand-in's 60 s and the module's own 60 s default, and far
     # above 0.5 s, so a loaded host cannot make it fail.
-    assert time.monotonic() - started < 10.0
+    assert time.monotonic() - started < time_limit(10.0)
     assert str(refused.value) == (
         f"worker interpreter {config.python_executable} did not import the worker bootstrap "
         "within 0.5 s"
@@ -353,12 +358,12 @@ def test_what_a_hanging_interpreter_started_does_not_outlive_the_refusal(base: P
     # Seconds, not the half second of the hang test: the stand-in must write the
     # child's pid before the deadline, also on a loaded host.
     with pytest.raises(WorkerInterpreterRefused):
-        check_worker_interpreter(config, privileged=False, timeout=5.0)
+        check_worker_interpreter(config, privileged=False, timeout=time_limit(5.0))
     pid = int(child.read_text(encoding="utf-8"))
     # A killed child ends only once the kernel schedules its exit. On one loaded
-    # hosted run it still ran 10 s after the kill, so the wait is 60 s. The child
+    # hosted run it still ran 10 s after the kill, so the wait is 60 s or more. The child
     # sleeps 600 s, so the wait cannot mistake its natural end for the kill.
-    deadline = time.monotonic() + 60.0
+    deadline = time.monotonic() + time_limit(60.0)
     while not _gone(pid) and time.monotonic() < deadline:
         time.sleep(0.05)
     # The verdict is taken before the clean-up, so ending a survivor cannot pass the test.
@@ -517,7 +522,7 @@ def test_compute_identity_scan_reports_live_processes_of_that_identity() -> None
         assert not {os.getpid(), child.pid} & set(foreign)
     finally:
         child.kill()
-        child.wait(timeout=10.0)
+        child.wait(timeout=time_limit(300))
 
 
 def test_the_identity_scan_skips_a_process_that_exits_while_it_is_listed(
@@ -541,7 +546,7 @@ def test_non_api_peer_and_malformed_frames_get_no_reply(base: Path) -> None:
                 running.socket_path,
                 request,
                 launcher_uid=os.getuid(),
-                deadline=time.monotonic() + 10.0,
+                deadline=time.monotonic() + time_limit(300),
             )
     finally:
         shutdown(running)
@@ -551,8 +556,10 @@ def test_non_api_peer_and_malformed_frames_get_no_reply(base: Path) -> None:
             channel = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
             with channel:
                 channel.connect(str(served.socket_path))
-                write_frame(channel, payload, max_bytes=1024, deadline=time.monotonic() + 5.0)
-                channel.settimeout(10.0)
+                write_frame(
+                    channel, payload, max_bytes=1024, deadline=time.monotonic() + time_limit(300)
+                )
+                channel.settimeout(time_limit(300))
                 assert channel.recv(16) == b""
         assert send(served, "status", JOB_A, GEN_A).state == "absent"
     finally:
@@ -567,7 +574,7 @@ def test_client_refuses_endpoint_not_owned_by_the_launcher(launcher: Launcher) -
             launcher.socket_path,
             request,
             launcher_uid=os.getuid() + 1,
-            deadline=time.monotonic() + 10.0,
+            deadline=time.monotonic() + time_limit(300),
         )
     with pytest.raises(TimeoutError, match="already expired"):
         exchange_launcher_request(

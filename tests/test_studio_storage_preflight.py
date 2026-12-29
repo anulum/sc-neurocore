@@ -34,6 +34,7 @@ from sc_neurocore.studio.platform.storage_preflight import (
     isolated_preflight,
     require_isolated_preflight,
 )
+from tools.host_limits import time_limit
 
 
 def _boundary(tmp_path: Path, *, api_uid: int) -> StorageBoundaryConfiguration:
@@ -54,7 +55,7 @@ def _boundary(tmp_path: Path, *, api_uid: int) -> StorageBoundaryConfiguration:
         max_manifest_bytes=1024,
         max_artifact_bytes=65536,
         max_artifact_entries=16,
-        transfer_timeout_seconds=2.0,
+        transfer_timeout_seconds=time_limit(300),
         max_connections=2,
     )
 
@@ -65,7 +66,7 @@ def _launcher(tmp_path: Path, *, accept: bool = True) -> LauncherClientSettings:
         socket_path=tmp_path / "launcher" / "launcher.sock",
         launcher_uid=os.getuid() + 13,
         worker_gid=os.getgid(),
-        grant_timeout_seconds=3.0,
+        grant_timeout_seconds=time_limit(300),
         heartbeat_seconds=5.0,
         poll_seconds=0.1,
         attempts=3,

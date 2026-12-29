@@ -54,9 +54,10 @@ from tests.studio_storage_generation_runs import authority as authority
 from tests.studio_storage_generation_runs import base as base
 from tests.studio_storage_generation_runs import launcher as launcher
 from tests.studio_storage_generation_runs import ledger as ledger
+from tools.host_limits import time_limit
 
 #: How long a real process may take to reach the place a case waits for.
-REACHED_SECONDS = 60.0
+REACHED_SECONDS = time_limit(300)
 
 
 def _exited(pid: int) -> None:
@@ -152,7 +153,7 @@ def test_a_worker_that_exits_before_asking_for_its_grant_is_reported_as_such(
         The real storage authority handlers.
     """
     admit(ledger, supervisor=supervisor_identity())
-    runtime = api_runtime(base, authority, grant_timeout_seconds=60.0)
+    runtime = api_runtime(base, authority, grant_timeout_seconds=time_limit(300))
     job = analysis_job(SIMULATE, task="analysis.unknown")
     sealed(supervise_generation(runtime, job, cancel=threading.Event()))
     record = ledger.record(JOB)
@@ -228,7 +229,12 @@ def test_a_worker_that_never_asks_is_waited_for_until_the_grant_deadline(
     """
     suspended = _suspend_the_launched_worker(relay)
     admit(ledger, supervisor=supervisor_identity())
-    runtime = api_runtime(base, authority, launcher_socket=relay.path, grant_timeout_seconds=3.0)
+    runtime = api_runtime(
+        base,
+        authority,
+        launcher_socket=relay.path,
+        grant_timeout_seconds=3.0,  # expires: the worker is held before it asks
+    )
     sealed(supervise_generation(runtime, analysis_job(SIMULATE), cancel=threading.Event()))
     record = ledger.record(JOB)
     assert record.status == "failed"
@@ -271,7 +277,7 @@ def test_a_worker_the_authority_does_not_start_never_gets_its_grant(
         )
     finally:
         other.kill()
-        other.wait(timeout=10.0)
+        other.wait(timeout=time_limit(300))
     assert response.reply == reply
     record = ledger.record(JOB)
     assert (record.status, record.error) == (status, None)

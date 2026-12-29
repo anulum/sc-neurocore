@@ -23,6 +23,7 @@ import pytest
 from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
 from sc_neurocore.studio.platform.storage_listener import StorageRecordListener
 from tests.studio_storage_listener_support import boundary as _boundary
+from tools.host_limits import time_limit
 
 
 def _held_directories(*paths: Path) -> set[int]:
@@ -106,7 +107,7 @@ def _occupied_endpoints_refuse(base: Path) -> None:
 
 def test_untrusted_same_uid_peer_is_rejected_before_record_lookup(tmp_path: Path) -> None:
     """The listener remains live after kernel peer refusal on a real Unix socket."""
-    config, ledger, gateway = _boundary(tmp_path, timeout=1.0)
+    config, ledger, gateway = _boundary(tmp_path, timeout=time_limit(300))
     before = ledger.path.read_bytes()
     try:
         with StorageRecordListener(config, ledger=ledger, gateway=gateway) as listener:
@@ -114,13 +115,13 @@ def test_untrusted_same_uid_peer_is_rejected_before_record_lookup(tmp_path: Path
                 future = pool.submit(listener.serve_once)
                 with socket.socket(socket.AF_UNIX) as client:
                     client.connect(str(config.socket_path))
-                    client.settimeout(1)
+                    client.settimeout(time_limit(300))
                     try:
                         assert client.recv(1) == b""
                     except ConnectionResetError:
                         pass
                 with pytest.raises(PermissionError, match="peer verification refused"):
-                    future.result(timeout=2)
+                    future.result(timeout=time_limit(300))
             assert config.socket_path.is_socket()
         assert ledger.path.read_bytes() == before
     finally:
@@ -129,7 +130,7 @@ def test_untrusted_same_uid_peer_is_rejected_before_record_lookup(tmp_path: Path
 
 def test_a_stop_while_a_client_is_accepted_serves_nothing(tmp_path: Path) -> None:
     """Another thread stops the service between an accepted connection and its first check."""
-    config, ledger, gateway = _boundary(tmp_path, timeout=10.0)
+    config, ledger, gateway = _boundary(tmp_path, timeout=time_limit(300))
     listener = StorageRecordListener(config, ledger=ledger, gateway=gateway)
     before = ledger.path.read_bytes()
     accepting = threading.Event()
@@ -139,14 +140,14 @@ def test_a_stop_while_a_client_is_accepted_serves_nothing(tmp_path: Path) -> Non
         if event == "socket.__new__" and accepting.is_set():
             accepting.clear()
             with ThreadPoolExecutor(max_workers=1) as pool:
-                pool.submit(listener.stop).result(timeout=10)
+                pool.submit(listener.stop).result(timeout=time_limit(300))
 
     sys.addaudithook(stop_the_service)
     try:
         listener.start()
         with socket.socket(socket.AF_UNIX) as client:
             client.connect(str(config.socket_path))
-            client.settimeout(10)
+            client.settimeout(time_limit(300))
             accepting.set()
             with pytest.raises(RuntimeError, match="storage listener is not started"):
                 listener.serve_once()

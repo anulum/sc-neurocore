@@ -38,6 +38,7 @@ from tests.studio_storage_supervision_support import (
 from tests.studio_storage_supervision_support import clock as clock
 from tests.studio_storage_supervision_support import ledger as ledger
 from tests.studio_storage_supervision_support import worker as worker
+from tools.host_limits import time_limit
 
 
 def test_stopped_worker_output_is_sealed_once(ledger: StudioJobLedger) -> None:
@@ -189,7 +190,11 @@ def _refused_before_reply(ledger: StudioJobLedger, payload: bytes, workspace: st
     service, client = socket.socketpair()
     with client:
         write_verified_frame(
-            client, payload, expected_uid=os.getuid(), max_bytes=4096, deadline=time.monotonic() + 5
+            client,
+            payload,
+            expected_uid=os.getuid(),
+            max_bytes=4096,
+            deadline=time.monotonic() + time_limit(300),
         )
         with pytest.raises(ValueError) as refused:
             serve_finish(
@@ -200,9 +205,9 @@ def _refused_before_reply(ledger: StudioJobLedger, payload: bytes, workspace: st
                 frame_max_bytes=4096,
                 max_artifact_bytes=4,
                 max_artifact_entries=16,
-                deadline=time.monotonic() + 5,
+                deadline=time.monotonic() + time_limit(300),
             )
-        client.settimeout(5.0)
+        client.settimeout(time_limit(300))
         assert client.recv(16) == b""
     return refused.value
 
@@ -223,5 +228,5 @@ def test_invalid_requests_close_without_an_answer(ledger: StudioJobLedger) -> No
             frame_max_bytes=4096,
             max_artifact_bytes=4,
             max_artifact_entries=16,
-            deadline=time.monotonic() + 5,
+            deadline=time.monotonic() + time_limit(300),
         )

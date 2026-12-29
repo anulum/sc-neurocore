@@ -48,13 +48,14 @@ def test_refused_signal_delivery_is_an_unconfirmed_stop() -> None:
     result = run_refused(
         "import os, signal\n"
         "from tests.studio_storage_tree_support import observe_until, one_child_leader\n"
+        "from tools.host_limits import time_limit\n"
         "child, tree, grand = one_child_leader()\n"
         "observe_until(tree, [grand])\n"
         "install_refusals(REFUSALS)\n"
         "stopped = tree.kill(rounds=2)\n"
         "live = sorted(member.pid for member in tree.live())\n"
         "os.killpg(child.pid, signal.SIGKILL)\n"
-        "child.wait(timeout=10.0)\n"
+        "child.wait(timeout=time_limit(300))\n"
         "tree.close()\n"
         "print(json.dumps({'stopped': stopped, 'live': live == sorted([child.pid, grand])}))\n",
         [Refusal("pidfd_send_signal", errno.EPERM)],

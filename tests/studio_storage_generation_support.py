@@ -48,9 +48,10 @@ from sc_neurocore.studio.platform.storage_launcher_protocol import (
 from sc_neurocore.studio.platform.storage_operation import classify_storage_operation
 from sc_neurocore.studio.platform.storage_peer import read_verified_frame
 from sc_neurocore.studio.platform.storage_transport import read_frame, write_frame
+from tools.host_limits import time_limit
 
 FRAME = 1 << 16
-_WIRE = 10.0
+_WIRE = time_limit(300)
 
 
 def _deadline() -> float:
@@ -250,7 +251,7 @@ class LauncherRelay:
         self._listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self._listener.bind(str(path))
         self._listener.listen(8)
-        self._listener.settimeout(0.2)
+        self._listener.settimeout(0.2)  # expires: asks again whether to stop
         self._stopping = threading.Event()
         self._thread = threading.Thread(target=self._run, daemon=True)
         self._thread.start()

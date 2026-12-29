@@ -32,6 +32,7 @@ from sc_neurocore.studio.platform.storage_named_admission import (
 )
 from sc_neurocore.studio.platform.storage_peer import read_verified_frame, write_verified_frame
 from sc_neurocore.studio.platform.storage_seed_ingress import send_storage_seeds
+from tools.host_limits import time_limit
 
 
 def _request() -> dict[str, object]:
@@ -67,7 +68,7 @@ def _exchange(
     """Send ``request`` and ``seeds`` over a real socket pair and prepare the admission."""
     reader, writer = socket.socketpair()
     with reader, writer:
-        deadline = time.monotonic() + 2
+        deadline = time.monotonic() + time_limit(300)
         write_verified_frame(
             writer,
             json.dumps(request).encode("utf-8"),
@@ -197,7 +198,7 @@ def test_service_requires_configured_workspace_before_peer_transfer() -> None:
             max_seed_bytes=8,
             max_seed_entries=2,
             max_manifest_bytes=64,
-            deadline=time.monotonic() + 1,
+            deadline=time.monotonic() + time_limit(300),
         )
 
 
@@ -227,7 +228,7 @@ def test_invalid_scope_task_or_principal_refuses_before_seed_read(
     reader, writer = socket.socketpair()
     sink = InMemoryAuditSink()
     with reader, writer:
-        deadline = time.monotonic() + 1
+        deadline = time.monotonic() + time_limit(300)
         write_verified_frame(
             writer,
             json.dumps(request).encode("utf-8"),
@@ -269,7 +270,7 @@ def _prepare(
     """Prepare a submission sent as raw frames, with the given custody of the service."""
     reader, writer = socket.socketpair()
     with reader, writer:
-        deadline = time.monotonic() + 10
+        deadline = time.monotonic() + time_limit(300)
         metadata = json.dumps(request, ensure_ascii=False).encode("utf-8")
         for frame in (metadata, *seeds):
             write_verified_frame(

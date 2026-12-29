@@ -27,6 +27,7 @@ from tests.studio_storage_generation_support import Authority
 from tests.test_studio_storage_event_training import base as base
 from tests.test_studio_storage_event_training import launcher as launcher
 from tests.test_studio_storage_event_training import event_config as event_config
+from tests.test_studio_storage_isolated_jobs import JOB_SECONDS
 from tests.test_studio_storage_isolated_jobs import _configuration
 from tests.test_studio_storage_isolated_jobs import manager as manager
 from tests.test_studio_storage_isolated_jobs import request_on
@@ -86,7 +87,7 @@ def test_two_api_managers_share_event_capacity_without_losing_snapshot_input(
         runtime,
         _configuration(base),
         allowed_kinds=frozenset({"training"}),
-        default_timeout_seconds=120.0,
+        default_timeout_seconds=JOB_SECONDS,
     )
     configs = [{**event_config, "epochs": 10000, "seed": seed} for seed in (41, 42)]
     try:

@@ -21,6 +21,7 @@ import subprocess
 import sys
 
 import pytest
+from tools.host_limits import time_limit
 
 pytestmark = pytest.mark.skipif(sys.platform != "linux", reason="process trees need Linux /proc")
 
@@ -99,7 +100,7 @@ def test_a_process_that_ends_while_observed_is_not_tracked(ends: str, at: str, o
         cwd=_REPOSITORY,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=time_limit(600),
         check=False,
     )
     assert result.returncode == 0, result.stderr

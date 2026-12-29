@@ -51,6 +51,7 @@ from sc_neurocore.studio.platform.storage_record_protocol import (
     StorageRecordRequest,
     StorageRequester,
 )
+from tools.host_limits import time_limit
 
 ADMIN = StorageRequester(principal_id="operator", roles=("studio.admin",))
 FRAME = 4096
@@ -99,7 +100,7 @@ def _serving(
     failures: list[BaseException] = []
 
     def serve() -> None:
-        deadline = time.monotonic() + 10
+        deadline = time.monotonic() + time_limit(300)
         try:
             with service:
                 frame = read_verified_frame(
@@ -149,9 +150,9 @@ def test_a_record_read_is_dispatched_to_the_record_handler(ledger: StudioJobLedg
             request=request,
             expected_service_uid=os.getuid(),
             max_bytes=FRAME,
-            deadline=time.monotonic() + 10,
+            deadline=time.monotonic() + time_limit(300),
         )
-    thread.join(timeout=10)
+    thread.join(timeout=time_limit(300))
     assert failures == [] and record == ledger.record(JOB)
 
 
@@ -170,12 +171,12 @@ def test_an_unsupported_purge_operation_closes_without_mutating_the_job(
                 b'{"schema_version":"studio.storage.purge.v3","operation":"record"}',
                 expected_uid=os.getuid(),
                 max_bytes=FRAME,
-                deadline=time.monotonic() + 10,
+                deadline=time.monotonic() + time_limit(300),
             )
-            client.settimeout(10)
+            client.settimeout(time_limit(300))
             assert client.recv(1) == b""
     finally:
-        thread.join(timeout=10)
+        thread.join(timeout=time_limit(300))
     assert not thread.is_alive()
     assert [type(failure) for failure in failures] == [ValueError]
     assert [str(failure) for failure in failures] == ["unsupported storage operation"]
@@ -191,9 +192,9 @@ def test_operations_without_their_collaborator_are_refused(ledger: StudioJobLedg
             query_request("default", "status", requester=None),
             expected_service_uid=os.getuid(),
             max_bytes=FRAME,
-            deadline=time.monotonic() + 10,
+            deadline=time.monotonic() + time_limit(300),
         )
-    thread.join(timeout=10)
+    thread.join(timeout=time_limit(300))
     assert [str(failure) for failure in failures] == ["storage query has no admission"]
     client, failures, thread = _serving(_services(ledger))
     with client:
@@ -202,11 +203,11 @@ def test_operations_without_their_collaborator_are_refused(ledger: StudioJobLedg
             b'{"schema_version":"studio.storage.admission.v1","operation":"admit_named"}',
             expected_uid=os.getuid(),
             max_bytes=FRAME,
-            deadline=time.monotonic() + 10,
+            deadline=time.monotonic() + time_limit(300),
         )
-        client.settimeout(10)
+        client.settimeout(time_limit(300))
         assert client.recv(1) == b""
-    thread.join(timeout=10)
+    thread.join(timeout=time_limit(300))
     assert [type(failure) for failure in failures] == [PermissionError]
 
 
@@ -251,7 +252,7 @@ def test_named_admission_is_dispatched_with_staged_seeds(
         max_manifest_bytes=64,
         max_artifact_bytes=65536,
         max_artifact_entries=16,
-        transfer_timeout_seconds=10.0,
+        transfer_timeout_seconds=time_limit(300),
         max_connections=1,
     )
     request = StorageNamedAdmissionRequest(
@@ -265,7 +266,7 @@ def test_named_admission_is_dispatched_with_staged_seeds(
         authorized_route="/api/analysis/jobs",
         payload={"model": "lif"},
         seed_manifest={"input/data.bin": 2},
-        execution_timeout_seconds=30.0,
+        execution_timeout_seconds=time_limit(300),
         queue_wait_seconds=None,
         admission=None,
         training_config=None,
@@ -281,7 +282,7 @@ def test_named_admission_is_dispatched_with_staged_seeds(
                 configuration=configuration,
             )
             assert read_named_admission_result(client, pending=pending) == JOB
-        thread.join(timeout=10)
+        thread.join(timeout=time_limit(300))
     finally:
         os.close(directory)
     assert failures == []

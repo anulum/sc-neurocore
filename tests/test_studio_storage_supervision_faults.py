@@ -46,6 +46,7 @@ from tests.studio_storage_supervision_support import (
 from tests.studio_storage_supervision_support import clock as clock
 from tests.studio_storage_supervision_support import ledger as ledger
 from tests.studio_storage_supervision_support import worker as worker
+from tools.host_limits import time_limit
 
 
 def test_heartbeat_by_another_generation_is_refused(ledger: StudioJobLedger, worker: str) -> None:
@@ -89,13 +90,13 @@ def test_worker_exiting_before_registration_is_unverified(ledger: StudioJobLedge
     def exit_worker() -> None:
         """Kill the worker process and wait for it."""
         child.kill()
-        child.wait(timeout=10.0)
+        child.wait(timeout=time_limit(300))
 
     try:
         response = exchange(ledger, start(supervisor_identity(child.pid)), competing=exit_worker)
     finally:
         child.kill()
-        child.wait(timeout=10.0)
+        child.wait(timeout=time_limit(300))
     assert (response.outcome, response.reason) == ("refused", "worker_unverified")
     assert ledger.record(JOB).status == "running"
     assert worker_rows(ledger) == []
@@ -119,7 +120,7 @@ def _raw(ledger: StudioJobLedger, payload: bytes, *, workspace: str = "default")
                 workspace=workspace,
                 expected_api_uid=os.getuid(),
                 max_bytes=4096,
-                deadline=time.monotonic() + 10.0,
+                deadline=time.monotonic() + time_limit(300),
             )
         except BaseException as exc:
             failures.append(exc)
@@ -132,11 +133,11 @@ def _raw(ledger: StudioJobLedger, payload: bytes, *, workspace: str = "default")
             payload,
             expected_uid=os.getuid(),
             max_bytes=4096,
-            deadline=time.monotonic() + 10.0,
+            deadline=time.monotonic() + time_limit(300),
         )
-        client.settimeout(10.0)
+        client.settimeout(time_limit(300))
         assert client.recv(16) == b""
-    thread.join(timeout=10.0)
+    thread.join(timeout=time_limit(300))
     assert len(failures) == 1
     return failures[0]
 
@@ -176,7 +177,7 @@ def test_unconfigured_workspace_refuses(ledger: StudioJobLedger, worker: str) ->
             workspace="",
             expected_api_uid=os.getuid(),
             max_bytes=4096,
-            deadline=time.monotonic() + 1.0,
+            deadline=time.monotonic() + time_limit(300),
         )
 
 
@@ -197,7 +198,7 @@ def test_endpoint_client_refuses_before_connecting(tmp_path: Path, worker: str) 
         max_manifest_bytes=64,
         max_artifact_bytes=65536,
         max_artifact_entries=16,
-        transfer_timeout_seconds=1.0,
+        transfer_timeout_seconds=time_limit(300),
         max_connections=1,
     )
     other = configuration.model_copy(update={"workspace": "elsewhere"})

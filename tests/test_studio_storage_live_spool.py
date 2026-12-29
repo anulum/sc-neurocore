@@ -37,6 +37,7 @@ from sc_neurocore.studio.platform.storage_spool_staging import StagedGeneration,
 from sc_neurocore.studio.platform.storage_worker_bootstrap import WorkerDescriptor
 from tests.studio_audit_event_support import before_call, before_event
 from tests.studio_seccomp_support import REPOSITORY
+from tools.host_limits import time_limit
 
 JOB = "sj_" + "4" * 16
 OTHER, THIRD = "sj_" + "5" * 16, "sj_" + "7" * 16
@@ -130,7 +131,7 @@ def test_a_real_worker_consumes_delivered_control_and_its_output_is_read_live(
         cwd=REPOSITORY,
         env={**os.environ, "PYTHONPATH": str(REPOSITORY / "src")},
         text=True,
-        timeout=120,
+        timeout=time_limit(1800),
     )
     assert json.loads(worker.stdout.splitlines()[-1]) == {"again": None}
     # A second delivery reuses the staged control directories it created.

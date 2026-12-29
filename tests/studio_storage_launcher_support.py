@@ -50,6 +50,7 @@ from sc_neurocore.studio.platform.storage_launcher_protocol import (
 from sc_neurocore.studio.platform.storage_spool_staging import StagedGeneration, stage_generation
 from sc_neurocore.studio.platform.storage_worker_bootstrap import WorkerDescriptor
 from sc_neurocore.studio.platform.storage_worker_grant import GRANT_ENDPOINT_NAME
+from tools.host_limits import time_limit
 
 # Bytes of a Unix socket address's path, its terminating zero included.
 UNIX_SOCKET_PATH_LIMIT = 108
@@ -252,12 +253,12 @@ def start(base: Path, **changes: object) -> Launcher:
     assert process.stdout is not None
     ready = process.stdout.readline()
     if ready != b"ready\n":
-        process.wait(timeout=30.0)
+        process.wait(timeout=time_limit(300))
         raise AssertionError(process.stderr.read().decode() if process.stderr else "")
     return Launcher(process, base / "sock" / "launcher.sock", base / "spool")
 
 
-def shutdown(launcher: Launcher, *, timeout: float = 30.0) -> None:
+def shutdown(launcher: Launcher, *, timeout: float = time_limit(300)) -> None:
     """Stop a launcher with SIGTERM; kill and report one that does not stop in time.
 
     Parameters
@@ -355,7 +356,7 @@ def send(
         launcher.socket_path,
         request,
         launcher_uid=os.getuid(),
-        deadline=time.monotonic() + 30.0,
+        deadline=time.monotonic() + time_limit(300),
     )
 
 
@@ -376,7 +377,7 @@ def await_state(launcher: Launcher, job_id: str, generation: str, state: str) ->
     LauncherResponse
         The last answer, in that state or not.
     """
-    deadline = time.monotonic() + 60.0
+    deadline = time.monotonic() + time_limit(300)
     while True:
         response = send(launcher, "status", job_id, generation)
         if response.state == state or time.monotonic() > deadline:

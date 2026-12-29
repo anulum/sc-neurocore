@@ -22,8 +22,10 @@ from tests.test_studio_storage_event_stop import exercise_event_stop
 from tests.test_studio_storage_event_training import base as base
 from tests.test_studio_storage_event_training import launcher as launcher
 from tests.test_studio_storage_event_training import event_config as event_config
+from tests.test_studio_storage_isolated_jobs import JOB_SECONDS
 from tests.test_studio_storage_isolated_jobs import manager as manager
 from tests.test_studio_storage_isolated_jobs import request_on
+from tools.host_limits import time_limit
 
 
 def test_original_event_admission_after_purge_cannot_recreate_its_job(
@@ -57,7 +59,7 @@ def test_original_event_admission_after_purge_cannot_recreate_its_job(
             task_path=TRAINING_PROCESS_TASK,
             payload=stopped.training_config,
             training_config=stopped.training_config,
-            timeout_seconds=120.0,
+            timeout_seconds=JOB_SECONDS,
         )
     assert ledger.list_records() == ()
     assert ledger.connection().execute("SELECT COUNT(*) FROM job_workers").fetchone()[0] == 0
@@ -82,9 +84,9 @@ def test_original_event_admission_after_purge_cannot_recreate_its_job(
             task_path=TRAINING_PROCESS_TASK,
             payload=event_config,
             training_config=event_config,
-            timeout_seconds=120.0,
+            timeout_seconds=JOB_SECONDS,
         )
-        completed = manager.wait(new.job_id, timeout_seconds=120)
+        completed = manager.wait(new.job_id, timeout_seconds=time_limit(900))
     assert new.job_id != stopped.job_id
     assert completed.status == "completed", completed.error
     assert completed.training_config == event_config

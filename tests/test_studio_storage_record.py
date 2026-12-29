@@ -28,6 +28,7 @@ from sc_neurocore.studio.platform.storage_peer import read_verified_frame, write
 from sc_neurocore.studio.platform.storage_record import serve_record_read
 from sc_neurocore.studio.platform.storage_record_protocol import decode_record_request
 from sc_neurocore.studio.training_contract import resolve_training_config
+from tools.host_limits import time_limit
 
 
 def _request() -> dict[str, object]:
@@ -149,7 +150,7 @@ def _exchange(
                 workspace="default",
                 expected_api_uid=os.getuid(),
                 max_bytes=8192,
-                deadline=time.monotonic() + 5,
+                deadline=time.monotonic() + time_limit(300),
             )
         except Exception as exc:
             errors.append(exc)
@@ -160,7 +161,7 @@ def _exchange(
         worker = threading.Thread(target=serve)
         worker.start()
         try:
-            deadline = time.monotonic() + 5
+            deadline = time.monotonic() + time_limit(300)
             write_verified_frame(
                 right,
                 json.dumps(payload).encode(),
@@ -175,7 +176,7 @@ def _exchange(
             except EOFError:
                 result = None
         finally:
-            worker.join(timeout=6)
+            worker.join(timeout=time_limit(300))
             assert not worker.is_alive()
     return result, errors
 
@@ -281,7 +282,7 @@ def test_invalid_server_configuration_refuses_before_wire(ledger: StudioJobLedge
                 workspace="",
                 expected_api_uid=os.getuid(),
                 max_bytes=8192,
-                deadline=time.monotonic() + 1,
+                deadline=time.monotonic() + time_limit(300),
             )
         assert right.recv(1) == b""
 
@@ -308,7 +309,7 @@ def test_exited_api_peer_cannot_reach_policy_or_ledger(
         )
         try:
             channel, _ = listener.accept()
-            _, stderr = child.communicate(timeout=5)
+            _, stderr = child.communicate(timeout=time_limit(300))
             assert child.returncode == 0, stderr
             with pytest.raises(PermissionError):
                 serve_record_read(
@@ -318,14 +319,14 @@ def test_exited_api_peer_cannot_reach_policy_or_ledger(
                     workspace="default",
                     expected_api_uid=os.getuid(),
                     max_bytes=8192,
-                    deadline=time.monotonic() + 1,
+                    deadline=time.monotonic() + time_limit(300),
                 )
             assert channel.fileno() == -1
             assert sink.events == ()
         finally:
             if child.poll() is None:
                 child.kill()
-            child.communicate(timeout=5)
+            child.communicate(timeout=time_limit(300))
 
 
 def test_audit_failure_sends_no_record(ledger: StudioJobLedger) -> None:

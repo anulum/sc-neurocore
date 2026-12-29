@@ -30,6 +30,7 @@ from sc_neurocore.studio.platform.storage_recording_protocol import (
     StagingRequest,
 )
 from sc_neurocore.studio.platform.storage_requester import delegated
+from tools.host_limits import time_limit
 
 FRAME_MAX_BYTES = 1 << 16
 UPLOAD = "ab" * 24
@@ -60,7 +61,7 @@ def _replaying_peer(
     def serve() -> None:
         """Answer the single request with the recorded receipt."""
         with peer_end:
-            deadline = time.monotonic() + 10.0
+            deadline = time.monotonic() + time_limit(300)
             request = StagingRequest.model_validate_json(
                 read_verified_frame(
                     peer_end, expected_uid=uid, max_bytes=FRAME_MAX_BYTES, deadline=deadline
@@ -88,7 +89,7 @@ def _replaying_peer(
     try:
         yield lambda: client_end
     finally:
-        server.join(timeout=10.0)
+        server.join(timeout=time_limit(300))
         client_end.close()
 
 
@@ -99,7 +100,7 @@ def _uploads(connect: Callable[[], socket.socket]) -> IsolatedRecordingUploads:
         workspace="workspace",
         service_uid=os.getuid(),
         frame_max_bytes=FRAME_MAX_BYTES,
-        timeout_seconds=10.0,
+        timeout_seconds=time_limit(300),
     )
 
 
@@ -191,5 +192,5 @@ def test_an_operation_without_its_actor_and_route_sends_nothing(fault: str) -> N
             actor = "other" if fault == "another actor" else "actor"
             with delegated(Principal(actor), method=method, route=route, request_id="trace"):
                 uploads.seal("actor", UPLOAD)
-        far.settimeout(10.0)
+        far.settimeout(time_limit(300))
         assert far.recv(1) == b""

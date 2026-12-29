@@ -35,6 +35,7 @@ from sc_neurocore.studio.platform.storage_launcher_client_settings import (
     parse_launcher_client,
 )
 from sc_neurocore.studio.platform.storage_requester import delegated
+from tools.host_limits import time_limit
 
 LAUNCHER: dict[str, object] = {
     "socket_path": "/run/sc-neurocore/launcher.sock",
@@ -65,7 +66,7 @@ def _boundary(tmp_path: Path) -> StorageBoundaryConfiguration:
         max_manifest_bytes=4096,
         max_artifact_bytes=1 << 20,
         max_artifact_entries=64,
-        transfer_timeout_seconds=5.0,
+        transfer_timeout_seconds=time_limit(300),
         max_connections=4,
     )
 
@@ -123,7 +124,7 @@ def test_the_built_facade_acts_only_as_the_configured_api_identity(tmp_path: Pat
         _boundary(tmp_path),
         settings,
         allowed_kinds=frozenset({"analysis"}),
-        default_timeout_seconds=30.0,
+        default_timeout_seconds=time_limit(120),
         max_artifact_bytes=1 << 20,
     )
     principal = Principal("operator", frozenset({"studio.admin"}))

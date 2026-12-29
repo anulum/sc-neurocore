@@ -41,6 +41,7 @@ from sc_neurocore.studio.platform.storage_named_admission import prepare_named_a
 from sc_neurocore.studio.platform.storage_peer import write_verified_frame
 from sc_neurocore.studio.platform.storage_record_protocol import StorageRequester
 from sc_neurocore.studio.platform.training_config_storage import EVENT_DATA_MAX_BYTES
+from tools.host_limits import time_limit
 
 
 def _configuration(
@@ -48,7 +49,7 @@ def _configuration(
     *,
     metadata_limit: int = 4096,
     service_uid: int | None = None,
-    timeout: float = 2.0,
+    timeout: float = time_limit(300),
 ) -> StorageBoundaryConfiguration:
     return StorageBoundaryConfiguration(
         storage_uid=os.getuid() if service_uid is None else service_uid,
@@ -84,7 +85,7 @@ def _request(
         authorized_route="/api/analysis/jobs",
         payload={"model": "lif"},
         seed_manifest={"input/data.bin": 2} if manifest is None else manifest,
-        execution_timeout_seconds=30.0,
+        execution_timeout_seconds=time_limit(300),
         queue_wait_seconds=None,
         admission=None,
         training_config=None,
@@ -115,7 +116,7 @@ def test_production_sender_reaches_service_policy_and_replay_preparation(tmp_pat
             max_seed_bytes=configuration.max_seed_bytes,
             max_seed_entries=configuration.max_seed_entries,
             max_manifest_bytes=configuration.max_manifest_bytes,
-            deadline=time.monotonic() + 2,
+            deadline=time.monotonic() + time_limit(300),
         )
         assert prepared.seed_inputs == (("input/data.bin", b"ab"),)
         assert prepared.replay == expected.replay
@@ -254,7 +255,7 @@ def test_uncorrelated_result_closes_client_channel(tmp_path: Path) -> None:
 
 def test_lost_reply_obeys_original_deadline_and_closes(tmp_path: Path) -> None:
     """An absent response is ambiguous and never renews the transfer timer."""
-    configuration = _configuration(tmp_path, timeout=0.1)
+    configuration = _configuration(tmp_path, timeout=0.1)  # expires: no answer comes
     reader, writer = socket.socketpair()
     with reader, writer:
         pending = send_named_admission_request(

@@ -135,7 +135,11 @@ def test_deadline_times_out_through_lost_status_and_heartbeat_replies(
         authority.lose["heartbeat"] = 2
         runtime = api_runtime(base, authority, launcher_socket=relay.path)
         sealed(
-            supervise_generation(runtime, analysis_job(LONG, timeout=3.0), cancel=threading.Event())
+            supervise_generation(
+                runtime,
+                analysis_job(LONG, timeout=3.0),  # expires: the job lasts longer
+                cancel=threading.Event(),
+            )
         )
     finally:
         relay.close()

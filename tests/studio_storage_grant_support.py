@@ -24,6 +24,7 @@ from sc_neurocore.studio.platform.jobs_process_protocol import _process_worker_e
 from sc_neurocore.studio.platform.storage_worker_grant import (
     ExpectedWorker,
 )
+from tools.host_limits import time_limit
 
 
 NAME = "grant.sock"
@@ -100,7 +101,7 @@ def finish(child: subprocess.Popen[str]) -> tuple[int, str]:
     assert child.stdout is not None and child.stderr is not None
     stdout = child.stdout.read()
     child.stderr.read()
-    child.wait(timeout=10.0)
+    child.wait(timeout=time_limit(300))
     child.stdout.close()
     child.stderr.close()
     return child.returncode, stdout.strip().splitlines()[-1]

@@ -55,6 +55,7 @@ from sc_neurocore.studio.platform.storage_recording_seed import (
 )
 from sc_neurocore.studio.platform.storage_requester import delegated
 from sc_neurocore.studio.recording_request import RECORDING_SUBMIT_ROUTE, SourceDeclaration
+from tools.host_limits import time_limit
 
 FRAME = 4096
 ACTOR = "alice"
@@ -120,7 +121,7 @@ class Service:
 
     def _serve(self, channel: socket.socket) -> None:
         """Read the first frame as the listener does and dispatch it."""
-        deadline = time.monotonic() + 10.0
+        deadline = time.monotonic() + time_limit(300)
         try:
             with channel:
                 frame = read_verified_frame(
@@ -139,12 +140,12 @@ class Service:
                     message if isinstance(message, bytes) else message.model_dump_json().encode(),
                     expected_uid=os.getuid(),
                     max_bytes=FRAME,
-                    deadline=time.monotonic() + 10.0,
+                    deadline=time.monotonic() + time_limit(300),
                 )
-            channel.settimeout(10.0)
+            channel.settimeout(time_limit(300))
             assert channel.recv(1) == b""
         for thread in self._threads:
-            thread.join(timeout=10.0)
+            thread.join(timeout=time_limit(300))
         (failure,) = self.failures
         return f"{type(failure).__name__}: {failure}"
 
@@ -158,7 +159,7 @@ def _as_actor(
         workspace="default",
         service_uid=os.getuid(),
         frame_max_bytes=FRAME,
-        timeout_seconds=10.0,
+        timeout_seconds=time_limit(300),
     )
     method, route = STAGE_ROUTES[action]
     with delegated(Principal(ACTOR), method=method, route=route, request_id="trace"):

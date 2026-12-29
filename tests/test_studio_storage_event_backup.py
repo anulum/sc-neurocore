@@ -22,6 +22,7 @@ from tests.test_studio_storage_event_training import base as base
 from tests.test_studio_storage_event_training import launcher as launcher
 from tests.test_studio_storage_event_training import event_config as event_config
 from tests.test_studio_storage_event_concurrency import submit_event_training
+from tests.test_studio_storage_isolated_jobs import JOB_SECONDS
 from tests.test_studio_storage_isolated_jobs import _configuration
 from tests.test_studio_storage_isolated_jobs import manager as manager
 from tests.test_studio_storage_isolated_jobs import request_on
@@ -57,7 +58,7 @@ def test_restored_event_archive_serves_full_contract_and_identical_checkpoint(
         runtime,
         _configuration(root),
         allowed_kinds=frozenset({"training"}),
-        default_timeout_seconds=120.0,
+        default_timeout_seconds=JOB_SECONDS,
     )
     try:
         with request_on("/api/studio/jobs", "GET"):

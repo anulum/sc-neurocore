@@ -37,6 +37,7 @@ from tests.studio_storage_grant_support import (
     NAME,
     held_grant_directory,
 )
+from tools.host_limits import time_limit
 
 
 @pytest.fixture
@@ -58,7 +59,7 @@ def test_refusal_budget_is_bounded(grant_dir: tuple[int, Path]) -> None:
             with pytest.raises(PermissionError, match="refused unverified connections"):
                 endpoint.grant(
                     expected,
-                    deadline=time.monotonic() + 5.0,
+                    deadline=time.monotonic() + time_limit(300),
                     max_refusals=1,
                     register=lambda identity: None,
                 )
@@ -77,7 +78,7 @@ def test_deadline_without_connection_closes_endpoint(grant_dir: tuple[int, Path]
     with pytest.raises(TimeoutError):
         endpoint.grant(
             ExpectedWorker(uid=os.getuid(), pid=1, start_token="1"),
-            deadline=time.monotonic() + 0.2,
+            deadline=time.monotonic() + 0.2,  # expires: no worker comes
             max_refusals=1,
             register=lambda identity: None,
         )
@@ -85,7 +86,7 @@ def test_deadline_without_connection_closes_endpoint(grant_dir: tuple[int, Path]
     with pytest.raises(RuntimeError, match="not open"):
         endpoint.grant(
             ExpectedWorker(uid=os.getuid(), pid=1, start_token="1"),
-            deadline=time.monotonic() + 0.2,
+            deadline=time.monotonic() + time_limit(300),
             max_refusals=1,
             register=lambda identity: None,
         )
@@ -114,7 +115,7 @@ def test_a_worker_reported_gone_ends_the_wait_with_its_status(
     with pytest.raises(WorkerExitedBeforeGrant) as gone:
         endpoint.grant(
             ExpectedWorker(uid=os.getuid(), pid=1, start_token="1"),
-            deadline=time.monotonic() + 30.0,
+            deadline=time.monotonic() + time_limit(300),
             max_refusals=1,
             register=lambda identity: None,
             exited=exited,
@@ -159,7 +160,7 @@ def test_a_worker_that_asked_then_ended_within_one_poll_is_not_reported_as_never
         with pytest.raises(WorkerExitedBeforeGrant) as gone:
             endpoint.grant(
                 ExpectedWorker(uid=os.getuid(), pid=1, start_token="1"),
-                deadline=time.monotonic() + 30.0,
+                deadline=time.monotonic() + time_limit(300),
                 max_refusals=1,
                 register=lambda identity: None,
                 exited=exited,
@@ -197,7 +198,7 @@ def test_a_worker_still_running_keeps_the_wait_to_its_deadline(
     with pytest.raises(TimeoutError, match="did not request its grant in time"):
         endpoint.grant(
             ExpectedWorker(uid=os.getuid(), pid=1, start_token="1"),
-            deadline=time.monotonic() + 0.3,
+            deadline=time.monotonic() + 0.3,  # expires: the worker never asks
             max_refusals=1,
             register=lambda identity: None,
             exited=exited,
@@ -211,7 +212,7 @@ def test_a_worker_still_running_keeps_the_wait_to_its_deadline(
             with pytest.raises(ValueError, match="poll interval"):
                 again.grant(
                     ExpectedWorker(uid=os.getuid(), pid=1, start_token="1"),
-                    deadline=time.monotonic() + 0.3,
+                    deadline=time.monotonic() + time_limit(300),
                     max_refusals=1,
                     register=lambda identity: None,
                     exited=exited,
@@ -267,7 +268,7 @@ def test_endpoint_lifecycle_and_argument_contracts(grant_dir: tuple[int, Path]) 
             with pytest.raises(ValueError, match="refusal budget"):
                 endpoint.grant(
                     ExpectedWorker(uid=os.getuid(), pid=1, start_token="1"),
-                    deadline=time.monotonic() + 0.1,
+                    deadline=time.monotonic() + time_limit(300),
                     max_refusals=cast(int, budget),
                     register=lambda identity: None,
                 )
@@ -316,11 +317,11 @@ def test_in_process_worker_side_accepts_exact_grant(grant_dir: tuple[int, Path])
         _, pid, token = supervisor_identity().split(":", 2)
         identity = endpoint.grant(
             ExpectedWorker(uid=os.getuid(), pid=int(pid), start_token=token),
-            deadline=time.monotonic() + 10.0,
+            deadline=time.monotonic() + time_limit(300),
             max_refusals=1,
             register=lambda observed: None,
         )
-        worker.join(timeout=10.0)
+        worker.join(timeout=time_limit(300))
     assert not worker.is_alive()
     assert failures == []
     assert identity == supervisor_identity()
@@ -352,11 +353,11 @@ def test_registration_past_deadline_withholds_ready(grant_dir: tuple[int, Path])
         with pytest.raises(TimeoutError, match="expired before ready"):
             endpoint.grant(
                 ExpectedWorker(uid=os.getuid(), pid=int(pid), start_token=token),
-                deadline=time.monotonic() + 0.3,
+                deadline=time.monotonic() + 0.3,  # expires: the registration is slow
                 max_refusals=1,
                 register=slow_register,
             )
-        worker.join(timeout=10.0)
+        worker.join(timeout=time_limit(300))
     assert len(registered) == 1
     assert len(failures) == 1 and isinstance(failures[0], RuntimeError)
     assert not (path / NAME).exists()

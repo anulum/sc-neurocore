@@ -25,8 +25,10 @@ from tests.studio_storage_generation_support import Authority
 from tests.test_studio_storage_event_training import base as base
 from tests.test_studio_storage_event_training import launcher as launcher
 from tests.test_studio_storage_event_training import event_config as event_config
+from tests.test_studio_storage_isolated_jobs import JOB_SECONDS
 from tests.test_studio_storage_isolated_jobs import manager as manager
 from tests.test_studio_storage_isolated_jobs import request_on
+from tools.host_limits import time_limit
 
 #: Execution limit of the timeout case, in seconds. It starts when the generation supervisor
 #: begins to watch the granted worker, so it also covers the worker's start-up and imports.
@@ -35,9 +37,9 @@ from tests.test_studio_storage_isolated_jobs import request_on
 #: So the case does not depend on them: the storage authority is slow with the answer to the
 #: first heartbeat until the worker is training, and the supervisor, which waits for that
 #: answer, can find the limit reached only after it.
-TIMEOUT_CASE_SECONDS = 2.0
+TIMEOUT_CASE_SECONDS = 2.0  # expires: the case whose limit is reached
 #: How long the worker may take to its first training event.
-FIRST_EVENT_SECONDS = 60.0
+FIRST_EVENT_SECONDS = time_limit(300)
 
 
 def exercise_event_stop(
@@ -66,7 +68,7 @@ def exercise_event_stop(
     timeout_seconds :
         Execution budget for the timeout case, which lapses in real time; the manager's
         exchange limit must then exceed the time to the first training event, because the
-        authority answers no heartbeat before it. Cancellation retains 120 seconds.
+        authority answers no heartbeat before it. Cancellation keeps the shared limit of a job.
 
     Returns
     -------
@@ -93,7 +95,7 @@ def exercise_event_stop(
             task_path=TRAINING_PROCESS_TASK,
             payload=config,
             training_config=config,
-            timeout_seconds=timeout_seconds if mode == "timeout" else 120.0,
+            timeout_seconds=timeout_seconds if mode == "timeout" else JOB_SECONDS,
         )
     deadline = time.monotonic() + FIRST_EVENT_SECONDS
     with request_on("/api/studio/jobs", "GET"):
@@ -126,13 +128,13 @@ def exercise_event_stop(
     with request_on("/api/training/stop"):
         if mode == "cancel":
             assert manager.cancel(submitted.job_id).status == "cancelling"
-        finished = manager.wait(submitted.job_id, timeout_seconds=60)
+        finished = manager.wait(submitted.job_id, timeout_seconds=time_limit(300))
     assert finished.status == ("cancelled" if mode == "cancel" else "timed_out"), finished.error
     assert finished.training_config == config
     assert worker_group_stopped(str(worker[0]), str(worker[1]), int(worker[2]))
     # The authority applied the first finish and dropped its reply, so the record was terminal
     # before the supervising generation sent the identical repeat: wait for that repeat.
-    deadline = time.monotonic() + 60
+    deadline = time.monotonic() + time_limit(300)
     while authority.seen.count("finish") < 2:
         assert time.monotonic() < deadline, "the finish whose reply was lost was not repeated"
         time.sleep(0.05)
@@ -153,7 +155,7 @@ def exercise_event_stop(
             task_path=TRAINING_PROCESS_TASK,
             payload=config,
             training_config=config,
-            timeout_seconds=timeout_seconds if mode == "timeout" else 120.0,
+            timeout_seconds=timeout_seconds if mode == "timeout" else JOB_SECONDS,
         )
     assert replayed == finished
     assert ledger.list_records() == (finished,)

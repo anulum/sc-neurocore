@@ -55,7 +55,7 @@ def test_verified_worker_receives_grant_after_registration(grant_dir: tuple[int,
         expected = expected_for(child)
         identity = endpoint.grant(
             expected,
-            deadline=time.monotonic() + 10.0,
+            deadline=time.monotonic() + time_limit(300),
             max_refusals=1,
             register=registered.append,
         )
@@ -87,7 +87,7 @@ def test_long_workspace_preserves_grant_identity_and_cleanup(tmp_path: Path) -> 
             registered: list[str] = []
             identity = endpoint.grant(
                 expected_for(child),
-                deadline=time.monotonic() + 10.0,
+                deadline=time.monotonic() + time_limit(300),
                 max_refusals=1,
                 register=registered.append,
             )
@@ -117,7 +117,7 @@ def test_unverified_process_is_refused_and_never_granted(
         with pytest.raises(TimeoutError, match="did not request its grant"):
             endpoint.grant(
                 expected,
-                deadline=time.monotonic() + 1.5,
+                deadline=time.monotonic() + time_limit(5.0),
                 max_refusals=2,
                 register=registered.append,
             )
@@ -137,11 +137,11 @@ def test_refusal_does_not_consume_the_grant(grant_dir: tuple[int, Path]) -> None
         try:
             identity = endpoint.grant(
                 expected_for(child),
-                deadline=time.monotonic() + 10.0,
+                deadline=time.monotonic() + time_limit(300),
                 max_refusals=1,
                 register=registered.append,
             )
-            impostor.settimeout(2.0)
+            impostor.settimeout(time_limit(300))
             assert impostor.recv(16) == b""
         finally:
             impostor.close()
@@ -162,7 +162,7 @@ def test_registration_failure_withholds_ready(grant_dir: tuple[int, Path]) -> No
         with pytest.raises(ValueError, match="no admitted supervisor"):
             endpoint.grant(
                 expected_for(child),
-                deadline=time.monotonic() + 10.0,
+                deadline=time.monotonic() + time_limit(300),
                 max_refusals=1,
                 register=refuse,
             )
@@ -206,17 +206,20 @@ def test_process_worker_imports_task_only_after_socket_grant(
             expected = ExpectedWorker(uid=os.getuid(), pid=int(pid), start_token=token)
             if granted:
                 endpoint.grant(
-                    expected, deadline=time.monotonic() + 10.0, max_refusals=1, register=register
+                    expected,
+                    deadline=time.monotonic() + time_limit(300),
+                    max_refusals=1,
+                    register=register,
                 )
             else:
                 with pytest.raises(ValueError, match="registration refused"):
                     endpoint.grant(
                         expected,
-                        deadline=time.monotonic() + 10.0,
+                        deadline=time.monotonic() + time_limit(300),
                         max_refusals=1,
                         register=register,
                     )
-            _, stderr = child.communicate(timeout=20.0)
+            _, stderr = child.communicate(timeout=time_limit(300))
         finally:
             assert reap_process_group(child, owned_group_id=child.pid).reaped
     evidence = json.loads((path / "result.json").read_text())
@@ -287,7 +290,7 @@ def test_process_worker_refuses_incomplete_socket_grant_options(
     (path / "work").mkdir()
     child = process_worker(path, extra, supervisor=supervisor)
     try:
-        _, stderr = child.communicate(timeout=20.0)
+        _, stderr = child.communicate(timeout=time_limit(300))
     finally:
         assert reap_process_group(child, owned_group_id=child.pid).reaped
     assert child.returncode == 1, stderr

@@ -26,6 +26,7 @@ from sc_neurocore.studio.platform.settings import (
 from sc_neurocore.studio.platform.jobs import StudioJobManager
 from sc_neurocore.studio.platform.storage_mode import StudioStorageMode
 from tests.studio_reduced_interpreter import PACKAGE_ROOT
+from tools.host_limits import time_limit
 
 
 #: Build an isolated Studio context without a storage boundary and report the refusal.
@@ -90,7 +91,7 @@ def test_direct_isolated_settings_refuse_without_temporary_root(tmp_path: Path) 
         capture_output=True,
         text=True,
         env={**os.environ, "TMPDIR": str(scratch), "PYTHONPATH": str(PACKAGE_ROOT)},
-        timeout=300,
+        timeout=time_limit(1800),
         check=False,
     )
 

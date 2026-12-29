@@ -35,6 +35,7 @@ from sc_neurocore.studio.platform.storage_record_protocol import StorageRequeste
 from sc_neurocore.studio.platform.storage_recording_artifact_client import (
     download_recording_from_storage,
 )
+from tools.host_limits import time_limit
 
 FRAME = 4096
 JOB = "sj_" + "7" * 16
@@ -56,7 +57,7 @@ def _authority(
 
     def serve() -> None:
         """Answer one artefact request; a client that hangs up ends the stream."""
-        deadline = time.monotonic() + 10.0
+        deadline = time.monotonic() + time_limit(300)
         with far:
             request = decode_artifact_request(
                 read_verified_frame(far, expected_uid=uid, max_bytes=FRAME, deadline=deadline),
@@ -86,7 +87,7 @@ def _authority(
         spool_root=base / "spool",
         storage_uid=uid,
         frame_max_bytes=FRAME,
-        transfer_timeout_seconds=10.0,
+        transfer_timeout_seconds=time_limit(300),
         launcher_socket=base / "launcher.sock",
         launcher_uid=uid,
         worker_uid=uid,
@@ -94,7 +95,7 @@ def _authority(
         max_artifact_bytes=1 << 20,
         artifact_total_bytes=1 << 20,
         artifact_entries=4,
-        grant_timeout_seconds=1.0,
+        grant_timeout_seconds=time_limit(300),
         heartbeat_seconds=0.2,
         poll_seconds=0.05,
         attempts=1,
@@ -117,7 +118,7 @@ def test_a_recording_that_matches_its_receipt_is_downloaded_whole(tmp_path: Path
         download = download_recording_from_storage(
             runtime, JOB, receipt, StorageRequester(principal_id="operator", roles=("studio.user",))
         )
-        served.result(timeout=10.0)
+        served.result(timeout=time_limit(300))
     assert download.artifact == receipt
     assert b"".join(download.chunks()) == CONTENT
 

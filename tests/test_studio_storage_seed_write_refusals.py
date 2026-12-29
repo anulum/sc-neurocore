@@ -49,6 +49,7 @@ from sc_neurocore.studio.platform.storage_spool_staging import stage_generation
 from sc_neurocore.studio.platform.storage_transport import write_frame
 from tests.studio_seccomp_support import SECCOMP_AVAILABLE, run_child
 from tests.test_studio_storage_spool_staging import _descriptor
+from tools.host_limits import time_limit
 
 needs_seccomp = pytest.mark.skipif(
     not SECCOMP_AVAILABLE, reason="held system calls need Linux x86_64"
@@ -85,7 +86,7 @@ def _receive(channel: socket.socket, manifest: object, **changes: Any) -> Any:
         "max_seed_bytes": 8,
         "max_seed_entries": 2,
         "max_manifest_bytes": 32,
-        "deadline": time.monotonic() + 2,
+        "deadline": time.monotonic() + time_limit(300),
     }
     arguments.update(changes)
     return receive_storage_seed_files(channel, **arguments)
@@ -129,7 +130,7 @@ def test_receipt_stages_every_frame_whole_through_a_buffered_binary_stream(
     """
     reader, writer = socket.socketpair()
     with reader, writer:
-        deadline = time.monotonic() + 2
+        deadline = time.monotonic() + time_limit(300)
         for chunk in (b"abc", b"def", b"gh"):
             write_frame(writer, chunk, max_bytes=3, deadline=deadline)
         with _receive(
@@ -154,6 +155,7 @@ from pathlib import Path
 from sc_neurocore.studio.platform.storage_seed_files import receive_storage_seed_files
 from sc_neurocore.studio.platform.storage_transport import write_frame
 from tests.studio_syscall_support import finish, hold_system_calls
+from tools.host_limits import time_limit
 
 authority = Path(sys.argv[1]) / "authority"
 authority.mkdir(mode=0o700)
@@ -176,14 +178,14 @@ def decide(call):
 
 hold_system_calls(["fstat", "newfstatat"], decide)
 reader, writer = socket.socketpair()
-write_frame(writer, b"abc", max_bytes=4, deadline=time.monotonic() + 2)
+write_frame(writer, b"abc", max_bytes=4, deadline=time.monotonic() + time_limit(300))
 before = len(os.listdir("/proc/self/fd"))
 out = {}
 try:
     receive_storage_seed_files(
         reader, manifest={"input": 3}, expected_api_uid=os.getuid(), authority_dirfd=directory,
         frame_max_bytes=4, max_seed_bytes=8, max_seed_entries=2, max_manifest_bytes=32,
-        deadline=time.monotonic() + 2,
+        deadline=time.monotonic() + time_limit(300),
     )
 except PermissionError as refused:
     out["refused"] = str(refused)
@@ -225,7 +227,7 @@ def test_a_failed_later_seed_closes_every_earlier_staged_file(authority: int) ->
     before = _open_descriptors()
     reader, writer = socket.socketpair()
     with reader:
-        deadline = time.monotonic() + 2
+        deadline = time.monotonic() + time_limit(300)
         write_frame(writer, b"ab", max_bytes=4, deadline=deadline)
         write_frame(writer, b"x", max_bytes=4, deadline=deadline)
         writer.close()

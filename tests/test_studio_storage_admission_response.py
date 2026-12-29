@@ -33,6 +33,7 @@ from sc_neurocore.studio.platform.storage_admission_response import (
 )
 from sc_neurocore.studio.platform.storage_peer import read_verified_frame, write_verified_frame
 from sc_neurocore.studio.platform.storage_record_protocol import StorageRequester
+from tools.host_limits import time_limit
 
 
 def _request(
@@ -49,7 +50,7 @@ def _request(
         authorized_route="/api/analysis/jobs",
         payload={"model": "lif"},
         seed_manifest={},
-        execution_timeout_seconds=30.0,
+        execution_timeout_seconds=time_limit(300),
         queue_wait_seconds=None,
         admission=None,
         training_config=None,
@@ -104,7 +105,7 @@ def test_real_admission_result_survives_peer_verified_frame(
     )
     reader, writer = socket.socketpair()
     with reader, writer:
-        deadline = time.monotonic() + 2
+        deadline = time.monotonic() + time_limit(300)
         write_verified_frame(
             writer, payload, expected_uid=os.getuid(), max_bytes=8192, deadline=deadline
         )

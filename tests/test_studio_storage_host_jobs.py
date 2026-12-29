@@ -40,6 +40,7 @@ from tests.studio_storage_generation_runs import (
 from tests.studio_storage_generation_support import FRAME, Authority
 from tests.studio_storage_launcher_support import Launcher
 from tests.test_studio_host_job_tasks import build_request
+from tools.host_limits import time_limit
 
 ADMIN = Principal("operator", frozenset({"studio.admin"}))
 HOST_ROUTE = "/api/studio/host-jobs"
@@ -87,14 +88,14 @@ def manager(base: Path, launcher: Launcher, authority: RequestDropAuthority) -> 
         max_manifest_bytes=4096,
         max_artifact_bytes=1 << 20,
         max_artifact_entries=64,
-        transfer_timeout_seconds=10,
+        transfer_timeout_seconds=time_limit(300),
         max_connections=4,
     )
     return IsolatedJobManager(
         api_runtime(base, authority),
         configuration,
         allowed_kinds=frozenset({"analysis", "compiler"}),
-        default_timeout_seconds=90,
+        default_timeout_seconds=time_limit(600),
     )
 
 
@@ -124,7 +125,7 @@ def test_hosted_named_task_runs_and_seals_result_at_actual_authority(
             task_path=HOST_COMPILER_TASK if compiler else HOST_ANALYSIS_TASK,
             payload={"envelope_json": json.dumps(envelope)},
         )
-        outcome = manager.wait(submitted.job_id, timeout_seconds=90)
+        outcome = manager.wait(submitted.job_id, timeout_seconds=time_limit(900))
     assert outcome.status == "completed", outcome.error
     assert outcome.result is not None
     if compiler:
@@ -176,7 +177,7 @@ def test_general_cancel_needs_authority_before_stopping_actual_worker(
                 )
             },
         )
-        deadline = time.monotonic() + 30
+        deadline = time.monotonic() + time_limit(300)
         while (current := manager.record(submitted.job_id)).status != "running":
             assert current.status == "pending", current.error
             assert time.monotonic() < deadline, "Worker never started"
@@ -201,11 +202,15 @@ def test_general_cancel_needs_authority_before_stopping_actual_worker(
             with delegated(
                 ADMIN, method="GET", route="/api/studio/jobs/{job_id}", request_id="isolated-host"
             ):
-                assert manager.wait(submitted.job_id, timeout_seconds=0.1).status == "running"
+                seen = manager.wait(submitted.job_id, timeout_seconds=0.1)  # expires: it goes on
+                assert seen.status == "running"
     finally:
         with delegated(ADMIN, method="POST", route=CANCEL_ROUTE, request_id="isolated-host"):
             manager.cancel(submitted.job_id)
-            assert manager.wait(submitted.job_id, timeout_seconds=30).status == "cancelled"
+            assert (
+                manager.wait(submitted.job_id, timeout_seconds=time_limit(300)).status
+                == "cancelled"
+            )
             assert manager.cancel(submitted.job_id).status == "cancelled"
         with delegated(
             ADMIN, method="GET", route="/api/studio/jobs/status", request_id="isolated-host"

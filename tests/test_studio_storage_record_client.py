@@ -29,6 +29,7 @@ from sc_neurocore.studio.platform.storage_record_client import (
     read_storage_record_at_endpoint,
 )
 from sc_neurocore.studio.platform.storage_record_protocol import decode_record_request
+from tools.host_limits import time_limit
 
 
 def _request(roles: list[str] | None = None, *, missing: bool = False) -> bytes:
@@ -82,7 +83,7 @@ def test_client_reads_through_real_authority_without_changing_custody(
                 workspace="default",
                 expected_api_uid=os.getuid(),
                 max_bytes=8192,
-                deadline=time.monotonic() + 3,
+                deadline=time.monotonic() + time_limit(120),
             )
             try:
                 if outcome == "ok":
@@ -91,7 +92,7 @@ def test_client_reads_through_real_authority_without_changing_custody(
                         request=request,
                         expected_service_uid=os.getuid(),
                         max_bytes=8192,
-                        deadline=time.monotonic() + 3,
+                        deadline=time.monotonic() + time_limit(300),
                     )
                     assert result == before
                     assert request.requester is not None
@@ -104,11 +105,11 @@ def test_client_reads_through_real_authority_without_changing_custody(
                             request=request,
                             expected_service_uid=os.getuid(),
                             max_bytes=8192,
-                            deadline=time.monotonic() + 3,
+                            deadline=time.monotonic() + time_limit(300),
                         )
             finally:
                 right.close()
-                future.result(timeout=4)
+                future.result(timeout=time_limit(300))
         assert right.fileno() == left.fileno() == -1
         assert ledger.record(job_id) == before
         assert ledger.transitions(job_id) == history
@@ -193,7 +194,7 @@ def test_client_refuses_inconsistent_or_incomplete_authority_response(fault: str
                 left,
                 expected_uid=os.getuid(),
                 max_bytes=8192,
-                deadline=time.monotonic() + 3,
+                deadline=time.monotonic() + time_limit(300),
             )
             assert decode_record_request(incoming) == request
             if fault != "disconnect":
@@ -202,7 +203,7 @@ def test_client_refuses_inconsistent_or_incomplete_authority_response(fault: str
                     payload,
                     expected_uid=os.getuid(),
                     max_bytes=8192,
-                    deadline=time.monotonic() + 3,
+                    deadline=time.monotonic() + time_limit(300),
                 )
 
     with ThreadPoolExecutor(max_workers=1) as pool:
@@ -214,11 +215,11 @@ def test_client_refuses_inconsistent_or_incomplete_authority_response(fault: str
                     request=request,
                     expected_service_uid=os.getuid(),
                     max_bytes=8192,
-                    deadline=time.monotonic() + 3,
+                    deadline=time.monotonic() + time_limit(300),
                 )
         finally:
             right.close()
-            future.result(timeout=4)
+            future.result(timeout=time_limit(300))
     assert left.fileno() == right.fileno() == -1
 
 
@@ -234,9 +235,11 @@ def test_client_refuses_before_sending_request(fault: str) -> None:
                 request=decode_record_request(_request(["studio.admin"])),
                 expected_service_uid=os.getuid() + 1 if fault == "peer" else os.getuid(),
                 max_bytes=1 if fault == "oversize" else 8192,
-                deadline=time.monotonic() - 1 if fault == "expired" else time.monotonic() + 3,
+                deadline=time.monotonic() - 1
+                if fault == "expired"
+                else time.monotonic() + time_limit(300),
             )
-        left.settimeout(1)
+        left.settimeout(time_limit(300))
         assert left.recv(1) == b""
         assert right.fileno() == -1
     finally:
@@ -261,7 +264,7 @@ def test_endpoint_reads_refuse_another_workspace_before_connecting(tmp_path: Pat
         max_manifest_bytes=1024,
         max_artifact_bytes=65536,
         max_artifact_entries=16,
-        transfer_timeout_seconds=0.25,
+        transfer_timeout_seconds=time_limit(300),
         max_connections=2,
     )
     request = decode_record_request(_request(["studio.admin"])).model_copy(
@@ -287,7 +290,7 @@ def test_a_listener_frame_outside_the_limit_is_refused(tmp_path: Path, frame: by
                 workspace="default",
                 expected_api_uid=os.getuid(),
                 max_bytes=8192,
-                deadline=time.monotonic() + 3,
+                deadline=time.monotonic() + time_limit(300),
                 initial_frame=frame,
             )
     finally:

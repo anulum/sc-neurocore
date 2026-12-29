@@ -42,6 +42,7 @@ from sc_neurocore.studio.platform.storage_worker_grant import (
     WorkerGrantEndpoint,
 )
 from tests.studio_storage_launcher_support import UNIX_SOCKET_PATH_LIMIT, short_root
+from tools.host_limits import time_limit
 
 _JOB = "sj_" + "c" * 16
 _GENERATION = "e" * 32
@@ -318,7 +319,7 @@ def test_bootstrap_refuses_before_worker_start(spool: Spool, fault: str) -> None
         (spool.input / "descriptor.json").unlink()
     child = _bootstrap(spool, launcher_pid=1 if fault == "launcher" else os.getpid())
     try:
-        _, stderr = child.communicate(timeout=60.0)
+        _, stderr = child.communicate(timeout=time_limit(300))
     finally:
         assert reap_process_group(child, owned_group_id=child.pid).reaped
     assert child.returncode == 2
@@ -343,7 +344,7 @@ def test_bootstrap_confines_itself_then_runs_the_named_task_after_grant(spool: S
         with WorkerGrantEndpoint(directory, spool.generation, GRANT_ENDPOINT_NAME) as endpoint:
             child = _bootstrap(spool, launcher_pid=os.getpid())
             try:
-                deadline = time.monotonic() + 60.0
+                deadline = time.monotonic() + time_limit(300)
                 status = ""
                 while "NoNewPrivs:\t1" not in status and time.monotonic() < deadline:
                     with open(f"/proc/{child.pid}/status", encoding="ascii") as handle:
@@ -363,11 +364,11 @@ def test_bootstrap_confines_itself_then_runs_the_named_task_after_grant(spool: S
                 _, pid, token = supervisor_identity(child.pid).split(":", 2)
                 endpoint.grant(
                     ExpectedWorker(uid=os.getuid(), pid=int(pid), start_token=token),
-                    deadline=time.monotonic() + 60.0,
+                    deadline=time.monotonic() + time_limit(300),
                     max_refusals=1,
                     register=registered.append,
                 )
-                _, stderr = child.communicate(timeout=120.0)
+                _, stderr = child.communicate(timeout=time_limit(900))
             finally:
                 assert reap_process_group(child, owned_group_id=child.pid).reaped
     finally:

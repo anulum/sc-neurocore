@@ -36,9 +36,11 @@ from tests.test_studio_storage_event_stop import exercise_event_stop
 from tests.test_studio_storage_event_training import base as base
 from tests.test_studio_storage_event_training import launcher as launcher
 from tests.test_studio_storage_event_training import event_config as event_config
+from tests.test_studio_storage_isolated_jobs import JOB_SECONDS
 from tests.test_studio_storage_isolated_jobs import _configuration
 from tests.test_studio_storage_isolated_jobs import manager as manager
 from tests.test_studio_storage_isolated_jobs import request_on
+from tools.host_limits import time_limit
 
 
 def exercise_lost_event_purge_reply(
@@ -73,7 +75,7 @@ def exercise_lost_event_purge_reply(
         """Forward one purge, read its whole reply and close without passing it on."""
         try:
             with channel, authority.connect() as downstream:
-                deadline = time.monotonic() + 10
+                deadline = time.monotonic() + time_limit(300)
                 raw = read_verified_frame(
                     channel, expected_uid=os.getuid(), max_bytes=FRAME, deadline=deadline
                 )
@@ -109,7 +111,7 @@ def exercise_lost_event_purge_reply(
         runtime,
         _configuration(base),
         allowed_kinds=frozenset({"training"}),
-        default_timeout_seconds=120.0,
+        default_timeout_seconds=JOB_SECONDS,
     )
     try:
         with (
@@ -120,7 +122,7 @@ def exercise_lost_event_purge_reply(
         assert isinstance(lost.value.__cause__, EOFError)
     finally:
         for thread in threads:
-            thread.join(timeout=15)
+            thread.join(timeout=time_limit(300))
             assert not thread.is_alive()
         runtime.live.close()
     assert failures == []

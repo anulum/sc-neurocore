@@ -38,6 +38,7 @@ from sc_neurocore.studio.platform.storage_service import StorageService, load_se
 from tests.studio_seccomp_support import REPOSITORY
 from tests.studio_storage_launcher_support import UNIX_SOCKET_PATH_LIMIT, short_root
 from tests.studio_storage_supervision_support import JOB, admit
+from tools.host_limits import time_limit
 
 DEAD_JOB = "sj_" + "d" * 16
 #: The base folder's name as ``mkdtemp(prefix="scs")`` makes it, and the service's one socket below it.
@@ -132,7 +133,7 @@ def _dead_identity() -> str:
     """
     child = subprocess.Popen([sys.executable, "-c", "pass"])
     identity = supervisor_identity(child.pid)
-    child.wait(timeout=30)
+    child.wait(timeout=time_limit(300))
     return identity
 
 
@@ -174,7 +175,7 @@ def test_no_folder_short_enough_for_the_service_socket_is_named(tmp_path: Path) 
             "XDG_RUNTIME_DIR": str(long_folder),
             "PYTHONPATH": os.pathsep.join((str(REPOSITORY), str(REPOSITORY / "src"))),
         },
-        timeout=120,
+        timeout=time_limit(1800),
         check=False,
     )
     assert child.returncode == 1, child.stdout + child.stderr
@@ -216,7 +217,7 @@ def test_the_service_recovers_reconciles_refuses_strangers_and_stops(base: Path)
         admit(ledger, supervisor=supervisor_identity(live.pid))
         ledger.transition(JOB, "running")
         live.kill()
-        live.wait(timeout=30)
+        live.wait(timeout=time_limit(300))
     finally:
         ledger.close()
     config = base / "service.json"
@@ -239,12 +240,12 @@ def test_the_service_recovers_reconciles_refuses_strangers_and_stops(base: Path)
         assert service.stdout.readline() == b"ready\n"
         for _ in range(2):
             with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as stranger:
-                stranger.settimeout(10)
+                stranger.settimeout(time_limit(300))
                 stranger.connect(str(base / "endpoint" / "storage.sock"))
                 assert stranger.recv(1) == b""
         observer = StudioJobLedger(root=base / "authority")
         try:
-            deadline = time.monotonic() + 30
+            deadline = time.monotonic() + time_limit(300)
             while observer.record(JOB).status == "running":
                 assert time.monotonic() < deadline
                 time.sleep(0.05)
@@ -257,7 +258,9 @@ def test_the_service_recovers_reconciles_refuses_strangers_and_stops(base: Path)
     finally:
         service.send_signal(signal.SIGTERM)
         try:
-            assert service.wait(timeout=30) == 0, service.stderr.read() if service.stderr else ""
+            assert service.wait(timeout=time_limit(300)) == 0, (
+                service.stderr.read() if service.stderr else ""
+            )
         finally:
             for stream in (service.stdout, service.stderr):
                 if stream is not None:
@@ -358,13 +361,13 @@ def test_the_service_stops_on_sigterm_although_its_starter_blocked_it(base: Path
         blocked = _blocked_signals(service.pid)
         service.send_signal(signal.SIGTERM)
         try:
-            returncode = service.wait(timeout=10)
+            returncode = service.wait(timeout=time_limit(300))
         except subprocess.TimeoutExpired:
             returncode = None
     finally:
         if service.poll() is None:
             service.kill()
-            service.wait(timeout=30)
+            service.wait(timeout=time_limit(300))
         for stream in (service.stdout, service.stderr):
             if stream is not None:
                 stream.close()
@@ -387,7 +390,7 @@ def test_idle_reconciliation_waits_for_its_interval(base: Path) -> None:
             admit(service.ledger, supervisor=supervisor_identity(live.pid))
             service.ledger.transition(JOB, "running")
             live.kill()
-            live.wait(timeout=30)
+            live.wait(timeout=time_limit(300))
             service.serve_once()
             assert service.ledger.record(JOB).status == "running"
             time.sleep(0.5)

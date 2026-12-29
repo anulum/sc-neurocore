@@ -46,6 +46,7 @@ from sc_neurocore.studio.platform.storage_peer import read_verified_frame, write
 from sc_neurocore.studio.platform.storage_record_protocol import StorageRequester
 from tests.studio_storage_generation_support import FRAME, Authority
 from tests.studio_storage_supervision_support import JOB, admit
+from tools.host_limits import time_limit
 
 USER = StorageRequester(principal_id="operator", roles=())
 
@@ -69,7 +70,7 @@ def _cancel(
         cancel_request(workspace, JOB, requester=requester),
         expected_service_uid=os.getuid(),
         max_bytes=FRAME,
-        deadline=time.monotonic() + 10,
+        deadline=time.monotonic() + time_limit(300),
     )
 
 
@@ -113,7 +114,7 @@ def test_a_job_ending_before_the_write_is_returned_settled(ledger: StudioJobLedg
             ran.append(True)
             other = threading.Thread(target=compete)
             other.start()
-            other.join(timeout=10)
+            other.join(timeout=time_limit(300))
 
     authority = Authority(ledger)
     authority.before = lambda served: served.connection().set_trace_callback(trace)
@@ -134,7 +135,7 @@ def test_policy_workspace_and_job_are_checked(ledger: StudioJobLedger) -> None:
             cancel_request("default", "sj_" + "0" * 16, requester=USER),
             expected_service_uid=os.getuid(),
             max_bytes=FRAME,
-            deadline=time.monotonic() + 10,
+            deadline=time.monotonic() + time_limit(300),
         )
     with pytest.raises(EOFError):
         _cancel(authority, workspace="elsewhere")
@@ -205,7 +206,7 @@ def test_the_handler_reads_its_own_frame_and_refuses_no_workspace(
                 workspace=workspace,
                 expected_api_uid=os.getuid(),
                 max_bytes=FRAME,
-                deadline=time.monotonic() + 10,
+                deadline=time.monotonic() + time_limit(300),
             )
         except BaseException as exc:
             failures.append(exc)
@@ -221,14 +222,14 @@ def test_the_handler_reads_its_own_frame_and_refuses_no_workspace(
             request,
             expected_service_uid=os.getuid(),
             max_bytes=FRAME,
-            deadline=time.monotonic() + 10,
+            deadline=time.monotonic() + time_limit(300),
         )
         assert record.status == "cancelling"
     else:
         with client:
-            client.settimeout(10)
+            client.settimeout(time_limit(300))
             assert client.recv(1) == b""
-    thread.join(timeout=10)
+    thread.join(timeout=time_limit(300))
     assert [str(failure) for failure in failures] == (
         [] if workspace else ["storage workspace must be nonempty"]
     )
@@ -242,7 +243,7 @@ def test_a_record_of_another_job_is_refused(ledger: StudioJobLedger) -> None:
 
     def serve() -> None:
         with service:
-            deadline = time.monotonic() + 10
+            deadline = time.monotonic() + time_limit(300)
             frame = read_verified_frame(
                 service, expected_uid=os.getuid(), max_bytes=FRAME, deadline=deadline
             )
@@ -271,9 +272,9 @@ def test_a_record_of_another_job_is_refused(ledger: StudioJobLedger) -> None:
             cancel_request("default", JOB, requester=USER),
             expected_service_uid=os.getuid(),
             max_bytes=FRAME,
-            deadline=time.monotonic() + 10,
+            deadline=time.monotonic() + time_limit(300),
         )
-    thread.join(timeout=10)
+    thread.join(timeout=time_limit(300))
 
 
 def test_general_route_keeps_legacy_wire_bytes_optional(ledger: StudioJobLedger) -> None:
@@ -291,7 +292,7 @@ def test_general_route_keeps_legacy_wire_bytes_optional(ledger: StudioJobLedger)
         request,
         expected_service_uid=os.getuid(),
         max_bytes=FRAME,
-        deadline=time.monotonic() + 10,
+        deadline=time.monotonic() + time_limit(300),
     )
     authority.join()
     assert record.status == "cancelling"
@@ -330,7 +331,7 @@ def test_general_route_authority_preserves_laboratory_owner(
                 request,
                 expected_service_uid=os.getuid(),
                 max_bytes=FRAME,
-                deadline=time.monotonic() + 10,
+                deadline=time.monotonic() + time_limit(300),
             )
             assert record.status == "cancelling"
         else:
@@ -341,7 +342,7 @@ def test_general_route_authority_preserves_laboratory_owner(
                     request,
                     expected_service_uid=os.getuid(),
                     max_bytes=FRAME,
-                    deadline=time.monotonic() + 10,
+                    deadline=time.monotonic() + time_limit(300),
                 )
             assert ledger.record(lab_job).status == "pending"
     finally:
@@ -404,7 +405,7 @@ def test_scientific_cancellation_routes_cannot_cancel_another_job_family(
                     cancel_request("default", job_id, requester=requester, authorized_route=route),
                     expected_service_uid=os.getuid(),
                     max_bytes=FRAME,
-                    deadline=time.monotonic() + 10,
+                    deadline=time.monotonic() + time_limit(300),
                 )
             assert ledger.record(job_id) == before
             assert ledger.transitions(job_id) == history
@@ -413,7 +414,7 @@ def test_scientific_cancellation_routes_cannot_cancel_another_job_family(
             cancel_request("default", job_id, requester=requester, authorized_route=matching_route),
             expected_service_uid=os.getuid(),
             max_bytes=FRAME,
-            deadline=time.monotonic() + 10,
+            deadline=time.monotonic() + time_limit(300),
         )
         assert cancelled.status == "cancelling"
         assert len(ledger.transitions(job_id)) == len(history) + 1

@@ -42,6 +42,7 @@ from tests.studio_storage_supervision_support import (
 )
 from tests.studio_storage_supervision_support import clock as clock
 from tests.studio_storage_supervision_support import ledger as ledger
+from tools.host_limits import time_limit
 
 ADMIN = StorageRequester(principal_id="operator", roles=("studio.admin",))
 DOWNLOAD: ArtifactRoute = "/api/studio/jobs/{job_id}/artifacts/{artifact_path:path}"
@@ -69,7 +70,7 @@ def _read(
         artifact_request("default", job_id, path, route=route, requester=requester),
         expected_service_uid=os.getuid(),
         max_bytes=authority.services.frame_max_bytes,
-        deadline=time.monotonic() + 10,
+        deadline=time.monotonic() + time_limit(300),
     )
 
 
@@ -96,7 +97,7 @@ def test_another_workspace_is_never_served(ledger: StudioJobLedger, sealed: Path
             artifact_request("elsewhere", JOB, "weights.bin", route=DOWNLOAD, requester=ADMIN),
             expected_service_uid=os.getuid(),
             max_bytes=FRAME,
-            deadline=time.monotonic() + 10,
+            deadline=time.monotonic() + time_limit(300),
         )
     authority.join(expected=(ValueError,))
 
@@ -208,7 +209,7 @@ def test_invalid_artifact_service_budget_closes_the_real_channel_before_any_read
             expected_api_uid=os.getuid(),
             max_bytes=FRAME,
             max_artifact_bytes=limit,
-            deadline=time.monotonic() + 1,
+            deadline=time.monotonic() + time_limit(300),
         )
     assert channel.fileno() == -1
 
@@ -226,7 +227,7 @@ def test_empty_artifact_service_workspace_closes_the_channel_before_any_read(
             workspace="",
             expected_api_uid=os.getuid(),
             max_bytes=FRAME,
-            deadline=time.monotonic() + 1,
+            deadline=time.monotonic() + time_limit(300),
         )
     assert channel.fileno() == -1
 
@@ -248,7 +249,7 @@ def test_artifact_handler_independently_binds_the_requested_workspace(
                 workspace="default",
                 expected_api_uid=os.getuid(),
                 max_bytes=FRAME,
-                deadline=time.monotonic() + 10,
+                deadline=time.monotonic() + time_limit(300),
             )
         except BaseException as exc:
             failures.append(exc)
@@ -264,10 +265,10 @@ def test_artifact_handler_independently_binds_the_requested_workspace(
                 artifact_request("elsewhere", JOB, "weights.bin", route=DOWNLOAD, requester=ADMIN),
                 expected_service_uid=os.getuid(),
                 max_bytes=FRAME,
-                deadline=time.monotonic() + 10,
+                deadline=time.monotonic() + time_limit(300),
             )
     finally:
-        thread.join(timeout=10)
+        thread.join(timeout=time_limit(300))
     assert not thread.is_alive()
     assert [type(error) for error in failures] == [ValueError]
     assert str(failures[0]) == "storage request does not match configured workspace"

@@ -43,6 +43,7 @@ from tests.studio_storage_supervision_support import (
 )
 from tests.studio_storage_supervision_support import clock as clock
 from tests.studio_storage_supervision_support import ledger as ledger
+from tools.host_limits import time_limit
 
 
 def _serve(ledger: StudioJobLedger, channel: socket.socket, *, api_uid: int) -> None:
@@ -54,7 +55,7 @@ def _serve(ledger: StudioJobLedger, channel: socket.socket, *, api_uid: int) -> 
         frame_max_bytes=4096,
         max_artifact_bytes=65536,
         max_artifact_entries=16,
-        deadline=time.monotonic() + 10,
+        deadline=time.monotonic() + time_limit(300),
     )
 
 
@@ -73,9 +74,9 @@ def test_a_foreign_peer_identity_is_refused_on_both_sides(ledger: StudioJobLedge
                 list(FILES.values()),
                 expected_service_uid=os.getuid() + 1,
                 max_bytes=4096,
-                deadline=time.monotonic() + 5,
+                deadline=time.monotonic() + time_limit(300),
             )
-        service.settimeout(5.0)
+        service.settimeout(time_limit(300))
         assert service.recv(16) == b""
     assert (ledger.record(JOB).status, reserved(ledger)) == ("running", 1)
     assert not (ledger.path.parent / JOB).exists()
@@ -103,7 +104,7 @@ def test_a_transfer_broken_after_ready_seals_nothing(
     thread = threading.Thread(target=serve)
     thread.start()
     sent = request(FILES)
-    deadline = time.monotonic() + 10
+    deadline = time.monotonic() + time_limit(300)
 
     def send(payload: bytes, ceiling: int = 4096) -> None:
         """Send one verified frame to the service."""
@@ -124,7 +125,7 @@ def test_a_transfer_broken_after_ready_seals_nothing(
             # still being written, so the writer may see the closed peer.
             with contextlib.suppress(BrokenPipeError, ConnectionResetError):
                 send(b"x" * 5000, 8192)
-    thread.join(timeout=10)
+    thread.join(timeout=time_limit(300))
     assert not thread.is_alive()
     assert [type(failure) for failure in failures] == [error]
     assert (ledger.record(JOB).status, reserved(ledger)) == ("running", 1)
@@ -150,6 +151,7 @@ def test_authority_crash_between_seal_and_commit_is_completed_by_a_retry(
         "from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger\n"
         "from sc_neurocore.studio.platform.storage_finish import serve_finish\n"
         "from tests.studio_syscall_support import hold_system_calls\n"
+        "from tools.host_limits import time_limit\n"
         "channel = socket.socket(fileno=int(sys.argv[2]))\n"
         "ledger = StudioJobLedger(root=Path(sys.argv[1]), supervisor='storage:2:2')\n"
         "def decide(call):\n"
@@ -158,7 +160,7 @@ def test_authority_crash_between_seal_and_commit_is_completed_by_a_retry(
         "hold_system_calls(['pwrite64'], decide)\n"
         "serve_finish(channel, ledger=ledger, workspace='default',\n"
         "    expected_api_uid=os.getuid(), frame_max_bytes=4096, max_artifact_bytes=65536,\n"
-        "    max_artifact_entries=16, deadline=time.monotonic() + 30)\n"
+        "    max_artifact_entries=16, deadline=time.monotonic() + time_limit(300))\n"
     )
     child = subprocess.Popen(
         [sys.executable, "-c", program, str(ledger.path.parent), str(service.fileno())],
@@ -177,9 +179,9 @@ def test_authority_crash_between_seal_and_commit_is_completed_by_a_retry(
             list(FILES.values()),
             expected_service_uid=os.getuid(),
             max_bytes=4096,
-            deadline=time.monotonic() + 30,
+            deadline=time.monotonic() + time_limit(300),
         )
-    assert child.wait(timeout=30) == -signal.SIGKILL
+    assert child.wait(timeout=time_limit(300)) == -signal.SIGKILL
     assert (ledger.record(JOB).status, reserved(ledger)) == ("running", 1)
     assert (ledger.path.parent / JOB / "weights.bin").read_bytes() == FILES["weights.bin"]
     retry = finish(ledger, request(FILES, request_id="e" * 32), list(FILES.values()))

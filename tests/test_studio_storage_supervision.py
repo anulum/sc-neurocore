@@ -46,6 +46,7 @@ from tests.studio_storage_supervision_support import (
 from tests.studio_storage_supervision_support import clock as clock
 from tests.studio_storage_supervision_support import ledger as ledger
 from tests.studio_storage_supervision_support import worker as worker
+from tools.host_limits import time_limit
 
 
 def test_start_marks_running_and_registers_the_worker(ledger: StudioJobLedger, worker: str) -> None:
@@ -112,7 +113,7 @@ def test_dead_worker_is_refused_before_the_job_starts(ledger: StudioJobLedger) -
     admit(ledger, supervisor=supervisor_identity())
     child = subprocess.Popen([sys.executable, "-c", "pass"], start_new_session=True)
     identity = supervisor_identity(child.pid)
-    child.wait(timeout=10.0)
+    child.wait(timeout=time_limit(300))
     response = exchange(ledger, start(identity))
     assert (response.outcome, response.reason) == ("refused", "worker_unverified")
     assert ledger.record(JOB).status == "pending"
@@ -174,7 +175,7 @@ def test_listener_pre_read_frame_is_served_identically(
     service, client = socket.socketpair()
     request = start(worker)
     with service, client:
-        deadline = time.monotonic() + 10.0
+        deadline = time.monotonic() + time_limit(300)
         write_verified_frame(
             client,
             encode_supervision_message(request),

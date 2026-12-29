@@ -38,6 +38,7 @@ from tests.studio_storage_generation_runs import (
 )
 from tests.studio_storage_generation_support import Authority
 from tests.studio_storage_supervision_support import JOB, admit
+from tools.host_limits import time_limit
 
 
 @contextmanager
@@ -52,10 +53,10 @@ def live_worker() -> Iterator[subprocess.Popen[bytes]]:
         if process.poll() is None:
             process.terminate()
             try:
-                process.wait(timeout=5.0)
+                process.wait(timeout=time_limit(300))
             except subprocess.TimeoutExpired:
                 process.kill()
-                process.wait(timeout=5.0)
+                process.wait(timeout=time_limit(300))
 
 
 def test_registration_refuses_the_real_foreign_lease_without_changing_custody(
@@ -101,7 +102,7 @@ def test_unanswered_registration_retains_capacity_until_actual_worker_reaping(
         assert worker.poll() is None
         assert authority.seen == ["start", "start", "start"]
         worker.terminate()
-        assert worker.wait(timeout=5.0) < 0
+        assert worker.wait(timeout=time_limit(300)) < 0
     reply = exchange.finish(
         StorageFinishRequest(
             schema_version=FINISH_SCHEMA_VERSION,

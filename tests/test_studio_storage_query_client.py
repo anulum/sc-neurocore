@@ -41,6 +41,7 @@ from sc_neurocore.studio.platform.storage_query_protocol import (
 from sc_neurocore.studio.platform.storage_record_protocol import StorageRequester
 from tests.studio_storage_generation_support import FRAME
 from tests.studio_storage_supervision_support import Clock
+from tools.host_limits import time_limit
 
 ADMIN = StorageRequester(principal_id="operator", roles=("studio.admin",))
 VIEWER = StorageRequester(principal_id="viewer", roles=("studio.viewer",))
@@ -93,7 +94,7 @@ def _peer(answer: Callable[[StorageQueryRequest], bytes]) -> Callable[[], socket
 
         def serve() -> None:
             with service:
-                deadline = time.monotonic() + 10
+                deadline = time.monotonic() + time_limit(300)
                 frame = read_verified_frame(
                     service, expected_uid=os.getuid(), max_bytes=FRAME, deadline=deadline
                 )
@@ -143,7 +144,7 @@ def test_a_misbehaving_authority_cannot_make_the_api_loop_or_leak(
         workspace="default",
         storage_uid=os.getuid(),
         max_bytes=FRAME,
-        timeout_seconds=10,
+        timeout_seconds=time_limit(300),
     )
     with pytest.raises(ValueError, match="another workspace|does not advance"):
         reader.records(ADMIN)

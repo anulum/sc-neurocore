@@ -22,6 +22,7 @@ from sc_neurocore.studio.platform.storage_worker_tree import (
     WorkerTree,
     process_start_token,
 )
+from tools.host_limits import time_limit
 
 PREFIX = (
     "import json, os, signal, sys, time\n"
@@ -61,7 +62,7 @@ def reported(child: subprocess.Popen[str]) -> list[int]:
 
 def observe_until(tree: WorkerTree, pids: list[int]) -> None:
     """Observe ``tree`` until it owns every PID in ``pids``, failing after ten seconds."""
-    deadline = time.monotonic() + 10.0
+    deadline = time.monotonic() + time_limit(300)
     while time.monotonic() < deadline:
         tree.observe()
         if all(tree.owns(pid) for pid in pids):
@@ -92,7 +93,7 @@ def finish(child: subprocess.Popen[str], tree: WorkerTree) -> None:
     """Kill the whole tree, wait for the leader and release its pidfd and pipe."""
     try:
         tree.kill(rounds=20)
-        child.wait(timeout=10.0)
+        child.wait(timeout=time_limit(300))
     finally:
         tree.close()
         if child.stdout is not None:

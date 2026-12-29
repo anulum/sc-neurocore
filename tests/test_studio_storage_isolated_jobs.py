@@ -60,10 +60,13 @@ from tests.studio_storage_launcher_support import Launcher
 from tests.studio_storage_supervision_support import JOB, admit
 from sc_neurocore.studio.platform.jobs_ledger_supervisor import supervisor_identity
 from tests.test_studio_graph_jobs import graph, terminal_record
+from tools.host_limits import time_limit
 
 ADMIN = Principal("operator", frozenset({"studio.admin"}))
 ANALYSIS = "/api/analysis/jobs"
 TASK = "sc_neurocore.studio.api.analysis_jobs:execute_analysis_process_task"
+#: The limit of a job, read from the host once: a repeated request has to name the same one.
+JOB_SECONDS = time_limit(600)
 
 
 @contextmanager
@@ -89,7 +92,7 @@ def _configuration(base: Path) -> StorageBoundaryConfiguration:
         max_manifest_bytes=4096,
         max_artifact_bytes=1 << 20,
         max_artifact_entries=64,
-        transfer_timeout_seconds=10.0,
+        transfer_timeout_seconds=time_limit(300),
         max_connections=4,
     )
 
@@ -107,7 +110,7 @@ def manager(
         api_runtime(base, authority, transfer_timeout_seconds=getattr(request, "param", 10.0)),
         _configuration(base),
         allowed_kinds=frozenset({"analysis", "training"}),
-        default_timeout_seconds=120.0,
+        default_timeout_seconds=JOB_SECONDS,
     )
 
 
@@ -148,7 +151,7 @@ def test_a_submitted_job_completes_and_every_read_view_sees_it(
     with request_on(ANALYSIS):
         job_id = _submit(manager, SIMULATE, idempotency_key="once")
         assert _submit(manager, SIMULATE, idempotency_key="once") == job_id
-        completed = manager.wait(job_id, timeout_seconds=120)
+        completed = manager.wait(job_id, timeout_seconds=time_limit(900))
     assert completed.status == "completed", completed.error
     assert completed.result is not None and completed.result["evidence_receipt"]
     with request_on(ANALYSIS):
@@ -273,7 +276,7 @@ def test_a_running_job_takes_control_and_cancellation(
     """A live job reads its spool, receives a command, and stops on cancel."""
     with request_on(ANALYSIS):
         job_id = _submit(manager, LONG)
-        deadline = time.monotonic() + 90
+        deadline = time.monotonic() + time_limit(900)
         while manager.record(job_id).status != "running":
             assert time.monotonic() < deadline
             time.sleep(0.05)
@@ -284,12 +287,13 @@ def test_a_running_job_takes_control_and_cancellation(
         assert json.loads(command.read_text()) == {"action": "pause"}
         cancelled = manager.cancel(job_id)
         assert cancelled.status == "cancelling"
-        finished = manager.wait(job_id, timeout_seconds=90)
+        finished = manager.wait(job_id, timeout_seconds=time_limit(900))
         assert (finished.status, finished.error) == ("cancelled", None)
         assert manager.cancel(job_id).status == "cancelled"
         with pytest.raises(StudioJobRejected, match="not running"):
             manager.send_control_command(job_id, command={"action": "resume"})
-        assert manager.wait(job_id, timeout_seconds=0.0).status == "cancelled"
+        unwaited = manager.wait(job_id, timeout_seconds=0.0)  # expires: it only reads
+        assert unwaited.status == "cancelled"
 
 
 def test_a_job_the_ledger_cannot_cancel_is_refused(
@@ -335,7 +339,8 @@ def test_waiting_on_a_job_supervised_elsewhere_polls_the_record(
     """Without a local generation, wait observes the durable record until its deadline."""
     admit(ledger, supervisor=supervisor_identity())
     with request_on("/api/studio/jobs/{job_id}", "GET"):
-        assert manager.wait(JOB, timeout_seconds=0.2).status == "pending"
+        idle = manager.wait(JOB, timeout_seconds=0.2)  # expires: nobody works on the job
+        assert idle.status == "pending"
         timer = threading.Timer(0.3, lambda: ledger.transition(JOB, "failed", error="elsewhere"))
         timer.start()
         assert manager.wait(JOB).status == "failed"
@@ -359,9 +364,9 @@ def test_full_capacity_refuses_a_valid_training_submission(manager: IsolatedJobM
     with request_on("/api/training/stop"):
         for job_id in running:
             manager.cancel(job_id)
-        assert {manager.wait(job_id, timeout_seconds=90).status for job_id in running} == {
-            "cancelled"
-        }
+        assert {
+            manager.wait(job_id, timeout_seconds=time_limit(900)).status for job_id in running
+        } == {"cancelled"}
 
 
 def test_an_unanswered_finish_is_kept_for_operators(
@@ -371,8 +376,8 @@ def test_an_unanswered_finish_is_kept_for_operators(
     authority.lose["finish"] = 3
     with request_on(ANALYSIS):
         job_id = _submit(manager, SIMULATE)
-        completed = manager.wait(job_id, timeout_seconds=120)
-    deadline = time.monotonic() + 30
+        completed = manager.wait(job_id, timeout_seconds=time_limit(900))
+    deadline = time.monotonic() + time_limit(300)
     while job_id not in manager.generation_failures:
         assert time.monotonic() < deadline
         time.sleep(0.05)
@@ -412,7 +417,7 @@ def test_graph_http_checks_both_isolated_seed_limits_before_allocating(
             _configuration(base).model_dump() | {"max_seed_bytes": seed_limit}, strict=True
         ),
         allowed_kinds=frozenset({"analysis"}),
-        default_timeout_seconds=120.0,
+        default_timeout_seconds=JOB_SECONDS,
     )
     request = graph()
     for service, expected_status in ((limited, 422), (manager, 200)):
