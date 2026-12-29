@@ -455,6 +455,29 @@ def test_the_circuit_spikes_like_the_graph(name: str, interconnect: Any, tmp_pat
 
 
 @pytest.mark.skipif(shutil.which("iverilog") is None, reason="iverilog/vvp not installed")
+@pytest.mark.parametrize("weight", [0.0, 2.0], ids=["bias alone", "bias beside spikes"])
+def test_a_bias_drives_neurons_of_a_network_on_the_event_bus(tmp_path: Path, weight: float) -> None:
+    """The sum of a neuron is computed also when no spike and no input belongs to it."""
+    width = 33
+    spread = weight * np.diag(np.arange(width) % 2.0)
+    nodes = {
+        "first": nir.Affine(weight * np.eye(width), np.ones(width)),
+        "a": _cells(width=width),
+        "second": nir.Affine(spread, np.full(width, 0.75)),
+        "b": _cells(width=width),
+    }
+    ends = {"input": nir.Input(np.array([width])), "output": nir.Output(np.array([width]))}
+    names = ["input", *nodes, "output"]
+    graph = _graph(nodes, list(zip(names, names[1:])), **ends)
+    drive = np.zeros((_STEPS, width))
+
+    spikes = circuit_spikes(graph, drive, tmp_path / "circuit")
+
+    assert spikes == _simulated(graph, {"input": drive})
+    assert np.any(spikes["b"])
+
+
+@pytest.mark.skipif(shutil.which("iverilog") is None, reason="iverilog/vvp not installed")
 def test_a_network_on_the_event_bus_keeps_every_edge(tmp_path: Path) -> None:
     """A network of 70 neurons reads its input over a weight and over a direct edge."""
     width = 35

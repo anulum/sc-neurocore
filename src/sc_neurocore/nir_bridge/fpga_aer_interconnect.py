@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# © Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — NIR/ONNX → FPGA network compiler
 """Weighted address-event FPGA interconnect emission."""
 
-from typing import Mapping, Sequence
+from collections.abc import Mapping, Sequence, Set
 
 import numpy as np
 
@@ -81,6 +81,54 @@ def event_bus_obstacles(qgraph: QuantisedGraph, conns: Sequence[ConnectionSpec])
         ),
     }
     return tuple(clause for clause, met in found.items() if met)
+
+
+def _input_sum_lines(
+    sums: Mapping[str, str],
+    term_defs: Sequence[str],
+    event_adds: Mapping[str, Sequence[str]],
+    event_fed: Set[str],
+) -> list[str]:
+    """Return the Verilog that adds up the input of every neuron.
+
+    A sum that no event reaches is a wire. An ``always`` block over constants alone has
+    nothing to wait for, so a simulator would never compute it.
+
+    Parameters
+    ----------
+    sums : Mapping[str, str]
+        What each sum starts from: its input, its biases and its analogue terms.
+    term_defs : Sequence[str]
+        Definitions of the analogue terms.
+    event_adds : Mapping[str, Sequence[str]]
+        Statements that a spike of each source neuron runs.
+    event_fed : Set[str]
+        Names of the sums that such a statement changes.
+
+    Returns
+    -------
+    list[str]
+        Declarations, analogue terms and sums, one line of Verilog each.
+    """
+    lines = [f"    reg signed [ACC_WIDTH - 1:0] {name};" for name in sums if name in event_fed]
+    if term_defs:
+        lines.extend(["", "    // Direct analogue multiply-accumulate terms", *term_defs])
+    lines.append("")
+    lines.extend(
+        f"    wire signed [ACC_WIDTH - 1:0] {name} = {start};"
+        for name, start in sums.items()
+        if name not in event_fed
+    )
+    if event_fed:
+        lines.append("    // weighted event fan-out accumulation")
+        lines.append("    always @(*) begin")
+        lines.extend(f"        {name} = {sums[name]};" for name in sums if name in event_fed)
+        for source, additions in event_adds.items():
+            if additions:
+                lines.extend([f"        if ({source}_spike) begin", *additions, "        end"])
+        lines.append("    end")
+    lines.append("")
+    return lines
 
 
 def build_aer_interconnect(
@@ -315,13 +363,13 @@ def build_aer_interconnect(
     term_defs: list[str] = []
     init_expr: dict[str, str] = {}
     event_adds: dict[str, list[str]] = {prefix: [] for _, _, prefix in event_sources}
+    event_fed: set[str] = set()
 
     for pop in pops:
         feeding = [conn for conn in conns if conn.dst == pop.name]
         for neuron_idx in range(pop.n_neurons):
             prefix = neuron_prefix(pop, neuron_idx)
             acc_name = f"{prefix}_I_acc_next"
-            lines.append(f"    reg signed [ACC_WIDTH - 1:0] {acc_name};")
             terms: list[str] = []
 
             if not feeding and pop_index[pop.name] == 0 and neuron_idx < external_width:
@@ -380,30 +428,14 @@ def build_aer_interconnect(
                         )
                         terms.append(term)
                     else:
+                        event_fed.add(acc_name)
                         event_adds[src_prefix].append(
                             f"            {acc_name} = {acc_name} + {_signed_hex(weight, acc_width)};"
                         )
 
             init_expr[acc_name] = " + ".join(terms) if terms else f"{acc_width}'sd0"
 
-    if term_defs:
-        lines.append("")
-        lines.append("    // Direct analogue multiply-accumulate terms")
-        lines.extend(term_defs)
-    lines.append("")
-    lines.append("    // weighted event fan-out accumulation")
-    lines.append("    always @(*) begin")
-    for acc_name, expr in init_expr.items():
-        lines.append(f"        {acc_name} = {expr};")
-    for _, _, src_prefix in event_sources:
-        additions = event_adds.get(src_prefix, [])
-        if not additions:
-            continue
-        lines.append(f"        if ({src_prefix}_spike) begin")
-        lines.extend(additions)
-        lines.append("        end")
-    lines.append("    end")
-    lines.append("")
+    lines.extend(_input_sum_lines(init_expr, term_defs, event_adds, event_fed))
 
     for pop in pops:
         for neuron_idx in range(pop.n_neurons):
