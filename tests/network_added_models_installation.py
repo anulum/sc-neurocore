@@ -50,12 +50,22 @@ def added_models_installation(root: Path) -> Path:
     """
     source = linked_installation(root, real_files=[_REGISTRY, _READER, _DESCRIPTOR])
     neurons = source / "sc_neurocore" / "neurons"
-    shutil.copy2(str(network_added_models.__file__), neurons / "models" / f"{MODULE}.py")
+    # The copy lies beside the package and is linked into it. Coverage names a file by its real place,
+    # and a file inside would be counted as a source of the package that nobody finds afterwards. A
+    # test may change the copy, so the link must not lead to the file of the repository.
+    added = root / "added" / f"{MODULE}.py"
+    added.parent.mkdir()
+    shutil.copy2(str(network_added_models.__file__), added)
+    (neurons / "models" / added.name).symlink_to(added)
     registry = source / "sc_neurocore" / _REGISTRY
     published = registry.read_text(encoding="utf-8")
     assert published.count(_TABLE) == 1
-    lines = "".join(f'    "{name}": "{MODULE}",\n' for name in network_added_models.__all__)
-    registry.write_text(published.replace(_TABLE, _TABLE + lines), encoding="utf-8")
+    # On the line of the brace, so that every line below keeps its number: coverage takes this copy
+    # for the file of the repository.
+    entries = "".join(f' "{name}": "{MODULE}",' for name in network_added_models.__all__)
+    registry.write_text(
+        published.replace(_TABLE, f"{_TABLE.rstrip()}{entries}\n"), encoding="utf-8"
+    )
     for name in network_added_models.__all__:
         (neurons / "model_descriptors" / f"{name}.toml").write_text(
             f"[metadata]\nschema_version = {MODEL_DESCRIPTOR_SCHEMA_VERSION}\n"
