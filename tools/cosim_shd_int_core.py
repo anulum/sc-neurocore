@@ -12,8 +12,9 @@ Writes the network's ROM files and a stimulus file, runs ``hdl/tb_sc_shd_int_cor
 Icarus Verilog (or Verilator), and compares all 20 accumulators of every sample with the
 reference. A refused length (0 or above 1024) must come back as ``REFUSED 1``.
 
-Command line: ``cosim_shd_int_core.py NETWORK_JSON FRAMES_NPZ [--verilator] [--zero-skip 0|1]``
-where FRAMES_NPZ holds ``frames`` (concatenated), ``lengths`` and ``labels``.
+From the root of the checkout: ``python -m tools.cosim_shd_int_core NETWORK_JSON FRAMES_NPZ
+--timeout-seconds SECONDS [--verilator] [--zero-skip 0|1]``, where FRAMES_NPZ holds ``frames``
+(concatenated), ``lengths`` and ``labels``.
 """
 
 from __future__ import annotations
@@ -22,19 +23,22 @@ import argparse
 import json
 import shutil
 import subprocess
-import sys
 import tempfile
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
+import numpy.typing as npt
+
+from tools import shd_int_reference as ref
+from tools.shd_recording_bundle import load_recording_bundle
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "tools"))
-import shd_int_reference as ref  # noqa: E402
-
 CORE = REPO_ROOT / "hdl" / "sc_shd_int_core.v"
 BENCH = REPO_ROOT / "hdl" / "tb_sc_shd_int_core.v"
+
+SampleInput = npt.NDArray[np.int64] | int
 
 
 @dataclass(frozen=True)
@@ -53,7 +57,7 @@ class SampleResult:
         return self.rtl == self.reference
 
 
-def _hex_bytes(values: np.ndarray) -> str:
+def _hex_bytes(values: npt.NDArray[np.integer]) -> str:
     """Element 0 in the lowest byte; printed most significant first."""
     return "".join(f"{int(v) & 0xFF:02x}" for v in values[::-1])
 
@@ -74,7 +78,7 @@ def write_network(net: ref.IntNetwork, out_dir: Path) -> None:
     (out_dir / "d2.hex").write_text("".join(f"{int(x):02x}\n" for x in net.d2))
 
 
-def write_stimulus(samples: list, path: Path) -> int:
+def write_stimulus(samples: Sequence[SampleInput], path: Path) -> int:
     """Write the stimulus file; an int sample is a refused length with no frames.
 
     Returns the number of words written, which sizes the testbench memory.
@@ -152,7 +156,7 @@ def _build(
 
 def simulate(
     net: ref.IntNetwork,
-    samples: list,
+    samples: Sequence[SampleInput],
     *,
     timeout_seconds: float,
     zero_skip: int = 1,
@@ -180,7 +184,7 @@ def simulate(
     if len(lines) != len(samples):
         raise RuntimeError(f"testbench wrote {len(lines)} results for {len(samples)} samples")
     results = []
-    for sample, line in zip(samples, lines):
+    for sample, line in zip(samples, lines, strict=True):
         if isinstance(sample, (int, np.integer)):
             results.append(
                 SampleResult(None, None, None, None, refused=line.strip() == "REFUSED 1")
@@ -200,16 +204,6 @@ def simulate(
     return results
 
 
-def _load_frames(path: Path) -> tuple[list[np.ndarray], np.ndarray]:
-    data = np.load(path)
-    offsets = np.concatenate([[0], np.cumsum(data["lengths"])])
-    frames = [
-        data["frames"][offsets[i] : offsets[i + 1]].astype(np.int64)
-        for i in range(len(data["lengths"]))
-    ]
-    return frames, data["labels"]
-
-
 def main(argv: list[str] | None = None) -> int:
     """Cosimulate every sample of an npz file on the core and print a JSON summary.
 
@@ -221,7 +215,8 @@ def main(argv: list[str] | None = None) -> int:
     Returns
     -------
     int
-        0 when every sample's RTL accumulators equal the reference, 1 otherwise.
+        0 when every sample's RTL accumulators equal the reference, 1 otherwise. A bundle whose
+        arrays do not fit together ends the command with status 2 before anything is simulated.
     """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("network", type=Path, help="integer network JSON (IntNetwork.to_json)")
@@ -236,7 +231,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     net = ref.IntNetwork.from_json(args.network.read_text())
-    frames, labels = _load_frames(args.frames)
+    try:
+        frames, labels = load_recording_bundle(args.frames)
+    except ValueError as error:
+        parser.error(f"{args.frames}: {error}")
     results = simulate(
         net,
         frames,
@@ -245,7 +243,11 @@ def main(argv: list[str] | None = None) -> int:
         verilator=args.verilator,
     )
     mismatches = [i for i, r in enumerate(results) if not r.matches]
-    correct = sum(int(np.argmax(r.rtl)) == int(y) for r, y in zip(results, labels))
+    correct = sum(
+        int(np.argmax(r.rtl)) == int(y)
+        for r, y in zip(results, labels.tolist(), strict=True)
+        if r.rtl is not None
+    )
     print(
         json.dumps(
             {
@@ -253,7 +255,7 @@ def main(argv: list[str] | None = None) -> int:
                 "accumulator_mismatches": len(mismatches),
                 "first_mismatches": mismatches[:5],
                 "rtl_correct": correct,
-                "row_reads_total": sum(r.row_reads for r in results),
+                "row_reads_total": sum(r.row_reads for r in results if r.row_reads is not None),
             }
         )
     )

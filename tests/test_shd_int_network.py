@@ -15,18 +15,15 @@ is required for the core run; its absence fails the test rather than skipping it
 from __future__ import annotations
 
 import hashlib
-import sys
 from pathlib import Path
 
 import numpy as np
 import pytest
 
+from tools import cosim_shd_int_core as cosim
+from tools import shd_int_reference as ref
+
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "tools"))
-
-import cosim_shd_int_core as cosim  # noqa: E402
-import shd_int_reference as ref  # noqa: E402
-
 NETWORK = ROOT / "hdl" / "fixtures" / "shd_int_network.json"
 # sha256 of the exported JSON, which the file holds followed by one newline.
 NETWORK_SHA256 = "6bb6f1387253ea5db78358d9d7076c71424e8668b9cd65e70ad14b189b0bf450"
@@ -73,16 +70,22 @@ def test_reference_runs_the_network_on_every_input_shape() -> None:
 def test_core_runs_the_trained_network_bit_exactly() -> None:
     """The core runs the trained network bit-exactly and refuses an over-long input."""
     net = _net()
-    samples = [_frames(2, 60, 11), _frames(3, 9, 16), 1025, np.zeros((3, 140), dtype=np.int64)]
+    samples: list[cosim.SampleInput] = [
+        _frames(2, 60, 11),
+        _frames(3, 9, 16),
+        1025,
+        np.zeros((3, 140), dtype=np.int64),
+    ]
     for zero_skip in (1, 0):
         results = cosim.simulate(net, samples, timeout_seconds=SIM_TIMEOUT_S, zero_skip=zero_skip)
-        for index, (sample, result) in enumerate(zip(samples, results)):
+        for index, (sample, result) in enumerate(zip(samples, results, strict=True)):
             if isinstance(sample, int):
                 assert result.refused
             else:
                 assert result.matches, (
                     f"ZERO_SKIP={zero_skip} sample {index}: {result.rtl} != {result.reference}"
                 )
+                assert result.reference is not None
                 assert any(result.reference) or not sample.any()
 
 

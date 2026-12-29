@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6118
+    "test_files": 6119
   },
   "documentation": {
     "public_pages": [
@@ -9211,6 +9211,7 @@
       "tests/test_tools/test_security_scanner_manifest.py",
       "tests/test_tools/test_security_scanner_workflow.py",
       "tests/test_tools/test_security_workflow_hardening.py",
+      "tests/test_tools/test_shd_recording_bundle.py",
       "tests/test_tools/test_side_channel_benchmark.py",
       "tests/test_tools/test_side_channel_hdl_emit.py",
       "tests/test_tools/test_snn_memory_discipline_audit_audit_discover_cli.py",

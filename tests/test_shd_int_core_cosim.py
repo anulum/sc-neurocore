@@ -15,16 +15,14 @@ fails the test rather than skipping it.
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-
-import cosim_shd_int_core as cosim  # noqa: E402
-import shd_int_reference as ref  # noqa: E402
+from tools import cosim_shd_int_core as cosim
+from tools import shd_int_reference as ref
 
 # Generous per-step deadline for the build and for one simulation of the samples below.
 SIM_TIMEOUT_S = 900.0
@@ -32,9 +30,9 @@ Z1 = np.zeros(ref.N_INPUT, dtype=np.int64)
 Z2 = np.zeros(ref.N_HIDDEN, dtype=np.int64)
 
 
-def _random(seed: int, **overrides) -> ref.IntNetwork:
+def _random(seed: int, **overrides: Any) -> ref.IntNetwork:
     rng = np.random.default_rng(seed)
-    fields = dict(
+    fields: dict[str, Any] = dict(
         frac_bits=int(rng.integers(0, 5)),
         d1=rng.integers(0, 31, ref.N_INPUT),
         d2=rng.integers(0, 31, ref.N_HIDDEN),
@@ -48,7 +46,7 @@ def _random(seed: int, **overrides) -> ref.IntNetwork:
     return ref.IntNetwork(**fields)
 
 
-def _stimuli(seed: int) -> list:
+def _stimuli(seed: int) -> list[cosim.SampleInput]:
     rng = np.random.default_rng(seed)
     impulse = np.zeros((3, 140), dtype=np.int64)
     impulse[0] = 15
@@ -63,23 +61,25 @@ def _stimuli(seed: int) -> list:
     ]
 
 
-def _check(net: ref.IntNetwork, samples: list) -> None:
+def _check(net: ref.IntNetwork, samples: list[cosim.SampleInput]) -> None:
     runs = {
         zs: cosim.simulate(net, samples, timeout_seconds=SIM_TIMEOUT_S, zero_skip=zs)
         for zs in (1, 0)
     }
     for zs, results in runs.items():
-        for index, (sample, result) in enumerate(zip(samples, results)):
+        for index, (sample, result) in enumerate(zip(samples, results, strict=True)):
             if isinstance(sample, int):
                 assert result.refused, f"ZERO_SKIP={zs}: length {sample} was not refused"
             else:
                 assert result.matches, (
                     f"ZERO_SKIP={zs} sample {index}: {result.rtl} != {result.reference}"
                 )
-    for event, scan in zip(runs[1], runs[0]):
-        if event.rtl is not None:
+    for event, scan in zip(runs[1], runs[0], strict=True):
+        if event.row_reads is not None and scan.row_reads is not None:
             assert event.cycles == scan.cycles
             assert event.row_reads <= scan.row_reads
+        else:
+            assert event.refused and scan.refused
 
 
 @pytest.mark.parametrize("seed", [0, 5])
@@ -132,7 +132,7 @@ def test_random_networks_are_bit_exact(seed: int) -> None:
         ),
     ],
 )
-def test_edge_networks_are_bit_exact(name: str, overrides: dict) -> None:
+def test_edge_networks_are_bit_exact(name: str, overrides: dict[str, Any]) -> None:
     """Extreme delays, weights and thresholds run bit-exactly on the core."""
     _check(_random(11, **overrides), _stimuli(11))
 

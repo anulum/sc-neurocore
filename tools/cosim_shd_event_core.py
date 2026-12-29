@@ -30,6 +30,7 @@ import numpy as np
 import numpy.typing as npt
 
 from tools import shd_int_reference as ref
+from tools.shd_recording_bundle import load_recording_bundle
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 EVENT_DIR = REPO_ROOT / "hdl" / "shd_event"
@@ -448,16 +449,6 @@ def simulate(
     return results
 
 
-def _load_frames(path: Path) -> tuple[list[npt.NDArray[np.int64]], npt.NDArray[np.int64]]:
-    with np.load(path) as data:
-        lengths = np.asarray(data["lengths"], dtype=np.int64)
-        raw_frames = np.asarray(data["frames"], dtype=np.int64)
-        labels = np.asarray(data["labels"], dtype=np.int64)
-    offsets = np.concatenate([[0], np.cumsum(lengths)])
-    frames = [raw_frames[offsets[i] : offsets[i + 1]] for i in range(len(lengths))]
-    return frames, labels
-
-
 def main(argv: Sequence[str] | None = None) -> int:
     """Cosimulate every sample of an ``.npz`` bundle on ``sc_shd_event_p``.
 
@@ -470,7 +461,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     -------
     int
         0 when every sample matches the integer reference with zero bucket overflows, 1
-        otherwise.
+        otherwise. A bundle whose arrays do not fit together ends the command with status 2
+        before anything is simulated.
     """
     description = (__doc__ or "").splitlines()[0]
     parser = argparse.ArgumentParser(description=description)
@@ -491,7 +483,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     args = parser.parse_args(list(argv) if argv is not None else None)
     net = ref.IntNetwork.from_json(args.network.read_text(encoding="utf-8"))
-    frames, labels = _load_frames(args.frames)
+    try:
+        frames, labels = load_recording_bundle(args.frames)
+    except ValueError as error:
+        parser.error(f"{args.frames}: {error}")
     results = simulate(
         net,
         frames,
