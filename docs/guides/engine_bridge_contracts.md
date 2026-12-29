@@ -608,11 +608,11 @@ baseline only after its source, wheel and runtime profile have been qualified.
 of the 5.0.0 engine for Linux x86-64, CPython 3.14 and NumPy 2.5.5, built in the release
 profile with the default engine features `waveform-zstd` and `z3`. The reference retains the signed Q8
 Dense default endpoint `y_max=256`, and `py_predict_xor_context`,
-`py_recover_xor_context` and `py_update_spike_world_model`. It adds
+`py_recover_xor_context` and `py_update_spike_world_model`. Since 4.3.0 it also holds
 `waveform_container_encode`, `waveform_container_decode`,
 `WAVEFORM_CONTAINER_ZSTD` and `reset` on `SpikeEventEncoder`,
-`SpikeEventDecoder`, `WaveformLosslessEncoder` and `WaveformLosslessDecoder`
-to the preceding interface, and `ParametricLIFNeuron` takes the optional
+`SpikeEventDecoder`, `WaveformLosslessEncoder` and `WaveformLosslessDecoder`,
+and `ParametricLIFNeuron` takes the optional
 keyword arguments `v=0.0`, `a=0.0` and `threshold=1.0`. Its provenance
 identifies the source base, exact source hashes, capture tool and loaded
 modules. The engine was built with Cargo from the sources of that base and
