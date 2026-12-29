@@ -6,32 +6,49 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Interface for DNA Data Storage
 
-from typing import Any
-import numpy as np
+"""Keep bitstreams as sequences of nucleotides."""
+
 from dataclasses import dataclass
+from typing import Any, ClassVar
+
+import numpy as np
 
 
 @dataclass
 class DNAEncoder:
-    """
-    Interface for DNA Data Storage.
-    Maps Bitstreams to Nucleotides (A, C, T, G).
+    """Write bitstreams as nucleotides and read them back.
+
+    Two bits make one nucleotide: 00 is A, 01 is C, 10 is G and 11 is T. ``MAP`` holds that
+    code and ``REV_MAP`` its inverse. ``mutation_rate`` is the chance that a nucleotide is
+    replaced by a random one before it is read.
     """
 
     mutation_rate: float = 0.001
 
-    # Huffman-style mapping
-    # 00 -> A, 01 -> C, 10 -> G, 11 -> T
-    MAP = {(0, 0): "A", (0, 1): "C", (1, 0): "G", (1, 1): "T"}
-    REV_MAP = {"A": (0, 0), "C": (0, 1), "G": (1, 0), "T": (1, 1)}
+    MAP: ClassVar[dict[tuple[int, int], str]] = {(0, 0): "A", (0, 1): "C", (1, 0): "G", (1, 1): "T"}
+    REV_MAP: ClassVar[dict[str, tuple[int, int]]] = {
+        "A": (0, 0),
+        "C": (0, 1),
+        "G": (1, 0),
+        "T": (1, 1),
+    }
 
     def encode(self, bitstream: np.ndarray[Any, Any]) -> str:
-        """
-        Converts uint8 {0,1} bitstream to DNA string.
+        """Return the nucleotides of a bitstream.
+
+        Parameters
+        ----------
+        bitstream : np.ndarray[Any, Any]
+            Bits, each 0 or 1. An odd number of bits gets one zero at the end.
+
+        Returns
+        -------
+        str
+            One of the letters A, C, G and T for every two bits.
         """
         # Ensure even length
         if len(bitstream) % 2 != 0:
-            bitstream = np.append(bitstream, 0)
+            bitstream = np.append(bitstream, [0])
 
         dna = []
         for i in range(0, len(bitstream), 2):
@@ -41,8 +58,17 @@ class DNAEncoder:
         return "".join(dna)
 
     def decode(self, dna_str: str) -> np.ndarray[Any, Any]:
-        """
-        Converts DNA string back to bitstream.
+        """Return the bits of a sequence of nucleotides.
+
+        Parameters
+        ----------
+        dna_str : str
+            The letters A, C, G and T.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            Two bits of type uint8 for every letter.
         """
         bits: list[float] = []
         for char in dna_str:

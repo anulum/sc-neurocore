@@ -10,10 +10,13 @@
 
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
-from sc_neurocore.bio import (
-    DNAEncoder,
-)
+import pytest
+
+from sc_neurocore.adapters.holonomic.dna_storage import DNAEncoder as HolonomicDNAEncoder
+from sc_neurocore.bio import DNAEncoder
 
 
 class TestDNAEncoder:
@@ -34,12 +37,13 @@ class TestDNAEncoder:
         recovered = enc.decode(dna)
         np.testing.assert_array_equal(bits, recovered)
 
-    def test_odd_length_padded(self) -> None:
-        """An odd bit count is padded to whole bases."""
-        enc = DNAEncoder(mutation_rate=0.0)
-        bits = np.array([1, 0, 1], dtype=np.uint8)
-        dna = enc.encode(bits)
-        assert len(dna) == 2
+    @pytest.mark.parametrize("encoder", [DNAEncoder, HolonomicDNAEncoder])
+    def test_odd_length_padded(self, encoder: type[DNAEncoder] | type[HolonomicDNAEncoder]) -> None:
+        """An odd bit count is padded with a zero to whole bases, without a warning."""
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            dna = encoder(mutation_rate=0.0).encode(np.array([1, 0, 1], dtype=np.uint8))
+        assert dna == "GG"
 
     def test_roundtrip_even(self) -> None:
         """An even bit count round-trips unchanged."""

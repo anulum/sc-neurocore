@@ -5345,13 +5345,16 @@ JIT-compile if JAX available, otherwise identity.
 ## Module `adapters.holonomic.dna_storage`
 
 ### Class `DNAEncoder`
-Interface for DNA Data Storage.
-Maps Bitstreams to Nucleotides (A, C, T, G).
+Write bitstreams as nucleotides and read them back.
+
+Two bits make one nucleotide: 00 is A, 01 is C, 10 is G and 11 is T. ``MAP`` holds that
+code and ``REV_MAP`` its inverse. ``mutation_rate`` is the chance that a nucleotide is
+replaced by a random one before it is read.
 
 - **encode**(bitstream)
-  - Converts uint8 {0,1} bitstream to DNA string.
+  - Return the nucleotides of a bitstream.
 - **decode**(dna_str)
-  - Converts DNA string back to bitstream.
+  - Return the bits of a sequence of nucleotides.
 
 ---
 
@@ -10660,13 +10663,16 @@ Definition of a benchmark task.
 ## Module `bio.dna_storage`
 
 ### Class `DNAEncoder`
-Interface for DNA Data Storage.
-Maps Bitstreams to Nucleotides (A, C, T, G).
+Write bitstreams as nucleotides and read them back.
+
+Two bits make one nucleotide: 00 is A, 01 is C, 10 is G and 11 is T. ``MAP`` holds that
+code and ``REV_MAP`` its inverse. ``mutation_rate`` is the chance that a nucleotide is
+replaced by a random one before it is read.
 
 - **encode**(bitstream)
-  - Converts uint8 {0,1} bitstream to DNA string.
+  - Return the nucleotides of a bitstream.
 - **decode**(dna_str)
-  - Converts DNA string back to bitstream.
+  - Return the bits of a sequence of nucleotides.
 
 ---
 
