@@ -8,12 +8,18 @@
 // @vitest-environment happy-dom
 
 import type { Window } from "happy-dom";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
+import { jobReaches, startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
+import { useStudioStore } from "../stores/studio";
+import { connectStudioTrainingEventSource } from "../studioTrainingStream";
+import { trainingRequestBody } from "../trainingRequest";
 import { replayFit, runFit, type FitRequestBody } from "./fitsApi";
 import { fetchModels, fetchModelScan } from "./modelsApi";
-import { fetchCellTypes } from "./trainingApi";
+import {
+  attachTrainingWeights, attachTrainingWeightsLive, downloadTrainingCheckpoint, exportTrainingCheckpoint, fetchCellTypes,
+  fetchTrainingJobs, fetchTrainingStatus, importTrainingCheckpoint, restoreTrainingWeights, startTraining, stopTraining,
+} from "./trainingApi";
 
 const dom = window as unknown as Window;
 const settings = dom.happyDOM.settings.fetch;
@@ -55,6 +61,58 @@ it("lists the cells that a trained network can have, and whether this service ca
   const cells = await fetchCellTypes();
   expect(cells.map(({ name }) => name)).toContain("LIFCell");
   for (const { available } of cells) expect(typeof available).toBe("boolean");
+});
+
+describe("a finished training run", () => {
+  const form = trainingRequestBody({ ...useStudioStore.getState().trainingConfig, epochs: 1 });
+  let finished = "";
+  beforeAll(async () => {
+    finished = (await startTraining(form)).job_id;
+    await jobReaches(() => fetchTrainingStatus(finished), "completed");
+  });
+
+  it("is known again from the text of its checkpoint, and not from the document read from it", async () => {
+    const text = await (await downloadTrainingCheckpoint(finished)).text();
+    const read = await exportTrainingCheckpoint(finished);
+    const known = await importTrainingCheckpoint(text);
+    expect(known).toMatchObject({ config_sha256: read.config_sha256, source_job_id: finished, source_status: "completed" });
+    expect(known.weight_restore_plan?.source_job_id).toBe(finished);
+    // The digests cover the spelling of the numbers, and a document that was read writes 1.0 as 1.
+    expect(text).toMatch(/"max_grad_norm":\s*1\.0\b/);
+    expect(JSON.stringify(read)).toContain('"max_grad_norm":1,');
+    await expect(importTrainingCheckpoint(read)).rejects.toMatchObject({ status: 422 });
+  });
+
+  it("gives its weights only for the settings that were asked for, where the request names them", async () => {
+    const { job_id: running } = await startTraining({ ...form, epochs: 1_000_000 });
+    try {
+      // The service takes weights once the process of the run works, which its first epoch shows.
+      await new Promise<void>((resolve, reject) => {
+        const events = connectStudioTrainingEventSource(running, {
+          onEpoch: () => { events.close(); resolve(); },
+          onDisconnected: () => { reject(new Error("The events of the run were lost.")); },
+          onError: (message) => { reject(new Error(message)); }, onTerminal: (status) => { reject(new Error(status)); },
+        });
+      });
+      const { materialization } = await restoreTrainingWeights(finished);
+      const settingsOfRun = materialization.config_sha256, others = "0".repeat(64);
+
+      expect((await restoreTrainingWeights(finished, settingsOfRun)).materialization.config_sha256).toBe(settingsOfRun);
+      expect(await attachTrainingWeightsLive(running, finished, settingsOfRun)).toMatchObject({ source_job_id: finished, target_job_id: running });
+      const started = await attachTrainingWeights(finished, form, settingsOfRun);
+      expect(started).toMatchObject({ mode: "warm_start", source_job_id: finished });
+      await jobReaches(() => fetchTrainingStatus(started.job_id), "completed");
+
+      const listed = (await fetchTrainingJobs()).length;
+      for (const request of [
+        () => restoreTrainingWeights(finished, others),
+        () => attachTrainingWeights(finished, form, others),
+        () => attachTrainingWeightsLive(running, finished, others),
+      ]) await expect(request()).rejects.toThrow(/config/i);
+      // Nor was a run started from them.
+      expect(await fetchTrainingJobs()).toHaveLength(listed);
+    } finally { await stopTraining(running); }
+  });
 });
 
 it("scans the behaviour of the catalogue under the names the catalogue lists", async () => {

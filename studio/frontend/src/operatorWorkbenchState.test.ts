@@ -270,6 +270,13 @@ describe("buildOperatorWorkbenchState", () => {
     expect(state.cards.find((card) => card.key === "compile")?.action).toBe("Open compiler");
   });
 
+  it("says what the evidence of a synthesis will hold before it is gathered", () => {
+    const state = buildOperatorWorkbenchState(inputs({ compileComplete: true, projectName: "bench-project", synthesisComplete: true }));
+    expect(state.evidenceExportTarget).toBe("synthesis");
+    expect(state.cards.find((card) => card.key === "export")?.detail)
+      .toBe("Bundle the latest synthesis job, audit excerpt, and hardware artefacts");
+  });
+
   it("prefers synthesis evidence and opens it when the bundle already exists", () => {
     const state = buildOperatorWorkbenchState(inputs({
       compileBundleExported: true,
@@ -298,6 +305,25 @@ describe("buildOperatorWorkbenchState", () => {
     });
     expect(card({})).toMatchObject({
       detail: "Another run is running; a simulation can start when it ends", value: "Waiting",
+    });
+  });
+
+  it("names the equations as the design where the reader writes their own", () => {
+    const model = buildOperatorWorkbenchState(inputs({ sourceMode: "ode" })).cards.find(({ key }) => key === "model");
+    expect(model).toMatchObject({
+      action: "Edit equations", detail: "118 catalogue models remain available", status: "ready", value: "ODE mode",
+    });
+  });
+
+  it("says that a step is not registered where the workflow does not have it, and holds its card", () => {
+    const flow = computeGuidedFlowState(guidedInputs());
+    const card = (steps: typeof flow.steps) =>
+      buildOperatorWorkbenchState(inputs({ guidedFlow: { ...flow, steps } })).cards.find(({ key }) => key === "compile");
+    const said = "Workflow step is not registered";
+
+    expect(card(flow.steps)?.detail).not.toBe(said);
+    expect(card(flow.steps.filter(({ key }) => key !== "compile"))).toMatchObject({
+      action: "Open compiler", detail: said, status: "blocked", value: "blocked",
     });
   });
 

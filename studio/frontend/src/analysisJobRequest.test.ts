@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildAnalysisJobRequest,
   validateStudioSimulationCoreNumerics,
+  type AnalysisJobSelection,
 } from "./analysisJobRequest";
 import {
   studioBifurcationRequest,
@@ -242,4 +243,10 @@ it("keeps a legacy integer model seed finite without converting it to Number", (
   const input = { ...modelInput, modelParams: { ...modelInput.modelParams, seed: 9223372036854775807n } };
   expect(validateStudioSimulationCoreNumerics(input)).toBeNull();
   expect(input.modelParams.seed).toBe(9223372036854775807n);
+});
+
+it("refuses an analysis it does not know, such as one a newer page selected", () => {
+  const selection = { analysis: "future_analysis" } as unknown as AnalysisJobSelection;
+  expect(buildAnalysisJobRequest(modelInput, selection))
+    .toEqual({ ok: false, error: "analysis_request_kind_unsupported:future_analysis" });
 });

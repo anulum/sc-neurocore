@@ -157,6 +157,14 @@ describe("drawIsiHistogramView", () => {
     expect(draw(drawIsiHistogramView, runWith(null))).toEqual(NOTHING);
   });
 
+  it("draws its axes from 0 to 1 and no bar for a histogram without a bin", () => {
+    const drawing = draw(drawIsiHistogramView, runWith({ counts: [], edges: [] }));
+
+    expect(filled(drawing, BLUE)).toEqual([]);
+    expect(namesOf(drawing)).toEqual([["count", true], ["ISI (ms)", false]]);
+    expect(drawing).toEqual(draw(drawIsiHistogramView, runWith({ counts: [], edges: [0, 1] })));
+  });
+
   it("gives the last bar one pixel when the edges are one short", () => {
     // A server sending one edge per count leaves the final bar without a
     // right-hand edge. It used to be drawn with a NaN width, which draws

@@ -175,6 +175,34 @@ it("gathers the run's evidence once, names the bundle, and hands over each of it
   expect(createHash("sha256").update(new Uint8Array(bytes ?? new ArrayBuffer(0))).digest("hex")).toBe(last?.sha256);
 });
 
+it("hands over the files of a comparison of all targets, whose evidence is that of its own job", async () => {
+  await synthesise();
+  const all = Array.from(panel.querySelectorAll("button")).find(({ textContent }) => textContent === "All Targets");
+  await act(async () => { all?.click(); });
+  await shows(() => !get().isSimulating && get().multiTargetResult !== null);
+  const job = String(get().latestMultiTargetSynthesisJobId);
+  expect([job === String(get().latestSynthesisJobId), row()]).toEqual([false, `Synthesis evidencejob ${job}Export`]);
+  await act(async () => { exporter().click(); });
+  await shows(() => get().synthesisEvidenceBundle !== null);
+  const file = get().synthesisEvidenceBundle?.artifacts.find(({ relative_path }) => relative_path.endsWith("/multi-target-result.json"));
+  if (file === undefined) throw new Error("The bundle does not hold the comparison.");
+
+  const saved: Promise<ArrayBuffer>[] = [];
+  const keep = (event: Event) => {
+    if (!(event.target instanceof HTMLAnchorElement)) return;
+    const content = resolveObjectURL(event.target.href);
+    if (content !== undefined) saved.push(content.arrayBuffer());
+  };
+  document.addEventListener("click", keep, true);
+  try {
+    const wanted = panel.querySelector<HTMLButtonElement>(`button[aria-label="Download synthesis evidence artefact ${file.relative_path}"]`);
+    await act(async () => { wanted?.click(); });
+    await shows(() => saved.length > 0);
+  } finally { document.removeEventListener("click", keep, true); }
+  const [bytes] = await Promise.all(saved);
+  expect(createHash("sha256").update(new Uint8Array(bytes ?? new ArrayBuffer(0))).digest("hex")).toBe(file.sha256);
+});
+
 it("says why the evidence could not be gathered, until it can", async () => {
   await synthesise();
   expect(announced()).toEqual([]);

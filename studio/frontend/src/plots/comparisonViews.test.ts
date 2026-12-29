@@ -407,6 +407,22 @@ describe("drawPrecisionView", () => {
     ]);
   });
 
+  it("draws the error of every step where the service sent no shorter series of it", () => {
+    const { display, ...measured } = comparison.error;
+    expect(display).toEqual(measured.trace);
+    expect(draw(drawPrecisionView, { ...comparison, error: measured })).toEqual(draw(drawPrecisionView, comparison));
+  });
+
+  it("draws two empty panels for two runs that recorded nothing", () => {
+    const nothing = { ...comparison.float_result, time: [], states: {} };
+    const drawing = draw(drawPrecisionView, {
+      ...comparison, float_result: nothing, fixed_result: nothing, error: { ...comparison.error, display: [], trace: [] },
+    });
+    expect(panels(drawing)).toHaveLength(2);
+    expect(traces(drawing).flatMap(([, points]) => points)).toEqual([]);
+    expect(labels(drawing).join(" ")).not.toMatch(/NaN|Infinity|undefined/);
+  });
+
   it("falls back to a plain format name when there is no bit-true arithmetic", () => {
     const exact = { requested: 0.5, word: 2048, quantised: 0.5, abs_error: 0 };
     const encoded: PrecisionResponse = { ...comparison, encoding: {

@@ -32,30 +32,26 @@
       "branches": 100
     },
     "src/adminShell.ts": {
-      "statements": 96.33,
-      "branches": 91.35,
-      "reason": "The default frontend cohort leaves 4 statements and 16 branches unexercised.",
-      "todo": "Open the administrative workbench with each supported access state and verify that retained settings stay visible after a refused request."
+      "statements": 100,
+      "branches": 98.91,
+      "reason": "Two guards that nothing reaches: the number of entries of a bundle that comes without its summary, which the service always sends, and a path without a last part, which splitting a text always gives.",
+      "todo": "Keep the guards and the cases of the evidence bundle and of the artefacts the bundle does not describe that state why nothing reaches them."
     },
     "src/adminStoreState.ts": {
       "statements": 100,
       "branches": 100
     },
     "src/analysisJob.ts": {
-      "statements": 92.06,
-      "branches": 90.56,
-      "reason": "The default frontend cohort leaves 5 statements and 5 branches unexercised.",
-      "todo": "Submit a real analysis and verify that its requested operation and final result remain paired after resuming the same job."
+      "statements": 100,
+      "branches": 100
     },
     "src/analysisJobRecordValidation.ts": {
       "statements": 100,
       "branches": 100
     },
     "src/analysisJobRequest.ts": {
-      "statements": 95.31,
-      "branches": 93.75,
-      "reason": "The default frontend cohort leaves 3 statements and 3 branches unexercised.",
-      "todo": "Start each visible analysis operation with its relevant configuration and verify the backend receives the selected parameters."
+      "statements": 100,
+      "branches": 100
     },
     "src/analysisJobSession.ts": {
       "statements": 100,
@@ -134,10 +130,8 @@
       "branches": 100
     },
     "src/api/modelsApi.ts": {
-      "statements": 96.87,
-      "branches": 100,
-      "reason": "The default frontend cohort leaves 1 statement unexercised.",
-      "todo": "Search the real model catalogue, open model details and confirm the model view handles an unavailable selection."
+      "statements": 100,
+      "branches": 100
     },
     "src/api/progressApi.ts": {
       "statements": 100,
@@ -164,16 +158,12 @@
       "branches": 100
     },
     "src/api/synthApi.ts": {
-      "statements": 91.66,
-      "branches": 100,
-      "reason": "The default frontend cohort leaves 1 statement unexercised.",
-      "todo": "Select real synthesis targets and verify that unavailable tools and valid artifacts are distinguished in the synthesis view."
+      "statements": 100,
+      "branches": 100
     },
     "src/api/trainingApi.ts": {
-      "statements": 96.15,
-      "branches": 66.66,
-      "reason": "The default frontend cohort leaves 1 statement and 3 branches unexercised.",
-      "todo": "Start, resume and stop an actual training job and verify that refused configuration and completed results remain attached to the correct job."
+      "statements": 100,
+      "branches": 100
     },
     "src/api/types.ts": {
       "statements": 100,
@@ -215,9 +205,7 @@
     },
     "src/candidateWorkbench.ts": {
       "statements": 100,
-      "branches": 98.33,
-      "reason": "The default frontend cohort leaves 1 branch unexercised.",
-      "todo": "Select a catalogue candidate, reload the workbench and verify that recovered evidence matches the current candidate."
+      "branches": 100
     },
     "src/capabilityShell.ts": {
       "statements": 100,
@@ -258,8 +246,8 @@
     "src/components/AdminPanelView.tsx": {
       "statements": 100,
       "branches": 98.43,
-      "reason": "The default frontend cohort leaves 1 branch unexercised.",
-      "todo": "Complete and cancel an administrator configuration edit and verify how the view displays errors for invalid values."
+      "reason": "One guard that nothing reaches: the form of a new account always has the box that it ticks again after the account was created.",
+      "todo": "Keep the guard and the case of the account that is created as the form reads that states why nothing reaches it."
     },
     "src/components/Aedat2RecordingDetails.tsx": {
       "statements": 100,
@@ -388,10 +376,10 @@
       "branches": 100
     },
     "src/components/GuidedFlowPanel.tsx": {
-      "statements": 93.75,
+      "statements": 94.11,
       "branches": 97.61,
-      "reason": "The default frontend cohort leaves 1 statement and 1 branch unexercised.",
-      "todo": "Advance and backtrack in guided creation and verify blocked steps are explained without discarding valid inputs."
+      "reason": "One guard that nothing reaches: the button is closed in every state in which its action would return at once.",
+      "todo": "Keep the guard and the case of the closed button that states why nothing reaches it."
     },
     "src/components/HardwareCatalogue.tsx": {
       "statements": 100,
@@ -431,15 +419,15 @@
     },
     "src/components/ModelInfo.tsx": {
       "statements": 100,
-      "branches": 88.63,
-      "reason": "The default frontend cohort leaves 5 branches unexercised.",
-      "todo": "Select catalogue models with different capabilities and verify the visible parameters and supported backends."
+      "branches": 98.03,
+      "reason": "One guard that nothing reaches: the source of verified tiers is asked for only where there are verified tiers.",
+      "todo": "Keep the guard and the case of the verified badge that states why nothing reaches it."
     },
     "src/components/MultiModelPicker.tsx": {
       "statements": 100,
       "branches": 96.42,
-      "reason": "The default frontend cohort leaves 1 branch unexercised.",
-      "todo": "Add, replace and remove models in the comparison picker and verify what happens at the allowed selection boundary."
+      "reason": "One guard that nothing reaches: with four models chosen, every other box is closed.",
+      "todo": "Keep the guard and the case of the four models and no fifth that states why nothing reaches it."
     },
     "src/components/NetworkCanvas.tsx": {
       "statements": 91.66,
@@ -470,8 +458,8 @@
     "src/components/OperatorWorkbenchPanel.tsx": {
       "statements": 100,
       "branches": 92.85,
-      "reason": "The default frontend cohort leaves 1 branch unexercised.",
-      "todo": "Use the installed workbench as an operator and verify how active jobs and available actions change after reconnecting."
+      "reason": "One guard that nothing reaches: the export is offered only once there is something to export.",
+      "todo": "Keep the guard and the case of the export that is not offered that states why nothing reaches it."
     },
     "src/components/OutdatedResultNotice.tsx": {
       "statements": 100,
@@ -568,10 +556,10 @@
       "branches": 100
     },
     "src/components/SynthesisDashboard.tsx": {
-      "statements": 97.33,
-      "branches": 88.27,
-      "reason": "The default frontend cohort leaves 2 statements and 17 branches unexercised.",
-      "todo": "Select each supported target through the built workbench and verify estimated constraints, refusal and resulting artifact ownership."
+      "statements": 98.7,
+      "branches": 97.93,
+      "reason": "Three guards that nothing reaches: the service sends the uncounted cells and the exceeded resources with every verdict that needs them, and the export of a synthesis is closed while there is no job.",
+      "todo": "Keep the guards and the cases of the unjudged design, the design that does not fit and the closed export that state why nothing reaches them."
     },
     "src/components/SynthesisEvidenceControls.tsx": {
       "statements": 100,
@@ -586,10 +574,10 @@
       "branches": 100
     },
     "src/components/TextPromptDialog.tsx": {
-      "statements": 95,
+      "statements": 95.23,
       "branches": 93.75,
-      "reason": "The default frontend cohort leaves 1 statement and 1 branch unexercised.",
-      "todo": "Submit and cancel a keyboard-operated prompt, including empty input, and verify focus returns to the invoking control."
+      "reason": "One guard that nothing reaches: the dialog is on the page whenever its effect runs.",
+      "todo": "Keep the guard and the case of the dialog that is closed and empty that states why nothing reaches it."
     },
     "src/components/TimeStepControl.tsx": {
       "statements": 100,
@@ -597,9 +585,7 @@
     },
     "src/components/TrainingConfiguration.tsx": {
       "statements": 100,
-      "branches": 96.72,
-      "reason": "The default frontend cohort leaves 2 branches unexercised.",
-      "todo": "Configure supported training modes against real data and verify rejected inputs preserve the previous valid configuration."
+      "branches": 100
     },
     "src/components/TrainingConversionResult.tsx": {
       "statements": 100,
@@ -628,10 +614,10 @@
       "branches": 100
     },
     "src/components/ViewTabs.tsx": {
-      "statements": 94.28,
-      "branches": 85.71,
-      "reason": "The default frontend cohort leaves 2 statements and 2 branches unexercised.",
-      "todo": "Switch views by keyboard and pointer and verify selected state while a project has unsaved changes."
+      "statements": 97.22,
+      "branches": 92.85,
+      "reason": "One guard that nothing reaches: the place that the arrow keys give is always one of the listed views.",
+      "todo": "Keep the guard and the case of the view that every key ends on that states why nothing reaches it."
     },
     "src/components/WholeNumberField.tsx": {
       "statements": 100,
@@ -643,9 +629,7 @@
     },
     "src/contrastAudit.ts": {
       "statements": 100,
-      "branches": 97.5,
-      "reason": "The default frontend cohort leaves 1 branch unexercised.",
-      "todo": "Run the contrast check against built workbench themes and verify reported colors and affected controls."
+      "branches": 100
     },
     "src/cosimVerdict.ts": {
       "statements": 100,
@@ -668,26 +652,24 @@
       "branches": 100
     },
     "src/evidenceCart.ts": {
-      "statements": 98.55,
-      "branches": 94.54,
-      "reason": "The default frontend cohort leaves 1 statement and 3 branches unexercised.",
-      "todo": "Add and remove actual run artifacts and verify the cart remains attached to the selected project after reopening."
+      "statements": 100,
+      "branches": 100
     },
     "src/evidenceCartController.ts": {
-      "statements": 98.38,
-      "branches": 96.59,
-      "reason": "The default frontend cohort leaves 1 statement and 3 branches unexercised.",
-      "todo": "Export a cart containing results from different runs and verify expired or missing artifacts are reported before download."
+      "statements": 98.41,
+      "branches": 98.9,
+      "reason": "One guard that nothing reaches: a bundle that was just built is read back unchanged.",
+      "todo": "Keep the guard and the case of the bundles that are read back that states why nothing reaches it."
     },
     "src/evidenceCartIdentity.ts": {
       "statements": 100,
       "branches": 100
     },
     "src/evidenceSeal.ts": {
-      "statements": 97.89,
-      "branches": 89.83,
-      "reason": "The default frontend cohort leaves 2 statements and 6 branches unexercised.",
-      "todo": "Seal project evidence and verify the evidence viewer distinguishes correct, incomplete and changed artifact metadata."
+      "statements": 98.88,
+      "branches": 91.22,
+      "reason": "Five guards that nothing reaches: a character always has a code point, and the runtime writes every finite fraction in one of the forms the contract reads.",
+      "todo": "Keep the guards and the cases of the drawn doubles and of the keys in code point order that state why nothing reaches them."
     },
     "src/failureText.ts": {
       "statements": 100,
@@ -740,10 +722,10 @@
       "todo": "Keep both guards and the two cases that state why nothing reaches them. When a step waits for training, run the first one for real."
     },
     "src/guidedRunController.ts": {
-      "statements": 98.3,
-      "branches": 93.47,
-      "reason": "The default frontend cohort leaves 1 statement and 3 branches unexercised.",
-      "todo": "Start and recover a guided run, then verify failed execution retains the operator's last valid setup."
+      "statements": 100,
+      "branches": 95.83,
+      "reason": "Two guards that nothing reaches: every blocked step and every failed action comes with its reason.",
+      "todo": "Keep the guards and the cases of the reason given with every step and every failure that state why nothing reaches them."
     },
     "src/hardwareCatalogueTypes.ts": {
       "statements": 100,
@@ -854,16 +836,14 @@
       "branches": 100
     },
     "src/operatorWorkbenchState.ts": {
-      "statements": 97.36,
-      "branches": 92.59,
-      "reason": "The default frontend cohort leaves 2 statements and 6 branches unexercised.",
-      "todo": "Reconnect an operator session with a real running job and verify the selected project and recovery action after remount."
+      "statements": 100,
+      "branches": 100
     },
     "src/paletteContrast.ts": {
-      "statements": 98.26,
-      "branches": 92.3,
-      "reason": "The default frontend cohort leaves 2 statements and 4 branches unexercised.",
-      "todo": "Change workbench palettes and run the rendered contrast audit against controls, trace legends and selected states."
+      "statements": 100,
+      "branches": 96.15,
+      "reason": "Two guards that nothing reaches: the search goes back over lines that exist, and a found tag always has a name.",
+      "todo": "Keep the guards and the cases of the nearest tag that state why nothing reaches them."
     },
     "src/panelAnalysis.ts": {
       "statements": 100,
@@ -875,15 +855,13 @@
     },
     "src/pipelineEvidence.ts": {
       "statements": 100,
-      "branches": 96.66,
-      "reason": "The default frontend cohort leaves 1 branch unexercised.",
-      "todo": "Compile a real pipeline and verify the evidence log pairs each stage with its correct input and output artifacts."
+      "branches": 100
     },
     "src/plotAccessibility.ts": {
       "statements": 100,
-      "branches": 91.52,
-      "reason": "The default frontend cohort leaves 5 branches unexercised.",
-      "todo": "Navigate the rendered plot with assistive keys and verify its labels and data summary when a selected series has no samples."
+      "branches": 96.72,
+      "reason": "Two guards that nothing reaches: there is one sentence for each run whose drive is described.",
+      "todo": "Keep the guards and the cases of the one drive and the differing drives that state why nothing reaches them."
     },
     "src/plotEvidence.ts": {
       "statements": 100,
@@ -891,15 +869,15 @@
     },
     "src/plots/analysisViews.ts": {
       "statements": 100,
-      "branches": 93.05,
-      "reason": "The default frontend cohort leaves 5 branches unexercised.",
-      "todo": "Run representative analyses and verify graph preparation for populated, sparse and unavailable results."
+      "branches": 97.05,
+      "reason": "Two guards that nothing reaches: a frequency response without a frequency is told in words before its axis is drawn.",
+      "todo": "Keep the guards and the cases of the response without a frequency that state why nothing reaches them."
     },
     "src/plots/comparisonViews.ts": {
       "statements": 100,
-      "branches": 90.9,
-      "reason": "The default frontend cohort leaves 7 branches unexercised.",
-      "todo": "Compare real runs with different sampling and available channels and verify the visible series and units."
+      "branches": 96.1,
+      "reason": "Three guards that nothing reaches: the name of a state is taken from the states it is then looked up in.",
+      "todo": "Keep the guards and the cases of the runs with no states that state why nothing reaches them."
     },
     "src/plots/plotFrame.ts": {
       "statements": 100,
@@ -956,10 +934,10 @@
       "branches": 100
     },
     "src/simulationRaw.ts": {
-      "statements": 96.07,
-      "branches": 91.3,
-      "reason": "The default frontend cohort leaves 2 statements and 4 branches unexercised.",
-      "todo": "Open raw results from the installed backend across output variants and verify unsupported or incomplete data is reported to the operator."
+      "statements": 100,
+      "branches": 95.65,
+      "reason": "Two guards that nothing reaches: a result is asked for its raw states and steps only once it is known to have them.",
+      "todo": "Keep the guards and the cases of the raw block, the omitted one and the result of an earlier service that state why nothing reaches them."
     },
     "src/simulationSeed.ts": {
       "statements": 100,
@@ -1159,9 +1137,7 @@
     },
     "src/studioGraphValidation.ts": {
       "statements": 100,
-      "branches": 97.14,
-      "reason": "The default frontend cohort leaves 1 branch unexercised.",
-      "todo": "Use the editor to compile valid and invalid graph edits and verify diagnostics refer to the correct elements."
+      "branches": 100
     },
     "src/studioGraphWorkspace.ts": {
       "statements": 100,
@@ -1204,10 +1180,10 @@
       "branches": 100
     },
     "src/studioPopulationEditor.ts": {
-      "statements": 97.29,
-      "branches": 95.06,
-      "reason": "The default frontend cohort leaves 2 statements and 4 branches unexercised.",
-      "todo": "Edit population attributes and parameters in the real editor and verify saved graph content after acceptance or refusal."
+      "statements": 98.64,
+      "branches": 98.76,
+      "reason": "One guard that nothing reaches: a population without a drive is offered the kind of a drive and no number of one.",
+      "todo": "Keep the guard and the case of the population that nothing drives that states why nothing reaches it."
     },
     "src/studioProjectState.ts": {
       "statements": 100,
@@ -1218,10 +1194,10 @@
       "branches": 100
     },
     "src/studioReadiness.ts": {
-      "statements": 92.64,
-      "branches": 84,
-      "reason": "The default frontend cohort leaves 5 statements and 12 branches unexercised.",
-      "todo": "Start the installed frontend with available and unavailable services and verify the visible readiness state and recovery controls."
+      "statements": 100,
+      "branches": 98.66,
+      "reason": "One guard that nothing reaches: the reported posture is that of at least one check, and each check names its action.",
+      "todo": "Keep the guard and the case of the action offered at every posture that states why nothing reaches it."
     },
     "src/studioResultInputs.ts": {
       "statements": 100,
@@ -1250,8 +1226,8 @@
     "src/studioSimulationConfig.ts": {
       "statements": 100,
       "branches": 97.95,
-      "reason": "The default frontend cohort leaves 1 branch unexercised.",
-      "todo": "Build and run several real simulation configurations and verify defaulting and validation when options are missing."
+      "reason": "One guard that nothing reaches: a state is looked up under a name that was taken from the same states.",
+      "todo": "Keep the guard and the case of the nullcline request that states why nothing reaches it."
     },
     "src/studioSimulationConfigInput.ts": {
       "statements": 100,
@@ -1294,10 +1270,8 @@
       "branches": 100
     },
     "src/trainingCheckpoint.ts": {
-      "statements": 90.1,
-      "branches": 77.33,
-      "reason": "The default frontend cohort leaves 9 statements and 17 branches unexercised.",
-      "todo": "Export training checkpoints and reopen their evidence, verifying attribution for the selected and unavailable checkpoint."
+      "statements": 100,
+      "branches": 100
     },
     "src/trainingConversion.ts": {
       "statements": 100,
@@ -1370,10 +1344,10 @@
       "branches": 100
     },
     "src/useStudioAnalysisJobIntegration.ts": {
-      "statements": 90.62,
-      "branches": 88.23,
-      "reason": "The default frontend cohort leaves 6 statements and 8 branches unexercised.",
-      "todo": "Start analyses from different workbench views and verify correct recovery, cancellation and result ownership after navigation."
+      "statements": 100,
+      "branches": 93.5,
+      "reason": "Five guards that nothing reaches: a completed job has its number, and a result of the analysis that was asked for is one that the page can show.",
+      "todo": "Keep the guards and the cases of the result that is put on the page once that state why nothing reaches them."
     },
     "src/viewDescriptions.ts": {
       "statements": 100,
@@ -1386,8 +1360,8 @@
     "src/viewTabs.ts": {
       "statements": 95.45,
       "branches": 100,
-      "reason": "The default frontend cohort leaves 1 statement unexercised.",
-      "todo": "Navigate visible tabs for the available operator capabilities and verify selected state through navigation and reload."
+      "reason": "One guard that nothing reaches: the keys move only while at least one view can be opened.",
+      "todo": "Keep the guard and the case of the view that every key ends on that states why nothing reaches it."
     },
     "src/wholeNumberEntry.ts": {
       "statements": 100,

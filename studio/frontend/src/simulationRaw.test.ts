@@ -96,6 +96,7 @@ describe("simulation raw-trace accessors", () => {
 
   it("falls back to the carried arrays for a legacy result", () => {
     expect(hasRawTraces(legacyResult)).toBe(false);
+    expect(fullStateNames(legacyResult)).toEqual(["v"]);
     expect(fullStateTrace(legacyResult, "v")).toEqual([0, 1, 2]);
     expect(fullDriveTrace(legacyResult)).toEqual([1, 1, 1]);
     expect(fullSampleTimes(legacyResult)).toEqual([0.1, 0.2, 0.3]);

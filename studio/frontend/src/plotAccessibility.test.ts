@@ -8,8 +8,9 @@
 
 import { describe, expect, it } from "vitest";
 
-import type { SimulateResponse } from "./api/types";
+import type { FICurveResponse, SimulateResponse } from "./api/types";
 import {
+  fiDomain,
   formatReading,
   multiModelDescription,
   multiModelDriveNote,
@@ -135,6 +136,13 @@ describe("multiModelDriveNote", () => {
     );
   });
 
+  it("says which part of a drive a run did not record", () => {
+    const partly = run({ experiment: { protocol: {} } } as unknown as Partial<SimulateResponse>);
+    expect(multiModelDriveNote([partly])).toBe(
+      "Every model had the same drive (unknown, I = none), read in each model's own current units.",
+    );
+  });
+
   it("says nothing it cannot read from the runs", () => {
     expect(multiModelDriveNote([run()])).toBeNull();
     expect(multiModelDriveNote([])).toBeNull();
@@ -151,5 +159,43 @@ describe("multiModelDescription", () => {
         "Every model runs with its own default parameters and time step, the page's model too, so its curve can differ from " +
         "the trace. Time steps: AdExNeuron 0.1 ms, Model 2 0.1 ms.",
     );
+  });
+
+  it("numbers a run that carries no name, says that it has no state, and repeats the drive it had", () => {
+    const only = run({
+      states: {}, stats: { rate_hz: 5 }, experiment: { protocol: { kind: "constant", current: 10 } },
+    } as unknown as Partial<SimulateResponse>);
+    expect(multiModelDescription([only])).toBe(
+      "Multi-model overlay of 1 run, each model's first state on one shared axis. " +
+        "Model 1: no recorded state, 1 spike (5 Hz). " +
+        "Every model had the same drive (constant, I = 10), read in each model's own current units. " +
+        "Every model runs with its own default parameters and time step, the page's model too, so its curve can differ from " +
+        "the trace. Time steps: Model 1 0.1 ms.",
+    );
+  });
+});
+
+describe("fiDomain", () => {
+  /**
+   * A measured curve.
+   *
+   * @param currents - Its currents, in the order they were measured.
+   * @param rates - The firing rate at each.
+   * @returns The curve, with what the domain is read from.
+   */
+  const curve = (currents: number[], rates: number[]) => ({ currents, rates }) as FICurveResponse;
+
+  it("finds the ends of the currents and the first highest rate, wherever they were measured", () => {
+    expect(fiDomain(curve([0, 1, 2, 3], [0, 40, 40, 10]))).toEqual({ low: 0, high: 3, peak: 1 });
+    expect(fiDomain(curve([3, -1, 2], [10, 0, 5]))).toEqual({ low: -1, high: 3, peak: 0 });
+    expect(fiDomain(curve([4], [0]))).toEqual({ low: 4, high: 4, peak: 0 });
+  });
+
+  it("gives the reason why samples make no curve", () => {
+    expect(fiDomain(curve([], []))).toBe("No measured points");
+    expect(fiDomain(curve([1, 2], [5]))).toBe("Unmatched currents and rates");
+    for (const [current, rate] of [[NaN, 1], [Infinity, 1], [1, NaN], [1, Infinity], [1, -1]] as const) {
+      expect(fiDomain(curve([0, current], [0, rate]))).toBe("Invalid current or firing rate");
+    }
   });
 });

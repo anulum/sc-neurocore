@@ -23,6 +23,7 @@ import {
   studioGraphIssueLines,
   studioGraphIssueLocations,
   studioGraphIssuesById,
+  studioGraphIssuesWithoutInput,
   studioGraphValidatedState,
   studioGraphValidationLocatedState,
 } from "./studioGraphValidation";
@@ -253,5 +254,23 @@ describe("the state a refused validation leaves", () => {
 
     expect(patch.graphErrors).toEqual(["something is wrong"]);
     expect(patch.graphIssues).toEqual([]);
+  });
+});
+
+describe("a refusal that no input of the editor can carry", () => {
+  it("is listed for the object it is about, word for word and in the server's order", () => {
+    const whole = { field: "populations[1]", message: "Population Inh 0 has no model" };
+    const seed = { field: "populations[1].drive.seed", message: "Population Inh 0 seed must be an integer" };
+    const other = { field: "populations[0].drive.seed", message: "Population Exc 0 seed must be an integer" };
+    const issues = studioGraphIssueLocations([seed, COUNT_ISSUE, other, whole, WEIGHT_ISSUE, DT_ISSUE], POPULATIONS, PROJECTIONS);
+
+    expect(studioGraphIssuesWithoutInput(issues, { kind: "population", id: "p2" }, ["count", "label"]))
+      .toEqual([seed.message, whole.message]);
+    expect(studioGraphIssuesWithoutInput(issues, { kind: "population", id: "p2" }, ["count", "drive.seed"]))
+      .toEqual([whole.message]);
+    expect(studioGraphIssuesWithoutInput(issues, { kind: "projection", id: "e1" }, ["weight"])).toEqual([]);
+    expect(studioGraphIssuesWithoutInput(issues, { kind: "projection", id: "e1" }, [])).toEqual([WEIGHT_ISSUE.message]);
+    // A population and a projection can carry the same identifier.
+    expect(studioGraphIssuesWithoutInput(issues, { kind: "projection", id: "p2" }, [])).toEqual([]);
   });
 });

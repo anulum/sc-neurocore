@@ -164,6 +164,27 @@ describe("studio readiness model", () => {
     });
   });
 
+  it("offers the action of the first check at the posture it reports, whatever the deployment lacks", () => {
+    // `finalizeReadiness` has an action for a posture no check carries. The posture is always read off one of the checks.
+    const { audit, identity, jobs, route_policies: routes } = operatorStatus();
+    const lacking: Partial<StudioOperatorStatus>[] = [
+      {},
+      { deployment_profile: "development" },
+      { identity: { ...identity, configured: false } },
+      { audit: { ...audit, configured: false, healthy: false } },
+      { jobs: { ...jobs, interrupted_count: 1 } },
+      { route_policies: { ...routes, enforced: false } },
+    ];
+    const models = [
+      buildStudioReadinessModel(null),
+      ...lacking.flatMap((one) => lacking.map((other) => buildStudioReadinessModel(operatorStatus({ ...one, ...other })))),
+    ];
+    expect(new Set(models.map(({ posture }) => posture))).toEqual(new Set(["blocked", "ready", "warning"]));
+    for (const { actionLabel, items, posture } of models) {
+      expect(actionLabel).toBe(items.find(({ status }) => status === posture)?.action);
+    }
+  });
+
   it("handles unloaded operator status without inventing backend checks", () => {
     const model = buildStudioReadinessModel(null);
 

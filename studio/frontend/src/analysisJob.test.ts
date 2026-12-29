@@ -15,6 +15,7 @@ import {
   isAnalysisJobBusy,
   reduceAnalysisJob,
   type AnalysisJobEvent,
+  type AnalysisJobPhase,
 } from "./analysisJob";
 import { jobWithoutResultText } from "./jobWithoutResult";
 
@@ -159,6 +160,19 @@ describe("reduceAnalysisJob", () => {
     state = reduceAnalysisJob(state, { type: "poll", record: jobRecord({ status, error }) });
     expect(state).toMatchObject({ phase: status, error: said, result: null });
     expect(canSubmitAnalysisJob(state)).toBe(true);
+  });
+
+  it.each<[AnalysisJobPhase, string]>([
+    ["idle", "idle"], ["submitting", "submitting"], ["pending", "pending"], ["running", "running"], ["completed", "completed"],
+    ["failed", "failed"], ["cancelled", "cancelled"], ["timed_out", "timed_out"], ["interrupted", "interrupted"], ["unknown", "unknown"],
+    // A state that was not read, and an answer that makes no sense, are told in the reader's words.
+    ["unread", "state not read"], ["malformed", "invalid"],
+  ])("calls the phase %s %s", (phase, said) => {
+    expect(analysisJobPhaseLabel(phase)).toBe(said);
+  });
+
+  it("calls a phase it does not know by the name it came with", () => {
+    expect(analysisJobPhaseLabel("resting" as AnalysisJobPhase)).toBe("resting");
   });
 
   it.each(["interrupted", "unknown"] as const)(

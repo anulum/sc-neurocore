@@ -118,6 +118,18 @@ describe("SimulationPlot", () => {
     expect(table()).toEqual(["false", null]);
   });
 
+  it("says in the place of the table that nothing has run yet", () => {
+    show({ result: null });
+    expect(buttons()).toContain("Data table");
+    act(() => { Array.from(host.querySelectorAll("button")).find(({ textContent }) => textContent === "Data table")?.click(); });
+    expect(host.textContent).toContain("Nothing has run yet.");
+    expect(host.querySelector("table")).toBeNull();
+    // The first run puts its table there.
+    show();
+    expect(host.textContent).not.toContain("Nothing has run yet.");
+    expect(host.querySelector("table")?.textContent).toContain("0.1");
+  });
+
   it("keeps the trace view's table and heading", () => {
     show();
 

@@ -95,6 +95,18 @@ describe("arrow-key movement between views", () => {
     expect(nextViewTabIndex("ArrowLeft", 3, [true, false, false, true])).toBe(0);
   });
 
+  it("ends on a view that can be opened, from every view and whichever ones are closed", () => {
+    // `step` gives its start back when it finds no open view. One view that is open is always found: the walk visits all.
+    const keys = ["ArrowRight", "ArrowLeft", "Home", "End"];
+    for (let open = 1; open < 2 ** 5; open += 1) {
+      const enabled = [0, 1, 2, 3, 4].map((index) => (open >> index) % 2 === 1);
+      for (const key of keys) {
+        const reached = enabled.map((_, current) => nextViewTabIndex(key, current, enabled));
+        expect(reached.map((index) => index !== null && enabled[index])).toEqual(enabled.map(() => true));
+      }
+    }
+  });
+
   it("ignores other keys and a switcher with nothing enabled", () => {
     expect(nextViewTabIndex("Enter", 0, all)).toBeNull();
     expect(nextViewTabIndex("ArrowRight", 0, [])).toBeNull();

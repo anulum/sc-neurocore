@@ -103,7 +103,11 @@ export const downloadTrainingCheckpoint = (jobId: string) =>
 /**
  * Import a checkpoint document the server did not produce.
  *
- * @param checkpoint - The checkpoint to import.
+ * Its digests cover the spelling of its numbers. Reading the document loses
+ * that (`1.0` becomes `1`), and the server then refuses it, so a saved
+ * checkpoint is sent as the text it was saved as.
+ *
+ * @param checkpoint - The checkpoint to import, as its original text.
  * @returns What the server made of it, including anything it refused.
  */
 export const importTrainingCheckpoint = (checkpoint: TrainingCheckpointPayload | string) =>

@@ -394,6 +394,15 @@ describe("turning a typed value into an edit", () => {
     });
   });
 
+  it("edits a population saved before drives existed as an undriven one", () => {
+    const saved = population({ drive: undefined });
+    const undriven = studioPopulationEdit(population(), "drive.current", "5");
+
+    expect(undriven.ok).toBe(true);
+    expect(studioPopulationEdit(saved, "drive.current", "5")).toEqual(undriven);
+    expect(studioPopulationEdit(saved, "drive.seed", "")).toEqual({ ok: true, update: { drive: { kind: "none" } } });
+  });
+
   it("reads an empty Poisson seed as a request to derive one", () => {
     const driven = population({ drive: { kind: "poisson", rate_hz: 20, seed: 7, weight: 0.5 } });
 

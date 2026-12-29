@@ -370,6 +370,42 @@ describe("buildGuidedRunController", () => {
     expect(outcomes).toEqual([["simulate", null]]);
   });
 
+  it("gives a reason with every step it blocks and with every action that fails, whatever was thrown", async () => {
+    // `performPlannedAction` and `runPlannedAction` each hold a sentence for a missing reason. No plan and no failure is without one.
+    const facts = ["modelSelected", "simulationComplete", "analysisComplete", "trainingSkipped", "compileComplete", "cosimComplete", "synthesisComplete", "evidenceExported"] as const;
+    for (const thrown of [new Error(""), "", null, undefined, Object.create(null)]) {
+      const fail = async () => { throw thrown; };
+      for (const configured of [true, false]) {
+        for (let done = 0; done <= facts.length; done += 1) {
+          const outcomes: (string | null)[] = [];
+          const reached = Object.fromEntries(facts.map((fact, index) => [fact, index < done]));
+          const controller = buildGuidedRunController({
+            analysisRunning: !configured,
+            compileConfigured: configured,
+            cosimConfigured: configured,
+            exportReady: configured,
+            flow: flow({ cosimApplicable: true, ...reached }),
+            sourceMode: "model",
+          }, {
+            exportEvidence: fail, runAnalysis: fail, runCompile: fail, runCosim: fail, runSimulation: fail, runSynthesis: fail,
+            skipTraining: fail, recordOutcome: (_step, failure) => { outcomes.push(failure); },
+          });
+          const result = await controller.runNextStep();
+          if (controller.nextActionKey === "complete") {
+            expect(result).toEqual({ ok: true });
+          } else if (controller.nextActionKey === "blocked") {
+            expect(result).toEqual({ error: controller.blockerReason, ok: false });
+            expect(result.error).toMatch(/\w/);
+            expect(outcomes).toEqual([]);
+          } else {
+            expect(result.error).toMatch(/\w/);
+            expect(outcomes).toEqual([result.error]);
+          }
+        }
+      }
+    }
+  });
+
   it("records nothing when there was nothing to run", async () => {
     const outcomes: string[] = [];
     const recordOutcome = (step: string) => { outcomes.push(step); };

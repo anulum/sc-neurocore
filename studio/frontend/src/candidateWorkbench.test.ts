@@ -131,11 +131,12 @@ describe("candidateDiffLines", () => {
       status: "compared",
       threshold: { status: "added" },
       integration: { status: "unchanged", changed_fields: [] },
-      dynamics: [{ variable: "v", status: "added" }, { variable: "w", status: "removed" }],
+      dynamics: [{ variable: "v", status: "added" }, { variable: "w", status: "removed" }, { variable: "u", status: "changed" }],
     });
     expect(bare.map((line) => line.detail)).toEqual([
       "added: ",
       "removed (was )",
+      "candidate − parent = ",
       "",
     ]);
     expect(candidateDiffLines({ schema_version: "d1", parent: null, status: "no_parent" })).toEqual([]);

@@ -196,7 +196,10 @@ it("leaves the window alone while the panel has no width or shows another view",
   canvas.getBoundingClientRect = () => new DOMRect(20, 10, 400, 300);
   act(() => { useStudioStore.setState({ activeTab: "fi-curve" }); });
   gesture("wheel", 156, -1);
+  gesture("mousedown", 156);
+  gesture("mousemove", 198);
   act(() => { useStudioStore.setState({ activeTab: "trace" }); });
+  gesture("mousemove", 240);
   expect(zoomed()).toBe("51–851");
 });
 

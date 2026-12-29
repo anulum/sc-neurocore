@@ -100,6 +100,14 @@ describe("ProvenanceMatrixSummary", () => {
     expect(html).toContain("synthesis");
     expect(html).toContain("completed");
   });
+
+  it("calls a tool missing that a target needs and the service did not name", () => {
+    const { ice40 } = provenanceMatrix.targets;
+    if (ice40 === undefined) throw new Error("the provenance fixture must define ice40");
+    const html = renderToStaticMarkup(<ProvenanceMatrixSummary matrix={{ ...provenanceMatrix, targets: { ice40: { ...ice40, tools: [], synthesis_ready: false } } }} />);
+    expect(html).toContain("missing - missing");
+    expect(html).not.toContain("not required");
+  });
 });
 
 describe("SiliconTerminalSummary", () => {
@@ -173,6 +181,25 @@ describe("SiliconTerminalSummary", () => {
       expect(html).toContain(said);
     }
   });
+
+  it("stands below the result it belongs to, which names the tools that were missing", async () => {
+    const terminal = routed();
+    const { synthesis } = terminal;
+    await withSynthesisPanel("module parity(input a, b, output y); assign y = a ^ b; endmodule", async panel => {
+      const provenance = () => {
+        const title = Array.from(panel.querySelectorAll("div")).find((row) => row.textContent === "Target provenance");
+        return Array.from(title?.parentElement?.children ?? [], (row) => row.textContent).slice(2, 4);
+      };
+      await act(async () => { useStudioStore.setState({ synthResult: synthesis }); });
+      expect(panel.textContent).not.toContain("Selected RTL synthesis/PnR terminal");
+      expect(provenance()).toEqual(["Synthesis tool: yosys (available, Yosys 0.test)", "PnR: nextpnr-ice40 (missing)"]);
+
+      const bare = { ...synthesis.target_provenance, synthesis_ready: false, tools: [] };
+      await act(async () => { useStudioStore.setState({ synthResult: { ...synthesis, silicon_terminal: terminal, target_provenance: bare } }); });
+      expect(panel.textContent).toContain("Selected RTL synthesis/PnR terminal");
+      expect(provenance()).toEqual(["Synthesis tool: yosys (missing)", "PnR: not configured (missing)"]);
+    });
+  });
 });
 
 describe("ResourceBar and FitVerdict", () => {
@@ -216,6 +243,9 @@ describe("ResourceBar and FitVerdict", () => {
     // Synthesis for Xilinx is not bound to a device: the verdict names the one it judged against.
     expect(fits).toContain("Fits the Artix-7 XC7A35T by count; placement and routing decide the rest.");
     expect(renderToStaticMarkup(<FitVerdict verdict={{ target: "gowin" }} />)).toBe("");
+    // A resource without a name of its own here goes by the one the service gives it.
+    expect(renderToStaticMarkup(<FitVerdict verdict={{ target: "ecp5", fits_device: false, exceeds_capacity: { plls: { needed: 5, available: 2 } } }} />))
+      .toContain("Does not fit the ECP5 device: 5 plls needed, 2 available.");
   });
 
   it("leaves a design with cells of unknown cost unjudged", async () => {

@@ -25,6 +25,7 @@ import {
   simulationResultIdentity,
   type QueueSkipReason,
 } from "./evidenceCartController";
+import { parseStudioJson } from "./studioJson";
 
 /**
  * Build a simulation response, overridden field by field.
@@ -369,6 +370,38 @@ describe("export freshness and payload round-trip", () => {
     expect(
       evidenceCartExportSatisfiesGuided(second.cart, exported, cart.items.length),
     ).toBe(false);
+  });
+
+  it("counts an entry as exported that names no source, until it names one", async () => {
+    const { sourceName, ...draft } = simulationCartDraft("m", { a: 1 });
+    expect(sourceName).toBe("m");
+    const queued = enqueueEvidenceCartArtefact(emptyEvidenceCart(), draft);
+    if (!queued.ok) throw new Error(queued.error);
+    const exported = await exportEvidenceCartWithVerification(queued.cart);
+    if (!exported.ok) throw new Error(exported.error);
+    expect(exported.bundle.entries[0]?.source_name).toBeNull();
+    expect(evidenceCartExportSatisfiesGuided(queued.cart, exported.bundle, 1)).toBe(true);
+    const named = { ...queued.cart, items: queued.cart.items.map((item) => ({ ...item, sourceName: "m" })) };
+    expect(evidenceCartExportSatisfiesGuided(named, exported.bundle, 1)).toBe(false);
+  });
+
+  it("refuses to export an empty cart and does not count it as exported", async () => {
+    const cart = emptyEvidenceCart();
+    expect(await exportEvidenceCartWithVerification(cart))
+      .toEqual({ ok: false, error: "Evidence cart is empty; queue at least one artefact" });
+    expect(evidenceCartExportSatisfiesGuided(cart, null, null)).toBe(false);
+  });
+
+  it("reads back every bundle it builds, whatever numbers and texts the cart holds", async () => {
+    // `exportEvidenceCartWithVerification` holds back a bundle that fails its own check. None that it has built does.
+    const payload = { decimals: [0.1, 1e-7, 1.5e300, -0, 5e-324], seed: 9223372036854775807n, text: "ä\u2028\u{1f9e0}\"\\", nothing: null };
+    const queued = enqueueEvidenceCartArtefact(emptyEvidenceCart(), simulationCartDraft("m\u{1f9e0}", payload));
+    if (!queued.ok) throw new Error(queued.error);
+    const exported = await exportEvidenceCartWithVerification(queued.cart);
+    if (!exported.ok) throw new Error(exported.error);
+    const read = parseStudioJson(await exported.blob.text()) as typeof exported.bundle;
+    expect(await verifyEvidenceCartExportRoundTrip(read)).toEqual({ ok: true });
+    expect(read.bundle_sha256).toBe(exported.bundle.bundle_sha256);
   });
 
   it("exports payloads and verifies digest round-trip", async () => {

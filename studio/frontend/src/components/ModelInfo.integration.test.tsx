@@ -148,6 +148,32 @@ describe("the contract of the open model", () => {
     expect(host.querySelector('[data-testid="perfect-badge"]')?.textContent).toBe("declared perfect · unverified");
   });
 
+  it("calls a model perfect once its receipts verify it, in the colour of success", async () => {
+    const badge = () => host.querySelector<HTMLElement>('[data-testid="perfect-badge"]');
+    await open("AdExNeuron");
+    const declared = badge()?.style.background;
+    // No model of the catalogue has every receipt yet; the service will say so in this field.
+    act(() => {
+      useStudioStore.setState(({ modelDetail }) => ({ modelDetail: modelDetail && { ...modelDetail,
+        readiness: modelDetail.readiness && { ...modelDetail.readiness, is_perfect_verified: true } } }));
+    });
+    expect(badge()?.textContent).toBe("perfect");
+    expect(badge()?.style.background).toBe("var(--success)");
+    expect(declared).not.toBe("var(--success)");
+  });
+
+  it("goes by its name where nothing describes it, and leaves out a year that is not known", async () => {
+    const model = await open("LapicqueNeuron");
+    const authors = String(model.provenance?.authors.join(", "));
+    expect(host.textContent).toContain(`${authors} (1907)`);
+    act(() => {
+      useStudioStore.setState({ modelDetail: { ...model, docstring: "", provenance: model.provenance && { ...model.provenance, year: null } } });
+    });
+    expect(host.textContent.startsWith("LapicqueNeuronCopy link")).toBe(true);
+    expect(host.textContent).toContain(authors);
+    expect(host.textContent).not.toMatch(/\((?:1907|null)\)/);
+  });
+
   it("says that no silicon target is declared, or why there is none", async () => {
     expect(await open("HuberBraunNeuron")).toMatchObject({ terminal_silicon_tier: "", terminal_reason: "" });
     expect(line("terminal-reason")).toBe("terminal:none — no terminal silicon target declared");
