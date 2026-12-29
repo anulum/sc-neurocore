@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6928
+expected_file_count = 6930
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -8277,6 +8277,12 @@ require_module_docstring = true
 allow_missing = []
 
 [[file]]
+path = "src/sc_neurocore/studio/desktop/rendering.py"
+rationale = "The desktop asks its display for an OpenGL context before the first window and lets the processor draw the interface where there is none."
+require_module_docstring = true
+allow_missing = []
+
+[[file]]
 path = "src/sc_neurocore/studio/desktop/__main__.py"
 rationale = "The desktop module opens the real Qt window, reports unavailable runtime or unusable profile configuration, and returns its event-loop outcome."
 require_module_docstring = true
@@ -8321,6 +8327,12 @@ allow_missing = []
 [[file]]
 path = "studio/desktop/tests/test_window_cleanup.py"
 rationale = "Retain backend custody through a real kernel observation failure and native retry."
+require_module_docstring = true
+allow_missing = []
+
+[[file]]
+path = "studio/desktop/tests/test_rendering.py"
+rationale = "Ask real Qt processes with and without OpenGL which drawing they use for the first window."
 require_module_docstring = true
 allow_missing = []
 

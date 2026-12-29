@@ -66057,6 +66057,19 @@ legacy_projects : pathlib.Path
 
 ---
 
+## Module `studio.desktop.rendering`
+
+### Function `choose_rendering()`
+Let the processor draw the interface when Qt would need an OpenGL context it cannot get.
+
+The browser view draws through Qt Quick, which uses OpenGL on Linux and leaves the whole
+window black where the display has none, for example over a remote connection. Its software
+drawing needs no graphics interface. The choice counts for the whole application, so call
+this once, after the ``QApplication`` exists and before the first window. A drawing that
+does not use OpenGL, such as one selected with ``QSG_RHI_BACKEND``, stays as it is.
+
+---
+
 ## Module `studio.desktop.runtime`
 
 ### Class `DesktopInstance`

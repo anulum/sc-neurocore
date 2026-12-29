@@ -21,7 +21,9 @@ import sys
 import time
 import urllib.request
 import venv
+from collections import Counter
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import coverage
 import pytest
@@ -32,6 +34,10 @@ from sc_neurocore.studio.platform.jobs_ledger_supervisor import (
     supervisor_is_alive,
 )
 from tests.studio_worker_guard_support import children, runs
+from tools.host_limits import time_limit
+
+if TYPE_CHECKING:
+    from PySide6.QtWidgets import QApplication
 
 
 def _window_identifier(pid: int) -> str | None:
@@ -61,6 +67,18 @@ def _renderer_process(pid: int) -> int | None:
             return child
         pending.extend(children(child))
     return None
+
+
+def _share_of_interface_panels(application: QApplication, window: int, folder: Path) -> float:
+    """Return how much of the window on the screen has the panel colour of the interface."""
+    picture = application.primaryScreen().grabWindow(window).toImage()
+    picture.save(str(folder / "window.png"))
+    colours = Counter(
+        picture.pixelColor(x, y).name()
+        for x in range(0, picture.width(), 20)
+        for y in range(0, picture.height(), 20)
+    )
+    return colours["#161b22"] / max(colours.total(), 1)
 
 
 def test_missing_qt_runtime_explains_refusal_before_creating_user_state(
@@ -284,3 +302,51 @@ def test_module_entry_opens_its_real_window_and_closes_the_owned_backend(
                     time.sleep(0.025)
                 if supervisor_is_alive(identity) is True:
                     os.killpg(backend_pid, signal.SIGKILL)
+
+
+@pytest.mark.usefixtures("window_manager")
+def test_the_interface_is_drawn_on_a_display_without_opengl(
+    application: QApplication, desktop_backend: DesktopBackend, tmp_path: Path
+) -> None:
+    """Start Studio where Qt gets no OpenGL and look at what stands on the screen.
+
+    Parameters
+    ----------
+    application : PySide6.QtWidgets.QApplication
+        Qt of the test, which reads the picture of the private display.
+    desktop_backend : DesktopBackend
+        Private profile of the application process.
+    tmp_path : pathlib.Path
+        Destination of the application's output and of the last picture.
+    """
+    output = tmp_path / "application.log"
+    with output.open("wb") as log:
+        studio = subprocess.Popen(
+            [sys.executable, "-I", "-B", "-m", "sc_neurocore.studio.desktop"],
+            env={**desktop_backend.environ, "QT_XCB_GL_INTEGRATION": "none"},
+            stdin=subprocess.DEVNULL,
+            stdout=log,
+            stderr=log,
+        )
+        try:
+            deadline = time.monotonic() + time_limit(300)
+            drawn = 0.0
+            while drawn < 0.05:
+                assert studio.poll() is None, output.read_text()
+                assert time.monotonic() < deadline, "The interface never appeared."
+                time.sleep(0.25)
+                window = _window_identifier(studio.pid)
+                if window is not None:
+                    drawn = _share_of_interface_panels(application, int(window, 16), tmp_path)
+            assert window is not None
+            subprocess.run(["wmctrl", "-ic", window], check=True, timeout=time_limit(60))
+            assert studio.wait(timeout=time_limit(120)) == 0, output.read_text()
+        finally:
+            if studio.poll() is None:
+                studio.kill()
+            studio.wait(timeout=time_limit(60))
+    log_lines = (desktop_backend.paths.state / "desktop.log").read_text().splitlines()
+    assert [line for line in log_lines if "OpenGL" in line] == [
+        "WARNING:sc_neurocore.studio.desktop.rendering:"
+        "The display offers no OpenGL. The processor draws the Studio window."
+    ]

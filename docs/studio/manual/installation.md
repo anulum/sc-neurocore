@@ -146,6 +146,16 @@ If cleanup cannot be confirmed, Studio keeps a visible retry message; use
 and configuration. Closing a separately opened browser tab does not send this
 desktop shutdown request.
 
+On a display without OpenGL, for example over some remote connections, the
+processor draws the window. Studio notes this in its diagnostic log. The
+interface is the same, but drawing it takes more of the processor's time. If the
+window stays black although the display offers OpenGL, the graphics driver may be
+at fault. Select the processor's drawing by hand then:
+
+```bash
+QT_QUICK_BACKEND=software QTWEBENGINE_CHROMIUM_FLAGS=--disable-gpu snn-studio
+```
+
 A missing-Qt message means the selected interpreter lacks the desktop runtime;
 activate the environment where you installed it. A directory-permissions refusal
 means the selected XDG/profile directories cannot be prepared. Do not delete an

@@ -27,6 +27,7 @@ def main() -> int:
     """
     try:
         from PySide6.QtWidgets import QApplication
+        from sc_neurocore.studio.desktop.rendering import choose_rendering
         from sc_neurocore.studio.desktop.window import StudioWindow
     except ImportError:
         print("The Studio desktop runtime is missing Qt WebEngine.", file=sys.stderr)
@@ -47,6 +48,7 @@ def main() -> int:
     application = QApplication(sys.argv)
     application.setApplicationName("SNN Studio")
     application.setOrganizationDomain("anulum.li")
+    choose_rendering()
     window = StudioWindow(backend)
     window.show()
     status: int = application.exec()
