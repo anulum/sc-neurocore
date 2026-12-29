@@ -154,3 +154,37 @@ def test_a_file_without_the_three_arrays_is_refused(tmp_path: Path) -> None:
     np.save(tmp_path / "single.npy", arrays["frames"])
     with pytest.raises(ValueError, match="single.npy holds one array"):
         load_recording_bundle(tmp_path / "single.npy")
+
+
+@pytest.mark.parametrize(
+    "damage", ["empty", "cut short", "changed", "changed inside a compression"]
+)
+def test_a_damaged_file_is_refused_like_every_other_bundle(damage: str, tmp_path: Path) -> None:
+    """A download that broke off, or a byte that changed, gives a reason and no traceback."""
+    bundle = tmp_path / "damaged.npz"
+    arrays = _bundle()
+    if damage == "changed inside a compression":
+        np.savez_compressed(bundle, allow_pickle=False, **arrays)
+    else:
+        _write(bundle, arrays)
+    data = bytearray(bundle.read_bytes())
+    if damage == "empty":
+        data.clear()
+    elif damage == "cut short":
+        del data[len(data) // 2 :]
+    else:
+        # Byte 200 lies inside the first entry of the archive.
+        data[200] ^= 0xFF
+    bundle.write_bytes(data)
+    with pytest.raises(ValueError, match="^damaged.npz is damaged: "):
+        load_recording_bundle(bundle)
+
+
+def test_the_command_names_a_damaged_file(tmp_path: Path) -> None:
+    """The command ends like for every refused bundle, with status 2."""
+    bundle = _write(tmp_path / "broken.npz", _bundle())
+    bundle.write_bytes(bundle.read_bytes()[:100])
+    ended = _run(COMMANDS[0], bundle)
+    assert ended.returncode == 2
+    assert "broken.npz is damaged" in ended.stderr
+    assert "Traceback" not in ended.stderr

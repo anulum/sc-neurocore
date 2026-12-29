@@ -15,7 +15,9 @@ would otherwise be simulated on other data than its author meant.
 
 from __future__ import annotations
 
+import zlib
 from pathlib import Path
+from zipfile import BadZipFile
 
 import numpy as np
 import numpy.typing as npt
@@ -27,14 +29,17 @@ BUNDLE_ARRAYS = ("frames", "lengths", "labels")
 
 def _read_arrays(path: Path) -> dict[str, npt.NDArray[np.generic]]:
     """Return the three arrays of the bundle, or refuse a file that does not hold them."""
-    data = np.load(path)
-    if not isinstance(data, np.lib.npyio.NpzFile):
-        raise ValueError(f"{path.name} holds one array, not a bundle of recordings")
-    with data:
-        missing = [name for name in BUNDLE_ARRAYS if name not in data.files]
-        if missing:
-            raise ValueError(f"{path.name} has no array named {', '.join(missing)}")
-        return {name: np.asarray(data[name]) for name in BUNDLE_ARRAYS}
+    try:
+        data = np.load(path)
+        if not isinstance(data, np.lib.npyio.NpzFile):
+            raise ValueError(f"{path.name} holds one array, not a bundle of recordings")
+        with data:
+            missing = [name for name in BUNDLE_ARRAYS if name not in data.files]
+            if missing:
+                raise ValueError(f"{path.name} has no array named {', '.join(missing)}")
+            return {name: np.asarray(data[name]) for name in BUNDLE_ARRAYS}
+    except (BadZipFile, EOFError, zlib.error) as error:
+        raise ValueError(f"{path.name} is damaged: {error}") from error
 
 
 def _check_arrays(arrays: dict[str, npt.NDArray[np.generic]]) -> None:
@@ -75,9 +80,9 @@ def load_recording_bundle(
     Raises
     ------
     ValueError
-        If an array is missing, has another kind or shape, or is empty; if a length is outside
-        the 1 to 1024 time steps that the core accepts; or if the lengths do not add up to the
-        time steps that ``frames`` holds.
+        If the file is damaged; if an array is missing, has another kind or shape, or is empty;
+        if a length is outside the 1 to 1024 time steps that the core accepts; or if the lengths
+        do not add up to the time steps that ``frames`` holds.
     """
     arrays = _read_arrays(path)
     _check_arrays(arrays)
