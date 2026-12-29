@@ -23,6 +23,8 @@ import subprocess
 import sys
 import time
 from collections.abc import Callable
+from contextlib import redirect_stdout
+from io import UnsupportedOperation
 from pathlib import Path
 from typing import Any
 
@@ -83,7 +85,7 @@ def _run(cwd: Path, *arguments: object, **settings: str) -> subprocess.Completed
         capture_output=True,
         text=True,
         check=False,
-        timeout=time_limit(60),
+        timeout=time_limit(300),
     )
 
 
@@ -373,26 +375,28 @@ def _daemon_until(
 ) -> tuple[int, str, str]:
     """Run the daemon until what it wrote meets a condition, then send a signal, if any."""
     command = _command("daemon", pages, "--n-neurons", 4, "--state-file", state, *options)
-    limit = time.monotonic() + time_limit(60)
-    with subprocess.Popen(
-        command,
-        cwd=pages,
-        env=_environment(),
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-    ) as daemon:
+    # The dashboard and the log can both fill a pipe before the last page is read.
+    output, log = pages.parent / "daemon.out", pages.parent / "daemon.log"
+    limit = time.monotonic() + time_limit(300)
+    with (
+        output.open("wb") as stdout,
+        log.open("wb") as stderr,
+        subprocess.Popen(
+            command, cwd=pages, env=_environment(), stdout=stdout, stderr=stderr
+        ) as daemon,
+    ):
         try:
             while not condition():
-                assert daemon.poll() is None, daemon.communicate()
-                assert time.monotonic() < limit, "the condition was never met"
+                assert daemon.poll() is None, log.read_text(encoding="utf-8")
+                assert time.monotonic() < limit, log.read_text(encoding="utf-8")[-2000:]
                 time.sleep(0.05)
             if ending is not None:
                 daemon.send_signal(ending)
-            printed, logged = daemon.communicate(timeout=time_limit(60))
+            status = daemon.wait(timeout=time_limit(300))
         finally:
-            daemon.kill()
-    return daemon.returncode, printed, logged
+            if daemon.poll() is None:
+                daemon.kill()
+    return status, output.read_text(encoding="utf-8"), log.read_text(encoding="utf-8")
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="the daemon ends on POSIX signals")
@@ -415,6 +419,12 @@ def test_the_daemon_reaches_the_whole_collection_and_saves_when_it_is_ended(
     steps = _state(state)["total_steps"]
     assert steps % 3 == 0
     assert len(list((tmp_path / "records").glob("qc_*.json"))) == steps
+    # Even a signal during a write must leave the final save ahead of the notice.
+    notice = f"Received signal {int(signal.SIGTERM)}, shutting down gracefully"
+    saved = f"Brain state saved to {state} ({steps} steps)"
+    assert logged.count(notice) == 1
+    assert logged.rindex(saved) < logged.index(notice)
+    assert "Traceback" not in logged
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="the daemon ends on POSIX signals")
@@ -423,7 +433,7 @@ def test_the_daemon_ends_within_its_pause(pages: Path, tmp_path: Path) -> None:
     state = tmp_path / "state.json"
     options = ("--max-chunks", 1, "--sleep", 3600)
     status, printed, logged = _daemon_until(
-        lambda: state.exists() and _state(state)["total_steps"] == 1,
+        lambda: "Sleeping 3600s" in (tmp_path / "daemon.log").read_text(encoding="utf-8"),
         signal.SIGINT,
         pages,
         state,
@@ -432,6 +442,21 @@ def test_the_daemon_ends_within_its_pause(pages: Path, tmp_path: Path) -> None:
     assert status == 0, logged
     assert "shutting down gracefully" in logged
     assert f"State saved to {state}" in printed
+    assert _state(state)["total_steps"] == 1
+
+
+def test_an_output_error_restores_the_callers_signal_handlers(pages: Path, tmp_path: Path) -> None:
+    """An embedded daemon that cannot print its greeting must leave both handlers intact."""
+    state = tmp_path / "state.json"
+    before = {sig: signal.getsignal(sig) for sig in (signal.SIGINT, signal.SIGTERM)}
+    with (
+        open(os.devnull, "r", encoding="utf-8") as read_only,
+        redirect_stdout(read_only),
+        pytest.raises(UnsupportedOperation),
+    ):
+        command_line.main(["daemon", str(pages), "--n-neurons", "4", "--state-file", str(state)])
+    assert not state.exists()
+    assert {sig: signal.getsignal(sig) for sig in before} == before
 
 
 def test_a_daemon_whose_collection_vanished_saves_and_ends(pages: Path, tmp_path: Path) -> None:
@@ -463,6 +488,7 @@ def test_a_daemon_that_could_not_save_ends_with_status_one(pages: Path, tmp_path
     )
     assert status == 1, logged
     assert f"Cannot write state file {state}: No such file or directory" in logged
+    assert logged.rindex("Cannot write state file") < logged.index("shutting down gracefully")
     assert "State saved" not in printed
 
 

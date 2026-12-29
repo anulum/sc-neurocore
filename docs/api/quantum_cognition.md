@@ -520,10 +520,17 @@ stimulus is written:
 each cycle in a random order that follows from `--seed`, so that its cycles reach
 the whole collection. Both go on from the state file when there is one.
 
+To stop `daemon`, press Ctrl+C or send SIGTERM. The daemon finishes the current
+cycle, writes its stimulus records and tries to save the state before it logs
+the signal. During a pause it checks for a stop request once a second.
+If you launch it with pipes, keep reading both standard output and standard
+error until it exits. A full pipe can hold up the current write even after
+the daemon receives the signal.
+
 | Status | Meaning |
 |--------|---------|
 | 0 | The command did its work; for `daemon`, after SIGINT or SIGTERM and with the last state saved. |
-| 1 | The state could not be written, or `status` found no readable state. |
+| 1 | The state could not be written, the collection disappeared during learning, or `status` found no readable state. |
 | 2 | An argument is out of range, there is no collection, or the state file belongs to another brain. |
 
 Every emitted `qc_*.json` stimulus uses the fleet memory-write schema:

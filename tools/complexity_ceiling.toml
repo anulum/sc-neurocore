@@ -226,7 +226,6 @@ max_complexity = 10
 "src/sc_neurocore/physics/wolfram_hypergraph.py::WolframHypergraph.dimension_estimate" = 13
 "src/sc_neurocore/physics/wolfram_hypergraph.py::WolframHypergraph.evolve" = 11
 "src/sc_neurocore/profiling/spike_profiler.py::SpikeProfiler._detect_pathologies" = 11
-"src/sc_neurocore/quantum_cognition/__main__.py::cmd_daemon" = 12
 "src/sc_neurocore/quantum_cognition/content_indexer.py::embed_chunks" = 11
 "src/sc_neurocore/quantum_cognition/content_indexer.py::embed_tfidf" = 14
 "src/sc_neurocore/quantum_cognition/content_indexer.py::index_file" = 12

@@ -34,7 +34,9 @@ import signal
 import sys
 import time
 from collections.abc import Callable
+from contextlib import ExitStack
 from datetime import datetime, timezone
+from types import FrameType
 from typing import Any
 
 import numpy as np
@@ -271,20 +273,29 @@ def cmd_daemon(args: argparse.Namespace) -> int:
     if brain is None:
         return 2
 
-    # Graceful shutdown on SIGTERM/SIGINT
-    shutdown = False
+    stop_signal: int | None = None
 
-    def _signal_handler(signum: int, frame: Any) -> None:
-        nonlocal shutdown
-        logger.info("Received signal %d, shutting down gracefully...", signum)
-        shutdown = True
+    def request_stop(signum: int, frame: FrameType | None) -> None:
+        """Record the signal without writing to a stream it may have interrupted."""
+        nonlocal stop_signal
+        stop_signal = signum
 
-    signal.signal(signal.SIGTERM, _signal_handler)
-    signal.signal(signal.SIGINT, _signal_handler)
+    with ExitStack() as handlers:
+        for sig in (signal.SIGTERM, signal.SIGINT):
+            previous = signal.signal(sig, request_stop)
+            handlers.callback(signal.signal, sig, previous)
+        status = _daemon_cycles(args, repo_path, brain, lambda: stop_signal is not None)
+        if stop_signal is not None:
+            logger.info("Received signal %d, shutting down gracefully...", stop_signal)
+        return status
 
+
+def _daemon_cycles(
+    args: argparse.Namespace, repo_path: str, brain: GOTMBrain, ended: Callable[[], bool]
+) -> int:
+    """Finish the current cycle on a stop request and save before reporting the exit."""
     cycle = 0
     status = 0
-    saved = True
 
     # Optional dashboard
     dashboard = None
@@ -304,7 +315,7 @@ def cmd_daemon(args: argparse.Namespace) -> int:
     print("  Press Ctrl+C to stop (state auto-saved)\n")
 
     try:
-        while not shutdown:
+        while not ended():
             cycle += 1
             logger.info("--- Cycle %d ---", cycle)
 
@@ -337,11 +348,11 @@ def cmd_daemon(args: argparse.Namespace) -> int:
             # Persist state after every cycle
             _saved(brain, args.state_file)
 
-            if shutdown:
+            if ended():
                 break
 
             logger.info("Sleeping %ds before next cycle...", args.sleep)
-            _pause(args.sleep, lambda: shutdown)
+            _pause(args.sleep, ended)
 
     finally:
         # Always save state on exit
