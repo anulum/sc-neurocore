@@ -159,6 +159,23 @@ def suspended(pid: int) -> bool:
     )
 
 
+def in_swap(pid: int) -> bool:
+    """Tell whether the operating system has moved a part of a process to swap.
+
+    Parameters
+    ----------
+    pid : int
+        Process to look at.
+
+    Returns
+    -------
+    bool
+        Whether it has to read memory back from the disk before it can end.
+    """
+    status = Path(f"/proc/{pid}/status").read_text(encoding="utf-8")
+    return int(status.partition("VmSwap:")[2].split()[0]) > 0
+
+
 class DesktopOwner:
     """One launcher process that starts the real backend and reports what came of it.
 

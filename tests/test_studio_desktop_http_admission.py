@@ -18,6 +18,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import signal
 import socket
 import time
 from collections.abc import Iterator
@@ -34,6 +35,7 @@ from tests.studio_desktop_owner_support import (
     accept_request,
     backend_of,
     exchange,
+    in_swap,
     suspended,
     wait_until,
 )
@@ -270,6 +272,10 @@ def test_a_deadline_that_passes_during_a_slow_health_answer_collects_the_real_ba
     Every pause is far below the time limit of one read, so only the deadline of the whole start can
     refuse. The interface is not asked for any more.
 
+    The backend stands still until then, for a minute and more on a busy host. A host short of memory
+    moves it to swap meanwhile, and it may then need longer to end than its owner waits. The owner ends
+    it by force in that case, which is as good a collection.
+
     Parameters
     ----------
     admitted_profile : tuple[dict[str, str], DesktopInstance, bytes]
@@ -287,15 +293,16 @@ def test_a_deadline_that_passes_during_a_slow_health_answer_collects_the_real_ba
             for position in range(len(answer)):
                 time.sleep(pause)
                 connection.sendall(answer[position : position + 1])
+        ends = {0, -signal.SIGKILL} if in_swap(scene.backend.pid) else {0}
         owner.resume(scene.backend.pid)
         outcome = owner.outcome()
         scene.listener.settimeout(0.0)  # expires: looks once
         with pytest.raises(BlockingIOError):
             scene.listener.accept()
+    assert outcome.pop("returncode") in ends
     assert outcome == {
         "refused": "The Studio backend readiness deadline expired.",
         "reaped": True,
-        "returncode": 0,
     }
     assert (DesktopBackend(env).paths.config / "desktop.json").read_bytes() == original
 
