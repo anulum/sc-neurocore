@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -66,10 +67,11 @@ def host(tmp_path_factory: pytest.TempPathFactory) -> BareHost:
 
 
 def _start(host: BareHost, *arguments: str) -> subprocess.CompletedProcess[str]:
-    """Start the program of the repository with these arguments."""
+    """Start the program with these arguments; it finds the packages of its repository only."""
     return subprocess.run(
         [str(host.interpreter), "-B", str(host.source.parent / "benchmarks" / PROGRAM.name)]
         + list(arguments),
+        env={**os.environ, "PYTHONPATH": str(host.source)},
         capture_output=True,
         text=True,
         check=False,

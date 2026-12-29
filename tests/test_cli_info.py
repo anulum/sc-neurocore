@@ -68,6 +68,12 @@ def _info(python: Path, *folders: Path, modules: tuple[str, ...] = ()) -> dict[s
     return answer
 
 
+def _engine_as_checked_in(folder: Path) -> None:
+    """Copy the Python part of the engine; a checkout may also hold a library that was built."""
+    built = shutil.ignore_patterns("*.so", "*.pyd", "__pycache__")
+    shutil.copytree(_BRIDGE / _ENGINE, folder / _ENGINE, ignore=built)
+
+
 def _engine_lines(answer: dict[str, Any]) -> tuple[str, str]:
     """Return what the report says of the engine and of its lane."""
     (engine,) = (line for line in answer["lines"] if line.startswith("Rust engine: "))
@@ -123,9 +129,12 @@ def test_an_installation_without_the_engine_says_so(without_the_engine: Path) ->
     assert lane.startswith("absent. The sc_neurocore_engine package is not installed. Install ")
 
 
-def test_a_checkout_without_the_built_engine_has_no_engine(without_the_engine: Path) -> None:
+def test_a_checkout_without_the_built_engine_has_no_engine(
+    without_the_engine: Path, tmp_path: Path
+) -> None:
     """The checkout holds the Python part of the engine; its library has to be built."""
-    engine, lane = _engine_lines(_info(without_the_engine, _BRIDGE))
+    _engine_as_checked_in(tmp_path)
+    engine, lane = _engine_lines(_info(without_the_engine, tmp_path))
     assert engine == "Rust engine: not available"
     assert lane.startswith("absent. The sc_neurocore_engine package is here without its compiled")
 
@@ -134,7 +143,7 @@ def test_an_engine_that_cannot_be_loaded_is_not_called_absent(
     without_the_engine: Path, tmp_path: Path
 ) -> None:
     """The library is there, and the loader of this host refuses it."""
-    shutil.copytree(_BRIDGE / _ENGINE, tmp_path / _ENGINE)
+    _engine_as_checked_in(tmp_path)
     (tmp_path / _ENGINE / f"{_ENGINE}.abi3.so").write_bytes(b"\x7fELF")
     engine, lane = _engine_lines(_info(without_the_engine, tmp_path))
     assert engine == "Rust engine: installed, but this Python cannot load it"

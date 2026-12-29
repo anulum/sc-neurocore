@@ -125,13 +125,18 @@ def test_listed_name_keeps_constructor_and_trajectory_parity(
 
 
 def _resolved_modules(env_extra: dict[str, str], python: Path | None = None) -> dict[str, str]:
-    """Resolve every facade model name in a fresh interpreter and return each class's module."""
+    """Resolve every facade model name in a fresh interpreter and return each class's module.
+
+    An interpreter that is given lacks the engine. It gets no path of this process, which may
+    name the folder ``bridge`` with a built engine.
+    """
     code = (
         "import json\nfrom sc_neurocore import neurons\n"
         "print(json.dumps({n: getattr(neurons, n).__module__ for n in sorted(neurons._MODEL_NAMES)}))\n"
     )
     env = {**os.environ, **env_extra}
-    env["PYTHONPATH"] = os.pathsep.join([str(_ROOT), str(_ROOT / "src"), env.get("PYTHONPATH", "")])
+    inherited = [env.get("PYTHONPATH", "")] if python is None else []
+    env["PYTHONPATH"] = os.pathsep.join([str(_ROOT), str(_ROOT / "src"), *inherited])
     out = subprocess.run(
         [str(python or sys.executable), "-c", code],
         check=True,
