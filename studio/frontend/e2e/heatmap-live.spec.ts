@@ -163,7 +163,7 @@ test("selecting a cell replays the seed that produced its fresh heatmap", async 
   await expect(page.getByRole("textbox", { name: "seed", exact: true })).toHaveValue(String(seed));
   const trace = parseStudioJson(await replay.text()) as SimulateResponse;
   expect(trace.experiment?.randomness.seed).toBe(seed);
-  expect(Number((trace.spike_count * 1000 / duration).toFixed(2))).toBe(rate);
+  expect(trace.spike_count * 1000 / duration).toBe(rate);
 });
 
 test("a heatmap goes on without the page's connection, and is drawn from the same job once it is back", async ({ page, context, request, baseURL }) => {
