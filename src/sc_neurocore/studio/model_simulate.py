@@ -292,7 +292,7 @@ def simulate_resolved_model(
                 if drive.positional_only
                 else neuron.step(**{drive.parameter: value})
             )
-        except (ArithmeticError, ValueError, TypeError) as exc:
+        except (ArithmeticError, IndexError, ValueError, TypeError) as exc:
             raise ModelSimulationFailure(
                 model=inputs.model,
                 backend="python",

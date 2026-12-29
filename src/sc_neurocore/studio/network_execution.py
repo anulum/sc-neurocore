@@ -238,7 +238,7 @@ def run_lowered_graph(lowered: LoweredGraph) -> None:
     dt_s = lowered.network_dt_s
     try:
         lowered.network.run(duration=spec.n_steps * dt_s, dt=dt_s, backend="python")
-    except (ArithmeticError, ValueError, TypeError) as exc:
+    except (ArithmeticError, IndexError, ValueError, TypeError) as exc:
         raise GraphExecutionFailure(
             reason="graph execution could not produce a finite result"
         ) from exc
