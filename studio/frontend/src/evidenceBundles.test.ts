@@ -239,6 +239,15 @@ describe("evidence bundle surface helpers", () => {
     expect(plan.available).toBe(false);
   });
 
+  it("refuses a file of a bundle that came without its list of files", () => {
+    // Such a bundle is one that an older Studio had saved; the page takes it as it was read.
+    const unlisted = JSON.parse(JSON.stringify({ ...bundle, artifacts: null })) as typeof bundle;
+    expect(unlisted.artifact_paths).toEqual(bundle.artifact_paths);
+    expect(evidenceBundleArtifactDownloadPlan("admin", bundle.artifact_paths[0] ?? "", {
+      evidenceBundle: unlisted, projectEvidenceBundle: null, compileEvidenceBundle: null, synthesisEvidenceBundle: null,
+    })).toMatchObject({ available: false });
+  });
+
   it("refuses ambiguous or malformed artifact metadata before fetching", () => {
     const artifact = bundle.artifacts[0];
     if (!artifact) throw new Error("Missing declared test artifact");

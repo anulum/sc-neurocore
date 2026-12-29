@@ -113,6 +113,27 @@ describe("StatusBar", () => {
     expect(await statusText()).toMatch(/^Run running…/);
   });
 
+  it("says that a run goes on where nobody named it, and that a simulation comes after it", async () => {
+    useStudioStore.setState({ isSimulating: true, busyWith: "" });
+    const alone = await statusText();
+    expect(alone).toContain("Run running…");
+    expect(alone).not.toContain("then a simulation");
+    useStudioStore.setState({ simulationQueued: true });
+    expect(await statusText()).toContain("then a simulation of the latest settings");
+  });
+
+  it("says that a model is on its way or could not be loaded, not the counts of an earlier run", async () => {
+    useStudioStore.setState({ sourceMode: "model", selectedModelName: "AdExNeuron", result: finishedRun, modelOpening: "loading" });
+    const loading = await statusText();
+    expect(loading).toContain("Loading AdExNeuron…");
+    expect(loading).not.toContain("12 spikes");
+
+    useStudioStore.setState({ modelOpening: "failed" });
+    const failed = await statusText();
+    expect(failed).toContain("AdExNeuron could not be loaded");
+    expect(failed).not.toContain("12 spikes");
+  });
+
   it("keeps its status region mounted before the first result, so that result is announced", async () => {
     useStudioStore.setState({ isSimulating: false, result: null, networkResult: null, graphSimResult: null });
     await withStatusBar((host) => {

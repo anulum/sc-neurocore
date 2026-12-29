@@ -563,9 +563,7 @@
     },
     "src/components/StatusBar.tsx": {
       "statements": 100,
-      "branches": 97.82,
-      "reason": "The default frontend cohort leaves 1 branch unexercised.",
-      "todo": "Run a real job and interrupt the backend connection to verify how status and recovery are communicated."
+      "branches": 100
     },
     "src/components/StudioReadinessPanel.tsx": {
       "statements": 100,
@@ -669,9 +667,7 @@
     },
     "src/evidenceBundles.ts": {
       "statements": 100,
-      "branches": 98.7,
-      "reason": "The default frontend cohort leaves 1 branch unexercised.",
-      "todo": "Export and reopen complete and incomplete real bundle metadata and verify what the evidence inspector can reconstruct."
+      "branches": 100
     },
     "src/evidenceCart.ts": {
       "statements": 98.55,
@@ -925,9 +921,9 @@
     },
     "src/plots/traceView.ts": {
       "statements": 100,
-      "branches": 96.07,
-      "reason": "The default frontend cohort leaves 4 branches unexercised.",
-      "todo": "Use real simulation traces to exercise zoom, channel selection and coordinates in the built plot."
+      "branches": 96.87,
+      "reason": "Three guards that nothing reaches: the name of a state is taken from the states it is then looked up in.",
+      "todo": "Keep the guards, and the cases that draw no line for a run without states and name each axis by the run's own states."
     },
     "src/projectEvidence.ts": {
       "statements": 100,
@@ -1105,9 +1101,7 @@
     },
     "src/studioAuthSession.ts": {
       "statements": 100,
-      "branches": 91.66,
-      "reason": "The default frontend cohort leaves 1 branch unexercised.",
-      "todo": "Renew, revoke and reopen a real operator session and verify protected workbench state after each transition."
+      "branches": 100
     },
     "src/studioAutoSimulation.ts": {
       "statements": 100,

@@ -279,6 +279,12 @@ describe("drawTraceView", () => {
     expect(labels(drawing).filter((label) => !/^-?[0-9.]+$/.test(label))).toEqual([CURRENT_PANEL_LABEL, "drive", "time (ms)"]);
   });
 
+  it("numbers the state axis by the finite samples alone", () => {
+    const numbers = (drawing: Drawing) => labels(drawing).filter((label) => /^-?[0-9.]+$/.test(label));
+
+    expect(numbers(draw(completedRun({ v: [-65, NaN, -20, -Infinity] })))).toEqual(numbers(draw(completedRun({ v: [-65, -30, -20, -40] }))));
+  });
+
   it("marks the only sample of a run of one step, and its spike, at the left edge", () => {
     const drawing = draw(completedRun({ v: [-65] }, { dt: 1, time: [1], spikes: [0] }));
 

@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   STUDIO_AUTH_STORAGE_KEY,
+  browserSessionTokenStorage,
   clearStoredStudioAuthToken,
   readStoredStudioAuthToken,
   studioAuthFailureState,
@@ -71,6 +72,25 @@ describe("Studio auth token persistence", () => {
 
     clearStoredStudioAuthToken(storage);
     expect(readStoredStudioAuthToken(storage)).toBeNull();
+  });
+
+  it("keeps the token in the session storage of the page, and nowhere where a runtime has none", () => {
+    const own = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
+    if (own === undefined) throw new Error("This runtime has no session storage.");
+    try {
+      storeStudioAuthToken("session-token");
+      expect(sessionStorage.getItem(STUDIO_AUTH_STORAGE_KEY)).toBe("session-token");
+      expect(browserSessionTokenStorage()).toBe(sessionStorage);
+
+      Reflect.deleteProperty(globalThis, "sessionStorage");
+      expect([browserSessionTokenStorage(), readStoredStudioAuthToken()]).toEqual([null, null]);
+      storeStudioAuthToken("another token");
+      clearStoredStudioAuthToken();
+    } finally { Object.defineProperty(globalThis, "sessionStorage", own); }
+    // What was asked while there was none has not reached the storage.
+    expect(readStoredStudioAuthToken()).toBe("session-token");
+    clearStoredStudioAuthToken();
+    expect(readStoredStudioAuthToken()).toBeNull();
   });
 
   it("syncs the persisted browser token into the API client state", () => {
