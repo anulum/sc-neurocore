@@ -11,7 +11,7 @@
  *
  * The anchor is placed in the document for the click, as browsers expect of a
  * download link, and taken out again in a `finally`; the object URL is revoked
- * there too, so a click handler that throws still releases the blob rather than
+ * likewise, so a click handler that throws still releases the blob rather than
  * leaking it for the life of the document.
  */
 
@@ -27,6 +27,26 @@ export function artefactDownloadName(relativePath: string): string {
 }
 
 /**
+ * Click a download link.
+ *
+ * The link is in the document for the click alone, also when a click handler throws.
+ *
+ * @param href - Where the content is: an object URL or a data URL.
+ * @param filename - The name the file is saved under.
+ */
+export function clickDownloadLink(href: string, filename: string): void {
+  const anchor = document.createElement("a");
+  try {
+    anchor.href = href;
+    anchor.download = filename;
+    document.body.append(anchor);
+    anchor.click();
+  } finally {
+    anchor.remove();
+  }
+}
+
+/**
  * Save a payload to the reader's disk.
  *
  * @param payload - The bytes.
@@ -34,14 +54,9 @@ export function artefactDownloadName(relativePath: string): string {
  */
 export function downloadBrowserArtefact(payload: Blob, relativePath: string): void {
   const url = URL.createObjectURL(payload);
-  const anchor = document.createElement("a");
   try {
-    anchor.href = url;
-    anchor.download = artefactDownloadName(relativePath);
-    document.body.append(anchor);
-    anchor.click();
+    clickDownloadLink(url, artefactDownloadName(relativePath));
   } finally {
-    anchor.remove();
     URL.revokeObjectURL(url);
   }
 }

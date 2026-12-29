@@ -200,10 +200,8 @@
       "branches": 100
     },
     "src/browserCanvasExport.ts": {
-      "statements": 91.66,
-      "branches": 100,
-      "reason": "The default frontend cohort leaves 1 statement unexercised.",
-      "todo": "Export an actual workbench plot using the browser download and verify visible feedback when an export cannot be produced."
+      "statements": 100,
+      "branches": 100
     },
     "src/candidateCatalogue.ts": {
       "statements": 66.66,
