@@ -27,6 +27,7 @@ package main
 import "C"
 
 import (
+	"math"
 	"unsafe"
 )
 
@@ -91,7 +92,9 @@ func saturateContraction(accumulator int64) (int64, int64, bool) {
 //	outputs (int16*), accumulators (int32*), overflow (uint8*),
 //	active (int64*), maxGates (int16*) — length nChannels (written)
 //
-// Returns 0 on success, 1 on a non-positive shape, 2 on a non-positive sigma.
+// Returns 0 on success, 1 on a shape that is not positive or whose product
+// exceeds the address range, 2 on a non-positive sigma and 3 on a NULL buffer.
+// Every refusal comes before the first write and leaves the outputs unchanged.
 //
 //export dcls_max_forward_batch_q88_c
 func dcls_max_forward_batch_q88_c(
@@ -99,11 +102,19 @@ func dcls_max_forward_batch_q88_c(
 	spikesPtr, weightsPtr, centresPtr, sigmasPtr unsafe.Pointer,
 	outputsPtr, accumulatorsPtr, overflowPtr, activePtr, maxGatesPtr unsafe.Pointer,
 ) C.int64_t {
-	nc := int(nChannels)
-	nt := int(nTaps)
-	if nc <= 0 || nt <= 0 {
+	if nChannels <= 0 || nTaps <= 0 || nChannels > math.MaxInt/8/nTaps {
 		return 1
 	}
+	for _, buffer := range [...]unsafe.Pointer{
+		spikesPtr, weightsPtr, centresPtr, sigmasPtr,
+		outputsPtr, accumulatorsPtr, overflowPtr, activePtr, maxGatesPtr,
+	} {
+		if buffer == nil {
+			return 3
+		}
+	}
+	nc := int(nChannels)
+	nt := int(nTaps)
 	total := nc * nt
 	spikes := unsafe.Slice((*C.uint8_t)(spikesPtr), total)
 	weights := unsafe.Slice((*C.int16_t)(weightsPtr), total)
@@ -115,12 +126,15 @@ func dcls_max_forward_batch_q88_c(
 	active := unsafe.Slice((*C.int64_t)(activePtr), nc)
 	maxGates := unsafe.Slice((*C.int16_t)(maxGatesPtr), nc)
 
-	for c := 0; c < nc; c++ {
-		centre := int64(centres[c])
-		sigma := int64(sigmas[c])
+	for _, sigma := range sigmas {
 		if sigma <= 0 {
 			return 2
 		}
+	}
+
+	for c := 0; c < nc; c++ {
+		centre := int64(centres[c])
+		sigma := int64(sigmas[c])
 		base := c * nt
 		var accumulator int64
 		var activeCount int64

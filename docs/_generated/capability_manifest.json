@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6113
+    "test_files": 6115
   },
   "documentation": {
     "public_pages": [
@@ -3858,6 +3858,7 @@
       "tests/test_accel/test_mojo_namespace_contract.py",
       "tests/test_accel/test_mojo_runner_branches.py",
       "tests/test_accel_coverage_closure.py",
+      "tests/test_accel_dcls_tent_abi.py",
       "tests/test_accel_dvs_backends.py",
       "tests/test_accel_dvs_named_fields.py",
       "tests/test_accel_dvs_native_refusals.py",
@@ -3874,6 +3875,7 @@
       "tests/test_accel_go_dvs_recordings.py",
       "tests/test_accel_go_if_abi.py",
       "tests/test_accel_go_if_replay.py",
+      "tests/test_accel_go_package_tests.py",
       "tests/test_accel_go_shd.py",
       "tests/test_accel_go_shd_abi.py",
       "tests/test_accel_gpu_backend_contracts.py",

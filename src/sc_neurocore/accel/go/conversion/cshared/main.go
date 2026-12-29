@@ -9,7 +9,13 @@
 // Package main exposes ABI-one owned dense IF replay without trace copies.
 package main
 
-// #include "abi.h"
+/*
+#include "abi.h"
+
+// cgo's own C.malloc ends the process when C has no memory. An ordinary C
+// function returns the NULL of libc, so the caller gets a status instead.
+static inline void *sc_if_allocate_slot(void) { return malloc(sizeof(uintptr_t)); }
+*/
 import "C"
 
 import (
@@ -34,6 +40,18 @@ func (o *owner) pin() {
 			}
 		}
 	}
+}
+
+// publish stores a handle of value's pinned owner in slot, C memory for one handle.
+// It refuses a slot that C could not allocate before it pins or retains anything.
+func publish(value *conversion.ReplayResult, slot unsafe.Pointer) bool {
+	if slot == nil {
+		return false
+	}
+	retained := &owner{result: value}
+	retained.pin()
+	*(*C.uintptr_t)(slot) = C.uintptr_t(cgo.NewHandle(retained))
+	return true
 }
 
 // sc_if_abi_version reports the exact ownership/buffer ABI version.
@@ -70,11 +88,10 @@ func sc_if_replay(request *C.sc_if_request, result *unsafe.Pointer) (status C.in
 		}
 		return -4
 	}
-	retained := &owner{result: value}
-	retained.pin()
-	handle := cgo.NewHandle(retained)
-	slot := C.malloc(C.size_t(unsafe.Sizeof(C.uintptr_t(0))))
-	*(*C.uintptr_t)(slot) = C.uintptr_t(handle)
+	slot := C.sc_if_allocate_slot()
+	if !publish(value, slot) {
+		return -2
+	}
 	*result = slot
 	return 0
 }
@@ -131,13 +148,15 @@ func sc_if_buffer(handle unsafe.Pointer, kind C.uint32_t, index C.size_t, view *
 	return 0
 }
 
-// sc_if_free unpins buffers and releases the opaque C slot exactly once. Null is
-// a no-op. Nonnull must be a live unmodified handle from this library; every view
-// must have expired and no replay/view access may run concurrently with release.
+// sc_if_free unpins buffers and releases the opaque C slot exactly once. Null, a
+// misaligned address and a slot that holds no live handle are ignored. Any other
+// pointer must be a live unmodified handle from this library; every view must have
+// expired and no replay/view access may run concurrently with release.
 //
 //export sc_if_free
 func sc_if_free(pointer unsafe.Pointer) {
-	if pointer == nil {
+	defer func() { _ = recover() }()
+	if !span(pointer, 1, uint64(unsafe.Sizeof(C.uintptr_t(0))), uint64(unsafe.Alignof(C.uintptr_t(0)))) {
 		return
 	}
 	handle := cgo.Handle(*(*C.uintptr_t)(pointer))

@@ -20,6 +20,7 @@ from sc_neurocore.conversion import ConvertedSNN
 from sc_neurocore.conversion.if_native import load_native
 from sc_neurocore.conversion.if_native_types import BufferView, LayerSpec, ReplayRequest
 from sc_neurocore.conversion.if_parameters import OutputMode
+from tools.host_limits import time_limit
 
 
 @pytest.fixture(scope="module")
@@ -34,7 +35,7 @@ def library(tmp_path_factory: pytest.TempPathFactory) -> Path:
         env=environment,
         capture_output=True,
         check=True,
-        timeout=120,
+        timeout=time_limit(120),
     )
     return target
 
@@ -177,3 +178,17 @@ def test_go_categorical_refusal_preserves_owner_slot(library: Path) -> None:
     assert api.replay(None, ctypes.byref(handle)) == -1
     assert api.replay(ctypes.byref(request), None) == -1
     api.free(None)
+
+
+@pytest.mark.parametrize("address", ["null", "misaligned", "no handle"])
+def test_release_ignores_what_is_no_result(library: Path, address: str) -> None:
+    """A pointer that this library did not give out ends neither the call nor the process."""
+    release = ctypes.CDLL(str(library)).sc_if_free
+    release.argtypes = [ctypes.c_void_p]
+    release.restype = None
+    empty = (ctypes.c_size_t * 2)()
+    start = ctypes.addressof(empty)
+
+    release({"null": None, "misaligned": start + 1, "no handle": start}[address])
+
+    assert list(empty) == [0, 0]

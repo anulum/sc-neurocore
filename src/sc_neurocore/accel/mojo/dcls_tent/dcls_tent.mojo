@@ -18,6 +18,10 @@
 # Mojo @export rejects parametric signatures, so every numpy buffer arrives as a
 # raw Int address; reconstruct with `UnsafePointer[T, MutAnyOrigin](
 # unsafe_from_address=addr)` inside the function body.
+#
+# Status: 0 on success, 1 on a shape that is not positive or whose product
+# exceeds the address range, 2 on a non-positive sigma and 3 on a NULL buffer.
+# Every refusal comes before the first write and leaves the outputs unchanged.
 
 from std.memory import UnsafePointer
 
@@ -61,6 +65,21 @@ def dcls_max_forward_batch_q88_c(
     active_addr: Int,
     max_gates_addr: Int,
 ) -> Int:
+    if n_channels <= 0 or n_taps <= 0 or n_channels > Int.MAX // 8 // n_taps:
+        return 1
+    if (
+        spikes_addr == 0
+        or weights_addr == 0
+        or centres_addr == 0
+        or sigmas_addr == 0
+        or outputs_addr == 0
+        or accumulators_addr == 0
+        or overflow_addr == 0
+        or active_addr == 0
+        or max_gates_addr == 0
+    ):
+        return 3
+
     var spikes = UnsafePointer[UInt8, MutAnyOrigin](unsafe_from_address=spikes_addr)
     var weights = UnsafePointer[Int16, MutAnyOrigin](unsafe_from_address=weights_addr)
     var centres = UnsafePointer[Int16, MutAnyOrigin](unsafe_from_address=centres_addr)
@@ -75,14 +94,13 @@ def dcls_max_forward_batch_q88_c(
         unsafe_from_address=max_gates_addr
     )
 
-    if n_channels <= 0 or n_taps <= 0:
-        return 1
+    for c in range(n_channels):
+        if sigmas[c] <= 0:
+            return 2
 
     for c in range(n_channels):
         var centre = Int64(centres[c])
         var sigma = Int64(sigmas[c])
-        if sigma <= 0:
-            return 2
         var base = c * n_taps
         var accumulator = Int64(0)
         var active_count = Int64(0)

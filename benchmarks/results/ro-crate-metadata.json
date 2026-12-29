@@ -3685,9 +3685,9 @@
       "@id": "install_profile_audit.json",
       "@type": "File",
       "name": "install_profile_audit.json",
-      "contentSize": "7888",
+      "contentSize": "7939",
       "encodingFormat": "application/json",
-      "sha256": "e242c05a6290b7984e26df89db81111ee3ea99f85b02dcaef393c5738faa111d"
+      "sha256": "37723ccf2c1a247387cd680a497a289c51ed4560319fe3e0020e94458d4f45b2"
     },
     {
       "@id": "installed_codec_backends.json",
