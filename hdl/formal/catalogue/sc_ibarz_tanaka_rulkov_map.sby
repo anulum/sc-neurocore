@@ -1,9 +1,14 @@
-# SymbiYosys job for catalogue model sc_ibarz_tanaka_rulkov_map
-# Dual-axis perfect model formal (BMC)
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Ibarz–Tanaka map event and voltage reset
 
 [options]
 mode bmc
-depth 4
+depth 5
 
 [engines]
 smtbmc z3

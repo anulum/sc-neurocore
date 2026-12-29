@@ -30,14 +30,14 @@ with a 5 mV linearly interpolated magnesium-block LUT. A separate integer
 oracle is bit-exact to RTL for all 512 receipt steps. Against the binary64
 source it preserves all four event indices, with maximum absolute errors below
 `0.012 mV` (`v`), `0.0004` (`x_nmda`), `0.0006` (`s_nmda`), `0.0024`
-(`ca`), and `0.00013 ms` (refractory time). Yosys synthesis and a depth-4 CVC5
+(`ca`), and `0.00013 ms` (refractory time). Yosys synthesis and a depth-4 Yices
 bounded reset/state-safety job are enrolled independently.
 
 The retained SC identity has a separate signed-Q32.32 50-cycle FSM. It is
 bit-exact to its integer oracle on 64 quiet and 32 driven macro-steps. The
 `I=5` vector preserves events at indices `6, 12, 18, 24, 30`; declared state
 errors remain below `4.6 mV`, `0.037`, `0.016`, and `2e-9` for `v`, `h`, `n`,
-and `s_nmda`. Yosys coarse synthesis and a separate depth-4 CVC5
+and `s_nmda`. Yosys coarse synthesis and a separate depth-4 Yices
 handshake/output safety job are enrolled.
 
 Excluded claims: full Wang network behavior, AMPA/GABA population dynamics,

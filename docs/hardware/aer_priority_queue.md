@@ -2,10 +2,9 @@
 
 # AER Priority Queue and Backpressure Contract
 
-`sc_aer_priority_queue.v` is the NEU-C.4 hardware-control queue for
-event-driven SC-NeuroCore designs.  It sits between sparse AER fanout
-generation and downstream event consumers when the design needs explicit
-quality-of-service ordering under backpressure.
+`sc_aer_priority_queue.v` orders events between sparse AER fanout and
+the downstream receiver. It selects the most urgent queued event
+first and preserves arrival order within a priority.
 
 ## Contract
 
@@ -74,12 +73,16 @@ The committed verification path is module-specific:
 | SymbiYosys job | `hdl/formal/sc_aer_priority_queue.sby` |
 | Benchmark evidence | `benchmarks/results/local_python_2026-06-04_aer_priority_queue.json` |
 
-`sby`, Yosys, and `cvc5` are required to discharge the committed bounded formal
-job.  The current job uses a 2-deep queue instance and a 12-cycle BMC window to
-prove the NEU-C.4 edge cases: strict-priority overtaking, FIFO ties under equal
-priority, full backpressure, sticky drop traps, and priority-0 deadline traps.
-The separate NEU-C.2 timing-aware formal framework remains responsible for
-broader reusable induction and multi-engine timing proofs.
+The bounded check uses SymbiYosys, Yosys and `cvc5` on a queue with two
+slots. Its 16 steps include reset, a priority change, a tie, a full queue
+and an attempted write while full. In the prepared model the full and
+backpressure checks first run at step 12, the drop check at step 13 and
+the check that the drop persists at step 15. Steps start at zero. The
+job also checks that a missed priority-0 deadline stays visible.
+
+Run the [assertion checks](../formal/external_results.md#assertion-enable-non-vacuity)
+to verify that each condition occurs within the bound. Timing and induction
+across other configurations need separate proofs.
 
 The formal job covers the queue alone. The router's output registers are covered
 by simulation: three events with three targets each, five sets of priorities and

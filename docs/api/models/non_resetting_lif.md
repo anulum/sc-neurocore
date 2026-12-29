@@ -109,11 +109,11 @@ The independent 10,272-step direct-equation receipt records one event at index
 Paired TOML/JSON schemas reproduce the same discrete contract.
 
 The hand-written signed Q32.32 RTL is cycle-exact to an independent integer
-oracle and preserves the enrolled Python event vector. Yosys synthesis passes,
-the optimized netlist is sequence-exact on the checked drive, and a depth-12
-CVC5 job proves bounded reset/state/refractory/event safety. These are H1
-results: universal binary64 equivalence, timing, PPA, and device evidence are
-not claimed.
+oracle and preserves the enrolled Python event vector. The optimised Yosys
+netlist matches that sequence. A [12-step Yices check](../../formal/external_results.md#what-the-hosted-jobs-observe)
+covers reset, state bounds and the refractory period after a spike.
+The separate simulation at current 4 spikes at clock 500. Universal
+binary64 equivalence, timing, PPA and device measurements remain open.
 
 The source/binary-bound 200,000-step five-runtime benchmark records four exact
 events at 0.7 nA. It is loaded-host local regression evidence, not a production

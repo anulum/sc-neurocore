@@ -63,7 +63,8 @@ sweeps, or exact reproduction of Figure 3 firing rates.
 - paired TOML/JSON schema, curated descriptor, independent 512-step receipt,
   complete-state native parity, and a source-hashed five-runtime benchmark
 - source-default signed-Q16.16 midpoint-RK2 RTL, an independent bit-exact
-  integer oracle, Yosys synthesis, and a depth-4 CVC5 bounded-safety job
+  integer oracle, Yosys synthesis and a [four-step Yices check](../../formal/external_results.md#what-the-hosted-jobs-observe)
+  of reset, state bounds and the response to a spike
 
 Invalid state, configuration, or non-finite input is rejected before state is
 committed. The production engine, NetworkRunner factory, and PyO3 class expose

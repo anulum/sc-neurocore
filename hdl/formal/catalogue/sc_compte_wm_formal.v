@@ -26,12 +26,22 @@ module sc_compte_wm_formal(
         .s_gaba_out(s_gaba), .refractory_out(refractory), .event_out(event_out)
     );
     reg past_valid = 1'b0;
-    initial assume(!rst_n);
+    reg last_reset = 1'b0;
+    reg reset_seen = 1'b0;
+
+    // Keep every reset-first trace. One optional step before synchronous
+    // reset checks the event response for every predecessor and legal input.
+    // A spike sets V_RESET and REF_PERIOD. Voltage stays at V_RESET while
+    // the cell is refractory.
+    // The first spike at clock 72 on the drive from reset is a simulation
+    // result from test_catalogue_spike_witnesses.
     always @(posedge clk) begin
         assume(current_t >= -32'sd65536 && current_t <= 32'sd131072);
-        if (!past_valid) assume(!rst_n); else assume(rst_n);
+        if (past_valid) assume(rst_n == reset_seen);
+        if (!rst_n) reset_seen <= 1'b1;
         past_valid <= 1'b1;
-        if (past_valid && $past(!rst_n)) begin
+        last_reset <= !rst_n;
+        if (past_valid && last_reset) begin
             assert(v == V_REST && s_ampa == 0 && s_nmda == 0 &&
                    x_nmda == 0 && s_gaba == 0 && refractory == 0 && !event_out);
         end
@@ -39,6 +49,8 @@ module sc_compte_wm_formal(
             assert(v >= V_MIN && v <= V_MAX);
             assert(s_ampa >= 0 && s_nmda >= 0 && x_nmda >= 0 && s_gaba >= 0);
             assert(refractory >= 0 && refractory <= REF_PERIOD);
+        end
+        if (past_valid) begin
             if (event_out) assert(v == V_RESET && refractory == REF_PERIOD);
             if (refractory > 0) assert(v == V_RESET);
         end

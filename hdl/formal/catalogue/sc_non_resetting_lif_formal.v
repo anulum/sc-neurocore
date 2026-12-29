@@ -28,18 +28,29 @@ module sc_non_resetting_lif_formal(
     );
 `ifdef FORMAL
     reg past_valid = 1'b0;
-    initial assume(!rst_n);
+    reg last_reset = 1'b0;
+    reg reset_seen = 1'b0;
+
+    // Keep every reset-first trace. One optional step before synchronous
+    // reset checks the event response for every predecessor and legal input.
+    // A spike starts the full refractory period.
+    // The first spike at clock 500 on the drive from reset is a simulation
+    // result from test_catalogue_spike_witnesses.
     always @(posedge clk) begin
         assume(current_t >= CURRENT_MIN && current_t <= CURRENT_MAX);
-        if (!past_valid) assume(!rst_n); else assume(rst_n);
+        if (past_valid) assume(rst_n == reset_seen);
+        if (!rst_n) reset_seen <= 1'b1;
         past_valid <= 1'b1;
-        if (past_valid && $past(!rst_n)) begin
+        last_reset <= !rst_n;
+        if (past_valid && last_reset) begin
             assert(v == 0 && theta == 0 && refractory == 0 && !event_out);
         end
         if (past_valid && rst_n) begin
             assert(v >= V_MIN && v <= V_MAX);
             assert(theta >= 0 && theta <= THETA_MAX);
             assert(refractory >= 0 && refractory <= REFRACTORY_PERIOD);
+        end
+        if (past_valid) begin
             if (event_out) assert(refractory == REFRACTORY_PERIOD);
         end
     end

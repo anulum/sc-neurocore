@@ -1,7 +1,7 @@
 # Non-resetting LIF dual-identity source and runtime fidelity
 
-This record closes the Model 50 identity correction without destroying the
-historical project recurrence.
+The source MAT(1) model and the earlier SC adaptive LIF model have separate
+equations, circuits and tests.
 
 ## Identity decision
 
@@ -55,8 +55,9 @@ production-speed claim.
 Paired TOML/JSON schemas reproduce both hand recurrences. Each hand-written
 signed Q32.32 RTL model is cycle-exact to its independent integer oracle,
 preserves its enrolled software event vector, synthesizes in Yosys, and matches
-the optimized netlist across the checked input sequence. Separate depth-12 CVC5
-jobs pass their bounded reset/state/event safety properties.
+the optimised netlist across the checked input sequence. At depth 12,
+Yices checks reset, state bounds and event responses for MAT(1). The
+SC adaptive LIF job uses cvc5 at the same depth.
 
 The optimized-netlist result is sequence-bounded, not universal formal
 equivalence. The formal jobs do not establish binary64 equivalence. Timing,

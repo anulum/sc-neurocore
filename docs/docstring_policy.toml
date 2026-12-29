@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7067
+expected_file_count = 7068
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -944,6 +944,10 @@ rationale = "Limits of the photonic bridge"
 [[file]]
 path = "tests/test_catalogue_formal_inventory_json.py"
 rationale = "State what the committed inventory says about the jobs."
+
+[[file]]
+path = "tests/test_catalogue_spike_witnesses.py"
+rationale = "Drive six circuits and their formal harnesses from reset and check the first spike in Icarus Verilog."
 
 [[file]]
 path = "tests/test_causality_engine_python_agreement.py"

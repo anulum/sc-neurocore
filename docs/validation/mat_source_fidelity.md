@@ -1,7 +1,7 @@
 # MAT dual-identity source and runtime fidelity
 
-This evidence record closes the Model 49 identity correction without destroying
-the previous project recurrence.
+The source MAT* model and the earlier SC resetting model have separate
+equations, circuits and tests.
 
 ## Identity decision
 
@@ -89,10 +89,10 @@ traces. The RTL boundary is intentionally Q32.32 and bounded:
 | Python event-vector parity | pass | pass (13 events) |
 | Yosys synthesis/check | pass | pass |
 | optimized-netlist enrolled-sequence equivalence | pass | pass |
-| CVC5 bounded safety | depth 12 pass | depth 12 pass |
+| Bounded safety | Yices, depth 12 pass | cvc5, depth 12 pass |
 
 The optimized-netlist result is sequence-bounded, not a universal formal
-equivalence theorem. The CVC5 jobs prove only the stated state/event safety
+equivalence theorem. The two jobs prove only the stated state and event safety
 properties under their bounded inputs. No synthesis timing, PPA, foundry,
 device, or binary64-equivalence evidence is enrolled.
 

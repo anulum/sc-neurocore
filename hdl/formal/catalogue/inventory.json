@@ -121,7 +121,7 @@
     },
     {
       "assumptions": [
-        "curated harness: 7 assumptions"
+        "curated harness: 5 assumptions"
       ],
       "claim": "bounded safety",
       "class": "BrunelWangNeuron",
@@ -141,7 +141,7 @@
       ],
       "q_format": "Q16.16",
       "reachability_asserted": false,
-      "solver": "cvc5"
+      "solver": "yices"
     },
     {
       "assumptions": [
@@ -216,7 +216,7 @@
     },
     {
       "assumptions": [
-        "curated harness: 4 assumptions"
+        "curated harness: 2 assumptions"
       ],
       "claim": "bounded safety",
       "class": "CompteWMNeuron",
@@ -236,7 +236,7 @@
       ],
       "q_format": "Q16.16",
       "reachability_asserted": false,
-      "solver": "cvc5"
+      "solver": "yices"
     },
     {
       "assumptions": [
@@ -528,12 +528,12 @@
       ],
       "claim": "bounded safety",
       "class": "IbarzTanakaMapNeuron",
-      "depth": 4,
+      "depth": 5,
       "mode": "bmc",
       "module": "sc_ibarz_tanaka_rulkov_map",
       "not_established": [
         "equivalence with the model or with the bit-true kernel",
-        "any behaviour after 4 cycles",
+        "any behaviour after 5 cycles",
         "that the RTL is the current compiler's output: a curated job checks its committed RTL file, which this tool does not regenerate",
         "reachability of an event: a property guarded by a spike holds vacuously if no spike occurs within the depth"
       ],
@@ -643,7 +643,7 @@
     },
     {
       "assumptions": [
-        "curated harness: 4 assumptions"
+        "curated harness: 2 assumptions"
       ],
       "claim": "bounded safety",
       "class": "MATNeuron",
@@ -663,7 +663,7 @@
       ],
       "q_format": "Q32.32",
       "reachability_asserted": false,
-      "solver": "cvc5"
+      "solver": "yices"
     },
     {
       "assumptions": [
@@ -785,7 +785,7 @@
     },
     {
       "assumptions": [
-        "curated harness: 4 assumptions"
+        "curated harness: 2 assumptions"
       ],
       "claim": "bounded safety",
       "class": "NonResettingLIFNeuron",
@@ -805,7 +805,7 @@
       ],
       "q_format": "Q32.32",
       "reachability_asserted": false,
-      "solver": "cvc5"
+      "solver": "yices"
     },
     {
       "assumptions": [

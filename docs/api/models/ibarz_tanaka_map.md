@@ -160,10 +160,12 @@ identical, and generated Q16.16 RTL preserves both complete event vectors with
 maximum errors below `0.003` for `v` and `0.0001` for `u`.
 
 Q16.16 is required because `mu=0.001` rounds to zero in Q8.8. The S5/H2
-descriptor therefore emits a Q16.16 catalogue core. The depth-4
-SymbiYosys/Z3 job `sc_ibarz_tanaka_rulkov_map.sby` proves exact public event
-equivalence to the ordered fourth-branch guard and proves that every event
-commits `v=-1`. Coarse synthesis is tracked in
+descriptor therefore emits a Q16.16 catalogue core. The depth-5
+SymbiYosys/Z3 job `sc_ibarz_tanaka_rulkov_map.sby` checks that the event
+output equals the ordered fourth-branch guard and that every event commits
+`v=-1` within the bound. The event comparison first runs at step 3 and
+the reset after a spike at step 4, counting from zero. Coarse synthesis is
+tracked in
 `hdl/reports/yosys_ibarz_tanaka_rulkov_map_q1616_2026-08-29.json` (33 cells,
 zero residual processes). Timing, PPA, device/board, physical silicon, and
 universal Python-to-RTL equivalence remain unclaimed.

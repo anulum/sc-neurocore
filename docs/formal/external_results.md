@@ -152,32 +152,15 @@ not been established. A source build runs only when a caller sets
 records the receipts again. sv2v retains its pinned GitHub release-asset hash
 without a signed archive-index chain.
 
-The following hosted jobs explicitly select `cvc5`. They use the runner's
-installed cvc5, whose version is recorded in the workflow log. These are native
-hosted results, and are not external Z3 attestations:
+The hosted jobs that specify `smtbmc yices` use the same SDK binary as
+the default engine. Jobs that select `cvc5` use the version installed on
+the runner. Both the safety check and the search for assertion conditions
+use the engine in the job file. To list the choices in your checkout,
+run this command at the repository root. It also finds jobs that set
+options before the solver name.
 
-```text
-hdl/formal/catalogue/energy_lif.sby
-hdl/formal/catalogue/sc_brunel_wang.sby
-hdl/formal/catalogue/sc_compte_wm.sby
-hdl/formal/catalogue/sc_compte_wm_ring16.sby
-hdl/formal/catalogue/sc_dpineuron.sby
-hdl/formal/catalogue/sc_integerqifneuron.sby
-hdl/formal/catalogue/sc_mat.sby
-hdl/formal/catalogue/sc_nmda_autapse.sby
-hdl/formal/catalogue/sc_non_resetting_adaptive_lif.sby
-hdl/formal/catalogue/sc_non_resetting_lif.sby
-hdl/formal/catalogue/sc_normalized_energy_lif.sby
-hdl/formal/catalogue/sc_resetting_mat.sby
-hdl/formal/catalogue/sc_sigma_delta.sby
-hdl/formal/catalogue/sc_sigma_delta_accumulator.sby
-hdl/formal/catalogue/sc_terman_wang.sby
-hdl/formal/catalogue/sc_wb_nmda_magnesium_block.sby
-hdl/formal/sc_aer_priority_queue.sby
-hdl/formal/sc_dcls_layer_core.sby
-hdl/formal/sensors/adc_to_spike_quantiser.sby
-hdl/formal/timing/example_cdc_two_flop_synchroniser.sby
-hdl/formal/timing/example_dense_layer_core_latency.sby
+```bash
+git grep -n -E '^[[:space:]]*smtbmc([[:space:]]|$)' -- 'hdl/formal/*.sby'
 ```
 
 The SDK Z3 package is Ubuntu Noble `4.8.12-3.1build1` for amd64. Its runtime
@@ -283,6 +266,43 @@ Changing `formal_nonvacuity.py` or `formal_assertion_enables.py` invalidates
 every existing audit artifact, even if the primary proof sources are unchanged.
 The current implementation and transform hashes must match; run the audit again
 before relying on that evidence.
+
+### What the hosted jobs observe
+
+The first step is zero. In the [priority queue](../hardware/aer_priority_queue.md)
+the check that a drop persists first runs at step 15 of 16. In the
+[Ibarz–Tanaka map](../api/models/ibarz_tanaka_map.md) the voltage reset
+after a spike first comes under test at step 4 of 5. The reward-modulated
+synapse uses induction with depth 3. The first comparison of successive
+active states is at step 2 for both widths. Its separate cover task still
+runs to depth 24.
+
+The six circuits below keep every sequence that starts with reset.
+They also allow one active clock before a synchronous reset. Its input
+has the usual bounds, but the preceding state can be any bit pattern.
+The harness checks the response to an event before the reset takes
+effect. This tests a single transition even when a spike from rest takes
+hundreds of clocks. State bounds still apply from the first result of
+reset. The Brunel–Wang harness also reads the registered event and
+refractory outputs in the final state of its four-step bound.
+
+To exercise the same assertions on a longer trace from reset, install
+Icarus Verilog and run
+`python -m pytest tests/test_catalogue_spike_witnesses.py`. The test
+drives the circuit and its harness with the same inputs. It counts active
+clocks from one, checks for an early or late spike, reads the outputs
+at the first spike and checks that the pulse clears on the next clock.
+
+| Circuit | Drive after reset | First spike | Outputs at that clock |
+| --- | --- | ---: | --- |
+| Brunel–Wang | Three excitatory gates at 500, GABA at zero | 2 | Reset voltage and refractory period |
+| Compte | Current 2, recurrent and external events, no inhibition | 72 | Reset voltage and refractory period |
+| NMDA autapse | Current 3 | 66 | Reset voltage and refractory period |
+| MAT and non-resetting LIF | Current 4 | 500 | Updated voltage and refractory period |
+| Wang–Buzsáki with NMDA | Current 5, start whenever idle | 357 | Ready high and busy low |
+
+The clocks describe these inputs alone. They do not extend the bounds
+of the safety proofs.
 
 ## Public execution identity conversion
 

@@ -36,8 +36,11 @@ It is bit-exact to an independent integer oracle. Against binary64, the
 64-step `I=0` vector is event-exact with errors below `0.08 mV`, `0.004`, and
 `0.0012` for `v`, `h`, and `n`; the 32-step `I=5` vector preserves events at
 indices `6, 12, 18, 24, 30`, with errors below `4.6 mV`, `0.037`, `0.016`, and
-`2e-9` for `v`, `h`, `n`, and `s_nmda`. Yosys coarse synthesis and depth-4
-CVC5 handshake/output safety are enrolled.
+`2e-9` for `v`, `h`, `n`, and `s_nmda`. Yosys completes coarse synthesis.
+A [four-step Yices check](../../formal/external_results.md#what-the-hosted-jobs-observe)
+covers reset, output bounds and the handshake. At current 5, a simulation
+that starts a new update whenever the circuit is idle observes the first
+spike at clock 357. That is the end of the seventh update.
 
 Configurable-parameter RTL, binary64 formal equivalence, timing, PPA, device,
 technology gate mapping, and silicon validation remain outside the claim.

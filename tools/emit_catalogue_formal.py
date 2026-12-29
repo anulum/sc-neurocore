@@ -216,7 +216,7 @@ DEPTH_BY_SCHEMA: dict[str, int] = {
     "escape_rate": 4,
     "exp_if": 4,
     "hodgkin_huxley": 4,
-    "ibarz_tanaka_map": 4,
+    "ibarz_tanaka_map": 5,
     "iqif": 4,
     "jansen_rit": 4,
     "lapicque": 20,

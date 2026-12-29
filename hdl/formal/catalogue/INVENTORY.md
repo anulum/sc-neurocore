@@ -32,7 +32,7 @@ Jobs: **49**
 | FitzHughRinzelNeuron | fitzhugh_rinzel | `sc_fitzhugh_rinzel` | `v_out` | Q16.16 | 4 |
 | HindmarshRoseNeuron | hindmarsh_rose | `sc_hindmarsh_rose` | `x_out` | Q16.16 | 4 |
 | HodgkinHuxleyNeuron | hodgkin_huxley | `sc_hodgkin_huxley` | `v_out` | Q16.16 | 4 |
-| IbarzTanakaMapNeuron | ibarz_tanaka_map | `sc_ibarz_tanaka_rulkov_map` | `v_out` | Q16.16 | 4 |
+| IbarzTanakaMapNeuron | ibarz_tanaka_map | `sc_ibarz_tanaka_rulkov_map` | `v_out` | Q16.16 | 5 |
 | IntegerQIFNeuron | iqif | `sc_integerqifneuron` | `v_out` | Q32.0 | 4 |
 | Izhikevich2007Neuron | izhikevich2007 | `sc_izhikevich2007` | `v_out` | Q8.8 | 20 |
 | JansenRitUnit | jansen_rit | `sc_jansenritunit` | `y0_out` | Q32.32 | 4 |

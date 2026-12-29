@@ -33,12 +33,21 @@ module sc_wb_nmda_magnesium_block_formal(
     );
 
     reg past_valid = 1'b0;
-    initial assume(!rst_n);
+    reg last_reset = 1'b0;
+    reg reset_seen = 1'b0;
+
+    // Keep every reset-first trace. One optional step before synchronous
+    // reset checks the event response for every predecessor and legal input.
+    // Ready excludes busy and a spike implies ready.
+    // The first spike at clock 357 on the drive from reset is a simulation
+    // result from test_catalogue_spike_witnesses.
     always @(posedge clk) begin
         assume(current_t >= 0 && current_t <= 64'sd21474836480);
-        if (!past_valid) assume(!rst_n); else assume(rst_n);
+        if (past_valid) assume(rst_n == reset_seen);
+        if (!rst_n) reset_seen <= 1'b1;
         past_valid <= 1'b1;
-        if (past_valid && $past(!rst_n)) begin
+        last_reset <= !rst_n;
+        if (past_valid && last_reset) begin
             assert(v == V_REST && h == H_INIT && n == N_INIT && s_nmda == 0);
             assert(!event_out && !ready && !busy);
         end
@@ -46,6 +55,8 @@ module sc_wb_nmda_magnesium_block_formal(
             assert(v >= V_MIN && v <= V_MAX);
             assert(h >= 0 && h <= ONE && n >= 0 && n <= ONE);
             assert(s_nmda >= 0 && s_nmda <= ONE);
+        end
+        if (past_valid) begin
             if (ready) assert(!busy);
             if (event_out) assert(ready && !busy);
         end

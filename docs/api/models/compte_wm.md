@@ -171,8 +171,10 @@ bc071ae0c0057bc23a5e4c99ee5bbee53d306f07cd154e01bafff32335a6e192.
 Paired TOML and JSON schemas implement a nine-edge lowering protocol and match
 the hand model. The Q16.16 RTL preserves the complete enrolled 1,024-step event
 vector, keeps voltage within 0.35 mV and each channel-state error within the
-declared bounds, synthesizes in Yosys, and passes a depth-4 CVC5 bounded safety
-job.
+declared bounds and synthesises in Yosys. The [four-step Yices check](../../formal/external_results.md#what-the-hosted-jobs-observe)
+covers reset, state bounds and the response to an event. With both excitatory
+inputs active and no inhibition, the separate simulation at current 2 first
+spikes at clock 72.
 
 This is H1 evidence only. It does not establish binary64 formal equivalence,
 firing-time interpolation, timing, PPA, device behavior, or production

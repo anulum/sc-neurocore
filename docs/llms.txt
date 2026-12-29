@@ -302,7 +302,7 @@
 - [Optional Dependency Matrix](https://anulum.github.io/sc-neurocore/guides/optional_dependency_matrix/): The base package must stay usable without heavyweight accelerator, vendor, or interop stacks.
 - [Performance Gates](https://anulum.github.io/sc-neurocore/guides/performance_gates/): SC-NeuroCore keeps timing sanity checks out of the default pytest path.
 - [Hardware Manual](https://anulum.github.io/sc-neurocore/hardware/SC_NEUROCORE_HARDWARE_MANUAL/): The SC-NeuroCore is a custom hardware accelerator for the Sentient-Consciousness Projection Network (SCPN) framework.
-- [AER Priority Queue](https://anulum.github.io/sc-neurocore/hardware/aer_priority_queue/): sc_aer_priority_queue.v is the NEU-C.4 hardware-control queue for event-driven SC-NeuroCore designs.
+- [AER Priority Queue](https://anulum.github.io/sc-neurocore/hardware/aer_priority_queue/): sc_aer_priority_queue.v orders events between sparse AER fanout and the downstream receiver.
 - [ADC-to-Spike Quantiser](https://anulum.github.io/sc-neurocore/hardware/adc_to_spike_quantiser/): The ADC-to-spike quantiser is the NEU-C.5 sensor-ingress block for converting sampled analogue probe data into AER events.
 - [CORDIV State Machine](https://anulum.github.io/sc-neurocore/hardware/sc_cordiv/): This page documents the CORDIV contract implemented for sc_neurocore.utils.bitstreams.sc_divide and aligned hardware hdl/sc_cordiv.v.
 - [DCLS RTL Contract](https://anulum.github.io/sc-neurocore/compiler/dcls_rtl/): SC-NeuroCore now has a synthesisable scalar DCLS path for delay-coded learnable-spike kernels.

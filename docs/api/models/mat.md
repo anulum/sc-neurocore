@@ -128,11 +128,12 @@ Paired TOML/JSON schemas reproduce the same discrete contract.
 
 The hand-written signed Q32.32 RTL is a bounded hardware specialization. It is
 cycle-exact to its independent integer oracle and preserves the Python event
-vector over the enrolled trace. Yosys synthesis passes; the optimized netlist is
-cycle-exact over that trace; and a depth-12 CVC5 job proves voltage, threshold,
-refractory, reset, and event safety under bounded input. This is H1 evidence:
-timing, PPA, device measurements, and universal binary64 equivalence are not
-claimed.
+vector over the enrolled trace. Yosys synthesises the circuit and the
+optimised netlist matches that trace cycle by cycle. A [12-step Yices
+check](../../formal/external_results.md#what-the-hosted-jobs-observe) covers reset, voltage, thresholds and the refractory period
+after a spike. The separate simulation at current 4 spikes at clock 500.
+The evidence leaves timing, PPA, device measurements and universal binary64
+equivalence open.
 
 The five-runtime 200,000-step result is
 `benchmarks/results/bench_mat.json`. It is loaded-host local regression evidence,
