@@ -180,6 +180,20 @@ def _chi_squared_tail(x: Float64, dof: Int) -> Float64:
     return min(tail, 1.0)
 
 
+def _unusable(address: Int, *extents: Int) -> Bool:
+    """Return whether no buffer with these extents can start at the address of a C caller.
+
+    An extent is negative, the buffer exceeds the address range, or it has elements and its
+    address is NULL. A buffer without elements needs no address.
+    """
+    var count = 1
+    for extent in extents:
+        if extent < 0 or (extent > 0 and count > Int.MAX // 8 // extent):
+            return True
+        count *= extent
+    return address == 0 and count > 0
+
+
 @export
 def isolation_distance_c(
     cluster_addr: Int,
@@ -188,11 +202,18 @@ def isolation_distance_c(
     n_noise: Int,
     d: Int,
     out_addr: Int,
-):
+) -> Int:
+    if (
+        _unusable(cluster_addr, n_cluster, d)
+        or _unusable(noise_addr, n_noise, d)
+        or _unusable(out_addr, 1)
+    ):
+        return 1
+
     var dst = _ptr(out_addr)
     if n_cluster < 2 or n_noise < n_cluster or d == 0:
         dst[0] = _nan()
-        return
+        return 0
     var cluster = _ptr(cluster_addr)
     var noise = _ptr(noise_addr)
 
@@ -204,6 +225,7 @@ def isolation_distance_c(
     else:
         dst[0] = mah[n_noise - 1]
     _free(mah)
+    return 0
 
 
 @export
@@ -214,11 +236,18 @@ def l_ratio_c(
     n_noise: Int,
     d: Int,
     out_addr: Int,
-):
+) -> Int:
+    if (
+        _unusable(cluster_addr, n_cluster, d)
+        or _unusable(noise_addr, n_noise, d)
+        or _unusable(out_addr, 1)
+    ):
+        return 1
+
     var dst = _ptr(out_addr)
     if n_cluster < 2 or n_noise == 0 or d == 0:
         dst[0] = _nan()
-        return
+        return 0
     var cluster = _ptr(cluster_addr)
     var noise = _ptr(noise_addr)
 
@@ -229,3 +258,4 @@ def l_ratio_c(
         s += _chi_squared_tail(mah[i], d)
     _free(mah)
     dst[0] = s / Float64(n_cluster)
+    return 0

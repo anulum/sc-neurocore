@@ -17,6 +17,8 @@ import "C"
 import (
 	"math"
 	"unsafe"
+
+	"github.com/anulum/sc-neurocore/accel/internal/buffers"
 )
 
 // picofaradsPerNanofarad joins the units of the fields: nS times mV is pA, and
@@ -25,7 +27,8 @@ const picofaradsPerNanofarad = 1000.0
 
 func finite(value float64) bool { return !math.IsNaN(value) && !math.IsInf(value, 0) }
 
-// brunel_wang_simulate_c returns 0 only after writing a complete valid batch.
+// brunel_wang_simulate_c returns 0 only after writing a complete valid batch, and 1 for a
+// negative length or a NULL address.
 // Build: go build -buildmode=c-shared -o libbrunel_wang.so brunel_wang.go
 //
 //export brunel_wang_simulate_c
@@ -39,7 +42,8 @@ func brunel_wang_simulate_c(
 	vFinalPtr, refFinalPtr unsafe.Pointer,
 ) C.int {
 	steps := int(stepsC)
-	if steps < 0 {
+	if buffers.Unusable(steps, extPtr, ampaPtr, nmdaPtr, gabaPtr, voltagesPtr, refractoryPtr, eventsPtr) ||
+		buffers.Unusable(1, vFinalPtr, refFinalPtr) {
 		return 1
 	}
 	values := []float64{float64(vC), float64(refC), float64(vRestC), float64(vResetC),

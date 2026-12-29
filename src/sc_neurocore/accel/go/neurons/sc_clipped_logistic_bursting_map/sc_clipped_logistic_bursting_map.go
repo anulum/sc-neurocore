@@ -24,7 +24,11 @@ package main
 */
 import "C"
 
-import "unsafe"
+import (
+	"unsafe"
+
+	"github.com/anulum/sc-neurocore/accel/internal/buffers"
+)
 
 func clampUnit(v float64) float64 {
 	if v < -2.0 {
@@ -39,7 +43,7 @@ func clampUnit(v float64) float64 {
 // sc_clipped_logistic_bursting_map_simulate_c runs n steps of the map under a constant input.
 // The caller allocates a trace buffer of length n+2: indices [0, n) receive
 // the x trace, index n the final x, index n+1 the final y. Returns the spike
-// count.
+// count, or -1 for a negative step count or a NULL address.
 //
 //export sc_clipped_logistic_bursting_map_simulate_c
 func sc_clipped_logistic_bursting_map_simulate_c(
@@ -48,6 +52,9 @@ func sc_clipped_logistic_bursting_map_simulate_c(
 	tracePtr *C.double,
 ) C.longlong {
 	n := int(nSteps)
+	if n < 0 || buffers.Unusable(n+2, unsafe.Pointer(tracePtr)) {
+		return -1
+	}
 	trace := unsafe.Slice((*float64)(unsafe.Pointer(tracePtr)), n+2)
 	x := float64(x0)
 	y := float64(y0)

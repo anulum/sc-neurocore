@@ -28,6 +28,8 @@ import "C"
 import (
 	"math"
 	"unsafe"
+
+	"github.com/anulum/sc-neurocore/accel/internal/buffers"
 )
 
 const idleness = 0.5
@@ -223,9 +225,16 @@ func ollivierRicciCurvature(graph []float64, n, i, j int) float64 {
 	return 1.0 - w1/graphDistance
 }
 
+// ollivier_ricci_curvature_c returns the curvature between nodes i and j, or NaN for a negative size, a
+// NULL address or a node outside the graph.
+//
 //export ollivier_ricci_curvature_c
 func ollivier_ricci_curvature_c(knmPtr *C.double, n, i, j C.int) C.double {
-	count := int(n) * int(n)
+	count := buffers.Count(int(n), int(n))
+	outside := i < 0 || j < 0 || i >= n || j >= n
+	if buffers.Unusable(count, unsafe.Pointer(knmPtr)) || outside {
+		return C.double(math.NaN())
+	}
 	graph := make([]float64, count)
 	src := unsafe.Slice((*float64)(unsafe.Pointer(knmPtr)), count)
 	copy(graph, src)

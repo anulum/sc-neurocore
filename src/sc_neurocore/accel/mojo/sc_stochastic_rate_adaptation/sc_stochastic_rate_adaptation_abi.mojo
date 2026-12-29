@@ -45,11 +45,25 @@ def _rate(a: Float64, current: Float64, f_max: Float64, beta: Float64, i_half: F
     return f_max * exp_z / (1.0 + exp_z)
 
 
+def _unusable(address: Int, *extents: Int) -> Bool:
+    """Return whether no buffer with these extents can start at the address of a C caller.
+
+    An extent is negative, the buffer exceeds the address range, or it has elements and its
+    address is NULL. A buffer without elements needs no address.
+    """
+    var count = 1
+    for extent in extents:
+        if extent < 0 or (extent > 0 and count > Int.MAX // 8 // extent):
+            return True
+        count *= extent
+    return address == 0 and count > 0
+
+
 # The caller owns Float64 currents[steps], uniforms[steps] and adaptation[steps], Int64 events[steps] and one Float64
 # for the final value; none of them overlaps another.
-# Status 0 writes the complete result. 1 refuses a negative count, 2 the configuration and 3 a current that is not
-# finite or a uniform outside [0, 1), all before anything is written. 4 refuses a state within a step; the traces
-# then hold the steps before it.
+# Status 0 writes the complete result. 1 refuses a missing buffer or a negative count, 2 the configuration and 3 a
+# current that is not finite or a uniform outside [0, 1), all before anything is written. 4 refuses a state within a
+# step; the traces then hold the steps before it.
 @export
 def sc_sra_simulate_c(
     steps: Int,
@@ -67,7 +81,13 @@ def sc_sra_simulate_c(
     a_final_addr: Int,
 ) -> Int:
     """Advance the adaptation through a trace of currents and draw one event for each uniform."""
-    if steps < 0:
+    if (
+        _unusable(currents_addr, steps)
+        or _unusable(uniforms_addr, steps)
+        or _unusable(adaptation_addr, steps)
+        or _unusable(events_addr, steps)
+        or _unusable(a_final_addr, 1)
+    ):
         return 1
     if not _valid_configuration(a_init, f_max, beta, i_half, tau, delta, dt):
         return 2

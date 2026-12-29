@@ -47,10 +47,25 @@ def _rate(a: Float64, current: Float64, gain: Float64, rheobase: Float64) -> Flo
     return gain * sqrt(max(current - a - rheobase, 0.0))
 
 
+def _unusable(address: Int, *extents: Int) -> Bool:
+    """Return whether no buffer with these extents can start at the address of a C caller.
+
+    An extent is negative, the buffer exceeds the address range, or it has elements and its
+    address is NULL. A buffer without elements needs no address.
+    """
+    var count = 1
+    for extent in extents:
+        if extent < 0 or (extent > 0 and count > Int.MAX // 8 // extent):
+            return True
+        count *= extent
+    return address == 0 and count > 0
+
+
 # The caller owns Float64 currents[steps], adaptation[steps] and phases[steps], Int64 events[steps] and one Float64
 # for each final value; none of them overlaps another.
-# Status 0 writes the complete result. 1 refuses a negative count, 2 the configuration and 3 a current that is not
-# finite, all before anything is written. 4 refuses a state within a step; the traces then hold the steps before it.
+# Status 0 writes the complete result. 1 refuses a missing buffer or a negative count, 2 the configuration and 3 a
+# current that is not finite, all before anything is written. 4 refuses a state within a step; the traces then hold
+# the steps before it.
 @export
 def benda_herz_simulate_c(
     steps: Int,
@@ -69,7 +84,14 @@ def benda_herz_simulate_c(
     phase_final_addr: Int,
 ) -> Int:
     """Advance the adaptation and the phase through a trace of currents."""
-    if steps < 0:
+    if (
+        _unusable(currents_addr, steps)
+        or _unusable(adaptation_addr, steps)
+        or _unusable(phases_addr, steps)
+        or _unusable(events_addr, steps)
+        or _unusable(a_final_addr, 1)
+        or _unusable(phase_final_addr, 1)
+    ):
         return 1
     if not _valid_configuration(a_init, phase_init, gain, rheobase, slope, tau, dt):
         return 2

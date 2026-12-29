@@ -16,12 +16,16 @@ from typing import Any, Protocol, TypeAlias
 
 import numpy as np
 
+from sc_neurocore.accel.batch_status import check_batch_status
 from sc_neurocore.chiplet import hierarchical_backend_runtime as runtime
 from sc_neurocore.chiplet.hierarchical_graph import CorrelationAwareGraph
 
 
 Array: TypeAlias = np.ndarray[Any, Any]
 EncodedBuffers: TypeAlias = tuple[Array, Array, Array, Array, Array, Array, Array]
+
+#: What the compiled kernels return instead of a number of moves when they refuse their buffers.
+KL_REFINE_REFUSED = 2**64 - 1
 
 
 class RefinementOwner(Protocol):
@@ -171,7 +175,7 @@ def refine_go(
     buffers = encode_csr(partitions, adjacency, graph)
     offsets, neighbours, scc_abs, weights, part_map, concat, part_offsets = buffers
     result_map = part_map.copy()
-    library.kl_refine_c(
+    moves = library.kl_refine_c(
         offsets.ctypes.data_as(ctypes.POINTER(ctypes.c_int64)),
         neighbours.ctypes.data_as(ctypes.POINTER(ctypes.c_int32)),
         scc_abs.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
@@ -185,6 +189,7 @@ def refine_go(
         ctypes.c_int32(owner.kl_iterations),
         ctypes.c_double(owner.correlation_penalty),
     )
+    check_batch_status("kl_refine_c", int(moves == KL_REFINE_REFUSED))
     return decode_part_map(result_map, len(partitions))
 
 
@@ -201,7 +206,7 @@ def refine_mojo(
     buffers = encode_csr(partitions, adjacency, graph)
     offsets, neighbours, scc_abs, weights, part_map, concat, part_offsets = buffers
     result_map = part_map.copy()
-    library.kl_refine_c(
+    moves = library.kl_refine_c(
         offsets.ctypes.data,
         neighbours.ctypes.data,
         scc_abs.ctypes.data,
@@ -215,6 +220,7 @@ def refine_mojo(
         owner.kl_iterations,
         owner.correlation_penalty,
     )
+    check_batch_status("kl_refine_c", int(moves == KL_REFINE_REFUSED))
     return decode_part_map(result_map, len(partitions))
 
 

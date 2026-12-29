@@ -23,8 +23,13 @@ import "C"
 import (
 	"math"
 	"unsafe"
+
+	"github.com/anulum/sc-neurocore/accel/internal/buffers"
 )
 
+// py_ping_step_c advances both populations by one step and returns 0. It returns 1 and changes
+// nothing for a negative size or a NULL address.
+//
 //export py_ping_step_c
 func py_ping_step_c(
 	n_excit C.int,
@@ -58,7 +63,16 @@ func py_ping_step_c(
 	dt C.double,
 	out_n_e_spikes *C.uint32_t,
 	out_n_i_spikes *C.uint32_t,
-) {
+) C.int {
+	if buffers.Unusable(int(n_excit), unsafe.Pointer(v_e), unsafe.Pointer(g_ampa_e), unsafe.Pointer(g_gaba_e),
+		unsafe.Pointer(refrac_e), unsafe.Pointer(i_drive_e), unsafe.Pointer(xi_e),
+		unsafe.Pointer(spikes_e_out)) ||
+		buffers.Unusable(int(n_inhib), unsafe.Pointer(v_i), unsafe.Pointer(g_ampa_i), unsafe.Pointer(g_gaba_i),
+			unsafe.Pointer(refrac_i), unsafe.Pointer(i_drive_i), unsafe.Pointer(xi_i),
+			unsafe.Pointer(spikes_i_out)) ||
+		buffers.Unusable(1, unsafe.Pointer(out_n_e_spikes), unsafe.Pointer(out_n_i_spikes)) {
+		return 1
+	}
 	decay_ampa := math.Exp(-float64(dt) / float64(tau_ampa))
 	decay_gaba := math.Exp(-float64(dt) / float64(tau_gaba))
 	dt_over_cm := float64(dt) / float64(c_m)
@@ -163,6 +177,7 @@ func py_ping_step_c(
 		}
 	}
 	*out_n_i_spikes = C.uint32_t(n_i)
+	return 0
 }
 
 func main() {}

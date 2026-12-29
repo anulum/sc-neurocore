@@ -29,6 +29,8 @@ from scipy.linalg import solve_triangular
 from scipy.ndimage import gaussian_filter1d
 from scipy.special import chdtrc
 
+from sc_neurocore.accel.batch_status import check_batch_status
+
 from .basic import isi, spike_times
 
 #: Width of the Gaussian that smooths the amplitude histogram, in bins.
@@ -161,7 +163,7 @@ def _ensure_mojo_sq() -> bool:
         return False
     for fn in (iso, lr):
         fn.argtypes = [_ctypes.c_int64] * 6
-        fn.restype = None
+        fn.restype = _ctypes.c_int64
     _mojo_sq_lib = lib
     return True
 
@@ -184,7 +186,9 @@ def _run_mojo_metric(fn: Any, cluster: np.ndarray[Any, Any], noise: np.ndarray[A
     cbuf = np.ascontiguousarray(cluster, dtype=np.float64).reshape(-1)
     nbuf = np.ascontiguousarray(noise, dtype=np.float64).reshape(-1)
     out = np.zeros(1, dtype=np.float64)
-    fn(cbuf.ctypes.data, n_c, nbuf.ctypes.data, n_noise, d, out.ctypes.data)
+    check_batch_status(
+        fn.__name__, fn(cbuf.ctypes.data, n_c, nbuf.ctypes.data, n_noise, d, out.ctypes.data)
+    )
     return float(out[0])
 
 

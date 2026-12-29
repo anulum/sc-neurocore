@@ -38,10 +38,25 @@ def _valid_configuration(
     )
 
 
+def _unusable(address: Int, *extents: Int) -> Bool:
+    """Return whether no buffer with these extents can start at the address of a C caller.
+
+    An extent is negative, the buffer exceeds the address range, or it has elements and its
+    address is NULL. A buffer without elements needs no address.
+    """
+    var count = 1
+    for extent in extents:
+        if extent < 0 or (extent > 0 and count > Int.MAX // 8 // extent):
+            return True
+        count *= extent
+    return address == 0 and count > 0
+
+
 # The caller owns Float64 currents[steps], voltages[steps] and recovery[steps], Int64 events[steps] and one Float64 for
 # each final value; none of them overlaps another.
-# Status 0 writes the complete result. 1 refuses a negative count, 2 the configuration and 3 a current that is not
-# finite, all before anything is written. 4 refuses a state beyond its bound; the traces then hold the steps before it.
+# Status 0 writes the complete result. 1 refuses a missing buffer or a negative count, 2 the configuration and 3 a
+# current that is not finite, all before anything is written. 4 refuses a state beyond its bound; the traces then hold
+# the steps before it.
 @export
 def mckean_simulate_c(
     steps: Int,
@@ -60,7 +75,14 @@ def mckean_simulate_c(
     w_final_addr: Int,
 ) -> Int:
     """Advance the voltage and the recovery through a trace of currents."""
-    if steps < 0:
+    if (
+        _unusable(currents_addr, steps)
+        or _unusable(voltages_addr, steps)
+        or _unusable(recovery_addr, steps)
+        or _unusable(events_addr, steps)
+        or _unusable(v_final_addr, 1)
+        or _unusable(w_final_addr, 1)
+    ):
         return 1
     if not _valid_configuration(v_init, w_init, a, decay, mu, b, dt):
         return 2

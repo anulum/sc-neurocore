@@ -26,6 +26,8 @@ import "C"
 
 import (
 	"unsafe"
+
+	"github.com/anulum/sc-neurocore/accel/internal/buffers"
 )
 
 const (
@@ -43,7 +45,7 @@ const (
 //	inputs (int32*)           — row-major nBatch*nInputs Q16.16 codes
 //	outputs (int32*), overflow (uint8*), underflow (uint8*) — nBatch*nOutputs (written)
 //
-// Returns 0 on success, 1 on a non-positive shape.
+// Returns 0 on success, 1 on a non-positive shape, one beyond the address range or a NULL address.
 //
 //export mixed_dense_forward_batch_q88_q1616_c
 func mixed_dense_forward_batch_q88_q1616_c(
@@ -54,7 +56,9 @@ func mixed_dense_forward_batch_q88_q1616_c(
 	no := int(nOutputs)
 	ni := int(nInputs)
 	nb := int(nBatch)
-	if no <= 0 || ni <= 0 || nb <= 0 {
+	if no <= 0 || ni <= 0 || nb <= 0 || buffers.Unusable(buffers.Count(no, ni), weightsPtr) ||
+		buffers.Unusable(buffers.Count(nb, ni), inputsPtr) ||
+		buffers.Unusable(buffers.Count(nb, no), outputsPtr, overflowPtr, underflowPtr) {
 		return 1
 	}
 	weights := unsafe.Slice((*C.int16_t)(weightsPtr), no*ni)

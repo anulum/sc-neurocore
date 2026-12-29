@@ -158,6 +158,20 @@ def _trsv_lower_transpose(
         x[i] = s / l[i * n + i]
 
 
+def _unusable(address: Int, *extents: Int) -> Bool:
+    """Return whether no buffer with these extents can start at the address of a C caller.
+
+    An extent is negative, the buffer exceeds the address range, or it has elements and its
+    address is NULL. A buffer without elements needs no address.
+    """
+    var count = 1
+    for extent in extents:
+        if extent < 0 or (extent > 0 and count > Int.MAX // 8 // extent):
+            return True
+        count *= extent
+    return address == 0 and count > 0
+
+
 # ─── exported Kalman filter ──────────────────────────────────────
 
 @export
@@ -170,7 +184,26 @@ def kalman_filter_c(
     means_out_addr: Int, covs_out_addr: Int,
     pred_means_out_addr: Int, pred_covs_out_addr: Int,
     log_lik_out_addr: Int,
-):
+) -> Int:
+    if (
+        _unusable(obs_addr, t_len, p_dim)
+        or _unusable(ctl_addr, t_len, m_dim)
+        or _unusable(a_addr, d_dim, d_dim)
+        or _unusable(q_addr, d_dim, d_dim)
+        or _unusable(sigma0_addr, d_dim, d_dim)
+        or _unusable(b_addr, d_dim, m_dim)
+        or _unusable(c_addr, p_dim, d_dim)
+        or _unusable(d_addr, p_dim, m_dim)
+        or _unusable(r_addr, p_dim, p_dim)
+        or _unusable(mu0_addr, d_dim)
+        or _unusable(means_out_addr, t_len, d_dim)
+        or _unusable(pred_means_out_addr, t_len, d_dim)
+        or _unusable(covs_out_addr, t_len, d_dim, d_dim)
+        or _unusable(pred_covs_out_addr, t_len, d_dim, d_dim)
+        or _unusable(log_lik_out_addr, 1)
+    ):
+        return 1
+
     var obs = _ptr(obs_addr)
     var ctl = _ptr(ctl_addr)
     var A = _ptr(a_addr)
@@ -263,7 +296,7 @@ def kalman_filter_c(
             _free(y_hat); _free(innov); _free(S_mat)
             _free(K_gain); _free(I_minus_KC); _free(tmp_dd); _free(tmp_dp)
             _free(s_inv_innov); _free(s_inv_col)
-            return
+            return 0
 
         # log |S| = 2 sum log diag(L)
         var logdet_S: Float64 = 0.0
@@ -358,3 +391,4 @@ def kalman_filter_c(
     _free(y_hat); _free(innov); _free(S_mat)
     _free(K_gain); _free(I_minus_KC); _free(tmp_dd); _free(tmp_dp)
     _free(s_inv_innov); _free(s_inv_col)
+    return 0

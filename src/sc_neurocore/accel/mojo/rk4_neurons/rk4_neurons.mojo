@@ -24,6 +24,20 @@ def _izh_rhs_u(v: Float64, u: Float64) -> Float64:
     return 0.02 * (0.2 * v - u)
 
 
+def _unusable(address: Int, *extents: Int) -> Bool:
+    """Return whether no buffer with these extents can start at the address of a C caller.
+
+    An extent is negative, the buffer exceeds the address range, or it has elements and its
+    address is NULL. A buffer without elements needs no address.
+    """
+    var count = 1
+    for extent in extents:
+        if extent < 0 or (extent > 0 and count > Int.MAX // 8 // extent):
+            return True
+        count *= extent
+    return address == 0 and count > 0
+
+
 @export
 def simulate_izhikevich_rk4_c(
     n: Int,
@@ -33,6 +47,14 @@ def simulate_izhikevich_rk4_c(
     u_out_addr: Int,
     spikes_out_addr: Int,
 ) -> Int:
+    if (
+        _unusable(current_addr, n)
+        or _unusable(v_out_addr, n)
+        or _unusable(u_out_addr, n)
+        or _unusable(spikes_out_addr, n)
+    ):
+        return Int.MIN
+
     var currents = UnsafePointer[Float64, MutAnyOrigin](
         unsafe_from_address=current_addr
     )
@@ -106,6 +128,14 @@ def simulate_adex_rk4_c(
     w_out_addr: Int,
     spikes_out_addr: Int,
 ) -> Int:
+    if (
+        _unusable(current_addr, n)
+        or _unusable(v_out_addr, n)
+        or _unusable(w_out_addr, n)
+        or _unusable(spikes_out_addr, n)
+    ):
+        return Int.MIN
+
     var currents = UnsafePointer[Float64, MutAnyOrigin](
         unsafe_from_address=current_addr
     )
@@ -229,6 +259,16 @@ def simulate_hodgkin_huxley_rk4_c(
     n_out_addr: Int,
     spikes_out_addr: Int,
 ) -> Int:
+    if (
+        _unusable(current_addr, n)
+        or _unusable(v_out_addr, n)
+        or _unusable(m_out_addr, n)
+        or _unusable(h_out_addr, n)
+        or _unusable(n_out_addr, n)
+        or _unusable(spikes_out_addr, n)
+    ):
+        return Int.MIN
+
     var currents = UnsafePointer[Float64, MutAnyOrigin](
         unsafe_from_address=current_addr
     )

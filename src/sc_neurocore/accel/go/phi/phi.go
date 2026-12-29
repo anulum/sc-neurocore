@@ -22,6 +22,8 @@ import "C"
 import (
 	"math"
 	"unsafe"
+
+	"github.com/anulum/sc-neurocore/accel/internal/buffers"
 )
 
 // cholesky returns the lower Cholesky factor L (row-major) of the SPD matrix a,
@@ -165,13 +167,22 @@ func phiStar(data []float64, n, tLen, tau int) float64 {
 	return math.Max(0.0, weakest)
 }
 
+// phi_star_c returns the integrated information of the channels, 0 for an empty recording and NaN for a
+// negative size, a negative lag or a NULL address.
+//
 //export phi_star_c
 func phi_star_c(dataPtr *C.double, nChannels, nTimesteps, tau C.int) C.double {
 	n := int(nChannels)
 	tLen := int(nTimesteps)
 	tu := int(tau)
+	if tu < 0 {
+		return C.double(math.NaN())
+	}
 	if n == 0 || tLen == 0 {
 		return C.double(0.0)
+	}
+	if buffers.Unusable(buffers.Count(n, tLen), unsafe.Pointer(dataPtr)) {
+		return C.double(math.NaN())
 	}
 	data := unsafe.Slice((*float64)(unsafe.Pointer(dataPtr)), n*tLen)
 	return C.double(phiStar(data, n, tLen, tu))

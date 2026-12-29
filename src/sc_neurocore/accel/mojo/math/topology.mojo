@@ -23,6 +23,7 @@
 # size scalars; the pointer is reconstructed inside. The matrix is flat
 # row-major Float64 (matches the Python/Rust/Julia/Go convention).
 
+from std.math import nan
 from std.memory import UnsafePointer, alloc
 
 alias IDLENESS: Float64 = 0.5
@@ -237,8 +238,24 @@ def _minimum_transport_cost(
     return total_cost
 
 
+def _unusable(address: Int, *extents: Int) -> Bool:
+    """Return whether no buffer with these extents can start at the address of a C caller.
+
+    An extent is negative, the buffer exceeds the address range, or it has elements and its
+    address is NULL. A buffer without elements needs no address.
+    """
+    var count = 1
+    for extent in extents:
+        if extent < 0 or (extent > 0 and count > Int.MAX // 8 // extent):
+            return True
+        count *= extent
+    return address == 0 and count > 0
+
+
 @export
 def ollivier_ricci_curvature_c(knm_addr: Int, n: Int, i: Int, j: Int) -> Float64:
+    if _unusable(knm_addr, n, n) or i < 0 or j < 0 or i >= n or j >= n:
+        return nan[DType.float64]()
     var graph = _ptr(knm_addr)
     if i == j:
         return 0.0

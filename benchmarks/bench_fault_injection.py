@@ -11,19 +11,18 @@
 
 For each of the 5 fault models (BIT_FLIP / STUCK_AT_0 / STUCK_AT_1 /
 DROPOUT / GAUSSIAN_NOISE), measure wall time for a single inject on a
-1 Mbit boolean array. Four backends compared:
+1 Mbit boolean array. Five backends compared:
 
 1. **Python + NumPy** (the reference `FaultInjector.inject`)
 2. **Rust** via PyO3 (`py_inject_*_u8` in `sc_neurocore_engine`)
 3. **Julia** via `juliacall` (`FaultInjectionAccel` module)
 4. **Go**   via `ctypes` (`libfault.so` c-shared library)
+5. **Mojo** via `ctypes` (`libfault.so`, which takes the address as a number)
 
-Mojo is exempted (documented in backends block) — current public Mojo
-(0.26) lacks a stable `@export` for parametric UnsafePointer args, see
-follow-up #69 for the equivalent LGSSM blocker.
+A backend that this host does not have is named with its reason and left out.
 
 RNG parity note: each backend uses a different RNG (NumPy PCG64, Rust
-Xoshiro256++, Julia Xoshiro, Go ChaCha8) so bitwise parity is
+Xoshiro256++, Julia Xoshiro, Go ChaCha8, Mojo SplitMix64) so bitwise parity is
 impossible. Parity is verified statistically — fault counts must fall
 within 4σ of Binomial(n, ber) mean on 1 Mbit streams at ber=1e-3.
 
@@ -66,6 +65,7 @@ FAULT_MODELS = [
 
 
 def probe_rust() -> dict:
+    """Return the five kernels of the Rust engine, or why this host has none."""
     if importlib.util.find_spec("sc_neurocore_engine") is None:
         return {"available": False, "reason": "sc_neurocore_engine not importable"}
     mod = importlib.import_module("sc_neurocore_engine")
@@ -90,6 +90,7 @@ def probe_rust() -> dict:
 
 
 def probe_julia() -> dict:
+    """Return the Julia module of the kernels, or why this host has none."""
     if importlib.util.find_spec("juliacall") is None:
         return {"available": False, "reason": "juliacall not installed"}
     jl_path = REPO_ROOT / "src/sc_neurocore/accel/julia/fault_injection/fault_injection.jl"
@@ -113,6 +114,7 @@ def probe_julia() -> dict:
 
 
 def probe_go() -> dict:
+    """Return the Go library of the kernels, or why this host has none."""
     import ctypes
 
     so_path = REPO_ROOT / "src/sc_neurocore/accel/go/fault_injection/libfault.so"
@@ -145,11 +147,12 @@ def probe_go() -> dict:
             ctypes.c_uint64,
             ctypes.POINTER(ctypes.c_uint64),
         ]
-        fn.restype = None
+        fn.restype = ctypes.c_int
     return {"available": True, "lib": lib}
 
 
 def probe_mojo() -> dict:
+    """Return the Mojo library of the kernels, or why this host has none."""
     import ctypes
 
     mojo_bin = Path.home() / ".pixi/bin/mojo"
@@ -239,13 +242,15 @@ def _run_go(lib, sym: str, ber: float, rng_seed: int) -> tuple[float, int]:
     # warm
     bs = bs_src.copy()
     n_out = ctypes.c_uint64(0)
-    fn(
+    status = fn(
         bs.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8)),
         ctypes.c_int64(N_BITS),
         ctypes.c_double(ber),
         ctypes.c_uint64(rng_seed),
         ctypes.byref(n_out),
     )
+    if status != 0:
+        raise RuntimeError(f"inject_{sym}_c refused its buffers with status {status}")
     times: list[float] = []
     n_last = 0
     for _ in range(N_REPEATS):
@@ -266,8 +271,7 @@ def _run_go(lib, sym: str, ber: float, rng_seed: int) -> tuple[float, int]:
 
 
 def _run_mojo(lib, sym: str, ber: float, rng_seed: int) -> tuple[float, int]:
-    """Mojo kernel via ctypes — accepts raw Int address (per
-    feedback_mojo_026_ffi_pattern.md), returns u64 affected count."""
+    """Time the Mojo kernel, which takes the address of the bits and returns how many it changed."""
     import ctypes
 
     fn = getattr(lib, f"inject_{sym}_c")
@@ -294,9 +298,11 @@ def _run_mojo(lib, sym: str, ber: float, rng_seed: int) -> tuple[float, int]:
 
 
 def _statistical_parity_ok(model_name: str, ber: float, n: int) -> bool:
-    """Verify fault count is within 4σ of Binomial(N_BITS, ber) mean,
-    or within a loose band for STUCK_AT_* / DROPOUT (which count only
-    flipped-1 bits, so expected ~N_BITS·ber/2)."""
+    """Return whether the number of faults fits the rate.
+
+    It lies within 4σ of the mean of Binomial(N_BITS, ber). STUCK_AT_* and DROPOUT get a loose
+    band, because they count only the bits that change, about N_BITS·ber/2.
+    """
     if model_name == "BIT_FLIP":
         mean = N_BITS * ber
         sigma = (N_BITS * ber * (1.0 - ber)) ** 0.5
@@ -316,6 +322,7 @@ def _statistical_parity_ok(model_name: str, ber: float, n: int) -> bool:
 
 
 def main(argv: list[str]) -> int:
+    """Measure every fault model with every kernel of this host and print or write the times."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--json", type=Path, default=None)
     args = parser.parse_args(argv)

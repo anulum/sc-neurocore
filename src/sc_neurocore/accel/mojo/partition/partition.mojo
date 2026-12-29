@@ -37,6 +37,20 @@ def _ptr_f64(addr: Int) -> UnsafePointer[Float64, MutAnyOrigin]:
     return UnsafePointer[Float64, MutAnyOrigin](unsafe_from_address=addr)
 
 
+def _unusable(address: Int, *extents: Int) -> Bool:
+    """Return whether no buffer with these extents can start at the address of a C caller.
+
+    An extent is negative, the buffer exceeds the address range, or it has elements and its
+    address is NULL. A buffer without elements needs no address.
+    """
+    var count = 1
+    for extent in extents:
+        if extent < 0 or (extent > 0 and count > Int.MAX // 8 // extent):
+            return True
+        count *= extent
+    return address == 0 and count > 0
+
+
 @export
 def kl_refine_c(
     adj_offsets_addr: Int,
@@ -52,6 +66,18 @@ def kl_refine_c(
     kl_iterations: Int32,
     correlation_penalty: Float64,
 ) -> UInt64:
+    if (
+        n_parts < 0
+        or _unusable(vertex_weights_addr, v_total)
+        or _unusable(part_map_addr, v_total)
+        or _unusable(parts_concat_addr, v_total)
+        or _unusable(adj_offsets_addr, v_total + 1)
+        or _unusable(parts_offsets_addr, Int(n_parts) + 1)
+        or _unusable(adj_neighbours_addr, e_total)
+        or _unusable(adj_scc_abs_addr, e_total)
+    ):
+        return UInt64.MAX
+
     var adj_offsets = _ptr_i64(adj_offsets_addr)
     var adj_neighbours = _ptr_i32(adj_neighbours_addr)
     var adj_scc_abs = _ptr_f64(adj_scc_abs_addr)

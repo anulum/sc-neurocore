@@ -18,12 +18,14 @@ import (
 	"math"
 	"unsafe"
 
+	"github.com/anulum/sc-neurocore/accel/internal/buffers"
 	"github.com/anulum/sc-neurocore/accel/services"
 )
 
 func finite(value float64) bool { return !math.IsNaN(value) && !math.IsInf(value, 0) }
 
-// compte_wm_simulate_c returns zero only after writing a complete valid batch.
+// compte_wm_simulate_c returns zero only after writing a complete valid batch, and 1 for a
+// negative length or a NULL address.
 // The three event arrays are recurrent NMDA, external AMPA, and inhibitory
 // GABAA inputs. Output state order is membrane, AMPA, NMDA, NMDA precursor,
 // GABAA, and refractory duration.
@@ -44,7 +46,9 @@ func compte_wm_simulate_c(
 	refFinalPtr unsafe.Pointer,
 ) C.int {
 	steps := int(stepsC)
-	if steps < 0 {
+	if buffers.Unusable(steps, currentsPtr, recurrentPtr, externalPtr, inhibitoryPtr, voltagesPtr,
+		sAmpaOutPtr, sNmdaOutPtr, xNmdaOutPtr, sGabaOutPtr, refractoryPtr, eventsPtr) ||
+		buffers.Unusable(1, vFinalPtr, sAmpaFinalPtr, sNmdaFinalPtr, xNmdaFinalPtr, sGabaFinalPtr, refFinalPtr) {
 		return 1
 	}
 	values := []float64{

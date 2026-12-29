@@ -17,6 +17,8 @@ import "C"
 import (
 	"math"
 	"unsafe"
+
+	"github.com/anulum/sc-neurocore/accel/internal/buffers"
 )
 
 func finite(value float64) bool {
@@ -49,7 +51,7 @@ func sigmoid(voltage, e0, v0, slope float64) float64 {
 }
 
 // jansen_rit_simulate_c advances one complete drive batch.  Return codes mark
-// invalid length, configuration, input, or candidate state respectively.
+// invalid length or a NULL address, configuration, input, or candidate state respectively.
 //
 //export jansen_rit_simulate_c
 func jansen_rit_simulate_c(
@@ -60,7 +62,9 @@ func jansen_rit_simulate_c(
 	y0Out, y3Out, y1Out, y4Out, y2Out, y5Out, eegOut unsafe.Pointer,
 	y0Final, y3Final, y1Final, y4Final, y2Final, y5Final *C.double,
 ) C.int {
-	if n < 0 {
+	if buffers.Unusable(int(n), pExtPtr, y0Out, y3Out, y1Out, y4Out, y2Out, y5Out, eegOut) ||
+		buffers.Unusable(1, unsafe.Pointer(y0Final), unsafe.Pointer(y3Final), unsafe.Pointer(y1Final),
+			unsafe.Pointer(y4Final), unsafe.Pointer(y2Final), unsafe.Pointer(y5Final)) {
 		return 1
 	}
 	configuration := [15]float64{

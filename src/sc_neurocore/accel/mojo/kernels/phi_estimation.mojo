@@ -162,17 +162,38 @@ def _weakest_cut(lagged: F64Ptr, own: F64Ptr, n: Int) -> Float64:
     return weakest if weakest > 0.0 else 0.0
 
 
+def _unusable(address: Int, *extents: Int) -> Bool:
+    """Return whether no buffer with these extents can start at the address of a C caller.
+
+    An extent is negative, the buffer exceeds the address range, or it has elements and its
+    address is NULL. A buffer without elements needs no address.
+    """
+    var count = 1
+    for extent in extents:
+        if extent < 0 or (extent > 0 and count > Int.MAX // 8 // extent):
+            return True
+        count *= extent
+    return address == 0 and count > 0
+
+
 @export
 def phi_star_c(
     data_addr: Int, n_channels: Int, n_timesteps: Int, tau: Int, out_addr: Int
-):
+) -> Int:
+    if (
+        tau < 0
+        or _unusable(data_addr, n_channels, n_timesteps)
+        or _unusable(out_addr, 1)
+    ):
+        return 1
+
     var data = _ptr(data_addr)
     var out = _ptr(out_addr)
     var n = n_channels
     var t_len = n_timesteps
-    if n < 2 or 2 * tau >= t_len:
+    if n < 2 or tau >= t_len - tau:
         out[0] = 0.0
-        return
+        return 0
 
     var tp = t_len - tau
     var rows = _alloc(2 * n * tp)
@@ -189,3 +210,4 @@ def phi_star_c(
     _free(rows)
     _free(lagged)
     _free(own)
+    return 0

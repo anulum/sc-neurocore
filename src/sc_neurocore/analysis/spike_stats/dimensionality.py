@@ -29,6 +29,8 @@ from typing import Any
 import numpy as np
 from scipy.linalg import cho_factor, cho_solve
 
+from sc_neurocore.accel.batch_status import check_batch_status
+
 from .basic import bin_spike_train
 
 _DimResult = tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]
@@ -233,11 +235,11 @@ def _ensure_go_dim() -> bool:
     if any(getattr(lib, n, None) is None for n in names):
         return False
     lib.pca_from_matrix_c.argtypes = _GO_SIG
-    lib.pca_from_matrix_c.restype = None
+    lib.pca_from_matrix_c.restype = _ctypes.c_int
     lib.demixed_from_array_c.argtypes = [_GO_SIG[0], _ctypes.c_int, *_GO_SIG[1:]]
-    lib.demixed_from_array_c.restype = None
+    lib.demixed_from_array_c.restype = _ctypes.c_int
     lib.factor_analysis_c.argtypes = _GO_SIG + [_ctypes.c_int]
-    lib.factor_analysis_c.restype = None
+    lib.factor_analysis_c.restype = _ctypes.c_int
     _go_dim_lib = lib
     return True
 
@@ -260,11 +262,11 @@ def _ensure_mojo_dim() -> bool:
     if any(getattr(lib, n, None) is None for n in names):
         return False
     lib.pca_from_matrix_c.argtypes = [_ctypes.c_int64] * 6
-    lib.pca_from_matrix_c.restype = None
+    lib.pca_from_matrix_c.restype = _ctypes.c_int64
     lib.demixed_from_array_c.argtypes = [_ctypes.c_int64] * 7
-    lib.demixed_from_array_c.restype = None
+    lib.demixed_from_array_c.restype = _ctypes.c_int64
     lib.factor_analysis_c.argtypes = [_ctypes.c_int64] * 7
-    lib.factor_analysis_c.restype = None
+    lib.factor_analysis_c.restype = _ctypes.c_int64
     _mojo_dim_lib = lib
     return True
 
@@ -301,13 +303,16 @@ def _pca_dispatch(mat: np.ndarray[Any, Any], n_components: int, backend: str) ->
         buf = np.ascontiguousarray(mat, dtype=np.float64).reshape(-1)
         proj = np.zeros(nc * t, dtype=np.float64)
         expl = np.zeros(nc, dtype=np.float64)
-        lib.pca_from_matrix_c(
-            buf.ctypes.data_as(_ctypes.POINTER(_ctypes.c_double)),
-            d,
-            t,
-            nc,
-            proj.ctypes.data_as(_ctypes.POINTER(_ctypes.c_double)),
-            expl.ctypes.data_as(_ctypes.POINTER(_ctypes.c_double)),
+        check_batch_status(
+            "pca_from_matrix_c",
+            lib.pca_from_matrix_c(
+                buf.ctypes.data_as(_ctypes.POINTER(_ctypes.c_double)),
+                d,
+                t,
+                nc,
+                proj.ctypes.data_as(_ctypes.POINTER(_ctypes.c_double)),
+                expl.ctypes.data_as(_ctypes.POINTER(_ctypes.c_double)),
+            ),
         )
         return proj.reshape(nc, t), expl
     if backend == "mojo":
@@ -317,7 +322,10 @@ def _pca_dispatch(mat: np.ndarray[Any, Any], n_components: int, backend: str) ->
         buf = np.ascontiguousarray(mat, dtype=np.float64).reshape(-1)
         proj = np.zeros(nc * t, dtype=np.float64)
         expl = np.zeros(nc, dtype=np.float64)
-        lib2.pca_from_matrix_c(buf.ctypes.data, d, t, nc, proj.ctypes.data, expl.ctypes.data)
+        check_batch_status(
+            "pca_from_matrix_c",
+            lib2.pca_from_matrix_c(buf.ctypes.data, d, t, nc, proj.ctypes.data, expl.ctypes.data),
+        )
         return proj.reshape(nc, t), expl
     return _pca_from_matrix(mat, n_components)
 
@@ -343,14 +351,17 @@ def _demixed_dispatch(data: np.ndarray[Any, Any], n_components: int, backend: st
         lib: Any = _go_dim_lib
         proj = np.zeros((nc, n_cond, t), dtype=np.float64)
         expl = np.zeros(nc, dtype=np.float64)
-        lib.demixed_from_array_c(
-            data.ctypes.data_as(_ctypes.POINTER(_ctypes.c_double)),
-            d,
-            n_cond,
-            t,
-            nc,
-            proj.ctypes.data_as(_ctypes.POINTER(_ctypes.c_double)),
-            expl.ctypes.data_as(_ctypes.POINTER(_ctypes.c_double)),
+        check_batch_status(
+            "demixed_from_array_c",
+            lib.demixed_from_array_c(
+                data.ctypes.data_as(_ctypes.POINTER(_ctypes.c_double)),
+                d,
+                n_cond,
+                t,
+                nc,
+                proj.ctypes.data_as(_ctypes.POINTER(_ctypes.c_double)),
+                expl.ctypes.data_as(_ctypes.POINTER(_ctypes.c_double)),
+            ),
         )
         return proj, expl
     if backend == "mojo":
@@ -359,8 +370,11 @@ def _demixed_dispatch(data: np.ndarray[Any, Any], n_components: int, backend: st
         lib2: Any = _mojo_dim_lib
         proj = np.zeros((nc, n_cond, t), dtype=np.float64)
         expl = np.zeros(nc, dtype=np.float64)
-        lib2.demixed_from_array_c(
-            data.ctypes.data, d, n_cond, t, nc, proj.ctypes.data, expl.ctypes.data
+        check_batch_status(
+            "demixed_from_array_c",
+            lib2.demixed_from_array_c(
+                data.ctypes.data, d, n_cond, t, nc, proj.ctypes.data, expl.ctypes.data
+            ),
         )
         return proj, expl
     return _demixed_from_array(data, n_components)
@@ -390,14 +404,17 @@ def _fa_dispatch(
         buf = np.ascontiguousarray(mat, dtype=np.float64).reshape(-1)
         loadings = np.zeros(d * nf, dtype=np.float64)
         psi = np.zeros(d, dtype=np.float64)
-        lib.factor_analysis_c(
-            buf.ctypes.data_as(_ctypes.POINTER(_ctypes.c_double)),
-            d,
-            _t,
-            nf,
-            loadings.ctypes.data_as(_ctypes.POINTER(_ctypes.c_double)),
-            psi.ctypes.data_as(_ctypes.POINTER(_ctypes.c_double)),
-            n_iter,
+        check_batch_status(
+            "factor_analysis_c",
+            lib.factor_analysis_c(
+                buf.ctypes.data_as(_ctypes.POINTER(_ctypes.c_double)),
+                d,
+                _t,
+                nf,
+                loadings.ctypes.data_as(_ctypes.POINTER(_ctypes.c_double)),
+                psi.ctypes.data_as(_ctypes.POINTER(_ctypes.c_double)),
+                n_iter,
+            ),
         )
         return loadings.reshape(d, nf), psi
     if backend == "mojo":
@@ -407,8 +424,11 @@ def _fa_dispatch(
         buf = np.ascontiguousarray(mat, dtype=np.float64).reshape(-1)
         loadings = np.zeros(d * nf, dtype=np.float64)
         psi = np.zeros(d, dtype=np.float64)
-        lib2.factor_analysis_c(
-            buf.ctypes.data, d, _t, nf, loadings.ctypes.data, psi.ctypes.data, n_iter
+        check_batch_status(
+            "factor_analysis_c",
+            lib2.factor_analysis_c(
+                buf.ctypes.data, d, _t, nf, loadings.ctypes.data, psi.ctypes.data, n_iter
+            ),
         )
         return loadings.reshape(d, nf), psi
     return _fa_from_matrix(mat, n_factors, n_iter)

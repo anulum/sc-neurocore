@@ -24,6 +24,8 @@ import "C"
 import (
 	"math"
 	"unsafe"
+
+	"github.com/anulum/sc-neurocore/accel/internal/buffers"
 )
 
 // gpKernel builds the squared-exponential GP kernel for n time points.
@@ -364,17 +366,28 @@ func gpfaEMFromInit(y, c0, d0, r0 []float64, tau []float64, nNeurons, nBins, nLa
 	return xPost, c, d, r, logLiks
 }
 
+// gpfa_em_c writes the posterior means, the fitted parameters and the log-likelihoods and returns 0.
+// It returns 1 and writes nothing for a negative size or a NULL address.
+//
 //export gpfa_em_c
 func gpfa_em_c(
 	yPtr, c0Ptr, d0Ptr, r0Ptr, tauPtr *C.double,
 	nNeurons, nBins, nLatents, maxIter C.int,
 	tol C.double,
 	xOutPtr, paramsOutPtr, loglikOutPtr *C.double,
-) {
+) C.int {
 	nn := int(nNeurons)
 	nb := int(nBins)
 	nl := int(nLatents)
 	mi := int(maxIter)
+	if mi < 0 || buffers.Unusable(buffers.Count(nn, nb), unsafe.Pointer(yPtr)) ||
+		buffers.Unusable(buffers.Count(nn, nl), unsafe.Pointer(c0Ptr)) ||
+		buffers.Unusable(nn, unsafe.Pointer(d0Ptr), unsafe.Pointer(r0Ptr)) || buffers.Unusable(nl, unsafe.Pointer(tauPtr)) ||
+		buffers.Unusable(buffers.Count(nl, nb), unsafe.Pointer(xOutPtr)) ||
+		buffers.Unusable(buffers.Count(nn, nl+2), unsafe.Pointer(paramsOutPtr)) ||
+		buffers.Unusable(mi+1, unsafe.Pointer(loglikOutPtr)) {
+		return 1
+	}
 	wrap := func(ptr *C.double, n int) []float64 {
 		if n == 0 {
 			return nil
@@ -397,6 +410,7 @@ func gpfa_em_c(
 	copy(paramsOut[nn*nl+nn:nn*nl+2*nn], r)
 	loglikOut[0] = float64(len(logLiks))
 	copy(loglikOut[1:1+len(logLiks)], logLiks)
+	return 0
 }
 
 func main() {} // required for c-shared

@@ -50,6 +50,20 @@ def _dz(x: Float64, z: Float64, r: Float64, s: Float64, x_rest: Float64) -> Floa
     return r * (s * (x - x_rest) - z)
 
 
+def _unusable(address: Int, *extents: Int) -> Bool:
+    """Return whether no buffer with these extents can start at the address of a C caller.
+
+    An extent is negative, the buffer exceeds the address range, or it has elements and its
+    address is NULL. A buffer without elements needs no address.
+    """
+    var count = 1
+    for extent in extents:
+        if extent < 0 or (extent > 0 and count > Int.MAX // 8 // extent):
+            return True
+        count *= extent
+    return address == 0 and count > 0
+
+
 @export
 def hindmarsh_rose_simulate_c(
     x0: Float64,
@@ -67,6 +81,7 @@ def hindmarsh_rose_simulate_c(
 ) -> Int64:
     if (
         n_steps < 0
+        or _unusable(trace_addr, n_steps + 3)
         or not isfinite(x0)
         or not isfinite(y0)
         or not isfinite(z0)

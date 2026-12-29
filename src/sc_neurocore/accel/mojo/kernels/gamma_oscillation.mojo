@@ -16,6 +16,20 @@
 from std.memory import UnsafePointer
 from std.math import exp, sqrt
 
+def _unusable(address: Int, *extents: Int) -> Bool:
+    """Return whether no buffer with these extents can start at the address of a C caller.
+
+    An extent is negative, the buffer exceeds the address range, or it has elements and its
+    address is NULL. A buffer without elements needs no address.
+    """
+    var count = 1
+    for extent in extents:
+        if extent < 0 or (extent > 0 and count > Int.MAX // 8 // extent):
+            return True
+        count *= extent
+    return address == 0 and count > 0
+
+
 @export
 def py_ping_step(
     n_excit: Int,
@@ -49,7 +63,27 @@ def py_ping_step(
     dt: Float64,
     out_n_e_spikes_addr: Int,
     out_n_i_spikes_addr: Int
-):
+) -> Int:
+    if (
+        _unusable(v_e_addr, n_excit)
+        or _unusable(g_ampa_e_addr, n_excit)
+        or _unusable(g_gaba_e_addr, n_excit)
+        or _unusable(refrac_e_addr, n_excit)
+        or _unusable(i_drive_e_addr, n_excit)
+        or _unusable(xi_e_addr, n_excit)
+        or _unusable(spikes_e_out_addr, n_excit)
+        or _unusable(v_i_addr, n_inhib)
+        or _unusable(g_ampa_i_addr, n_inhib)
+        or _unusable(g_gaba_i_addr, n_inhib)
+        or _unusable(refrac_i_addr, n_inhib)
+        or _unusable(i_drive_i_addr, n_inhib)
+        or _unusable(xi_i_addr, n_inhib)
+        or _unusable(spikes_i_out_addr, n_inhib)
+        or _unusable(out_n_e_spikes_addr, 1)
+        or _unusable(out_n_i_spikes_addr, 1)
+    ):
+        return 1
+
     var v_e = UnsafePointer[Float64, MutAnyOrigin](unsafe_from_address=v_e_addr)
     var g_ampa_e = UnsafePointer[Float64, MutAnyOrigin](unsafe_from_address=g_ampa_e_addr)
     var g_gaba_e = UnsafePointer[Float64, MutAnyOrigin](unsafe_from_address=g_gaba_e_addr)
@@ -144,3 +178,4 @@ def py_ping_step(
             spikes_i_out[k] = 0
 
     out_n_i_spikes[] = n_i
+    return 0

@@ -43,6 +43,20 @@ def _dtheta(
     return voltage_term - decay_term
 
 
+def _unusable(address: Int, *extents: Int) -> Bool:
+    """Return whether no buffer with these extents can start at the address of a C caller.
+
+    An extent is negative, the buffer exceeds the address range, or it has elements and its
+    address is NULL. A buffer without elements needs no address.
+    """
+    var count = 1
+    for extent in extents:
+        if extent < 0 or (extent > 0 and count > Int.MAX // 8 // extent):
+            return True
+        count *= extent
+    return address == 0 and count > 0
+
+
 @export
 def mihalas_niebur_simulate_c(
     v0: Float64,
@@ -67,6 +81,9 @@ def mihalas_niebur_simulate_c(
     current: Float64,
     trace_addr: Int,
 ) -> Int64:
+    if n_steps < 0 or _unusable(trace_addr, n_steps + 4):
+        return -1
+
     var trace = UnsafePointer[Float64, MutAnyOrigin](unsafe_from_address=trace_addr)
     var v = v0
     var theta = theta0

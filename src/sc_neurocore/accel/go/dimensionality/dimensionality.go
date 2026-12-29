@@ -25,6 +25,8 @@ import (
 	"math"
 	"sort"
 	"unsafe"
+
+	"github.com/anulum/sc-neurocore/accel/internal/buffers"
 )
 
 // jacobiEigen returns the descending eigenvalues and sign-canonicalised
@@ -426,31 +428,55 @@ func faFromCentered(mat []float64, d, t, nFactors, nIter int) ([]float64, []floa
 	return loadings, psi
 }
 
+// pca_from_matrix_c writes its two results and returns 0. It returns 1 and writes nothing for a
+// negative size, a shape beyond the address range or a NULL address.
+//
 //export pca_from_matrix_c
-func pca_from_matrix_c(matPtr *C.double, d, t, nc C.int, projOut, explOut *C.double) {
+func pca_from_matrix_c(matPtr *C.double, d, t, nc C.int, projOut, explOut *C.double) C.int {
 	dd, tt, ncc := int(d), int(t), int(nc)
+	if buffers.Unusable(buffers.Count(dd, tt), unsafe.Pointer(matPtr)) ||
+		buffers.Unusable(buffers.Count(ncc, tt), unsafe.Pointer(projOut)) || buffers.Unusable(ncc, unsafe.Pointer(explOut)) {
+		return 1
+	}
 	mat := unsafe.Slice((*float64)(unsafe.Pointer(matPtr)), dd*tt)
 	proj, expl := pcaFromCentered(mat, dd, tt, ncc)
 	copy(unsafe.Slice((*float64)(unsafe.Pointer(projOut)), ncc*tt), proj)
 	copy(unsafe.Slice((*float64)(unsafe.Pointer(explOut)), ncc), expl)
+	return 0
 }
 
+// demixed_from_array_c writes its two results and returns 0. It returns 1 and writes nothing for a
+// negative size, a shape beyond the address range or a NULL address.
+//
 //export demixed_from_array_c
-func demixed_from_array_c(dataPtr *C.double, n, nCond, t, nc C.int, projOut, explOut *C.double) {
+func demixed_from_array_c(dataPtr *C.double, n, nCond, t, nc C.int, projOut, explOut *C.double) C.int {
 	nn, conditions, tt, ncc := int(n), int(nCond), int(t), int(nc)
+	if buffers.Unusable(buffers.Count(nn, conditions, tt), unsafe.Pointer(dataPtr)) ||
+		buffers.Unusable(buffers.Count(ncc, conditions, tt), unsafe.Pointer(projOut)) || buffers.Unusable(ncc, unsafe.Pointer(explOut)) {
+		return 1
+	}
 	data := unsafe.Slice((*float64)(unsafe.Pointer(dataPtr)), nn*conditions*tt)
 	proj, expl := demixedFromCentered(data, nn, conditions, tt, ncc)
 	copy(unsafe.Slice((*float64)(unsafe.Pointer(projOut)), ncc*conditions*tt), proj)
 	copy(unsafe.Slice((*float64)(unsafe.Pointer(explOut)), ncc), expl)
+	return 0
 }
 
+// factor_analysis_c writes its two results and returns 0. It returns 1 and writes nothing for a
+// negative size, a shape beyond the address range or a NULL address.
+//
 //export factor_analysis_c
-func factor_analysis_c(matPtr *C.double, d, t, nf C.int, loadOut, psiOut *C.double, nIter C.int) {
+func factor_analysis_c(matPtr *C.double, d, t, nf C.int, loadOut, psiOut *C.double, nIter C.int) C.int {
 	dd, tt, nff := int(d), int(t), int(nf)
+	if buffers.Unusable(buffers.Count(dd, tt), unsafe.Pointer(matPtr)) ||
+		buffers.Unusable(buffers.Count(dd, nff), unsafe.Pointer(loadOut)) || buffers.Unusable(dd, unsafe.Pointer(psiOut)) {
+		return 1
+	}
 	mat := unsafe.Slice((*float64)(unsafe.Pointer(matPtr)), dd*tt)
 	loadings, psi := faFromCentered(mat, dd, tt, nff, int(nIter))
 	copy(unsafe.Slice((*float64)(unsafe.Pointer(loadOut)), dd*nff), loadings)
 	copy(unsafe.Slice((*float64)(unsafe.Pointer(psiOut)), dd), psi)
+	return 0
 }
 
 func main() {} // required for c-shared

@@ -21,6 +21,20 @@ def kernel_value(
     return a_exc * exp(-a_width * distance) - b_inh * exp(-b_width * distance)
 
 
+def _unusable(address: Int, *extents: Int) -> Bool:
+    """Return whether no buffer with these extents can start at the address of a C caller.
+
+    An extent is negative, the buffer exceeds the address range, or it has elements and its
+    address is NULL. A buffer without elements needs no address.
+    """
+    var count = 1
+    for extent in extents:
+        if extent < 0 or (extent > 0 and count > Int.MAX // 8 // extent):
+            return True
+        count *= extent
+    return address == 0 and count > 0
+
+
 @export
 def amari_field_simulate_c(
     steps: Int,
@@ -40,6 +54,14 @@ def amari_field_simulate_c(
 ) -> Int:
     """Advance a flattened steps-by-sites batch; return zero on full success."""
     if steps < 0 or n < 2:
+        return 1
+    if (
+        _unusable(currents_addr, steps, n)
+        or _unusable(states_out_addr, steps, n)
+        or _unusable(u_init_addr, n)
+        or _unusable(final_out_addr, n)
+        or _unusable(rates_out_addr, steps)
+    ):
         return 1
     if not (
         isfinite(tau) and tau > 0.0 and isfinite(a_exc) and a_exc >= 0.0

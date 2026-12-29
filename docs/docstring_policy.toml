@@ -14,8 +14,11 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6923
+expected_file_count = 6926
 
+[[file]]
+path = "benchmarks/bench_fault_injection.py"
+rationale = "Benchmark of the fault injection kernels, changed with the status of their exported functions."
 [[file]]
 path = "benchmarks/bench_gpfa.py"
 rationale = "Benchmark program of the GPFA backends."
@@ -883,6 +886,14 @@ rationale = "The exported C functions of the Go replay library: request, pinned 
 [[file]]
 path = "tests/test_accel_go_package_tests.py"
 rationale = "Runs the tests that Go packages carry beside their source, with the race detector."
+[[file]]
+path = "tests/test_accel_native_null_addresses.py"
+rationale = "Every exported Go and Mojo function called as a foreign caller would, with each address NULL and each size impossible."
+
+[[file]]
+path = "tests/test_accel_refusals_reach_the_caller.py"
+rationale = "Analysis, chiplet and network bindings asked on a host whose compiled Go and Mojo libraries refuse every call."
+
 [[file]]
 path = "tests/test_asic_flow/test_design.py"
 rationale = "State the geometry, the clock and the names that a design may have."

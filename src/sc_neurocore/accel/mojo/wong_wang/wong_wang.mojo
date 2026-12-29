@@ -74,6 +74,20 @@ def valid_configuration(
     )
 
 
+def _unusable(address: Int, *extents: Int) -> Bool:
+    """Return whether no buffer with these extents can start at the address of a C caller.
+
+    An extent is negative, the buffer exceeds the address range, or it has elements and its
+    address is NULL. A buffer without elements needs no address.
+    """
+    var count = 1
+    for extent in extents:
+        if extent < 0 or (extent > 0 and count > Int.MAX // 8 // extent):
+            return True
+        count *= extent
+    return address == 0 and count > 0
+
+
 @export
 def wong_wang_simulate_c(
     n: Int,
@@ -104,6 +118,22 @@ def wong_wang_simulate_c(
     noise2_final_addr: Int,
 ) -> Int:
     if n < 0:
+        return 1
+    if (
+        _unusable(stim1_addr, n)
+        or _unusable(stim2_addr, n)
+        or _unusable(s1_out_addr, n)
+        or _unusable(s2_out_addr, n)
+        or _unusable(noise1_out_addr, n)
+        or _unusable(noise2_out_addr, n)
+        or _unusable(r1_out_addr, n)
+        or _unusable(r2_out_addr, n)
+        or _unusable(xi_addr, 2, n)
+        or _unusable(s1_final_addr, 1)
+        or _unusable(s2_final_addr, 1)
+        or _unusable(noise1_final_addr, 1)
+        or _unusable(noise2_final_addr, 1)
+    ):
         return 1
     if not valid_configuration(
         s1_init,

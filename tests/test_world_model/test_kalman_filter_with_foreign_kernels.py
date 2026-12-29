@@ -55,14 +55,14 @@ ENGINE_CHANGES = {
         "Rust backend returned means shape (4, 2); expected (5, 2)"
     ),
 }
-#: A library whose filter says that the likelihood is no number, in the types of each language.
-_NO_NUMBER = """
-void kalman_filter_c(
+#: A library whose filter writes and returns something else, in the types of each language.
+_LIBRARY = """
+{count} kalman_filter_c(
     {address} a, {address} b, {address} c, {address} d, {address} e, {address} f, {address} g,
     {address} h, {address} i, {address} j, {count} t, {count} p, {count} m, {count} n,
     {address} means, {address} covariances, {address} predicted, {address} spread,
     {address} likelihood)
-{{ *(double *)likelihood = __builtin_nan(""); }}
+{{ *(double *)likelihood = {written}; return {status}; }}
 """
 LIBRARY_TYPES = {
     "go": {"address": "double *", "count": "int"},
@@ -94,9 +94,21 @@ def test_a_library_without_a_likelihood_is_refused(
 ) -> None:
     """A likelihood that is no number is no answer, although Python has one for this model."""
     require_processor(name)
-    source = _NO_NUMBER.format(**LIBRARY_TYPES[name])
+    source = _LIBRARY.format(written='__builtin_nan("")', status=0, **LIBRARY_TYPES[name])
     seen = report(host(tmp_path, libraries={name: source}), interpreter, name)
     assert seen["asked"] == [f"{name.capitalize()} backend returned invalid filter moments"] * 2
+    assert len(seen["python"][0]) == 5
+
+
+@pytest.mark.parametrize("name", sorted(LIBRARY_TYPES))
+def test_a_library_that_refuses_the_call_is_heard(
+    interpreter: Path, tmp_path: Path, name: str
+) -> None:
+    """The status of the library reaches the caller, not the buffers that it left alone."""
+    require_processor(name)
+    source = _LIBRARY.format(written="0.0", status=1, **LIBRARY_TYPES[name])
+    seen = report(host(tmp_path, libraries={name: source}), interpreter, name)
+    assert seen["asked"] == ["kalman_filter_c rejected code 1"] * 2
     assert len(seen["python"][0]) == 5
 
 

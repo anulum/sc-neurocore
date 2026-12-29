@@ -16,6 +16,8 @@ import "C"
 import (
 	"math"
 	"unsafe"
+
+	"github.com/anulum/sc-neurocore/accel/internal/buffers"
 )
 
 func finite(values ...float64) bool {
@@ -35,7 +37,7 @@ func cazelles_map_simulate_c(
 	tracePtr *C.double,
 ) C.longlong {
 	n := int(nSteps)
-	if n < 0 {
+	if n < 0 || buffers.Unusable(n+1, unsafe.Pointer(tracePtr)) {
 		return -1
 	}
 	trace := unsafe.Slice((*float64)(unsafe.Pointer(tracePtr)), n+1)

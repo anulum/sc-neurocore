@@ -27,6 +27,20 @@ comptime I32_MAX = Int64(2147483647)
 comptime I32_MIN = Int64(-2147483648)
 
 
+def _unusable(address: Int, *extents: Int) -> Bool:
+    """Return whether no buffer with these extents can start at the address of a C caller.
+
+    An extent is negative, the buffer exceeds the address range, or it has elements and its
+    address is NULL. A buffer without elements needs no address.
+    """
+    var count = 1
+    for extent in extents:
+        if extent < 0 or (extent > 0 and count > Int.MAX // 8 // extent):
+            return True
+        count *= extent
+    return address == 0 and count > 0
+
+
 @export
 def mixed_dense_forward_batch_q88_q1616_c(
     n_outputs: Int,
@@ -47,6 +61,14 @@ def mixed_dense_forward_batch_q88_q1616_c(
     )
 
     if n_outputs <= 0 or n_inputs <= 0 or n_batch <= 0:
+        return 1
+    if (
+        _unusable(weights_addr, n_outputs, n_inputs)
+        or _unusable(inputs_addr, n_batch, n_inputs)
+        or _unusable(outputs_addr, n_batch, n_outputs)
+        or _unusable(overflow_addr, n_batch, n_outputs)
+        or _unusable(underflow_addr, n_batch, n_outputs)
+    ):
         return 1
 
     for b in range(n_batch):

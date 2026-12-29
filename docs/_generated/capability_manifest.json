@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6127
+    "test_files": 6129
   },
   "documentation": {
     "public_pages": [
@@ -3908,8 +3908,10 @@
       "tests/test_accel_mojo_shd_lifecycle.py",
       "tests/test_accel_mpi_driver_contracts.py",
       "tests/test_accel_native_kernel.py",
+      "tests/test_accel_native_null_addresses.py",
       "tests/test_accel_native_wrapper_refusals.py",
       "tests/test_accel_optional_lane.py",
+      "tests/test_accel_refusals_reach_the_caller.py",
       "tests/test_accel_rust_dvs.py",
       "tests/test_accel_rust_dvs_backends.py",
       "tests/test_accel_rust_dvs_failures.py",

@@ -48,6 +48,20 @@ def membrane_derivative(
     return (-i_l - i_ampa - i_nmda - i_gaba + current) / c_m
 
 
+def _unusable(address: Int, *extents: Int) -> Bool:
+    """Return whether no buffer with these extents can start at the address of a C caller.
+
+    An extent is negative, the buffer exceeds the address range, or it has elements and its
+    address is NULL. A buffer without elements needs no address.
+    """
+    var count = 1
+    for extent in extents:
+        if extent < 0 or (extent > 0 and count > Int.MAX // 8 // extent):
+            return True
+        count *= extent
+    return address == 0 and count > 0
+
+
 @export
 def compte_wm_simulate_c(
     steps: Int, v_init: Float64, s_ampa_init: Float64, s_nmda_init: Float64,
@@ -114,6 +128,26 @@ def compte_wm_simulate_c(
         Zero on success; nonzero means validation failed before outputs became valid.
     """
     if steps < 0:
+        return 1
+    if (
+        _unusable(currents_addr, steps)
+        or _unusable(recurrent_addr, steps)
+        or _unusable(external_addr, steps)
+        or _unusable(inhibitory_addr, steps)
+        or _unusable(voltages_addr, steps)
+        or _unusable(s_ampa_out_addr, steps)
+        or _unusable(s_nmda_out_addr, steps)
+        or _unusable(x_nmda_out_addr, steps)
+        or _unusable(s_gaba_out_addr, steps)
+        or _unusable(refractory_addr, steps)
+        or _unusable(events_addr, steps)
+        or _unusable(v_final_addr, 1)
+        or _unusable(s_ampa_final_addr, 1)
+        or _unusable(s_nmda_final_addr, 1)
+        or _unusable(x_nmda_final_addr, 1)
+        or _unusable(s_gaba_final_addr, 1)
+        or _unusable(ref_final_addr, 1)
+    ):
         return 1
     if not (
         isfinite(v_init) and v_init >= -200.0 and v_init <= 100.0

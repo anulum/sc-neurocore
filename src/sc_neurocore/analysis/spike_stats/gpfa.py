@@ -29,6 +29,7 @@ from typing import Any
 import numpy as np
 from scipy.linalg import cho_factor, cho_solve
 
+from sc_neurocore.accel.batch_status import check_batch_status
 from sc_neurocore.utils.steps import steps_within
 
 from .basic import bin_spike_train
@@ -102,7 +103,7 @@ def _ensure_go_gpfa() -> bool:
         return False
     dp = _ctypes.POINTER(_ctypes.c_double)
     fn.argtypes = [dp] * 5 + [_ctypes.c_int] * 4 + [_ctypes.c_double] + [dp] * 3
-    fn.restype = None
+    fn.restype = _ctypes.c_int
     _go_gpfa_lib = lib
     return True
 
@@ -138,7 +139,7 @@ def _ensure_mojo_gpfa() -> bool:
     fn.argtypes = (
         [_ctypes.c_int64] * 5 + [_ctypes.c_int64] * 4 + [_ctypes.c_double] + [_ctypes.c_int64] * 3
     )
-    fn.restype = None
+    fn.restype = _ctypes.c_int64
     _mojo_gpfa_lib = lib
     return True
 
@@ -488,20 +489,23 @@ def _run_go_gpfa_em(
     x_out = np.zeros(n_latents * n_bins, dtype=np.float64)
     params_out = np.zeros(n_neurons * n_latents + 2 * n_neurons, dtype=np.float64)
     loglik_out = np.zeros(max_iter + 1, dtype=np.float64)
-    _go_gpfa_lib.gpfa_em_c(
-        _as_double_ptr(y_buf),
-        _as_double_ptr(c0_buf),
-        _as_double_ptr(d0_buf),
-        _as_double_ptr(r0_buf),
-        _as_double_ptr(tau_buf),
-        n_neurons,
-        n_bins,
-        n_latents,
-        int(max_iter),
-        _ctypes.c_double(float(tol)),
-        _as_double_ptr(x_out),
-        _as_double_ptr(params_out),
-        _as_double_ptr(loglik_out),
+    check_batch_status(
+        "gpfa_em_c",
+        _go_gpfa_lib.gpfa_em_c(
+            _as_double_ptr(y_buf),
+            _as_double_ptr(c0_buf),
+            _as_double_ptr(d0_buf),
+            _as_double_ptr(r0_buf),
+            _as_double_ptr(tau_buf),
+            n_neurons,
+            n_bins,
+            n_latents,
+            int(max_iter),
+            _ctypes.c_double(float(tol)),
+            _as_double_ptr(x_out),
+            _as_double_ptr(params_out),
+            _as_double_ptr(loglik_out),
+        ),
     )
     c_end = n_neurons * n_latents
     n_iter = int(loglik_out[0])
@@ -539,20 +543,23 @@ def _run_mojo_gpfa_em(
     x_out = np.zeros(n_latents * n_bins, dtype=np.float64)
     params_out = np.zeros(n_neurons * n_latents + 2 * n_neurons, dtype=np.float64)
     loglik_out = np.zeros(max_iter + 1, dtype=np.float64)
-    _mojo_gpfa_lib.gpfa_em_c(
-        y_buf.ctypes.data,
-        c0_buf.ctypes.data,
-        d0_buf.ctypes.data,
-        r0_buf.ctypes.data,
-        tau_buf.ctypes.data,
-        n_neurons,
-        n_bins,
-        n_latents,
-        int(max_iter),
-        float(tol),
-        x_out.ctypes.data,
-        params_out.ctypes.data,
-        loglik_out.ctypes.data,
+    check_batch_status(
+        "gpfa_em_c",
+        _mojo_gpfa_lib.gpfa_em_c(
+            y_buf.ctypes.data,
+            c0_buf.ctypes.data,
+            d0_buf.ctypes.data,
+            r0_buf.ctypes.data,
+            tau_buf.ctypes.data,
+            n_neurons,
+            n_bins,
+            n_latents,
+            int(max_iter),
+            float(tol),
+            x_out.ctypes.data,
+            params_out.ctypes.data,
+            loglik_out.ctypes.data,
+        ),
     )
     c_end = n_neurons * n_latents
     n_iter = int(loglik_out[0])

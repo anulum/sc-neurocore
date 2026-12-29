@@ -24,7 +24,15 @@ import "C"
 
 import (
 	"unsafe"
+
+	"github.com/anulum/sc-neurocore/accel/internal/buffers"
 )
+
+// maxAdcWidth is the width of the widest converter whose centred samples and rounding offsets fit an int64.
+const maxAdcWidth = 62
+
+// resultBits is the width of the integer that holds a window code or a spike count.
+const resultBits = 32
 
 func absI64(value int64) int64 {
 	if value < 0 {
@@ -92,7 +100,10 @@ func averageWindow(total int64, decimation int, qMin, qMax int64) int64 {
 
 // adc_to_spike_windows_c — C-ABI entry point.
 //
-// Returns 0 on success, 1 on an invalid config or non-positive window count.
+// Returns 0 on success, 1 on an invalid config, a non-positive window count, a shape beyond
+// the address range or a NULL address. A sample has 2 to 62 bits and a code at most 32, at
+// least one of them before the point. With 32 bits the threshold is 2 or more, or the count of
+// a full-scale window does not fit.
 //
 //export adc_to_spike_windows_c
 func adc_to_spike_windows_c(
@@ -107,6 +118,16 @@ func adc_to_spike_windows_c(
 	signed := int(signedInput)
 	thr := int64(thresholdQ)
 	if nw <= 0 || aw <= 1 || qi <= 0 || decim <= 0 || thr <= 0 {
+		return 1
+	}
+	if aw > maxAdcWidth || qf < 0 || qi > resultBits || qf > resultBits-qi {
+		return 1
+	}
+	if qi+qf == resultBits && thr == 1 {
+		return 1
+	}
+	if buffers.Unusable(buffers.Count(nw, decim), samplesPtr) ||
+		buffers.Unusable(nw, windowValuesPtr, spikeCountsPtr, polaritiesPtr) {
 		return 1
 	}
 	samples := unsafe.Slice((*C.int64_t)(samplesPtr), nw*decim)

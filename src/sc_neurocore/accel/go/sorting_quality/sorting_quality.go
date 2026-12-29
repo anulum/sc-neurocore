@@ -26,6 +26,8 @@ import (
 	"math"
 	"sort"
 	"unsafe"
+
+	"github.com/anulum/sc-neurocore/accel/internal/buffers"
 )
 
 // cholesky returns the lower Cholesky factor L (row-major) of the SPD matrix a
@@ -169,6 +171,9 @@ func lRatio(cluster []float64, nCluster int, noise []float64, nNoise, d int) flo
 	return sum / float64(nCluster)
 }
 
+// isolation_distance_c returns the isolation distance of the cluster, or NaN without features, for a
+// negative size or for a NULL address.
+//
 //export isolation_distance_c
 func isolation_distance_c(
 	clusterPtr *C.double, nCluster C.int,
@@ -180,11 +185,18 @@ func isolation_distance_c(
 	if d == 0 {
 		return C.double(math.NaN())
 	}
+	if buffers.Unusable(buffers.Count(nc, d), unsafe.Pointer(clusterPtr)) ||
+		buffers.Unusable(buffers.Count(nn, d), unsafe.Pointer(noisePtr)) {
+		return C.double(math.NaN())
+	}
 	cluster := unsafe.Slice((*float64)(unsafe.Pointer(clusterPtr)), nc*d)
 	noise := unsafe.Slice((*float64)(unsafe.Pointer(noisePtr)), nn*d)
 	return C.double(isolationDistance(cluster, nc, noise, nn, d))
 }
 
+// l_ratio_c returns the L-ratio of the cluster, or NaN without features, for a
+// negative size or for a NULL address.
+//
 //export l_ratio_c
 func l_ratio_c(
 	clusterPtr *C.double, nCluster C.int,
@@ -194,6 +206,10 @@ func l_ratio_c(
 	nn := int(nNoise)
 	d := int(nFeatures)
 	if d == 0 {
+		return C.double(math.NaN())
+	}
+	if buffers.Unusable(buffers.Count(nc, d), unsafe.Pointer(clusterPtr)) ||
+		buffers.Unusable(buffers.Count(nn, d), unsafe.Pointer(noisePtr)) {
 		return C.double(math.NaN())
 	}
 	cluster := unsafe.Slice((*float64)(unsafe.Pointer(clusterPtr)), nc*d)

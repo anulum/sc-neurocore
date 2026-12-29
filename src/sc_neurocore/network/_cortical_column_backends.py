@@ -25,6 +25,7 @@ import numpy as np
 import numpy.typing as npt
 from scipy import sparse
 
+from sc_neurocore.accel.batch_status import check_batch_status
 from sc_neurocore.accel.julia.kernel import JuliaKernel
 from sc_neurocore.accel.mojo.isa_baseline import MOJO_TARGET_CPU
 from sc_neurocore.accel.mojo.native_library import load_mojo_library
@@ -98,12 +99,15 @@ def _library_product(function: Callable[..., Any]) -> BlockProduct:
     ) -> None:
         count = len(matrices)
         table = ctypes.c_void_p * count
-        function(
-            count,
-            output.size,
-            *(table(*_addresses(part)) for part in (*zip(*matrices, strict=True), sources)),
-            (ctypes.c_int32 * count)(*(source.size for source in sources)),
-            output.ctypes.data,
+        check_batch_status(
+            _SYMBOL,
+            function(
+                count,
+                output.size,
+                *(table(*_addresses(part)) for part in (*zip(*matrices, strict=True), sources)),
+                (ctypes.c_int32 * count)(*(source.size for source in sources)),
+                output.ctypes.data,
+            ),
         )
 
     return add_products
@@ -117,7 +121,7 @@ def _open_go() -> BlockProduct:
             _SYMBOL,
             _ARGUMENTS,
             build="go build -buildmode=c-shared -o libcortical_column.so .",
-            restype=None,
+            restype=ctypes.c_int,
         ).require()
     )
 
@@ -134,7 +138,7 @@ def _open_mojo() -> BlockProduct:
                 "-o libcortical_column.so cortical_column.mojo"
             ),
             load=load_mojo_library,
-            restype=None,
+            restype=ctypes.c_int,
         ).require()
     )
 

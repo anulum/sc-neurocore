@@ -362,6 +362,20 @@ def _log_likelihood(
     return result
 
 
+def _unusable(address: Int, *extents: Int) -> Bool:
+    """Return whether no buffer with these extents can start at the address of a C caller.
+
+    An extent is negative, the buffer exceeds the address range, or it has elements and its
+    address is NULL. A buffer without elements needs no address.
+    """
+    var count = 1
+    for extent in extents:
+        if extent < 0 or (extent > 0 and count > Int.MAX // 8 // extent):
+            return True
+        count *= extent
+    return address == 0 and count > 0
+
+
 # ─── exported EM driver ──────────────────────────────────────────
 
 @export
@@ -370,7 +384,21 @@ def gpfa_em_c(
     n_neurons: Int, n_bins: Int, n_latents: Int, max_iter: Int,
     tol: Float64,
     x_out_addr: Int, params_out_addr: Int, loglik_out_addr: Int,
-):
+) -> Int:
+    if (
+        n_latents < 0
+        or max_iter < 0
+        or _unusable(y_addr, n_neurons, n_bins)
+        or _unusable(c0_addr, n_neurons, n_latents)
+        or _unusable(d0_addr, n_neurons)
+        or _unusable(r0_addr, n_neurons)
+        or _unusable(tau_addr, n_latents)
+        or _unusable(x_out_addr, n_latents, n_bins)
+        or _unusable(params_out_addr, n_neurons, n_latents + 2)
+        or _unusable(loglik_out_addr, max_iter + 1)
+    ):
+        return 1
+
     var y = _ptr(y_addr)
     var c0 = _ptr(c0_addr)
     var d0 = _ptr(d0_addr)
@@ -438,3 +466,4 @@ def gpfa_em_c(
     _free(r)
     _free(x_post)
     _free(xx_post)
+    return 0

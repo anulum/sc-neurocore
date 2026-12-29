@@ -19,6 +19,20 @@ def _finite(value: Float64) -> Bool:
     )
 
 
+def _unusable(address: Int, *extents: Int) -> Bool:
+    """Return whether no buffer with these extents can start at the address of a C caller.
+
+    An extent is negative, the buffer exceeds the address range, or it has elements and its
+    address is NULL. A buffer without elements needs no address.
+    """
+    var count = 1
+    for extent in extents:
+        if extent < 0 or (extent > 0 and count > Int.MAX // 8 // extent):
+            return True
+        count *= extent
+    return address == 0 and count > 0
+
+
 @export
 def non_resetting_lif_simulate_c(
     steps: Int,
@@ -42,7 +56,16 @@ def non_resetting_lif_simulate_c(
     refractory_final_addr: Int,
 ) -> Int:
     """Run a complete configured source MAT(1) batch."""
-    if steps < 0:
+    if (
+        _unusable(currents_addr, steps)
+        or _unusable(voltages_addr, steps)
+        or _unusable(theta_addr, steps)
+        or _unusable(refractory_addr, steps)
+        or _unusable(events_addr, steps)
+        or _unusable(v_final_addr, 1)
+        or _unusable(theta_final_addr, 1)
+        or _unusable(refractory_final_addr, 1)
+    ):
         return 1
     if not (
         _finite(v_init)

@@ -20,6 +20,11 @@
 
 from std.memory import UnsafePointer
 
+# Widest converter whose centred samples and rounding offsets fit an Int64.
+comptime MAX_ADC_WIDTH = 62
+# Width of the integer that holds a window code or a spike count.
+comptime RESULT_BITS = 32
+
 
 @always_inline
 def quantise_adc(
@@ -79,6 +84,20 @@ def average_window(total: Int64, decimation: Int64, q_min: Int64, q_max: Int64) 
     return averaged
 
 
+def _unusable(address: Int, *extents: Int) -> Bool:
+    """Return whether no buffer with these extents can start at the address of a C caller.
+
+    An extent is negative, the buffer exceeds the address range, or it has elements and its
+    address is NULL. A buffer without elements needs no address.
+    """
+    var count = 1
+    for extent in extents:
+        if extent < 0 or (extent > 0 and count > Int.MAX // 8 // extent):
+            return True
+        count *= extent
+    return address == 0 and count > 0
+
+
 @export
 def adc_to_spike_windows_c(
     n_windows: Int,
@@ -105,6 +124,17 @@ def adc_to_spike_windows_c(
     )
 
     if n_windows <= 0 or adc_width <= 1 or q_int <= 0 or decimation <= 0 or threshold_q <= 0:
+        return 1
+    if adc_width > MAX_ADC_WIDTH or q_frac < 0 or q_int > RESULT_BITS or q_frac > RESULT_BITS - q_int:
+        return 1
+    if q_int + q_frac == RESULT_BITS and threshold_q == 1:
+        return 1
+    if (
+        _unusable(samples_addr, n_windows, decimation)
+        or _unusable(window_values_addr, n_windows)
+        or _unusable(spike_counts_addr, n_windows)
+        or _unusable(polarities_addr, n_windows)
+    ):
         return 1
 
     var aw = Int64(adc_width)

@@ -25,7 +25,11 @@ package main
 */
 import "C"
 
-import "unsafe"
+import (
+	"unsafe"
+
+	"github.com/anulum/sc-neurocore/accel/internal/buffers"
+)
 
 func rhs(v, w, a, b, eps, cur float64) (float64, float64) {
 	dv := v - v*v*v/3.0 - w + cur
@@ -36,7 +40,7 @@ func rhs(v, w, a, b, eps, cur float64) (float64, float64) {
 // fitzhugh_nagumo_simulate_c runs n RK4 steps under a constant input. The caller
 // allocates a trace buffer of length n+2: indices [0, n) receive the v trace,
 // index n the final v, index n+1 the final w. Returns the upward-crossing spike
-// count.
+// count, or -1 for a negative step count or a NULL address.
 //
 //export fitzhugh_nagumo_simulate_c
 func fitzhugh_nagumo_simulate_c(
@@ -45,6 +49,9 @@ func fitzhugh_nagumo_simulate_c(
 	tracePtr *C.double,
 ) C.longlong {
 	n := int(nSteps)
+	if n < 0 || buffers.Unusable(n+2, unsafe.Pointer(tracePtr)) {
+		return -1
+	}
 	trace := unsafe.Slice((*float64)(unsafe.Pointer(tracePtr)), n+2)
 	v := float64(v0)
 	w := float64(w0)

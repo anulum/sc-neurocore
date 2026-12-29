@@ -28,6 +28,8 @@ import "C"
 import (
 	"math"
 	"unsafe"
+
+	"github.com/anulum/sc-neurocore/accel/internal/buffers"
 )
 
 // kalmanFilter runs the forward Kalman filter on a sequence.
@@ -369,6 +371,9 @@ func choleskySolve(l, b, x []float64, n int) {
 
 // ─────────────────────── C ABI ───────────────────────
 
+// kalman_filter_c filters t observations and returns 0. It returns 1 and writes nothing for a negative
+// size, a shape beyond the address range or a NULL address.
+//
 //export kalman_filter_c
 func kalman_filter_c(
 	obsPtr *C.double, ctlPtr *C.double,
@@ -379,11 +384,21 @@ func kalman_filter_c(
 	meansOutPtr *C.double, covsOutPtr *C.double,
 	predMeansOutPtr *C.double, predCovsOutPtr *C.double,
 	logLikOutPtr *C.double,
-) {
+) C.int {
 	t := int(tLen)
 	p := int(pDim)
 	m := int(mDim)
 	d := int(dDim)
+
+	if buffers.Unusable(buffers.Count(t, p), unsafe.Pointer(obsPtr)) || buffers.Unusable(buffers.Count(t, m), unsafe.Pointer(ctlPtr)) ||
+		buffers.Unusable(buffers.Count(d, d), unsafe.Pointer(aPtr), unsafe.Pointer(qPtr), unsafe.Pointer(sigma0Ptr)) ||
+		buffers.Unusable(buffers.Count(d, m), unsafe.Pointer(bPtr)) || buffers.Unusable(buffers.Count(p, d), unsafe.Pointer(cPtr)) ||
+		buffers.Unusable(buffers.Count(p, m), unsafe.Pointer(dPtr)) || buffers.Unusable(buffers.Count(p, p), unsafe.Pointer(rPtr)) ||
+		buffers.Unusable(d, unsafe.Pointer(mu0Ptr)) || buffers.Unusable(buffers.Count(t, d), unsafe.Pointer(meansOutPtr), unsafe.Pointer(predMeansOutPtr)) ||
+		buffers.Unusable(buffers.Count(t, d, d), unsafe.Pointer(covsOutPtr), unsafe.Pointer(predCovsOutPtr)) ||
+		buffers.Unusable(1, unsafe.Pointer(logLikOutPtr)) {
+		return 1
+	}
 
 	// Wrap C pointers as Go slices
 	wrap := func(ptr *C.double, n int) []float64 {
@@ -418,6 +433,7 @@ func kalman_filter_c(
 		meansOut, covsOut, predMeansOut, predCovsOut,
 		logLikOut,
 	)
+	return 0
 }
 
 func main() {} // required for c-shared

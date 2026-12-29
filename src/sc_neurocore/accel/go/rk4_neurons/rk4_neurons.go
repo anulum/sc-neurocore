@@ -22,6 +22,8 @@ import "C"
 import (
 	"math"
 	"unsafe"
+
+	"github.com/anulum/sc-neurocore/accel/internal/buffers"
 )
 
 const izhSpikeThreshold = 30.0
@@ -29,6 +31,9 @@ const izhSpikeThreshold = 30.0
 func isFinite(x float64) bool {
 	return math.Abs(x) <= math.MaxFloat64
 }
+
+// unusableBuffers is the result for a negative size or a NULL address; no sample index leads to it.
+const unusableBuffers = math.MinInt64
 
 // refusal is the result of a simulator that stopped at sample idx.
 func refusal(idx int) C.int64_t {
@@ -41,6 +46,9 @@ func izhRHS(v, u, current float64) (float64, float64) {
 	return dv, du
 }
 
+// simulate_izhikevich_rk4_c returns the number of spikes, -1 minus the index of the sample at which the state
+// left its range, or the smallest 64-bit number for a negative size or a NULL address.
+//
 //export simulate_izhikevich_rk4_c
 func simulate_izhikevich_rk4_c(
 	n C.int64_t,
@@ -51,6 +59,9 @@ func simulate_izhikevich_rk4_c(
 	spikesOutPtr unsafe.Pointer,
 ) C.int64_t {
 	N := int(n)
+	if buffers.Unusable(N, currentPtr, vOutPtr, uOutPtr, spikesOutPtr) {
+		return unusableBuffers
+	}
 	currents := unsafe.Slice((*C.double)(currentPtr), N)
 	vOut := unsafe.Slice((*C.double)(vOutPtr), N)
 	uOut := unsafe.Slice((*C.double)(uOutPtr), N)
@@ -105,6 +116,9 @@ func adexRHS(v, w, current float64) (float64, float64) {
 	return dv, dw
 }
 
+// simulate_adex_rk4_c returns the number of spikes, -1 minus the index of the sample at which the state
+// left its range, or the smallest 64-bit number for a negative size or a NULL address.
+//
 //export simulate_adex_rk4_c
 func simulate_adex_rk4_c(
 	n C.int64_t,
@@ -115,6 +129,9 @@ func simulate_adex_rk4_c(
 	spikesOutPtr unsafe.Pointer,
 ) C.int64_t {
 	N := int(n)
+	if buffers.Unusable(N, currentPtr, vOutPtr, wOutPtr, spikesOutPtr) {
+		return unusableBuffers
+	}
 	currents := unsafe.Slice((*C.double)(currentPtr), N)
 	vOut := unsafe.Slice((*C.double)(vOutPtr), N)
 	wOut := unsafe.Slice((*C.double)(wOutPtr), N)
@@ -220,6 +237,9 @@ func addScaled(state [4]float64, deriv [4]float64, scale float64) [4]float64 {
 	}
 }
 
+// simulate_hodgkin_huxley_rk4_c returns the number of spikes, -1 minus the index of the sample at which the state
+// left its range, or the smallest 64-bit number for a negative size or a NULL address.
+//
 //export simulate_hodgkin_huxley_rk4_c
 func simulate_hodgkin_huxley_rk4_c(
 	n C.int64_t,
@@ -232,6 +252,9 @@ func simulate_hodgkin_huxley_rk4_c(
 	spikesOutPtr unsafe.Pointer,
 ) C.int64_t {
 	N := int(n)
+	if buffers.Unusable(N, currentPtr, vOutPtr, mOutPtr, hOutPtr, nOutPtr, spikesOutPtr) {
+		return unusableBuffers
+	}
 	currents := unsafe.Slice((*C.double)(currentPtr), N)
 	vOut := unsafe.Slice((*C.double)(vOutPtr), N)
 	mOut := unsafe.Slice((*C.double)(mOutPtr), N)

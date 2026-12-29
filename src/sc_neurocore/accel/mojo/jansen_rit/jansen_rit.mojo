@@ -67,6 +67,20 @@ def valid_configuration(
     )
 
 
+def _unusable(address: Int, *extents: Int) -> Bool:
+    """Return whether no buffer with these extents can start at the address of a C caller.
+
+    An extent is negative, the buffer exceeds the address range, or it has elements and its
+    address is NULL. A buffer without elements needs no address.
+    """
+    var count = 1
+    for extent in extents:
+        if extent < 0 or (extent > 0 and count > Int.MAX // 8 // extent):
+            return True
+        count *= extent
+    return address == 0 and count > 0
+
+
 @export
 def jansen_rit_simulate_c(
     n: Int,
@@ -101,6 +115,23 @@ def jansen_rit_simulate_c(
     y5_final_addr: Int,
 ) -> Int:
     if n < 0:
+        return 1
+    if (
+        _unusable(p_ext_addr, n)
+        or _unusable(y0_out_addr, n)
+        or _unusable(y3_out_addr, n)
+        or _unusable(y1_out_addr, n)
+        or _unusable(y4_out_addr, n)
+        or _unusable(y2_out_addr, n)
+        or _unusable(y5_out_addr, n)
+        or _unusable(eeg_out_addr, n)
+        or _unusable(y0_final_addr, 1)
+        or _unusable(y3_final_addr, 1)
+        or _unusable(y1_final_addr, 1)
+        or _unusable(y4_final_addr, 1)
+        or _unusable(y2_final_addr, 1)
+        or _unusable(y5_final_addr, 1)
+    ):
         return 1
     if not valid_configuration(
         y0_init,

@@ -28,12 +28,26 @@ def derivative(
     return -(voltage - v_rest) / tau_m + (i_ampa + i_nmda + i_gaba) / (PF_PER_NF * c_m)
 
 
+def _unusable(address: Int, *extents: Int) -> Bool:
+    """Return whether no buffer with these extents can start at the address of a C caller.
+
+    An extent is negative, the buffer exceeds the address range, or it has elements and its
+    address is NULL. A buffer without elements needs no address.
+    """
+    var count = 1
+    for extent in extents:
+        if extent < 0 or (extent > 0 and count > Int.MAX // 8 // extent):
+            return True
+        count *= extent
+    return address == 0 and count > 0
+
+
 # The caller owns stable Float64 aggregate gates[steps] (external AMPA, recurrent
 # AMPA, NMDA, GABA), disjoint Float64 voltage and refractory traces[steps], an
 # Int64 event trace[steps], and writable Float64 final voltage/refractory scalars.
 # Addresses, extents and non-overlap are caller preconditions; the scalar outputs
 # must also be writable for zero steps. No pointer ownership survives the call.
-# Status 0 completes the batch; 1 rejects negative steps, 2 configuration,
+# Status 0 completes the batch; 1 rejects missing buffers and negative steps, 2 configuration,
 # 3 nonfinite/negative gates, 4 nonfinite dynamics. A dynamics refusal can leave
 # partial traces: callers must discard every output when status is nonzero.
 @export
@@ -48,6 +62,18 @@ def brunel_wang_simulate_c(
 ) abi("C") -> Int:
     """Run one complete configured batch; nonzero status invalidates outputs."""
     if steps < 0:
+        return 1
+    if (
+        _unusable(ext_addr, steps)
+        or _unusable(ampa_addr, steps)
+        or _unusable(nmda_addr, steps)
+        or _unusable(gaba_addr, steps)
+        or _unusable(voltages_addr, steps)
+        or _unusable(refractory_addr, steps)
+        or _unusable(events_addr, steps)
+        or _unusable(v_final_addr, 1)
+        or _unusable(ref_final_addr, 1)
+    ):
         return 1
     if not (
         isfinite(v_init) and isfinite(ref_init) and ref_init >= 0.0

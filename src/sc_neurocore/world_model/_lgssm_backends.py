@@ -18,6 +18,8 @@ from typing import Callable, Literal, Protocol, cast
 
 import numpy as np
 
+from sc_neurocore.accel.batch_status import check_batch_status
+
 from ._lgssm_types import FilterResult, FloatArray, LinearGaussianSSM
 
 BackendName = Literal["auto", "mojo", "go", "rust", "julia", "python"]
@@ -39,7 +41,7 @@ class _CFunction(Protocol):
     argtypes: Sequence[object] | None
     restype: object | None
 
-    def __call__(self, *args: object) -> object: ...
+    def __call__(self, *args: object) -> int: ...
 
 
 class _CLibrary(Protocol):
@@ -139,7 +141,7 @@ def _ensure_mojo_loaded() -> bool:
         return False
     typed_function = cast(_CFunction, function)
     typed_function.argtypes = [ctypes.c_int64] * 19
-    typed_function.restype = None
+    typed_function.restype = ctypes.c_int64
     _mojo_lib = cast(_CLibrary, library)
     _HAS_MOJO_LGSSM = True
     return True
@@ -184,7 +186,7 @@ def _ensure_go_loaded() -> bool:
         ctypes.POINTER(ctypes.c_double),
         ctypes.POINTER(ctypes.c_double),
     ]
-    typed_function.restype = None
+    typed_function.restype = ctypes.c_int
     _go_lib = cast(_CLibrary, library)
     _HAS_GO_LGSSM = True
     return True
@@ -417,13 +419,16 @@ def _filter_go(
     double_pointer = ctypes.POINTER(ctypes.c_double)
     input_pointers = [array.ctypes.data_as(double_pointer) for array in arrays]
     output_pointers = [array.ctypes.data_as(double_pointer) for array in outputs]
-    _go_lib.kalman_filter_c(
-        *input_pointers,
-        ctypes.c_int(time_steps),
-        ctypes.c_int(obs_dim),
-        ctypes.c_int(model.control_dim),
-        ctypes.c_int(state_dim),
-        *output_pointers,
+    check_batch_status(
+        "kalman_filter_c",
+        _go_lib.kalman_filter_c(
+            *input_pointers,
+            ctypes.c_int(time_steps),
+            ctypes.c_int(obs_dim),
+            ctypes.c_int(model.control_dim),
+            ctypes.c_int(state_dim),
+            *output_pointers,
+        ),
     )
     return _validated_native_result(
         backend="Go",
@@ -449,13 +454,16 @@ def _filter_mojo(
     arrays = [observations, controls, model.A, model.B, model.C, model.D, model.Q, model.R]
     arrays.extend((model.mu_0, model.Sigma_0))
     outputs = _empty_output_buffers(time_steps, state_dim)
-    _mojo_lib.kalman_filter_c(
-        *(array.ctypes.data for array in arrays),
-        time_steps,
-        obs_dim,
-        model.control_dim,
-        state_dim,
-        *(array.ctypes.data for array in outputs),
+    check_batch_status(
+        "kalman_filter_c",
+        _mojo_lib.kalman_filter_c(
+            *(array.ctypes.data for array in arrays),
+            time_steps,
+            obs_dim,
+            model.control_dim,
+            state_dim,
+            *(array.ctypes.data for array in outputs),
+        ),
     )
     return _validated_native_result(
         backend="Mojo",

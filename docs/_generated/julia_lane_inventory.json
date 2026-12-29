@@ -8398,7 +8398,7 @@
     },
     {
       "python": "benchmarks/bench_fault_injection.py",
-      "line": 95,
+      "line": 96,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/fault_injection/fault_injection.jl"
     },
@@ -9418,25 +9418,25 @@
     },
     {
       "python": "src/sc_neurocore/analysis/phi_estimation.py",
-      "line": 130,
+      "line": 132,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/analysis/phi_estimation.jl"
     },
     {
       "python": "src/sc_neurocore/analysis/spike_stats/dimensionality.py",
-      "line": 202,
+      "line": 204,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/analysis/dimensionality.jl"
     },
     {
       "python": "src/sc_neurocore/analysis/spike_stats/gpfa.py",
-      "line": 80,
+      "line": 81,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/analysis/gpfa.jl"
     },
     {
       "python": "src/sc_neurocore/analysis/spike_stats/sorting_quality.py",
-      "line": 106,
+      "line": 108,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/analysis/sorting_quality.jl"
     },
@@ -9466,13 +9466,13 @@
     },
     {
       "python": "src/sc_neurocore/network/_cortical_column_backends.py",
-      "line": 145,
+      "line": 149,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/network/cortical_column.jl"
     },
     {
       "python": "src/sc_neurocore/network/gamma_oscillation.py",
-      "line": 104,
+      "line": 105,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/network/gamma_oscillation.jl"
     },
@@ -9634,7 +9634,7 @@
     },
     {
       "python": "src/sc_neurocore/world_model/_lgssm_backends.py",
-      "line": 199,
+      "line": 201,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/world_model/predictive_model.jl"
     },

@@ -18,6 +18,8 @@ import "C"
 import (
 	"math"
 	"unsafe"
+
+	"github.com/anulum/sc-neurocore/accel/internal/buffers"
 )
 
 const (
@@ -69,7 +71,7 @@ func validConfiguration(
 }
 
 // wong_wang_simulate_c advances the reduced circuit and returns zero on
-// success.  Non-zero codes report invalid length, configuration, input, or
+// success.  Non-zero codes report invalid length or a NULL address, configuration, input, or
 // candidate state respectively.
 //
 //export wong_wang_simulate_c
@@ -81,10 +83,13 @@ func wong_wang_simulate_c(
 	s1Out, s2Out, noise1Out, noise2Out, r1Out, r2Out unsafe.Pointer,
 	s1FinalOut, s2FinalOut, noise1FinalOut, noise2FinalOut *C.double,
 ) C.int {
-	if n < 0 {
+	steps := int(n)
+	if buffers.Unusable(steps, stim1Ptr, stim2Ptr, s1Out, s2Out, noise1Out, noise2Out, r1Out, r2Out) ||
+		buffers.Unusable(buffers.Count(2, steps), xiPtr) ||
+		buffers.Unusable(1, unsafe.Pointer(s1FinalOut), unsafe.Pointer(s2FinalOut),
+			unsafe.Pointer(noise1FinalOut), unsafe.Pointer(noise2FinalOut)) {
 		return 1
 	}
-	steps := int(n)
 	s1 := float64(s1Init)
 	s2 := float64(s2Init)
 	noise1 := float64(noise1Init)

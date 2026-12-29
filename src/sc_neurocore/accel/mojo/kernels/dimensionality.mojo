@@ -421,22 +421,60 @@ def _fa_core(mat: F64Ptr, d: Int, t: Int, nf: Int, n_iter: Int, load_out: F64Ptr
     _free(solved)
 
 
+def _unusable(address: Int, *extents: Int) -> Bool:
+    """Return whether no buffer with these extents can start at the address of a C caller.
+
+    An extent is negative, the buffer exceeds the address range, or it has elements and its
+    address is NULL. A buffer without elements needs no address.
+    """
+    var count = 1
+    for extent in extents:
+        if extent < 0 or (extent > 0 and count > Int.MAX // 8 // extent):
+            return True
+        count *= extent
+    return address == 0 and count > 0
+
+
 @export
 def pca_from_matrix_c(
     mat_addr: Int, d: Int, t: Int, nc: Int, proj_addr: Int, expl_addr: Int
-):
+) -> Int:
+    if (
+        _unusable(mat_addr, d, t)
+        or _unusable(proj_addr, nc, t)
+        or _unusable(expl_addr, nc)
+    ):
+        return 1
+
     _pca_core(_ptr(mat_addr), d, t, nc, _ptr(proj_addr), _ptr(expl_addr))
+    return 0
 
 
 @export
 def demixed_from_array_c(
     data_addr: Int, n: Int, n_cond: Int, t: Int, nc: Int, proj_addr: Int, expl_addr: Int
-):
+) -> Int:
+    if (
+        _unusable(data_addr, n, n_cond, t)
+        or _unusable(proj_addr, nc, n_cond, t)
+        or _unusable(expl_addr, nc)
+    ):
+        return 1
+
     _demixed_core(_ptr(data_addr), n, n_cond, t, nc, _ptr(proj_addr), _ptr(expl_addr))
+    return 0
 
 
 @export
 def factor_analysis_c(
     mat_addr: Int, d: Int, t: Int, nf: Int, load_addr: Int, psi_addr: Int, n_iter: Int
-):
+) -> Int:
+    if (
+        _unusable(mat_addr, d, t)
+        or _unusable(load_addr, d, nf)
+        or _unusable(psi_addr, d)
+    ):
+        return 1
+
     _fa_core(_ptr(mat_addr), d, t, nf, n_iter, _ptr(load_addr), _ptr(psi_addr))
+    return 0

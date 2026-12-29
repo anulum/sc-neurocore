@@ -16,10 +16,15 @@ import "C"
 import (
 	"sync"
 	"unsafe"
+
+	"github.com/anulum/sc-neurocore/accel/internal/buffers"
 )
 
 const CHUNK_SIZE = 512
 
+// py_parallel_csr_multi_spmv_add_c adds the products of all blocks to y and returns 0. It returns 1
+// and leaves y as it was for a negative size or a NULL address, also one inside the address tables.
+//
 //export py_parallel_csr_multi_spmv_add_c
 func py_parallel_csr_multi_spmv_add_c(
 	n_blocks int32,
@@ -30,12 +35,20 @@ func py_parallel_csr_multi_spmv_add_c(
 	x_ptrs **float64,
 	x_lens *int32,
 	y_ptr *float64,
-) {
+) C.int {
 	blocks := int(n_blocks)
 	rows := int(n_rows)
 
+	if blocks < 0 || rows < 0 {
+		return 1
+	}
 	if blocks == 0 || rows == 0 {
-		return
+		return 0
+	}
+	if buffers.Unusable(blocks, unsafe.Pointer(indptr_ptrs), unsafe.Pointer(indices_ptrs), unsafe.Pointer(data_ptrs),
+		unsafe.Pointer(x_ptrs), unsafe.Pointer(x_lens)) ||
+		buffers.Unusable(rows, unsafe.Pointer(y_ptr)) {
+		return 1
 	}
 
 	// Unpack the C pointer arrays into slice of pointers
@@ -44,6 +57,16 @@ func py_parallel_csr_multi_spmv_add_c(
 	datas := unsafe.Slice(data_ptrs, blocks)
 	xs := unsafe.Slice(x_ptrs, blocks)
 	xlens := unsafe.Slice(x_lens, blocks)
+
+	for b := 0; b < blocks; b++ {
+		if indptrs[b] == nil || buffers.Unusable(int(xlens[b]), unsafe.Pointer(xs[b])) {
+			return 1
+		}
+		entries := int(unsafe.Slice(indptrs[b], rows+1)[rows])
+		if buffers.Unusable(entries, unsafe.Pointer(indices[b]), unsafe.Pointer(datas[b])) {
+			return 1
+		}
+	}
 
 	y := unsafe.Slice(y_ptr, rows)
 
@@ -100,6 +123,7 @@ func py_parallel_csr_multi_spmv_add_c(
 	}
 
 	wg.Wait()
+	return 0
 }
 
 func main() {}

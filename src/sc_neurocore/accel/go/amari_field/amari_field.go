@@ -17,12 +17,14 @@ import "C"
 import (
 	"math"
 	"unsafe"
+
+	"github.com/anulum/sc-neurocore/accel/internal/buffers"
 )
 
 func finite(value float64) bool { return !math.IsNaN(value) && !math.IsInf(value, 0) }
 
 // amari_field_simulate_c advances steps rows of n-site input. Return codes
-// identify invalid dimensions, configuration, state/input, kernel, or candidate.
+// identify invalid dimensions or a NULL address, configuration, state/input, kernel, or candidate.
 //
 //export amari_field_simulate_c
 func amari_field_simulate_c(
@@ -31,7 +33,8 @@ func amari_field_simulate_c(
 	uInitPtr, currentsPtr, statesOutPtr, ratesOutPtr, finalOutPtr unsafe.Pointer,
 ) C.int {
 	steps, n := int(stepsC), int(nC)
-	if steps < 0 || n < 2 {
+	if steps < 0 || n < 2 || buffers.Unusable(buffers.Count(steps, n), currentsPtr, statesOutPtr) ||
+		buffers.Unusable(n, uInitPtr, finalOutPtr) || buffers.Unusable(steps, ratesOutPtr) {
 		return 1
 	}
 	tau, aExc, aWidth := float64(tauC), float64(aExcC), float64(aWidthC)

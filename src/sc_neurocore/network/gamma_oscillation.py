@@ -73,6 +73,7 @@ except (ImportError, AttributeError):
 import ctypes
 import logging
 import os
+from sc_neurocore.accel.batch_status import check_batch_status
 from sc_neurocore.accel.mojo.native_library import load_mojo_library
 from sc_neurocore.utils.steps import steps_within
 
@@ -128,6 +129,7 @@ try:
     if os.path.exists(_go_ping_lib):
         _go_lib = ctypes.CDLL(_go_ping_lib)
         _go_ping_step = _go_lib.py_ping_step_c
+        _go_ping_step.restype = ctypes.c_int
         _HAS_GO_PING_STEP = True
 except Exception as _go_err:
     _logger.debug("Go PING accel unavailable: %r", _go_err)
@@ -143,6 +145,7 @@ try:
     if os.path.exists(_mojo_ping_lib):
         _mojo_lib = load_mojo_library(_mojo_ping_lib)
         _mojo_ping_step = _mojo_lib.py_ping_step
+        _mojo_ping_step.restype = ctypes.c_longlong
         _HAS_MOJO_PING_STEP = True
 except Exception as _mojo_err:
     _logger.debug("Mojo PING accel unavailable: %r", _mojo_err)
@@ -524,38 +527,41 @@ class PINGCircuit:
             ctypes.POINTER(ctypes.c_uint32),
         ]
 
-        _go_ping_step(
-            self.n_excitatory,
-            self.n_inhibitory,
-            self.v_e,
-            self.g_ampa_e,
-            self.g_gaba_e,
-            self.refrac_e,
-            self.i_drive_e,
-            xi_e,
-            spikes_e_u8,
-            self.v_i,
-            self.g_ampa_i,
-            self.g_gaba_i,
-            self.refrac_i,
-            self.i_drive_i,
-            xi_i,
-            spikes_i_u8,
-            self.e_l,
-            self.e_ampa,
-            self.e_gaba,
-            self.g_l,
-            self.c_m,
-            self.v_threshold,
-            self.v_reset,
-            self.t_refrac,
-            self.tau_ampa,
-            self.tau_gaba,
-            self.sigma_e,
-            self.sigma_i,
-            dt,
-            ctypes.byref(out_n_e),
-            ctypes.byref(out_n_i),
+        check_batch_status(
+            "py_ping_step_c",
+            _go_ping_step(
+                self.n_excitatory,
+                self.n_inhibitory,
+                self.v_e,
+                self.g_ampa_e,
+                self.g_gaba_e,
+                self.refrac_e,
+                self.i_drive_e,
+                xi_e,
+                spikes_e_u8,
+                self.v_i,
+                self.g_ampa_i,
+                self.g_gaba_i,
+                self.refrac_i,
+                self.i_drive_i,
+                xi_i,
+                spikes_i_u8,
+                self.e_l,
+                self.e_ampa,
+                self.e_gaba,
+                self.g_l,
+                self.c_m,
+                self.v_threshold,
+                self.v_reset,
+                self.t_refrac,
+                self.tau_ampa,
+                self.tau_gaba,
+                self.sigma_e,
+                self.sigma_i,
+                dt,
+                ctypes.byref(out_n_e),
+                ctypes.byref(out_n_i),
+            ),
         )
         n_e_spikes = out_n_e.value
         n_i_spikes = out_n_i.value
@@ -611,38 +617,41 @@ class PINGCircuit:
             ctypes.c_longlong,
         ]
 
-        _mojo_ping_step(
-            ctypes.c_longlong(self.n_excitatory),
-            ctypes.c_longlong(self.n_inhibitory),
-            ctypes.c_longlong(self.v_e.ctypes.data),
-            ctypes.c_longlong(self.g_ampa_e.ctypes.data),
-            ctypes.c_longlong(self.g_gaba_e.ctypes.data),
-            ctypes.c_longlong(self.refrac_e.ctypes.data),
-            ctypes.c_longlong(self.i_drive_e.ctypes.data),
-            ctypes.c_longlong(xi_e.ctypes.data),
-            ctypes.c_longlong(spikes_e_u8.ctypes.data),
-            ctypes.c_longlong(self.v_i.ctypes.data),
-            ctypes.c_longlong(self.g_ampa_i.ctypes.data),
-            ctypes.c_longlong(self.g_gaba_i.ctypes.data),
-            ctypes.c_longlong(self.refrac_i.ctypes.data),
-            ctypes.c_longlong(self.i_drive_i.ctypes.data),
-            ctypes.c_longlong(xi_i.ctypes.data),
-            ctypes.c_longlong(spikes_i_u8.ctypes.data),
-            ctypes.c_double(self.e_l),
-            ctypes.c_double(self.e_ampa),
-            ctypes.c_double(self.e_gaba),
-            ctypes.c_double(self.g_l),
-            ctypes.c_double(self.c_m),
-            ctypes.c_double(self.v_threshold),
-            ctypes.c_double(self.v_reset),
-            ctypes.c_double(self.t_refrac),
-            ctypes.c_double(self.tau_ampa),
-            ctypes.c_double(self.tau_gaba),
-            ctypes.c_double(self.sigma_e),
-            ctypes.c_double(self.sigma_i),
-            ctypes.c_double(dt),
-            ctypes.c_longlong(out_n_e.ctypes.data),
-            ctypes.c_longlong(out_n_i.ctypes.data),
+        check_batch_status(
+            "py_ping_step",
+            _mojo_ping_step(
+                ctypes.c_longlong(self.n_excitatory),
+                ctypes.c_longlong(self.n_inhibitory),
+                ctypes.c_longlong(self.v_e.ctypes.data),
+                ctypes.c_longlong(self.g_ampa_e.ctypes.data),
+                ctypes.c_longlong(self.g_gaba_e.ctypes.data),
+                ctypes.c_longlong(self.refrac_e.ctypes.data),
+                ctypes.c_longlong(self.i_drive_e.ctypes.data),
+                ctypes.c_longlong(xi_e.ctypes.data),
+                ctypes.c_longlong(spikes_e_u8.ctypes.data),
+                ctypes.c_longlong(self.v_i.ctypes.data),
+                ctypes.c_longlong(self.g_ampa_i.ctypes.data),
+                ctypes.c_longlong(self.g_gaba_i.ctypes.data),
+                ctypes.c_longlong(self.refrac_i.ctypes.data),
+                ctypes.c_longlong(self.i_drive_i.ctypes.data),
+                ctypes.c_longlong(xi_i.ctypes.data),
+                ctypes.c_longlong(spikes_i_u8.ctypes.data),
+                ctypes.c_double(self.e_l),
+                ctypes.c_double(self.e_ampa),
+                ctypes.c_double(self.e_gaba),
+                ctypes.c_double(self.g_l),
+                ctypes.c_double(self.c_m),
+                ctypes.c_double(self.v_threshold),
+                ctypes.c_double(self.v_reset),
+                ctypes.c_double(self.t_refrac),
+                ctypes.c_double(self.tau_ampa),
+                ctypes.c_double(self.tau_gaba),
+                ctypes.c_double(self.sigma_e),
+                ctypes.c_double(self.sigma_i),
+                ctypes.c_double(dt),
+                ctypes.c_longlong(out_n_e.ctypes.data),
+                ctypes.c_longlong(out_n_i.ctypes.data),
+            ),
         )
 
         n_e_spikes = int(out_n_e[0])

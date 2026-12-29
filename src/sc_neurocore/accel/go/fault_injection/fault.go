@@ -11,11 +11,11 @@
 // dispatcher loads via ctypes. It implements the 5 fault models from
 // `sc_neurocore.fault_injection.FaultInjector.inject`:
 //
-//   1. BIT_FLIP        — XOR each bit with prob `ber`
-//   2. STUCK_AT_0      — force each bit to 0 with prob `ber`
-//   3. STUCK_AT_1      — force each bit to 1 with prob `ber`
-//   4. DROPOUT         — alias for STUCK_AT_0
-//   5. GAUSSIAN_NOISE  — add N(0, ber) then threshold at 0.5
+//  1. BIT_FLIP        — XOR each bit with prob `ber`
+//  2. STUCK_AT_0      — force each bit to 0 with prob `ber`
+//  3. STUCK_AT_1      — force each bit to 1 with prob `ber`
+//  4. DROPOUT         — alias for STUCK_AT_0
+//  5. GAUSSIAN_NOISE  — add N(0, ber) then threshold at 0.5
 //
 // Each kernel operates in-place on an output buffer (mirror of the input)
 // and writes the count of bits actually changed to *nAffectedOut.
@@ -35,6 +35,8 @@ import (
 	"math"
 	"math/rand/v2"
 	"unsafe"
+
+	"github.com/anulum/sc-neurocore/accel/internal/buffers"
 )
 
 // wrap exposes a C pointer as a Go []byte slice without copy.
@@ -135,6 +137,14 @@ func injectGaussian(out []byte, ber float64, seed uint64) uint64 {
 
 // ── Exported C-ABI wrappers (called from Python via ctypes) ──
 
+// unusable reports whether the stream or its counter cannot be addressed.
+func unusable(bsPtr *C.uint8_t, n C.int64_t, nAffectedOut *C.uint64_t) bool {
+	return buffers.Unusable(int(n), unsafe.Pointer(bsPtr)) || buffers.Unusable(1, unsafe.Pointer(nAffectedOut))
+}
+
+// inject_bitflip_c changes the stream in place, counts the affected bits and returns 0. It returns 1 and
+// changes nothing for a negative length or a NULL address.
+//
 //export inject_bitflip_c
 func inject_bitflip_c(
 	bsPtr *C.uint8_t,
@@ -142,11 +152,18 @@ func inject_bitflip_c(
 	ber C.double,
 	seed C.uint64_t,
 	nAffectedOut *C.uint64_t,
-) {
+) C.int {
+	if unusable(bsPtr, n, nAffectedOut) {
+		return 1
+	}
 	out := wrapBytes(bsPtr, int(n))
 	*nAffectedOut = C.uint64_t(injectBitflip(out, float64(ber), uint64(seed)))
+	return 0
 }
 
+// inject_stuck_at_0_c changes the stream in place, counts the affected bits and returns 0. It returns 1 and
+// changes nothing for a negative length or a NULL address.
+//
 //export inject_stuck_at_0_c
 func inject_stuck_at_0_c(
 	bsPtr *C.uint8_t,
@@ -154,11 +171,18 @@ func inject_stuck_at_0_c(
 	ber C.double,
 	seed C.uint64_t,
 	nAffectedOut *C.uint64_t,
-) {
+) C.int {
+	if unusable(bsPtr, n, nAffectedOut) {
+		return 1
+	}
 	out := wrapBytes(bsPtr, int(n))
 	*nAffectedOut = C.uint64_t(injectStuckAt0(out, float64(ber), uint64(seed)))
+	return 0
 }
 
+// inject_stuck_at_1_c changes the stream in place, counts the affected bits and returns 0. It returns 1 and
+// changes nothing for a negative length or a NULL address.
+//
 //export inject_stuck_at_1_c
 func inject_stuck_at_1_c(
 	bsPtr *C.uint8_t,
@@ -166,11 +190,18 @@ func inject_stuck_at_1_c(
 	ber C.double,
 	seed C.uint64_t,
 	nAffectedOut *C.uint64_t,
-) {
+) C.int {
+	if unusable(bsPtr, n, nAffectedOut) {
+		return 1
+	}
 	out := wrapBytes(bsPtr, int(n))
 	*nAffectedOut = C.uint64_t(injectStuckAt1(out, float64(ber), uint64(seed)))
+	return 0
 }
 
+// inject_dropout_c changes the stream in place, counts the affected bits and returns 0. It returns 1 and
+// changes nothing for a negative length or a NULL address.
+//
 //export inject_dropout_c
 func inject_dropout_c(
 	bsPtr *C.uint8_t,
@@ -178,11 +209,18 @@ func inject_dropout_c(
 	ber C.double,
 	seed C.uint64_t,
 	nAffectedOut *C.uint64_t,
-) {
+) C.int {
+	if unusable(bsPtr, n, nAffectedOut) {
+		return 1
+	}
 	out := wrapBytes(bsPtr, int(n))
 	*nAffectedOut = C.uint64_t(injectStuckAt0(out, float64(ber), uint64(seed)))
+	return 0
 }
 
+// inject_gaussian_c changes the stream in place, counts the affected bits and returns 0. It returns 1 and
+// changes nothing for a negative length or a NULL address.
+//
 //export inject_gaussian_c
 func inject_gaussian_c(
 	bsPtr *C.uint8_t,
@@ -190,9 +228,13 @@ func inject_gaussian_c(
 	ber C.double,
 	seed C.uint64_t,
 	nAffectedOut *C.uint64_t,
-) {
+) C.int {
+	if unusable(bsPtr, n, nAffectedOut) {
+		return 1
+	}
 	out := wrapBytes(bsPtr, int(n))
 	*nAffectedOut = C.uint64_t(injectGaussian(out, float64(ber), uint64(seed)))
+	return 0
 }
 
 // suppress unused-import warning when wrapU64 is unused

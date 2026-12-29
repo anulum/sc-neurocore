@@ -33,11 +33,45 @@ def py_parallel_csr_multi_spmv_add_c(
     x_table: Int,
     x_lengths: Int,
     y_address: Int,
-):
+) -> Int32:
+    """Add the products of all blocks to the output and return 0.
+
+    A negative size or a NULL address, also one inside the tables, returns 1 and leaves the
+    output as it was.
+    """
+    var blocks = Int(n_blocks)
+    var rows = Int(n_rows)
+    if blocks < 0 or rows < 0:
+        return 1
+    if blocks == 0 or rows == 0:
+        return 0
+    if (
+        indptr_table == 0
+        or indices_table == 0
+        or data_table == 0
+        or x_table == 0
+        or x_lengths == 0
+        or y_address == 0
+    ):
+        return 1
+    var lengths = UnsafePointer[Int32, MutAnyOrigin](unsafe_from_address=x_lengths)
+    for block in range(blocks):
+        var offsets = _address(indptr_table, block)
+        var length = Int(lengths[block])
+        if offsets == 0 or length < 0 or (length > 0 and _address(x_table, block) == 0):
+            return 1
+        var entries = Int(
+            UnsafePointer[Int32, MutAnyOrigin](unsafe_from_address=offsets)[rows]
+        )
+        if entries < 0 or (
+            entries > 0
+            and (_address(indices_table, block) == 0 or _address(data_table, block) == 0)
+        ):
+            return 1
     var y = UnsafePointer[Float64, MutAnyOrigin](unsafe_from_address=y_address)
-    for row in range(Int(n_rows)):
+    for row in range(rows):
         var total = Float64(0.0)
-        for block in range(Int(n_blocks)):
+        for block in range(blocks):
             var indptr = UnsafePointer[Int32, MutAnyOrigin](
                 unsafe_from_address=_address(indptr_table, block)
             )
@@ -53,3 +87,4 @@ def py_parallel_csr_multi_spmv_add_c(
             for element in range(Int(indptr[row]), Int(indptr[row + 1])):
                 total += data[element] * x[Int(indices[element])]
         y[row] += total
+    return 0

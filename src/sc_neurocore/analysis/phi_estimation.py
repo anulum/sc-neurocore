@@ -35,6 +35,8 @@ from typing import Any
 
 import numpy as np
 
+from sc_neurocore.accel.batch_status import check_batch_status
+
 
 def _accel_path(*parts: str) -> str:
     """Absolute path to a backend asset under the ``accel`` tree."""
@@ -174,7 +176,7 @@ def _ensure_mojo_phi() -> bool:
     if fn is None:
         return False
     fn.argtypes = [_ctypes.c_int64] * 5
-    fn.restype = None
+    fn.restype = _ctypes.c_int64
     _mojo_phi_lib = lib
     return True
 
@@ -206,7 +208,12 @@ def _run_mojo_phi(data: np.ndarray[Any, Any], tau: int) -> float:
     n_channels, n_timesteps = data.shape
     buf = np.ascontiguousarray(data, dtype=np.float64).reshape(-1)
     out = np.zeros(1, dtype=np.float64)
-    _mojo_phi_lib.phi_star_c(buf.ctypes.data, n_channels, n_timesteps, int(tau), out.ctypes.data)
+    check_batch_status(
+        "phi_star_c",
+        _mojo_phi_lib.phi_star_c(
+            buf.ctypes.data, n_channels, n_timesteps, int(tau), out.ctypes.data
+        ),
+    )
     return float(out[0])
 
 

@@ -22,7 +22,12 @@ package main
 */
 import "C"
 
-import "unsafe"
+import (
+	"math"
+	"unsafe"
+
+	"github.com/anulum/sc-neurocore/accel/internal/buffers"
+)
 
 func wrapI64(p *C.int64_t, n int) []int64 {
 	if n == 0 {
@@ -135,6 +140,9 @@ func klRefine(
 	return totalMoves
 }
 
+// kl_refine_c refines the partition in place and returns the number of moves. It returns the largest
+// 64-bit number and changes nothing for a negative size, one beyond the address range or a NULL address.
+//
 //export kl_refine_c
 func kl_refine_c(
 	adjOffsetsPtr *C.int64_t,
@@ -153,6 +161,11 @@ func kl_refine_c(
 	V := int(vTotal)
 	E := int(eTotal)
 	nP := int(nParts)
+	if nP < 0 || buffers.Unusable(V, unsafe.Pointer(vertexWeightsPtr), unsafe.Pointer(partMapPtr), unsafe.Pointer(partsConcatPtr)) ||
+		buffers.Unusable(V+1, unsafe.Pointer(adjOffsetsPtr)) || buffers.Unusable(nP+1, unsafe.Pointer(partsOffsetsPtr)) ||
+		buffers.Unusable(E, unsafe.Pointer(adjNeighboursPtr), unsafe.Pointer(adjSccPtr)) {
+		return math.MaxUint64
+	}
 	moves := klRefine(
 		wrapI64(adjOffsetsPtr, V+1),
 		wrapI32(adjNeighboursPtr, E),

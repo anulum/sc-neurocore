@@ -24,11 +24,16 @@ package main
 */
 import "C"
 
-import "unsafe"
+import (
+	"unsafe"
+
+	"github.com/anulum/sc-neurocore/accel/internal/buffers"
+)
 
 // sc_triangular_mckean_simulate_c runs n RK4 steps under a constant input. The caller allocates
 // a trace buffer of length n+2: indices [0, n) receive the v trace, index n the
-// final v, index n+1 the final w. Returns the upward-crossing spike count.
+// final v, index n+1 the final w. Returns the upward-crossing spike count, or
+// -1 for a negative step count or a NULL address.
 //
 //export sc_triangular_mckean_simulate_c
 func sc_triangular_mckean_simulate_c(
@@ -37,6 +42,9 @@ func sc_triangular_mckean_simulate_c(
 	tracePtr *C.double,
 ) C.longlong {
 	n := int(nSteps)
+	if n < 0 || buffers.Unusable(n+2, unsafe.Pointer(tracePtr)) {
+		return -1
+	}
 	trace := unsafe.Slice((*float64)(unsafe.Pointer(tracePtr)), n+2)
 	v := float64(v0)
 	w := float64(w0)

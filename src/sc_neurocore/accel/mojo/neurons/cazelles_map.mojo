@@ -16,6 +16,20 @@ def _rounded_product(lhs: Float64, rhs: Float64) -> Float64:
     return lhs * rhs
 
 
+def _unusable(address: Int, *extents: Int) -> Bool:
+    """Return whether no buffer with these extents can start at the address of a C caller.
+
+    An extent is negative, the buffer exceeds the address range, or it has elements and its
+    address is NULL. A buffer without elements needs no address.
+    """
+    var count = 1
+    for extent in extents:
+        if extent < 0 or (extent > 0 and count > Int.MAX // 8 // extent):
+            return True
+        count *= extent
+    return address == 0 and count > 0
+
+
 @export
 def cazelles_map_simulate_c(
     x0_state: Float64,
@@ -40,7 +54,7 @@ def cazelles_map_simulate_c(
 ) -> Int64:
     if (
         n_steps < 0
-        or trace_addr == 0
+        or _unusable(trace_addr, n_steps + 1)
         or not isfinite(x0_state)
         or not isfinite(alpha)
         or not isfinite(x0)
