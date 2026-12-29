@@ -136,8 +136,13 @@ def test_vitest_writes_the_summary_the_checker_reads() -> None:
     assert "coverage: { ...base.test?.coverage }" in graph
     assert 'extends: "./vitest.config.ts", test: { name: "frontend" }' in graph
     assert "include: nativeGraphTests" in graph
+    assert "include: nativeCandidateTests" in graph
     native = (FRONTEND / "vitest.candidates.config.ts").read_text(encoding="utf-8")
     for case in (
+        "src/candidateCatalogue.test.ts",
+        "src/components/CandidateCatalogueStart.test.tsx",
+        "src/components/CandidatePanel.test.tsx",
+        "e2e/candidate-jobs-live.test.tsx",
         "e2e/graph-jobs-live.test.ts",
         "e2e/graph-workspace-jobs-live.test.tsx",
         "e2e/graph-job-races-live.test.tsx",

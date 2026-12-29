@@ -280,9 +280,10 @@ directory. Named test, support, tooling and configuration paths are measured
 by their own checks or excluded as declared in the accepted policy. It is a
 ratchet, not a claim: a file may not fall below its recorded value, and a file
 the ledger does not know must be at 100%. The coverage command runs the
-frontend suite and the native graph lifecycle tests in the same V8 run. The
-graph tests start the actual Studio backend, so install the Studio Python
-dependencies alongside the frontend tools. The frontend CI job installs the
+frontend suite, the candidate workbench cases and the native graph lifecycle
+tests in the same V8 run. The candidate and graph cases start the actual
+Studio backend, so install the Studio Python dependencies alongside the
+frontend tools. The frontend CI job installs the
 same locked backend dependencies used by the live browser tests. The guided
 catalogue journey also uses GCC, Icarus Verilog, the shared Yosys SDK and the
 pinned nextpnr iCE40 toolchain.

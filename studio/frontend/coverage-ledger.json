@@ -82,10 +82,8 @@
       "branches": 100
     },
     "src/api/candidatesApi.ts": {
-      "statements": 78.26,
-      "branches": 100,
-      "reason": "The default frontend cohort leaves 5 statements unexercised. The focused candidate cohort covers both measures in full.",
-      "todo": "Submit and recover a catalogue candidate through the installed service, then verify the visible handling of an expired candidate."
+      "statements": 100,
+      "branches": 100
     },
     "src/api/client.ts": {
       "statements": 100,
@@ -192,10 +190,8 @@
       "branches": 100
     },
     "src/candidateCatalogue.ts": {
-      "statements": 66.66,
-      "branches": 85.71,
-      "reason": "The startup test covers all but 2 statements and 2 branch outcomes. The focused candidate cohort covers both measures in full.",
-      "todo": "Open, replace and clear catalogue candidates through the installed flow and verify exact restored identity."
+      "statements": 100,
+      "branches": 100
     },
     "src/candidateJobs.ts": {
       "statements": 100,
@@ -277,19 +273,15 @@
     },
     "src/components/CandidateCatalogueStart.tsx": {
       "statements": 100,
-      "branches": 88.88,
-      "reason": "The focused candidate cohort covers both measures in full. The default run leaves two outcomes to it: a draft that is ready only after another model was chosen, and one that would replace a draft already begun.",
-      "todo": "Launch an installed catalogue job from the real workbench and verify the start control during successful admission and refusal."
+      "branches": 100
     },
     "src/components/CandidateJobHistory.tsx": {
       "statements": 100,
       "branches": 100
     },
     "src/components/CandidatePanel.tsx": {
-      "statements": 64.28,
-      "branches": 59.01,
-      "reason": "The default frontend cohort leaves 25 statements and 25 branches unexercised. The focused candidate cohort covers both measures in full.",
-      "todo": "Compare and select real candidates, then verify how the panel presents a candidate whose evidence is unavailable."
+      "statements": 100,
+      "branches": 100
     },
     "src/components/CapabilityStrip.tsx": {
       "statements": 100,
@@ -1316,10 +1308,8 @@
       "branches": 100
     },
     "src/useCandidateJobs.ts": {
-      "statements": 53.33,
-      "branches": 27.27,
-      "reason": "The default frontend cohort leaves 35 statements and 32 branches unexercised. The focused candidate cohort covers both measures in full.",
-      "todo": "Start and recover consecutive catalogue jobs in the built workbench and verify that only the selected candidate supplies the displayed result."
+      "statements": 100,
+      "branches": 100
     },
     "src/useClipboardCopy.ts": {
       "statements": 100,

@@ -25,8 +25,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 
 import { useStudioStore } from "../stores/studio";
 import CandidatePanel from "./CandidatePanel";
-import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
-import { listCandidateJobs } from "../api/candidatesApi";
+import { jobReaches, startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
+import { getCandidateJob, listCandidateJobs } from "../api/candidatesApi";
 import { hostTime } from "../hostTime";
 
 let container: HTMLDivElement;
@@ -72,6 +72,33 @@ function button(text: string): HTMLButtonElement {
 /** The status region the panel reports into. */
 function status(): string {
   return container.querySelector("#candidate-outcome")?.textContent ?? "";
+}
+
+/** The buttons of the stored jobs, newest first. */
+const jobButtons = () => [...container.querySelectorAll<HTMLButtonElement>('[aria-label="Stored candidate jobs"] button')];
+
+/** The numbers of the stored jobs that the history names. */
+const stored = () => jobButtons().map((each) => /sj_[0-9a-f]{16}$/.exec(each.textContent)?.[0] ?? "");
+
+/**
+ * Find a stored job in the history.
+ *
+ * @param id - The job's number.
+ * @returns The button that chooses it.
+ */
+function jobButton(id: string): HTMLButtonElement {
+  const found = jobButtons().find((each) => each.textContent.endsWith(id));
+  if (found === undefined) throw new Error(`The history does not name ${id}.`);
+  return found;
+}
+
+/**
+ * Choose a stored job in the history.
+ *
+ * @param id - The job's number.
+ */
+async function choose(id: string): Promise<void> {
+  await act(async () => { jobButton(id).click(); });
 }
 
 /** The fields varied in the actual committed AdEx candidate fixture. */
@@ -216,6 +243,56 @@ describe("CandidatePanel", () => {
     await until(() => status().includes("spikes in 7 steps"));
     expect(status()).toContain("at 0 pA");
     expect(await listCandidateJobs()).toHaveLength(before + 1);
+  });
+
+  it("shows the result of the stored job that is chosen, also while another one works and after it ended", async () => {
+    await fill("#candidate-draft", JSON.stringify(candidateFixture()));
+    await fill("#candidate-current", "800");
+    const known = new Set((await listCandidateJobs()).map((job) => job.job_id));
+    /** Start a simulation of the draft and find the job that the service made of it. */
+    const start = async (steps: string): Promise<string> => {
+      await fill("#candidate-steps", steps);
+      await press("Simulate");
+      await until(() => stored().some((id) => !known.has(id)));
+      const [made] = stored().filter((id) => !known.has(id));
+      if (made === undefined) throw new Error("The history does not name the new job.");
+      known.add(made);
+      return made;
+    };
+    const first = await start("20");
+    await until(() => status().includes("spikes in 20 steps"));
+    const result = status();
+    const second = await start("20000");
+    expect(status()).toBe("");
+    await choose(first);
+    await until(() => status() !== "");
+    expect(status()).toBe(result);
+    await act(async () => { await jobReaches(() => getCandidateJob(second), "completed"); });
+    await press("Refresh candidate jobs");
+    await until(() => jobButton(second).textContent.includes("completed"));
+    expect(status()).toBe(result);
+    expect([first, second].map((id) => jobButton(id).getAttribute("aria-pressed"))).toEqual(["true", "false"]);
+    await choose(second);
+    await until(() => status().includes("spikes in 20000 steps"));
+
+    // The same page in front of a service that does not hold these jobs, as after a start on other files.
+    const other = await startCandidateTestServer();
+    const dom = window as unknown as Window;
+    try {
+      dom.happyDOM.setURL(other.origin);
+      await choose(first);
+      await until(() => container.querySelector('[role="alert"]') !== null);
+      expect(container.querySelector('[role="alert"]')?.textContent)
+        .toBe("Could not observe candidate job: The service has no such job of yours. It may have been removed since the list was read.");
+      expect(status()).toBe("");
+    } finally {
+      dom.happyDOM.setURL(server.origin);
+      await other.stop();
+    }
+    await choose(first);
+    await until(() => status() !== "");
+    expect(status()).toBe(result);
+    expect(container.querySelector('[role="alert"]')).toBeNull();
   });
 
   it("reports located refusals and preserves passing, failing and diverged reference results", async () => {

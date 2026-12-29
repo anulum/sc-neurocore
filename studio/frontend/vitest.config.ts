@@ -26,8 +26,8 @@ export const defaultLimits = {
 export default defineConfig({
   test: {
     ...defaultLimits,
-    // These HTTP cases use a real Python server and run in the native candidate
-    // cohort, whose job installs the Studio backend before starting Vitest.
+    // These HTTP cases use a real Python server. They run in the native candidate cohort and in the
+    // projects of the coverage configuration, whose jobs install the Studio backend before starting Vitest.
     exclude: [
       ...configDefaults.exclude,
       "e2e/**",

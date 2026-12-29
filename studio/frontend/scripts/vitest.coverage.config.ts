@@ -8,7 +8,7 @@
 
 import { configDefaults, defineConfig } from "vitest/config";
 import base, { defaultLimits } from "../vitest.config.ts";
-import { nativeGraphTests } from "../vitest.candidates.config.ts";
+import { nativeCandidateTests, nativeGraphTests } from "../vitest.candidates.config.ts";
 import compiler from "../vitest.compiler.config.ts";
 import { webStorageFile } from "./web-storage-setup.ts";
 
@@ -34,6 +34,15 @@ export default defineConfig({
         test: {
           name: "workbench",
           include: ["e2e/benchmark-consent-live.test.tsx", "src/components/ComparePanel.test.tsx", "src/studioHeatmapSelection.test.ts", "e2e/network-clock-live.test.ts", "e2e/operator-session-live.test.ts", "e2e/model-scan-live.test.ts", "e2e/saved-session-live.test.tsx", "e2e/workbench-keyboard-live.test.tsx", "e2e/workbench-navigation-live.test.tsx", "e2e/codegen-workbench-live.test.tsx", "e2e/fit-panel-live.test.tsx", "e2e/training-checkpoint-live.test.tsx", "e2e/review-panel-live.test.tsx", "e2e/analysis-view-descriptions-live.test.tsx", "e2e/analysis-sweep-from-zero-live.test.tsx", "e2e/analysis-job-session-live.test.tsx", "e2e/model-browser-live.test.tsx"],
+          fileParallelism: false,
+          maxWorkers: 1,
+          sequence: { groupOrder: 2 },
+        },
+      },
+      {
+        test: {
+          name: "candidates",
+          include: nativeCandidateTests,
           fileParallelism: false,
           maxWorkers: 1,
           sequence: { groupOrder: 2 },
