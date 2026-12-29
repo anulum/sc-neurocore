@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6119
+    "test_files": 6121
   },
   "documentation": {
     "public_pages": [
@@ -3442,6 +3442,7 @@
       "tests/c_expr_emitter_support.py",
       "tests/c_fixed_emitter_support.py",
       "tests/catalogue_formal_support.py",
+      "tests/causality_trains_support.py",
       "tests/chialvo_map_backends_support.py",
       "tests/cli_deploy_support.py",
       "tests/cli_nir_test_support.py",
@@ -4488,6 +4489,7 @@
       "tests/test_catalogue_formal_smoke.py",
       "tests/test_catalogue_kernel_replay.py",
       "tests/test_causality_engine_binding_runtime.py",
+      "tests/test_causality_engine_python_agreement.py",
       "tests/test_cazelles_map_backends.py",
       "tests/test_cazelles_map_engine_binding.py",
       "tests/test_ccw_bridge_bitstream_to_frequency.py",

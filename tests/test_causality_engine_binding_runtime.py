@@ -9,7 +9,8 @@
 """The Granger causality and the directed spectral measures of the installed engine.
 
 One test runs in an interpreter of its own, because it limits the memory of the process. It compares
-the results with the formulas written out. The others compare them with the Python functions.
+the results with the formulas written out. The wheel leaves out ``sc_neurocore.analysis``, so the
+comparison with its functions is in ``test_causality_engine_python_agreement.py``.
 """
 
 from __future__ import annotations
@@ -18,12 +19,11 @@ import json
 import os
 import subprocess
 import sys
-from typing import Any
 
 import numpy as np
 import pytest
 
-from sc_neurocore.analysis import spike_stats
+from tests.causality_trains_support import chained_trains
 from tests.engine_requirement import installed_engine_origins, require_engine
 
 engine = require_engine()
@@ -221,39 +221,6 @@ print(json.dumps({'operation': operation, 'pool': pool, 'pressure': pressure,
     )
 
 
-def _population(seed: int, steps: int = 3000) -> list[np.ndarray[Any, Any]]:
-    """Draw three trains, each with some spikes of the one before it ten steps later."""
-    rng = np.random.default_rng(seed)
-    trains = (rng.random((3, steps)) < 0.1).astype(np.int32)
-    for source, target in ((0, 1), (1, 2)):
-        trains[target, 10:] += trains[source, :-10] * (rng.random(steps - 10) < 0.5)
-    return list(trains)
-
-
-@pytest.mark.parametrize("order", [1, 3, 5])
-@pytest.mark.parametrize("bin_size", [1, 7, 10])
-def test_causality_has_the_values_of_python(order: int, bin_size: int) -> None:
-    """All five measures agree with the Python functions on random trains with a chain in them."""
-    trains = _population(100 * order + bin_size)
-    first, second, third = trains
-    pairwise = spike_stats.pairwise_granger_causality(first, third, bin_size, order)
-    assert engine.py_pairwise_granger_causality(first, third, bin_size, order) == pytest.approx(
-        pairwise, rel=1e-6, abs=1e-10
-    )
-    conditional = spike_stats.conditional_granger_causality(first, third, second, bin_size, order)
-    got = engine.py_conditional_granger_causality(first, third, second, bin_size, order)
-    assert got == pytest.approx(conditional, rel=1e-6, abs=1e-10)
-    for name in (
-        "spectral_granger_causality",
-        "partial_directed_coherence",
-        "directed_transfer_function",
-    ):
-        python = getattr(spike_stats, name)(trains, bin_size, order, 9)
-        values, neurons, n_freqs = getattr(engine, f"py_{name}")(trains, bin_size, order, 9)
-        assert (neurons, n_freqs) == (3, 9)
-        np.testing.assert_allclose(values.reshape(3, 3, 9), python, rtol=1e-6, atol=1e-9)
-
-
 def test_a_mean_alone_is_no_cause() -> None:
     """Independent trains with a high rate have a causality of about the order over the bins.
 
@@ -269,12 +236,9 @@ def test_a_mean_alone_is_no_cause() -> None:
 @pytest.mark.parametrize("order", [4, 5])
 def test_causality_needs_more_bins_than_coefficients(order: int) -> None:
     """Sixteen bins carry two trains of order 4, which have nine coefficients, and not of order 5."""
-    source, target, _ = _population(23, 160)
+    source, target, _ = chained_trains(23, 160)
     result = engine.py_pairwise_granger_causality(source, target, 10, order)
     assert (result > 0.0) == (order == 4)
-    assert result == pytest.approx(
-        spike_stats.pairwise_granger_causality(source, target, 10, order), rel=1e-6
-    )
 
 
 @pytest.mark.parametrize("scale", [1, 1_000, 1_000_000])
@@ -289,28 +253,3 @@ def test_a_train_is_no_cause_of_itself(scale: int) -> None:
     assert engine.py_pairwise_granger_causality(train, train, 1, 5) == pytest.approx(0.0, abs=1e-9)
     values, _, _ = engine.py_spectral_granger_causality([train, train], 1, 5, 9)
     assert np.isfinite(values).all()
-
-
-def test_input_that_python_refuses_is_refused_with_its_message() -> None:
-    """Numbers below one, no train and trains with different numbers of bins raise the same error."""
-    trains = _population(29, 200)
-    uneven = [trains[0], trains[1][:150]]
-    calls: list[tuple[str, tuple[Any, ...]]] = [
-        ("pairwise_granger_causality", (*trains[:2], 0, 2)),
-        ("pairwise_granger_causality", (*trains[:2], 5, 0)),
-        ("conditional_granger_causality", (*trains, 0, 2)),
-        ("conditional_granger_causality", (*trains, 5, 0)),
-    ]
-    for name in (
-        "spectral_granger_causality",
-        "partial_directed_coherence",
-        "directed_transfer_function",
-    ):
-        calls += [(name, (trains, *numbers)) for numbers in ((0, 2, 9), (5, 0, 9), (5, 2, 0))]
-        calls += [(name, ([],)), (name, (uneven,)), (name, (uneven[::-1],))]
-    for name, arguments in calls:
-        with pytest.raises(ValueError) as python:
-            getattr(spike_stats, name)(*arguments)
-        with pytest.raises(ValueError) as got:
-            getattr(engine, f"py_{name}")(*arguments)
-        assert str(got.value) == str(python.value)

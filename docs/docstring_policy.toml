@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6903
+expected_file_count = 6905
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -845,6 +845,10 @@ path = "src/sc_neurocore/utils/steps.py"
 rationale = "Count the whole time steps that fit into a duration."
 
 [[file]]
+path = "tests/causality_trains_support.py"
+rationale = "Draw spike trains in which each one drives the next, for the comparisons of the causality measures."
+
+[[file]]
 path = "tests/folded_area_estimator_support.py"
 rationale = "Folded designs that the tests of the area estimate share."
 
@@ -890,6 +894,10 @@ rationale = "Limits of the photonic bridge"
 [[file]]
 path = "tests/test_catalogue_formal_inventory_json.py"
 rationale = "State what the committed inventory says about the jobs."
+
+[[file]]
+path = "tests/test_causality_engine_python_agreement.py"
+rationale = "Compare the engine's Granger causality and directed spectral measures with the Python functions, on random trains and on input that both refuse."
 
 [[file]]
 path = "tests/test_chiplet/chiplet_simulation_support.py"
@@ -6391,7 +6399,7 @@ rationale = "Installed population and statistical decoding prefixes, missing-dir
 
 [[file]]
 path = "tests/test_causality_engine_binding_runtime.py"
-rationale = "Compare Granger causality and the fitted models of the installed engine with Python, also for input that is refused and for a lack of memory."
+rationale = "Compare Granger causality and the fitted models of the installed engine with the formulas written out, also for input that is refused and for a lack of memory."
 
 [[file]]
 path = "tests/test_covariance_engine_binding_runtime.py"
@@ -12025,7 +12033,7 @@ rationale = "Exercise the first idle CTRL read with two clock models and run the
 
 [[file]]
 path = "tests/test_wheel_excluded_imports_are_guarded.py"
-rationale = "Read every shipped module's syntax tree and hold each import of a wheel-excluded package behind the source-checkout refusal: before it in its function, or in a try clause that refuses and re-raises."
+rationale = "Read every shipped module's syntax tree and hold each import of a wheel-excluded package behind the source-checkout refusal: before it in its function, or in a try clause that refuses and re-raises. Hold the programs of the wheel workflow to the packages the wheel ships."
 
 [[file]]
 path = "src/sc_neurocore/bridges/photonic_codesign.py"

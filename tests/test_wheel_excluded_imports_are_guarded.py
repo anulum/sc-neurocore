@@ -25,6 +25,9 @@ say why. The rule is read from the syntax tree of every shipped module, so these
 - a refusal that names another package;
 - a refusal in another function.
 
+The tests and examples that the wheel workflow runs on the installed wheel may not import an
+excluded package at all, nor may the test modules they load.
+
 ``importlib.import_module`` with a constant name counts as an import. Imports under
 ``if TYPE_CHECKING:`` do not run, so they are exempt. The subprocess test in
 ``test_wheel_shipped_subpackages_import.py`` calls the guarded features with the excluded
@@ -35,6 +38,7 @@ from __future__ import annotations
 
 import ast
 from collections import Counter
+import re
 import subprocess
 import tomllib
 from dataclasses import dataclass
@@ -46,6 +50,7 @@ from tests.shipped_modules_support import shipped_module_paths
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SRC = REPO_ROOT / "src"
+WHEEL_WORKFLOW = REPO_ROOT / ".github/workflows/v3-wheels.yml"
 GUARD = "require_source_checkout_package"
 
 # Identify every baseline import by source and target, retaining multiplicity.
@@ -336,6 +341,43 @@ def scan_shipped_modules(src: Path, excluded: tuple[str, ...]) -> dict[str, list
     return result
 
 
+def scan_programs(
+    root: Path, programs: set[str], excluded: tuple[str, ...]
+) -> dict[str, list[ExcludedImport]]:
+    """Return the excluded-package imports of programs and of the test modules they load.
+
+    Parameters
+    ----------
+    root : Path
+        The checkout the programs are read from.
+    programs : set of str
+        Python files relative to ``root``.
+    excluded : tuple of str
+        The packages the wheel leaves out.
+
+    Returns
+    -------
+    dict of str to list of ExcludedImport
+        Files relative to ``root`` with at least one such import.
+    """
+    result: dict[str, list[ExcludedImport]] = {}
+    waiting, seen = sorted(programs), set(programs)
+    while waiting:
+        name = waiting.pop()
+        source = (root / name).read_text(encoding="utf-8")
+        module = name.removesuffix(".py").replace("/", ".")
+        found = scan_source(source, module, excluded)
+        if found:
+            result[name] = found
+        for node in ast.walk(ast.parse(source)):
+            for loaded in _loaded_modules(node, module.rpartition(".")[0]):
+                path = loaded.replace(".", "/") + ".py"
+                if loaded.startswith("tests.") and path not in seen and (root / path).is_file():
+                    seen.add(path)
+                    waiting.append(path)
+    return result
+
+
 EXCLUDED = excluded_packages(REPO_ROOT / "pyproject.toml")
 
 
@@ -364,6 +406,26 @@ def test_every_excluded_import_in_a_shipped_module_is_guarded() -> None:
         if not entry.guarded
     ]
     assert unguarded == []
+
+
+def test_what_the_wheel_job_runs_imports_no_excluded_package() -> None:
+    """The tests and examples run on the installed wheel do not need what the wheel leaves out."""
+    text = WHEEL_WORKFLOW.read_text(encoding="utf-8")
+    programs = set(re.findall(r"(?:tests|examples)/[\w/]+\.py", text))
+    assert "tests/test_causality_engine_binding_runtime.py" in programs
+    assert scan_programs(REPO_ROOT, programs, EXCLUDED) == {}
+
+
+def test_an_import_in_a_loaded_support_module_is_found(tmp_path: Path) -> None:
+    """A program is judged with the test modules it loads, each of them once."""
+    tests = tmp_path / "tests"
+    tests.mkdir()
+    (tests / "test_a.py").write_text("from tests.b_support import x\nimport json\n", "utf-8")
+    (tests / "b_support.py").write_text(
+        "from tests import test_a\nfrom sc_neurocore.analysis import spike_stats\n", "utf-8"
+    )
+    found = scan_programs(tmp_path, {"tests/test_a.py"}, EXCLUDED)
+    assert found == {"tests/b_support.py": [ExcludedImport(2, "sc_neurocore.analysis", False)]}
 
 
 def test_an_ignored_environment_inside_the_package_is_not_read(tmp_path: Path) -> None:
