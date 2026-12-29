@@ -240,8 +240,8 @@ rp2040: ['w'], 500 neurons
 
 Ranks the 194 hardware profiles for a model. The clock frequency, the word width
 and the platform class are limits; the number of operations, a DSP block and the
-kind of platform decide the order. The profiles state no power, so `max_power_mw`
-has no effect.
+kind of platform decide the order. The profiles state no power, so a value for
+`max_power_mw` is refused.
 
 ```python
 from sc_neurocore.compiler.intelligence import recommend_target

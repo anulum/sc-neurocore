@@ -20875,21 +20875,26 @@ Parameters
 ----------
 equations : dict&#91;str, str&#93;
     ODE equations.
-max_power_mw : float, optional
-    Maximum power budget.
-min_freq_mhz : float, optional
-    Minimum clock frequency.
-max_data_width : int, optional
+max_power_mw : float | None, default=None
+    Not supported: the profiles state no power, so any value is refused.
+min_freq_mhz : float | None, default=None
+    Minimum clock frequency. A profile that states no frequency stays in the list.
+max_data_width : int | None, default=None
     Maximum data width.
-require_class : str, optional
+require_class : str | None, default=None
     Required platform class.
-top_n : int
+top_n : int, default=5
     Number of recommendations.
 
 Returns
 -------
 list&#91;TargetRecommendation&#93;
     Ranked recommendations.
+
+Raises
+------
+ValueError
+    If a power limit is given.
 
 ---
 

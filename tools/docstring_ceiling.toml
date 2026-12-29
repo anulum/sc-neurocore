@@ -272,7 +272,6 @@
 "src/sc_neurocore/compiler/intelligence/reconfig_planner.py" = { DOC105 = 1 }
 "src/sc_neurocore/compiler/intelligence/sbom_gen.py" = { DOC105 = 1, DOC605 = 1 }
 "src/sc_neurocore/compiler/intelligence/storage_recommendation.py" = { DOC105 = 1, DOC605 = 1 }
-"src/sc_neurocore/compiler/intelligence/target_recommender.py" = { DOC105 = 1 }
 "src/sc_neurocore/compiler/intelligence/timescale_partitioner.py" = { DOC105 = 1 }
 "src/sc_neurocore/compiler/intelligence/ucie_partitioning.py" = { DOC105 = 1 }
 "src/sc_neurocore/compiler/intelligence/ucie_protocol_mapper.py" = { DOC105 = 1 }

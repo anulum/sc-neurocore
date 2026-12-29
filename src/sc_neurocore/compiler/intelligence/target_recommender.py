@@ -9,12 +9,14 @@
 """Hardware target recommendation utilities.
 
 Ranks all registered hardware profiles based on model complexity and
-user constraints (power, frequency, width).
+user constraints (class, frequency, width).
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+
+from ..platforms import HardwareProfile, get_profile, list_profile_names
 
 
 @dataclass(frozen=True)
@@ -54,27 +56,32 @@ def recommend_target(
     ----------
     equations : dict[str, str]
         ODE equations.
-    max_power_mw : float, optional
-        Maximum power budget.
-    min_freq_mhz : float, optional
-        Minimum clock frequency.
-    max_data_width : int, optional
+    max_power_mw : float | None, default=None
+        Not supported: the profiles state no power, so any value is refused.
+    min_freq_mhz : float | None, default=None
+        Minimum clock frequency. A profile that states no frequency stays in the list.
+    max_data_width : int | None, default=None
         Maximum data width.
-    require_class : str, optional
+    require_class : str | None, default=None
         Required platform class.
-    top_n : int
+    top_n : int, default=5
         Number of recommendations.
 
     Returns
     -------
     list[TargetRecommendation]
         Ranked recommendations.
-    """
-    from ..platforms import (
-        get_profile,
-        list_profile_names,
-    )
 
+    Raises
+    ------
+    ValueError
+        If a power limit is given.
+    """
+    if max_power_mw is not None:
+        raise ValueError(
+            "max_power_mw cannot be applied: the hardware profiles state no power; "
+            "compare the power of the listed targets after synthesis"
+        )
     # Count operations for complexity
     total_ops = sum(
         e.count("+") + e.count("-") + e.count("*") + e.count("/") for e in equations.values()
@@ -86,16 +93,7 @@ def recommend_target(
         p = get_profile(name)
         score = 50.0  # baseline
 
-        # Class filter
-        if require_class and p.platform_class != require_class:
-            continue
-
-        # Width filter
-        if max_data_width and p.data_width > max_data_width:
-            continue
-
-        # Frequency constraint
-        if min_freq_mhz and p.max_freq_mhz and p.max_freq_mhz < min_freq_mhz:
+        if not _within_limits(p, min_freq_mhz, max_data_width, require_class):
             continue
 
         # Scoring: prefer wider data for complex models
@@ -136,3 +134,17 @@ def recommend_target(
 
     scored.sort(key=lambda r: r.score, reverse=True)
     return scored[:top_n]
+
+
+def _within_limits(
+    profile: HardwareProfile,
+    min_freq_mhz: float | None,
+    max_data_width: int | None,
+    require_class: str | None,
+) -> bool:
+    """Say whether a profile keeps the class, the word width and the clock that are asked for."""
+    if require_class and profile.platform_class != require_class:
+        return False
+    if max_data_width and profile.data_width > max_data_width:
+        return False
+    return not (min_freq_mhz and profile.max_freq_mhz and profile.max_freq_mhz < min_freq_mhz)
