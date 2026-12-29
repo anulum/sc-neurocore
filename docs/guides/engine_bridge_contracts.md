@@ -605,8 +605,8 @@ captures identify each tested installation; a stored capture is a compatibility
 baseline only after its source, wheel and runtime profile have been qualified.
 
 `tests/fixtures/engine_abi_default.json` retains the complete measured metadata
-for the Linux x86-64, CPython 3.14, NumPy 2.5.4 release-profile wheel with the default
-engine features `waveform-zstd` and `z3`. The reference retains the signed Q8
+of the 5.0.0 engine for Linux x86-64, CPython 3.14 and NumPy 2.5.5, built in the release
+profile with the default engine features `waveform-zstd` and `z3`. The reference retains the signed Q8
 Dense default endpoint `y_max=256`, and `py_predict_xor_context`,
 `py_recover_xor_context` and `py_update_spike_world_model`. It adds
 `waveform_container_encode`, `waveform_container_decode`,
@@ -614,13 +614,27 @@ Dense default endpoint `y_max=256`, and `py_predict_xor_context`,
 `SpikeEventDecoder`, `WaveformLosslessEncoder` and `WaveformLosslessDecoder`
 to the preceding interface, and `ParametricLIFNeuron` takes the optional
 keyword arguments `v=0.0`, `a=0.0` and `threshold=1.0`. Its provenance
-identifies the source base, exact source hashes, wheel, capture tool and
-loaded modules. The wheel workflow captured it under CPython 3.14.10; a wheel
-built from the same source matches it under CPython 3.14.11. Against the
-earlier CPython 3.12 reference the engine's interface is unchanged: CPython
-3.14 adds `__firstlineno__`, `__static_attributes__` and the dataclass
-`__replace__`, names properties, and describes the inherited
-`__init_subclass__` and `__subclasshook__`.
+identifies the source base, exact source hashes, capture tool and loaded
+modules. The engine was built with Cargo from the sources of that base and
+captured under CPython 3.14.11. The wheel workflow compares the interface of
+its release wheel with this reference.
+
+Against the reference of 4.3.0 no name was added or removed. Besides the version,
+eleven analysis functions take other arguments or defaults:
+
+| Function | Change |
+| --- | --- |
+| `py_adaptive_spike_distance` | `threshold=None` in place of `cost=0.0` |
+| `py_cell_assembly_detection` | `threshold` defaults to 1.0, before 2.0 |
+| `py_change_point_detection` | `threshold` defaults to 5.0, before 3.0; new `allowance=0.5` and `baseline_bins=20` |
+| `py_demixed_components` | the first argument is `data`, before `mean_mat` |
+| `py_hunter_milton_similarity` | `tau=0.01` in place of `dt_max=0.01` |
+| `py_population_vector_decode` | new `baseline=None` |
+| `py_spade_detect` | new `max_lag=10` |
+| `py_spike_field_coherence` | new `segment=None` |
+| `py_spike_train_coherence` | new `segment=None` |
+| `py_surrogate_joint_isi` | new `dither_ms=10.0` and `dt=0.001` |
+| `py_synfire_chain_detection` | new `alpha=0.01` |
 
 The context functions require contiguous row-major int8 input with complete
 binary rows and a history length from 0 through 63. The world-model update
