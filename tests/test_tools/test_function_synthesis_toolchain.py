@@ -46,7 +46,7 @@ def test_manifest_binds_every_actual_executable_and_library(
         with path.open("rb") as stream:
             expected[f"bin/{name}"] = hashlib.file_digest(stream, "sha256").hexdigest()
     for path in tools.data_directory.rglob("*"):
-        if path.is_file():
+        if path.is_file() and path.parent.name != "__pycache__":
             with path.open("rb") as stream:
                 expected[f"data/{path.relative_to(tools.data_directory).as_posix()}"] = (
                     hashlib.file_digest(stream, "sha256").hexdigest()
@@ -581,3 +581,37 @@ def test_actual_native_error_text_cannot_impersonate_a_timeout(
         )
     assert marker in log.read_text().splitlines()
     assert error.value.returncode == 1 and not error.value.timed_out
+
+
+def test_a_python_cache_in_the_data_tree_changes_nothing_and_a_library_does(
+    inspected: tuple[SynthesisToolchain, Path], tmp_path: Path
+) -> None:
+    """Another program may write its byte code while a proof runs; a cell library stays bound."""
+    tools, _ = inspected
+    native = tmp_path / "native" / "bin"
+    native.mkdir(parents=True)
+    shutil.copy2(tools.yosys, native / "yosys")
+    shutil.copy2(tools.abc, native / "yosys-abc")
+    data = native.parent / "share" / "yosys"
+    shutil.copytree(
+        tools.data_directory, data, ignore=shutil.ignore_patterns("__pycache__"), symlinks=False
+    )
+    bound = SynthesisToolchain.inspect(
+        tmp_path / "inspected", yosys=str(native / "yosys"), timeout=time_limit(30)
+    )
+    assert bound.data_directory == data.resolve()
+    cache = data / "python3" / "__pycache__"
+    cache.mkdir(parents=True)
+    (cache / "smtio.cpython-314.pyc").write_bytes(b"byte code of another program")
+    log = tmp_path / "with-cache.log"
+    bound.run([str(bound.yosys), "-V"], tmp_path, log, timeout=time_limit(10))
+    assert dict(bound.versions)["yosys"] in log.read_text()
+    with (data / "techmap.v").open("ab") as stream:
+        stream.write(b"\n")
+    with pytest.raises(ValueError, match="changed after inspection"):
+        bound.run(
+            [str(bound.yosys), "-V"],
+            tmp_path,
+            tmp_path / "changed-library.log",
+            timeout=time_limit(10),
+        )

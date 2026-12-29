@@ -185,7 +185,7 @@ def _fingerprints(
     paths.extend(
         (f"data/{path.relative_to(data).as_posix()}", path)
         for path in sorted(data.rglob("*"))
-        if path.is_file()
+        if "__pycache__" not in path.relative_to(data).parts and path.is_file()
     )
     result = []
     for name, path in paths:
@@ -205,7 +205,9 @@ class SynthesisToolchain:
     data_directory : pathlib.Path
         Library root identified by an actual Yosys library-read command.
     fingerprints : tuple of (str, str)
-        SHA-256 of all four executables and every installed data file.
+        SHA-256 of all four executables and every installed data file. The caches in
+        ``__pycache__`` are left out: another program that imports a Python helper of the
+        data tree writes them, and neither Yosys nor ABC reads them.
     versions : tuple of (str, str)
         Version strings observed from the inspected executables.
     cohort_deadline : float or None, optional
