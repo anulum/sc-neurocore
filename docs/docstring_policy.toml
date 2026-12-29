@@ -27910,7 +27910,7 @@ rationale = "A page asks for the model list, its facets and a query at the same 
 
 [[file]]
 path = "tests/test_studio_event_runtime_environment.py"
-rationale = "Exercise real Julia initialization and runner environment file publication."
+rationale = "Exercise real Julia initialisation and runner environment file publication."
 
 [[file]]
 path = "tests/test_studio_evidence_bundle_artifact_custody.py"
