@@ -20185,8 +20185,8 @@ path = "tests/test_sleep_optimizer_sleep_optimizer.py"
 rationale = "Exercise SC-NeuroCore: sleep optimizer sleep optimizer."
 
 [[file]]
-path = "tests/test_sleep_optimizer_sleep_optimizer_branch_coverage.py"
-rationale = "Exercise SC-NeuroCore: sleep optimizer sleep optimizer branch coverage."
+path = "tests/test_sleep_optimizer_checks_before_a_stage.py"
+rationale = "Answers of the sleep optimiser before it knows a stage."
 
 [[file]]
 path = "tests/test_sleep_optimizer_sleep_report_generator.py"
