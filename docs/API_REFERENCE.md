@@ -19459,7 +19459,32 @@ verilog_controller : str
 
 
 ### Function `generate_drift_compensator(module_name, *, drift_rate_per_day, max_drift_tolerance, clock_freq_mhz, compensation_method)`
-Generate analog drift compensation controller.
+Generate the timer that requests a refresh of drifting analog weights.
+
+Parameters
+----------
+module_name : str
+    Name of the module that holds the weights; the timer is ``<name>_drift_ctrl``.
+drift_rate_per_day : float, default=0.001
+    Expected drift per day. Without drift the timer runs at the fixed longest interval.
+max_drift_tolerance : float, default=0.05
+    Drift at which a refresh is due.
+clock_freq_mhz : int, default=100
+    Clock of the timer.
+compensation_method : str, default="periodic_refresh"
+    Method that the refresh starts. It is named in the text of the module; the timer is the
+    same for every method.
+
+Returns
+-------
+DriftCompensator
+    The interval and the Verilog text. ``refresh_trigger`` is high for one clock in every
+    interval, and the counter has as many bits as the interval needs.
+
+Raises
+------
+ValueError
+    If the tolerance or the clock is not positive.
 
 ---
 

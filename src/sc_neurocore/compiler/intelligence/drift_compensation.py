@@ -45,15 +45,44 @@ def generate_drift_compensator(
     clock_freq_mhz: int = 100,
     compensation_method: str = "periodic_refresh",
 ) -> DriftCompensator:
-    """Generate analog drift compensation controller."""
+    """Generate the timer that requests a refresh of drifting analog weights.
+
+    Parameters
+    ----------
+    module_name : str
+        Name of the module that holds the weights; the timer is ``<name>_drift_ctrl``.
+    drift_rate_per_day : float, default=0.001
+        Expected drift per day. Without drift the timer runs at the fixed longest interval.
+    max_drift_tolerance : float, default=0.05
+        Drift at which a refresh is due.
+    clock_freq_mhz : int, default=100
+        Clock of the timer.
+    compensation_method : str, default="periodic_refresh"
+        Method that the refresh starts. It is named in the text of the module; the timer is the
+        same for every method.
+
+    Returns
+    -------
+    DriftCompensator
+        The interval and the Verilog text. ``refresh_trigger`` is high for one clock in every
+        interval, and the counter has as many bits as the interval needs.
+
+    Raises
+    ------
+    ValueError
+        If the tolerance or the clock is not positive.
+    """
     module_name = sanitize_ident(module_name, "module name")
+    if not (max_drift_tolerance > 0 and clock_freq_mhz > 0):
+        raise ValueError("max_drift_tolerance and clock_freq_mhz must be positive")
     if drift_rate_per_day > 0:
         days_to_tolerance = max_drift_tolerance / drift_rate_per_day
         refresh_ms = days_to_tolerance * 24 * 3600 * 1000
     else:
         refresh_ms = 1e9
 
-    cycles = int(refresh_ms * clock_freq_mhz * 1000)
+    cycles = max(1, int(refresh_ms * clock_freq_mhz * 1000))
+    width = cycles.bit_length()
 
     v = [
         f"// Drift compensation controller for {module_name}",
@@ -67,8 +96,8 @@ def generate_drift_compensator(
         "    output reg  [31:0] refresh_count",
         ");",
         "",
-        f"    localparam REFRESH_CYCLES = {cycles};",
-        "    reg [31:0] counter;",
+        f"    localparam [{width - 1}:0] REFRESH_CYCLES = {width}'d{cycles};",
+        f"    reg [{width - 1}:0] counter;",
         "",
         "    always @(posedge clk or posedge rst) begin",
         "        if (rst) begin",
@@ -76,12 +105,12 @@ def generate_drift_compensator(
         "            refresh_trigger <= 0;",
         "            refresh_count <= 0;",
         "        end else begin",
-        "            if (counter >= REFRESH_CYCLES) begin",
+        f"            if (counter == REFRESH_CYCLES - {width}'d1) begin",
         "                counter <= 0;",
         "                refresh_trigger <= 1;",
         "                refresh_count <= refresh_count + 1;",
         "            end else begin",
-        "                counter <= counter + 1;",
+        f"                counter <= counter + {width}'d1;",
         "                refresh_trigger <= 0;",
         "            end",
         "        end",

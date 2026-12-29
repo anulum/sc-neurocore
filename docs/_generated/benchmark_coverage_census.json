@@ -4305,7 +4305,8 @@
       "changed": [
         "src/sc_neurocore/compiler/arithmetic_analysis/__init__.py",
         "src/sc_neurocore/compiler/arithmetic_analysis/api.py",
-        "src/sc_neurocore/compiler/hardware_numeric_contract.py"
+        "src/sc_neurocore/compiler/hardware_numeric_contract.py",
+        "src/sc_neurocore/compiler/intelligence/drift_compensation.py"
       ],
       "currency": "outdated",
       "name": "local_python_2026-12-10_graph_proof_call_domain_equation_ir.json"
@@ -4440,7 +4441,8 @@
       "changed": [
         "src/sc_neurocore/compiler/arithmetic_analysis/__init__.py",
         "src/sc_neurocore/compiler/arithmetic_analysis/api.py",
-        "src/sc_neurocore/compiler/hardware_numeric_contract.py"
+        "src/sc_neurocore/compiler/hardware_numeric_contract.py",
+        "src/sc_neurocore/compiler/intelligence/drift_compensation.py"
       ],
       "currency": "outdated",
       "name": "local_python_2026-12-10_native_denominator_equation_ir.json"
