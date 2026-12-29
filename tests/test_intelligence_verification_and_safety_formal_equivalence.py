@@ -13,6 +13,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
+
 from tests.neuron_rtl_support import needs_icarus, simulate
 
 
@@ -96,3 +98,37 @@ endmodule
 """
         lines = [f"{d} {int(abs(d) <= 3)}" for d in range(-4, 5)]
         assert simulate(tmp_path, bench) == [*lines, *lines, "wrapped 0"]
+
+    @needs_icarus
+    @pytest.mark.parametrize("width", [16, 32, 64])
+    def test_the_ends_of_the_range_are_no_equal_words(self, width: int, tmp_path: Path) -> None:
+        """The difference of the largest and the smallest word is not taken for one step."""
+        from sc_neurocore.compiler.intelligence import generate_equivalence_sketch
+
+        s = generate_equivalence_sketch("sc_lif", {"v": "a + b * c - d"}, data_width=width)
+        found = re.fullmatch(
+            r"assert property \(@\(posedge clk\) disable iff \(rst\) (.+)\);", s.assertions[0]
+        )
+        assert found is not None
+        bench = f"""
+module bench;
+    localparam signed [{width - 1}:0] LOW = {{1'b1, {{{width - 1}{{1'b0}}}}}};
+    localparam signed [{width - 1}:0] HIGH = {{1'b0, {{{width - 1}{{1'b1}}}}}};
+    reg signed [{width - 1}:0] v_next, v_ref;
+    initial begin
+        v_ref = LOW; v_next = HIGH; #1 $display("%0d", {found[1]});
+        v_ref = HIGH; v_next = LOW; #1 $display("%0d", {found[1]});
+        v_ref = HIGH; v_next = HIGH - 3; #1 $display("%0d", {found[1]});
+        v_ref = LOW; v_next = LOW + 4; #1 $display("%0d", {found[1]});
+        $finish(0);
+    end
+endmodule
+"""
+        assert simulate(tmp_path, bench) == ["0", "0", "1", "0"]
+
+    def test_the_bound_has_room_for_more_steps_than_the_words_can_count(self) -> None:
+        """Twenty operations need six signed bits, also beside words of four."""
+        from sc_neurocore.compiler.intelligence import generate_equivalence_sketch
+
+        s = generate_equivalence_sketch("sc_lif", {"v": "a" + " + b" * 20}, data_width=4)
+        assert s.assertions[0].endswith(" v_next - v_ref <= 6'sd20 && v_ref - v_next <= 6'sd20);")

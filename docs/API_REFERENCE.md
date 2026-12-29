@@ -19606,7 +19606,8 @@ equations : dict&#91;str, str&#93;
     Source ODE equations.
 assertions : list&#91;str&#93;
     SVA templates that compare the signed words ``<state>_next`` and ``<state>_ref``; the
-    reader's own bench declares them.
+    reader's own bench declares them. The bound is one bit wider than the words, so their
+    difference does not wrap.
 proof_steps : list&#91;str&#93;
     Human-readable steps of the argument.
 quantisation_bound : float

@@ -36,7 +36,8 @@ class EquivalenceSketch:
         Source ODE equations.
     assertions : list[str]
         SVA templates that compare the signed words ``<state>_next`` and ``<state>_ref``; the
-        reader's own bench declares them.
+        reader's own bench declares them. The bound is one bit wider than the words, so their
+        difference does not wrap.
     proof_steps : list[str]
         Human-readable steps of the argument.
     quantisation_bound : float
@@ -117,12 +118,13 @@ def generate_equivalence_sketch(
         "a proof or a co-simulation has to confirm it"
     )
 
-    # SVA assertions
+    # A sized bound widens both words before they are subtracted.
+    bound = f"{max(data_width, total_ops.bit_length()) + 1}'sd{total_ops}"
     assertions = []
     for sv in equations:
         assertions.append(
             f"assert property (@(posedge clk) disable iff (rst) "
-            f"{sv}_next - {sv}_ref <= {total_ops} && {sv}_ref - {sv}_next <= {total_ops});"
+            f"{sv}_next - {sv}_ref <= {bound} && {sv}_ref - {sv}_next <= {bound});"
         )
 
     return EquivalenceSketch(
