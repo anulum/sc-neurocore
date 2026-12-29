@@ -28,8 +28,8 @@ def test_synthesis_inventory_covers_xilinx_hdl() -> None:
     """Match each production declaration to its file, including shared sources."""
     hdl = Path(__file__).resolve().parents[2] / "hdl"
     declarations: dict[str, Path] = {}
-    # Formal harnesses, equivalence models and other technology bindings
-    # have their own entry points. The Xilinx list uses the generic clock leaf.
+    # Formal harnesses, equivalence models, the frames of measurements and other technology
+    # bindings have their own entry points. The Xilinx list uses the generic clock leaf.
     alternatives = {
         "ice40/sc_dense_matrix_layer.v",
         "shd_event/tech/generic/sc_mem.v",
@@ -42,7 +42,10 @@ def test_synthesis_inventory_covers_xilinx_hdl() -> None:
         if path.suffix not in {".v", ".sv"} or path.name.startswith("tb_"):
             continue
         relative = path.relative_to(hdl)
-        if relative.parts[0] in {"formal", "equiv"} or relative.as_posix() in alternatives:
+        if (
+            relative.parts[0] in {"formal", "equiv", "fixtures"}
+            or relative.as_posix() in alternatives
+        ):
             continue
         source = re.sub(r"/\*.*?\*/|//[^\n]*", "", path.read_text(), flags=re.DOTALL)
         names = re.findall(r"\bmodule\s+(?:automatic\s+)?(\w+)", source)
