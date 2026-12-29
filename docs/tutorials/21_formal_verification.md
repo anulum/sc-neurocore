@@ -143,12 +143,12 @@ A source checkout has the jobs under `hdl/formal/`:
 | Inventory | Count |
 |-----------|------:|
 | SymbiYosys `.sby` proof jobs | 95 |
-| `assert(...)` statements | 439 |
+| `assert(...)` statements | 456 |
 | `assume(...)` statements | 139 |
-| `cover(...)` statements | 78 |
-| Total formal statements | 656 |
+| `cover(...)` statements | 80 |
+| Total formal statements | 675 |
 
-**Total: 95 SymbiYosys proof jobs and 656 formal statements (439 assert, 139 assume, 78 cover).**
+**Total: 95 SymbiYosys proof jobs and 675 formal statements (456 assert, 139 assume, 80 cover).**
 
 These numbers count what is written down, not what is proven. Most jobs use `mode bmc` and cover only the first
 steps after a reset. For some large neuron models the solvers have not finished within their limits. The page on

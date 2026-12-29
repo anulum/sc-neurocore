@@ -152,7 +152,7 @@ gives.
 
 | Feature | SC-NeuroCore | Brian2 | snnTorch | NEST |
 |---------|:-----------:|:------:|:--------:|:----:|
-| Formal verification | 95 proof jobs, 656 formal statements | No | No | No |
+| Formal verification | 95 proof jobs, 675 formal statements | No | No | No |
 | Equivalence proof | LIF (BMC, Z3) | No | No | No |
 | Co-simulation | Python ↔ Verilog | No | No | No |
 | RTL generation | Yes | No | No | No |
