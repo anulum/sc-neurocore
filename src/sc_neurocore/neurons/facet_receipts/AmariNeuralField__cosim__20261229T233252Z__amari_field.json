@@ -1,0 +1,235 @@
+{
+  "schema": "sc-neurocore.facet-receipt.v2",
+  "class_name": "AmariNeuralField",
+  "facet": "cosim",
+  "profile": "amari_field",
+  "claim_scope": "trace",
+  "subjects": [
+    {
+      "kind": "committed-rtl",
+      "path": "hdl/formal/catalogue/sc_amari_field.v",
+      "sha256": "de387d6ad68cf582a583758b5df87f6dc9ef7c6e77c4289586bd63c81350ad6c",
+      "scope": "file"
+    },
+    {
+      "kind": "compiler",
+      "path": "src/sc_neurocore/compiler",
+      "sha256": "e5cafaff7328b9d52cd5ff8b12c54fa703a8f5e69baa7274f7409302236dd176",
+      "scope": "tree"
+    },
+    {
+      "kind": "compiler",
+      "path": "src/sc_neurocore/neurons/_stochastic_threshold.py",
+      "sha256": "e8197e9fb1a2127c9c1bd18c9b2bee902d6dcf3bd85c06dcdd56358d43f3475a",
+      "scope": "file"
+    },
+    {
+      "kind": "compiler",
+      "path": "src/sc_neurocore/neurons/equation_builder.py",
+      "sha256": "b6437dd82795829498d3e704adfd3f65ceed0f983c8c46fbb11b9d702cbfd08d",
+      "scope": "file"
+    },
+    {
+      "kind": "compiler",
+      "path": "src/sc_neurocore/neurons/equation_evaluation.py",
+      "sha256": "80e47b4c07a1b8e4c0a9c20dbe82098aaba8ca5754b840fc2c7bca77aa227d06",
+      "scope": "file"
+    },
+    {
+      "kind": "compiler",
+      "path": "src/sc_neurocore/neurons/equation_namespace.py",
+      "sha256": "39824cb51d49cf781fe7ce0209a13dbfb17c4a656200ebf9b91a72a5434e81d4",
+      "scope": "file"
+    },
+    {
+      "kind": "compiler",
+      "path": "src/sc_neurocore/neurons/equation_program.py",
+      "sha256": "4064ae6a7b2d77586ea311f318947b2c918bc287f65cf502f1cfe0a53d6daeb8",
+      "scope": "file"
+    },
+    {
+      "kind": "compiler",
+      "path": "src/sc_neurocore/neurons/equation_random.py",
+      "sha256": "c3b5befd17c9990d0ea1c2639fedc55671060ea7cd1f5848435b90610dd40202",
+      "scope": "file"
+    },
+    {
+      "kind": "compiler",
+      "path": "src/sc_neurocore/neurons/equation_refusals.py",
+      "sha256": "5ebb46ecaaf66f8108c05bbb3207d5e6b82d70138c6ba11cc4c2848197156692",
+      "scope": "file"
+    },
+    {
+      "kind": "compiler",
+      "path": "src/sc_neurocore/neurons/equation_safety.py",
+      "sha256": "2627e82d2be63efd7bbb33eba5248a37aed969c9eb67de2468d3e66f987d0386",
+      "scope": "file"
+    },
+    {
+      "kind": "compiler",
+      "path": "src/sc_neurocore/neurons/equation_units_runtime.py",
+      "sha256": "15cd730c6222bd55891a7746c0de9c4b76d4217da049b7bfceff99a0c2479fb6",
+      "scope": "file"
+    },
+    {
+      "kind": "compiler",
+      "path": "src/sc_neurocore/neurons/expression_derivative.py",
+      "sha256": "d2a0b09f0710dd6c2a0f46960b1d792b99dae300d182440d931a86654e51b1e2",
+      "scope": "file"
+    },
+    {
+      "kind": "compiler",
+      "path": "src/sc_neurocore/neurons/schema_contracts.py",
+      "sha256": "971ccd3e5a78cd11982cb07e41c763a633ee05e71a66be9f48b589878e30056c",
+      "scope": "file"
+    },
+    {
+      "kind": "compiler",
+      "path": "src/sc_neurocore/neurons/schema_validator.py",
+      "sha256": "a5374a59b66eca87243282653e7ffc2a6ef72e6107392b6b8004a17ffc04d335",
+      "scope": "file"
+    },
+    {
+      "kind": "compiler",
+      "path": "src/sc_neurocore/neurons/universal_dsl.py",
+      "sha256": "b1a0d6040216b26718447bea0cd672c8559fcae69a275ddf9c44ea518c159d18",
+      "scope": "file"
+    },
+    {
+      "kind": "descriptor-contract",
+      "path": "src/sc_neurocore/neurons/model_descriptors/AmariNeuralField.toml",
+      "sha256": "37e75094b09bba1ced137dde8bb36f9a493f959d7b561db75385bc9bdfc6661d",
+      "scope": "contract-sections"
+    },
+    {
+      "kind": "model-module",
+      "path": "src/sc_neurocore/neurons/models/amari_field.py",
+      "sha256": "d8d8def2241ddd1055e5d2307913d45cd084ab9ee22478edb5bd288db0a72357",
+      "scope": "file"
+    },
+    {
+      "kind": "schema-profile",
+      "path": "src/sc_neurocore/neurons/model_schemas/amari_field.json",
+      "sha256": "e296a43e26d531d44138c12ab66639ae0589c64318a2f1ea8b40d7349b5c6938",
+      "scope": "file"
+    },
+    {
+      "kind": "schema-profile",
+      "path": "src/sc_neurocore/neurons/model_schemas/amari_field.toml",
+      "sha256": "b5ffeba688efc74c89af21a567286f4cfb535b7907c285471eedd143acaee93f",
+      "scope": "file"
+    },
+    {
+      "kind": "validator",
+      "path": "src/sc_neurocore/neurons/facet_receipts.py",
+      "sha256": "bf48981c63d5bf9ed56768a0b2df1a30d8137d13b5bf7440868ca43b80a92098",
+      "scope": "file"
+    },
+    {
+      "kind": "validator",
+      "path": "src/sc_neurocore/neurons/readiness.py",
+      "sha256": "1f679ef2a21d9f1514a4535d5bc7965fc66aa1264fc8c2cfcdae304d29145c0b",
+      "scope": "file"
+    },
+    {
+      "kind": "validator",
+      "path": "src/sc_neurocore/neurons/receipt_execution.py",
+      "sha256": "c473a4106ac69b99a021f6aa0773b408f2897c05a07e61ea5919a2a50d6018cf",
+      "scope": "file"
+    },
+    {
+      "kind": "validator",
+      "path": "tests/test_cosim_amari_field.py",
+      "sha256": "efe65250aefd6db905a77c1c0038296e3e7a59a4bd84d588f590b5e93f6f6a03",
+      "scope": "file"
+    },
+    {
+      "kind": "validator",
+      "path": "tests/test_native_equation.py",
+      "sha256": "f4263309be4003baa3b738f06a43becfe752d8ca7c594df46db62e98b6affa79",
+      "scope": "file"
+    },
+    {
+      "kind": "validator",
+      "path": "tests/test_wide_function_units.py",
+      "sha256": "004653b9122f879dbe6653ece91dde700f2948bd399d04082696456c5280fdab",
+      "scope": "file"
+    },
+    {
+      "kind": "validator",
+      "path": "tools/facet_receipt.py",
+      "sha256": "2a253366865185ec0be7e6efa4901c839cb64868f9bf438795e6ed526a34e564",
+      "scope": "file"
+    },
+    {
+      "kind": "validator",
+      "path": "tools/facet_receipt_evidence.py",
+      "sha256": "edaedacfd7ea90aae63e51ebdd304fbb31b52977a102cf5028f3d0efc345c15d",
+      "scope": "file"
+    },
+    {
+      "kind": "validator",
+      "path": "tools/facet_receipt_runtime.py",
+      "sha256": "9b0ba08435eea690aa7694975346712bb4a173af698add06639041e6b0ddc58d",
+      "scope": "file"
+    }
+  ],
+  "artifacts": [],
+  "evidence_refs": [
+    "tests/test_cosim_amari_field.py::test_q1616_rtl_is_bit_exact_and_tracks_source_field"
+  ],
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--basetemp=tmp/receipt-amari_field",
+    "tests/test_cosim_amari_field.py::test_q1616_rtl_is_bit_exact_and_tracks_source_field",
+    "tests/test_wide_function_units.py::test_wide_catalogue_model_matches_generated_kernels[amari_field--0.5]",
+    "tests/test_wide_function_units.py::test_wide_catalogue_model_matches_generated_kernels[amari_field-0.5]",
+    "tests/test_native_equation.py::test_native_amari_scalar_field"
+  ],
+  "tool": {
+    "name": "pytest",
+    "projection": "repository-relative-execution.v1",
+    "raw_manifest_sha256": "ae2e5f0933f387dba139785e0c3f97aaf29186495e5a2bce60976a3718053109",
+    "raw_junit_sha256": "9dbfcc971950ae02b3d21319ef31eb97e0a7e93502fb4bc88badb8ba8fd1e126",
+    "raw_stdout_sha256": "39ae84934e5f7c82fa466c44a0aea7819dd62510f57beea55e4f49e00fec4780",
+    "raw_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "version": "9.2.0",
+    "stdout": "============================= test session starts ==============================\nplatform linux -- Python 3.14.11, pytest-9.2.0, pluggy-1.7.0\nrootdir: <repository>\nconfigfile: pyproject.toml\nplugins: syrupy-8.0.2, hypothesis-6.177.3, platformdirs-4.16.0, anyio-4.16.0, xdist-3.9.0, cov-7.1.0\ncollected 7 items\n\ntests/test_cosim_amari_field.py .                                        [ 14%]\ntests/test_wide_function_units.py ..                                     [ 42%]\ntests/test_native_equation.py ....                                       [100%]\n\n--- generated xml file: <temporary>/junit.xml ----\nJuliaCall stays uninitialised: importing it would resolve the Julia project <python-environment>/julia_env again. Set SC_NEUROCORE_REQUIRE_JULIA=1 to let this run resolve it, after pointing PYTHON_JULIAPKG_PROJECT at a private copy when the project is shared.\n============================== 7 passed in 10.52s ==============================\n",
+    "stderr": ""
+  },
+  "extra_tools": {
+    "iverilog": "Icarus Verilog version 12.0 (stable) ()",
+    "yosys": "Yosys 0.33 (git sha1 2584903a060)",
+    "verilator": "Verilator 5.020 2024-01-01 rev (Debian 5.020-1)"
+  },
+  "runtime": {
+    "platform": "Linux-6.8.0-149-generic-x86_64-with-glibc2.39",
+    "sc_neurocore": "5.0.0",
+    "git_head": "b36b3560ad909290220858aa32edc82e9750e3bb",
+    "dirty_subjects": "",
+    "implementation": "CPython",
+    "python": "3.14.11",
+    "executable_sha256": "da3b322b767a2e9cfab2c63f33c09f75b0d489a5b5b4ab4933f0c2f7d1828f77"
+  },
+  "validator": {
+    "name": "tools/facet_receipt.py",
+    "schema": "sc-neurocore.facet-receipt.v2",
+    "execution_contract": "pytest-junit.v1",
+    "junit_xml": "<testsuites name=\"pytest tests\"><testsuite name=\"pytest\" errors=\"0\" failures=\"0\" skipped=\"0\" tests=\"7\" time=\"10.531\" timestamp=\"2026-12-30T00:32:41.166696+01:00\"><properties><property name=\"facet_runtime.implementation\" value=\"CPython\" /><property name=\"facet_runtime.python\" value=\"3.14.11\" /><property name=\"facet_runtime.executable_sha256\" value=\"da3b322b767a2e9cfab2c63f33c09f75b0d489a5b5b4ab4933f0c2f7d1828f77\" /><property name=\"facet_runtime.pytest\" value=\"9.2.0\" /><property name=\"equation.amari\" value=\"Q16.16 (32-bit signed), function_lowering=lut-v1\" /><property name=\"equation.amari\" value=\"Q16.16 (32-bit signed), function_lowering=v2\" /><property name=\"equation.amari\" value=\"Q16.16 (32-bit signed), function_lowering=lut-v1\" /><property name=\"equation.amari\" value=\"Q16.16 (32-bit signed), function_lowering=v2\" /></properties><testcase classname=\"tests.test_cosim_amari_field\" name=\"test_q1616_rtl_is_bit_exact_and_tracks_source_field\" time=\"0.183\" /><testcase classname=\"tests.test_wide_function_units\" name=\"test_wide_catalogue_model_matches_generated_kernels[amari_field--0.5]\" time=\"0.947\" /><testcase classname=\"tests.test_wide_function_units\" name=\"test_wide_catalogue_model_matches_generated_kernels[amari_field-0.5]\" time=\"0.940\" /><testcase classname=\"tests.test_native_equation\" name=\"test_native_amari_scalar_field[-0.5-lut-v1]\" time=\"0.891\" /><testcase classname=\"tests.test_native_equation\" name=\"test_native_amari_scalar_field[-0.5-v2]\" time=\"0.993\" /><testcase classname=\"tests.test_native_equation\" name=\"test_native_amari_scalar_field[0.5-lut-v1]\" time=\"0.841\" /><testcase classname=\"tests.test_native_equation\" name=\"test_native_amari_scalar_field[0.5-v2]\" time=\"0.935\" /></testsuite></testsuites>",
+    "public_projection": "repository-relative-execution.v1"
+  },
+  "outcome": "passed",
+  "exit_code": 0,
+  "counts": {
+    "collected": 7,
+    "passed": 7,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "recorded_at": "2026-12-29T23:32:52Z",
+  "notes": "",
+  "receipt_sha256": "dcfe9f34246e6228fd9d27f5ec21d58764588b6533519deba2c6ea1ba522f591"
+}
