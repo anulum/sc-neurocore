@@ -8,11 +8,14 @@
 
 // @vitest-environment happy-dom
 
+import { resolveObjectURL } from "node:buffer";
+import { createHash } from "node:crypto";
+
 import type { Window } from "happy-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 
-import { fetchTrainingStatus, startTraining, stopTraining } from "../api/client";
+import { fetchStudioJobArtifact, fetchTrainingStatus, startTraining, stopTraining } from "../api/client";
 import { jobReaches, startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import { useStudioStore } from "../stores/studio";
 import { connectStudioTrainingEventSource } from "../studioTrainingStream";
@@ -55,6 +58,8 @@ beforeEach(async () => {
 
 afterEach(async () => {
   root.unmount();
+  await useStudioStore.getState().logoutBrowserUser();
+  await dom.happyDOM.waitUntilComplete();
   await dom.happyDOM.abort();
   host.remove();
   useStudioStore.setState(initial, true);
@@ -132,4 +137,78 @@ it("gives the restored weights of a finished run to one started after them", asy
   expect([finished, running]).not.toContain(started);
   await give(started);
   await stopTraining(started);
+});
+
+it("imports the checkpoint saved by the panel and verifies its registered weights", async () => {
+  await choose(finished, "completed");
+  const registration = (await fetchTrainingStatus(finished)).artifacts
+    ?.find((file) => file.relative_path === "training/model_state.pt");
+  if (!registration) throw new Error("The completed run has no registered weights.");
+  const weights = await fetchStudioJobArtifact(finished, registration.relative_path);
+  const digest = createHash("sha256").update(new Uint8Array(await weights.arrayBuffer())).digest("hex");
+  expect(registration.sha256).toBe(digest);
+  expect(registration.size_bytes).toBe(weights.size);
+  const badge = host.querySelector<HTMLElement>('[role="status"]');
+  expect(badge?.style.color).toBe("#4fc3f7");
+
+  const saved: { name: string; text: Promise<string> }[] = [];
+  const keep = (event: Event) => {
+    const link = event.target;
+    if (!(link instanceof HTMLAnchorElement) || link.download === "") return;
+    // The real anchor is live only during the click. Keep this test page on the monitor.
+    event.preventDefault();
+    const contents = resolveObjectURL(link.href);
+    if (!contents) throw new Error("The exported checkpoint has no readable bytes.");
+    saved.push({ name: link.download, text: contents.text() });
+  };
+  document.addEventListener("click", keep, true);
+  try {
+    press("Export checkpoint");
+    await expect.poll(() => saved).toHaveLength(1);
+  } finally {
+    document.removeEventListener("click", keep, true);
+  }
+  const [file] = saved;
+  if (!file) throw new Error("No checkpoint was saved.");
+  expect(file.name).toBe(`training_checkpoint_${finished}.json`);
+  const json = await file.text;
+  expect(JSON.parse(json)).toMatchObject({
+    job_id: finished,
+    status: "completed",
+    weight_checkpoint: { weights_artifact: registration },
+  });
+
+  const input = host.querySelector('input[aria-label="Import training checkpoint file"]');
+  if (!(input instanceof HTMLInputElement)) throw new Error("Missing checkpoint input.");
+  let opened = 0;
+  input.addEventListener("click", () => { opened += 1; });
+  press("Import checkpoint");
+  expect(opened).toBe(1);
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+  expect(picker().value).toBe(finished);
+  expect(host.textContent).not.toContain("Verify weights");
+
+  const transfer = new DataTransfer();
+  transfer.items.add(new File([json], file.name, { type: "application/json" }));
+  input.files = transfer.files;
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+  await shows(() => host.textContent.includes("Verify weights"));
+  expect(host.querySelector('[role="status"]')?.textContent).toBe("Training checkpoint:completed");
+  // The checkpoint names the same job as a real option, but the page shows
+  // the imported snapshot. No retained run is selected on its behalf.
+  expect([...picker().options].map((option) => option.value)).toEqual(expect.arrayContaining([finished, running]));
+  expect(picker().value).toBe("");
+  expect(picker().selectedOptions[0]?.textContent).toBe("Choose a run");
+  const field = (name: string) => [...host.querySelectorAll("span")].find((item) => item.textContent === name)
+    ?.nextElementSibling?.textContent;
+  expect(field("Registered files")).toBe("unavailable");
+  expect(field("Verified")).toBe("pending");
+
+  press("Verify weights");
+  await expect.poll(() => field("Verified")).toBe(digest.slice(0, 12));
+  expect(useStudioStore.getState()).toMatchObject({
+    trainingWeightRestorePlan: { source_job_id: finished, weights_artifact: registration },
+    trainingWeightRestoreVerification: { actual_sha256: digest },
+    error: null,
+  });
 });

@@ -40,19 +40,18 @@ describe("TrainingMonitor", () => {
     expect(html).toContain("Refresh runs");
   });
 
-  it("renders path-free training evidence metadata for submitted jobs", () => {
+  it("labels the submitted run’s registered files alongside its evidence", () => {
     const html = renderToStaticMarkup(
       <TrainingEvidenceStrip
         evidence={{
           actionKind: "studio.training.run",
           classification: "training",
           configSummary: "synthetic, 4 epochs, superspike, 16 steps",
-          evidenceArtifact: "training/evidence.json",
+          registeredFiles: "training/status.json / training/evidence.json",
           jobId: "sj_training",
           latestEpoch: "2",
           replayRoute: "POST /api/training/start",
           status: "completed",
-          statusArtifact: "training/status.json",
         }}
       />,
     );
@@ -62,6 +61,7 @@ describe("TrainingMonitor", () => {
     expect(html).toContain("studio.training.run");
     expect(html).toContain("sj_training");
     expect(html).toContain("POST /api/training/start");
+    expect(html).toContain("Registered files");
     expect(html).toContain("training/status.json / training/evidence.json");
     expect(html).toContain("synthetic, 4 epochs, superspike, 16 steps");
     expect(html).toContain("Epoch");

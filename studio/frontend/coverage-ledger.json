@@ -594,10 +594,10 @@
       "branches": 100
     },
     "src/components/TrainingMonitor.tsx": {
-      "statements": 97.5,
-      "branches": 93.93,
-      "reason": "The default frontend cohort leaves 3 statements and 10 branches unexercised.",
-      "todo": "Open live training with completed, stopped and restored jobs and verify progress and retained result display."
+      "statements": 99.24,
+      "branches": 98.9,
+      "reason": "The two chart calls require at least one epoch, and a selected ID that matches a decoded run cannot be null.",
+      "todo": "Keep both guards. Check the account switch after a plotted epoch in TrainingMonitorFiles, rejection of a null run ID in studioTrainingRecovery and the empty picker after import in TrainingMonitorWeights. Exercise the guarded outcomes if either contract changes."
     },
     "src/components/TrainingPreregistrationInput.tsx": {
       "statements": 100,

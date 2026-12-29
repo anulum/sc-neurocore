@@ -8,8 +8,9 @@
 
 """Seal how a training job ended, whether it ran or was refused before running.
 
-Every job that ends leaves ``training/status.json`` and an evidence manifest
-over it in its sandbox; this module is the one place both are written.
+Workers that reach this step write ``training/status.json`` and its evidence
+manifest in the job sandbox. On failure, the files can remain private to
+the worker. The supervisor's record lists the files available for download.
 """
 
 from __future__ import annotations
@@ -37,11 +38,12 @@ def seal_training_status(
     ----------
     context : StudioJobContext
         Job sandbox receiving both artifacts.
-    status_payload : dict
+    status_payload : dict[str, object]
         The path-free public status.
-    status : {'completed', 'failed', 'cancelled'}
-        How the job ended, as the evidence manifest records it.
-    error_message : str or None
+    status : EvidenceStatus
+        The worker reports completion, failure or cancellation. The manifest
+        format also accepts ``timed_out``.
+    error_message : str | None
         The failure, when there is one.
     """
     status_artifact = context.write_artifact(
@@ -74,10 +76,9 @@ def write_refused_evidence(context: StudioJobContext, message: str) -> None:
 
     Notes
     -----
-    A refused configuration never builds a model, so there is no weight
-    checkpoint and no event log to publish — only the reason. Writing it
-    keeps the sandbox's account complete: every job that ends has an
-    evidence artifact saying how.
+    A refused configuration never builds a model. Only the reason is
+    recorded here. The worker can leave that record in its sandbox even
+    when the supervisor registers no files for the failed job.
     """
     message = public_job_error(message) or GENERIC_JOB_FAILURE
     seal_training_status(

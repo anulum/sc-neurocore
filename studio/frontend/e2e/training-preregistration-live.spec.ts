@@ -6,9 +6,12 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Preregistered training criterion against the live Studio
 
+import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 
 import { expect, test, type Page } from "@playwright/test";
+
+import type { TrainingJobStatus } from "../src/api/client";
 
 test.describe.configure({ mode: "serial" });
 
@@ -54,6 +57,36 @@ async function trainWithCriterion(page: Page, metric: "val_accuracy" | "val_loss
 }
 
 /**
+ * Match the visible files against the service record and the bytes it serves.
+ *
+ * @param page - The training monitor showing the completed run.
+ * @param jobId - The run returned by the original start request.
+ */
+async function expectRegisteredFiles(page: Page, jobId: string): Promise<void> {
+  const status = await page.request.get(`/api/training/status/${jobId}`);
+  expect(status.ok()).toBe(true);
+  const job = await status.json() as TrainingJobStatus;
+  expect(job).toMatchObject({ job_id: jobId, status: "completed" });
+  const files = job.artifacts;
+  if (!files) throw new Error("The completed run has no file inventory.");
+  const names = files.map((file) => file.relative_path);
+  expect([...names].sort()).toEqual([
+    "training/events.jsonl", "training/evidence.json", "training/model_state.json",
+    "training/model_state.pt", "training/status.json",
+  ]);
+  const summary = page.getByText("Registered files", { exact: true }).locator("..");
+  await expect(summary.getByText(names.join(" / "), { exact: true })).toBeVisible();
+  for (const file of files) {
+    const download = await page.request.get(`/api/studio/jobs/${jobId}/artifacts/${file.relative_path}`);
+    expect(download.ok(), file.relative_path).toBe(true);
+    const bytes = await download.body();
+    expect(bytes.byteLength, file.relative_path).toBeGreaterThan(0);
+    expect(file.size_bytes, file.relative_path).toBe(bytes.byteLength);
+    expect(file.sha256, file.relative_path).toBe(createHash("sha256").update(bytes).digest("hex"));
+  }
+}
+
+/**
  * Submit a file through the monitor and wait for the service's decision.
  *
  * @param page - The open Training Monitor.
@@ -77,6 +110,7 @@ test("a met criterion is reported as met after the live run", async ({ page }) =
   // event it listed the finished run as still running until Refresh.
   await expect(page.getByLabel("Retained run", { exact: true }).locator(`option[value="${jobId}"]`))
     .toHaveText(new RegExp(`^${jobId} · completed`));
+  await expectRegisteredFiles(page, jobId);
 });
 
 test("numbers typed with an exponent reach the run as they were typed", async ({ page }) => {
@@ -115,6 +149,7 @@ test("a missed criterion is reported as missed and survives selecting the retain
   await page.getByLabel("Retained run", { exact: true }).selectOption(jobId);
   await expect(page.getByRole("status", { name: "Preregistered verdict" }))
     .toContainText("Criterion missed: validation loss ≤ 0, observed");
+  await expectRegisteredFiles(page, jobId);
 });
 
 test("a refused checkpoint leaves the edited criterion intact until the original is imported", async ({ page }, testInfo) => {
@@ -146,6 +181,9 @@ test("a refused checkpoint leaves the edited criterion intact until the original
 
   expect(await importCheckpoint(page, original)).toBe(200);
   await expect(page.getByText("checkpoint:completed", { exact: true }).first()).toBeVisible();
+  const importedFiles = page.getByText("Registered files", { exact: true }).locator("..");
+  await expect(importedFiles.getByText("unavailable", { exact: true })).toBeVisible();
+  await expect(importedFiles).not.toContainText("training/");
   await expect(error).toHaveCount(0);
   await expect(verdict).toHaveCount(0);
   await expect(threshold).toHaveValue("1");

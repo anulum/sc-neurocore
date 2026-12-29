@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6930
+expected_file_count = 6932
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -27779,3 +27779,11 @@ rationale = "Compare arithmetic reports across integrators, resets and threshold
 [[file]]
 path = "tests/test_equation_arithmetic_targets.py"
 rationale = "Compare every Q8.8 drive with emitted Verilog, native IR, C and Rust."
+
+[[file]]
+path = "tests/studio_training_handoff.py"
+rationale = "Run the supervisor and observe the handover of training files after a stop request."
+
+[[file]]
+path = "tests/test_studio_training_artifacts.py"
+rationale = "Verify that the training service lists only the files registered for the selected run."

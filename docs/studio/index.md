@@ -725,9 +725,13 @@ runtime features:
   parent-process control and observation surface for the Training Monitor.
   Process workers append live `config`, `epoch`, and terminal rows to
   `training/events.jsonl`; the parent SSE stream tails that path-confined
-  event log before it is declared as a terminal artifact. Terminal training
-  jobs also write `training/status.json` and `training/evidence.json`; the
-  evidence manifest uses
+  event log before the worker registers it. When a training worker records
+  its outcome, it writes `training/status.json` and `training/evidence.json`.
+  A failed worker can leave these files in its sandbox without registering
+  them for download. Check `artifacts` in `/api/training/jobs` or
+  `/api/training/status/{job_id}` for the registered files. The list stays
+  null until the supervisor records the outcome. An empty list means the
+  job ended without any registered files. The evidence manifest uses
   `studio.action-evidence.v1` and records terminal status, action kind, replay
   route, job ID, evidence classification, status payload SHA-256, and status
   artifact metadata without local paths or secret material. Once the verified

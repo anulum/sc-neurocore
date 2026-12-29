@@ -105,6 +105,16 @@ it("announces each state of a run once, from the start to the stop", async () =>
   // The word "Training" is spoken only; the badge shows the bare state.
   const [state] = [...host.querySelectorAll('[role="status"]')].filter(({ textContent }) => textContent === "Training stopped");
   expect(state?.querySelector(".visually-hidden")?.textContent).toBe("Training ");
+  if (!(state instanceof HTMLElement)) throw new Error("Missing stopped badge.");
+  expect(state.style.color).toBe("var(--text-muted)");
+  const id = useStudioStore.getState().trainingJobId;
+  if (id === null) throw new Error("The stopped run has no identity.");
+  await expect.poll(async () => (await fetchTrainingStatus(id)).artifacts).toBeInstanceOf(Array);
+  const { artifacts } = await fetchTrainingStatus(id);
+  if (!artifacts) throw new Error("The service lost the inventory of the stopped run.");
+  const files = artifacts.length ? artifacts.map((file) => file.relative_path).join(" / ") : "none registered";
+  const label = [...host.querySelectorAll("span")].find((item) => item.textContent === "Registered files");
+  await expect.poll(() => label?.nextElementSibling?.textContent).toBe(files);
 });
 
 describe("after the loss of a run", () => {
@@ -143,6 +153,10 @@ describe("after the loss of a run", () => {
     picker().dispatchEvent(new Event("change", { bubbles: true }));
     await shows(() => announced().includes("Training unknown"));
     expect(host.textContent).toContain("Run status is uncertain; refresh runs to reconnect");
+    const badge = host.querySelector<HTMLElement>('[role="status"]');
+    expect(badge?.style.color).toBe("#ffc107");
+    const label = [...host.querySelectorAll("span")].find((item) => item.textContent === "Registered files");
+    expect(label?.nextElementSibling?.textContent).toBe("unavailable");
     expect(button("Train")).toBeUndefined();
     expect([button("Stop")?.disabled, button("Stop")?.title]).toEqual([true, "Refresh to confirm the run before stopping"]);
     expect(button("Resume from checkpoint")?.disabled).toBe(true);

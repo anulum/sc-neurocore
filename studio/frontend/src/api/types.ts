@@ -2221,9 +2221,7 @@ export interface TrainingEpochMetrics {
 }
 
 /** Where a training run got to, and its final numbers if it finished. */
-export interface TrainingJobStatus {
-  job_id: string;
-  status: string;
+export interface TrainingJobStatus extends Pick<TrainingJobSummary, "job_id" | "status" | "artifacts"> {
   error: string | null;
   final_metrics: Record<string, number> | null;
   preregistration_verdict?: TrainingPreregistrationVerdict | null;
@@ -2375,6 +2373,8 @@ export interface TrainingJobSummary {
   job_id: string;
   status: string;
   config: ResolvedTrainingConfig | null;
+  /** Final inventory, empty if no files were registered. Null while open, absent on older services. */
+  artifacts?: StudioJobArtifact[] | null;
 }
 
 /** Which sign a population's outgoing weights take. */

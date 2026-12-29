@@ -83,10 +83,13 @@ beforeAll(async () => {
 beforeEach(async () => {
   dom.happyDOM.setURL(origin);
   await get().loadTrainingJobs();
-  const listed = get().trainingJobs;
   await get().selectTrainingJob(asked);
-  // The events of a finished run end with a last reading of the list, which no case must take for its own.
-  await expect.poll(() => get().trainingJobs !== listed && !get().trainingJobsLoading, { interval: 20 }).toBe(true);
+  // Selection can update the inventory itself. Wait for the actual epoch and
+  // the final list read before comparing the whole page across a refusal.
+  const selected = get().trainingJobs;
+  await expect.poll(() => get().trainingEpochs.map((row) => row.epoch)).toEqual([0]);
+  await expect.poll(() => get().trainingJobs !== selected && !get().trainingJobsLoading).toBe(true);
+  await dom.happyDOM.waitUntilComplete();
   get().setTrainingConfig("epochs", 1);
   expect(get()).toMatchObject({ trainingJobId: asked, trainingStatus: "completed", trainingJobsError: null, error: null });
 });

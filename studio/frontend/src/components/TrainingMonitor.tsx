@@ -188,19 +188,21 @@ function LayerRateBar({ name, rate }: { name: string; rate: number }) {
  */
 export function TrainingEvidenceStrip({ evidence }: { evidence: TrainingEvidenceModel }) {
   return (
-    <EvidenceSummaryStrip
-      variant="banner"
-      items={[
-        { label: "Evidence", value: evidence.classification },
-        { label: "Action", value: evidence.actionKind },
-        { label: "Job", value: evidence.jobId },
-        { label: "Status", value: evidence.status },
-        { label: "Replay", value: evidence.replayRoute },
-        { label: "Artifacts", value: `${evidence.statusArtifact} / ${evidence.evidenceArtifact}` },
-        { label: "Config", value: evidence.configSummary },
-        { label: "Epoch", value: evidence.latestEpoch },
-      ]}
-    />
+    <div style={{ overflowWrap: "anywhere" }}>
+      <EvidenceSummaryStrip
+        variant="banner"
+        items={[
+          { label: "Evidence", value: evidence.classification },
+          { label: "Action", value: evidence.actionKind },
+          { label: "Job", value: evidence.jobId },
+          { label: "Status", value: evidence.status },
+          { label: "Replay", value: evidence.replayRoute },
+          { label: "Registered files", value: evidence.registeredFiles },
+          { label: "Config", value: evidence.configSummary },
+          { label: "Epoch", value: evidence.latestEpoch },
+        ]}
+      />
+    </div>
   );
 }
 
@@ -540,6 +542,7 @@ export default function TrainingMonitor() {
     trainingStatus,
     trainingJobId === null ? trainingConfig : trainingObservedConfig,
     latestEpoch,
+    trainingJobsError === null && !trainingJobsLoading ? trainingJobs : null,
   );
 
   return (

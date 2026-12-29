@@ -267,7 +267,9 @@ def _get_training_status(
             return {"error": f"Job {job_id} not found"}
         _sync_proxy_job(job, record.status, record.error, record.result)
         return _status_with_evidence_summary(
-            job._public_status(), build_training_evidence_summary(record, job_manager.read_artifact)
+            job._public_status(),
+            record,
+            build_training_evidence_summary(record, job_manager.read_artifact),
         )
     if not _owner_allowed(job.owner, actor=actor, is_admin=is_admin):
         return {"error": f"Job {job_id} not found"}
@@ -292,6 +294,7 @@ def _list_jobs(
                 "job_id": r.job_id,
                 "status": _training_status_from_platform_status(r.status, r.result),
                 "config": r.training_config,
+                "artifacts": _training_artifacts(r),
             }
             for r in records
             if is_training_run(r) and _owner_allowed(r.owner, actor=actor, is_admin=is_admin)
@@ -403,15 +406,29 @@ def _status_from_platform_record(
             "status": _training_status_from_platform_status(record.status, record.result),
             "weight_checkpoint": weight_checkpoint if isinstance(weight_checkpoint, dict) else None,
         },
+        record,
         evidence_summary,
     )
 
 
+def _training_artifacts(record: StudioJobRecord) -> list[dict[str, int | str]] | None:
+    """Return registered files only once the supervisor has closed the run.
+
+    The monitor calls both a pending stop and a finished cancellation "stopped".
+    Only the ledger can distinguish an unfinished inventory from an empty one.
+    """
+    if record.status not in TERMINAL_STATUSES:
+        return None
+    return [artifact.to_public_dict() for artifact in record.artifacts]
+
+
 def _status_with_evidence_summary(
     status: dict[str, Any],
+    record: StudioJobRecord,
     evidence_summary: dict[str, object] | None,
 ) -> dict[str, Any]:
-    """Attach path-free evidence metadata to a public training status."""
-    if evidence_summary is None:
-        return status
-    return {**status, "evidence_summary": evidence_summary}
+    """Attach registered files and any evidence summary to a public status."""
+    result = {**status, "artifacts": _training_artifacts(record)}
+    if evidence_summary is not None:
+        result["evidence_summary"] = evidence_summary
+    return result

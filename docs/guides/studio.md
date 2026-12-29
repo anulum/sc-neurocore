@@ -1706,22 +1706,30 @@ violated `limit`, the `projected` cost, and the `allowed` ceiling without local
 paths; a non-positive timestep is rejected the same way. Operator status echoes
 the three ceilings in `resource_limits`.
 
-Training start now submits work through the process-backed local worker manager;
-stop, status, and SSE stream routes retain the parent-process control and
-observation surface. The training monitor's SSE stream remains the live metric
-channel, while the panel surfaces the path-free action-evidence contract for
-the active run: evidence classification, action kind, job ID, terminal status,
-replay route, terminal artefact names, configuration summary, and latest
-epoch. The Admin queue records the bounded training job and its path-free
-terminal artefact manifest. Terminal training jobs write
-`training/status.json` and `training/evidence.json`; the latter uses the
-`studio.action-evidence.v1` contract to record the action kind, replay route,
-job ID, terminal status, evidence classification, status payload SHA-256, and
-status artefact metadata without exposing host-local paths or secrets. After
-the terminal evidence artefact is available, `/api/training/status/{job_id}`
-returns a `studio.training.evidence-summary.v1` operator summary containing the
-verified action kind, evidence classification, replay route, evidence artefact
-digest, and result artefact metadata.
+Studio starts a local worker process for a training run. The parent process
+handles stop requests, status checks and the live SSE stream. The Training
+Monitor shows the latest epoch, configuration, job ID, status, action kind,
+evidence classification and replay route. On reopening a failed run, the
+monitor shows the reason the service recorded for that run.
+
+**Registered files** lists the files the service can provide for the
+selected run. For retained runs, `/api/training/jobs` and the status route
+report these in `artifacts`. A stop request can leave that field `null`
+until the run ends. An empty list means the service registered no files.
+The monitor shows **unavailable** if it cannot read the list. The Admin
+queue also shows the job and its manifest.
+
+When the worker records the outcome, it writes `training/status.json` and
+`training/evidence.json`. If the worker fails, the files can stay in its
+working directory without becoming available for download. The evidence
+file uses `studio.action-evidence.v1` to record the action kind, replay
+route, job ID, terminal status, evidence classification, SHA-256 of the
+status payload and status file metadata. It omits local paths and secrets.
+When the service has the evidence file, `/api/training/status/{job_id}`
+returns a `studio.training.evidence-summary.v1` summary with the verified
+action kind, evidence classification, replay route, evidence file digest
+and result file metadata.
+
 Training checkpoint controls export `studio.training.checkpoint.v1` JSON from
 `/api/training/checkpoint/{job_id}` and import it through
 `/api/training/checkpoint/import`, validating both the config digest and the

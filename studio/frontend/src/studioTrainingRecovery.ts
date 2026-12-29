@@ -11,7 +11,7 @@ import { readTrainingPreregistration } from "./trainingPreregistration";
 import {
   CELL_DEFAULTS, CONVERSION_DATASETS, readTrainingModelKind, readTrainingTargetProfile,
 } from "./trainingRequest";
-import type { ResolvedTrainingConfig, TrainingJobSummary, TrainingWeightAttachResult } from "./api/client";
+import type { ResolvedTrainingConfig, StudioJobArtifact, TrainingJobSummary, TrainingWeightAttachResult } from "./api/client";
 import type { StudioProjectTrainingConfig } from "./studioProjectState";
 
 const TRAINING_STATUSES: ReadonlySet<string> = new Set([
@@ -157,6 +157,44 @@ export function readResolvedTrainingConfig(value: unknown): ResolvedTrainingConf
 }
 
 /**
+ * A requested stop can still end with a successful result or a failure.
+ *
+ * @param status - Public training status, which groups both kinds of stop.
+ * @param files - The record explicitly leaves this null during cancellation.
+ * @returns A pending stop until the supervisor confirms the outcome.
+ */
+function monitorStatus(status: string, files: unknown): string {
+  return status === "stopped" && files === null ? "stopping" : status;
+}
+
+/**
+ * Read a whole inventory of training files from a list or status response.
+ *
+ * A null inventory is still open. An absent or inconsistent one is unavailable.
+ * Do not turn an unreadable entry into a plausible shorter list of files.
+ *
+ * @param value - The files reported for one run.
+ * @returns The public metadata in registration order, or its availability.
+ */
+export function readTrainingArtifacts(value: unknown): StudioJobArtifact[] | null | undefined {
+  if (value === null) return null;
+  if (!Array.isArray(value)) return undefined;
+  const files: StudioJobArtifact[] = [];
+  const paths = new Set<string>();
+  for (const item of value) {
+    const file = record(item);
+    if (file === null) return undefined;
+    const { relative_path, size_bytes, sha256 } = file;
+    if (!nonemptyString(relative_path) || !/^training\/[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(relative_path)
+      || paths.has(relative_path) || !nonnegativeFinite(size_bytes) || !Number.isSafeInteger(size_bytes)
+      || !nonemptyString(sha256) || !/^[0-9a-f]{64}$/.test(sha256)) return undefined;
+    paths.add(relative_path);
+    files.push({ relative_path, size_bytes, sha256 });
+  }
+  return files;
+}
+
+/**
  * Decode the durable training list before it becomes UI evidence.
  *
  * Old ledger rows legitimately have no configuration. A malformed non-null
@@ -179,7 +217,9 @@ export function decodeTrainingJobSummaries(value: unknown): TrainingJobSummary[]
     if (data.config !== null && config === null) {
       throw new Error("Training job list contains an invalid configuration");
     }
-    return { job_id: data.job_id, status: data.status, config };
+    const row = { job_id: data.job_id, status: monitorStatus(data.status, data.artifacts), config };
+    const artifacts = readTrainingArtifacts(data.artifacts);
+    return artifacts === undefined ? row : { ...row, artifacts };
   });
 }
 
@@ -195,7 +235,7 @@ export function decodeTrainingRecoveryStatus(value: unknown, jobId: string): str
   if (data?.job_id !== jobId || !statusOf(data.status, TRAINING_STATUSES)) {
     throw new Error("Selected training job status is invalid");
   }
-  return data.status;
+  return monitorStatus(data.status, data.artifacts);
 }
 
 /**

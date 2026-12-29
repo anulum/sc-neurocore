@@ -10,11 +10,15 @@
 
 from __future__ import annotations
 
+from importlib.util import find_spec
+
 from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
 from sc_neurocore.studio.training_contract import resolve_training_config
 from pathlib import Path
 from typing import cast
 import time
+from tests.studio_training_handoff import returning_training
+from tools.host_limits import time_limit
 from tests.studio_training_support import (
     StudioJobCancelled,
     StudioJobContext,
@@ -84,34 +88,37 @@ class TestTrainingEndpoints:
         assert body["status"] != "stopping"
 
     def test_stop_endpoint_reads_retained_record_without_proxy(self, tmp_path: Path) -> None:
-        """A restarted API can report a durable training run without its proxy."""
-        settings = StudioRuntimeSettings(job_root_path=str(tmp_path / "jobs"))
-        app = create_app(settings)
-        manager = cast(StudioJobManager, app.state.studio_job_manager)
-        submitted = manager.submit(
-            kind="training",
-            owner="studio-training",
-            request_id=None,
-            task=lambda _context: {},
+        """Read the actual files of a durable run without its original proxy or config."""
+        settings = StudioRuntimeSettings(
+            job_root_path=str(tmp_path / "jobs"),
+            audit_log_path=str(tmp_path / "audit.jsonl"),
+            job_default_timeout_seconds=time_limit(900),
         )
-        assert manager.wait(submitted.job_id, timeout_seconds=5.0).status == "completed"
-        restarted_app = create_app(settings)
+        base = "http://127.0.0.1"
+        headers = {"sec-fetch-site": "none"}
+        first = create_app(settings)
+        with TestClient(first, base_url=base, headers=headers):
+            manager = cast(StudioJobManager, first.state.studio_job_manager)
+            with returning_training(manager, "studio-training") as job:
+                assert manager.record(job).training_config is None
+            record = manager.record(job)
+            expected = "completed" if find_spec("torch") is not None else "failed"
+            assert record.status == expected
+            files = [item.to_public_dict() for item in record.artifacts]
+            assert "training/status.json" in {item["relative_path"] for item in files}
 
-        response = TestClient(
-            restarted_app, base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"}
-        ).post("/api/training/stop", json={"job_id": submitted.job_id})
-        listed = TestClient(
-            restarted_app, base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"}
-        ).get("/api/training/jobs")
-
-        assert response.status_code == 200
-        assert response.json() == {"job_id": submitted.job_id, "status": "completed"}
-        assert listed.status_code == 200
-        assert {
-            "job_id": submitted.job_id,
-            "status": "completed",
-            "config": None,
-        } in listed.json()
+        with TestClient(create_app(settings), base_url=base, headers=headers) as restarted:
+            response = restarted.post("/api/training/stop", json={"job_id": job})
+            assert response.status_code == 200
+            assert response.json() == {"job_id": job, "status": expected}
+            listed = restarted.get("/api/training/jobs")
+            assert listed.status_code == 200
+            assert listed.json() == [
+                {"job_id": job, "status": expected, "config": None, "artifacts": files}
+            ]
+            selected = restarted.get(f"/api/training/status/{job}")
+            assert selected.status_code == 200
+            assert selected.json()["artifacts"] == files
 
     def test_stop_endpoint_maps_retained_cancelled_to_stopped(self, tmp_path: Path) -> None:
         """The public Stop route never leaks the platform's cancelled status."""
@@ -160,7 +167,10 @@ class TestTrainingEndpoints:
 
         assert response.status_code == 200
         assert response.json() == {"job_id": created.job_id, "status": "unknown"}
-        assert client.get(f"/api/training/status/{created.job_id}").json()["status"] == "unknown"
+        status = client.get(f"/api/training/status/{created.job_id}").json()
+        assert status["status"] == "unknown"
+        assert status["artifacts"] is None
+        assert client.get("/api/training/jobs").json()[0]["artifacts"] is None
 
     def test_status_endpoint(self, client: TestClient) -> None:
         """Return the current status of an existing training job."""
@@ -206,9 +216,10 @@ class TestTrainingEndpoints:
 
         assert status.status_code == 200
         assert status.json()["status"] == "interrupted"
+        assert status.json()["artifacts"] == []
         assert listed.status_code == 200
         assert listed.json() == [
-            {"job_id": created.job_id, "status": "interrupted", "config": config}
+            {"job_id": created.job_id, "status": "interrupted", "config": config, "artifacts": []}
         ]
 
     def test_jobs_endpoint(self, client: TestClient) -> None:

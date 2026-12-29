@@ -13,7 +13,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { chromium, expect, test, type Locator, type Page } from "@playwright/test";
-import type { SimulateResponse, TrainingJobStatus } from "../src/api/types";
+import type { SimulateResponse, TrainingJobStatus, TrainingJobSummary } from "../src/api/types";
 
 const state = {
   sourceMode: "ode", equations: ["du/dt = 1", "dv/dt = I"], threshold: "", reset: "",
@@ -216,6 +216,27 @@ async function rejectCheckpoint(page: Page, path: string): Promise<Locator> {
   return rejection;
 }
 
+/**
+ * Check both the selected inventory and what this installation can actually serve.
+ *
+ * @param page - The installed monitor.
+ * @param origin - Address of the current service process.
+ * @param id - The failed run, which could not start the trainer.
+ */
+async function expectNoRegisteredFiles(page: Page, origin: string, id: string): Promise<void> {
+  const files = page.getByText("Registered files", { exact: true }).locator("..");
+  await expect(files.getByText("none registered", { exact: true })).toBeVisible();
+  await expect(files).not.toContainText("training/");
+  const response = await page.request.get(origin + "/api/training/jobs");
+  expect(response.ok()).toBe(true);
+  const runs = await response.json() as TrainingJobSummary[];
+  expect(runs.filter((run) => run.job_id === id)).toMatchObject([{ status: "failed", artifacts: [] }]);
+  for (const name of ["training/status.json", "training/evidence.json"]) {
+    const file = await page.request.get(`${origin}/api/studio/jobs/${id}/artifacts/${name}`);
+    expect(file.status(), name).toBe(404);
+  }
+}
+
 test("the base installation explains the same failed run after the service restarts, even before replay",
   { tag: "@installed-journey:training-failure-reopen" }, async ({ browserName }, testInfo) => {
     expect(browserName).toBe("chromium");
@@ -240,7 +261,8 @@ test("the base installation explains the same failed run after the service resta
         expect(status.ok()).toBe(true);
         return await status.json() as TrainingJobStatus;
       };
-      await expect.poll(read).toMatchObject({ job_id: id, status: "failed" });
+      await expect.poll(read).toMatchObject({ job_id: id, status: "failed", artifacts: [] });
+      await expectNoRegisteredFiles(page, instance.origin, id);
       const reason = (await read()).error;
       if (!reason) throw new Error("The failed training run gave no reason.");
       expect(reason).toContain("PyTorch");
@@ -267,7 +289,8 @@ test("the base installation explains the same failed run after the service resta
         sendStatus();
         const stored = await status;
         expect(stored.ok()).toBe(true);
-        expect(await stored.json()).toMatchObject({ job_id: id, status: "failed", error: reason });
+        expect(await stored.json()).toMatchObject({ job_id: id, status: "failed", error: reason, artifacts: [] });
+        await expectNoRegisteredFiles(page, instance.origin, id);
         await expect(page.getByLabel("Retained run", { exact: true })).toHaveValue(id);
         await expect(message).toHaveText(reason + " Dismiss");
         await expect(rejection).toBeVisible();
@@ -287,6 +310,7 @@ test("the base installation explains the same failed run after the service resta
       const refreshed = page.waitForResponse(reply => new URL(reply.url()).pathname === "/api/training/jobs");
       await page.getByRole("button", { name: "Refresh runs", exact: true }).click();
       expect((await refreshed).ok()).toBe(true);
+      await expectNoRegisteredFiles(page, instance.origin, id);
       await expect(page.getByLabel("Retained run", { exact: true })).toHaveValue(id);
       await expect(message).toHaveCount(0);
       await expect(rejection).toBeVisible();

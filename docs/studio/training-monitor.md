@@ -208,6 +208,32 @@ seeded real-Torch regression pins the established metrics, architecture,
 parameter count, and learned tensor-state digest while the algorithm remains
 unchanged.
 
+### Registered files
+
+**Registered files** lists the relative names the service recorded for the
+selected run. A job ID alone tells you nothing about which files exist.
+A successful run can leave weights and metrics. A failed worker can write
+diagnostics in its own directory even when the service has no files to
+offer for download.
+
+The status and list routes return the same `artifacts` field for a run the
+caller can see. Each entry gives its `relative_path`, `size_bytes` and
+`sha256`. Studio reads these values from the job record. To check the
+contents, download the file and compare its length and digest.
+
+| Record | What the monitor shows |
+| --- | --- |
+| Finished run with files | The recorded names in order |
+| Finished run with an empty array | **none registered** |
+| Running or cancelling with `artifacts: null` | **pending** |
+| Unknown state, missing or unreadable inventory, or failed refresh | **unavailable** |
+
+The status and list routes report `stopped` during cancellation. When the
+inventory is still null, the monitor shows `stopping` and follows the run
+until the supervisor records its outcome. A failed refresh hides the last
+file names. **Refresh runs** checks them again. Importing a checkpoint
+does not establish that its source files exist on this service.
+
 Completed jobs expose a Training Monitor evidence summary for
 `training/evidence.json`, result artifacts, replay route, and terminal status
 without host-local paths. The summary validates `training` evidence
@@ -522,11 +548,11 @@ not execution on the target. A spiking run naming a target is refused.
 | GET | `/api/training/target-profiles` | List hardware profiles a conversion run can be calibrated for |
 | POST | `/api/training/start` | Start a training job |
 | POST | `/api/training/stop` | Stop a running job |
-| GET | `/api/training/status/{job_id}` | Query job status |
+| GET | `/api/training/status/{job_id}` | Read the run status and registered files |
 | GET | `/api/training/checkpoint/{job_id}` | Export portable checkpoint JSON |
 | POST | `/api/training/checkpoint/import` | Validate checkpoint and restore config |
 | GET | `/api/training/stream/{job_id}` | SSE metric stream |
-| GET | `/api/training/jobs` | List retained training jobs in creation order; pre-v7 rows have `config: null` |
+| GET | `/api/training/jobs` | List retained training jobs and their registered files in creation order. Rows before version 7 have `config: null` |
 | POST | `/api/studio/training/weight-restore` | Materialize and verify weights (admin) |
 | POST | `/api/studio/training/weight-restore/attach` | Warm-start a job from verified weights (admin) |
 | POST | `/api/studio/training/weight-restore/attach/live` | Live-attach verified weights into a running job (admin) |

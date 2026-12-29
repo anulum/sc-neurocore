@@ -34,6 +34,7 @@ import {
   decodeTrainingStopResult,
   isTrainingTerminalStatus,
   observedTrainingConfig,
+  readTrainingArtifacts,
 } from "../studioTrainingRecovery";
 import { readTrainingPreregistrationVerdict } from "../trainingPreregistration";
 import { readTrainingTargetProfiles, trainingRequestBody } from "../trainingRequest";
@@ -172,7 +173,7 @@ export function createStudioTrainingActions(
         if (!isTrainingTerminalStatus(get().trainingStatus)) {
           set(trainingStreamErrorState(message));
         }
-        void get().loadTrainingJobs();
+        void listUntilTerminal(jobId, stillSelected);
       },
       onTerminal: (status) => {
         if (!stillSelected()) return;
@@ -215,7 +216,7 @@ export function createStudioTrainingActions(
     try {
       for (let reads = 1; stillSelected(); reads += 1) {
         const status = await apiFetchTrainingStatus(jobId);
-        if (isTrainingTerminalStatus(status.status)) {
+        if (isTrainingTerminalStatus(decodeTrainingRecoveryStatus(status, jobId))) {
           if (stillSelected() && completed) {
             set({
               trainingPreregistrationVerdict: readTrainingPreregistrationVerdict(status.preregistration_verdict),
@@ -271,6 +272,7 @@ export function createStudioTrainingActions(
       return;
     }
     const version = ++trainingSelectionVersion;
+    const listAtSelection = trainingListVersion;
     try {
       const retained = await apiFetchTrainingStatus(jobId);
       const status = decodeTrainingRecoveryStatus(retained, jobId);
@@ -278,9 +280,13 @@ export function createStudioTrainingActions(
       const observedConfig = observedTrainingConfig(selected.config);
       const verdict = readTrainingPreregistrationVerdict(retained.preregistration_verdict);
       const conversion = readTrainingConversionResult(retained.final_metrics);
+      const artifacts = readTrainingArtifacts(retained.artifacts);
       set({
         ...trainingRecoveredState(jobId, status, observedConfig, verdict, conversion, retained.error),
-        trainingJobsError: null,
+        // A list refresh replaces the row. Keep its newer inventory if this reply came late.
+        trainingJobs: get().trainingJobs.map((row) => row === selected ? { ...row, status, artifacts } : row),
+        // A status reply cannot clear the error from a newer list request.
+        trainingJobsError: listAtSelection === trainingListVersion ? null : get().trainingJobsError,
       });
       observeTrainingStream(jobId);
     } catch (error) {

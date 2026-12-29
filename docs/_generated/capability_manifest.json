@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6130
+    "test_files": 6132
   },
   "documentation": {
     "public_pages": [
@@ -3842,6 +3842,7 @@
       "tests/studio_syscall_support.py",
       "tests/studio_templates_support.py",
       "tests/studio_training_evidence_support.py",
+      "tests/studio_training_handoff.py",
       "tests/studio_training_support.py",
       "tests/studio_training_weights_support.py",
       "tests/studio_worker_guard_support.py",
@@ -8830,6 +8831,7 @@
       "tests/test_studio_trace_import.py",
       "tests/test_studio_trace_projection.py",
       "tests/test_studio_training_architecture.py",
+      "tests/test_studio_training_artifacts.py",
       "tests/test_studio_training_attach_failures.py",
       "tests/test_studio_training_authz_and_sse.py",
       "tests/test_studio_training_checkpoint.py",

@@ -62360,11 +62360,12 @@ Parameters
 ----------
 context : StudioJobContext
     Job sandbox receiving both artifacts.
-status_payload : dict
+status_payload : dict&#91;str, object&#93;
     The path-free public status.
-status : {'completed', 'failed', 'cancelled'}
-    How the job ended, as the evidence manifest records it.
-error_message : str or None
+status : EvidenceStatus
+    The worker reports completion, failure or cancellation. The manifest
+    format also accepts ``timed_out``.
+error_message : str | None
     The failure, when there is one.
 
 ### Function `write_refused_evidence(context, message)`
@@ -62380,10 +62381,9 @@ message : str
 
 Notes
 -----
-A refused configuration never builds a model, so there is no weight
-checkpoint and no event log to publish — only the reason. Writing it
-keeps the sandbox's account complete: every job that ends has an
-evidence artifact saying how.
+A refused configuration never builds a model. Only the reason is
+recorded here. The worker can leave that record in its sandbox even
+when the supervisor registers no files for the failed job.
 
 ---
 

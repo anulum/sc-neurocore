@@ -134,6 +134,13 @@ An `unknown` run has uncertain liveness; refresh before starting or stopping
 another run under that selection. Reattachment does not qualify new training
 for an experiment edited since the run was submitted.
 
+**Registered files** lists the files Studio recorded for the selected run.
+A failed run can leave no files. The monitor shows **none registered** in
+that case. **Pending** means the run has yet to start or finish. A stop
+request can still be followed by a result. If the list is **unavailable**,
+use **Refresh runs** to try again. When viewing an imported checkpoint,
+select the original retained run to see its files.
+
 ### Checkpoints and continuation
 
 A portable checkpoint can restore recorded configuration. Full weight restore

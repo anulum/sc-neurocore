@@ -6,6 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — retained Training Monitor recovery tests
 
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
 import eventData from "./studioEventTrainingData.fixture.json";
@@ -33,6 +34,55 @@ const retainedConfig = {
 };
 
 describe("retained Training Monitor recovery", () => {
+  it("retains empty, unfinished and historical inventories as distinct records", () => {
+    const job = { job_id: "sj_new", status: "stopped", config: null };
+    const [stopping, withoutFiles, historical] = decodeTrainingJobSummaries([
+      { ...job, artifacts: null },
+      { ...job, job_id: "sj_empty", status: "failed", artifacts: [] },
+      { ...job, job_id: "sj_old" },
+    ]);
+    expect(stopping).toMatchObject({ status: "stopping", artifacts: null });
+    expect(decodeTrainingRecoveryStatus({ ...job, artifacts: null }, job.job_id)).toBe("stopping");
+    expect(decodeTrainingRecoveryStatus({ ...job, artifacts: [] }, job.job_id)).toBe("stopped");
+    expect(decodeTrainingRecoveryStatus(job, job.job_id)).toBe("stopped");
+    expect(withoutFiles?.artifacts).toEqual([]);
+    expect(historical).not.toHaveProperty("artifacts");
+  });
+
+  it("keeps a run readable without publishing a partial or ambiguous file inventory", () => {
+    const log = { relative_path: "training/events.jsonl", size_bytes: 0, sha256: createHash("sha256").digest("hex") };
+    const run = { job_id: "sj_log", status: "completed", config: null };
+    const [unreadable, duplicate, outside, nonfile, invalidPath] = decodeTrainingJobSummaries([
+      { ...run, artifacts: [log, null] },
+      { ...run, job_id: "sj_dupe", artifacts: [log, { ...log, size_bytes: 1 }] },
+      { ...run, job_id: "sj_path", artifacts: [log, { ...log, relative_path: "../events.jsonl" }] },
+      { ...run, job_id: "sj_type", artifacts: { log } },
+      { ...run, job_id: "sj_name", artifacts: [{ ...log, relative_path: ["training/events.jsonl"] }] },
+    ]);
+    expect(unreadable).toEqual(run);
+    expect(duplicate).not.toHaveProperty("artifacts");
+    expect(outside).not.toHaveProperty("artifacts");
+    expect(nonfile).not.toHaveProperty("artifacts");
+    expect(invalidPath).not.toHaveProperty("artifacts");
+  });
+
+  it("refuses file sizes that lose bytes and digests that could not identify the content", () => {
+    const log = { relative_path: "training/events.jsonl", size_bytes: 0, sha256: createHash("sha256").digest("hex") };
+    const run = { status: "completed", config: null };
+    const [valid, negative, rounded, short, array] = decodeTrainingJobSummaries([
+      { ...run, job_id: "sj_log", artifacts: [{ ...log, private_note: "work in progress" }] },
+      { ...run, job_id: "sj_negative", artifacts: [{ ...log, size_bytes: -1 }] },
+      { ...run, job_id: "sj_lossy", artifacts: [{ ...log, size_bytes: Number.MAX_SAFE_INTEGER + 1 }] },
+      { ...run, job_id: "sj_short", artifacts: [{ ...log, sha256: log.sha256.slice(1) }] },
+      { ...run, job_id: "sj_array", artifacts: [{ ...log, sha256: [log.sha256] }] },
+    ]);
+    expect(valid?.artifacts).toEqual([log]);
+    expect(negative).not.toHaveProperty("artifacts");
+    expect(rounded).not.toHaveProperty("artifacts");
+    expect(short).not.toHaveProperty("artifacts");
+    expect(array).not.toHaveProperty("artifacts");
+  });
+
   it("rejects malformed provenance and a status from another job", () => {
     expect(decodeTrainingJobSummaries([
       { job_id: "sj_old", status: "interrupted", config: null },
@@ -53,6 +103,13 @@ describe("retained Training Monitor recovery", () => {
     expect(decodeTrainingStopResult(
       { job_id: "sj_selected", status: "unknown" }, "sj_selected",
     )).toBe("unknown");
+  });
+
+  it("refuses a null job id even beside a finished run, so an empty selection cannot match a row", () => {
+    const finished = { job_id: "sj_finished", status: "completed", config: null, artifacts: [] };
+    expect(decodeTrainingJobSummaries([finished])).toEqual([finished]);
+    expect(() => decodeTrainingJobSummaries([finished, { ...finished, job_id: null }]))
+      .toThrow("Training job list contains an invalid record");
   });
 
   it("refuses a list of runs that is no list", () => {

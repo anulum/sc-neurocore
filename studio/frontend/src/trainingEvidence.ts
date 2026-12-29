@@ -7,19 +7,41 @@
 // SC-NeuroCore — What the evidence strip says about a training run
 
 import { countText } from "./countText";
-import type { TrainingConfig, TrainingEpochMetrics } from "./api/client";
+import { isTrainingTerminalStatus } from "./studioTrainingRecovery";
+import type { TrainingConfig, TrainingEpochMetrics, TrainingJobSummary } from "./api/client";
 
 /** What the evidence strip states about a training run. */
 export interface TrainingEvidenceModel {
   actionKind: string;
   classification: string;
   configSummary: string;
-  evidenceArtifact: string;
+  registeredFiles: string;
   jobId: string;
   latestEpoch: string;
   replayRoute: string;
   status: string;
-  statusArtifact: string;
+}
+
+/**
+ * Describe only files that belong to the selected run and its current outcome.
+ *
+ * A worker can signal the end before the service has filed its results. A
+ * stopped run can also still be waiting for the worker to hand them over.
+ *
+ * @param jobId - Selected run.
+ * @param status - What the monitor currently reports.
+ * @param jobs - The retained runs, or null after a failed read.
+ * @returns A file list or the reason no list can be shown yet.
+ */
+function registeredFiles(jobId: string, status: string, jobs: readonly TrainingJobSummary[] | null): string {
+  if (jobs === null) return "unavailable";
+  if (status === "running" || status === "stopping") return "pending";
+  if (!isTrainingTerminalStatus(status)) return "unavailable";
+  const row = jobs.find((job) => job.job_id === jobId);
+  if (row?.status === "running" || row?.status === "stopping") return "pending";
+  if (row?.status !== status || row.artifacts === undefined) return "unavailable";
+  if (row.artifacts === null) return status === "stopped" ? "pending" : "unavailable";
+  return row.artifacts.map((file) => file.relative_path).join(" / ") || "none registered";
 }
 
 /**
@@ -33,6 +55,7 @@ export interface TrainingEvidenceModel {
  * @param status - Where the run is.
  * @param config - The parts of the configuration worth stating.
  * @param latestEpoch - The most recent epoch's metrics, if any.
+ * @param jobs - The current retained runs, or null if the last read failed.
  * @returns What the strip should state.
  */
 export function buildTrainingEvidenceModel(
@@ -40,6 +63,7 @@ export function buildTrainingEvidenceModel(
   status: string,
   config: Pick<TrainingConfig, "model_kind" | "dataset" | "epochs" | "surrogate" | "timesteps"> | null,
   latestEpoch: TrainingEpochMetrics | null,
+  jobs: readonly TrainingJobSummary[] | null = [],
 ): TrainingEvidenceModel {
   const submitted = jobId !== null && jobId.length > 0;
   return {
@@ -49,11 +73,10 @@ export function buildTrainingEvidenceModel(
       `${config.dataset}, ${countText(config.epochs, "epoch")}, ${
         config.model_kind === "qcfs_conversion" ? "QCFS conversion" : config.surrogate ?? "default surrogate"
       }, ${countText(config.timesteps, "step")}`,
-    evidenceArtifact: submitted ? "training/evidence.json" : "pending",
+    registeredFiles: submitted ? registeredFiles(jobId, status, jobs) : "pending",
     jobId: submitted ? jobId : "not submitted",
     latestEpoch: latestEpoch === null ? "none" : String(latestEpoch.epoch),
     replayRoute: "POST /api/training/start",
     status,
-    statusArtifact: submitted ? "training/status.json" : "pending",
   };
 }
