@@ -717,17 +717,25 @@ def test_the_runner_returns_a_real_process_exit_and_its_output_tail() -> None:
 
 
 def test_the_runner_stops_the_whole_process_group_at_its_limit() -> None:
-    """Require a real Tcl child to start before the deadline and disappear with Vivado."""
+    """Require a real Tcl child to start before the deadline and disappear with Vivado.
+
+    A busy host may need longer than the first deadline to start Vivado at all, so the run is
+    repeated with a longer one until the child has reported itself.
+    """
     script = b'set child [exec sleep 600 &]\nputs "child-pid=$child"\nflush stdout\nafter 600000\n'
-    seconds = time_limit(20, ceiling=120)
-    run = run_vivado({"route.tcl": script}, (), ("vivado.log",), seconds)
-    if shutil.which("vivado") is None:
-        assert run is None
-        return
-    assert run is not None
-    failure, reports = run
-    assert failure == f"Vivado exceeded {seconds} seconds"
-    marker = re.search(rb"child-pid=(\d+)", reports["vivado.log"])
+    marker = None
+    for reference in (20, 80, 320):
+        seconds = time_limit(reference)
+        run = run_vivado({"route.tcl": script}, (), ("vivado.log",), seconds)
+        if shutil.which("vivado") is None:
+            assert run is None
+            return
+        assert run is not None
+        failure, reports = run
+        assert failure == f"Vivado exceeded {seconds} seconds"
+        marker = re.search(rb"child-pid=(\d+)", reports["vivado.log"])
+        if marker is not None:
+            break
     assert marker is not None
     child = int(marker.group(1))
     deadline = time.monotonic() + time_limit(30)
