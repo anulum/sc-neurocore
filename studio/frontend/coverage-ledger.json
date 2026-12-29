@@ -2,10 +2,10 @@
   "schema": "sc-neurocore.studio-frontend-coverage-ledger.v2",
   "files": {
     "src/App.tsx": {
-      "statements": 96.88,
-      "branches": 96.96,
-      "reason": "The main window tests leave 7 statements and 9 branch outcomes unexercised.",
-      "todo": "Exercise the guided export with a real evidence cart. Check the saved project, synthesis job and downloaded receipts. Compare a placement failure with its job artifact. Recheck unavailable exports, stale artifacts and the current view."
+      "statements": 98.7,
+      "branches": 98.94,
+      "reason": "Three guards that nothing reaches: the export card and the last guided step are closed while there is neither a saved project, nor a synthesis job, nor an entry in the cart.",
+      "todo": "Keep the guards and the cases of the closed export card and of the evidence of all targets that state why nothing reaches them."
     },
     "src/HostedExecutionPanel.tsx": {
       "statements": 100,
@@ -104,10 +104,8 @@
       "branches": 100
     },
     "src/api/fitsApi.ts": {
-      "statements": 88.88,
-      "branches": 100,
-      "reason": "The default frontend cohort leaves 2 statements unexercised.",
-      "todo": "Exercise synchronous fit and replay, cohort submission and replay, and measurement comparison against real recordings."
+      "statements": 100,
+      "branches": 100
     },
     "src/api/functionAccuracy.ts": {
       "statements": 100,
@@ -430,10 +428,10 @@
       "todo": "Keep the guard and the case of the four models and no fifth that states why nothing reaches it."
     },
     "src/components/NetworkCanvas.tsx": {
-      "statements": 91.66,
-      "branches": 87.27,
-      "reason": "The default frontend cohort leaves 11 statements and 14 branches unexercised.",
-      "todo": "Check clicks on a projection, connecting by drag, NIR file selection and notebook downloads against live graph responses."
+      "statements": 99.24,
+      "branches": 93.91,
+      "reason": "A click on the line of a projection, which is drawn only where the page has a layout and is made in the browser checks. Seven guards that nothing reaches: each run of the service has its populations, step, synapses and backend and says why the faster runner was left out, and a connection has both its ends.",
+      "todo": "Keep the guards, the case of the run at the limit of its steps, and the browser checks that choose a projection on the canvas."
     },
     "src/components/NetworkControls.tsx": {
       "statements": 100,

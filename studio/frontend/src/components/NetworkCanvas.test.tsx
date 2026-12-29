@@ -151,6 +151,10 @@ describe("NetworkCanvas table view", () => {
         ?.disabled).toBe(true);
       expect(container.querySelector('p[role="status"]')?.textContent).toBe(remedy);
       await act(async () => {
+        useStudioStore.setState({ capabilities: [{ ...capability, requirements: [] }] });
+      });
+      expect(container.querySelector('p[role="status"]')?.textContent).toBe(capability.message);
+      await act(async () => {
         useStudioStore.setState({
           capabilities: [{ ...capability, healthy: true, status: "experimental", requirements: [] }],
         });

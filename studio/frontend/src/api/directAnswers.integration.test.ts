@@ -14,7 +14,7 @@ import { jobReaches, startCandidateTestServer, type CandidateTestServer } from "
 import { useStudioStore } from "../stores/studio";
 import { connectStudioTrainingEventSource } from "../studioTrainingStream";
 import { trainingRequestBody } from "../trainingRequest";
-import { replayFit, runFit, type FitRequestBody } from "./fitsApi";
+import { laboratoryJob, replayFit, runFit, submitFitReplay, type FitReplay, type FitRequestBody } from "./fitsApi";
 import { fetchModels, fetchModelScan } from "./modelsApi";
 import {
   attachTrainingWeights, attachTrainingWeightsLive, downloadTrainingCheckpoint, exportTrainingCheckpoint, fetchCellTypes,
@@ -51,9 +51,17 @@ it("fits a model to recordings and runs the exported fit again to the same diges
   expect(fit.fitted.v_rest).toBeGreaterThanOrEqual(-80);
   expect(fit.fitted.v_rest).toBeLessThanOrEqual(-50);
   expect(fit.holdout.map(({ recording }) => recording)).toEqual(["rest again"]);
-  expect(await replayFit(fit)).toMatchObject({
+  const again = await replayFit(fit);
+  expect(again).toMatchObject({
     reproduced: true, exported_sha256: fit.result_sha256, replayed_sha256: fit.result_sha256,
   });
+
+  // The panel leaves the replay to a worker: the answer is the same, and an incomplete export starts none.
+  const { job_id, status_route } = await submitFitReplay(fit);
+  expect(status_route).toBe(`/api/fits/jobs/${job_id}`);
+  await jobReaches(() => laboratoryJob(job_id), "completed");
+  expect(await laboratoryJob<FitReplay>(job_id)).toMatchObject({ admission: { laboratory_task: "fit_replay" }, error: null, result: again });
+  await expect(submitFitReplay({ result_sha256: fit.result_sha256 })).rejects.toThrow();
   await expect(runFit({ ...problem, holdout: [] })).rejects.toThrow("at least one training and one hold-out recording");
 });
 
