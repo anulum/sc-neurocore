@@ -19,8 +19,11 @@ from sc_neurocore.neurons.universal_dsl import UniversalNeuron, list_bundled_sch
 
 
 def _module(neuron: UniversalNeuron) -> str:
-    """Return the name of the module that a model compiles to without a stated name."""
-    found = re.search(r"^module (\S+)", neuron.to_verilog(data_width=32, fraction=16), re.M)
+    """Return the name of the module that a model compiles to without a stated name.
+
+    The words are wide enough for every constant of the bundled models, up to a million.
+    """
+    found = re.search(r"^module (\S+)", neuron.to_verilog(data_width=48, fraction=16), re.M)
     assert found is not None
     return found[1]
 
