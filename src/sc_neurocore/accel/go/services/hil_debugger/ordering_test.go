@@ -198,6 +198,19 @@ func (l smallSendBufferListener) Accept() (net.Conn, error) {
 	return c, nil
 }
 
+// smallReceiveBuffer connects with a small kernel receive buffer, so a client that does not read soon refuses more.
+var smallReceiveBuffer = websocket.Dialer{NetDial: func(network, address string) (net.Conn, error) {
+	c, err := net.Dial(network, address)
+	if err != nil {
+		return nil, err
+	}
+	if err := c.(*net.TCPConn).SetReadBuffer(4096); err != nil {
+		c.Close()
+		return nil, err
+	}
+	return c, nil
+}}
+
 // TestStalledClientDoesNotDelayAnother keeps fan-out flowing to a client that still reads.
 func TestStalledClientDoesNotDelayAnother(t *testing.T) {
 	hub := NewHub(NewRingBuffer(8))
@@ -208,17 +221,6 @@ func TestStalledClientDoesNotDelayAnother(t *testing.T) {
 	server.Start()
 	defer server.Close()
 	url := "ws" + strings.TrimPrefix(server.URL, "http")
-	smallReceiveBuffer := websocket.Dialer{NetDial: func(network, address string) (net.Conn, error) {
-		c, err := net.Dial(network, address)
-		if err != nil {
-			return nil, err
-		}
-		if err := c.(*net.TCPConn).SetReadBuffer(4096); err != nil {
-			c.Close()
-			return nil, err
-		}
-		return c, nil
-	}}
 	stalled, _, err := smallReceiveBuffer.Dial(url, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -265,6 +267,32 @@ func TestStalledClientDoesNotDelayAnother(t *testing.T) {
 	case <-seen:
 	case <-time.After(5 * time.Second):
 		t.Fatalf("the reading client stopped at sequence %d behind a stalled client", latest.Load())
+	}
+}
+
+// TestStalledClientIsDisconnected ends the connection of a client that accepts nothing for the message time limit.
+func TestStalledClientIsDisconnected(t *testing.T) {
+	hub := NewHub(NewRingBuffer(8))
+	hub.messageTimeout = 200 * time.Millisecond
+	go hub.Run()
+	defer close(hub.broadcast)
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { serveWs(hub, w, r) }))
+	server.Listener = smallSendBufferListener{server.Listener}
+	server.Start()
+	defer server.Close()
+	stalled, _, err := smallReceiveBuffer.Dial("ws"+strings.TrimPrefix(server.URL, "http"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stalled.Close()
+	waitForActiveClients(t, hub, 1)
+	deadline := time.Now().Add(time.Minute)
+	for sequence := uint64(1); hub.GetMetrics().ClientsActive != 0; sequence++ {
+		if time.Now().After(deadline) {
+			t.Fatal("a client that never reads kept its connection")
+		}
+		hub.Ingest(SpikeEvent{Sequence: sequence})
+		time.Sleep(100 * time.Microsecond)
 	}
 }
 

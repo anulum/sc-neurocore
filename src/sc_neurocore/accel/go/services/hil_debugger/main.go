@@ -138,7 +138,13 @@ type Hub struct {
 	ring    *RingBuffer
 	metrics HubMetrics
 	started time.Time
+
+	// messageTimeout is how long one message may wait for a client that does not read.
+	messageTimeout time.Duration
 }
+
+// messageTimeout is the time limit of the running service for sending one message to one client.
+const messageTimeout = 15 * time.Second
 
 // NewHub creates a hub backed by the given ring buffer.
 func NewHub(ring *RingBuffer) *Hub {
@@ -147,6 +153,8 @@ func NewHub(ring *RingBuffer) *Hub {
 		clients:   make(map[chan []byte]struct{}),
 		ring:      ring,
 		started:   time.Now(),
+
+		messageTimeout: messageTimeout,
 	}
 }
 
@@ -642,6 +650,7 @@ func ExportJSON(events []SpikeEvent) (string, error) {
 
 // serveWs subscribes before Upgrade can expose the handshake to the client.
 // Only a completed upgrade counts as active. No network I/O holds the hub lock.
+// A client that accepts no message within the hub's time limit is disconnected.
 func serveWs(hub *Hub, w http.ResponseWriter, r *http.Request) {
 	queue := make(chan []byte, cap(hub.broadcast))
 	hub.mu.Lock()
@@ -682,7 +691,8 @@ func serveWs(hub *Hub, w http.ResponseWriter, r *http.Request) {
 		case <-done:
 			return
 		case message := <-queue:
-			if writeErr := conn.WriteMessage(websocket.TextMessage, message); writeErr != nil {
+			if conn.SetWriteDeadline(time.Now().Add(hub.messageTimeout)) != nil ||
+				conn.WriteMessage(websocket.TextMessage, message) != nil {
 				return
 			}
 		}

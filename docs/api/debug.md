@@ -251,7 +251,8 @@ broadcast while the handshake finishes can reach the new subscriber.
 Only completed upgrades count towards the active client total. Delivery is
 best effort. The hub and each client have separate queues of 256 messages.
 A full queue drops incoming messages, so a stalled client cannot hold up
-other subscribers. Use the event sequence numbers to detect gaps.
+other subscribers. Use the event sequence numbers to detect gaps. The server
+disconnects a client that does not accept a message within 15 seconds.
 
 The Python :class:`HILServerDaemon` is a supervisor: `go build -o hil_debugger .`
 on demand with only the toolchain, cache and proxy variables listed in

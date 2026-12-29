@@ -20,7 +20,9 @@ from tools.host_limits import time_limit
 GO = Path(__file__).resolve().parents[1] / "src/sc_neurocore/accel/go"
 
 
-@pytest.mark.parametrize(("module", "package"), [(".", "./conversion/cshared")])
+@pytest.mark.parametrize(
+    ("module", "package"), [(".", "./conversion/cshared"), ("services/hil_debugger", ".")]
+)
 def test_the_tests_of_a_go_package_pass(module: str, package: str) -> None:
     """Every case of the package runs, and none reports a race.
 
