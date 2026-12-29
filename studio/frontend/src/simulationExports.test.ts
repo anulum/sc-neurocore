@@ -15,7 +15,6 @@ import { describe, expect, it } from "vitest";
 
 import type { ReplayPack, SimulateResponse } from "./api/client";
 import {
-  replayPackBlob,
   replayPackExport,
   simulationExportArtefact,
   simulationExportPlan,
@@ -237,7 +236,7 @@ it("preserves an exact full-domain seed in the downloaded simulation document", 
   expect(await exported.blob.text()).toContain('"seed": 9223372036854775807');
 });
 
-it("retains exact seed digits in replay pack download bytes", async () => {
+it("names a replay pack by its experiment and keeps the bytes that came", async () => {
   const pack: ReplayPack = {
     schema_version: "studio.replay-pack.v4", source: "ode",
     request: { seed: 9223372036854775807n }, experiment: { randomness: { seed: 9223372036854775807n } },
@@ -245,13 +244,15 @@ it("retains exact seed digits in replay pack download bytes", async () => {
     expectation: { spike_count: 0 }, environment: { python: "controlled" },
     runner: { module: "sc_neurocore.studio.replay_pack", command: "python -m sc_neurocore.studio.replay_pack", entrypoint: "main" },
   };
-  expect(replayPackExport(pack).filename).toBe("replay_equations_bbbbbbbbbbbb.json");
-  expect(replayPackExport({ ...pack, source: "model", request: { name: "LIF" } }).filename)
+  const answer = '{"samples":[-0.0,1000.0],"seed":9223372036854775807}';
+  const file = new Blob([answer], { type: "application/json" });
+  expect(replayPackExport(file, pack).filename).toBe("replay_equations_bbbbbbbbbbbb.json");
+  expect(replayPackExport(file, { ...pack, source: "model", request: { name: "LIF" } }).filename)
     .toBe("replay_LIF_bbbbbbbbbbbb.json");
-  expect(replayPackExport({ ...pack, source: "model" }).filename).toBe("replay_custom_bbbbbbbbbbbb.json");
-  const blob = replayPackBlob(pack);
+  expect(replayPackExport(file, { ...pack, source: "model" }).filename).toBe("replay_custom_bbbbbbbbbbbb.json");
+  const { blob } = replayPackExport(file, pack);
   expect(blob.type).toBe("application/json");
-  expect(await blob.text()).toContain('"seed": 9223372036854775807');
+  expect(await blob.text()).toBe(answer);
 });
 
 it("refuses CSV for declared raw omission while preserving JSON and display SVG", async () => {

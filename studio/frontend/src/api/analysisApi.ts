@@ -7,7 +7,8 @@
 // SC-NeuroCore — Studio frontend API
 // Studio API: analysis endpoints.
 import { readCompareResponse, readFreqResponse, type DecodedCompareResponse } from "../analysisResponseReader";
-import { post } from "./http";
+import { parseStudioJson } from "../studioJson";
+import { post, postForBlob } from "./http";
 import type {
   PrecisionResponse,
   NullclineResponse,
@@ -86,16 +87,19 @@ export const fetchCodegen = (req: Record<string, unknown>) =>
  * matched.
  *
  * @param req - The experiment to seal.
- * @returns The sealed `studio.replay-pack.v4` document.
+ * @returns The bytes the service sealed, which are the file to save, and the `studio.replay-pack.v4` document read from
+ *   them, which names it.
  */
-export const fetchReplayPack = (req: Record<string, unknown>) =>
-  post<ReplayPack>("/export/replay-pack", req);
+export async function fetchReplayPack(req: Record<string, unknown>): Promise<{ file: Blob; pack: ReplayPack }> {
+  const file = await postForBlob("/export/replay-pack", req);
+  return { file, pack: parseStudioJson(await file.text()) as ReplayPack };
+}
 
 /**
  * Ask for a Jupyter notebook that cites the model and replays a sealed pack.
  *
  * @param req - The experiment to seal.
- * @returns The notebook document (nbformat 4), the pack inline.
+ * @returns The bytes of the notebook document (nbformat 4), the pack inline.
  */
 export const fetchReplayNotebook = (req: Record<string, unknown>) =>
-  post<Record<string, unknown>>("/export/replay-notebook", req);
+  postForBlob("/export/replay-notebook", req);

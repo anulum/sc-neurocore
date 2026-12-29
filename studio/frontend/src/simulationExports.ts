@@ -474,26 +474,20 @@ export function replayPackFilename(pack: ReplayPack): string {
 }
 
 /**
- * A sealed replay pack as bytes.
- *
- * @param pack - The pack.
- * @returns The blob.
- */
-export function replayPackBlob(pack: ReplayPack): Blob {
-  return new Blob([stringifyStudioJson(pack, 2)], { type: "application/json" });
-}
-
-/**
  * A saved replay pack: the experiment, its identity digest and the complete
  * expectation another installation compares against. The filename carries the
  * identity digest so two packs of the same model but different experiments do
  * not overwrite each other.
  *
- * @param pack - The sealed pack.
+ * The bytes are those of the service. Its digests cover the sign of a zero,
+ * which a document parsed and written again in the browser loses.
+ *
+ * @param file - The bytes the service answered with.
+ * @param pack - The sealed pack read from them.
  * @returns The artefact.
  */
-export function replayPackExport(pack: ReplayPack): SimulationExportArtefact {
-  return { blob: replayPackBlob(pack), filename: replayPackFilename(pack) };
+export function replayPackExport(file: Blob, pack: ReplayPack): SimulationExportArtefact {
+  return { blob: file, filename: replayPackFilename(pack) };
 }
 
 /**

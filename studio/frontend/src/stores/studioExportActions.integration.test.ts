@@ -8,6 +8,11 @@
 // @vitest-environment happy-dom
 
 import { resolveObjectURL } from "node:buffer";
+import { execFile } from "node:child_process";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
 import type { Window } from "happy-dom";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -137,6 +142,13 @@ async function serviceAnswer(path: string, body: string): Promise<unknown> {
   expect(response.ok).toBe(true);
   return response.json() as Promise<unknown>;
 }
+
+/** Runs the code of a notebook, which replays the pack inside it, as a Python program with the file as its argument. */
+const RUN_NOTEBOOK = [
+  "import json, sys",
+  "cells = json.load(open(sys.argv[1], encoding='utf-8'))['cells']",
+  "exec('\\n'.join(''.join(cell['source']) for cell in cells if cell['cell_type'] == 'code'), {})",
+].join("\n");
 
 /** The three server exports: how each starts and the route it posts to. */
 const SERVER_EXPORTS = [
@@ -336,6 +348,31 @@ describe("the replay pack and notebook", () => {
     const answer = await serviceAnswer("/api/export/replay-notebook", body);
     expect(answer).toMatchObject({ nbformat: 4 });
     expect(notebook).toMatchObject({ cells: expect.any(Array) as unknown });
+  });
+
+  it.each([
+    ["the replay pack", (s: StudioState) => s.exportReplayPack(), "-m", "sc_neurocore.studio.replay_pack"],
+    ["the replay notebook", (s: StudioState) => s.exportReplayNotebook(), "-c", RUN_NOTEBOOK],
+  ] as const)("saves %s of a state at negative zero as a file that its reader accepts", async (_, start, how, reader) => {
+    useStudioStore.setState({
+      sourceMode: "ode", equations: ["dv/dt = I"], threshold: "v > 0.5", reset: "v = -0.0",
+      odeParams: {}, odeInit: { v: 0 }, dt: 0.5, duration: 4, current: 1,
+    });
+    await start(get());
+    expect(get().error).toBeNull();
+    const [file] = saved, text = await file?.bytes;
+    if (file === undefined || text === undefined || text === null) throw new Error("No file was saved.");
+    expect(text).toContain("-0.0");
+    const folder = await mkdtemp(join(tmpdir(), "studio-replay-"));
+    try {
+      const path = join(folder, file.name);
+      await writeFile(path, text);
+      const python = process.env.SC_NEUROCORE_STUDIO_CANDIDATE_PYTHON ?? "python";
+      const { stdout } = await promisify(execFile)(python, [how, reader, path]);
+      expect(stdout).toMatch(/^verdict: +match$/m);
+    } finally {
+      await rm(folder, { recursive: true });
+    }
   });
 });
 

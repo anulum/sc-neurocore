@@ -109,15 +109,15 @@ export function createStudioExportActions(
     set(patch);
   },
 
-  exportReplayPack: () => saveExperimentFile(fetchReplayPack, (pack) => {
-    const artefact = replayPackExport(pack);
+  exportReplayPack: () => saveExperimentFile(fetchReplayPack, ({ file, pack }) => {
+    const artefact = replayPackExport(file, pack);
     downloadBrowserArtefact(artefact.blob, artefact.filename);
   }),
 
   exportReplayNotebook: () => saveExperimentFile(fetchReplayNotebook, (notebook, s) => {
     const stem = s.sourceMode === "model" ? s.selectedModelName : "equations";
     downloadBrowserArtefact(
-      new Blob([JSON.stringify(notebook, null, 1)], { type: "application/x-ipynb+json" }),
+      new Blob([notebook], { type: "application/x-ipynb+json" }),
       `${stem}-replay.ipynb`,
     );
   }),

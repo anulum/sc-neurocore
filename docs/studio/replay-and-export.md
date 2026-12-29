@@ -135,6 +135,9 @@ accepted names are `MODEL_REQUEST_FIELDS` and `ODE_REQUEST_FIELDS` of
 | `environment` | Package version, interpreter, NumPy, platform, machine |
 | `runner` | How to replay it |
 
+The button saves the answer of the service unchanged. The digest of a state trace
+covers every bit of its samples, also the sign of a zero.
+
 Versions 3 and 4 seal the complete step count on the decimal time grid.
 The replay command still executes existing version 1 and 2 documents
 on their original time grid, so their recorded traces remain comparable.
@@ -183,9 +186,12 @@ different interpreter is drift to *report*, not a different experiment. The step
 limit of the route is no part of it either. A run with more steps than the limit
 is refused before anything runs.
 
-The digest describes the JSON value, not the Python object. A pack that a
-browser saved has been through JavaScript's single number type, which narrows
-`1000.0` to `1000`; that is the same experiment and the digest says so.
+The digest describes the JSON value, not the Python object. A program that reads a
+pack and writes it again can narrow `1000.0` to `1000`, as JavaScript does; that is
+the same experiment and the digest says so. JavaScript also writes `-0.0` as `0`,
+which is another sample: the reader refuses such a pack, because the samples no
+longer fit the digest of their trace. The Studio saved packs this way up to version
+4.3; export the experiment again if one with a negative zero is refused.
 
 ### A revised model descriptor
 

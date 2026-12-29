@@ -247,6 +247,20 @@ export function post<T>(path: string, body: unknown): Promise<T> {
 }
 
 /**
+ * Send a JSON document to a Studio route.
+ *
+ * @param path - Route below `/api`, beginning with a slash.
+ * @param body - The document.
+ * @returns The response, whatever its status.
+ */
+function sendJsonText(path: string, body: string): Promise<Response> {
+  return fetch(`${BASE}${path}`, {
+    method: "POST", headers: { "Content-Type": "application/json", ...authHeaders() },
+    body,
+  });
+}
+
+/**
  * Send validated JSON without changing numeric tokens covered by a digest.
  *
  * @param path - Route below /api.
@@ -254,10 +268,21 @@ export function post<T>(path: string, body: unknown): Promise<T> {
  * @returns The decoded response.
  */
 export function postJsonText<T>(path: string, body: string): Promise<T> {
-  return fetch(`${BASE}${path}`, {
-    method: "POST", headers: { "Content-Type": "application/json", ...authHeaders() },
-    body,
-  }).then((r) => json<T>(r));
+  return sendJsonText(path, body).then((r) => json<T>(r));
+}
+
+/**
+ * POST JSON to a Studio route that answers with a file to keep.
+ *
+ * The file is handed on as the service wrote it. Parsed here and written again, `-0.0` would become `0`, and a digest
+ * over the numbers of the file would no longer fit them.
+ *
+ * @param path - Route below `/api`, beginning with a slash.
+ * @param body - The value to send as JSON.
+ * @returns The bytes of the answer.
+ */
+export function postForBlob(path: string, body: unknown): Promise<Blob> {
+  return sendJsonText(path, stringifyStudioJson(body)).then((r) => blob(r));
 }
 
 /**
