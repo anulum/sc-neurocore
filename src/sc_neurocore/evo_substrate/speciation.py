@@ -31,8 +31,9 @@ def genomic_distance(a: Genome, b: Genome) -> float:
     """Normalised L1 distance between genome vectors.
 
     Dispatches to the Rust ``evo_substrate_core.py_genomic_distance`` when
-    the compiled extension is importable. The NumPy fallback is kept as
-    the reference implementation and produces bit-exact identical values.
+    the compiled extension is importable. The NumPy reference and the
+    native core both add the terms from the first gene to the last so
+    the species threshold has the same meaning in both installations.
     """
     va, vb = a.to_vector(), b.to_vector()
     if _HAS_RUST_EVO and _ec is not None:
@@ -42,9 +43,9 @@ def genomic_distance(a: Genome, b: Genome) -> float:
                 np.ascontiguousarray(vb, dtype=np.float64),
             )
         )
-    diffs = va - vb
-    norms = np.abs(va) + np.abs(vb) + 1e-10
-    return float(np.mean(np.abs(diffs) / norms))
+    terms = np.abs(va - vb) / (np.abs(va) + np.abs(vb) + 1e-10)
+    # numpy.mean adds in another order, which can change the last bits of the sum.
+    return float(np.add.accumulate(terms)[-1] / terms.size)
 
 
 def assign_species(
@@ -78,14 +79,19 @@ def assign_species(
 
 
 def population_diversity(population: List[Organism]) -> float:
-    """Mean pairwise genomic distance (0 = clones, 1 = max diversity)."""
-    if len(population) < 2:
+    """Mean distance over unordered pairs, or zero for fewer than two organisms.
+
+    Add each row's distances in population order, as the native core does.
+    A running sum avoids storing a quadratic number of distances.
+    """
+    size = len(population)
+    if size < 2:
         return 0.0
-    dists = []
-    for i in range(len(population)):
-        for j in range(i + 1, len(population)):
-            dists.append(genomic_distance(population[i].genome, population[j].genome))
-    return float(np.mean(dists))
+    total = 0.0
+    for i in range(size):
+        for j in range(i + 1, size):
+            total += genomic_distance(population[i].genome, population[j].genome)
+    return total / (size * (size - 1) // 2)
 
 
 def shared_fitness(

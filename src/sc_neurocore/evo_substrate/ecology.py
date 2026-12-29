@@ -117,13 +117,14 @@ class ExtinctionDetector:
         return False
 
     def apply(self, population: List[Organism], rng: np.random.Generator) -> int:
-        """Kill kill_fraction of population randomly."""
+        """Sample positions without replacement and count only newly removed members."""
         n_kill = int(len(population) * self.kill_fraction)
         indices = rng.choice(len(population), size=min(n_kill, len(population)), replace=False)
         killed = 0
         for i in sorted(indices, reverse=True):
-            population[i].alive = False
-            killed += 1
+            if population[i].alive:
+                population[i].alive = False
+                killed += 1
         return killed
 
 

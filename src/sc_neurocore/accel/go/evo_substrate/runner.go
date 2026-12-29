@@ -35,7 +35,6 @@ import (
 const genomeDim = 19
 const epsSC = 1e-10
 
-
 // ─── Shared XorShift64 PRNG (byte-identical across Rust/Julia/Go/Mojo) ──
 
 type XorShift64 struct {
@@ -101,23 +100,23 @@ type NeuronGene struct {
 }
 
 type PlasticityGene struct {
-	StdpLr         float64 `json:"stdp_lr"`
-	StdpTauPlus    float64 `json:"stdp_tau_plus"`
-	StdpTauMinus   float64 `json:"stdp_tau_minus"`
-	StpUBase       float64 `json:"stp_u_base"`
+	StdpLr          float64 `json:"stdp_lr"`
+	StdpTauPlus     float64 `json:"stdp_tau_plus"`
+	StdpTauMinus    float64 `json:"stdp_tau_minus"`
+	StpUBase        float64 `json:"stp_u_base"`
 	HomeostaticRate float64 `json:"homeostatic_rate"`
 	MetaSensitivity float64 `json:"meta_sensitivity"`
 }
 
 type Genome struct {
-	GenomeID      string         `json:"genome_id"`
-	ParentID      string         `json:"parent_id"`
-	Generation    int32          `json:"generation"`
-	Topology      TopologyGene   `json:"topology,omitempty"`
-	Neuron        NeuronGene     `json:"neuron,omitempty"`
-	Plasticity    PlasticityGene `json:"plasticity,omitempty"`
-	WeightSeed    uint64         `json:"weight_seed"`
-	IdentityDeep  float64        `json:"identity_deep"`
+	GenomeID     string         `json:"genome_id"`
+	ParentID     string         `json:"parent_id"`
+	Generation   int32          `json:"generation"`
+	Topology     TopologyGene   `json:"topology,omitempty"`
+	Neuron       NeuronGene     `json:"neuron,omitempty"`
+	Plasticity   PlasticityGene `json:"plasticity,omitempty"`
+	WeightSeed   uint64         `json:"weight_seed"`
+	IdentityDeep float64        `json:"identity_deep"`
 	// Flat fields for the JSON result (mirrors Rust output shape).
 	NumNeurons      int32   `json:"num_neurons,omitempty"`
 	NumLayers       int32   `json:"num_layers,omitempty"`
@@ -203,8 +202,8 @@ func fromVector(v *[genomeDim]float64, generation int32) Genome {
 	}
 	g.Plasticity = PlasticityGene{
 		StdpLr: math.Max(1e-6, v[13]), StdpTauPlus: math.Max(1.0, v[14]),
-		StdpTauMinus: math.Max(1.0, v[15]),
-		StpUBase:     clampF64(v[16], 0.01, 0.99),
+		StdpTauMinus:    math.Max(1.0, v[15]),
+		StpUBase:        clampF64(v[16], 0.01, 0.99),
 		HomeostaticRate: math.Max(1e-6, v[17]),
 		MetaSensitivity: math.Max(0.1, v[18]),
 	}
@@ -225,13 +224,13 @@ func (g *Genome) computeID() string {
 // ─── Mutation ─────────────────────────────────────────────────────
 
 type MutationConfig struct {
-	PointRate        float64 `json:"point_rate"`
-	PointSigma       float64 `json:"point_sigma"`
-	StructuralRate   float64 `json:"structural_rate"`
-	DuplicationRate  float64 `json:"duplication_rate"`
-	SwapRate         float64 `json:"swap_rate"`
-	MaxNeurons       int32   `json:"max_neurons"`
-	MinNeurons       int32   `json:"min_neurons"`
+	PointRate       float64 `json:"point_rate"`
+	PointSigma      float64 `json:"point_sigma"`
+	StructuralRate  float64 `json:"structural_rate"`
+	DuplicationRate float64 `json:"duplication_rate"`
+	SwapRate        float64 `json:"swap_rate"`
+	MaxNeurons      int32   `json:"max_neurons"`
+	MinNeurons      int32   `json:"min_neurons"`
 }
 
 func applyPoint(cfg *MutationConfig, g *Genome, rng *XorShift64) {
@@ -356,11 +355,11 @@ func (x *CrossoverEngine) crossover(a, b *Genome) Genome {
 // ─── Fitness ──────────────────────────────────────────────────────
 
 type FitnessSpec struct {
-	AccuracyBias        float64 `json:"accuracy_bias"`
-	AccuracyNeuronCoef  float64 `json:"accuracy_neuron_coef"`
-	WAccuracy           float64 `json:"w_accuracy"`
-	WEnergy             float64 `json:"w_energy"`
-	WLatency            float64 `json:"w_latency"`
+	AccuracyBias       float64 `json:"accuracy_bias"`
+	AccuracyNeuronCoef float64 `json:"accuracy_neuron_coef"`
+	WAccuracy          float64 `json:"w_accuracy"`
+	WEnergy            float64 `json:"w_energy"`
+	WLatency           float64 `json:"w_latency"`
 }
 
 type FitnessResult struct {
@@ -413,9 +412,9 @@ func (g *FormalSafetyGuard) check(genome *Genome) bool {
 }
 
 type BloatPenalizer struct {
-	PenaltyWeight    float64
-	Threshold        float64
-	BaselineNeurons  int32
+	PenaltyWeight   float64
+	Threshold       float64
+	BaselineNeurons int32
 }
 
 func (b *BloatPenalizer) bloatScore(g *Genome) float64 {
@@ -455,7 +454,10 @@ func (d *ExtinctionDetector) check(best float64) bool {
 	if len(d.BestHistory) < d.StagnationGens {
 		return false
 	}
-	recent := d.BestHistory[len(d.BestHistory)-d.StagnationGens:]
+	recent := d.BestHistory
+	if d.StagnationGens > 0 {
+		recent = recent[len(recent)-d.StagnationGens:]
+	}
 	mn, mx := recent[0], recent[0]
 	for _, v := range recent[1:] {
 		if v < mn {
@@ -670,21 +672,21 @@ func pairwiseDiversity(pop []Organism) float64 {
 // ─── Config + Result ──────────────────────────────────────────────
 
 type EvolveConfig struct {
-	Seed                    uint64          `json:"seed"`
-	PopSize                 int             `json:"pop_size"`
-	NGenerations            int             `json:"n_generations"`
-	Elitism                 int             `json:"elitism"`
-	SurvivalFraction        float64         `json:"survival_fraction"`
-	TournamentSize          int             `json:"tournament_size"`
-	CrossoverProb           float64         `json:"crossover_prob"`
-	MaxAge                  int32           `json:"max_age"`
-	HallOfFameSize          int             `json:"hall_of_fame_size"`
-	StagnationGens          int             `json:"stagnation_gens"`
-	ExtinctionKillFraction  float64         `json:"extinction_kill_fraction"`
-	Mutation                MutationConfig  `json:"mutation"`
-	Fitness                 FitnessSpec     `json:"fitness"`
-	SafetyBoundsCfg         SafetyBounds    `json:"safety_bounds"`
-	IndustrialMode          bool            `json:"industrial_mode"`
+	Seed                   uint64         `json:"seed"`
+	PopSize                int            `json:"pop_size"`
+	NGenerations           int            `json:"n_generations"`
+	Elitism                int            `json:"elitism"`
+	SurvivalFraction       float64        `json:"survival_fraction"`
+	TournamentSize         int            `json:"tournament_size"`
+	CrossoverProb          float64        `json:"crossover_prob"`
+	MaxAge                 int32          `json:"max_age"`
+	HallOfFameSize         int            `json:"hall_of_fame_size"`
+	StagnationGens         int            `json:"stagnation_gens"`
+	ExtinctionKillFraction float64        `json:"extinction_kill_fraction"`
+	Mutation               MutationConfig `json:"mutation"`
+	Fitness                FitnessSpec    `json:"fitness"`
+	SafetyBoundsCfg        SafetyBounds   `json:"safety_bounds"`
+	IndustrialMode         bool           `json:"industrial_mode"`
 }
 
 type GenerationStats struct {
@@ -748,7 +750,7 @@ func evolveRun(cfg *EvolveConfig) EvolveResult {
 	hof := &HallOfFame{MaxSize: cfg.HallOfFameSize}
 	pareto := &ParetoFront{}
 	tournament := &TournamentSelector{TournamentSize: cfg.TournamentSize}
-	lineage := &LineageTracker{}
+	lineage := &LineageTracker{Records: make([]LineageRecord, 0, cfg.PopSize)}
 
 	population := make([]Organism, 0, cfg.PopSize)
 	for i := 0; i < cfg.PopSize; i++ {
@@ -808,7 +810,7 @@ func evolveRun(cfg *EvolveConfig) EvolveResult {
 		if int(float64(len(aliveIndices))*cfg.SurvivalFraction) > keep {
 			keep = int(float64(len(aliveIndices)) * cfg.SurvivalFraction)
 		}
-		for _, idx := range aliveIndices[keep:] {
+		for _, idx := range aliveIndices[min(keep, len(aliveIndices)):] {
 			population[idx].Alive = false
 			killed++
 		}
@@ -820,11 +822,11 @@ func evolveRun(cfg *EvolveConfig) EvolveResult {
 		}
 		population = compacted
 
-		// replicate
+		// Attempt each vacancy once. Rejections leave the slot empty this generation.
 		survivors := make([]Organism, len(population))
 		copy(survivors, population)
 		children := 0
-		for len(population) < cfg.PopSize && len(survivors) > 0 {
+		for slot := len(survivors); slot < cfg.PopSize && len(survivors) > 0; slot++ {
 			var parent *Organism
 			if cfg.IndustrialMode {
 				parent = tournament.selectOne(survivors, mutator.RNG)
@@ -893,6 +895,9 @@ func evolveRun(cfg *EvolveConfig) EvolveResult {
 	}
 
 	result := EvolveResult{
+		FinalPopulation:    make([]GenomeOut, 0, len(population)),
+		HallOfFame:         make([]GenomeOut, 0, len(hof.Entries)),
+		ParetoFrontOut:     make([]GenomeOut, 0, len(pareto.Front)),
 		StatsPerGeneration: stats,
 		Lineage:            lineage.Records,
 		TotalReplications:  totalReplications,

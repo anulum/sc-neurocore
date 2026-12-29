@@ -1299,6 +1299,22 @@ jobs:
              "src/sc_neurocore/analysis/spike_stats/spike_stats_core${EXT_SUFFIX}"
           python -c "from sc_neurocore.analysis.spike_stats import spike_stats_core"
 
+      # Compare distances with and without the helper and run the native evolution backends.
+      - name: Build evo_substrate_core PyO3 extension
+        shell: bash
+        run: |
+          cargo build --release --locked --manifest-path crates/evo_substrate_core/Cargo.toml
+          EXT_SUFFIX="$(python -c 'import sysconfig; print(sysconfig.get_config_var("EXT_SUFFIX"))')"
+          cp crates/evo_substrate_core/target/release/libevo_substrate_core.so \
+             "src/sc_neurocore/evo_substrate/evo_substrate_core${EXT_SUFFIX}"
+          python -c "from sc_neurocore.evo_substrate import evo_substrate_core"
+
+      - name: Prepare Julia evolution runner
+        shell: bash
+        run: |
+          julia --startup-file=no --project=src/sc_neurocore/accel/julia/evo_substrate \
+            -e 'using Pkg; Pkg.instantiate(); using JSON'
+
       # Compile each neuron's Go c-shared and Mojo shared library into the path
       # its ctypes loader opens (beside the source). These lib*.so are gitignored
       # build artefacts, so without this step every compiled-backend and

@@ -326,9 +326,11 @@ def dominates(a: List[Float64], b: List[Float64]) -> Bool:
 def bloat_score(v: List[Float64], baseline_neurons: Float64) -> Float64:
     var n = v[0]
     var l = v[1]
-    var conn = n * n * v[2]
-    var total = n * 8.0 + l + conn
-    var baseline = baseline_neurons * 8.0 + 2.0 + baseline_neurons * baseline_neurons * 0.3
+    var conn = Int(n * n * v[2])
+    var total = Float64(Int(n * 8.0 + l) + conn)
+    var baseline = Float64(
+        Int(baseline_neurons * 8.0 + 2.0) + Int(baseline_neurons * baseline_neurons * 0.3)
+    )
     if baseline < 1.0:
         baseline = 1.0
     return total / baseline
@@ -375,7 +377,10 @@ def tournament_select(
     var best = -1
     var best_fit = -1.0e18
     var seen = List[Int]()
-    while len(seen) < k:
+    var draws = k
+    if draws > n:
+        draws = n
+    while len(seen) < draws:
         var idx = rng.gen_range(0, n)
         var dupe = False
         for s in seen:
@@ -391,6 +396,43 @@ def tournament_select(
             best_fit = fits[idx]
             best = idx
     return best
+
+
+def population_diversity(pop_flat: List[Float64], size: Int) -> Float64:
+    """Mean distance over unordered pairs in the compact living population."""
+    if size < 2:
+        return 0.0
+    var total: Float64 = 0.0
+    var count: Int = 0
+    for i in range(size):
+        for j in range(i + 1, size):
+            var distance: Float64 = 0.0
+            for k in range(GENOME_DIM):
+                var a = pop_flat[i * GENOME_DIM + k]
+                var b = pop_flat[j * GENOME_DIM + k]
+                distance += abs(a - b) / (abs(a) + abs(b) + EPSILON)
+            total += distance / Float64(GENOME_DIM)
+            count += 1
+    return total / Float64(count)
+
+
+def genome_record(
+    json_mod: PythonObject, genome_id: String, parent_id: String,
+    generation: Int, v: List[Float64],
+) raises -> PythonObject:
+    """Snapshot the wire fields before a later cull can reuse this slot."""
+    var record = json_mod.loads("{}")
+    record["genome_id"] = genome_id
+    record["parent_id"] = parent_id
+    record["generation"] = generation
+    record["num_neurons"] = Int(v[0])
+    record["num_layers"] = Int(v[1])
+    record["connectivity"] = v[2]
+    record["bitstream_length"] = Int(v[4])
+    record["tau_fast"] = v[5]
+    record["tau_work"] = v[6]
+    record["tau_deep"] = v[7]
+    return record^
 
 
 # ─── Main entry point ────────────────────────────────────────────
@@ -474,6 +516,9 @@ def main() raises:
     var stats_list = Python.import_module("builtins").list()
     var lineage_list = Python.import_module("builtins").list()
     var pareto_front = Python.import_module("builtins").list()
+    var hall = Python.import_module("builtins").list()
+    var hall_fits = List[Float64]()
+    var current_size = pop_size
     var best_history = List[Float64]()
 
     # Seed lineage with initial population
@@ -502,6 +547,23 @@ def main() raises:
             if industrial_mode:
                 raw_fit = penalize(raw_fit, v, 0.1, 2.0, 16.0)
             fits[i] = raw_fit
+
+            # The hall records evaluated genomes, including those later lost.
+            var rank = len(hall_fits)
+            while rank > 0 and hall_fits[rank - 1] < raw_fit:
+                rank -= 1
+            if rank < hall_of_fame_size:
+                var candidate = genome_record(json_mod, ids[i], parent_ids[i], generations[i], v)
+                if len(hall_fits) < hall_of_fame_size:
+                    hall.append(candidate)
+                    hall_fits.append(raw_fit)
+                var tail = len(hall_fits) - 1
+                while tail > rank:
+                    hall[tail] = hall[tail - 1]
+                    hall_fits[tail] = hall_fits[tail - 1]
+                    tail -= 1
+                hall[rank] = candidate
+                hall_fits[rank] = raw_fit
 
             # Pareto update: non-dominated-sorted insertion matching Rust.
             var comps = evaluate_fitness_components(v, accuracy_bias, accuracy_neuron_coef)
@@ -538,17 +600,7 @@ def main() raises:
                     if not dominates(comps, existing_comps):
                         filtered.append(pareto_front[p_idx])
                 pareto_front = filtered
-                var member = json_mod.loads("{}")
-                member["genome_id"] = ids[i]
-                member["parent_id"] = parent_ids[i]
-                member["generation"] = generations[i]
-                member["num_neurons"] = Int(pop_flat[i * GENOME_DIM + 0])
-                member["num_layers"] = Int(pop_flat[i * GENOME_DIM + 1])
-                member["connectivity"] = pop_flat[i * GENOME_DIM + 2]
-                member["bitstream_length"] = Int(pop_flat[i * GENOME_DIM + 4])
-                member["tau_fast"] = pop_flat[i * GENOME_DIM + 5]
-                member["tau_work"] = pop_flat[i * GENOME_DIM + 6]
-                member["tau_deep"] = pop_flat[i * GENOME_DIM + 7]
+                var member = genome_record(json_mod, ids[i], parent_ids[i], generations[i], v)
                 member["fitness_components"] = new_fit_list
                 pareto_front.append(member)
 
@@ -568,7 +620,9 @@ def main() raises:
                     best_fit = fits[i]
             best_history.append(best_fit)
             if len(best_history) >= stagnation_gens:
-                var start = len(best_history) - stagnation_gens
+                var start = 0
+                if stagnation_gens > 0:
+                    start = len(best_history) - stagnation_gens
                 var mn = best_history[start]
                 var mx = best_history[start]
                 for h in range(start + 1, len(best_history)):
@@ -579,14 +633,14 @@ def main() raises:
                 if mx - mn < 1e-6:
                     extinction_count = extinction_count + 1
                     # Fisher-Yates partial shuffle → kill kill_fraction of pop
-                    var n_kill = Int(Float64(pop_size) * extinction_kill_fraction)
-                    if n_kill > pop_size:
-                        n_kill = pop_size
+                    var n_kill = Int(Float64(current_size) * extinction_kill_fraction)
+                    if n_kill > current_size:
+                        n_kill = current_size
                     var idx_list = List[Int]()
-                    for i in range(pop_size):
+                    for i in range(current_size):
                         idx_list.append(i)
                     for step in range(n_kill):
-                        var j = mutator_rng.gen_range(step, pop_size)
+                        var j = mutator_rng.gen_range(step, current_size)
                         var tmp = idx_list[step]
                         idx_list[step] = idx_list[j]
                         idx_list[j] = tmp
@@ -602,14 +656,14 @@ def main() raises:
                 alive_idx.append(i)
         # Selection-sort descending by fitness (small populations, OK)
         var n_alive = len(alive_idx)
-        for i in range(n_alive):
-            var best = i
-            for j in range(i + 1, n_alive):
-                if fits[alive_idx[j]] > fits[alive_idx[best]]:
-                    best = j
-            var tmp = alive_idx[i]
-            alive_idx[i] = alive_idx[best]
-            alive_idx[best] = tmp
+        # Stable ordering preserves the earliest survivor on equal fitness.
+        for i in range(1, n_alive):
+            var candidate = alive_idx[i]
+            var j = i
+            while j > 0 and fits[candidate] > fits[alive_idx[j - 1]]:
+                alive_idx[j] = alive_idx[j - 1]
+                j -= 1
+            alive_idx[j] = candidate
         var keep = elitism + 1
         var surv_keep = Int(Float64(n_alive) * survival_fraction)
         if surv_keep > keep:
@@ -618,28 +672,42 @@ def main() raises:
             alive[alive_idx[i]] = False
             killed = killed + 1
 
-        # 4. Replicate — find dead slots, pick parents from alive
-        var children: Int = 0
-        var parent_idx_list = List[Int]()
-        for i in range(pop_size):
-            if alive[i]:
-                parent_idx_list.append(i)
-        if len(parent_idx_list) == 0:
-            break
-
+        # 4. Compact in original order before drawing parents. The accepted
+        # children occupy the suffix and cannot become parents this turn.
         var parent_fits = List[Float64]()
         var parent_alive = List[Bool]()
-        for pi in parent_idx_list:
-            parent_fits.append(fits[pi])
+        for i in range(current_size):
+            if not alive[i]:
+                continue
+            var dest = len(parent_fits)
+            if dest != i:
+                for k in range(GENOME_DIM):
+                    pop_flat[dest * GENOME_DIM + k] = pop_flat[i * GENOME_DIM + k]
+                ids[dest] = ids[i]
+                parent_ids[dest] = parent_ids[i]
+                generations[dest] = generations[i]
+                birth_gens[dest] = birth_gens[i]
+                fits[dest] = fits[i]
+                alive[dest] = True
+                alive[i] = False
+            parent_fits.append(fits[dest])
             parent_alive.append(True)
 
-        for slot in range(pop_size):
-            if alive[slot]:
-                continue
-            var pidx = tournament_select(parent_fits, parent_alive, tournament_size, mutator_rng)
-            if pidx < 0:
-                continue
-            var real_pi = parent_idx_list[pidx]
+        var survivors = len(parent_fits)
+        var children: Int = 0
+        for _ in range(survivors, pop_size):
+            if survivors == 0:
+                break
+            var slot = survivors + children
+            var real_pi = 0
+            var real_pi2 = -1
+            if industrial_mode:
+                real_pi = tournament_select(parent_fits, parent_alive, tournament_size, mutator_rng)
+                if real_pi < 0:
+                    break
+                real_pi2 = tournament_select(parent_fits, parent_alive, tournament_size, mutator_rng)
+            elif survivors > 1:
+                real_pi2 = 1
             var parent_v = List[Float64]()
             for k in range(GENOME_DIM):
                 parent_v.append(pop_flat[real_pi * GENOME_DIM + k])
@@ -648,11 +716,7 @@ def main() raises:
             # Unconditional RNG consume matches the Rust runner, where the
             # tuple-pattern always evaluates the nextF64() call.
             var roll = mutator_rng.next_f64()
-            if roll < crossover_prob:
-                var pidx2 = tournament_select(parent_fits, parent_alive, tournament_size, mutator_rng)
-                if pidx2 < 0:
-                    pidx2 = pidx
-                var real_pi2 = parent_idx_list[pidx2]
+            if real_pi2 >= 0 and roll < crossover_prob:
                 var partner_v = List[Float64]()
                 for k in range(GENOME_DIM):
                     partner_v.append(pop_flat[real_pi2 * GENOME_DIM + k])
@@ -674,14 +738,15 @@ def main() raises:
             for k in range(GENOME_DIM):
                 pop_flat[slot * GENOME_DIM + k] = child_v[k]
             ids[slot] = compute_id(child_v, hashlib)
-            parent_ids[slot] = ids[real_pi]
+            if mtype == String("crossover"):
+                parent_ids[slot] = ids[real_pi] + String("x") + ids[real_pi2]
+            else:
+                parent_ids[slot] = ids[real_pi]
             generations[slot] = gen
             alive[slot] = True
             birth_gens[slot] = gen
-            fits[slot] = evaluate_fitness(
-                child_v, accuracy_bias, accuracy_neuron_coef,
-                w_accuracy, w_energy, w_latency,
-            )
+            # Fitness belongs to the next evaluation, as in the other runners.
+            fits[slot] = 0.0
             # Lineage record (matches Rust/Julia/Go schema exactly)
             var rec = json_mod.loads("{}")
             rec["genome_id"] = ids[slot]
@@ -690,88 +755,41 @@ def main() raises:
             rec["mutation_type"] = String("replicate")
             rec["fitness"] = fits[slot]
             lineage_list.append(rec)
-            _ = mtype  # operator name captured inside lineage below once wired
             total_replications = total_replications + 1
             children = children + 1
 
         # 5. Stats
         var best_fit: Float64 = 0.0
         var sum_fit: Float64 = 0.0
-        var alive_count: Int = 0
-        for i in range(pop_size):
-            if alive[i]:
-                alive_count = alive_count + 1
-                sum_fit = sum_fit + fits[i]
-                if fits[i] > best_fit:
-                    best_fit = fits[i]
+        current_size = survivors + children
+        for fit in parent_fits:
+            sum_fit += fit
+            if fit > best_fit:
+                best_fit = fit
         var mean_fit: Float64 = 0.0
-        if alive_count > 0:
-            mean_fit = sum_fit / Float64(alive_count)
+        if survivors > 0:
+            mean_fit = sum_fit / Float64(survivors)
         # Build dict by setitem because Python.dict kwargs mix Float/Int
         # remains rejected by the current compiler.
         var g_stats = json_mod.loads("{}")
         g_stats["generation"] = gen
-        g_stats["population_size"] = alive_count
+        g_stats["population_size"] = current_size
         g_stats["best_fitness"] = best_fit
         g_stats["mean_fitness"] = mean_fit
-        g_stats["diversity"] = 0.0
+        g_stats["diversity"] = population_diversity(pop_flat, current_size)
         g_stats["killed"] = killed
         g_stats["children"] = children
-        g_stats["extinctions"] = 0
+        g_stats["extinctions"] = extinction_count
         g_stats["safety_rejections"] = safety_rejected
         stats_list.append(g_stats)
 
     # Emit result JSON
     var final_pop = Python.import_module("builtins").list()
-    for i in range(pop_size):
-        if not alive[i]:
-            continue
-        var d = json_mod.loads("{}")
-        d["genome_id"] = ids[i]
-        d["parent_id"] = parent_ids[i]
-        d["generation"] = generations[i]
-        d["num_neurons"] = Int(pop_flat[i * GENOME_DIM + 0])
-        d["num_layers"] = Int(pop_flat[i * GENOME_DIM + 1])
-        d["connectivity"] = pop_flat[i * GENOME_DIM + 2]
-        d["bitstream_length"] = Int(pop_flat[i * GENOME_DIM + 4])
-        d["tau_fast"] = pop_flat[i * GENOME_DIM + 5]
-        d["tau_work"] = pop_flat[i * GENOME_DIM + 6]
-        d["tau_deep"] = pop_flat[i * GENOME_DIM + 7]
-        final_pop.append(d)
-
-    # Ranked survivors → hall of fame (top-K by current fitness)
-    var alive_indices_final = List[Int]()
-    for i in range(pop_size):
-        if alive[i]:
-            alive_indices_final.append(i)
-    var m = len(alive_indices_final)
-    for i in range(m):
-        var best = i
-        for j in range(i + 1, m):
-            if fits[alive_indices_final[j]] > fits[alive_indices_final[best]]:
-                best = j
-        var tmp = alive_indices_final[i]
-        alive_indices_final[i] = alive_indices_final[best]
-        alive_indices_final[best] = tmp
-
-    var hall = Python.import_module("builtins").list()
-    var hof_n = hall_of_fame_size
-    if hof_n > m:
-        hof_n = m
-    for i in range(hof_n):
-        var idx = alive_indices_final[i]
-        var d = json_mod.loads("{}")
-        d["genome_id"] = ids[idx]
-        d["parent_id"] = parent_ids[idx]
-        d["generation"] = generations[idx]
-        d["num_neurons"] = Int(pop_flat[idx * GENOME_DIM + 0])
-        d["num_layers"] = Int(pop_flat[idx * GENOME_DIM + 1])
-        d["connectivity"] = pop_flat[idx * GENOME_DIM + 2]
-        d["bitstream_length"] = Int(pop_flat[idx * GENOME_DIM + 4])
-        d["tau_fast"] = pop_flat[idx * GENOME_DIM + 5]
-        d["tau_work"] = pop_flat[idx * GENOME_DIM + 6]
-        d["tau_deep"] = pop_flat[idx * GENOME_DIM + 7]
-        hall.append(d)
+    for i in range(current_size):
+        var genome = List[Float64]()
+        for k in range(GENOME_DIM):
+            genome.append(pop_flat[i * GENOME_DIM + k])
+        final_pop.append(genome_record(json_mod, ids[i], parent_ids[i], generations[i], genome))
 
     var result = json_mod.loads("{}")
     result["final_population"] = final_pop

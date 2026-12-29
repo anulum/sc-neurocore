@@ -34,7 +34,7 @@ class DegradationAction(Enum):
 
 @dataclass(frozen=True)
 class SeededFaultObservation:
-    """Fault-injection observation linked to deterministic replay seed."""
+    """Record the changed bits of a layer and the stream length of one neuron."""
 
     layer_id: str
     seed: int
@@ -67,8 +67,7 @@ class SeededFaultObservation:
             value = getattr(self, field_name)
             if isinstance(value, bool) or not isinstance(value, int) or value < 0:
                 raise ValueError(f"{field_name} must be a non-negative integer")
-        if self.affected_bits > self.bitstream_length:
-            raise ValueError("affected_bits cannot exceed bitstream_length")
+        self._validate_layer_capacity()
         if isinstance(self.affected_ratio, bool) or not isinstance(
             self.affected_ratio, int | float
         ):
@@ -79,8 +78,19 @@ class SeededFaultObservation:
             or float(self.affected_ratio) > 1.0
         ):
             raise ValueError("affected_ratio must be a finite value in [0, 1]")
+
+    def _validate_layer_capacity(self) -> None:
+        """Bound the layer total using the audited row count and per-neuron length."""
         if not isinstance(self.audit, BitstreamAuditReport):
             raise ValueError("audit must be a BitstreamAuditReport")
+        rows = self.audit.num_neurons
+        if isinstance(rows, bool) or not isinstance(rows, int) or rows < 1:
+            raise ValueError("audit.num_neurons must be a positive integer")
+        width = self.audit.stream_length
+        if isinstance(width, bool) or not isinstance(width, int) or width != self.bitstream_length:
+            raise ValueError("audit.stream_length must match bitstream_length")
+        if self.affected_bits > rows * self.bitstream_length:
+            raise ValueError("affected_bits cannot exceed the number of bits in the layer")
 
 
 @dataclass(frozen=True)

@@ -192,27 +192,37 @@ class ReplicationEngine:
             organism.fitness.composite *= config.fitness_penalty_on_extend
 
     def select_and_cull(self, survival_fraction: float = 0.5) -> int:
-        """Select fittest organisms, cull the rest. Elitism preserved."""
-        if self.industrial_mode:
-            killed = self.age_regulator.apply(self.population, self.generation)
-            if self.extinction_detector.check(self.best_fitness):
-                killed += self.extinction_detector.apply(self.population, self.mutator.rng)
+        """Count each member lost to age, extinction or fitness selection once.
 
-        alive = [o for o in self.population if o.alive and o.fitness is not None]
+        Parameters
+        ----------
+        survival_fraction : float, default=0.5
+            Fraction of evaluated survivors to retain, subject to elitism.
+
+        Returns
+        -------
+        int
+            Number of living members moved to the graveyard in this call.
+        """
+        cohort = [org for org in self.population if org.alive]
+        if self.industrial_mode:
+            self.age_regulator.apply(cohort, self.generation)
+            if self.extinction_detector.check(self.best_fitness):
+                self.extinction_detector.apply(cohort, self.mutator.rng)
+
+        alive = [o for o in cohort if o.alive and o.fitness is not None]
         alive.sort(
             key=lambda o: o.fitness.composite if o.fitness is not None else float("-inf"),
             reverse=True,
         )
 
         cutoff = max(self.elitism + 1, int(len(alive) * survival_fraction))
-        killed = 0
         for org in alive[cutoff:]:
             org.alive = False
-            self.graveyard.append(org)
-            killed += 1
 
-        self.population = [o for o in self.population if o.alive]
-        return killed
+        self.population = [org for org in cohort if org.alive]
+        self.graveyard.extend(org for org in cohort if not org.alive)
+        return len(cohort) - len(self.population)
 
     def evolve_generation(self, metrics_fn: Callable[[Genome], Dict[str, float]]) -> Dict[str, Any]:
         """Run one full evolutionary generation."""

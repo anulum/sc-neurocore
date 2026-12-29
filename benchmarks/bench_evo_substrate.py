@@ -72,13 +72,14 @@ def _validate_args(args: argparse.Namespace) -> None:
 
 
 def _source_digest() -> tuple[str, int]:
-    """Hash every Python file in the evolutionary-substrate package."""
+    """Bind the package, the measured operations and the host reporting code."""
     source_root = _REPO_ROOT / "src" / "sc_neurocore" / "evo_substrate"
-    files = sorted(source_root.glob("*.py"))
+    files = list(source_root.glob("*.py"))
     if not files:
         raise RuntimeError("evolutionary-substrate source package is empty")
+    files.extend((Path(__file__).resolve(), _REPO_ROOT / "benchmarks/_benchmark_context.py"))
     digest = hashlib.sha256()
-    for path in files:
+    for path in sorted(files):
         digest.update(path.relative_to(_REPO_ROOT).as_posix().encode("utf-8"))
         digest.update(b"\0")
         digest.update(path.read_bytes())
@@ -103,6 +104,7 @@ def _git_metadata() -> dict[str, object]:
             "--",
             "src/sc_neurocore/evo_substrate",
             "benchmarks/bench_evo_substrate.py",
+            "benchmarks/_benchmark_context.py",
         ],
         cwd=_REPO_ROOT,
         capture_output=True,
@@ -230,10 +232,16 @@ def run(args: argparse.Namespace) -> dict[str, object]:
         samples = [_measure(operation) for _ in range(args.samples)]
         measured[operation.name] = _summarise(samples, operation.iterations)
 
+    extension = sys.modules.get("sc_neurocore.evo_substrate.evo_substrate_core")
     return {
         "schema_version": _SCHEMA_VERSION,
         "captured_at": datetime.now(timezone.utc).isoformat(),
-        "command": "PYTHONPATH=src taskset -c <cpu> .venv/bin/python benchmarks/bench_evo_substrate.py",
+        "command": (
+            f"PYTHONHASHSEED={os.environ.get('PYTHONHASHSEED', 'random')} "
+            'PYTHONPATH=src taskset -c "$CPU" '
+            ".venv/bin/python benchmarks/bench_evo_substrate.py "
+            f"--samples {args.samples} --warmups {args.warmups}"
+        ),
         "protocol": {
             "samples": args.samples,
             "warmups": args.warmups,
@@ -244,6 +252,12 @@ def run(args: argparse.Namespace) -> dict[str, object]:
             "python": sys.version.split()[0],
             "platform": platform.platform(),
             "numpy": np.__version__,
+            "distance_backend": "rust" if extension is not None else "numpy",
+            "rust_library_sha256": (
+                hashlib.sha256(Path(extension.__file__).read_bytes()).hexdigest()
+                if extension is not None and extension.__file__
+                else None
+            ),
         },
         "source": _git_metadata(),
         "measurement_context": measurement_context(load_before),

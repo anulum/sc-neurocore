@@ -31361,7 +31361,7 @@ Detects population stagnation and triggers extinction events.
 - **check**(best_fitness)
   - Record fitness and report whether recent progress stagnated.
 - **apply**(population, rng)
-  - Kill kill_fraction of population randomly.
+  - Sample positions without replacement and count only newly removed members.
 
 ### Class `CoevoRole`
 Identify an organism's role in a co-evolutionary interaction.
@@ -31497,10 +31497,12 @@ One entry in the ancestry log.
 Tracks ancestry graph for all organisms.
 
 - **__init__**()
+- **__setstate__**(state)
+  - Rebuild positions on restore, including histories that indexed only the last birth.
 - **record**(organism, mutation_type)
   - Append one ancestry record and index it by genome identifier.
 - **get_ancestors**(genome_id)
-  - Walk the ancestry chain to the root.
+  - Trace the last occurrence of a genome through both parental lines.
 - **num_records**()
   - Return the number of recorded organisms.
 
@@ -31533,7 +31535,7 @@ Selection → Replication → Mutation → Safety Check → Deploy
 - **verify_runtime_faults**(organism, config)
   - Run seeded runtime fault diagnosis and apply bounded degradation.
 - **select_and_cull**(survival_fraction)
-  - Select fittest organisms, cull the rest. Elitism preserved.
+  - Count each member lost to age, extinction or fitness selection once.
 - **evolve_generation**(metrics_fn)
   - Run one full evolutionary generation.
 - **best_organism**()
@@ -31658,8 +31660,9 @@ Compute bloat relative to a baseline.
 Normalised L1 distance between genome vectors.
 
 Dispatches to the Rust ``evo_substrate_core.py_genomic_distance`` when
-the compiled extension is importable. The NumPy fallback is kept as
-the reference implementation and produces bit-exact identical values.
+the compiled extension is importable. The NumPy reference and the
+native core both add the terms from the first gene to the last so
+the species threshold has the same meaning in both installations.
 
 ### Function `assign_species(population, threshold)`
 Assign organisms to species by genomic distance.
@@ -31667,7 +31670,10 @@ Assign organisms to species by genomic distance.
 First organism of each species is the representative.
 
 ### Function `population_diversity(population)`
-Mean pairwise genomic distance (0 = clones, 1 = max diversity).
+Mean distance over unordered pairs, or zero for fewer than two organisms.
+
+Add each row's distances in population order, as the native core does.
+A running sum avoids storing a quadratic number of distances.
 
 ### Function `shared_fitness(organism, population, sigma)`
 Shared fitness: divide by niche count to prevent species domination.
@@ -34209,7 +34215,7 @@ Runtime action recommended after seeded fault diagnosis.
 
 
 ### Class `SeededFaultObservation`
-Fault-injection observation linked to deterministic replay seed.
+Record the changed bits of a layer and the stream length of one neuron.
 
 - **__post_init__**()
   - Check the observation of one fault trial.

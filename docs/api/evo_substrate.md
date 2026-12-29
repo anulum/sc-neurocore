@@ -1,3 +1,13 @@
+<!--
+SPDX-License-Identifier: AGPL-3.0-or-later
+Commercial license available
+© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+© Code 2020–2026 Miroslav Šotek. All rights reserved.
+ORCID: 0009-0009-3560-0851
+Contact: www.anulum.li | protoscience@anulum.li
+SC-NeuroCore — Evolutionary substrate and runner contracts
+-->
+
 # Evolutionary Substrate
 
 Open-ended evolution of stochastic-computing neural networks: self-replicating
@@ -264,23 +274,28 @@ Invariant 3 is checked by
 :meth:`FormalSafetyGuard.check` rather than proved; the Lean statements
 listed in `docs/api/formal.md` do not cover it.
 
-### 2.4 Extinction as a diversity reset
+### 2.4 Extinction and selection
 
-Real evolution periodically resets via mass-extinction events (Raup, 1991).
-:class:`ExtinctionDetector` mirrors this: when the best fitness has not
-improved for `stagnation_gens=10` generations, a fraction
-(`kill_fraction=0.9`) of the population is culled and reseeded from the
-:class:`HallOfFame`. This is not just ergodicity theatre — it breaks local
-maxima that incremental mutation cannot escape.
+The Python engine first retires organisms past their maximum age. Its
+default :class:`ExtinctionDetector` checks the last ten best fitness values.
+If their range falls below 10⁻⁶, it samples 90% of the population positions
+rounded down, without replacement. A position already retired by age
+contributes no second death. The engine ranks the remaining evaluated
+organisms by fitness and keeps at least `elitism + 1` when available.
 
-### 2.5 Island model with periodic migration
+The generation report counts each removal once in `killed`. The graveyard
+contains the removed organisms. A child rejected by the safety check
+never enters the population. A generation with no survivors has no births.
+The hall of fame records earlier performance but does not reseed the
+population automatically.
 
-:class:`IslandModel` runs N independent sub-populations with migration
-every $M$ generations. Each island has its own RNG seed and mutation
-pressure; diverse islands explore different basins. Migration copies the
-top-$k$ organisms between adjacent islands, propagating discoveries
-without erasing sub-population identity. This is the textbook Whitley
-distributed GA (Whitley, 1999) adapted to hardware-aware selection.
+### 2.5 Island migration
+
+:class:`IslandModel` holds separate populations. The caller supplies the
+random generator and decides when to call `migrate`. Each nonempty
+source that passes the migration draw sends a copy of its first organism
+to a randomly chosen different island. Sort by fitness before migration
+if the first organism should be the best one.
 
 ---
 
@@ -335,8 +350,8 @@ distributed GA (Whitley, 1999) adapted to hardware-aware selection.
 - NIR + Verilog emission (:class:`OrganismEmitter`).
 - Co-evolution arena (:class:`CoevolutionArena`) for predator/prey or
   critic/actor dynamics.
-- Full lineage graph (:class:`LineageTracker`) — every child records
-  its parent and mutation type, giving a reconstructable phylogeny.
+- :class:`LineageTracker` records births and the mutation or crossover
+  that produced each child. The lookup rules are in section 7.1.
 
 ---
 
@@ -392,13 +407,11 @@ gen  10  pop=16  best=0.044  diversity=0.008
 gen  20  pop=16  best=0.044  diversity=0.007
 ```
 
-Low `best_fitness` values reflect the demonstration `metrics_fn` above (returns
-`0.5 + 0.01 · num_neurons/32`, penalised by hardware-cost and
-bloat terms); replace with a real evaluator to see non-trivial
-selection pressure. Population stays at 16 in this run because
-tournament selection + safety-guard rejection keep new organisms
-below the `max_population=32` cap when the selected parents are
-similar.
+The example computes accuracy from the neuron count. The evaluator
+combines it with the other fitness components. In industrial mode the
+engine also penalises bloat and shares fitness between neighbours.
+In each generation it tries at most one birth per survivor until it
+reaches the population limit. Only accepted offspring count as births.
 
 ---
 
@@ -480,7 +493,7 @@ selection.
 | Symbol                  | Purpose                                                               |
 | ----------------------- | --------------------------------------------------------------------- |
 | :class:`LineageRecord`  | `(genome_id, parent_id, generation, mutation_type, fitness)`          |
-| :class:`LineageTracker` | records all records; walk ancestry via `get_ancestors(genome_id)`     |
+| :class:`LineageTracker` | trace recorded parents via `get_ancestors(genome_id)`     |
 | :class:`GenomeDiff`     | neuron/layer/connectivity/time-constant deltas + changed-parameter count |
 | :func:`genome_diff`     | structural deltas and vector coordinates changed above $10^{-8}$      |
 | :func:`genome_complexity` | coordinate entropy + $\log_2(1 + NLC)$ topology term                 |
@@ -518,25 +531,25 @@ frequency, and host-load evidence in
 `benchmarks/results/bench_evo_substrate.json`. Rerun on reserved isolated
 cores before using the numbers in a release or publication.
 
-### 7.1 Determinism + reproducibility
+### 7.1 Reproducing a lineage
 
-All RNGs in the module are ``numpy.random.default_rng`` seeded through
-explicit constructor arguments (``MutationEngine(rng_seed=…)``,
-``CrossoverEngine(rng_seed=…)``, :class:`ReplicationEngine`'s internal
-``self.mutator.rng``). Two consequences:
+Keep the initial genomes, the configuration, the mutation and crossover
+seeds and the evaluator with each experiment. Record the software versions
+and the chosen distance implementation. Replay with the same inputs and
+compare the sequence of generation statistics.
 
-1. A given ``(config, seeds, metrics_fn)`` triple is bit-reproducible:
-   re-running the 20-generation demo above yields the same lineage tree,
-   same :class:`HallOfFame` entries, and the same :class:`ParetoFront`.
-2. Islands in :class:`IslandModel` take independent seeds derived from a
-   master seed, so experiments can be re-run with different master seeds
-   to bound Monte-Carlo noise on any reported figure.
+A genome identifier describes its parameter vector. A child can inherit
+that vector unchanged. `get_ancestors(genome_id)` starts at the most recent
+record for that identifier. It follows each parent to the last matching
+record before the birth in a lower generation. A crossover records two
+identifiers separated by `x`. The result lists the selected birth and
+its ancestors in reverse recording order, with each shared record once.
+An unknown identifier returns an empty list.
 
-The lineage tracker (:class:`LineageTracker`) also lets you replay any
-subtree: given a surviving ``genome_id``, :meth:`get_ancestors` returns
-the exact mutation chain from seed to present, which is what
-:class:`OrganismEmitter` serialises alongside the Verilog blob for
-audit trails on the FPGA tile side.
+Repeated occurrences of the same vector in one generation have the same
+identifier. These records alone cannot distinguish which identical sibling
+reproduced. Store the individual genomes as well as the lineage to recover
+their parameter values.
 
 ### 7.2 Multi-language kernel comparison
 
@@ -573,140 +586,112 @@ production claim.
 
 **Fallback order.** Python callers currently dispatch
 `genomic_distance` to Rust PyO3 when importable, else fall back to
-the NumPy reference (bit-exact). Julia / Go / Mojo versions are
-honest parity references for benchmarking, not called in the Python
-hot path.
+the NumPy implementation. Both sum terms from the first coordinate
+to the last. An earlier NumPy reduction could change the final bits and
+the species assignment at the threshold. The native
+`py_population_diversity` accepts a C-contiguous, aligned matrix with
+one row per genome. Copy a column-major or strided matrix into row-major
+storage first. The Python mutation and crossover calls return new arrays.
+The C mutation function changes the supplied buffer in place.
 
-### 7.3 Whole-process industrial runners (4-backend parity set)
+### 7.3 Running a complete evolution experiment
 
-Beyond the per-kernel dispatch surface above, each of the four
-compilers ships a **whole-process** evolve runner — the entire
-`ReplicationEngine.evolve_generation()` loop plus the eleven industrial
-guards (TournamentSelector, AgeRegulator, FormalSafetyGuard,
-BloatPenalizer, ExtinctionDetector, HallOfFame, ParetoFront,
-LineageTracker, MutationEngine × 4 variants, CrossoverEngine,
-parametric FitnessEvaluator). A Python orchestrator can invoke any
-backend with identical JSON config on stdin and receive an identical
-`EvolveResult` JSON on stdout.
+The four compiled runners accept the same configuration. Start with
+`tests/fixtures/evo_substrate/industrial.json`, which uses seed 7, sixteen
+genomes and ten generations. The Rust extension accepts a JSON string and
+returns a JSON string. The three commands read the configuration on standard
+input and write the result on standard output.
 
-| Backend    | Entry point                                                   | Source                                                            |
-| ---------- | ------------------------------------------------------------- | ----------------------------------------------------------------- |
-| **Rust**   | `evo_substrate_core.py_evolve_run(config_json) -> str` (PyO3) | `crates/evo_substrate_core/src/runner.rs` (1 227 LOC)             |
-| **Julia**  | `julia evo_runner.jl < cfg > result` subprocess               | `src/sc_neurocore/accel/julia/evo_substrate/evo_runner.jl` (720 LOC) |
-| **Go**     | `./evo_substrate_bench --runner < cfg > result` subprocess    | `src/sc_neurocore/accel/go/evo_substrate/runner.go` (926 LOC)     |
-| **Mojo**   | `pixi run mojo run kernels/evo_runner.mojo < cfg > result`    | `src/sc_neurocore/accel/mojo/kernels/evo_runner.mojo` (803 LOC)   |
+| Backend | Entry point | Implementation |
+| --- | --- | --- |
+| Rust | `evo_substrate_core.py_evolve_run(config_json)` | `crates/evo_substrate_core/src/runner.rs` |
+| Julia | `julia --startup-file=no --project=. evo_runner.jl` | `src/sc_neurocore/accel/julia/evo_substrate/evo_runner.jl` |
+| Go | `./evo_substrate_bench --runner` | `src/sc_neurocore/accel/go/evo_substrate/runner.go` |
+| Mojo | `pixi run --locked mojo run kernels/evo_runner.mojo` | `src/sc_neurocore/accel/mojo/kernels/evo_runner.mojo` |
 
-All four runners share a **common XorShift64 PRNG** (constants 13/7/17,
-`0xDEADBEEFCAFEBABE` fallback for zero seeds) so the same seed produces
-byte-identical uniform sequences across languages.
+Run the Julia and Go commands from the directories containing the listed
+sources. Run the Mojo command from `src/sc_neurocore/accel/mojo`. Instantiate
+the Julia project and build the Go executable before using those commands.
+For a Python caller with the extension installed, this runs the same experiment.
 
-#### 7.3.1 Cross-backend parity — measured on fixed seed
+```python
+import json
+from importlib import import_module
+from pathlib import Path
 
-Running the default config `(seed=7, pop=16, gens=10,
-industrial_mode=True)` against all four runners:
+evo_substrate_core = import_module("sc_neurocore.evo_substrate.evo_substrate_core")
+config = Path("tests/fixtures/evo_substrate/industrial.json").read_text(encoding="utf-8")
+result = json.loads(evo_substrate_core.py_evolve_run(config))
+print(result["stats_per_generation"][-1])
+```
 
-| Backend | gen 10 best        | Pareto size | Lineage records | Replications |
-| ------- | ------------------ | ----------- | --------------- | ------------ |
-| Rust    | 0.69955078125      | 1           | 96              | 80           |
-| Julia   | 0.69955078125      | 1           | 96              | 80           |
-| Go      | 0.6992578125       | 1           | 96              | 80           |
-| Mojo    | 0.6999804687500001 | 3           | 96              | 80           |
+#### Generations and ancestry
 
-**Rust ↔ Julia are byte-exact identical** on every field (genome_ids,
-lineage records, HoF entries, Pareto members, gen-by-gen stats).
+The runners evaluate the living population before selection. The hall of
+fame and Pareto front retain evaluated entries even if every parent dies.
+In industrial mode an organism retires once its age exceeds `max_age`.
+A stagnation window of zero compares the entire history. A tournament
+uses at most the number of available parents.
 
-**Rust ↔ Go** match on all structural counters and converge on the
-same Pareto size but drift at ~1e-3 on `best_fitness` — Go's
-`math.Cos` and `math.Log` differ from Rust's libm at ~1 ULP, and
-Box-Muller-based Gaussian mutation compounds that drift over ~80
-mutations. A bit-exact polynomial `cos`/`log` is the path to close
-this; tracked as follow-up.
+Each vacancy permits one attempt in a generation. A rejected candidate
+increments the safety counters and leaves that position empty. Only
+accepted candidates enter the lineage. The `parent_id` of a crossover
+contains both identifiers separated by `x`. The generation's mean and best
+fitness describe the evaluated survivors. Diversity includes their new
+offspring and averages each unordered pair once. A population with fewer
+than two members has zero diversity. After complete extinction the
+remaining generations still appear in the report.
 
-**Rust ↔ Mojo** structural parity (lineage, counters); numerics drift
-similarly to Go for the same libm reason plus Mojo 0.26 Python-interop
-noise in the SHA-256 hashing path. Mojo's Pareto size is larger (3 vs 1)
-because the compounding drift leaves a few more non-dominated organisms
-standing.
+#### Comparing results
 
-The responsibility-specific suites matching
-`tests/test_evo_substrate/test_multilang_parity_*.py` assert these four-way
-relationships. The benchmark producer fails closed when a required backend is
-missing; test environments may skip an unavailable optional toolchain.
+For the example above all four runners produced 80 offspring, including
+19 crossovers, and 96 lineage entries including the seeds. Each had a
+single Pareto member and a final best fitness of 0.69955078125. The table
+counts identifiers that matched Rust in the same position on the measured
+Linux host.
 
-#### 7.3.2 Historical whole-process timing (seed=7, pop=16, 10 gens)
+| Backend | Lineage matches out of 96 | Final population matches out of 16 | Largest absolute difference in generation diversity |
+| --- | ---: | ---: | ---: |
+| Rust | 96 | 16 | 0 |
+| Julia | 96 | 16 | 0 |
+| Go | 92 | 15 | 1.74 × 10⁻¹⁸ |
+| Mojo | 20 | 0 | 4.95 × 10⁻¹³ |
 
-The figures below came from a 2026-04-20 exploratory run without the schema-v2
-host-load and source-binding evidence now required. They explain dispatch-cost
-shape only and must not be used as release, regression, or publication evidence.
+An identifier depends on the exact bytes of the 19 floating-point coordinates.
+Small numerical differences in mutated coordinates can therefore change it.
+Keep the implementation and seed with a saved lineage. Within each run
+verify every parent against a previous generation. Across implementations
+compare generation numbers, parent counts, safety decisions and fitness.
+The example allows an absolute difference of 10⁻¹⁰ in diversity. Rust
+returns nested gene blocks. Julia, Go and Mojo return a flat selection of
+coordinates. Use the full genome when a downstream application needs to
+reconstruct the entire vector.
 
-| Backend                                | Wall clock           | Dispatch model                         |
-| -------------------------------------- | -------------------- | -------------------------------------- |
-| Rust (PyO3 in-process)                 | **0.57 ms / run**    | per-call from Python, warm             |
-| Rust (Criterion, pure Rust binary)     | ~5 µs / run          | in-process Rust, no FFI                |
-| Go (already-built binary, excl build)  | ~2 ms / run          | subprocess; add ~3 s for `go build`    |
-| Mojo (cold pixi + JIT compile)         | ~1.1 s / run         | subprocess; Mojo 0.26 JIT per invocation |
-| Julia (cold Julia + JSON.jl precompile)| ~3 s / run           | subprocess; amortises across long runs  |
-| Python (`ReplicationEngine` reference) | 40.88 ms / run       | in-process, NumPy                      |
+#### Reproducing the checks
 
-**Honest caveats on the "cold" column:**
+With the current Python extension, Julia project, Go and locked Mojo
+environment available, run from the repository root.
 
-- **Go** — the `./evo_substrate_bench` binary must exist on disk. A
-  fresh `go build -o evo_substrate_bench .` takes ~3 s the first time
-  (compiler + module cache cold); the 2 ms figure above is the binary's
-  own execution wall after build. The repo's `.gitignore` already skips
-  the compiled binary, and the pytest + parity harness rebuild it on
-  demand.
-- **Mojo** — the ~1.1 s includes pixi env activation (~200 ms), Mojo
-  JIT compile (~800 ms), and Python interop bootstrap (~100 ms). Running
-  the same `.mojo` file a second time in the SAME pixi env keeps the
-  JIT result in the `.pixi/envs/default` mojo cache, so warm runs are
-  ~700 ms. There is no truly "warm" Mojo because every subprocess
-  restart re-pays the JIT cost.
-- **Julia** — ~3 s cold is dominated by `JSON.jl` + `SHA.jl` precompile
-  (~2.5 s) plus Julia runtime startup (~500 ms). Inside an already-hot
-  Julia session this drops to ~20 ms per `evolve_run` call. The Julia
-  runner is the right choice when the surrounding experiment is *also*
-  Julia (e.g. a `DifferentialEquations.jl` fitness function); as a
-  per-call backend from Python, the subprocess overhead dominates.
-- **Rust** — the 0.57 ms is *warm* in-process via the PyO3 extension.
-  First import incurs a ~10 ms module load, amortised across any
-  non-trivial run.
+```bash
+cargo test --locked --manifest-path crates/evo_substrate_core/Cargo.toml
+(cd src/sc_neurocore/accel/go/evo_substrate && go test ./...)
+JULIA_PROJECT=src/sc_neurocore/accel/julia/evo_substrate
+julia --startup-file=no --project="$JULIA_PROJECT" -e 'using Pkg; Pkg.instantiate()'
+julia --startup-file=no --project="$JULIA_PROJECT" "$JULIA_PROJECT/test_evo_runner.jl"
+SC_NEUROCORE_REQUIRE_ENGINE=1 SC_NEUROCORE_REQUIRE_JULIA=1 \
+SC_NEUROCORE_REQUIRE_GO=1 SC_NEUROCORE_REQUIRE_MOJO=1 \
+python -m pytest tests/test_evo_substrate/test_multilang_parity_*.py \
+    tests/test_evo_substrate/test_runner_population.py \
+    tests/test_evo_substrate/test_mojo_runner.py \
+    tests/test_evo_substrate/test_native_binding_contract.py \
+    tests/test_evo_substrate/test_speciation_native_core.py
+```
 
-#### 7.3.3 When to pick which backend
-
-- **Per-call from Python orchestration** — Rust PyO3. The other three
-  subprocess startup costs (2 ms – 3 s) make them unusable for the
-  inner loop, which calls `evolve_generation` thousands of times.
-- **Long experiments (1 000+ generations, 100+ pop)** — any subprocess
-  backend amortises; pick by what else your experiment touches. Julia
-  if you reach into DiffEq / Plots; Go if you already have a Go service
-  mesh; Mojo if you use other SIMD kernels in the same pixi env.
-- **Audit / cross-check** — run the same config through two backends
-  and compare the JSON. Rust ↔ Julia is byte-exact; any mismatch
-  indicates a regression in one of them.
-
-#### 7.3.4 Testing the 4-backend parity set
-
-- Rust: `cargo test --manifest-path crates/evo_substrate_core/Cargo.toml` —
-  17 unit tests.
-- Julia: `JULIA_DEPOT_PATH=build/julia-depot julia
-  --project=src/sc_neurocore/accel/julia/evo_substrate
-  src/sc_neurocore/accel/julia/evo_substrate/test_evo_runner.jl` — 17 unit
-  tests (PRNG, roundtrip, fitness, safety, determinism).
-- Go: `(cd src/sc_neurocore/accel/go/evo_substrate && go test -v ./...)` —
-  8 unit tests (PRNG, roundtrip, id-shape, fitness, safety, determinism).
-- Mojo: `pytest tests/test_evo_substrate/test_mojo_runner.py` — 7
-  side-validated unit tests driven from Python.
-- Cross-language parity: `JULIA_DEPOT_PATH=build/julia-depot pytest
-  tests/test_evo_substrate/test_multilang_parity_*.py` — 18 tests (schema,
-  Rust↔Julia bit-exact, Rust↔Go tolerance, Rust↔Mojo structure, determinism).
-
-**Interpretation.** In the current loaded-host artefact, safety checks and
-distance computations have 2.00 µs and 23.08 µs medians, while a 32-organism
-generation has a 16.28 ms median. Mutation and crossover remain the slower
-Python inner operations because they allocate NumPy arrays per call. Treat
-these relationships as local regression context until the benchmark is rerun
-on reserved isolated cores.
+The tests include an oversized tournament, a cohort replaced by younger
+offspring, a generation in which every candidate is rejected, a sole
+parent, and complete extinction. Cargo measures its test executable and
+the Python job separately measures an instrumented shared library. Each
+has its own minimum in `tools/rust_coverage.toml`.
 
 ---
 

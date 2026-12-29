@@ -38,3 +38,4 @@ class TestAgeRegulator:
         killed = ar.apply(pop, current_generation=10)
         assert killed == 1
         assert not pop[0].alive
+        assert ar.apply(pop, current_generation=11) == 0

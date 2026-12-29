@@ -29,6 +29,7 @@ def test_owned_rust_packages_have_line_floors() -> None:
     records = floors(text)
     engine = {key for key in records if key.partition(":")[0] == "engine"}
     assert engine == {"engine:avx2", "engine:avx512"}
+    assert {"crates/evo_substrate_core", "crates/evo_substrate_core:python"} <= records.keys()
     counts = tomllib.loads(text)
     assert counts["engine:avx2"][1] == counts["engine:avx512"][1]
     measured = {key.partition(":")[0] for key in records}
@@ -70,7 +71,7 @@ def test_coverage_does_not_round_up() -> None:
     assert floors("a = [99999999, 100000000]")["a"] == Fraction(99999999, 100000000) < 1
 
 
-@pytest.mark.parametrize("key", ["engine", "crates/removed"])
+@pytest.mark.parametrize("key", ["engine", "crates/removed", "crates/evo_substrate_core:python"])
 def test_cli_refuses_lower_or_missing_floor(tmp_path: Path, key: str) -> None:
     """Protect the previous revision before spending time on the Rust build.
 

@@ -1,0 +1,38 @@
+{
+  "seed": 7,
+  "pop_size": 16,
+  "n_generations": 10,
+  "elitism": 1,
+  "survival_fraction": 0.5,
+  "tournament_size": 3,
+  "crossover_prob": 0.3,
+  "max_age": 20,
+  "hall_of_fame_size": 10,
+  "stagnation_gens": 10,
+  "extinction_kill_fraction": 0.9,
+  "mutation": {
+    "point_rate": 0.2,
+    "point_sigma": 0.05,
+    "structural_rate": 0.05,
+    "duplication_rate": 0.01,
+    "swap_rate": 0.02,
+    "max_neurons": 1024,
+    "min_neurons": 4
+  },
+  "fitness": {
+    "accuracy_bias": 0.5,
+    "accuracy_neuron_coef": 0.01,
+    "w_accuracy": 0.5,
+    "w_energy": 0.3,
+    "w_latency": 0.2
+  },
+  "safety_bounds": {
+    "max_neurons": 1024,
+    "min_neurons": 4,
+    "max_layers": 16,
+    "max_bitstream": 4096,
+    "min_bitstream": 32,
+    "max_connectivity": 1.0
+  },
+  "industrial_mode": true
+}

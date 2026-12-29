@@ -39,7 +39,7 @@ const EPSILON: f64 = 1e-10;
 /// Scale-invariant L1 distance
 /// `(1/D) Σ |aᵢ−bᵢ| / (|aᵢ|+|bᵢ|+ε)`.
 ///
-/// Matches `sc_neurocore.evo_substrate.evo_substrate.genomic_distance`.
+/// Matches `sc_neurocore.evo_substrate.genomic_distance`, adding genes in order.
 #[inline]
 pub fn genomic_distance(a: &[f64], b: &[f64]) -> f64 {
     debug_assert_eq!(a.len(), b.len());
@@ -108,23 +108,42 @@ pub fn population_diversity(population: &[f64], n: usize, d: usize) -> f64 {
 // C-FFI exports
 // ---------------------------------------------------------------------------
 
+/// Maximum `f64` element count accepted across C-FFI without exceeding `isize::MAX` bytes.
+const MAX_FFI_F64_ELEMENTS: usize = (isize::MAX as usize) / std::mem::size_of::<f64>();
+
 #[no_mangle]
 /// # Safety
-/// `a_ptr` and `b_ptr` must be valid for `len` f64 elements each.
+/// When `len > 0`, `a_ptr` and `b_ptr` must be non-null, aligned to `f64`, and
+/// valid for `len` readable `f64` elements each. Returns `0.0` for `len == 0`
+/// and `NaN` for null, unaligned, or oversized inputs.
 pub unsafe extern "C" fn genomic_distance_ffi(
     a_ptr: *const f64,
     b_ptr: *const f64,
     len: usize,
 ) -> f64 {
+    if len == 0 {
+        return 0.0;
+    }
+    if len > MAX_FFI_F64_ELEMENTS
+        || a_ptr.is_null()
+        || b_ptr.is_null()
+        || !a_ptr.is_aligned()
+        || !b_ptr.is_aligned()
+    {
+        return f64::NAN;
+    }
+    // SAFETY: `a_ptr` is non-null, aligned to `f64`, and valid for `len <= MAX_FFI_F64_ELEMENTS` elements.
     let a = unsafe { std::slice::from_raw_parts(a_ptr, len) };
+    // SAFETY: `b_ptr` is non-null, aligned to `f64`, and valid for `len <= MAX_FFI_F64_ELEMENTS` elements.
     let b = unsafe { std::slice::from_raw_parts(b_ptr, len) };
     genomic_distance(a, b)
 }
 
 #[no_mangle]
 /// # Safety
-/// All three pointers must be valid for `len` elements of their element types.
-/// `out_ptr` must be writable for `len` f64 elements.
+/// When `len > 0`, all pointers must be non-null, properly aligned, non-overlapping
+/// with `out_ptr`, and valid for `len` elements of their respective types. Null,
+/// unaligned, zero-length, or oversized calls return without writing.
 pub unsafe extern "C" fn crossover_uniform_ffi(
     a_ptr: *const f64,
     b_ptr: *const f64,
@@ -132,25 +151,56 @@ pub unsafe extern "C" fn crossover_uniform_ffi(
     out_ptr: *mut f64,
     len: usize,
 ) {
+    if len == 0
+        || len > MAX_FFI_F64_ELEMENTS
+        || a_ptr.is_null()
+        || b_ptr.is_null()
+        || mask_ptr.is_null()
+        || out_ptr.is_null()
+        || !a_ptr.is_aligned()
+        || !b_ptr.is_aligned()
+        || !out_ptr.is_aligned()
+    {
+        return;
+    }
+    // SAFETY: `a_ptr` is non-null, aligned to `f64`, and valid for `len` readable elements.
     let a = unsafe { std::slice::from_raw_parts(a_ptr, len) };
+    // SAFETY: `b_ptr` is non-null, aligned to `f64`, and valid for `len` readable elements.
     let b = unsafe { std::slice::from_raw_parts(b_ptr, len) };
+    // SAFETY: `mask_ptr` is non-null and valid for `len` readable `u8` elements.
     let mask = unsafe { std::slice::from_raw_parts(mask_ptr, len) };
+    // SAFETY: `out_ptr` is non-null, aligned to `f64`, non-overlapping, and writable for `len` elements.
     let out = unsafe { std::slice::from_raw_parts_mut(out_ptr, len) };
     crossover_uniform(a, b, mask, out);
 }
 
 #[no_mangle]
 /// # Safety
-/// `gene_ptr` must be writable for `len` f64 elements; `mask_ptr` valid
-/// for `len` u8 elements; `noise_ptr` valid for `len` f64 elements.
+/// When `len > 0`, `gene_ptr` must be non-null, aligned to `f64`, non-overlapping
+/// with inputs, and writable for `len` elements; `mask_ptr` and `noise_ptr` must
+/// be non-null, aligned, and readable for `len` elements. Null, unaligned,
+/// zero-length, or oversized calls return without writing.
 pub unsafe extern "C" fn point_mutation_ffi(
     gene_ptr: *mut f64,
     mask_ptr: *const u8,
     noise_ptr: *const f64,
     len: usize,
 ) {
+    if len == 0
+        || len > MAX_FFI_F64_ELEMENTS
+        || gene_ptr.is_null()
+        || mask_ptr.is_null()
+        || noise_ptr.is_null()
+        || !gene_ptr.is_aligned()
+        || !noise_ptr.is_aligned()
+    {
+        return;
+    }
+    // SAFETY: `gene_ptr` is non-null, aligned to `f64`, non-overlapping, and writable for `len` elements.
     let gene = unsafe { std::slice::from_raw_parts_mut(gene_ptr, len) };
+    // SAFETY: `mask_ptr` is non-null and valid for `len` readable `u8` elements.
     let mask = unsafe { std::slice::from_raw_parts(mask_ptr, len) };
+    // SAFETY: `noise_ptr` is non-null, aligned to `f64`, and valid for `len` readable elements.
     let noise = unsafe { std::slice::from_raw_parts(noise_ptr, len) };
     point_mutation(gene, mask, noise);
 }
@@ -161,6 +211,8 @@ pub unsafe extern "C" fn point_mutation_ffi(
 
 #[cfg(test)]
 mod tests {
+    mod ffi_contracts;
+    mod population;
     use super::*;
 
     #[test]
@@ -242,6 +294,7 @@ mod tests {
         let a = vec![0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9];
         let b = vec![0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1];
         let safe = genomic_distance(&a, &b);
+        // SAFETY: `a` and `b` are aligned Vec buffers of equal length `a.len()`.
         let ffi = unsafe { genomic_distance_ffi(a.as_ptr(), b.as_ptr(), a.len()) };
         assert!((safe - ffi).abs() < 1e-14);
     }
@@ -294,7 +347,7 @@ mod python {
         Ok(PyArray1::from_vec(py, out))
     }
 
-    /// In-place Gaussian multiplicative point mutation. Caller supplies the
+    /// Return a mutated copy of the gene vector. The caller supplies the
     /// noise vector (sampled from its own PRNG) so the Rust path stays
     /// pure and deterministic.
     #[pyfunction]
@@ -323,8 +376,13 @@ mod python {
         let shape = population.shape();
         let n = shape[0];
         let d = shape[1];
-        let flat = population.as_slice()?;
-        Ok(population_diversity(flat, n, d))
+        // `as_slice` also grants Fortran order, whose slice runs down the columns.
+        if !population.is_c_contiguous() {
+            return Err(pyo3::exceptions::PyValueError::new_err(
+                "population must be C-contiguous",
+            ));
+        }
+        Ok(population_diversity(population.as_slice()?, n, d))
     }
 
     /// Run the full industrial evolve loop natively in Rust. The config

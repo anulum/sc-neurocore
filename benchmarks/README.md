@@ -1,3 +1,13 @@
+<!--
+SPDX-License-Identifier: AGPL-3.0-or-later
+Commercial license available
+© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+© Code 2020–2026 Miroslav Šotek. All rights reserved.
+ORCID: 0009-0009-3560-0851
+Contact: www.anulum.li | protoscience@anulum.li
+SC-NeuroCore — Benchmark commands and measurement conditions
+-->
+
 # Benchmarks
 
 Performance benchmarks for the SC-NeuroCore framework.
@@ -853,30 +863,45 @@ PYTHONHASHSEED=0 PYTHONPATH=src \
   --iterations 5 --warmups 1 --steps 1024 \
   --output benchmarks/results/bench_learning_bridge.json
 
-# Evolutionary substrate Python evidence (30 samples)
-PYTHONHASHSEED=0 PYTHONPATH=src taskset -c <cpu> \
+# Evolutionary substrate on Linux, from a clean checkout without the extension.
+# Set CPU to one available logical processor and BUILD to an empty absolute directory.
+PYTHONHASHSEED=0 PYTHONPATH=src taskset -c "$CPU" \
   .venv/bin/python benchmarks/bench_evo_substrate.py \
   --samples 30 --warmups 2 \
   --output benchmarks/results/bench_evo_substrate.json
 
-# Evolutionary substrate five-language evidence (30 interleaved samples)
-mojo build --target-cpu x86-64-v3 \
-  -o /tmp/evo_substrate_bench \
-  src/sc_neurocore/accel/mojo/kernels/evo_substrate_bench.mojo
-JULIA_DEPOT_PATH="$PWD/build/julia-depot" PYTHONHASHSEED=0 PYTHONPATH=src \
-  taskset -c <cpu> .venv/bin/python \
+# Build the three native libraries or executables from the same revision.
+PYO3_PYTHON="$PWD/.venv/bin/python" cargo build --locked --release \
+  --manifest-path crates/evo_substrate_core/Cargo.toml --target-dir "$BUILD/rust"
+suffix="$(.venv/bin/python -c 'import sysconfig; print(sysconfig.get_config_var("EXT_SUFFIX"))')"
+cp "$BUILD/rust/release/libevo_substrate_core.so" \
+  "src/sc_neurocore/evo_substrate/evo_substrate_core$suffix"
+GO_BINARY="$BUILD/evo-go"
+MOJO_BINARY="$BUILD/evo-mojo"
+(cd src/sc_neurocore/accel/go/evo_substrate && go build -o "$GO_BINARY" .)
+(cd src/sc_neurocore/accel/mojo && pixi run --locked mojo build \
+  --target-cpu x86-64-v3 -o "$MOJO_BINARY" kernels/evo_substrate_bench.mojo)
+export JULIA_DEPOT_PATH="$BUILD/julia-depot"
+julia --startup-file=no --project=src/sc_neurocore/accel/julia/evo_substrate \
+  -e 'using Pkg; Pkg.instantiate(); using JSON'
+PYTHONHASHSEED=0 PYTHONPATH=src taskset -c "$CPU" .venv/bin/python \
   benchmarks/bench_evo_substrate_multilang.py \
-  --samples 30 --warmups 2 --mojo-binary /tmp/evo_substrate_bench \
+  --samples 30 --warmups 2 --go-binary "$GO_BINARY" --mojo-binary "$MOJO_BINARY" \
   --output benchmarks/results/bench_evo_substrate_multilang.json
 ```
 
-The Mojo binary must be built from the current benchmark source with the
-pinned toolchain; its SHA-256 is recorded in the evidence. Without
-`--mojo-binary`, the harness invokes `mojo run` for every sample. Both modes
-include compilation outside the timed kernel loop. The schema-v2 artefacts
-record host load and CPU affinity. Their timings are regression context only;
-compare runs on the same hardware and runtime. Rerun on reserved isolated
-cores, with governor, frequency, versions, and load evidence retained, before
+The first command measures the Python workflow with NumPy. A second run
+after building the extension will use Rust for genomic distance. Use a
+different output file to retain both runs. Check `runtime.distance_backend`
+before comparing timings.
+
+For the five-language comparison, the report records SHA-256 digests of
+the Go and Mojo executables and the Rust library. If you omit
+`--go-binary`, the script builds Go once in a temporary directory.
+Without `--mojo-binary` it invokes the compiler for every sample, outside
+the measured loop. Use the locked build above for a recorded comparison.
+Keep the raw samples and the host load and affinity with each report.
+Reserve isolated cores and record clock frequency and governor before
 publishing performance claims.
 
 The Connor-Stevens closure artefact was captured with single-logical-CPU

@@ -1,18 +1,15 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestSpeciation from former test_speciation.py
+# SC-NeuroCore — Species membership and genomic distance
 
-"""Focused suite: TestSpeciation from former test_speciation.py."""
+"""Genomes are grouped into species by a distance that is symmetric and 0 for equal genomes."""
 
 from __future__ import annotations
 
-import numpy as np
-import pytest
-import sc_neurocore.evo_substrate.speciation as speciation_mod
 from sc_neurocore.evo_substrate.genome import (
     Genome,
 )
@@ -59,17 +56,3 @@ class TestSpeciation:
         b = Genome()
         b.topology.num_neurons = 100
         assert abs(genomic_distance(a, b) - genomic_distance(b, a)) < 1e-10
-
-    def test_genomic_distance_numpy_fallback_matches_reference_formula(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """The NumPy fallback matches the reference distance."""
-        monkeypatch.setattr(speciation_mod, "_HAS_RUST_EVO", False)
-        a = Genome()
-        b = Genome()
-        b.topology.num_neurons = 100
-        va, vb = a.to_vector(), b.to_vector()
-        expected = float(np.mean(np.abs(va - vb) / (np.abs(va) + np.abs(vb) + 1e-10)))
-
-        assert genomic_distance(a, b) == pytest.approx(expected)

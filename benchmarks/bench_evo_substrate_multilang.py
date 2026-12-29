@@ -21,6 +21,8 @@ import re
 import shutil
 import statistics
 import subprocess
+import sys
+import tempfile
 import time
 from collections.abc import Callable, Sequence
 from datetime import datetime, timezone
@@ -85,6 +87,11 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--warmups", type=int, default=2)
     parser.add_argument("--output", type=Path, default=_DEFAULT_OUTPUT)
     parser.add_argument(
+        "--go-binary",
+        type=Path,
+        help="Use a specific Go benchmark executable instead of building in a fresh directory.",
+    )
+    parser.add_argument(
         "--mojo-binary",
         type=Path,
         help="Source-built Mojo benchmark executable; avoids recompiling each sample.",
@@ -103,10 +110,9 @@ def _validate_args(args: argparse.Namespace) -> None:
         raise ValueError("samples must be positive")
     if args.warmups < 0:
         raise ValueError("warmups must be non-negative")
-    if args.mojo_binary is not None and (
-        not args.mojo_binary.is_file() or not os.access(args.mojo_binary, os.X_OK)
-    ):
-        raise ValueError("mojo binary must be an executable file")
+    for name, path in (("go", args.go_binary), ("mojo", args.mojo_binary)):
+        if path is not None and (not path.is_file() or not os.access(path, os.X_OK)):
+            raise ValueError(f"{name} binary must be an executable file")
 
 
 def _vectors() -> tuple[
@@ -135,8 +141,9 @@ def _python_distance(
     left: NDArray[np.float64],
     right: NDArray[np.float64],
 ) -> float:
-    """Return the NumPy reference genomic distance."""
-    return float(np.mean(np.abs(left - right) / (np.abs(left) + np.abs(right) + _EPSILON)))
+    """Return the NumPy reference genomic distance, its terms added from the first gene to the last."""
+    terms = np.abs(left - right) / (np.abs(left) + np.abs(right) + _EPSILON)
+    return float(np.add.accumulate(terms)[-1] / terms.size)
 
 
 def _python_crossover(
@@ -161,10 +168,15 @@ def _python_mutation(
 
 
 def _rust() -> Samples | None:
+    """Time the extension from the measured checkout, including the PyO3 calls."""
     try:
         module = importlib.import_module("sc_neurocore.evo_substrate.evo_substrate_core")
     except ImportError:
         return None
+    if not module.__file__ or Path(module.__file__).resolve().parent != (
+        _REPO_ROOT / "src/sc_neurocore/evo_substrate"
+    ):
+        raise RuntimeError("Rust benchmark imported an extension outside this checkout")
     kernels = cast(RustKernels, module)
     left, right, mask, noise = _vectors()
     kernels.py_genomic_distance(left, right)
@@ -202,7 +214,12 @@ def _julia() -> Samples | None:
         return None
     directory = _REPO_ROOT / "src" / "sc_neurocore" / "accel" / "julia" / "evo_substrate"
     completed = subprocess.run(
-        [julia, f"--project={directory}", str(directory / "evo_substrate_bench.jl")],
+        [
+            julia,
+            "--startup-file=no",
+            f"--project={directory}",
+            str(directory / "evo_substrate_bench.jl"),
+        ],
         capture_output=True,
         text=True,
         check=False,
@@ -211,25 +228,27 @@ def _julia() -> Samples | None:
     return _parse_lines(completed.stdout) if completed.returncode == 0 else None
 
 
-def _go() -> Samples | None:
-    directory = _REPO_ROOT / "src" / "sc_neurocore" / "accel" / "go" / "evo_substrate"
-    binary = directory / "evo_substrate_bench"
-    if not binary.exists():
-        go = shutil.which("go")
-        if go is None:
-            return None
-        built = subprocess.run(
-            [go, "build", "-o", str(binary), "."],
-            cwd=directory,
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=120,
-        )
-        if built.returncode != 0:
-            return None
+def _build_go(folder: Path) -> Path | None:
+    """Build this checkout once without using or overwriting an old executable."""
+    go = shutil.which("go")
+    if go is None:
+        return None
+    binary = folder / "evo_substrate_bench"
+    subprocess.run(
+        [go, "build", "-o", str(binary), "."],
+        cwd=_REPO_ROOT / "src/sc_neurocore/accel/go/evo_substrate",
+        check=True,
+        timeout=120,
+    )
+    return binary
+
+
+def _go(binary: Path | None) -> Samples | None:
+    """Collect one sample from the binary prepared before the warm-ups."""
+    if binary is None:
+        return None
     completed = subprocess.run(
-        [str(binary)],
+        [str(binary.resolve())],
         capture_output=True,
         text=True,
         check=False,
@@ -261,7 +280,9 @@ def _mojo(binary: Path | None) -> Samples | None:
     elif mojo is not None:
         command = pin_isa([mojo, "run", "kernels/evo_substrate_bench.mojo"])
     elif pixi is not None and (directory / "pixi.toml").is_file():
-        command = pin_isa([pixi, "run", "mojo", "run", "kernels/evo_substrate_bench.mojo"])
+        command = pin_isa(
+            [pixi, "run", "--locked", "mojo", "run", "kernels/evo_substrate_bench.mojo"]
+        )
     else:
         return None
     completed = subprocess.run(
@@ -285,14 +306,22 @@ def _python() -> Samples:
 
 
 def _source_digest() -> tuple[str, int]:
-    """Hash all benchmarked kernel and runner source files."""
+    """Hash the measured sources, build inputs and benchmark driver."""
     roots = (
         _REPO_ROOT / "src" / "sc_neurocore" / "evo_substrate",
         _REPO_ROOT / "crates" / "evo_substrate_core",
         _REPO_ROOT / "src" / "sc_neurocore" / "accel" / "go" / "evo_substrate",
         _REPO_ROOT / "src" / "sc_neurocore" / "accel" / "julia" / "evo_substrate",
     )
-    files: list[Path] = []
+    files = [
+        Path(__file__).resolve(),
+        _REPO_ROOT / "benchmarks/_benchmark_context.py",
+        _REPO_ROOT / "crates/evo_substrate_core/Cargo.lock",
+        _REPO_ROOT / "src/sc_neurocore/accel/go/go.mod",
+        _REPO_ROOT / "src/sc_neurocore/accel/mojo/isa_baseline.py",
+        _REPO_ROOT / "src/sc_neurocore/accel/mojo/pixi.lock",
+        _REPO_ROOT / "src/sc_neurocore/accel/mojo/pixi.toml",
+    ]
     for root in roots:
         files.extend(
             path
@@ -330,10 +359,17 @@ def _summarise(values: list[float]) -> dict[str, object]:
 def run(args: argparse.Namespace) -> dict[str, object]:
     """Run interleaved backend samples and return source-bound evidence."""
     _validate_args(args)
+    with tempfile.TemporaryDirectory() as tmp:
+        binary = args.go_binary or _build_go(Path(tmp))
+        return _measure_backends(args, binary)
+
+
+def _measure_backends(args: argparse.Namespace, go_binary: Path | None) -> dict[str, object]:
+    """Keep the executable and the recorded digest tied to the same run."""
     samplers: dict[str, Callable[[], Samples | None]] = {
         "rust": _rust,
         "julia": _julia,
-        "go": _go,
+        "go": lambda: _go(go_binary),
         "mojo": lambda: _mojo(args.mojo_binary),
         "python": _python,
     }
@@ -362,23 +398,44 @@ def run(args: argparse.Namespace) -> dict[str, object]:
         if any(kernels.values())
     }
     digest, file_count = _source_digest()
+    extension = sys.modules.get("sc_neurocore.evo_substrate.evo_substrate_core")
+    command = (
+        f"PYTHONHASHSEED={os.environ.get('PYTHONHASHSEED', 'random')} "
+        'JULIA_DEPOT_PATH=build/julia-depot PYTHONPATH=src taskset -c "$CPU" '
+        ".venv/bin/python benchmarks/bench_evo_substrate_multilang.py "
+        f"--samples {args.samples} --warmups {args.warmups}"
+    )
+    if args.go_binary is not None:
+        command += ' --go-binary "$GO_BINARY"'
+    if args.mojo_binary is not None:
+        command += ' --mojo-binary "$MOJO_BINARY"'
+    if args.allow_missing:
+        command += " --allow-missing"
     return {
         "schema_version": _SCHEMA_VERSION,
         "captured_at": datetime.now(timezone.utc).isoformat(),
-        "command": (
-            "JULIA_DEPOT_PATH=build/julia-depot PYTHONPATH=src taskset -c <cpu> "
-            ".venv/bin/python benchmarks/bench_evo_substrate_multilang.py"
-        ),
+        "command": command,
         "protocol": {
             "samples": args.samples,
             "warmups": args.warmups,
             "inner_iterations": _ITERS,
             "dimension": _DIM,
+            "pythonhashseed": os.environ.get("PYTHONHASHSEED"),
         },
         "runtime": {
             "python": platform.python_version(),
             "platform": platform.platform(),
             "numpy": np.__version__,
+            "go_binary_sha256": (
+                hashlib.sha256(go_binary.read_bytes()).hexdigest()
+                if go_binary is not None
+                else None
+            ),
+            "rust_library_sha256": (
+                hashlib.sha256(Path(extension.__file__).read_bytes()).hexdigest()
+                if extension is not None and extension.__file__
+                else None
+            ),
             "mojo_binary_sha256": (
                 hashlib.sha256(args.mojo_binary.read_bytes()).hexdigest()
                 if args.mojo_binary is not None

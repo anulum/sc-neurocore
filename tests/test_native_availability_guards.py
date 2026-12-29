@@ -20,61 +20,63 @@ from __future__ import annotations
 
 import ast
 from pathlib import Path
-from types import SimpleNamespace
+import subprocess
 from typing import TypeGuard
 
 import pytest
 
-from tests import julia_requirement
 from tests.julia_requirement import require_julia_executable
+from tests.studio_linked_installation import run_in_installation
+from tools.host_limits import time_limit
 
 _ROOT = Path(__file__).resolve().parents[1]
 _GATE_MODULES = frozenset({"tests/engine_requirement.py", "tests/julia_requirement.py"})
 _ENGINE = "sc_neurocore_engine"
 _BRIDGE = "juliacall"
-#: Known gaps, each with the TODO row that closes it. The evolution-substrate fixture runs
-#: Julia from a fixed Juliaup path; hosted CI installs Julia without Juliaup and does not
-#: instantiate that Julia project, so routing it through the gate would turn its skip red.
-_KNOWN_GAPS = {
-    "tests/test_evo_substrate/multilang_parity_support.py": "SCN-EVO-JULIA-PROJECT-NOT-INSTANTIATED-IN-CI",
-}
+_CHECK_COMMAND = """
+import json
+import pytest
+from tests.julia_requirement import require_julia_executable
+
+try:
+    print(json.dumps({"path": require_julia_executable()}))
+except (pytest.skip.Exception, RuntimeError) as error:
+    print(json.dumps({"outcome": type(error).__name__, "reason": str(error)}))
+"""
 
 
-def _which(found: str | None) -> SimpleNamespace:
-    """Return a stand-in for ``shutil`` whose ``which`` reports ``found``."""
-
-    def which(_name: str) -> str | None:
-        """Report the configured lookup result."""
-        return found
-
-    return SimpleNamespace(which=which)
-
-
-def test_the_executable_gate_returns_the_julia_on_path(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A Julia on ``PATH`` is returned, whatever the run requires."""
-    monkeypatch.setattr(julia_requirement, "shutil", _which("/opt/julia/bin/julia"))
-    monkeypatch.setenv("SC_NEUROCORE_REQUIRE_JULIA", "1")
-    assert require_julia_executable() == "/opt/julia/bin/julia"
+def test_the_executable_gate_returns_the_julia_on_path() -> None:
+    """The required Julia command starts the installed runtime on this host."""
+    julia = require_julia_executable()
+    found = run_in_installation(
+        _ROOT, _CHECK_COMMAND, environment={"SC_NEUROCORE_REQUIRE_JULIA": "1"}
+    )
+    assert found == {"path": julia}
+    version = subprocess.check_output(
+        [julia, "--startup-file=no", "--version"], text=True, timeout=time_limit(60)
+    )
+    assert version.startswith("julia version ")
 
 
-def test_the_executable_gate_skips_an_absent_julia_outside_ci(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Without the CI requirement an absent ``julia`` skips, naming the command."""
-    monkeypatch.setattr(julia_requirement, "shutil", _which(None))
-    monkeypatch.delenv("SC_NEUROCORE_REQUIRE_JULIA", raising=False)
-    with pytest.raises(pytest.skip.Exception, match="'julia' is not on PATH"):
-        require_julia_executable()
+def test_the_executable_gate_skips_an_absent_julia_outside_ci(tmp_path: Path) -> None:
+    """With an empty search path an optional Julia produces a named skip."""
+    answer = run_in_installation(
+        _ROOT,
+        _CHECK_COMMAND,
+        environment={"PATH": str(tmp_path), "SC_NEUROCORE_REQUIRE_JULIA": "0"},
+    )
+    assert answer == {"outcome": "Skipped", "reason": "Julia executable 'julia' is not on PATH"}
 
 
-def test_the_executable_gate_fails_an_absent_julia_when_ci_requires_it(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """With ``SC_NEUROCORE_REQUIRE_JULIA=1`` an absent ``julia`` is a failure, not a skip."""
-    monkeypatch.setattr(julia_requirement, "shutil", _which(None))
-    monkeypatch.setenv("SC_NEUROCORE_REQUIRE_JULIA", "1")
-    with pytest.raises(RuntimeError, match="SC_NEUROCORE_REQUIRE_JULIA=1 requires it"):
-        require_julia_executable()
+def test_the_executable_gate_fails_an_absent_julia_when_ci_requires_it(tmp_path: Path) -> None:
+    """With an empty search path the CI requirement results in an error."""
+    answer = run_in_installation(
+        _ROOT,
+        _CHECK_COMMAND,
+        environment={"PATH": str(tmp_path), "SC_NEUROCORE_REQUIRE_JULIA": "1"},
+    )
+    assert answer["outcome"] == "RuntimeError"
+    assert "SC_NEUROCORE_REQUIRE_JULIA=1 requires it" in answer["reason"]
 
 
 def _is_skip_call(node: ast.AST) -> TypeGuard[ast.Call]:
@@ -211,11 +213,16 @@ def test_no_test_module_skips_on_engine_or_julia_absence_ad_hoc() -> None:
     assert offenders == {}, f"ad hoc engine or Julia availability skips: {offenders}"
 
 
-def test_each_known_gap_is_still_open_and_named() -> None:
-    """A recorded gap still holds its fixed-path Julia skip; once routed through the gate it must leave the list."""
-    for relative, row in _KNOWN_GAPS.items():
-        source = (_ROOT / relative).read_text(encoding="utf-8")
-        assert ".juliaup" in source and "pytest.skip(" in source, (
-            f"{relative} no longer has the gap that {row} records; remove it from _KNOWN_GAPS"
-        )
-        assert "require_julia_executable" not in source, relative
+def test_the_evolution_project_runs_with_the_julia_on_path() -> None:
+    """Execute the evolution project's own tests using the same runtime as the parity checks."""
+    project = _ROOT / "src/sc_neurocore/accel/julia/evo_substrate"
+    subprocess.run(
+        [
+            require_julia_executable(),
+            "--startup-file=no",
+            f"--project={project}",
+            str(project / "test_evo_runner.jl"),
+        ],
+        check=True,
+        timeout=time_limit(600),
+    )

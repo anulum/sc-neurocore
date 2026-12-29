@@ -10,18 +10,25 @@
 
 from __future__ import annotations
 
-import importlib
+from collections.abc import Callable
+from functools import partial
 import json
+import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any, Protocol, cast
 
 import pytest
 
 from sc_neurocore.accel.mojo.isa_baseline import pin_isa
+from tests.engine_requirement import require_engine
+from tests.julia_requirement import require_julia_executable
+from tools.host_limits import time_limit
 
 JsonObject = dict[str, Any]
+RunEvolution = Callable[[str], JsonObject]
 
 
 class EvoRunner(Protocol):
@@ -34,132 +41,129 @@ class EvoRunner(Protocol):
 
 def rust_runner() -> EvoRunner:
     """Load the optional Rust runner through its import boundary."""
-    module = importlib.import_module("sc_neurocore.evo_substrate.evo_substrate_core")
+    module = require_engine("sc_neurocore.evo_substrate.evo_substrate_core")
     return cast(EvoRunner, module)
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-EVO_CFG_SEED7: JsonObject = {
-    "seed": 7,
-    "pop_size": 16,
-    "n_generations": 10,
-    "elitism": 1,
-    "survival_fraction": 0.5,
-    "tournament_size": 3,
-    "crossover_prob": 0.3,
-    "max_age": 20,
-    "hall_of_fame_size": 10,
-    "stagnation_gens": 10,
-    "extinction_kill_fraction": 0.9,
-    "mutation": {
-        "point_rate": 0.2,
-        "point_sigma": 0.05,
-        "structural_rate": 0.05,
-        "duplication_rate": 0.01,
-        "swap_rate": 0.02,
-        "max_neurons": 1024,
-        "min_neurons": 4,
-    },
-    "fitness": {
-        "accuracy_bias": 0.5,
-        "accuracy_neuron_coef": 0.01,
-        "w_accuracy": 0.5,
-        "w_energy": 0.3,
-        "w_latency": 0.2,
-    },
-    "safety_bounds": {
-        "max_neurons": 1024,
-        "min_neurons": 4,
-        "max_layers": 16,
-        "max_bitstream": 4096,
-        "min_bitstream": 32,
-        "max_connectivity": 1.0,
-    },
-    "industrial_mode": True,
-}
+INDUSTRIAL = REPO_ROOT / "tests/fixtures/evo_substrate/industrial.json"
 
 
 @pytest.fixture(scope="module")
 def cfg_json() -> str:
     """Return the fixed-seed evolution configuration as JSON."""
-    return json.dumps(EVO_CFG_SEED7)
+    return INDUSTRIAL.read_text(encoding="utf-8")
 
 
 @pytest.fixture(scope="module")
 def rust_output(cfg_json: str) -> JsonObject:
     """Run the Rust evolution backend for the shared configuration."""
-    try:
-        runner = rust_runner()
-    except ImportError:
-        pytest.skip("evo_substrate_core PyO3 extension not compiled")
+    runner = rust_runner()
     return cast(JsonObject, json.loads(runner.py_evolve_run(cfg_json)))
 
 
 @pytest.fixture(scope="module")
 def rust_runner_backend() -> EvoRunner:
     """Load the Rust evolution runner or skip when its extension is absent."""
-    try:
-        return rust_runner()
-    except ImportError:
-        pytest.skip("evo_substrate_core PyO3 extension not compiled")
+    return rust_runner()
 
 
 def _run_subprocess(cmd: list[str], cfg_json: str, cwd: str | None = None) -> JsonObject:
+    """Give a runner the configuration on its standard input and return the JSON that it prints."""
     proc = subprocess.run(
         cmd,
         input=cfg_json,
         capture_output=True,
         text=True,
         cwd=cwd,
-        timeout=600,
+        timeout=time_limit(600),
     )
     if proc.returncode != 0:
         pytest.fail(f"{cmd[0]} runner failed: {proc.stderr[:500]}")
     return cast(JsonObject, json.loads(proc.stdout))
 
 
-@pytest.fixture(scope="module")
-def julia_output(cfg_json: str) -> JsonObject:
-    """Run the Julia evolution backend for the shared configuration."""
-    julia = Path.home() / ".juliaup" / "bin" / "julia"
-    if not julia.exists():
-        pytest.skip(f"julia binary not found at {julia}")
+@pytest.fixture(scope="session")
+def run_rust() -> RunEvolution:
+    """Keep a stalled native run inside the same timeout as the other processes."""
+    rust_runner()
+    child = (
+        "import sys\n"
+        "from sc_neurocore.evo_substrate.evo_substrate_core import py_evolve_run\n"
+        "print(py_evolve_run(sys.stdin.read()))\n"
+    )
+    return partial(_run_subprocess, [sys.executable, "-c", child])
+
+
+@pytest.fixture(scope="session")
+def run_julia() -> RunEvolution:
+    """Use the repository's Julia project without loading user startup files."""
+    julia = require_julia_executable()
     script = REPO_ROOT / "src/sc_neurocore/accel/julia/evo_substrate/evo_runner.jl"
-    return _run_subprocess(
-        [str(julia), f"--project={script.parent}", str(script)],
-        cfg_json,
+    return partial(
+        _run_subprocess, [julia, "--startup-file=no", f"--project={script.parent}", str(script)]
     )
 
 
-@pytest.fixture(scope="module")
-def go_output(cfg_json: str) -> JsonObject:
-    """Run the Go evolution backend for the shared configuration."""
+@pytest.fixture(scope="session")
+def run_go(tmp_path_factory: pytest.TempPathFactory) -> RunEvolution:
+    """Build the Go command once per worker from the current checkout."""
+    go = shutil.which("go")
+    if go is None:
+        if os.environ.get("SC_NEUROCORE_REQUIRE_GO") == "1":
+            pytest.fail("The Go evolution runner requires go on PATH")
+        pytest.skip("Go toolchain is absent")
     go_dir = REPO_ROOT / "src/sc_neurocore/accel/go/evo_substrate"
-    binary = go_dir / "evo_substrate_bench"
-    if not binary.exists():
-        try:
-            subprocess.run(
-                ["go", "build", "-o", str(binary), "."],
-                cwd=str(go_dir),
-                check=True,
-                capture_output=True,
-                timeout=120,
-            )
-        except (FileNotFoundError, subprocess.CalledProcessError):
-            pytest.skip("Go toolchain not available or build failed")
-    return _run_subprocess([str(binary), "--runner"], cfg_json)
+    binary = tmp_path_factory.mktemp("go_evolution") / "evo_substrate_bench"
+    subprocess.run(
+        [go, "build", "-o", str(binary), "."],
+        cwd=go_dir,
+        check=True,
+        timeout=time_limit(120),
+    )
+    return partial(_run_subprocess, [str(binary), "--runner"])
 
 
-@pytest.fixture(scope="module")
-def mojo_output(cfg_json: str) -> JsonObject:
-    """Run the Mojo evolution backend for the shared configuration."""
+@pytest.fixture(scope="session")
+def run_mojo(tmp_path_factory: pytest.TempPathFactory) -> RunEvolution:
+    """Build once with the locked toolchain and start a new process for each input."""
     mojo_dir = REPO_ROOT / "src/sc_neurocore/accel/mojo"
     pixi = shutil.which("pixi")
-    if pixi is None or not (mojo_dir / "pixi.toml").exists():
-        pytest.skip("pixi/Mojo toolchain not available")
-    return _run_subprocess(
-        pin_isa([pixi, "run", "mojo", "run", "kernels/evo_runner.mojo"]),
-        cfg_json,
-        cwd=str(mojo_dir),
+    if pixi is None:
+        if os.environ.get("SC_NEUROCORE_REQUIRE_MOJO") == "1":
+            pytest.fail("The Mojo evolution runner requires pixi on PATH")
+        pytest.skip("Pixi toolchain is absent")
+    binary = tmp_path_factory.mktemp("mojo_evolution") / "evo_runner"
+    command = [pixi, "run", "--locked"]
+    compiler = "mojo"
+    if os.environ.get("SC_NEUROCORE_MOJO_QEMU") == "1":
+        # The emulator needs an executable path. Pixi supplies the same locked
+        # compiler and runtime on hosts without the target instruction set.
+        compiler = str(mojo_dir / ".pixi/envs/default/bin/mojo")
+        command.extend(["qemu-x86_64-static", "-cpu", "max"])
+    subprocess.run(
+        pin_isa([*command, compiler, "build", "-o", str(binary), "kernels/evo_runner.mojo"]),
+        cwd=mojo_dir,
+        check=True,
+        timeout=time_limit(900),
     )
+    return partial(_run_subprocess, [*command, str(binary)], cwd=str(mojo_dir))
+
+
+@pytest.fixture(scope="module")
+def julia_output(cfg_json: str, run_julia: RunEvolution) -> JsonObject:
+    """Run the shared configuration through Julia."""
+    return run_julia(cfg_json)
+
+
+@pytest.fixture(scope="module")
+def go_output(cfg_json: str, run_go: RunEvolution) -> JsonObject:
+    """Run the shared configuration through Go."""
+    return run_go(cfg_json)
+
+
+@pytest.fixture(scope="module")
+def mojo_output(cfg_json: str, run_mojo: RunEvolution) -> JsonObject:
+    """Run the shared configuration through Mojo."""
+    return run_mojo(cfg_json)

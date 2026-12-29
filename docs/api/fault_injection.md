@@ -115,6 +115,13 @@ report = mode.run(bitstreams)  # shape: (neurons, bits), values 0/1
 print(report.recommended_action.value)
 ```
 
+For a layer with eight neurons and 64 bits per neuron, a complete bit
+flip changes 512 bits. The observation reports `affected_bits = 512`,
+`affected_ratio = 1.0` and `bitstream_length = 64`. The default replay
+multiplier of four gives 256 bits per neuron. Changing the number of
+neurons changes the total number of bits but leaves the width of each
+stream alone.
+
 ## 6. Kernels in other languages
 
 The five fault models also exist as Rust, Julia, Go and Mojo kernels. `FaultInjector` always

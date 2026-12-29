@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+from typing import Any, cast
+
 import numpy as np
 import pytest
 import sc_neurocore.evo_substrate.evo_substrate as evo_mod
@@ -32,21 +34,8 @@ from sc_neurocore.evo_substrate.safety import (
     FormalSafetyGuard,
     SafetyBounds,
 )
-from sc_neurocore.fault_injection import (
-    DegradationPlan,
-    FaultModel,
-)
-from sc_neurocore.fault_injection.resilience_policy import (
-    SeededFaultObservation,
-)
-from sc_neurocore.stochastic_doctor.diagnostics import (
-    AuditSeverity,
-    BitstreamAuditReport,
-)
-from typing import (
-    Any,
-    cast,
-)
+from sc_neurocore.evo_substrate.selection import AgeRegulator
+from sc_neurocore.evo_substrate.variation import MutationEngine
 
 
 class TestReplicationEngine:
@@ -200,56 +189,21 @@ class TestReplicationEngine:
 
     def test_runtime_fault_replay_plan_applies_replay_penalty(self) -> None:
         """A fault replay plan sets the composite fitness to 0.5."""
-
-        class ReplayPolicy:
-            def evaluate(
-                self,
-                bitstreams: np.ndarray[Any, Any],
-                *,
-                layer_id: str,
-                fault_model: FaultModel,
-                ber: float,
-                seed: int,
-            ) -> DegradationPlan:
-                audit = BitstreamAuditReport(
-                    layer=layer_id,
-                    stream_length=128,
-                    num_neurons=1,
-                    status=AuditSeverity.WARNING,
-                )
-                observation = SeededFaultObservation(
-                    layer_id=layer_id,
-                    seed=seed,
-                    fault_model=fault_model,
-                    ber=ber,
-                    affected_bits=2,
-                    bitstream_length=128,
-                    affected_ratio=0.01,
-                    audit=audit,
-                )
-                return evo_mod.DegradationPlan(
-                    action=evo_mod.DegradationAction.REPLAY_WITH_SEED,
-                    observation=observation,
-                    recommended_bitstream_length=256,
-                    replay_seed=seed,
-                    reason="seeded replay required",
-                )
-
-        g = Genome()
-        g.compute_id()
-        org = Organism(
-            genome=g,
-            fitness=FitnessResult(g.genome_id, composite=1.0),
-        )
-        config = evo_mod.RuntimeFaultConfig(fitness_penalty_on_replay=0.5)
-        re = ReplicationEngine(
-            runtime_fault_config=config,
-            degradation_policy=cast(Any, ReplayPolicy()),
-        )
+        genome = Genome()
+        genome.topology.bitstream_length = 64
+        original = genome.compute_id()
+        org = Organism(genome=genome, fitness=FitnessResult(original, composite=1.0))
+        config = evo_mod.RuntimeFaultConfig(ber=1.0, seed_offset=5, fitness_penalty_on_replay=0.5)
+        re = ReplicationEngine(runtime_fault_config=config)
 
         check = re.verify_runtime_faults(org)
 
+        assert check.organism_id == original
+        assert check.replay_seed == genome.weight_seed + 5
+        assert check.affected_ratio == 1.0
+        assert check.recommended_bitstream_length == 256
         assert org.genome.topology.bitstream_length == 256
+        assert org.genome.genome_id != original
         assert org.fitness is not None
         assert org.fitness.composite == pytest.approx(0.5)
         assert check.action == evo_mod.DegradationAction.REPLAY_WITH_SEED.value
@@ -265,30 +219,31 @@ class TestReplicationEngine:
 
         killed = re.select_and_cull(survival_fraction=1.0)
 
-        assert killed == 0
+        assert killed == 2
         assert len(re.population) == 2
+        assert len(re.graveyard) == 2
+        assert all(not member.alive for member in re.graveyard)
+        assert all(member.alive for member in re.population)
         assert re.extinction_detector.extinction_count == 1
 
     def test_non_industrial_generation_crosses_survivors_when_roll_is_low(self) -> None:
         """A low roll breeds a crossover child."""
-
-        class AlwaysCrossoverRng:
-            def random(self) -> float:
-                return 0.0
-
-        re = ReplicationEngine(max_population=3, industrial_mode=False)
+        re = ReplicationEngine(
+            max_population=3, industrial_mode=False, mutation_engine=MutationEngine(rng_seed=3)
+        )
         first = re.seed(Genome())
         second_genome = Genome()
         second_genome.topology.num_neurons = 32
         second = re.seed(second_genome)
         first.fitness = FitnessResult(first.genome.genome_id, composite=0.9)
         second.fitness = FitnessResult(second.genome.genome_id, composite=0.8)
-        re.mutator.rng = cast(Any, AlwaysCrossoverRng())
 
         result = re.evolve_generation(lambda genome: {"accuracy": 0.7})
 
         assert result["children"] == 1
-        assert any("x" in org.genome.parent_id for org in re.population)
+        assert re.population[-1].genome.parent_id == (
+            f"{first.genome.genome_id}x{second.genome.genome_id}"
+        )
 
     def test_industrial_generation_continues_when_tournament_returns_no_parent(self) -> None:
         """A generation continues when no parent is selected."""
@@ -310,6 +265,67 @@ class TestReplicationEngine:
 
         assert result["children"] == 0
         assert result["population_size"] == 2
+
+    def test_industrial_generation_continues_when_no_parent_survives(self) -> None:
+        """A generation without survivors cannot select a parent or create a child."""
+        engine = ReplicationEngine(max_population=4)
+        engine.age_regulator = AgeRegulator(max_age=0)
+        engine.extinction_detector = ExtinctionDetector(stagnation_gens=1, kill_fraction=1.0)
+        parents = [engine.seed(Genome()) for _ in range(4)]
+
+        first = engine.evolve_generation(self._metrics_fn)
+        second = engine.evolve_generation(self._metrics_fn)
+
+        assert first["killed"] == 4
+        assert first["extinctions"] == 1
+        assert second["killed"] == 0
+        for generation in (first, second):
+            assert generation["children"] == 0
+            assert generation["population_size"] == 0
+            assert generation["diversity"] == 0.0
+        assert {id(member) for member in engine.graveyard} == {id(parent) for parent in parents}
+        assert len(engine.graveyard) == 4
+        assert not any(parent.alive for parent in parents)
+        assert engine.lineage.num_records == 4
+
+    @pytest.mark.parametrize("industrial", [False, True])
+    def test_selected_parents_belong_to_the_surviving_population(self, industrial: bool) -> None:
+        """Both selection modes use a survivor whenever a tournament can run."""
+        engine = ReplicationEngine(max_population=4, industrial_mode=industrial)
+        for size in (12, 16, 20, 24):
+            genome = Genome()
+            genome.topology.num_neurons = size
+            engine.seed(genome)
+        result = engine.evolve_generation(self._metrics_fn)
+
+        assert (result["killed"], result["children"], result["population_size"]) == (2, 2, 4)
+        surviving = {member.genome.genome_id for member in engine.population[:2]}
+        assert len(surviving) == 2
+        if industrial:
+            for seed in (0, 7, 42):
+                selected = engine.tournament.select(
+                    engine.population[:2], np.random.default_rng(seed)
+                )
+                assert any(selected is member for member in engine.population[:2])
+        for child in engine.population[2:]:
+            assert set(child.genome.parent_id.split("x")) <= surviving
+
+    def test_age_and_rank_remove_each_organism_only_once(self) -> None:
+        """One old parent retires before selection removes two younger parents."""
+        engine = ReplicationEngine(max_population=5)
+        engine.age_regulator = AgeRegulator(max_age=1)
+        elder = engine.seed(Genome())
+        engine.evolve_generation(self._metrics_fn)
+        for _ in range(3):
+            engine.replicate(elder)
+        assert len(engine.population) == 5
+        before = {id(member) for member in engine.population}
+        result = engine.evolve_generation(self._metrics_fn)
+        lost = {id(member) for member in engine.graveyard}
+        assert id(elder) in lost
+        assert len(lost) == len(engine.graveyard) == result["killed"] == 3
+        assert lost == before - {id(member) for member in engine.population}
+        assert result["population_size"] == len(before) - len(lost) + result["children"]
 
     def test_generation_counts_no_child_when_formal_safety_rejects(self) -> None:
         """A rejected child is not counted."""

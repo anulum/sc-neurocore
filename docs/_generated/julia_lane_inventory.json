@@ -2170,7 +2170,7 @@
     },
     {
       "path": "src/sc_neurocore/accel/julia/evo_substrate/evo_runner.jl",
-      "sha256": "fa15ac02a66a3326775ff327fa4491b530b436ce22127823a71869643f01dd31",
+      "sha256": "1c68ead7efb912cc813962ecf8f87b3fc4bfd698038db828e46e53cc6e27410e",
       "parses": true,
       "authoritative": false,
       "loaded": false,
@@ -8392,7 +8392,7 @@
     },
     {
       "python": "benchmarks/bench_evo_substrate_multilang.py",
-      "line": 205,
+      "line": 221,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/evo_substrate/evo_substrate_bench.jl"
     },

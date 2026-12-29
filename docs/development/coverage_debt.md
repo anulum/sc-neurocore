@@ -130,6 +130,21 @@ including the input digests, observations and totals. Two saved reports
 that lost the same observation still fail. Keep the original producer
 records to establish which tests ran and whether they passed.
 
+## Parent selection in the evolution engine
+
+The `parent is None` guard in `ReplicationEngine.evolve_generation` is
+still measured. An empty population makes no selection. Otherwise the
+direct path indexes a survivor and the industrial path selects a member
+of the same population. An empty tournament input raises before a parent
+can be returned. No supported selector has returned a missing parent.
+
+`test_selected_parents_belong_to_the_surviving_population` and
+`test_industrial_generation_continues_when_no_parent_survives` exercise
+these paths in `tests/test_evo_substrate/test_replication_replication_engine.py`.
+The older test that replaces the tournament can enter the guard. Its
+hit provides no evidence about the behaviour of a real tournament.
+This guard has no coverage exclusion.
+
 ## Licensed guards
 
 One row stands for one licensed pragma, in the order of the inventory.

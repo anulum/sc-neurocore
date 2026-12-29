@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+from bisect import bisect_left
 from dataclasses import dataclass
 from typing import Dict, List
 
@@ -32,7 +33,14 @@ class LineageTracker:
 
     def __init__(self) -> None:
         self.records: List[LineageRecord] = []
-        self._by_id: Dict[str, LineageRecord] = {}
+        self._by_id: Dict[str, List[int]] = {}
+
+    def __setstate__(self, state: dict[str, object]) -> None:
+        """Rebuild positions on restore, including histories that indexed only the last birth."""
+        self.__dict__.update(state)
+        self._by_id = {}
+        for index, record in enumerate(self.records):
+            self._by_id.setdefault(record.genome_id, []).append(index)
 
     def record(self, organism: Organism, mutation_type: str = "seed") -> None:
         """Append one ancestry record and index it by genome identifier."""
@@ -44,18 +52,51 @@ class LineageTracker:
             mutation_type=mutation_type,
             fitness=fit,
         )
+        self._by_id.setdefault(rec.genome_id, []).append(len(self.records))
         self.records.append(rec)
-        self._by_id[rec.genome_id] = rec
+
+    def _parents(self, index: int) -> List[int]:
+        """Find the latest earlier occurrence of each parent in an older generation."""
+        child = self.records[index]
+        if not child.parent_id:
+            return []
+        ids = (
+            child.parent_id.split("x") if child.mutation_type == "crossover" else [child.parent_id]
+        )
+        parents = []
+        for genome_id in ids:
+            positions = self._by_id.get(genome_id, [])
+            for offset in range(bisect_left(positions, index) - 1, -1, -1):
+                position = positions[offset]
+                if self.records[position].generation < child.generation:
+                    parents.append(position)
+                    break
+        return parents
 
     def get_ancestors(self, genome_id: str) -> List[LineageRecord]:
-        """Walk the ancestry chain to the root."""
-        chain = []
-        current = genome_id
-        while current in self._by_id:
-            rec = self._by_id[current]
-            chain.append(rec)
-            current = rec.parent_id
-        return chain
+        """Trace the last occurrence of a genome through both parental lines.
+
+        Parameters
+        ----------
+        genome_id : str
+            Identifier of the genome vector. Unchanged offspring share it.
+
+        Returns
+        -------
+        List[LineageRecord]
+            The selected record and its recorded ancestors, newest first.
+            A shared ancestor appears once. An unknown identifier gives an
+            empty list. Each parent is the latest matching record that
+            predates the child and belongs to a lower generation.
+        """
+        pending = self._by_id.get(genome_id, [])[-1:]
+        visited: set[int] = set()
+        while pending:
+            index = pending.pop()
+            if index not in visited:
+                visited.add(index)
+                pending.extend(self._parents(index))
+        return [self.records[index] for index in sorted(visited, reverse=True)]
 
     @property
     def num_records(self) -> int:

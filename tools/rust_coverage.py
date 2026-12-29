@@ -13,13 +13,16 @@ from __future__ import annotations
 import argparse
 from fractions import Fraction
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
 import tomllib
 
 FLOORS = Path("tools/rust_coverage.toml")
+EVOLUTION_BINDING = "crates/evo_substrate_core:python"
 ENGINE_KEYS = ("engine:avx2", "engine:avx512")
 
 
@@ -105,13 +108,75 @@ def floors(text: str) -> dict[str, Fraction]:
     return result
 
 
+def evolution_binding_report(report: Path) -> None:
+    """Measure the actual library that Python opens, separately from Cargo tests.
+
+    Parameters
+    ----------
+    report : Path
+        Output JSON in a new temporary directory. Build products and raw
+        profiles occupy separate subdirectories so an earlier run cannot count.
+    """
+    build = report.parent / "build"
+    profiles = report.parent / "profiles"
+    profiles.mkdir()
+    manifest = "crates/evo_substrate_core/Cargo.toml"
+    library = build / "debug/libevo_substrate_core.so"
+    cargo = ["cargo", "+nightly-2026-12-06"]
+    subprocess.run(
+        [
+            *cargo,
+            "rustc",
+            "--lib",
+            "--locked",
+            "--manifest-path",
+            manifest,
+            "--target-dir",
+            str(build),
+            "--",
+            "-C",
+            "instrument-coverage",
+        ],
+        env={**os.environ, "PYO3_PYTHON": sys.executable},
+        check=True,
+    )
+    subprocess.run(
+        [
+            sys.executable,
+            "-I",
+            "-B",
+            "tests/test_evo_substrate/test_native_binding_contract.py",
+            str(library),
+        ],
+        env={**os.environ, "LLVM_PROFILE_FILE": str(profiles / "evo_substrate_core-%p-%m.profraw")},
+        check=True,
+    )
+    subprocess.run(
+        [
+            *cargo,
+            "llvm-cov",
+            "report",
+            "--manifest-path",
+            manifest,
+            "--json",
+            "--summary-only",
+            "--object",
+            str(library),
+            "--output-path",
+            str(report),
+        ],
+        env={**os.environ, "CARGO_LLVM_COV_TARGET_DIR": str(profiles)},
+        check=True,
+    )
+
+
 def measure(key: str) -> tuple[int, int]:
     """Run one locked test cohort in a clean coverage profile.
 
     Parameters
     ----------
     key : str
-        Crate path, optionally followed by a colon and a test target.
+        Crate path, optionally followed by a colon and a test target or binding profile.
 
     Returns
     -------
@@ -131,23 +196,26 @@ def measure(key: str) -> tuple[int, int]:
     harness = ["--", "--include-ignored"] if directory == "crates/autonomous_learning" else []
     with tempfile.TemporaryDirectory() as tmp:
         report = Path(tmp) / "lines.json"
-        subprocess.run(
-            [
-                "cargo",
-                "+nightly-2026-12-06",
-                "llvm-cov",
-                "--locked",
-                "--manifest-path",
-                f"{directory}/Cargo.toml",
-                *selection,
-                "--json",
-                "--summary-only",
-                "--output-path",
-                str(report),
-                *harness,
-            ],
-            check=True,
-        )
+        if key == EVOLUTION_BINDING:
+            evolution_binding_report(report)
+        else:
+            subprocess.run(
+                [
+                    "cargo",
+                    "+nightly-2026-12-06",
+                    "llvm-cov",
+                    "--locked",
+                    "--manifest-path",
+                    f"{directory}/Cargo.toml",
+                    *selection,
+                    "--json",
+                    "--summary-only",
+                    "--output-path",
+                    str(report),
+                    *harness,
+                ],
+                check=True,
+            )
         (data,) = json.loads(report.read_bytes())["data"]
     lines = data["totals"]["lines"]
     covered, total = lines["covered"], lines["count"]

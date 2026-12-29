@@ -54,3 +54,12 @@ class TestExtinctionDetector:
         assert ed.check(0.2) is False
         assert ed.check(0.3) is False
         assert ed.extinction_count == 0
+
+    def test_already_retired_members_are_not_counted_again(self) -> None:
+        """A complete extinction removes only the two living members."""
+        detector = ExtinctionDetector(kill_fraction=1.0)
+        population = [Organism(Genome(), alive=alive) for alive in (True, False, True)]
+        rng = np.random.default_rng(42)
+        assert detector.apply(population, rng) == 2
+        assert not any(member.alive for member in population)
+        assert detector.apply(population, rng) == 0

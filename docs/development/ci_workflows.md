@@ -94,6 +94,12 @@ The statistics library and its integration
 test use separate profiles because their exported C symbols have different
 instrumentation in the two builds.
 
+The evolution library has two independent coverage reports. Cargo runs
+the Rust tests. A separate Python process loads the instrumented library,
+exercises its Python methods and calls its C functions. The two reports
+count different sets of lines. Each must reach its own recorded fraction
+in `tools/rust_coverage.toml`.
+
 Run `python3 tools/rust_coverage.py engine` or `python3 tools/rust_coverage.py standalone`
 from the repository root with the Linux dependencies and Rust versions in
 `v3-engine.yml`. Set `RUST_TEST_THREADS=1` to match CI. Each run lists files with

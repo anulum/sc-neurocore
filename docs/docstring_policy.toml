@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6947
+expected_file_count = 6958
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -27847,3 +27847,47 @@ rationale = "Verify that the training service lists only the files registered fo
 [[file]]
 path = "tests/test_lgssm_engine_binding.py"
 rationale = "Installed-extension contracts for the LGSSM Kalman-filter binding."
+
+[[file]]
+path = "benchmarks/bench_evo_substrate.py"
+rationale = "Record the source and the distance implementation of the timed evolution run."
+
+[[file]]
+path = "tests/test_evo_substrate/multilang_parity_support.py"
+rationale = "Run four evolution programs on one configuration."
+
+[[file]]
+path = "tests/test_evo_substrate/test_lineage.py"
+rationale = "Trace a real lineage through identical offspring and parents that share an ancestor."
+
+[[file]]
+path = "tests/test_evo_substrate/test_mojo_runner.py"
+rationale = "Check the output of the compiled Mojo evolution program."
+
+[[file]]
+path = "tests/test_evo_substrate/test_multilang_parity_output_schema.py"
+rationale = "Check the generation statistics reported by each evolution program."
+
+[[file]]
+path = "tests/test_evo_substrate/test_native_binding_contract.py"
+rationale = "Exercise the installed Python extension and the exported C interface."
+
+[[file]]
+path = "tests/test_evo_substrate/test_runner_population.py"
+rationale = "Verify population counts, ages and extinction across the evolution programs."
+
+[[file]]
+path = "tests/test_evo_substrate/test_speciation_native_core.py"
+rationale = "Hold the genomic distance to one value with and without the native core."
+
+[[file]]
+path = "tests/test_evo_substrate/test_tournament_selector_contracts.py"
+rationale = "Check which genomes the tournament can select for reproduction."
+
+[[file]]
+path = "tests/test_tools/test_ci_evo_substrate_helper_step.py"
+rationale = "Check how the hosted job builds the evolution helper."
+
+[[file]]
+path = "tests/test_fault_injection/test_layer_fault_counts.py"
+rationale = "Check bit counts across every neuron while keeping the replay length per stream."

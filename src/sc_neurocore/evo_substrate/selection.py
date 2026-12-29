@@ -146,7 +146,7 @@ class AgeRegulator:
         killed = 0
         for org in population:
             age = current_generation - org.birth_generation
-            if age > self.max_age:
+            if org.alive and age > self.max_age:
                 org.alive = False
                 killed += 1
         return killed

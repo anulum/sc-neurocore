@@ -348,10 +348,10 @@ impl Default for MutationConfig {
 
 fn apply_point(cfg: &MutationConfig, genome: &mut Genome, rng: &mut XorShift64) {
     let mut v = genome.to_vector();
-    for i in 0..GENOME_DIM {
+    for val in v.iter_mut().take(GENOME_DIM) {
         if rng.next_f64() < cfg.point_rate {
             let noise = rng.next_normal(0.0, cfg.point_sigma);
-            v[i] += noise * (v[i].abs() + 1e-8);
+            *val += noise * (val.abs() + 1e-8);
         }
     }
     let rebuilt = Genome::from_vector(&v, genome.generation);
@@ -653,7 +653,13 @@ impl ExtinctionDetector {
         if self.best_history.len() < self.stagnation_gens {
             return false;
         }
-        let recent = &self.best_history[self.best_history.len() - self.stagnation_gens..];
+        // A zero window uses the entire history, like the Python detector.
+        let start = if self.stagnation_gens == 0 {
+            0
+        } else {
+            self.best_history.len() - self.stagnation_gens
+        };
+        let recent = &self.best_history[start..];
         let max = recent.iter().cloned().fold(f64::MIN, f64::max);
         let min = recent.iter().cloned().fold(f64::MAX, f64::min);
         if max - min < 1e-6 {
@@ -711,14 +717,9 @@ impl HallOfFame {
     }
 }
 
+#[derive(Default)]
 pub struct ParetoFront {
     pub front: Vec<Organism>,
-}
-
-impl Default for ParetoFront {
-    fn default() -> Self {
-        Self { front: Vec::new() }
-    }
 }
 
 fn dominates(a: &FitnessResult, b: &FitnessResult) -> bool {
@@ -807,16 +808,9 @@ pub struct LineageRecord {
     pub fitness: f64,
 }
 
+#[derive(Default)]
 pub struct LineageTracker {
     pub records: Vec<LineageRecord>,
-}
-
-impl Default for LineageTracker {
-    fn default() -> Self {
-        Self {
-            records: Vec::new(),
-        }
-    }
 }
 
 impl LineageTracker {
@@ -933,8 +927,8 @@ fn pairwise_diversity(pop: &[Organism]) -> f64 {
     let mut count = 0.0;
     for i in 0..alive.len() {
         let va = alive[i].genome.to_vector();
-        for j in (i + 1)..alive.len() {
-            let vb = alive[j].genome.to_vector();
+        for org_b in alive.iter().skip(i + 1) {
+            let vb = org_b.genome.to_vector();
             let mut s = 0.0;
             for k in 0..GENOME_DIM {
                 s += (va[k] - vb[k]).abs() / (va[k].abs() + vb[k].abs() + EPS_SC);
@@ -1028,10 +1022,10 @@ pub fn evolve_run(config: &EvolveConfig) -> EvolveResult {
         // Compact the population to alive members only.
         population.retain(|o| o.alive);
 
-        // 4. Replicate from survivors until pop_size is reached.
+        // 4. Attempt each vacancy once, even if the guard rejects every child.
         let survivors: Vec<Organism> = population.clone();
         let mut children = 0usize;
-        while population.len() < config.pop_size && !survivors.is_empty() {
+        for _ in survivors.len()..config.pop_size {
             let parent = if config.industrial_mode {
                 tournament.select(&survivors, &mut mutator.rng).cloned()
             } else {

@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+import json
+
 import numpy as np
 import pytest
 
@@ -107,17 +109,33 @@ def test_affected_ratio_can_extend_bitstream_without_critical_audit() -> None:
     assert plan.observation.affected_bits > 0
 
 
+@pytest.mark.parametrize(
+    ("shape", "message"),
+    [((64,), "shape"), ((0, 64), "at least one neuron"), ((3, 0), "one bit")],
+)
+def test_layer_needs_both_neurons_and_bits(shape: tuple[int, ...], message: str) -> None:
+    """A one-dimensional vector or a missing axis cannot define a layer trial."""
+    policy = GracefulDegradationPolicy()
+    with pytest.raises(ValueError, match=message):
+        policy.evaluate(
+            np.zeros(shape, dtype=np.uint8),
+            layer_id="input",
+            fault_model=FaultModel.BIT_FLIP,
+            ber=1.0,
+            seed=3,
+        )
+
+
 def test_rejects_non_binary_bitstreams() -> None:
     """An array that holds something else than bits is refused."""
     policy = GracefulDegradationPolicy()
 
+    decoded = json.loads('{"bitstreams": [[0, 1]], "layer_id": "bad", "ber": 0.0, "seed": 1}')
     with pytest.raises(ValueError, match="numpy.ndarray"):
-        policy.evaluate(  # type: ignore[arg-type]
-            [[0, 1]],
-            layer_id="bad",
-            fault_model=FaultModel.BIT_FLIP,
-            ber=0.0,
-            seed=1,
+        policy.evaluate(fault_model=FaultModel.BIT_FLIP, **decoded)
+    with pytest.raises(ValueError, match="numeric dtype"):
+        policy.evaluate(
+            np.array([["0", "1"]]), layer_id="bad", fault_model=FaultModel.BIT_FLIP, ber=0.0, seed=1
         )
     with pytest.raises(ValueError, match="finite"):
         policy.evaluate(
@@ -139,26 +157,25 @@ def test_rejects_non_binary_bitstreams() -> None:
 
 
 @pytest.mark.parametrize(
-    ("kwargs", "match"),
+    ("payload", "match"),
     [
-        ({"layer_id": ""}, "layer_id"),
-        ({"fault_model": "bit_flip"}, "fault_model"),
-        ({"ber": 1.1}, "ber"),
-        ({"seed": 1.5}, "seed"),
+        ('{"layer_id": ""}', "layer_id"),
+        ('{"fault_model": "bit_flip"}', "fault_model"),
+        ('{"ber": 1.1}', "ber"),
+        ('{"ber": false}', "ber"),
+        ('{"seed": 1.5}', "seed"),
     ],
 )
-def test_evaluate_rejects_invalid_call_contracts(kwargs, match) -> None:
-    """A wrong argument is refused by its name."""
+def test_evaluate_rejects_invalid_call_contracts(payload: str, match: str) -> None:
+    """Refuse malformed layer settings before applying an injection."""
     policy = GracefulDegradationPolicy()
-    values = {
-        "layer_id": "L0",
-        "fault_model": FaultModel.BIT_FLIP,
-        "ber": 0.0,
-        "seed": 1,
-    }
-    values.update(kwargs)
+    request = json.loads(payload)
+    request.setdefault("layer_id", "L0")
+    request.setdefault("fault_model", FaultModel.BIT_FLIP)
+    request.setdefault("ber", 0.0)
+    request.setdefault("seed", 1)
     with pytest.raises(ValueError, match=match):
-        policy.evaluate(np.array([[0, 1]], dtype=np.uint8), **values)  # type: ignore[arg-type]
+        policy.evaluate(np.array([[0, 1]], dtype=np.uint8), **request)
 
 
 def test_observation_affected_bits_are_bounded_by_layer_size() -> None:
@@ -216,63 +233,49 @@ def test_degradation_plan_rejects_invalid_contracts() -> None:
         )
 
 
-def test_make_plan_rejects_invalid_helper_inputs() -> None:
-    """A multiplier of zero is refused."""
+def test_evaluate_rejects_a_multiplier_changed_before_replay() -> None:
+    """Reject a zero multiplier even if the policy was valid at construction."""
     policy = GracefulDegradationPolicy()
-    observation = SeededFaultObservation(
-        layer_id="L0",
-        seed=1,
-        fault_model=FaultModel.BIT_FLIP,
-        ber=0.1,
-        affected_bits=1,
-        bitstream_length=8,
-        affected_ratio=0.125,
-        audit=BitstreamAuditReport(
-            layer="L0", stream_length=8, num_neurons=1, status=AuditSeverity.OK
-        ),
+    streams = np.array([[0, 1, 1, 0]], dtype=np.uint8)
+    first = policy.evaluate(
+        streams, layer_id="L0", fault_model=FaultModel.BIT_FLIP, ber=1.0, seed=1
     )
+    assert first.action == DegradationAction.REPLAY_WITH_SEED
+    policy.critical_length_multiplier = 0
     with pytest.raises(ValueError, match="multiplier"):
-        policy._make_plan(  # type: ignore[attr-defined]
-            DegradationAction.EXTEND_BITSTREAM,
-            observation,
-            0,
-            "reason",
-        )
+        policy.evaluate(streams, layer_id="L0", fault_model=FaultModel.BIT_FLIP, ber=1.0, seed=1)
 
 
 def test_nominal_plan_respects_max_bitstream_length_cap() -> None:
     """The largest length limits a plan without degradation too."""
     policy = GracefulDegradationPolicy(max_bitstream_length=4)
-    observation = SeededFaultObservation(
+    plan = policy.evaluate(
+        np.array([[0, 1, 0, 1, 1, 0, 1, 0]], dtype=np.uint8),
         layer_id="L0",
-        seed=1,
         fault_model=FaultModel.BIT_FLIP,
         ber=0.0,
-        affected_bits=0,
-        bitstream_length=8,
-        affected_ratio=0.0,
-        audit=BitstreamAuditReport(
-            layer="L0", stream_length=8, num_neurons=1, status=AuditSeverity.OK
-        ),
+        seed=1,
     )
-    plan = policy._plan(observation)  # type: ignore[attr-defined]
     assert plan.action == DegradationAction.NOMINAL
+    assert plan.observation.bitstream_length == 8
     assert plan.recommended_bitstream_length == 4
 
 
 @pytest.mark.parametrize(
-    ("kwargs", "match"),
+    ("payload", "match"),
     [
-        ({"warning_affected_ratio": -0.1}, "warning_affected_ratio"),
-        ({"critical_affected_ratio": 1.1}, "critical_affected_ratio"),
-        ({"warning_affected_ratio": 0.5, "critical_affected_ratio": 0.1}, "cannot exceed"),
-        ({"warning_length_multiplier": 0}, "warning_length_multiplier"),
-        ({"critical_length_multiplier": 0}, "critical_length_multiplier"),
-        ({"warning_length_multiplier": 4, "critical_length_multiplier": 2}, "cannot exceed"),
-        ({"max_bitstream_length": 0}, "max_bitstream_length"),
+        ('{"doctor": null}', "doctor"),
+        ('{"warning_affected_ratio": true}', "warning_affected_ratio"),
+        ('{"warning_affected_ratio": -0.1}', "warning_affected_ratio"),
+        ('{"critical_affected_ratio": 1.1}', "critical_affected_ratio"),
+        ('{"warning_affected_ratio": 0.5, "critical_affected_ratio": 0.1}', "cannot exceed"),
+        ('{"warning_length_multiplier": 0}', "warning_length_multiplier"),
+        ('{"critical_length_multiplier": 0}', "critical_length_multiplier"),
+        ('{"warning_length_multiplier": 4, "critical_length_multiplier": 2}', "cannot exceed"),
+        ('{"max_bitstream_length": 0}', "max_bitstream_length"),
     ],
 )
-def test_rejects_invalid_policy_contracts(kwargs, match) -> None:
+def test_rejects_invalid_policy_contracts(payload: str, match: str) -> None:
     """A limit or a multiplier outside its range is refused by its name."""
     with pytest.raises(ValueError, match=match):
-        GracefulDegradationPolicy(**kwargs)  # type: ignore[arg-type]
+        GracefulDegradationPolicy(**json.loads(payload))

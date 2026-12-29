@@ -387,7 +387,8 @@ extinction_new(s::Int, k::Float64) = ExtinctionDetector(s, k, Float64[], 0)
 function check_extinction!(det::ExtinctionDetector, best::Float64)
     push!(det.best_history, best)
     length(det.best_history) < det.stagnation_gens && return false
-    recent = det.best_history[end-det.stagnation_gens+1:end]
+    first = det.stagnation_gens > 0 ? length(det.best_history) - det.stagnation_gens + 1 : 1
+    recent = @view det.best_history[first:end]
     if (maximum(recent) - minimum(recent)) < 1e-6
         det.extinction_count += 1
         return true
@@ -628,10 +629,11 @@ function evolve_run(cfg::AbstractDict)
         end
         population = [o for o in population if o.alive]
 
-        # 4. Replicate
+        # 4. Attempt each vacancy once, even if all children are rejected.
         survivors = deepcopy(population)
         children = 0
-        while length(population) < pop_size && !isempty(survivors)
+        for _ in (length(survivors) + 1):pop_size
+            isempty(survivors) && break
             parent = industrial ? select_tournament(tournament, survivors, mutator.rng) :
                                   survivors[1]
             parent === nothing && break
@@ -639,7 +641,8 @@ function evolve_run(cfg::AbstractDict)
                                    (length(survivors) > 1 ? survivors[2] : nothing)
 
             local child_genome
-            if partner !== nothing && next_f64!(mutator.rng) < crossover_prob
+            roll = next_f64!(mutator.rng)
+            if partner !== nothing && roll < crossover_prob
                 c = crossover(xover, parent.genome, partner.genome)
                 c.generation = gen_i32
                 child_genome = c
