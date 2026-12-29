@@ -325,6 +325,35 @@ class ScriptedBus:
         self.writes.append((offset, value & 0xFFFF_FFFF))
 
 
+def _bits_of_the_read_word(rtl: str, word: str) -> dict[str, int]:
+    """Return the mask of each signal in the word that a read of register ``word`` answers.
+
+    Parameters
+    ----------
+    rtl : str
+        The Verilog source of the wrapper.
+    word : str
+        The case label of the register, such as ``6'h00``.
+
+    Returns
+    -------
+    dict[str, int]
+        The mask of every one-bit signal of the concatenation. The other bits are constant zeros.
+    """
+    found = re.search(re.escape(word) + r":\s*axi_rdata\s*<=\s*\{([^}]*)\}", rtl, re.I)
+    assert found is not None, word
+    masks: dict[str, int] = {}
+    position = 0
+    for part in reversed([entry.strip() for entry in found.group(1).split(",")]):
+        zeros = re.fullmatch(r"(\d+)'[bdh]0+", part)
+        if zeros is None:
+            assert re.fullmatch(r"[a-z_]+", part) is not None, part
+            masks[part] = 1 << position
+        position += int(zeros.group(1)) if zeros else 1
+    assert position == 32, word
+    return masks
+
+
 def test_register_constants_and_bitmasks_match_rtl() -> None:
     """Every register offset, status bit, and T_MAX constant matches sc_shd_event_axi.v."""
     axi_text = EVENT_AXI_RTL.read_text(encoding="utf-8")
@@ -373,14 +402,21 @@ def test_register_constants_and_bitmasks_match_rtl() -> None:
     for old_tok in ("6'h00", "6'h01", "6'h02", "6'h03", "6'h04", "6'h0a", "6'h10"):
         assert old_tok in old_text.lower()
 
-    assert (
-        "{25'd0, commit_refused, core_overflow, core_error,\n"
-        "                                         status_frame_ready, done_sticky, wrapper_busy, 1'b0}"
-    ) in axi_text
-    assert (
-        "{27'd0, count_short, refused_range, refused_busy,\n"
-        "                                         crc_mismatch, sealed}"
-    ) in axi_text
+    assert _bits_of_the_read_word(axi_text, "6'h00") == {
+        "wrapper_busy": drv.CTRL_BUSY,
+        "done_now": drv.CTRL_DONE,
+        "status_frame_ready": drv.CTRL_FRAME_READY,
+        "core_error": drv.CTRL_ERROR,
+        "core_overflow": drv.CTRL_OVERFLOW,
+        "commit_refused": drv.CTRL_COMMIT_REFUSED,
+    }
+    assert _bits_of_the_read_word(axi_text, "6'h2b") == {
+        "sealed": drv.LOAD_STATUS_SEALED,
+        "crc_mismatch": drv.LOAD_STATUS_CRC_MISMATCH,
+        "refused_busy": drv.LOAD_STATUS_REFUSED_BUSY,
+        "refused_range": drv.LOAD_STATUS_REFUSED_RANGE,
+        "count_short": drv.LOAD_STATUS_COUNT_SHORT,
+    }
     assert "(load_count == LOAD_WORDS) &&" in axi_text
     assert drv.CTRL_START == 0x01
     assert drv.CTRL_BUSY == 0x02
