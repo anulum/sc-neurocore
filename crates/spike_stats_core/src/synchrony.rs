@@ -12,10 +12,11 @@
 //! train without a spike has one at both ends, and an interval that reaches over an end counts as
 //! long as the part that was seen, or as its neighbour if that is longer.
 
-/// The sorted spike times inside the recording; `None` when a time or the recording is unusable.
+/// The sorted spike times inside the recording; `None` when a time is not finite or the recording
+/// does not end after its start. A recording may be without a start or an end.
 fn in_window(times: &[f64], t_start: f64, t_end: f64) -> Option<Vec<f64>> {
-    let usable = t_start.is_finite() && t_end.is_finite() && t_end > t_start;
-    if !usable || !times.iter().all(|t| t.is_finite()) {
+    let ordered = t_end > t_start;
+    if !ordered || !times.iter().all(|t| t.is_finite()) {
         return None;
     }
     let mut kept: Vec<f64> = times
@@ -28,7 +29,12 @@ fn in_window(times: &[f64], t_start: f64, t_end: f64) -> Option<Vec<f64>> {
 }
 
 /// As [`in_window`], with a spike at both ends of the recording for a silent train.
+///
+/// `None` also for a recording without a start or an end, which has no mean over its time.
 fn never_silent(times: &[f64], t_start: f64, t_end: f64) -> Option<Vec<f64>> {
+    if !(t_start.is_finite() && t_end.is_finite()) {
+        return None;
+    }
     in_window(times, t_start, t_end).map(|spikes| {
         if spikes.is_empty() {
             vec![t_start, t_end]
@@ -277,8 +283,24 @@ mod tests {
         for measure in [spike_distance, spike_sync] {
             assert!(measure(&[0.1, f64::NAN], &[0.2], 0.0, 1.0).is_nan());
             assert!(measure(&[0.1], &[0.2], 2.0, 1.0).is_nan());
+            assert!(measure(&[0.1], &[0.2], 0.0, f64::NAN).is_nan());
         }
         assert!(hunter_milton_similarity(&[f64::NAN], &[0.2], 0.01).is_nan());
+    }
+
+    /// The pairs of spikes do not depend on where the recording ends, a mean over its time does.
+    #[test]
+    fn a_recording_without_an_end_has_pairs_and_no_mean() {
+        for (start, end) in [
+            (0.0, f64::INFINITY),
+            (f64::NEG_INFINITY, 1.0),
+            (f64::NEG_INFINITY, f64::INFINITY),
+        ] {
+            close(spike_sync(&[0.1, 0.5], &[0.11, 0.8], start, end), 0.5);
+            close(spike_sync(&[], &[], start, end), 1.0);
+            close(spike_sync(&[0.1], &[0.9], start, end), 1.0);
+            assert!(spike_distance(&[0.1, 0.5], &[0.11, 0.8], start, end).is_nan());
+        }
     }
 
     /// The first train has two spikes and the second one, so both means count the same.
