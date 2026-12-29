@@ -509,21 +509,20 @@ selection.
 
 ## 7. Verified diagnostic benchmarks
 
-The committed schema-v2 artefact was captured on 2026-12-24 with CPython
-3.14.11 and NumPy 2.5.5 on an Intel i5-11600K workstation. Each value below is
-the median of 30 samples after 2 warmups. The process was pinned to one CPU,
-but the host had no kernel-reserved isolated cores, used the `powersave`
-governor, and had a load average of 32. These timings are local regression
-context only, not publishable throughput claims.
+On 2026-12-29 we measured the NumPy path with CPython
+3.14.11 and NumPy 2.6.0 on an Intel i5-11600K. Each row gives
+the median of 30 samples after two warmups. The process ran on one
+logical CPU shared with other work. The governor was `powersave` and
+the one-minute load average at the start was 52.4.
 
 | Operation                                                  | Median latency | Diagnostic rate |
 | ---------------------------------------------------------- | -------------: | --------------: |
-| `MutationEngine.mutate`                                    |      105.15 µs |     9 510 ops/s |
-| `CrossoverEngine.crossover`                                |       67.91 µs |    14 725 ops/s |
-| `genomic_distance` (19-D)                                  |       11.39 µs |    87 827 ops/s |
-| `FormalSafetyGuard.check`                                  |        1.25 µs |   797 624 ops/s |
-| `assign_species` (n=64, $\theta=0.3$)                       |      865.82 µs |     1 155 ops/s |
-| `ReplicationEngine.evolve_generation` (pop=32, industrial) |        6.63 ms |       151 gen/s |
+| `MutationEngine.mutate`                                    |      158.71 µs |     6 301 ops/s |
+| `CrossoverEngine.crossover`                                |       86.18 µs |    11 603 ops/s |
+| `genomic_distance` (19-D)                                  |       22.73 µs |    44 003 ops/s |
+| `FormalSafetyGuard.check`                                  |        1.37 µs |   729 765 ops/s |
+| `assign_species` (n=64, $\theta=0.3$)                       |    1 952.22 µs |       512 ops/s |
+| `ReplicationEngine.evolve_generation` (pop=32, industrial) |       12.38 ms |        81 gen/s |
 
 `benchmarks/bench_evo_substrate.py` records all raw samples, summary
 statistics, source-tree SHA-256, runtime versions, affinity, governor,
@@ -553,36 +552,25 @@ their parameter values.
 
 ### 7.2 Multi-language kernel comparison
 
-The four compute hot paths are also mirrored in Rust, Julia, Go, and
-Mojo for honest cross-language measurement. Python orchestration
-(`ReplicationEngine`, lineage, hall-of-fame, island model, safety
-guards — 40+ classes) stays authoritative in Python; only
-`genomic_distance`, `crossover_uniform`, `point_mutation`, and
-`population_diversity` are mirrored elsewhere.
-
-The source-bound schema-v2 comparison was captured on 2026-12-24 via
-`benchmarks/bench_evo_substrate_multilang.py`. It interleaves 30 samples per
-backend after two warmups; each sample executes 100 000 calls over 19-D
-Float64 vectors. All five required backends completed. The same non-exclusive,
-loaded-host caveat applies, so the medians below are diagnostic only.
+The five implementations use the same input dimension. On 2026-12-29
+`benchmarks/bench_evo_substrate_multilang.py` interleaved 30 samples per
+backend after two warmups. Each sample ran 100 000 calls over vectors of
+19 double-precision values. The figures below give the median cost per
+call on the shared workstation. The complete runners also compute
+population diversity, which this table does not time separately.
 
 | Kernel (ns/call, dim=19) |    Rust |  Julia |    Go |   Mojo |   Python |
 | ------------------------ | ------: | -----: | ----: | -----: | -------: |
-| `genomic_distance`       |   510.9 |   32.3 |  63.3 |  118.3 | 13 363.2 |
-| `crossover_uniform`      | 1 083.4 |  249.4 | 113.8 |  425.5 |  2 437.2 |
-| `point_mutation`         | 1 071.1 |   44.8 | 110.6 |  403.4 |  8 555.4 |
+| `genomic_distance`       |   706.4 |   37.2 |  65.8 |  189.0 | 10 284.4 |
+| `crossover_uniform`      | 1 589.8 | 1 099.1 | 141.2 |  568.6 |  3 102.8 |
+| `point_mutation`         | 1 447.9 |   63.3 | 135.9 |  498.3 | 11 846.9 |
 
-**How to read this.** Rust includes the PyO3 boundary. Julia, Go, and Mojo are
-standalone kernel processes and are parity references rather than Python-callable
-inner-loop backends. The raw samples, toolchain context, source digest, and
-empty `unavailable` set are committed in
-`benchmarks/results/bench_evo_substrate_multilang.json`.
-
-**From the Python orchestration's perspective**, Rust is the only directly
-accessible compiled kernel because Julia, Go, and Mojo require subprocess
-dispatch. In this loaded diagnostic run, the Rust distance median was about
-26.2 times lower than the Python reference median; this ratio is not a
-production claim.
+The Rust timings include the Python call through PyO3. Julia, Go and
+Mojo run in separate processes and report kernel time. Python calls
+the Rust extension directly when it is available. The raw samples,
+binary hashes, source digest and runtime details are in
+`benchmarks/results/bench_evo_substrate_multilang.json`. Host load and
+call overhead limit comparisons between the columns.
 
 **Fallback order.** Python callers currently dispatch
 `genomic_distance` to Rust PyO3 when importable, else fall back to

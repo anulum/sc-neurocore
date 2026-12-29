@@ -2556,9 +2556,11 @@
         "protocol.pythonhashseed": "0",
         "protocol.samples": 30,
         "protocol.warmups": 2,
+        "runtime.distance_backend": "numpy",
         "schema_version": "sc-neurocore.evo-substrate-benchmark.v2",
-        "source.source_file_count": 16,
-        "source.source_sha256": "a7de89dc45198f6dcdffa22e3345506820aac4d109e4bf11273d0d7ea917b186"
+        "source.source_file_count": 18,
+        "source.source_sha256": "495176788ba9e47ce77b8cd6a3831f4314df9c51b4a98682de0aa5cf5c2193ab",
+        "source.surface_dirty": false
       },
       "id": "evo-substrate-python-local-diagnostics",
       "required_numbers": [
@@ -2602,11 +2604,12 @@
         "measurement_context.timing_interpretation": "use timing medians as local regression context only, not final throughput claims",
         "protocol.dimension": 19,
         "protocol.inner_iterations": 100000,
+        "protocol.pythonhashseed": "0",
         "protocol.samples": 30,
         "protocol.warmups": 2,
         "schema_version": "sc-neurocore.evo-substrate-multilang-benchmark.v2",
-        "source.source_file_count": 31,
-        "source.source_sha256": "c93da340e727555338c632181c4076915ddb7668f2f43cad5c7e98e0432b8c3a",
+        "source.source_file_count": 40,
+        "source.source_sha256": "cc31bf267cb5065fa6b651d5ebd16f69475a0776f56e4bc9e3d56b50d25863a9",
         "unavailable": []
       },
       "id": "evo-substrate-five-language-local-diagnostics",
