@@ -19,7 +19,7 @@ import type { StudioGraphWorkspaceContext } from "../studioGraphWorkspace";
 import type { StudioGraphIssueLocation } from "../studioGraphValidation";
 import type {
   StudioTrialMode,
-  CharacterizeResponse, CompileTraceability, ModelCosimReport, FICurveResponse, BifurcationResponse,
+  HardwareNumericContract, CharacterizeResponse, CompileTraceability, ModelCosimReport, FICurveResponse, BifurcationResponse,
   SensitivityResponse, PrecisionResponse, HeatmapResponse, CompareResponse,
   NullclineResponse, FreqResponse, ImportedTrace, NetworkResult, NeuronTemplate,
   ModelSummary, ModelDetail, PresetSummary, SimulateResponse, SynthResult,
@@ -208,6 +208,8 @@ export interface StudioState extends StudioSettledEquations {
   irErrors: string[];
   compileTraceability: CompileTraceability | null;
   compiledRtlReplay: CompiledRtlReplay | null;
+  /** Measurements of the currently displayed RTL, including the submitted parameter overrides. */
+  compiledNumericContract: HardwareNumericContract | null;
   cosimResult: ModelCosimReport | null;
   synthTarget: string;
   /** Local selection generation, never part of a saved project or hardware digest. */

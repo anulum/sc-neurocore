@@ -4,16 +4,17 @@
 // © Code 2020–2026 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
-// SC-NeuroCore — Studio compiler store state helper tests
-import { describe, expect, it } from "vitest";
-import { nativeIRInvalidResult, nativeSVEmitResult } from "./equationIrTestSupport";
+// SC-NeuroCore — Studio state changes from the live compiler and circuit comparison
+// @vitest-environment happy-dom
 
-import type {
-  CompileResponse,
-  CompileTraceability,
-  ModelCosimReport,
-  SVDirectResponse,
-} from "./api/client";
+import { createHash } from "node:crypto";
+import type { Window } from "happy-dom";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  buildIR, compileModelVerilog, compileVerilog, cosimModelVerilog, emitSV, emitSVDirect, verifyIR,
+} from "./api/compilerApi";
+import { StudioRequestError } from "./api/http";
+import { startCandidateTestServer, type CandidateTestServer } from "./candidateTestServer";
 import {
   compilerErrorState,
   compilerConfigurationInvalidatedState,
@@ -26,109 +27,36 @@ import {
   compilerSVLoadedState,
   compilerVerilogLoadedState,
 } from "./compilerStoreState";
+import { defaultEquationIrConfiguration, equationIrRequest } from "./equationIrConfig";
+import { canonicalSealText } from "./evidenceSeal";
 
-/**
- * A compile traceability chain, digests included.
- *
- * @param overrides - Fields to set on top of the default.
- * @returns The fixture.
- */
-function compileTraceability(
-  overrides: Partial<CompileTraceability> = {},
-): CompileTraceability {
-  return {
-    evidence_classification: overrides.evidence_classification ?? "compile",
-    input_sha256: overrides.input_sha256 ?? "1".repeat(64),
-    output: overrides.output ?? {
-      language: "systemverilog",
-      module_name: "lif_neuron",
-      rtl_chars: 128,
-      rtl_sha256: "2".repeat(64),
-    },
-    schema_version: overrides.schema_version ?? "studio.compile-traceability.v1",
-    source: overrides.source ?? "ode",
-    source_payload: overrides.source_payload ?? {
-      equations: ["dv/dt = -(v - E_L) / tau_m + I / C"],
-      init: { v: -65 },
-      params: { C: 1, E_L: -65, tau_m: 10 },
-      reset: "v = -65",
-      threshold: "v > -50",
-    },
-    status: overrides.status ?? "completed",
-    traceability_sha256: overrides.traceability_sha256 ?? "3".repeat(64),
-  };
-}
+const dom = window as unknown as Window;
+const settings = dom.happyDOM.settings.fetch;
+const previous = { url: dom.location.href, headers: settings.requestHeaders };
+let server: CandidateTestServer | undefined;
 
-/**
- * Generated RTL with its traceability.
- *
- * @param overrides - Fields to set on top of the default.
- * @returns The fixture.
- */
-function compileResponse(overrides: Partial<CompileResponse> = {}): CompileResponse {
-  return {
-    chars: overrides.chars ?? 128,
-    compile_traceability: overrides.compile_traceability ?? compileTraceability(),
-    module_name: overrides.module_name ?? "lif_neuron",
-    verilog: overrides.verilog ?? "module lif_neuron; endmodule",
-  };
-}
+beforeAll(async () => {
+  server = await startCandidateTestServer();
+  dom.happyDOM.setURL(server.origin);
+  settings.requestHeaders = [{
+    url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/u,
+    headers: { "sec-fetch-site": "same-origin" },
+  }];
+});
 
-/**
- * A co-simulation parity report that agreed.
- *
- * @returns The fixture.
- */
-function cosimReport(): ModelCosimReport {
-  return {
-    bit_exact: true,
-    configuration: {
-      dt: 0.1,
-      integrator: "map",
-      model_name: "AdaptiveThresholdIFNeuron",
-      q_format: "Q8.8",
-      schema_name: "adaptive_threshold_if",
-      schema_sha256: "4".repeat(64),
-    },
-    first_mismatch: null,
-    module_name: "sc_adaptive_threshold_if_neuron",
-    reference: {
-      kind: "generated_bit_true_c",
-      source_sha256: "5".repeat(64),
-      trace_sha256: "6".repeat(64),
-    },
-    rtl: {
-      kind: "iverilog_vvp",
-      source_sha256: "7".repeat(64),
-      trace_sha256: "6".repeat(64),
-    },
-    sample_count: 128,
-    schema_version: "studio.cosim-parity.v1",
-    signals: ["spike_out", "v_out", "theta_out"],
-    status: "completed",
-    stimulus: { current: 10, current_q: 2560, n_steps: 128 },
-    tools: { gcc: "gcc 13", iverilog: "Icarus 12", vvp: "VVP 12" },
-  };
-}
+afterAll(async () => {
+  settings.requestHeaders = previous.headers;
+  dom.happyDOM.setURL(previous.url);
+  await server?.stop();
+});
 
-/**
- * SystemVerilog emitted straight from a system.
- *
- * @param overrides - Fields to set on top of the default.
- * @returns The fixture.
- */
-function svDirectResponse(overrides: Partial<SVDirectResponse> = {}): SVDirectResponse {
-  return {
-    chars: overrides.chars ?? 160,
-    compile_traceability: overrides.compile_traceability ?? compileTraceability(),
-    ir_repr: overrides.ir_repr ?? "%0 = input current\n%1 = lif %0",
-    module_name: overrides.module_name ?? "lif_neuron",
-    verilog: overrides.verilog ?? "module lif_neuron; endmodule",
-  };
-}
+const membrane = {
+  equations: ["dv/dt = -(v - E_L) / tau_m + I / C"], init: { v: -65 },
+  params: { C: 1, E_L: -65, tau_m: 10 }, threshold: "v > -50", reset: "v = -65",
+};
 
-describe("compiler store state helpers", () => {
-  it("builds mode errors, start patches, and failures", () => {
+describe("Studio compiler state", () => {
+  it("reports mode errors, compilation in progress and each supported failure shape", () => {
     expect(compilerErrorState("IR build requires ODE mode")).toEqual({
       error: "IR build requires ODE mode",
     });
@@ -154,24 +82,50 @@ describe("compiler store state helpers", () => {
     });
   });
 
-  it("builds Verilog compile result patches", () => {
-    const response = compileResponse();
-    const replay = { route: "/api/compile" as const, body: {
-      equations: ["dv/dt = -(v - E_L) / tau_m + I / C"], init: { v: -65 },
-      params: { C: 1, E_L: -65, tau_m: 10 }, threshold: "v > -50", reset: "v = -65",
-    } };
+  it("keeps the service's actual refusal of an empty graph", async () => {
+    const refusal: unknown = await verifyIR("").catch((error: unknown) => error);
+    expect(refusal).toBeInstanceOf(StudioRequestError);
+    if (!(refusal instanceof StudioRequestError)) throw new Error("Expected a refused IR request");
+    expect(refusal.status).toBe(422);
+    expect(refusal.message).toMatch(/ir_text/);
+    expect(compilerFailureState(refusal)).toEqual({ error: refusal.message, isSimulating: false });
+  });
 
+  it("pairs the submitted equations with their generated RTL and its checksum", async () => {
+    const replay = { route: "/api/compile" as const, body: membrane };
+    const response = await compileVerilog(replay.body);
+    expect(response.compile_traceability.source_payload).toMatchObject(membrane);
+    expect(response.verilog).toContain("module " + response.module_name);
+    expect(response.compile_traceability.output.rtl_sha256)
+      .toBe(createHash("sha256").update(response.verilog).digest("hex"));
     expect(compilerVerilogLoadedState(response, replay)).toEqual({
       compileTraceability: response.compile_traceability,
       compiledRtlReplay: replay,
+      compiledNumericContract: null,
       isSimulating: false,
-      verilogSrc: "module lif_neuron; endmodule",
+      verilogSrc: response.verilog,
     });
   });
 
-  it("loads co-simulation parity and invalidates stale hardware evidence", () => {
-    const report = cosimReport();
-
+  it("loads the measurements of the circuit whose signals were compared and clears stale evidence", async () => {
+    const model = {
+      model_name: "AdaptiveThresholdIFNeuron", integrator: "map", q_format: "Q8.8", params: {},
+    };
+    const compiled = await compileModelVerilog(model);
+    const replay = { route: "/api/models/compile" as const, body: model };
+    const loaded = compilerVerilogLoadedState(compiled, replay);
+    const report = await cosimModelVerilog({ ...model, current: 10, n_steps: 128 });
+    expect(loaded.compiledNumericContract?.q_format).toBe("Q8.8");
+    expect(loaded.compiledNumericContract).toEqual(report.configuration.numeric_contract);
+    expect(loaded.compiledRtlReplay).toEqual(replay);
+    expect(report.rtl.source_sha256).toBe(createHash("sha256").update(loaded.verilogSrc).digest("hex"));
+    expect(report.sample_count).toBe(128);
+    expect(report.bit_exact).toBe(true);
+    expect(report.first_mismatch).toBeNull();
+    expect(report.rtl.trace_sha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(report.rtl.trace_sha256).toBe(report.reference.trace_sha256);
+    expect(report.stress?.bit_exact).toBe(true);
+    expect(report.stress?.rtl_trace_sha256).toBe(report.stress?.reference_trace_sha256);
     expect(compilerCosimLoadedState(report)).toEqual({
       cosimResult: report,
       isSimulating: false,
@@ -189,6 +143,7 @@ describe("compiler store state helpers", () => {
       compileEvidenceBundleError: null,
       compileTraceability: null,
       compiledRtlReplay: null,
+      compiledNumericContract: null,
       cosimResult: null,
       latestMultiTargetSynthesisJobId: null,
       latestSynthesisJobId: null,
@@ -201,32 +156,63 @@ describe("compiler store state helpers", () => {
     });
   });
 
-  it("builds IR and emitted SystemVerilog result patches", () => {
-    const irResponse = nativeIRInvalidResult();
-    const svResponse = nativeSVEmitResult();
-
-    expect(compilerIRLoadedState(irResponse, "captured native request")).toEqual({
+  it("keeps the diagnostic of a reserved clock port in a standalone graph", async () => {
+    const graph = 'sc.graph @clock_input {\n  %0 = sc.input "clk" : bool\n  sc.output "drive" %0\n}\n';
+    const key = canonicalSealText({ ir_text: graph });
+    const irResponse = await verifyIR(graph);
+    expect(irResponse.ir_text).toBe(graph);
+    expect(irResponse.source_present).toBe(false);
+    expect(irResponse.valid).toBe(false);
+    expect(irResponse.errors.join(" ")).toMatch(/reserved.*clk/);
+    expect(compilerIRLoadedState(irResponse, key)).toEqual({
       irResult: irResponse,
-      irRequestKey: "captured native request",
+      irRequestKey: key,
       irErrors: irResponse.errors,
       irText: irResponse.ir_text,
       isSimulating: false,
     });
-    expect(compilerSVLoadedState(svResponse)).toEqual({
-      svSource: svResponse.systemverilog,
-    });
   });
 
-  it("builds direct SystemVerilog compile result patches", () => {
-    const response = svDirectResponse();
+  it("rejects a changed graph and emits the original graph after source replay", async () => {
+    const request = equationIrRequest({
+      equations: ["dv/dt = I"], threshold: "", reset: "", dt: 0.5, odeInit: { v: 0 },
+      odeParams: {}, equationIrConfig: defaultEquationIrConfiguration(),
+    });
+    const key = canonicalSealText(request);
+    const built = await buildIR(request);
+    expect(built.valid).toBe(true);
+    expect(built.ir_text).toContain('sc.input "I_t"');
+    const loaded = compilerIRLoadedState(built, key);
+    expect(loaded.irRequestKey).toBe(key);
+    expect(loaded.irText).toBe(built.ir_text);
+    expect(loaded.irErrors).toEqual([]);
+    const edited = loaded.irText.replace('sc.input "I_t"', 'sc.input "clk"');
+    const refused: unknown = await verifyIR(edited).catch((error: unknown) => error);
+    expect(refused).toBeInstanceOf(StudioRequestError);
+    expect(refused).toMatchObject({
+      status: 422, detail: { stage: "structure", code: "invalid_input" },
+    });
+    const svResponse = await emitSV(loaded.irText);
+    expect(svResponse.source_replay).toBe("passed");
+    expect(svResponse.source_sha256).toBe(built.source_sha256);
+    expect(svResponse.systemverilog).toContain("module sc_equation_neuron");
+    expect(compilerSVLoadedState(svResponse)).toEqual({ svSource: svResponse.systemverilog });
+  });
 
+  it("keeps the direct SystemVerilog and IR together without a stale model measurement", async () => {
+    const response = await emitSVDirect({ ...membrane, module_name: "membrane_direct" });
+    expect(response.verilog).toContain("module membrane_direct");
+    expect(response.ir_repr.trim()).not.toBe("");
+    expect(response.compile_traceability.output.rtl_sha256)
+      .toBe(createHash("sha256").update(response.verilog).digest("hex"));
     expect(compilerSVDirectLoadedState(response)).toEqual({
       irResult: null, irRequestKey: null,
       compileTraceability: response.compile_traceability,
       compiledRtlReplay: null,
-      irText: "%0 = input current\n%1 = lif %0",
+      compiledNumericContract: null,
+      irText: response.ir_repr,
       isSimulating: false,
-      svSource: "module lif_neuron; endmodule",
+      svSource: response.verilog,
     });
   });
 });

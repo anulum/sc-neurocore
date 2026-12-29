@@ -5,6 +5,7 @@
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Studio frontend API
+import type { HardwareNumericContract } from "./functionAccuracy";
 import type { ModelParameters } from "../modelInputs";
 import type { SimulationSeed } from "../simulationSeed";
 // Shared Studio API DTO contracts.
@@ -502,24 +503,7 @@ export interface ModelReadiness {
   terminal_reason?: string;
 }
 
-/**
- * What one model's generated RTL holds at one fixed-point format.
- *
- * `representable` is false when a value would wrap or a non-zero parameter,
- * constant, initial state or step would round to zero; `refusal` then names
- * each one. The bit-true mirror is a finite co-simulation check, not a proof.
- */
-export interface HardwareNumericContract {
-  schema_version: string;
-  q_format: string;
-  resolution: number;
-  min_value: number;
-  max_value: number;
-  representable: boolean;
-  refusal: string;
-  bit_true_mirror: { available: boolean; refusal: string; evidence: string };
-  not_stated: string[];
-}
+export type { HardwareNumericContract } from "./functionAccuracy";
 
 /**
  * What the compiler will accept for this model.

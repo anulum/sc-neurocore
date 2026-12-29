@@ -10,6 +10,7 @@ import Editor from "@monaco-editor/react";
 import { useStudioStore } from "../stores/studio";
 import { cosimVerdict, sameSha256 } from "../cosimVerdict";
 import CompileEvidenceBundle from "./CompileEvidenceBundle";
+import FunctionAccuracy from "./FunctionAccuracy";
 
 /**
  * The generated RTL, as text.
@@ -20,6 +21,7 @@ export default function VerilogPreview() {
   const {
     cosimResult,
     compileTraceability,
+    compiledNumericContract,
     isSimulating,
     modelDetail,
     modelIntegrator,
@@ -48,11 +50,15 @@ export default function VerilogPreview() {
   const cosimMatchesCompile = sameSha256(cosimResult?.rtl.source_sha256, compileTraceability?.output.rtl_sha256);
 
   return (
-    <div style={{ flex: 1, padding: 8, display: "flex", flexDirection: "column", overflow: "hidden" }}>
+    <div style={{
+      // On a stacked page, feeding Monaco's last height back into the grid grows it on every resize.
+      contain: "size", flex: 1, padding: 8, display: "flex", flexDirection: "column", overflow: "auto",
+    }}>
       <h2 className="panel-header" style={{ margin: "0 0 6px" }}>RTL</h2>
-      <div role="group" aria-label="Compiler evidence">
+      <div role="group" aria-label="Compiler evidence" style={{ overflowWrap: "anywhere" }}>
         <CompileEvidenceBundle />
       </div>
+      <FunctionAccuracy contract={compiledNumericContract} />
       {sourceMode === "model" && (
         <div
           aria-label="Selected model RTL co-simulation"
@@ -110,7 +116,7 @@ export default function VerilogPreview() {
           )}
         </div>
       )}
-      <div style={{ flex: 1, minHeight: 0 }}>
+      <div style={{ flex: 1, minHeight: "6rem" }}>
         <Editor
           height="100%"
         defaultLanguage="systemverilog"

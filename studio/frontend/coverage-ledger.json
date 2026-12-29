@@ -113,6 +113,10 @@
       "reason": "The default frontend cohort leaves 2 statements unexercised.",
       "todo": "Exercise synchronous fit and replay, cohort submission and replay, and measurement comparison against real recordings."
     },
+    "src/api/functionAccuracy.ts": {
+      "statements": 100,
+      "branches": 100
+    },
     "src/api/graphApi.ts": {
       "statements": 100,
       "branches": 100
@@ -377,6 +381,10 @@
       "reason": "The default frontend cohort leaves 5 branches unexercised.",
       "todo": "Verify convergence, divergent hold-out runs and replay disagreement. Review file and acquisition group fallbacks against browser and server contracts."
     },
+    "src/components/FunctionAccuracy.tsx": {
+      "statements": 100,
+      "branches": 100
+    },
     "src/components/GraphJobsPanel.tsx": {
       "statements": 100,
       "branches": 100
@@ -620,10 +628,8 @@
       "branches": 100
     },
     "src/components/VerilogPreview.tsx": {
-      "statements": 87.5,
-      "branches": 87.5,
-      "reason": "The default frontend cohort leaves 1 statement and 4 branches unexercised.",
-      "todo": "Generate Verilog from a real circuit, then verify preview, download and missing-output feedback in the workbench."
+      "statements": 100,
+      "branches": 100
     },
     "src/components/ViewTabs.tsx": {
       "statements": 94.28,

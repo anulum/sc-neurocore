@@ -30,6 +30,8 @@ can withdraw downstream qualification.
 2. Read the supported integrators and signed Q-formats offered for that model.
 3. Set parameters, timestep, method and format deliberately.
 4. Choose **Generate RTL** and inspect the traceability strip and emitted source.
+   When **Function accuracy** appears in the RTL panel, expand it before
+   comparing spike trains.
 5. If **Run RTL co-sim** is available, run it and inspect the actual parity result.
 6. For supported targets, continue with **Synthesise + Route** only after the
    current RTL and current parity report meet the panel's prerequisites.
@@ -41,6 +43,20 @@ integrators; read the model's capability message. The parity report compares
 RTL with the generated bit-true C kernel, not directly with a biological source.
 See [Model readiness](../model-readiness.md) and
 [Numeric contract](../numeric-contract.md).
+
+### Check a table against the model
+
+Choose `ResonateAndFireNeuron`, set `dt` to 0.01, `omega` to 10 and the
+format to Q8.8. Generate RTL. Under **Function accuracy**, find
+`sin(omega * dt)` in both equations. The encoded argument is 30/256.
+At that point the fixed table returns zero. The error is about 0.117
+in model units, or 29.93 LSB. Set `omega` to 5 and generate RTL again.
+The new argument is 15/256 and the error falls to about 14.99 LSB.
+
+The circuit and the bit-true kernel can agree while both use the same
+coarse table. Compare the spikes with the floating-point model too.
+The [co-simulation guide](../../guides/cosimulation_guide.md) shows
+what changes with the format and function implementation.
 
 ## Custom equations and the compiler inspector
 

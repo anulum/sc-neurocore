@@ -26,6 +26,8 @@ it.each([
 
 it.each([
   "<button data-focus>Open catalogue</button>",
+  "<details><summary data-focus>Function accuracy</summary></details>",
+  "<details open><summary><strong data-focus>Error above 1 LSB</strong></summary></details>",
   "<button><span data-focus>Nested label</span></button>",
   "<input data-focus>",
   "<textarea data-focus></textarea>",
@@ -111,7 +113,7 @@ it.each([
   [{ key: "c", ctrlKey: true }, null],
   [{ key: "z", ctrlKey: true, altKey: true }, null],
   [{ key: "z", ctrlKey: true, isComposing: true }, null],
-] satisfies [KeyboardEventInit, "undo" | "redo" | null][])("recognizes a canvas history command from %o", (keys, action) => {
+] satisfies [KeyboardEventInit, "undo" | "redo" | null][])("recognizes a canvas history command from %j", (keys, action) => {
   const owner = document.implementation.createHTMLDocument();
   const event = new KeyboardEvent("keydown", { ...keys, cancelable: true });
   expect(consumeGraphHistoryShortcut(event, owner)).toBe(action);

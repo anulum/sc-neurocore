@@ -10,7 +10,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 
-import { expect, test, type Locator, type Page, type Response } from "@playwright/test";
+import { expect, test, type Page, type Response } from "@playwright/test";
 
 import type {
   CodegenResponse, CompileResponse, IRBuildResponse, IRReplayResponse, ProjectSaveResponse,
@@ -18,6 +18,7 @@ import type {
 } from "../src/api/types";
 import { parseStudioJson } from "../src/studioJson";
 import { hostTime } from "../src/hostTime";
+import { readCompileReplay } from "./compileReplay";
 
 /** The installed acceptance replays with the same interpreter that serves the wheel. */
 const REPLAY_PYTHON = process.env.SC_NEUROCORE_STUDIO_INSTALLED_PYTHON ?? "python";
@@ -936,30 +937,6 @@ test("the workbench exports the new saved revision after a previous project bund
   await page.getByTestId("slider-I").fill("19");
   await expect(downloadArtifact).toHaveCount(0);
 });
-
-/** Export through the given control and read its digest-checked browser download. */
-async function readCompileReplay(page: Page, action: Locator, openBundle?: Locator) {
-  const [response] = await Promise.all([
-    page.waitForResponse((value) => new URL(value.url()).pathname === "/api/studio/evidence/bundle"),
-    action.click(),
-  ]);
-  expect(response.ok(), await response.text()).toBe(true);
-  const bundle = await response.json() as StudioEvidenceBundleResponse;
-  const path = "evidence/command-replay.json";
-  const artifact = bundle.artifacts.find(({ relative_path }) => relative_path === path);
-  expect(artifact).toBeDefined();
-  await openBundle?.click();
-  const [download] = await Promise.all([
-    page.waitForEvent("download"),
-    page.getByRole("button", { name: `Download compile evidence artefact ${path}`, exact: true }).click(),
-  ]);
-  const content = readFileSync(await download.path());
-  expect(createHash("sha256").update(content).digest("hex")).toBe(artifact?.sha256);
-  return {
-    bundle,
-    command: JSON.parse(content.toString("utf8")) as { method: string; route: string; body: unknown },
-  };
-}
 
 test("both compile exports replay the catalogue model to the same RTL", async ({ page }) => {
   await openStudioWithTheModel(page);

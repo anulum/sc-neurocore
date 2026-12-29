@@ -7,9 +7,10 @@
 // SC-NeuroCore — Installed project restoration and reproducible catalogue RTL
 
 import { createHash } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
-import type { CompileResponse, ModelCompileRequest } from "../src/api/types";
+import { expect, test, type Page, type Request } from "@playwright/test";
+import type { CompileResponse, HardwareNumericContract, ModelCompileRequest } from "../src/api/types";
 import { hostTime } from "../src/hostTime";
+import { readCompileReplay } from "./compileReplay";
 
 const experiment = {
   sourceMode: "model", selectedModelName: "AdExNeuron", modelParams: {},
@@ -64,9 +65,14 @@ async function openProject(page: Page, name: string, revision = 1): Promise<void
  * Generate hardware through the workbench and verify the response's byte digest.
  *
  * @param page - The actual workbench.
- * @returns The submitted configuration and exact RTL text.
+ * @returns The submitted configuration, RTL bytes, digest and the measured numeric contract.
  */
-async function generate(page: Page): Promise<{ request: ModelCompileRequest; rtl: string; sha256: string }> {
+async function generate(page: Page): Promise<{
+  request: ModelCompileRequest;
+  rtl: string;
+  sha256: string;
+  contract: HardwareNumericContract | undefined;
+}> {
   const [compiled] = await Promise.all([
     page.waitForResponse((response) => new URL(response.url()).pathname === "/api/models/compile"
       && response.request().method() === "POST", { timeout: hostTime(120_000) }),
@@ -76,7 +82,10 @@ async function generate(page: Page): Promise<{ request: ModelCompileRequest; rtl
   const body = await compiled.json() as CompileResponse;
   const sha256 = createHash("sha256").update(body.verilog, "utf8").digest("hex");
   expect(sha256).toBe(body.compile_traceability.output.rtl_sha256);
-  return { request: compiled.request().postDataJSON() as ModelCompileRequest, rtl: body.verilog, sha256 };
+  return {
+    request: compiled.request().postDataJSON() as ModelCompileRequest,
+    rtl: body.verilog, sha256, contract: body.compile_configuration?.numeric_contract,
+  };
 }
 
 /**
@@ -201,4 +210,116 @@ test("catalogue compiler settings retain an unsupported saved choice", { tag: "@
   expect(sent).toBe(0);
   await qFormat.selectOption("Q16.16");
   expect((await generate(page)).request).toMatchObject({ integrator: "rk4", q_format: "Q16.16" });
+});
+
+test("a compiled resonator shows each table error and retires it on an edit", {
+  tag: "@installed-journey:compiler-function-accuracy",
+}, async ({ page, baseURL }) => {
+  const origin = new URL(baseURL ?? "").origin;
+  const project = `function-accuracy-${String(Date.now())}`;
+  await saveFixture(page, origin, project, {
+    selectedModelName: "ResonateAndFireNeuron", modelQFormat: "Q8.8", dt: 0.01, duration: 2,
+  });
+  await openStudio(page, origin);
+  await openProject(page, project);
+  const frequency = page.getByTestId("slider-omega");
+  const format = page.getByRole("combobox", { name: "Q-format", exact: true });
+  const report = page.getByRole("group", { name: "Function accuracy", exact: true });
+  await expect(frequency).toHaveValue("10");
+  const circuits = new Set<string>();
+  for (const [qFormat, omega, code, scale] of [
+    ["Q8.8", 10, 30, 256], ["Q8.8", 5, 15, 256], ["Q16.16", 10, 6550, 65536],
+  ] as const) {
+    if (await format.inputValue() !== qFormat) {
+      await format.selectOption(qFormat);
+      await expect(report).toHaveCount(0);
+    }
+    if (await frequency.inputValue() !== String(omega)) {
+      await frequency.fill(String(omega));
+      await expect(report).toHaveCount(0);
+    }
+    await expect(format).toHaveValue(qFormat);
+    await expect(frequency).toHaveValue(String(omega));
+    const { request, rtl, sha256, contract } = await generate(page);
+    expect(request).toMatchObject({ model_name: "ResonateAndFireNeuron", params: { omega }, q_format: qFormat });
+    circuits.add(sha256);
+    expect(contract).toMatchObject({ q_format: qFormat, function_lowering: "lut-v1" });
+    const calls = contract?.function_calls ?? [];
+    expect(calls).toHaveLength(6);
+    const sine = calls.filter((call) => call.function === "sin");
+    expect(sine.map((call) => call.location)).toEqual(["equation x", "equation y"]);
+    // Both operands fall in the first positive bin, whose sine table entry is zero.
+    for (const call of sine) {
+      expect(call.accuracy?.max_error_at_inputs).toEqual([code / scale]);
+      expect(call.accuracy?.max_error).toBeCloseTo(Math.sin(code / scale), 12);
+      expect(call.accuracy?.max_error_lsb).toBeCloseTo(Math.sin(code / scale) * scale, 8);
+    }
+
+    const summary = report.locator("summary");
+    await expect(summary).toContainText(`${qFormat} · lut-v1`);
+    await expect(summary).toContainText("Error above 1 LSB");
+    const simulations: string[] = [];
+    const onRequest = (item: Request) => {
+      const path = new URL(item.url()).pathname;
+      if (item.method() === "POST" && path === "/api/models/simulate") simulations.push(path);
+    };
+    page.on("request", onRequest);
+    if (circuits.size === 1) {
+      await page.setViewportSize({ width: 1024, height: 650 });
+      await summary.focus();
+      await page.keyboard.press("Space");
+      await expect(report).toHaveAttribute("open", "");
+      await expect(summary).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(report).not.toHaveAttribute("open", "");
+    }
+    await summary.click();
+    await expect(report.getByText("--function-lowering v2", { exact: true })).toBeVisible();
+    const rows = report.getByRole("listitem");
+    await expect(rows).toHaveCount(6);
+    for (const [i, call] of calls.entries()) {
+      const row = rows.nth(i);
+      await expect(row).toContainText(call.expression);
+      await expect(row).toContainText(`${call.location}, line ${String(call.line)}, byte offset ${String(call.column)}`);
+      await expect(row).toContainText(`${String(call.accuracy?.max_error_lsb)} LSB`);
+      await expect(row).toContainText(`${String(call.accuracy?.max_error)} in model units`);
+    }
+    const exportButton = page.getByRole("button", { name: "Export compile evidence bundle", exact: true });
+    await expect(exportButton).toBeEnabled();
+    const editor = page.getByRole("tabpanel", { name: "RTL", exact: true }).locator(".monaco-editor");
+    if (circuits.size === 1) {
+      await expect(editor).toBeInViewport();
+      // Leave room for several lines of source while the measurements are open.
+      await expect.poll(async () => (await editor.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(96);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await summary.scrollIntoViewIfNeeded();
+      await expect(summary).toBeInViewport({ ratio: 1 });
+      await editor.scrollIntoViewIfNeeded();
+      await expect(editor).toBeInViewport({ ratio: 0.95 });
+      await expect(rows).toHaveCount(6);
+      await page.setViewportSize({ width: 1024, height: 650 });
+    }
+    const { command } = await readCompileReplay(page, exportButton);
+    expect(command).toMatchObject({ method: "POST", route: "/api/models/compile", expected_rtl_sha256: sha256 });
+    expect(command.body).toEqual(request);
+    const replay = await page.request.post(command.route, {
+      headers: { "Sec-Fetch-Site": "none", Origin: origin }, data: command.body,
+    });
+    expect(replay.ok(), await replay.text()).toBe(true);
+    const result = await replay.json() as CompileResponse;
+    expect(result.verilog).toBe(rtl);
+    expect(result.compile_configuration?.numeric_contract).toEqual(contract);
+    const cosim = page.getByRole("button", { name: "Run selected model RTL co-simulation", exact: true });
+    await expect(cosim).toBeEnabled();
+    await cosim.scrollIntoViewIfNeeded();
+    await expect(cosim).toBeInViewport({ ratio: 1 });
+    await editor.scrollIntoViewIfNeeded();
+    await expect(editor).toBeInViewport();
+    await expect.poll(async () => (await editor.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(96);
+    await summary.scrollIntoViewIfNeeded();
+    await expect(summary).toBeInViewport({ ratio: 1 });
+    expect(simulations).toEqual([]);
+    page.off("request", onRequest);
+  }
+  expect(circuits.size).toBe(3);
 });

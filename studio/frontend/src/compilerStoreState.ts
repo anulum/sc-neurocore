@@ -19,6 +19,7 @@ import type {
   CompileResponse,
   CompileSourcePayload,
   CompileTraceability,
+  HardwareNumericContract,
   EquationIRResult,
   SVDirectResponse,
   SVEmitResponse,
@@ -55,6 +56,7 @@ export interface CompilerFailureStatePatch {
 export interface CompilerVerilogLoadedStatePatch {
   compileTraceability: CompileTraceability;
   compiledRtlReplay: CompiledRtlReplay;
+  compiledNumericContract: HardwareNumericContract | null;
   isSimulating: false;
   verilogSrc: string;
 }
@@ -76,6 +78,7 @@ export interface CompilerConfigurationInvalidatedStatePatch {
   compileEvidenceBundleError: null;
   compileTraceability: null;
   compiledRtlReplay: null;
+  compiledNumericContract: null;
   cosimResult: null;
   latestMultiTargetSynthesisJobId: null;
   latestSynthesisJobId: null;
@@ -116,6 +119,7 @@ export interface CompilerSVDirectLoadedStatePatch {
   irRequestKey: null;
   compileTraceability: CompileTraceability;
   compiledRtlReplay: null;
+  compiledNumericContract: null;
   irText: string;
   isSimulating: false;
   svSource: string;
@@ -170,6 +174,7 @@ export function compilerVerilogLoadedState(
   return {
     compileTraceability: response.compile_traceability,
     compiledRtlReplay: replay,
+    compiledNumericContract: response.compile_configuration?.numeric_contract ?? null,
     isSimulating: false,
     verilogSrc: response.verilog,
   };
@@ -203,6 +208,7 @@ export function compilerConfigurationInvalidatedState(): CompilerConfigurationIn
     compileEvidenceBundleError: null,
     compileTraceability: null,
     compiledRtlReplay: null,
+    compiledNumericContract: null,
     cosimResult: null,
     latestMultiTargetSynthesisJobId: null,
     latestSynthesisJobId: null,
@@ -276,6 +282,7 @@ export function compilerSVDirectLoadedState(
     irRequestKey: null,
     compileTraceability: response.compile_traceability,
     compiledRtlReplay: null,
+    compiledNumericContract: null,
     irText: response.ir_repr,
     isSimulating: false,
     svSource: response.verilog,

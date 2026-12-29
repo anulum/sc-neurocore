@@ -4,6 +4,7 @@
 <!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
 <!-- ORCID: 0009-0009-3560-0851 -->
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
+<!-- SC-NeuroCore — Hardware numeric contract -->
 
 # Hardware Numeric Contract
 
@@ -98,19 +99,19 @@ takes the neuron the compiler lowers and one Q-format. It returns:
   why, for example that the method is not Euler or map. The mirror rests on a
   finite Icarus Verilog co-simulation, which checks the stimuli it runs; it is
   not a proof.
-- **The measured error of each look-up table or function unit.** Every table
-  (`lut-v1`) or unit (`v2`) carries its largest error against the Python
-  model's function, over every input the format holds or, for wide formats, a
-  stated sample of them.
+- **Function accuracy.** Alongside the measurements for whole tables
+  (`lut-v1`) and function units (`v2`), `function_calls` keeps each use of a
+  function in its own equation. The compiler works out a range for each
+  encoded argument. It checks every valid input combination in those ranges
+  or reports how many it sampled. A sample can miss a larger error.
 
-The contract does not state:
+The contract leaves four questions open.
 
-- the range the state reaches during a run, since a run can still saturate or
-  wrap;
-- the range a table's or unit's argument reaches during a run, so the stated
-  error is a bound over the format, not over this model's inputs;
-- how that error propagates through the model to its state and spikes;
-- timing closure, place and route, or board behaviour.
+- What range does the state reach during a run? It can still saturate or wrap.
+- Which argument combinations does the model reach? Gaps in an argument
+  range and correlations between operands can leave some combinations unreachable.
+- How does the error propagate through the model to its state and spikes?
+- Does the circuit meet timing after placement and routing, and how does it behave on the board?
 
 ## How Studio uses it
 
@@ -139,9 +140,38 @@ A compile request is refused in two cases:
 - the neuron, with the requested parameter overrides, step and integrator, is
   not representable in that format.
 
-The contract is checked against the values the request actually uses, not
-against the defaults. An accepted compile records the contract it was built
-under in its evidence, as `configuration.numeric_contract`.
+The catalogue describes the defaults. For the submitted parameters, step
+and integrator, read `compile_configuration.numeric_contract` in the
+`POST /api/models/compile` response. The co-simulation report carries
+its own contract in `configuration.numeric_contract`.
+
+### Read a function error
+
+After **Generate RTL**, expand **Function accuracy** in the RTL panel.
+With the heading focused, press Enter or Space to show or hide the measurements.
+The heading gives the format and the implementation used for this circuit.
+The list appears when the compiler reports calls. Changing a compilation
+input clears the old report together with the RTL.
+
+Each row identifies an expression by its location, line (starting at 1)
+and UTF-8 byte offset within the line (starting at 0). For the largest
+absolute error found, it shows the decoded inputs, the reference used,
+the error in model units and the same error in least significant bits
+(LSB). Divide the absolute error by the format's resolution to get LSB.
+The comparison uses the encoded inputs. Quantising the arguments can
+introduce a separate error.
+
+Check how many valid inputs were examined. If just one input is possible,
+the result describes that point. For a sample, the largest error found
+applies only to the points checked. The list counts excluded inputs
+separately. A refused measurement gives a reason. When no valid reference
+input exists, the error is unknown.
+
+An error above one LSB is flagged even when the circuit compiled.
+For a fixed table, compare the circuit with one compiled using
+[`--function-lowering v2`](../tutorials/33_equation_to_verilog.md).
+Check both spike trains against the model. The warning leaves the circuit
+and its evidence unchanged.
 
 At the time of writing, 23 catalogue models compile only at Q16.16. One model,
 `SCClippedRationalRecoveryMapNeuron`, has a clip bound of `1e6` that no Studio

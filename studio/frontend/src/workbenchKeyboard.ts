@@ -7,7 +7,7 @@
 // SC-NeuroCore — Workbench keyboard ownership
 
 const INTERACTIVE = [
-  "input", "textarea", "button", "select", "a[href]",
+  "input", "textarea", "button", "select", "a[href]", "summary",
   "dialog[open]",
   '[role="dialog"]', '[role="button"]', '[role="textbox"]', '[role="combobox"]',
   '[role="listbox"]', '[role="slider"]', '[role="spinbutton"]', '[role="menu"]',
