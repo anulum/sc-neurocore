@@ -8,7 +8,7 @@ Contact: www.anulum.li | protoscience@anulum.li
 SC-NeuroCore — changelog fragment
 -->
 
-The `studio` and `full` extras now require the versions Studio starts with: FastAPI 0.141.1, AnyIO 4.14.2 and
-Pydantic 2.12 as minimums. The earlier floors admitted FastAPI 0.100, with which the application factory
+The `studio` and `full` extras now require the versions Studio starts with: FastAPI 0.141.1 and Pydantic 2.12
+as minimums. The earlier floors admitted FastAPI 0.100, with which the application factory
 fails before serving, and Pydantic 2.9, which lacks the conditional field omission the storage protocol uses.
 `full` also declares AnyIO, Pydantic and Starlette, which Studio imports directly.

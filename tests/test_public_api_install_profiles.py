@@ -71,7 +71,7 @@ def test_install_extras_cover_documented_workflow_groups() -> None:
     full = set(extras["full"])
     studio_web = {
         "fastapi>=0.141.1",
-        "anyio>=4.14.2,<5",
+        "anyio>=4.17.0,<5",
         "pydantic>=2.12,<3",
         "starlette>=1.11.2,<2",
     }

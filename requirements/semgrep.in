@@ -11,8 +11,8 @@
 cryptography==51.0.1
 semgrep==1.190.0
 
-# Minimum compatible patch for the shared async runtime.
-anyio>=4.14.2
+# 4.17.0 closes two vulnerabilities of 4.16.0 (GHSA-g36m-r6gw-cj73, GHSA-rj4j-hmqp-rh3q).
+anyio>=4.17.0
 # PyJWT arrives through mcp and semgrep; 2.13.0 carries ten advisories
 # (GHSA-9j54-fg26-wv3r and others), all first patched in 2.14.0.
 pyjwt>=2.14.0
