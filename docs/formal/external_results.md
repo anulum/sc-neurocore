@@ -15,11 +15,12 @@ it does not reproduce that external execution.
 Three jobs have an external result: the Amari field, the chaotic map and the
 Chialvo map. Every other job runs on the hosted runner. Full formal
 qualification is not claimed until a complete run of the `formal-all` gate is
-green. The last complete run, on version 4.1.0, refused 34 of 91 jobs. 23 of
-them had no external result. They name another solver now and run on the
-hosted runner, see [Solver placement](#solver-placement). The other 11 held a
-condition that no step within the bound reached. They are changed so that each
-condition is reached, see [What the hosted jobs observe](#what-the-hosted-jobs-observe).
+green. The complete run of 30 December 2026 accepted 93 of 95 jobs. One of the
+other two needed more memory than a hosted job may use and names another solver
+now, see [Solver placement](#solver-placement). The other one proved its
+assertions, but its bound ended before 27 of their conditions could be reached.
+It runs to a greater depth now, see
+[What the hosted jobs observe](#what-the-hosted-jobs-observe).
 The indexed Amari primary PASS has a separate, independently reviewed
 assertion-enable audit over its retained prepared model. All six enables are
 reached at step 2 within the original prove depth 12. Timeouts, memory limits
@@ -167,14 +168,15 @@ options before the solver name.
 git grep -n -E '^[[:space:]]*smtbmc([[:space:]]|$)' -- 'hdl/formal/*.sby'
 ```
 
-23 jobs of the catalogue had no result with Z3 4.8.12, which needs more memory
+24 jobs of the catalogue had no result with Z3 4.8.12, which needs more memory
 or time for them than a hosted job may use. They name `yices` now. Measured on
-29 December 2026 on an Intel Xeon server with Yosys 0.70 and Yices 2.7.0 of the
-pinned SDK, the proof and the audit of the assertion enables together took
-between 4 and 128 seconds for each job. The solver of the largest one,
-`sc_connor_stevens`, used 922 MB. cvc5 1.1.2 reached the same verdict for 21
-of the 23, each within 26 minutes, and did not end the other two. A fault put
-into the reset branch of each circuit made each of the 23 proofs fail.
+29 and 30 December 2026 on an Intel Xeon server with Yosys 0.70 and Yices 2.7.0
+of the pinned SDK, the proof and the audit of the assertion enables together
+took between 2 and 128 seconds for each job. The solver of the largest one,
+`sc_connor_stevens`, used 922 MB. cvc5 1.1.2 was tried on 23 of them. It reached
+the same verdict for 21, each within 26 minutes, and did not end the other two.
+A fault put into the reset branch of each circuit made each of the 24 proofs
+fail.
 
 The audit also found that the theta job had ended one step before the first
 event of its drive. The job now runs to depth 112 and the event is at step 110.
@@ -302,6 +304,11 @@ after a spike first comes under test at step 4 of 5. The reward-modulated
 synapse uses induction with depth 3. The first comparison of successive
 active states is at step 2 for both widths. Its separate cover task still
 runs to depth 24.
+
+The loader of the [event-driven SHD core](../benchmarks/BENCHMARKS.md) is
+proved by induction with depth 18. A frame can start only after a complete
+load, so the two checks that its pulse ends and empties the buffer are first
+reached at step 17, the last step of that bound.
 
 The six circuits below keep every sequence that starts with reset.
 They also allow one active clock before a synchronous reset. Its input

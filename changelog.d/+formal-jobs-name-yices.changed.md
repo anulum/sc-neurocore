@@ -8,8 +8,9 @@ Contact: www.anulum.li | protoscience@anulum.li
 SC-NeuroCore — changelog fragment
 -->
 
-22 formal jobs of the neuron catalogue name Yices as their solver in place of Z3, which needed more memory or time than
-a hosted job may use. Apart from the theta job, their properties, depths and assumptions are the same. The complete
-formal run no longer waits for results from another machine for them. The pages of these models name the solver that is
-used, and so do the pages of the IQIF, the Terman-Wang, the DPI, the Chialvo and the chaotic map model, which named
-another one.
+23 formal jobs of the neuron catalogue name Yices as their solver in place of Z3, which needed more memory or time
+than a hosted job may use. Apart from the theta job, their properties, depths and assumptions are the same. The
+complete formal run no longer waits for results from another machine for them. The pages of these models name the
+solver that is used, and so do the pages of the IQIF, the Terman-Wang, the DPI, the Chialvo and the chaotic map model,
+which named another one. The proof of the SHD loader runs to a depth of 18 steps, in which each of its conditions is
+reached.

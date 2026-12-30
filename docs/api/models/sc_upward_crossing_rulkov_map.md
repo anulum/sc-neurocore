@@ -98,6 +98,6 @@ The generated core is
 `synth_xilinx` succeeds with 26,692 cells and two `DSP48E1` cells; the raw report
 is
 `hdl/reports/yosys_sc_upward_crossing_rulkov_map_q1616_2026-08-28.json`. Its
-SymbiYosys/Z3 depth-4 job proves the bounded reset-output property. Timing, PPA,
+SymbiYosys/Yices depth-4 job proves the bounded reset-output property. Timing, PPA,
 placed-device, board, silicon, long-window fixed-point identity, and universal
 equivalence remain unclaimed.

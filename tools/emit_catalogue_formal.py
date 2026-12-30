@@ -341,6 +341,7 @@ YICES_FORMAL_SCHEMAS: frozenset[str] = frozenset(
         "sc_clipped_rational_recovery_map",
         "sc_four_state_glif",
         "sc_scaled_reset_adaptive_if",
+        "sc_upward_crossing_rulkov_map",
         "wang_buzsaki",
         "wong_wang",
     }

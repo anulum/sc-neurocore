@@ -1326,7 +1326,7 @@
       ],
       "q_format": "Q16.16",
       "reachability_asserted": false,
-      "solver": "z3"
+      "solver": "yices"
     }
   ],
   "schema_version": "sc-neurocore.formal-inventory.v1"
