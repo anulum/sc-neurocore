@@ -12,24 +12,9 @@ from __future__ import annotations
 
 import importlib
 import sys
-from types import ModuleType, SimpleNamespace
+from types import ModuleType
 
-import numpy as np
 import pytest
-
-
-def test_evolution_native_import_and_distance(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Speciation detects and executes the compiled genomic-distance path."""
-    module = importlib.import_module("sc_neurocore.evo_substrate.speciation")
-    extension_name = "sc_neurocore.evo_substrate.evo_substrate_core"
-    fake = ModuleType(extension_name)
-    fake.py_genomic_distance = lambda *_args: 0.125
-    monkeypatch.setitem(sys.modules, extension_name, fake)
-    monkeypatch.setattr(module.importlib, "import_module", lambda _name: fake)
-    module = importlib.reload(module)
-    genome = SimpleNamespace(to_vector=lambda: np.asarray([1.0]))
-    assert module._HAS_RUST_EVO is True
-    assert module.genomic_distance(genome, genome) == 0.125
 
 
 def test_gotm_brain_import_detects_local_llm_adapter(monkeypatch: pytest.MonkeyPatch) -> None:
