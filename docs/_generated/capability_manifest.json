@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6148
+    "test_files": 6149
   },
   "documentation": {
     "public_pages": [
@@ -4226,6 +4226,7 @@
       "tests/test_benchmark_harness_contracts.py",
       "tests/test_benchmark_measured_lanes.py",
       "tests/test_benchmark_program_batch_refusals.py",
+      "tests/test_benchmark_program_conductance.py",
       "tests/test_benchmark_program_failed_safety.py",
       "tests/test_benchmark_program_maps.py",
       "tests/test_benchmark_program_python_only.py",

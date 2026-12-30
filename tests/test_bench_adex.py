@@ -4,225 +4,150 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — AdEx five-backend benchmark contract tests
+# SC-NeuroCore — Tests of the benchmark program of the adaptive exponential neuron
 
-"""Production-path tests for the controlled AdEx benchmark harness."""
+"""Start the benchmark of the AdEx neuron as its user does and compare every lane with the public model."""
 
 from __future__ import annotations
 
 import hashlib
-import json
-import os
-import platform
-import shutil
-from pathlib import Path
+import struct
+from functools import cache
+from typing import Any
 
 import numpy as np
-import numpy.typing as npt
 import pytest
 
-import sc_neurocore.neurons.models.adex as adex
-from benchmarks import bench_adex as benchmark
+from benchmarks import bench_adex as program
+from sc_neurocore.neurons.models.adex import AdExNeuron
+from tests.benchmark_program import BenchmarkHost, ProgramRun, benchmark_host
+from tests.benchmark_program_reports import (
+    committed_record,
+    expect_measured_lanes,
+    expect_this_host,
+    file_digest,
+)
+from tests.studio_linked_installation import REPOSITORY
+from tools.benchmark_evidence_gate import committed_source_hash_failures
+
+RECORD = "bench_adex.json"
+STEPS = 100_000
+ATOL = 5.0e-12
 
 
-def test_real_benchmark_writes_complete_parity_evidence(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
+@cache
+def _model() -> tuple[str, int, dict[str, float]]:
+    """Return the digest of the whole packet, the number of events and the last state of the public model."""
+    neuron = AdExNeuron()
+    v, w, events = neuron.simulate_complete(STEPS, 500.0, backend="python")
+    steps = zip(v.tolist(), w.tolist(), events.tolist(), strict=True)
+    packet = b"".join(struct.pack("<ddB", *step) for step in steps)
+    state = {"v": neuron.v, "w": neuron.w}
+    return hashlib.sha256(packet).hexdigest(), int(np.count_nonzero(events)), state
+
+
+def _expect_the_model(report: dict[str, Any], lanes: list[str]) -> None:
+    """Check the workload, and each lane against the public model."""
+    assert report["schema_version"] == "sc-neurocore.polyglot-benchmark.v2"
+    assert report["kernel"] == "adex_baseline_euler_simulate"
+    workload = report["workload"]
+    assert (workload["n_steps"], workload["repeats"], workload["current"]) == (STEPS, 7, 500.0)
+    digest, events, state = _model()
+    assert events > 0
+    for lane in lanes:
+        row = report["backends"][lane]
+        assert row["event_count"] == events
+        assert row["event_count_matches_python"] is row["event_trace_matches_python"] is True
+        assert row["final_state"] == {name: pytest.approx(state[name], abs=ATOL) for name in state}
+        differences = [row["v_parity_max_abs_diff"], row["w_parity_max_abs_diff"]]
+        assert 0.0 <= min(differences) <= max(differences) <= ATOL
+        assert (row["complete_packet_sha256"] == digest) is (max(differences) == 0.0)
+
+
+@pytest.fixture(scope="module")
+def host(tmp_path_factory: pytest.TempPathFactory) -> BenchmarkHost:
+    """Lay out a host with every lane that the checkout or its compilers can give."""
+    return benchmark_host(tmp_path_factory.mktemp("adex"), "adex")
+
+
+@pytest.fixture(scope="module")
+def measured(host: BenchmarkHost) -> ProgramRun:
+    """Measure every lane that this host has, once."""
+    return host.measure_what_is_here()
+
+
+@pytest.fixture(scope="module")
+def plain(tmp_path_factory: pytest.TempPathFactory) -> BenchmarkHost:
+    """Lay out a host with Python only, for which a test builds a library."""
+    root = tmp_path_factory.mktemp("adex_plain")
+    return benchmark_host(root, "adex", without=("rust", "julia", "go", "mojo"))
+
+
+def test_every_lane_of_the_host_computes_the_public_model(measured: ProgramRun) -> None:
+    """Python has the packet of the model byte for byte, and no other lane leaves the tolerance."""
+    assert (measured.returncode, measured.errors) == (0, "")
+    order = expect_measured_lanes(measured)
+    assert {"python", "rust"} <= set(order)
+    _expect_the_model(measured.written(), order)
+
+
+def test_the_program_prints_what_it_wrote(measured: ProgramRun) -> None:
+    """The text names the lanes in the measured order, each with its two differences and its events."""
+    report = measured.written()
+    order = report["measured_order"]
+    lines = measured.output.splitlines()
+    assert lines[0] == "AdEx benchmark: 100000 steps x 7 repeats"
+    for line, lane in zip(lines[1:], order, strict=False):
+        row = report["backends"][lane]
+        voltage = f"max|dv|={row['v_parity_max_abs_diff']:.3e}"
+        adaptation = f"max|dw|={row['w_parity_max_abs_diff']:.3e}"
+        assert line.split(":")[0].strip() == lane
+        assert line.endswith(f"{voltage}  {adaptation}  events={row['event_count']}")
+    assert f"Measured order: {', '.join(order)}" in lines
+
+
+def test_the_report_binds_its_sources_and_its_host(
+    host: BenchmarkHost, measured: ProgramRun
 ) -> None:
-    """Exercise every measured backend through the real simulation API."""
-    monkeypatch.setattr(benchmark, "N_STEPS", 3)
-    monkeypatch.setattr(benchmark, "N_REPEATS", 1)
-    output = tmp_path / "adex.json"
-
-    assert benchmark.main(["--json", str(output), "--allow-unpinned"]) == 0
-    payload = json.loads(output.read_text(encoding="utf-8"))
-    assert payload["schema_version"] == "sc-neurocore.polyglot-benchmark.v2"
-    assert payload["kernel"] == "adex_baseline_euler_simulate"
-    assert payload["workload"]["n_steps"] == 3
-    assert set(payload["measured_order"]) == {"python", "rust", "julia", "go", "mojo"}
-    assert all(row["event_count_matches_python"] for row in payload["backends"].values())
-    assert all(row["event_trace_matches_python"] for row in payload["backends"].values())
-    assert all(len(row["complete_packet_sha256"]) == 64 for row in payload["backends"].values())
-
-
-def test_source_hashes_cover_declared_implementation_surfaces() -> None:
-    """Pin every declared source digest to the live file bytes."""
-    hashes = benchmark._source_hashes()
-    for relative in benchmark.SOURCE_PATHS:
-        expected = hashlib.sha256((benchmark.REPOSITORY / relative).read_bytes()).hexdigest()
-        assert hashes[relative] == expected
-        assert len(expected) == 64
-
-
-def test_unpinned_run_is_rejected_before_measurement(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Require explicit acknowledgement for multi-CPU affinity."""
-    monkeypatch.setattr(os, "sched_getaffinity", lambda _pid: {0, 1})
-    assert benchmark.main(["--json", str(tmp_path / "unused.json")]) == 2
-
-
-def test_missing_backend_is_rejected_by_default(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Refuse to publish a partial report without an explicit override."""
-    monkeypatch.setattr(os, "sched_getaffinity", lambda _pid: {0})
-    monkeypatch.setattr(
-        benchmark,
-        "_probe_backend",
-        lambda backend: (backend == "python", "missing" if backend != "python" else ""),
-    )
-    assert benchmark.main(["--json", str(tmp_path / "unused.json")]) == 2
-
-
-def test_explicit_partial_run_records_unavailable_backend(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Keep unavailable-backend evidence structured when explicitly requested."""
-    monkeypatch.setattr(benchmark, "BACKENDS", ("python", "mojo"))
-    monkeypatch.setattr(benchmark, "N_STEPS", 1)
-    monkeypatch.setattr(benchmark, "N_REPEATS", 1)
-    monkeypatch.setattr(os, "sched_getaffinity", lambda _pid: {0})
-    monkeypatch.setattr(
-        benchmark,
-        "_probe_backend",
-        lambda backend: (backend == "python", "missing Mojo" if backend == "mojo" else ""),
-    )
-    output = tmp_path / "partial.json"
-
-    assert benchmark.main(["--json", str(output), "--allow-unavailable-backends"]) == 0
-    payload = json.loads(output.read_text(encoding="utf-8"))
-    assert payload["backends"]["mojo"] == {
-        "available": False,
-        "unavailable_reason": "missing Mojo",
-        "used": False,
+    """The digests are those of the measured files, and the host is the one that the test finds."""
+    assert f"benchmarks/{host.program.name}" in program.SOURCE_PATHS
+    assert measured.written()["source_hashes"] == {
+        path: file_digest(host.repository / path) for path in program.SOURCE_PATHS
     }
+    expect_this_host(host, measured)
 
 
 @pytest.mark.parametrize(
-    ("compiled_trace", "compiled_events", "expected"),
+    ("change", "code", "voltage", "adaptation"),
     [
-        (np.array([0.0]), np.array([1], dtype=np.uint8), 3),
-        (np.array([6.0e-12]), np.array([0], dtype=np.uint8), 4),
+        ("events[0], spikes = 1, spikes+1", 3, 0.0, 0.0),
+        ("events = append(events[1:], events[0])", 3, 0.0, 0.0),
+        ("vTrace[0] += 1.0e-9", 4, 1.0e-9, 0.0),
+        ("wTrace[0] += 1.0e-9", 4, 0.0, 1.0e-9),
     ],
+    ids=["one event more", "events one step earlier", "another voltage", "another adaptation"],
 )
-def test_parity_contract_failures_have_distinct_exit_codes(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    compiled_trace: npt.NDArray[np.float64],
-    compiled_events: npt.NDArray[np.uint8],
-    expected: int,
+def test_a_library_that_differs_ends_the_program_with_the_code_of_the_difference(
+    plain: BenchmarkHost, change: str, code: int, voltage: float, adaptation: float
 ) -> None:
-    """Distinguish event failure from bounded-state failure."""
-    monkeypatch.setattr(benchmark, "BACKENDS", ("python", "mojo"))
-    monkeypatch.setattr(os, "sched_getaffinity", lambda _pid: {0})
-    monkeypatch.setattr(benchmark, "_probe_backend", lambda _backend: (True, ""))
-    monkeypatch.setattr(benchmark, "_source_hashes", lambda: {})
-    monkeypatch.setattr(benchmark, "_environment", lambda _load: {})
-
-    def measured(
-        backend: str,
-    ) -> tuple[
-        float,
-        float,
-        npt.NDArray[np.float64],
-        npt.NDArray[np.float64],
-        npt.NDArray[np.uint8],
-        int,
-        tuple[float, float],
-    ]:
-        if backend == "python":
-            return (
-                1.0,
-                1.0,
-                np.array([0.0]),
-                np.array([0.0]),
-                np.array([0], dtype=np.uint8),
-                0,
-                (0.0, 0.0),
-            )
-        return (
-            0.5,
-            0.5,
-            compiled_trace,
-            np.array([0.0]),
-            compiled_events,
-            int(compiled_events.sum()),
-            (float(compiled_trace[-1]), 0.0),
-        )
-
-    monkeypatch.setattr(benchmark, "_measure_backend", measured)
-    assert benchmark.main(["--json", str(tmp_path / f"failure-{expected}.json")]) == expected
+    """The steps of the events and both traces are compared each on their own."""
+    written = "vOutput := unsafe.Slice((*float64)(unsafe.Pointer(vPtr)), int(n)+1)"
+    with plain.other_source("go", written, f"{change}\n\t{written}"):
+        plain.build_library("go")
+    run = plain.run("--allow-unavailable-backends")
+    assert run.returncode == code, run.errors
+    row = run.written()["backends"]["go"]
+    assert row["event_trace_matches_python"] is (code == 4)
+    assert row["v_parity_max_abs_diff"] == pytest.approx(voltage, abs=ATOL)
+    assert row["w_parity_max_abs_diff"] == pytest.approx(adaptation, abs=ATOL)
 
 
-def test_optional_host_metadata_and_invalid_tool_are_fail_soft(tmp_path: Path) -> None:
-    """Retain report generation when optional host metadata is unavailable."""
-    metadata = tmp_path / "metadata"
-    metadata.write_text(" powersave\n", encoding="utf-8")
-    assert benchmark._read_optional(metadata) == "powersave"
-    assert benchmark._read_optional(tmp_path / "missing") == "unavailable"
-    assert benchmark._tool_version([]) == "unavailable"
-    assert benchmark._tool_version([str(tmp_path / "not-an-executable")]) == "unavailable"
-
-
-def test_cpu_and_tool_path_portable_fallbacks(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Cover hosts without Linux CPU metadata or PATH-installed runtimes."""
-
-    def read_text(_path: Path, encoding: str | None = None, errors: str | None = None) -> str:
-        del encoding, errors
-        raise OSError("cpuinfo unavailable")
-
-    monkeypatch.setattr(Path, "read_text", read_text)
-    monkeypatch.setattr(platform, "processor", lambda: "portable-cpu")
-    assert benchmark._cpu_model() == "portable-cpu"
-
-    runtime = tmp_path / "mojo"
-    runtime.touch()
-    monkeypatch.setattr(shutil, "which", lambda _name: None)
-    assert benchmark._tool_path("mojo", runtime) == str(runtime)
-    assert benchmark._tool_path("missing", tmp_path / "absent") is None
-
-
-def test_backend_probes_report_each_runtime(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Bind every backend name to its real availability probe."""
-    monkeypatch.setattr(adex, "_HAS_RUST", True)
-    monkeypatch.setattr(adex, "_ensure_julia_loaded", lambda: False)
-    monkeypatch.setattr(adex, "_ensure_go_loaded", lambda: True)
-    monkeypatch.setattr(adex, "_ensure_mojo_loaded", lambda: False)
-    assert benchmark._probe_backend("python") == (True, "")
-    assert benchmark._probe_backend("rust") == (True, "")
-    assert benchmark._probe_backend("julia")[0] is False
-    assert benchmark._probe_backend("go") == (True, "")
-    assert benchmark._probe_backend("mojo")[0] is False
-
-
-def test_backend_order_requires_python_reference_first(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Fail closed if a future backend ordering bypasses the golden trace."""
-    monkeypatch.setattr(benchmark, "BACKENDS", ("mojo", "python"))
-    monkeypatch.setattr(os, "sched_getaffinity", lambda _pid: {0})
-    monkeypatch.setattr(benchmark, "_probe_backend", lambda _backend: (True, ""))
-    monkeypatch.setattr(
-        benchmark,
-        "_measure_backend",
-        lambda _backend: (
-            1.0,
-            1.0,
-            np.array([0.0]),
-            np.array([0.0]),
-            np.array([0], dtype=np.uint8),
-            0,
-            (0.0, 0.0),
-        ),
-    )
-
-    with pytest.raises(RuntimeError, match="Python reference must be measured first"):
-        benchmark.main(["--json", str(tmp_path / "invalid-order.json")])
+def test_the_record_in_the_repository_holds_the_model_and_its_sources() -> None:
+    """The stored measurement has all five lanes, the result of the model and the sources of its commit."""
+    path = REPOSITORY / "benchmarks/results" / RECORD
+    assert str(REPOSITORY) not in path.read_text(encoding="utf-8")
+    record = committed_record(RECORD)
+    assert sorted(record["measured_order"]) == ["go", "julia", "mojo", "python", "rust"]
+    _expect_the_model(record, record["measured_order"])
+    assert record["meta"]["single_cpu_pinned"] is True
+    assert not committed_source_hash_failures(path, repo_root=REPOSITORY)

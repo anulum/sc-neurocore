@@ -40,6 +40,18 @@ REASONS = {
         "go": "compiled Go libexpif.so unavailable",
         "mojo": "compiled Mojo libexpif.so unavailable",
     },
+    "adex": {
+        "rust": "Rust engine AdEx symbol unavailable",
+        "julia": "juliacall or AdEx Julia module unavailable",
+        "go": "compiled Go libadex.so unavailable",
+        "mojo": "compiled Mojo libadex.so unavailable",
+    },
+    "chialvo_map": {
+        "rust": "engine batch function unavailable",
+        "julia": "juliacall or Julia module unavailable",
+        "go": "libchialvo.so Go build unavailable",
+        "mojo": "libchialvo.so Mojo build unavailable",
+    },
 }
 ALLOWED = ("--allow-unpinned", "--allow-unavailable-backends")
 
