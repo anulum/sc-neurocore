@@ -258,7 +258,9 @@ def _command(backend: SCCompteWMBackend, arguments: list[str]) -> tuple[list[str
             ],
             _GO_ROOT,
         )
-    raise ValueError(f"{backend} does not use native command dispatch")
+    # Named invariant (owner rule 2026-12-21): the public function runs Python and Mojo in this
+    # process and refuses every name that is not one of the five.
+    raise ValueError(f"{backend} has no native command")  # pragma: no cover - named invariant
 
 
 def _statistics(payload: dict[str, Any] | None) -> SCCompteWMActivityStatistics | None:

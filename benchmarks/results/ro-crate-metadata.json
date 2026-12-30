@@ -19,7 +19,7 @@
       "author": {
         "@id": "https://orcid.org/0009-0009-3560-0851"
       },
-      "datePublished": "2026-12-29",
+      "datePublished": "2026-12-30",
       "isPartOf": {
         "@id": "https://github.com/anulum/sc-neurocore"
       },
@@ -2830,8 +2830,8 @@
       "name": "bench_sc_compte_wm_behavior_ensemble.json",
       "contentSize": "15069",
       "encodingFormat": "application/json",
-      "sha256": "c1888aa0e8231068b9a5b250978775a76dc381acd1a17e7bcf754c5abbd5101f",
-      "dateCreated": "2026-12-29T11:23:35.557559+00:00"
+      "sha256": "ef129111cdc92f0a8a70a72ec529d13199e4119c57fff53a2f3ba11af4c2bbd1",
+      "dateCreated": "2026-12-30T07:37:00.518683+00:00"
     },
     {
       "@id": "bench_sc_compte_wm_network.json",
@@ -2846,10 +2846,10 @@
       "@id": "bench_sc_compte_wm_network_all_runtimes.json",
       "@type": "File",
       "name": "bench_sc_compte_wm_network_all_runtimes.json",
-      "contentSize": "7838",
+      "contentSize": "7716",
       "encodingFormat": "application/json",
-      "sha256": "8e84f6be9b53f7dd128f33c126f782b7b397542c467ae86a3cca17287389fd78",
-      "dateCreated": "2026-12-29T10:56:58.837256+00:00"
+      "sha256": "f60004dea6aaed76c0e574a651a81dfced02b3e12291fb53749fbb5f92690984",
+      "dateCreated": "2026-12-30T06:42:49.395764+00:00"
     },
     {
       "@id": "bench_sc_compte_wm_network_go.json",
@@ -7758,7 +7758,7 @@
       "result": {
         "@id": "bench_sc_compte_wm_behavior_ensemble.json"
       },
-      "endTime": "2026-12-29T11:23:35.557559+00:00"
+      "endTime": "2026-12-30T07:37:00.518683+00:00"
     },
     {
       "@id": "#run-bench_sc_compte_wm_network.json",
@@ -7782,7 +7782,7 @@
       "result": {
         "@id": "bench_sc_compte_wm_network_all_runtimes.json"
       },
-      "endTime": "2026-12-29T10:56:58.837256+00:00"
+      "endTime": "2026-12-30T06:42:49.395764+00:00"
     },
     {
       "@id": "#run-bench_sc_compte_wm_network_mojo.json",

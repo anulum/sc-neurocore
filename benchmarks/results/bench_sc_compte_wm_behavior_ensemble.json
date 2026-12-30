@@ -1,6 +1,6 @@
 {
   "schema_version": "sc-neurocore.sc-compte-wm-behavior-ensemble.v1",
-  "generated_at": "2026-12-29T11:23:35.557559+00:00",
+  "generated_at": "2026-12-30T07:37:00.518683+00:00",
   "model": "SC-COMPTE-WM-NETWORK",
   "evidence_class": "deterministic_simulator_behavior_ensemble",
   "source_reproduction_claimed": false,
@@ -54,7 +54,7 @@
     "src/sc_neurocore/network/sc_compte_wm.py": "d6321f28aa9375f078673b391ef5dfb5e4fb665719989f5ee40bad6110d9da4b",
     "src/sc_neurocore/network/sc_compte_wm_drive.py": "4d63a7d2263c6dd3438804633366730321705f218ce630867e8f062222ad56ed",
     "src/sc_neurocore/network/sc_compte_wm_network.py": "f1ad27e5451d3847a0e3fddcf4c9e49d6a98e205d8d4934de6228a143e5b239e",
-    "src/sc_neurocore/network/sc_compte_wm_backends.py": "b8a6d7119d748916b87d77f1a51f5f960efb09005969d1c9d560e6f5911937b2",
+    "src/sc_neurocore/network/sc_compte_wm_backends.py": "b5ca1553d1480b7ff895f0375cf699f33820d82a06724be2e7d0cd97d4dc835d",
     "src/sc_neurocore/network/sc_compte_wm_behavior.py": "2d76f4318600c5bd8a0e86c0985b2a7dd13b5eb183b2d5a1d2189d3aa20dd5a1",
     "engine/src/sc_compte_wm_network.rs": "d9a048ca71e5cdd111413018133b3a1589c3619ce0b88e16bc17583481902161",
     "engine/examples/sc_compte_wm_network_run.rs": "32890c90ad48d4b88252a3e80977b37c9accf825cff3991e957a5f0df1cec945",
@@ -69,7 +69,7 @@
     {
       "backend": "rust",
       "seed": 41,
-      "execution_ns": 57146653439,
+      "execution_ns": 56787677977,
       "input_sha256": "42eaebc157e322c13c65378e2a42392cc42d9be44ab48f19f364451c9fbd6a13",
       "spike_sha256": "99282c91a690f7c4c0b02b320ce52d68f71a587a6343cceddc593be9006ee320",
       "final_state_sha256": "159adcddefc867148df537d3a2c22d71d5a430df6b8184bbda1388085c85a37c",
@@ -108,7 +108,7 @@
     {
       "backend": "rust",
       "seed": 42,
-      "execution_ns": 58170165139,
+      "execution_ns": 50832496762,
       "input_sha256": "5436c33ba6abc331dcb0a61d273958aa8a39c2afef1cca270fee35e257d6d55b",
       "spike_sha256": "387319bb8dde40de3c461f1bd95b7adbaacd131a89f7a5009e36ea8c676acdaf",
       "final_state_sha256": "fe7a8fd02000b323e22faa5803ccab4fcea19093d054f361c51795d345c77449",
@@ -147,7 +147,7 @@
     {
       "backend": "rust",
       "seed": 43,
-      "execution_ns": 61937216095,
+      "execution_ns": 64181773719,
       "input_sha256": "a210eaa862caaa8ab76832df94462aa27f60d734f905aa82344cb5fa1994ef0d",
       "spike_sha256": "2076d4169909296f16dd37f8998a7c3cf20c7fdc144251284e4a1d4116aabbe1",
       "final_state_sha256": "6ddff8e1927a15bc555cb51b076108aceaa320747d1605bfba74369f7560dd19",
@@ -186,7 +186,7 @@
     {
       "backend": "python",
       "seed": 42,
-      "execution_ns": 228004084487,
+      "execution_ns": 299072360562,
       "input_sha256": "5436c33ba6abc331dcb0a61d273958aa8a39c2afef1cca270fee35e257d6d55b",
       "spike_sha256": "387319bb8dde40de3c461f1bd95b7adbaacd131a89f7a5009e36ea8c676acdaf",
       "final_state_sha256": "6fe8f85330f3b580b7b62e3115444c1b9278c1e7e4536281e31a6e7e0bd08be5",
@@ -225,7 +225,7 @@
     {
       "backend": "julia",
       "seed": 42,
-      "execution_ns": 309714863104,
+      "execution_ns": 254764322723,
       "input_sha256": "5436c33ba6abc331dcb0a61d273958aa8a39c2afef1cca270fee35e257d6d55b",
       "spike_sha256": "387319bb8dde40de3c461f1bd95b7adbaacd131a89f7a5009e36ea8c676acdaf",
       "final_state_sha256": "9d7c52d3aab18865c5c52d422976338579eed044d9f049d85b5c0822652572e9",
@@ -264,7 +264,7 @@
     {
       "backend": "go",
       "seed": 42,
-      "execution_ns": 707186248988,
+      "execution_ns": 933283578599,
       "input_sha256": "5436c33ba6abc331dcb0a61d273958aa8a39c2afef1cca270fee35e257d6d55b",
       "spike_sha256": "387319bb8dde40de3c461f1bd95b7adbaacd131a89f7a5009e36ea8c676acdaf",
       "final_state_sha256": "814202eea616512c0fc4ae7635a46ce866a621c03950d14dc05eb85b69861681",
@@ -303,10 +303,10 @@
     {
       "backend": "mojo",
       "seed": 42,
-      "execution_ns": 154515813130,
+      "execution_ns": 169758507425,
       "input_sha256": "5436c33ba6abc331dcb0a61d273958aa8a39c2afef1cca270fee35e257d6d55b",
       "spike_sha256": "387319bb8dde40de3c461f1bd95b7adbaacd131a89f7a5009e36ea8c676acdaf",
-      "final_state_sha256": "10fc1cfa24b16c2b76bb13d43775bfb0934749c87e4311e9fea712dbea3157c3",
+      "final_state_sha256": "c891a4b0f952705468334f0f43f4fe5379d7072c1af0a50cef84a95377746306",
       "excitatory_spikes": 105018,
       "inhibitory_spikes": 15583,
       "metrics": {

@@ -1,6 +1,6 @@
 {
   "schema_version": "sc-neurocore.sc-compte-wm-all-runtime-benchmark.v1",
-  "generated_at": "2026-12-29T10:56:58.837256+00:00",
+  "generated_at": "2026-12-30T06:42:49.395764+00:00",
   "model": "SC-COMPTE-WM-NETWORK",
   "evidence_class": "local_regression",
   "production_speed_claimed": false,
@@ -30,9 +30,9 @@
     "method": "shared workstation, no reserved core"
   },
   "load_average_after": [
-    34.1474609375,
-    36.35107421875,
-    31.8935546875
+    30.9833984375,
+    33.3076171875,
+    29.25
   ],
   "environment": {
     "python": "3.14.11",
@@ -45,13 +45,13 @@
       "rustc": "<home>/.cargo/bin/rustc",
       "cargo": "<home>/.cargo/bin/cargo",
       "julia": "<home>/.julia/juliaup/julia-1.13.5+0.x64.linux.gnu/bin/julia",
-      "go": "<repo>/.venv/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.linux-amd64/bin/go",
-      "mojo": "<repo>/src/sc_neurocore/accel/mojo/.pixi/envs/default/bin/mojo"
+      "go": "<tools>/go1.27.5/bin/go",
+      "mojo": "<venv>/bin/mojo"
     },
     "go_toolchain_selection": "auto in src/sc_neurocore/accel/go",
     "mojo_library": {
       "path": "src/sc_neurocore/accel/mojo/sc_compte_wm_network/libsc_compte_wm_network.so",
-      "sha256": "ccca54e6ce412ab08ca1d1143b35b780baf5ef4d9ef149b9e68bfbcdc96ba5d2",
+      "sha256": "bd7b5a1dda0d6324c09cce66f727cabbb52f337ea783778e83e07baa70bd5339",
       "build_compiler_verified": false
     },
     "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
@@ -71,9 +71,9 @@
       11
     ],
     "load_average": [
-      38.634765625,
-      37.3955078125,
-      31.8544921875
+      42.37353515625,
+      34.9345703125,
+      29.3447265625
     ]
   },
   "source_sha256": {
@@ -81,7 +81,7 @@
     "src/sc_neurocore/network/sc_compte_wm.py": "d6321f28aa9375f078673b391ef5dfb5e4fb665719989f5ee40bad6110d9da4b",
     "src/sc_neurocore/network/sc_compte_wm_drive.py": "4d63a7d2263c6dd3438804633366730321705f218ce630867e8f062222ad56ed",
     "src/sc_neurocore/network/sc_compte_wm_network.py": "f1ad27e5451d3847a0e3fddcf4c9e49d6a98e205d8d4934de6228a143e5b239e",
-    "src/sc_neurocore/network/sc_compte_wm_backends.py": "b8a6d7119d748916b87d77f1a51f5f960efb09005969d1c9d560e6f5911937b2",
+    "src/sc_neurocore/network/sc_compte_wm_backends.py": "b5ca1553d1480b7ff895f0375cf699f33820d82a06724be2e7d0cd97d4dc835d",
     "engine/src/sc_compte_wm_network.rs": "d9a048ca71e5cdd111413018133b3a1589c3619ce0b88e16bc17583481902161",
     "engine/examples/sc_compte_wm_network_run.rs": "32890c90ad48d4b88252a3e80977b37c9accf825cff3991e957a5f0df1cec945",
     "src/sc_neurocore/accel/julia/sc_compte_wm_network/SCCompteWMNetwork.jl": "733405b425802db9d2c89a47c0e8b70f2cbbfeef185f242cf12752ff6e174b42",
@@ -95,17 +95,17 @@
     "python": {
       "execution_mode": "in-process",
       "execution_samples_ns": [
-        1806381298,
-        2124346888,
-        1657526081
+        2055214202,
+        3102227319,
+        2981157882
       ],
       "end_to_end_samples_ns": [
-        1807249817,
-        2124909006,
-        1658121915
+        2056213178,
+        3102967887,
+        2981806835
       ],
-      "median_execution_ns": 1806381298,
-      "median_ns_per_network_step": 1806381.298,
+      "median_execution_ns": 2981157882,
+      "median_ns_per_network_step": 2981157.882,
       "input_sha256": "9fc865d5f39694f586cb72e6bef84da99ee18ea4bbea8d487d5928f5065d5a2e",
       "spike_sha256": "48c0162191ec908e436306094f0ca1dcb5cb6648a4f921b4c183788d312cc8fd",
       "final_state_sha256": "d422c4a67b133257e51c120b5e6bd745f4f035ef9625ed89f115276094ee61b3",
@@ -118,17 +118,17 @@
     "rust": {
       "execution_mode": "repository-native-command",
       "execution_samples_ns": [
-        416951171,
-        395675635,
-        396924841
+        392508627,
+        371138137,
+        425736735
       ],
       "end_to_end_samples_ns": [
-        656001823,
-        596599440,
-        635366404
+        621830120,
+        635643651,
+        614520458
       ],
-      "median_execution_ns": 396924841,
-      "median_ns_per_network_step": 396924.841,
+      "median_execution_ns": 392508627,
+      "median_ns_per_network_step": 392508.627,
       "input_sha256": "9fc865d5f39694f586cb72e6bef84da99ee18ea4bbea8d487d5928f5065d5a2e",
       "spike_sha256": "48c0162191ec908e436306094f0ca1dcb5cb6648a4f921b4c183788d312cc8fd",
       "final_state_sha256": "bbaa007cbd0da215906b0ee38a2071557dd80bee9dc99baa20ac713c17e1f4b1",
@@ -141,17 +141,17 @@
     "julia": {
       "execution_mode": "repository-native-command",
       "execution_samples_ns": [
-        8885207502,
-        7529324474,
-        7471432090
+        8708565129,
+        6245679790,
+        7658659890
       ],
       "end_to_end_samples_ns": [
-        12065225554,
-        10212162443,
-        10271710558
+        10995285340,
+        8476887219,
+        9897825508
       ],
-      "median_execution_ns": 7529324474,
-      "median_ns_per_network_step": 7529324.474,
+      "median_execution_ns": 7658659890,
+      "median_ns_per_network_step": 7658659.89,
       "input_sha256": "9fc865d5f39694f586cb72e6bef84da99ee18ea4bbea8d487d5928f5065d5a2e",
       "spike_sha256": "48c0162191ec908e436306094f0ca1dcb5cb6648a4f921b4c183788d312cc8fd",
       "final_state_sha256": "c043ef6313e853348d181a58e4efd3908a59c6b25ad9a76e8d91fbd4f53a706b",
@@ -164,17 +164,17 @@
     "go": {
       "execution_mode": "repository-native-command",
       "execution_samples_ns": [
-        5362172544,
-        5115491135,
-        5294412064
+        8394864133,
+        4851981660,
+        4245750269
       ],
       "end_to_end_samples_ns": [
-        5570426153,
-        5316091462,
-        5465696716
+        8539799788,
+        5173156005,
+        4325387020
       ],
-      "median_execution_ns": 5294412064,
-      "median_ns_per_network_step": 5294412.064,
+      "median_execution_ns": 4851981660,
+      "median_ns_per_network_step": 4851981.66,
       "input_sha256": "9fc865d5f39694f586cb72e6bef84da99ee18ea4bbea8d487d5928f5065d5a2e",
       "spike_sha256": "48c0162191ec908e436306094f0ca1dcb5cb6648a4f921b4c183788d312cc8fd",
       "final_state_sha256": "c517b3945747a9a72edc5df5eef425687a908141692c6f3ef574a1ba17cbee51",
@@ -187,20 +187,20 @@
     "mojo": {
       "execution_mode": "in-process-shared-library",
       "execution_samples_ns": [
-        1107641124,
-        1087998275,
-        1111512206
+        804465857,
+        819344773,
+        963072370
       ],
       "end_to_end_samples_ns": [
-        1108258695,
-        1088506446,
-        1112026989
+        804958549,
+        819883946,
+        963472986
       ],
-      "median_execution_ns": 1107641124,
-      "median_ns_per_network_step": 1107641.124,
+      "median_execution_ns": 819344773,
+      "median_ns_per_network_step": 819344.773,
       "input_sha256": "9fc865d5f39694f586cb72e6bef84da99ee18ea4bbea8d487d5928f5065d5a2e",
       "spike_sha256": "48c0162191ec908e436306094f0ca1dcb5cb6648a4f921b4c183788d312cc8fd",
-      "final_state_sha256": "be501dcded507913e450c7dfc06d26448b7d316a9e2de0130a8aafbd422fc632",
+      "final_state_sha256": "f437a93befcf2cb63c54eb641a0bf3f6688776a4e4f50f2103241a7b93dc9fbf",
       "spike_counts": {
         "excitatory": 1,
         "inhibitory": 27
