@@ -441,6 +441,12 @@ installed it also places and routes; otherwise place and route is recorded as
 not run with the reason. `--q-format` and `--integrator` default to the
 model's own defaults; `--params name=value,...`, `--dt` and `--module-name`
 are passed to the configuration. The output directory must be new or empty.
+
+Catalogue runs use `--function-lowering v2` by default. To reproduce an older
+circuit with lookup tables, add `--function-lowering lut-v1`. The setting
+applies to both the RTL and the reference kernel. The command rejects an
+explicit function choice with `--list` or `--equation`.
+
 It exits with status 0 when every stage completed and 1 on any refusal, which
 it prints with its stage and code; except for an occupied output directory,
 the refusal is also recorded in `hardware_path.json` and `hardware_path.txt`.

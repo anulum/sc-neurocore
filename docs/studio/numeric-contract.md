@@ -153,7 +153,7 @@ contracts apply before compilation; they do not imply RTL representability.
 The RTL configuration panel lists each refused format together with its
 reason.
 
-A compile request is refused in two cases:
+Two format checks can stop a compile request.
 
 - its format is not one Studio compiles at;
 - the neuron, with the requested parameter overrides, step and integrator, is
@@ -163,6 +163,27 @@ The catalogue describes the defaults. For the submitted parameters, step
 and integrator, read `compile_configuration.numeric_contract` in the
 `POST /api/models/compile` response. The co-simulation report carries
 its own contract in `configuration.numeric_contract`.
+
+### Choose the circuit for each function
+
+Open **RTL Configuration → Functions** for a catalogue model. The default
+`v2` uses function units. Choose `lut-v1` for lookup tables, for example
+when reproducing a table implementation. The choice applies to every
+supported call in this circuit. It can change both the size of the circuit
+and the values it emits.
+
+To compare the two choices, select **ResonateAndFireNeuron** at **Q16.16**.
+Generate RTL, read the sine errors in **Function accuracy** and run
+co-simulation. Change only **Functions** and repeat. Each circuit should
+agree with its own C reference. The two circuits can produce different
+traces for the same input.
+
+For the API, send `"function_lowering": "v2"` or
+`"function_lowering": "lut-v1"` to both `POST /api/models/compile` and
+`POST /api/models/cosim`. Omitting the field selects `v2`. An unsupported
+choice returns HTTP 422. The resolved choice appears in the configuration,
+its numeric contract and the compile record's `source_payload`. Include
+the choice when replaying a request across compiler versions.
 
 ### Read a function error
 
@@ -187,8 +208,8 @@ separately. A refused measurement gives a reason. When no valid reference
 input exists, the error is unknown.
 
 An error above one LSB is flagged even when the circuit compiled.
-For a fixed table, compare the circuit with one compiled using
-[`--function-lowering v2`](../tutorials/33_equation_to_verilog.md).
+For a table, compare the circuit with one compiled using **Functions → v2**
+or [`--function-lowering v2`](../tutorials/33_equation_to_verilog.md).
 Check both spike trains against the model. The warning leaves the circuit
 and its evidence unchanged.
 

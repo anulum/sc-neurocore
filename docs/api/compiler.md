@@ -681,8 +681,14 @@ packet module re-exports them as the same objects.
 `sc-neurocore hardware-path MODEL -o DIR` runs one catalogue model from its
 canonical schema to synthesis; the Python API is
 `sc_neurocore.studio.hardware_path.run_hardware_path(model_name, *, out_dir,
-q_format=None, integrator=None, params=None, dt=None, current=10.0,
-n_steps=128, target="ecp5", module_name=None)`. It composes the Studio
+q_format=None, integrator=None, function_lowering="v2", params=None, dt=None,
+current=10.0, n_steps=128, target="ecp5", module_name=None)`.
+Set `function_lowering="lut-v1"` for lookup tables. Both the RTL and its
+reference kernel use the selected method. The request, compile trace and
+numeric contract record it so that a run can be repeated. A catalogue
+model's name alone does not establish that its RTL matches a formal job.
+
+The command composes the Studio
 functions that already exist, in this order, and each stage refuses with a
 `HardwarePathRefusal(stage, code, message)` naming the model, parameter, tool
 or operation:
@@ -691,7 +697,7 @@ or operation:
 | --- | --- | --- |
 | `output` | — | `output-not-empty`, `output-not-directory`, `output-is-symlink` (nothing is written) |
 | `capabilities` | `studio.model_capabilities.model_capabilities` | `unknown-model`, `compile-refused`, `cosimulate-refused`, `synthesise-refused` (with the matrix's reason, including a missing `gcc`, `iverilog`, `vvp` or Yosys), `unknown-target`, `integrator-not-declared`, `integrator-not-cosimulated`, `q-format-not-offered`, `combination-not-mirrored` |
-| `configuration` | `studio.model_compile_configuration.resolve_model_compile_configuration`, `studio.compile_traceability.build_model_compile_traceability` | `configuration-refused` (unknown parameter, invalid step, a value the format cannot hold) |
+| `configuration` | `studio.model_compile_configuration.resolve_model_compile_configuration`, `studio.compile_traceability.build_model_compile_traceability` | `configuration-refused` (unknown parameter, unsupported function choice, invalid step, a value the format cannot hold) |
 | `cosimulation` | `studio.model_cosim.run_model_cosim` | `cosim-refused` (current outside the format, step count), `cosim-failed` (a tool fails), `cosim-not-bit-exact` |
 | `guarantees` | `compiler.guarantee_summary.GUARANTEE_CLASSES`, the formal inventory, `studio.readiness_seal.sealed_detail` | — |
 | `synthesis`, `place_and_route` | `studio.synthesis.run_synthesis_terminal` for `ice40`/`ecp5` with nextpnr installed, else `studio.synthesis.run_synthesis` | `terminal-refused`, `synthesis-failed`, `place-and-route-failed` |
@@ -728,15 +734,16 @@ The summary also carries the model's verified readiness labels from the
 sealed `verified_readiness.json`; an installation without the seal records
 `unsealed` with the reason.
 
-The boundary statement says what a completed run establishes: the exact RTL
-bytes; their bit-exact equality with the generated bit-true C kernel at the
-chosen format for the recorded stimuli; a byte-identical catalogue job where
-there is one; synthesis (and placement and routing) of those bytes, with
-resource counts and maximum frequency as the tools' estimates. It also says
-what it does not: equality with the floating-point model, stimuli other than
-those recorded and the report's uncovered cases, any formal result beyond
-bounded safety on a job's own RTL, place and route where it was not run, and
-any measured hardware behaviour, timing, power or resources.
+The boundary statement identifies the exact RTL bytes and their bit-exact
+agreement with the generated C kernel at the chosen format for the recorded
+stimuli. When a catalogue job matches, it reports any difference in the
+header's function choice. It records synthesis and any placement and routing
+of the emitted RTL, with the tools' estimates of resource counts and maximum
+frequency. It makes no claim about floating-point equivalence, untested
+stimuli or cases the report excludes. The formal result covers only bounded
+safety on the job's own RTL. The statement distinguishes a route that ran
+from one that did not. No run measures hardware behaviour, timing, power
+or resource use on a device.
 
 `supported_models()` gives, for every catalogue model, the model-level verdict
 (it compiles and a bit-true C kernel mirrors at least one integrator and
@@ -2310,9 +2317,9 @@ inverse square root of the argument's physical dimension, after conversion to
 base units. Portable C++ emits `1 / std::sqrt(x)` with `math_ns="std"`; callers
 must keep its argument in the same positive finite domain.
 
-Verilog, fixed C/Rust kernels and native equation IR require
-`function_lowering="v2"`. The legacy default remains unchanged and refuses the
-new function. With fractional width `f`, a positive input code `a` produces the
+Verilog, fixed C/Rust kernels and native equation IR use the default
+`function_lowering="v2"` for `rsqrt`. Selecting `lut-v1` refuses the function.
+With fractional width `f`, a positive input code `a` produces the
 nearest code to `sqrt(2**(3*f)/a)`, ties rounded up, saturated at the positive
 signed-word maximum. The argument is narrowed to its signed word before the
 unit. Nonpositive codes return an explicit zero sentinel outside the mathematical

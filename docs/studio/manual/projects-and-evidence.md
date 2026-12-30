@@ -45,6 +45,22 @@ before exporting a pack for that draw. Older workspace
 schemas can lack fields that their version never saved; inspect restored
 defaults rather than assuming the current editor's values were retained.
 
+## Restore the compiler settings
+
+Server projects and browser sessions save the catalogue integrator,
+Q-format and **Functions** choice alongside the model inputs. Studio
+restores the settings before RTL generation. For older work, it shows
+which defaults filled in the missing settings.
+
+If the project predates the function choice, Studio selects `v2` and tells
+you. To reproduce a circuit built with tables, select `lut-v1` before
+generating RTL. Compare the source digest with your original record.
+
+A workspace saved in **ODE** keeps the settings of the model behind it.
+Choose **Models** after opening it to see and run that model as saved.
+An unavailable saved setting stays visible in **RTL Configuration**. Choose
+a supported value before generating new RTL.
+
 ## Delete and restore
 
 Deleting a project moves it and its revisions into recoverable trash.
@@ -53,14 +69,6 @@ entry. A live project with the original name prevents restoration onto it;
 choose a deliberate resolution that preserves both copies.
 
 Trash is not independent backup. Operator purging removes the retained data.
-Server projects and browser sessions save the catalogue integrator and
-Q-format alongside the model inputs. Reopening a workspace restores these
-settings before RTL generation. For an older snapshot with missing settings,
-Studio displays the current defaults it applied for the restored model.
-A workspace saved in **ODE** keeps the settings of the model behind it as well:
-choose **Models** after opening it to see and run that model as it was saved.
-An unavailable saved setting stays visible in **RTL Configuration**. Choose
-a supported value before generating new RTL.
 
 Browser **Sessions** have a different delete path and do not gain workspace
 trash or revision history.

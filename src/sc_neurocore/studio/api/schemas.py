@@ -27,7 +27,7 @@ from pydantic import (
 
 from sc_neurocore.compiler.q_format import QFormat
 from sc_neurocore.studio.event_detection import DEFAULT_EVENT_DETECTION, EventDetection
-from sc_neurocore.studio.model_numeric_contracts import STUDIO_Q_FORMATS
+from sc_neurocore.studio.model_numeric_contracts import DEFAULT_FUNCTION_LOWERING, STUDIO_Q_FORMATS
 from sc_neurocore.studio.model_run_contract import (
     CATALOGUE_CURRENT_DEFAULTS,
     DEFAULT_CATALOGUE_CURRENT,
@@ -280,6 +280,10 @@ class ModelCompileRequest(BaseModel):
     params: dict[str, float] = Field(default_factory=dict)
     dt: float | None = Field(default=None, gt=0)
     integrator: str | None = Field(default=None, min_length=1)
+    function_lowering: Literal["v2", "lut-v1"] = Field(
+        default=DEFAULT_FUNCTION_LOWERING,
+        description="Use function units (v2) or the smaller lookup tables (lut-v1) in RTL and C.",
+    )
     q_format: str = Field(
         default="Q8.8",
         pattern=r"^Q\d+\.\d+$",

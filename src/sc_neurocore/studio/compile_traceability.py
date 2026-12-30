@@ -17,6 +17,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import TypeAlias, cast
 
+from sc_neurocore.compiler.verilog_compiler_config import FUNCTION_LOWERINGS
 from sc_neurocore.refusals import AuthoredRefusal
 from sc_neurocore.studio.event_detection import (
     DEFAULT_EVENT_DETECTION,
@@ -29,6 +30,7 @@ from sc_neurocore.studio.evidence_classification import (
     validate_studio_evidence_classification,
     validate_studio_evidence_status,
 )
+from sc_neurocore.studio.model_numeric_contracts import DEFAULT_FUNCTION_LOWERING
 
 STUDIO_COMPILE_TRACEABILITY_SCHEMA_VERSION = "studio.compile-traceability.v1"
 
@@ -184,18 +186,55 @@ def build_model_compile_traceability(
     module_name: str,
     verilog: str,
     rng_seed: int | None = None,
+    function_lowering: str = DEFAULT_FUNCTION_LOWERING,
 ) -> StudioCompileTraceability:
     """Build path-free traceability for catalogue-model RTL compilation.
 
-    ``rng_seed`` is the LFSR seed a stochastic model's RTL starts from. It is
-    part of the input when the compile carried one, so two seeds never share
-    an input digest while their RTL differs; a deterministic model's input,
-    and so its digest, has no seed and stays as it was.
+    Parameters
+    ----------
+    model_name : str
+        Catalogue name selected in Studio.
+    schema_name : str
+        Name of the schema used to construct the neuron.
+    schema_sha256 : str
+        SHA-256 digest of the schema's canonical JSON.
+    params : FloatMap | None
+        Overrides in the schema's units, or None to use its defaults.
+    dt : float
+        Integration step in the model's time units.
+    integrator : str
+        Method used to advance the model by one step.
+    q_format : str
+        Fixed-point layout of the emitted circuit.
+    module_name : str
+        Verilog module that implements the model.
+    verilog : str
+        Source text emitted for these settings.
+    rng_seed : int | None, default=None
+        Initial LFSR state for a stochastic circuit. Deterministic circuits
+        omit the seed from the recorded input.
+    function_lowering : str, default=DEFAULT_FUNCTION_LOWERING
+        Function units (``v2``) or lookup tables (``lut-v1``). The input
+        records even the default so a later change cannot alter its meaning.
+
+    Returns
+    -------
+    StudioCompileTraceability
+        Record binding the chosen inputs to the digest of the emitted source.
+
+    Raises
+    ------
+    ValueError
+        The model or schema name is empty, the schema digest has the wrong length
+        or the compiler does not support the requested function implementation.
     """
     if not model_name or not schema_name or len(schema_sha256) != 64:
         raise ValueError("Model, schema, and schema digest are required for compile traceability.")
+    if function_lowering not in FUNCTION_LOWERINGS:
+        raise ValueError("Traceability requires function_lowering to be 'v2' or 'lut-v1'.")
     source_payload: dict[str, JsonValue] = {
         "dt": dt,
+        "function_lowering": function_lowering,
         "integrator": integrator,
         "model_name": model_name,
         "params": cast(dict[str, JsonValue], dict(params or {})),

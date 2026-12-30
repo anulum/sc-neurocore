@@ -6,7 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Studio selected-model compile configuration tests
 
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import type { CompileResponse, ModelDetail } from "./api/client";
 import { startCandidateTestServer } from "./candidateTestServer";
@@ -14,68 +14,60 @@ import { modelDetailLoadedState } from "./modelSelectionStoreState";
 import { modelCompileRequest, modelCosimRequest, qFormatRefusals } from "./modelCompileConfig";
 
 /**
- * Build a model detail carrying a compile configuration.
- *
- * @param overrides - The fields to change.
- * @returns The detail.
+ * Serve the real numerical contracts for the read-only compiler tests.
+ * Stop the server before the suites with their own job stores start.
  */
-function detail(overrides: Partial<ModelDetail> = {}): ModelDetail {
-  return {
-    name: "LapicqueNeuron",
-    params: [{
-      name: "tau", default: 20, unit: "ms", range: null,
-      biological_range: null, meaning: "membrane time constant",
-    }],
-    state_vars: [{ name: "v", default: 0, unit: "", meaning: "state" }],
-    compile_configuration: {
-      schema_name: "lapicque",
-      default_integrator: "exp_euler",
-      integrators: ["exp_euler"],
-      cosim_integrators: [],
-      default_q_format: "Q8.8",
-      q_formats: ["Q8.8", "Q16.16"],
-      numeric_contracts: {},
-    },
-    ...overrides,
-  } as ModelDetail;
-}
+let lapicque: ModelDetail;
+let adaptive: ModelDetail;
+let adex: ModelDetail;
+let clipped: ModelDetail;
+beforeAll(async () => {
+  const server = await startCandidateTestServer();
+  try {
+    const read = async (name: string) => {
+      const response = await fetch(`${server.origin}/api/models/${name}`, {
+        headers: { "sec-fetch-site": "none" },
+      });
+      expect(response.status, name).toBe(200);
+      const detail = await response.json() as ModelDetail;
+      expect(detail.name).toBe(name);
+      return detail;
+    };
+    lapicque = await read("SCLapicqueLIFNeuron");
+    adaptive = await read("AdaptiveThresholdIFNeuron");
+    adex = await read("AdExNeuron");
+    clipped = await read("SCClippedRationalRecoveryMapNeuron");
+  } finally {
+    await server.stop();
+  }
+});
 
 describe("modelCompileRequest", () => {
   it("carries the selected configuration and excludes state initials from params", () => {
     expect(modelCompileRequest({
       dt: 1,
       integrator: "exp_euler",
-      modelDetail: detail(),
+      modelDetail: lapicque,
       modelParams: { tau: 15, v: -1 },
       qFormat: "Q16.16",
-      selectedModelName: "LapicqueNeuron",
+      selectedModelName: "SCLapicqueLIFNeuron",
     })).toEqual({
       dt: 1,
       integrator: "exp_euler",
-      model_name: "LapicqueNeuron",
-      params: { tau: 15 },
+      function_lowering: "v2",
+      model_name: "SCLapicqueLIFNeuron",
+      params: { v_rest: 0, v_reset: 0, v_threshold: 1, tau: 15, resistance: 1 },
       q_format: "Q16.16",
     });
   });
 
   it("builds co-simulation stimulus over the exact compile configuration", () => {
-    const mapDetail = detail({
-      compile_configuration: {
-        schema_name: "adaptive_threshold_if",
-        default_integrator: "map",
-        integrators: ["map"],
-        cosim_integrators: ["map"],
-        default_q_format: "Q8.8",
-        q_formats: ["Q8.8", "Q16.16"],
-        numeric_contracts: {},
-      },
-    });
-
     expect(modelCosimRequest({
       dt: 0.1,
       integrator: "map",
-      modelDetail: mapDetail,
-      modelParams: { tau: 20, v: 0 },
+      functionLowering: "lut-v1",
+      modelDetail: adaptive,
+      modelParams: { tau_m: 20, v: 0 },
       qFormat: "Q8.8",
       selectedModelName: "AdaptiveThresholdIFNeuron",
     }, { current: 7.5, nSteps: 64 })).toEqual({
@@ -84,18 +76,32 @@ describe("modelCompileRequest", () => {
       integrator: "map",
       model_name: "AdaptiveThresholdIFNeuron",
       n_steps: 64,
-      params: { tau: 20 },
+      function_lowering: "lut-v1",
+      params: { v_rest: -65, v_reset: -65, theta_rest: -50, delta_theta: 5, tau_m: 20, tau_theta: 50 },
       q_format: "Q8.8",
     });
 
     expect(() => modelCosimRequest({
       dt: 1,
       integrator: "exp_euler",
-      modelDetail: detail(),
+      modelDetail: lapicque,
       modelParams: { tau: 20 },
       qFormat: "Q8.8",
-      selectedModelName: "LapicqueNeuron",
+      selectedModelName: "SCLapicqueLIFNeuron",
     }, { current: 10 })).toThrow("no bit-exact selected-model co-simulation path");
+  });
+
+  it("blocks an obsolete function choice for both commands until the reader changes it", () => {
+    const saved = {
+      dt: adaptive.dt, integrator: "map", modelDetail: adaptive, modelParams: {},
+      selectedModelName: adaptive.name, qFormat: "Q8.8", functionLowering: "future",
+    };
+    const refusal = "Function lowering future is unavailable. Choose v2 or lut-v1.";
+    expect(() => modelCompileRequest(saved)).toThrow(refusal);
+    expect(() => modelCosimRequest(saved, { current: 3 })).toThrow(refusal);
+    const corrected = { ...saved, functionLowering: "v2" };
+    expect(modelCompileRequest(corrected).function_lowering).toBe("v2");
+    expect(modelCosimRequest(corrected, { current: 3 }).function_lowering).toBe("v2");
   });
 
   it("fails closed for an unsupported model or configuration", () => {
@@ -104,52 +110,17 @@ describe("modelCompileRequest", () => {
       selectedModelName: "",
     })).toThrow("Choose a catalogue model");
     expect(() => modelCompileRequest({
-      dt: 1, integrator: "rk4", modelDetail: detail(), modelParams: {}, qFormat: "Q8.8",
-      selectedModelName: "LapicqueNeuron",
+      dt: 1, integrator: "rk4", modelDetail: lapicque, modelParams: {}, qFormat: "Q8.8",
+      selectedModelName: "SCLapicqueLIFNeuron",
     })).toThrow("Integrator rk4 is not declared");
   });
 });
 
-/**
- * A detail whose model fits only Q16.16, as the served contract states it.
- *
- * @param offered - The formats the model is representable in.
- * @returns The detail.
- */
-function narrowDetail(offered: string[]): ModelDetail {
-  const contract = (qFormat: string, refusal: string) => ({
-    schema_version: "sc-neurocore.hardware-numeric-contract.v1",
-    q_format: qFormat,
-    resolution: 1 / 256,
-    min_value: -128,
-    max_value: 127.99609375,
-    representable: refusal === "",
-    refusal,
-    bit_true_mirror: { available: true, refusal: "", evidence: "" },
-    not_stated: [],
-  });
-  const refusal = "Q8.8 cannot hold this neuron: parameter C=200.0 becomes -56.0";
-  return detail({
-    compile_configuration: {
-      schema_name: "adex",
-      default_integrator: "euler",
-      integrators: ["euler"],
-      cosim_integrators: ["euler"],
-      default_q_format: offered[0] ?? null,
-      q_formats: offered,
-      numeric_contracts: {
-        "Q8.8": contract("Q8.8", refusal),
-        "Q16.16": contract("Q16.16", offered.length > 0 ? "" : "Q16.16 cannot hold this neuron"),
-      },
-    },
-  });
-}
-
 describe("Q-formats the model does not fit", () => {
   it("lists each refused format with the contract's reason", () => {
-    const configuration = narrowDetail(["Q16.16"]).compile_configuration;
+    const configuration = adex.compile_configuration;
     expect(configuration && qFormatRefusals(configuration)).toEqual([
-      { qFormat: "Q8.8", refusal: "Q8.8 cannot hold this neuron: parameter C=200.0 becomes -56.0" },
+      { qFormat: "Q8.8", refusal: "Q8.8 cannot hold this neuron (range [-128.0, 127.99609375], resolution 0.00390625): parameter C=200.0 becomes -56.0" },
     ]);
   });
 
@@ -158,22 +129,22 @@ describe("Q-formats the model does not fit", () => {
       dt: 1, integrator: "euler", modelParams: {}, selectedModelName: "AdExNeuron",
     };
     expect(() => modelCompileRequest({
-      ...input, modelDetail: narrowDetail(["Q16.16"]), qFormat: "Q8.8",
-    })).toThrow("Q-format Q8.8 is not offered for the selected model. Q8.8 cannot hold this neuron: parameter C=200.0 becomes -56.0");
+      ...input, modelDetail: adex, qFormat: "Q8.8",
+    })).toThrow("Q-format Q8.8 is not offered for the selected model. Q8.8 cannot hold this neuron (range [-128.0, 127.99609375], resolution 0.00390625): parameter C=200.0 becomes -56.0");
     expect(() => modelCompileRequest({
-      ...input, modelDetail: narrowDetail(["Q16.16"]), qFormat: "Q4.12",
+      ...input, modelDetail: adex, qFormat: "Q4.12",
     })).toThrow(/^Q-format Q4.12 is not offered for the selected model\.$/);
     expect(modelCompileRequest({
-      ...input, modelDetail: narrowDetail(["Q16.16"]), qFormat: "",
+      ...input, modelDetail: adex, qFormat: "",
     }).q_format).toBe("Q16.16");
   });
 
   it("refuses to compile a model no format can hold instead of guessing one", () => {
     expect(() => modelCompileRequest({
-      dt: 1, integrator: "euler", modelDetail: narrowDetail([]), modelParams: {}, qFormat: "",
-      selectedModelName: "AdExNeuron",
+      dt: clipped.dt, integrator: "map", modelDetail: clipped, modelParams: {}, qFormat: "",
+      selectedModelName: clipped.name,
     })).toThrow(
-      "No Q-format Studio compiles at can hold the selected model. Q8.8 cannot hold this neuron: parameter C=200.0 becomes -56.0 Q16.16 cannot hold this neuron",
+      /No Q-format Studio compiles at can hold the selected model\. Q8\.8 cannot hold this neuron .*beta=0\.001 becomes 0\.0.*Q16\.16 cannot hold this neuron .*clip_bound=1000000\.0 becomes 16960\.0/u,
     );
   });
 });

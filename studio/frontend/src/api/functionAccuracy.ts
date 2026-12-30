@@ -6,6 +6,9 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Fixed-point evidence returned for a compiled model
 
+/** The circuit that evaluates a model's mathematical functions. */
+export type FunctionLowering = "v2" | "lut-v1";
+
 /** Largest observed absolute difference over the valid encoded arguments of one call. */
 export interface FunctionMeasurement {
   /** Valid argument tuples in the interval hull, including combinations that may be unreachable. */
@@ -53,7 +56,7 @@ export interface HardwareNumericContract {
   bit_true_mirror: { available: boolean; refusal: string; evidence: string };
   not_stated: string[];
   /** Older services supplied only the per-format contract. */
-  function_lowering?: "lut-v1" | "v2";
+  function_lowering?: FunctionLowering;
   function_calls?: HardwareFunctionCall[];
   /** Encoded operands, including any coefficient rounded by this format. */
   quantities?: HardwareOperand[];

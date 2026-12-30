@@ -59,6 +59,14 @@ def add_hardware_path_command(
         "--integrator", default=None, help="Integrator (default: the model's schema default)"
     )
     parser.add_argument(
+        "--function-lowering",
+        choices=("v2", "lut-v1"),
+        help=(
+            "Catalogue runs: implement functions with v2 units (default) or lut-v1 tables "
+            "in both RTL and the bit-true C kernel"
+        ),
+    )
+    parser.add_argument(
         "--params", default=None, help="Comma-separated parameter overrides, e.g. tau=10,R=1"
     )
     parser.add_argument("--dt", type=float, default=None, help="Step override")
@@ -88,12 +96,12 @@ def parse_params(text: str | None) -> dict[str, float]:
 
     Parameters
     ----------
-    text : str or None
+    text : str | None
         The ``--params`` argument.
 
     Returns
     -------
-    dict of str to float
+    dict[str, float]
         The overrides; empty for ``None`` or an empty string.
 
     Raises
@@ -134,6 +142,9 @@ def run_hardware_path_command(args: argparse.Namespace) -> int:
         Zero when the path completed or the list was printed; one on any
         refusal, on invalid arguments, or when no model or output is given.
     """
+    if args.function_lowering is not None and (args.equation is not None or args.list):
+        print("Error: --function-lowering requires a catalogue model run")
+        return 1
     if args.equation is not None:
         return _run_authored_hardware_path(args)
     if args.list:
@@ -148,6 +159,7 @@ def run_hardware_path_command(args: argparse.Namespace) -> int:
         HardwarePathRefusal,
         run_hardware_path,
     )
+    from sc_neurocore.studio.model_numeric_contracts import DEFAULT_FUNCTION_LOWERING
 
     try:
         params = parse_params(args.params)
@@ -160,6 +172,9 @@ def run_hardware_path_command(args: argparse.Namespace) -> int:
             out_dir=Path(args.output),
             q_format=args.q_format,
             integrator=args.integrator,
+            function_lowering=DEFAULT_FUNCTION_LOWERING
+            if args.function_lowering is None
+            else args.function_lowering,
             params=params,
             dt=args.dt,
             current=DEFAULT_CURRENT if args.current is None else args.current,

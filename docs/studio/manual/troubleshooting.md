@@ -103,6 +103,12 @@ cannot establish translation fidelity for arbitrary equations. See the
 Do not treat emitted text or a structural verifier badge as a successful
 simulation, co-simulation or synthesis.
 
+If Studio says the compiler did not confirm the selected functions, check
+that the page and service come from the same installation. Save your work,
+reload the page, check **RTL Configuration → Functions** and generate RTL
+again. If the saved choice says **(unavailable)**, select a supported value
+first. Studio keeps the original choice visible until you replace it.
+
 For synthesis failures, preserve the exact source, target, tool versions,
 parity prerequisite and job outcome. Check missing Yosys/nextpnr, unsupported
 target, timeout, capacity, uncounted cells and I/O constraints. A heuristic

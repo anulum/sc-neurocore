@@ -5,7 +5,7 @@
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Studio frontend API
-import type { HardwareNumericContract } from "./functionAccuracy";
+import type { FunctionLowering, HardwareNumericContract } from "./functionAccuracy";
 import type { ModelParameters } from "../modelInputs";
 import type { SimulationSeed } from "../simulationSeed";
 // Shared Studio API DTO contracts.
@@ -1776,6 +1776,8 @@ export interface CompileSourcePayload {
  */
 export interface ModelCompileSourcePayload {
   dt: number;
+  /** Older records do not state the function implementation. */
+  function_lowering?: FunctionLowering;
   integrator: string;
   model_name: string;
   params: ModelParameters;
@@ -1792,6 +1794,8 @@ export interface ModelCompileSourcePayload {
 /** What to compile: the model, its parameters, and the arithmetic to compile it in. */
 export interface ModelCompileRequest {
   model_name: string;
+  /** Omission asks the service for its default. The editor sends the explicit choice. */
+  function_lowering?: FunctionLowering;
   params: ModelParameters;
   /** Omit to compile at the schema clock when simulation supplies only display timing. */
   dt?: number;
@@ -1809,6 +1813,8 @@ export interface ModelCosimRequest extends ModelCompileRequest {
 /** The configuration a compilation actually ran under, as against what was asked. */
 export interface ModelCompileResultConfiguration {
   dt: number;
+  /** The choice made for this compile, absent on older services. */
+  function_lowering?: FunctionLowering;
   integrator: string;
   model_name: string;
   /** What the RTL holds at `q_format`; the compile was refused unless representable. */

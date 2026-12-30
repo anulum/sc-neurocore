@@ -40,6 +40,7 @@ import type { StudioStageFailure } from "./stores/studioStageFailure";
 /** Every field the guided workflow's completion rules read. */
 export interface StudioGuidedFlowSource extends StudioResultInputsSource, StudioBundleContextSource {
   analysisExperimentKey: string | null;
+  modelFunctionLowering: string;
   modelIntegrator: string;
   modelQFormat: string;
   bifResult: BifurcationResponse | null;

@@ -121,9 +121,10 @@ describe("stage failure records", () => {
   // A saved workspace is JSON, whose escapes can hold half of a surrogate pair.
   it.each([
     ["compile", "runCompile", '{"modelQFormat":"Q8.8\\ud800"}'],
+    ["compile", "runCompile", '{"modelFunctionLowering":"lut-v1\\ud800"}'],
     ["cosim", "runCosim", '{"modelIntegrator":"map\\ud800"}'],
     ["synthesise", "runSynthesis", '{"modelQFormat":"Q8.8\\ud800"}'],
-  ] as const)("ends a failed %s run whose saved compiler settings cannot be identified", async (stage, action, saved) => {
+  ] as const)("ends a failed %s run through %s whose saved choice %s cannot be identified", async (stage, action, saved) => {
     const store = studioStore();
     store.setState({
       sourceMode: "model", ...readModelCompilerChoices(JSON.parse(saved) as Record<string, unknown>),
@@ -141,6 +142,7 @@ describe("stage failure records", () => {
     expect(currentStudioStageFailure(state)).toBeNull();
     state.setModelQFormat("Q8.8");
     state.setModelIntegrator("map");
+    state.setModelFunctionLowering("v2");
     expect(studioStageAttemptFailure(stage, store.getState())).toBeNull();
   });
 

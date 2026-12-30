@@ -19,6 +19,8 @@ from typing import cast
 import pytest
 from starlette.testclient import TestClient
 
+from sc_neurocore.compiler.equation_compiler import equation_to_fpga
+from sc_neurocore.neurons.universal_dsl import UniversalNeuron, load_schema
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.compile_traceability import (
     STUDIO_COMPILE_TRACEABILITY_SCHEMA_VERSION,
@@ -26,6 +28,10 @@ from sc_neurocore.studio.compile_traceability import (
     StudioCompileTraceability,
     build_compile_traceability,
     build_model_compile_traceability,
+)
+from sc_neurocore.studio.evidence_classification import (
+    StudioEvidenceClassification,
+    StudioEvidenceStatus,
 )
 from sc_neurocore.studio.model_catalogue import get_model_detail
 from sc_neurocore.studio.model_compile_configuration import resolve_model_compile_configuration
@@ -47,9 +53,41 @@ def client() -> TestClient:
     return TestClient(create_app(), base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"})
 
 
+def decay_rtl() -> str:
+    """Compile the decay equation used to check the record and its input validation.
+
+    Returns
+    -------
+    str
+        Register-transfer implementation with the same threshold, reset and parameters.
+    """
+    _, verilog = equation_to_fpga(
+        "dv/dt = -v / tau",
+        threshold="v > 1",
+        reset="v = 0",
+        params={"tau": 10.0},
+        init={"v": 0.0},
+        module_name="sc_traceable_neuron",
+    )
+    return verilog
+
+
+def lapicque_rtl() -> str:
+    """Compile a catalogue model independently of the Studio worker.
+
+    Returns
+    -------
+    str
+        The Q8.8 circuit for the bundled Lapicque model.
+    """
+    return UniversalNeuron.from_schema("sc_lapicque_lif").to_verilog(
+        module_name="sc_lapicque", data_width=16, fraction=8, function_lowering="v2"
+    )
+
+
 def test_build_compile_traceability_records_source_and_output_hashes() -> None:
     """Compile traceability records source payload and RTL digests without paths."""
-    verilog = "module sc_traceable_neuron; endmodule\n"
+    verilog = decay_rtl()
     traceability = build_compile_traceability(
         equations=["dv/dt = -v / tau"],
         threshold="v > 1",
@@ -84,35 +122,38 @@ def test_build_compile_traceability_rejects_missing_equations() -> None:
             params=None,
             init=None,
             module_name="sc_traceable_neuron",
-            verilog="module sc_traceable_neuron; endmodule\n",
+            verilog=decay_rtl(),
         )
 
 
 def test_build_model_compile_traceability_records_selected_configuration() -> None:
-    """Model traceability hashes the canonical model, schema, solver, and precision."""
+    """Model traceability hashes the schema, solver, precision and function choice."""
+    schema_digest = _sha256_json(load_schema("sc_lapicque_lif"))
     traceability = build_model_compile_traceability(
         model_name="SCLapicqueLIFNeuron",
         schema_name="sc_lapicque_lif",
-        schema_sha256="a" * 64,
+        schema_sha256=schema_digest,
         params={"tau": 20.0},
         dt=1.0,
         integrator="exp_euler",
         q_format="Q8.8",
         module_name="sc_lapicque",
-        verilog="module sc_lapicque; endmodule\n",
+        verilog=lapicque_rtl(),
     ).to_public_dict()
 
     assert traceability["source"] == "model"
-    assert traceability["source_payload"] == {
+    expected: dict[str, JsonValue] = {
         "dt": 1.0,
+        "function_lowering": "v2",
         "integrator": "exp_euler",
         "model_name": "SCLapicqueLIFNeuron",
         "params": {"tau": 20.0},
         "q_format": "Q8.8",
         "schema_name": "sc_lapicque_lif",
-        "schema_sha256": "a" * 64,
+        "schema_sha256": schema_digest,
     }
-    assert traceability["input_sha256"] == _sha256_json(traceability["source_payload"])
+    assert traceability["source_payload"] == expected
+    assert traceability["input_sha256"] == _sha256_json(expected)
 
 
 def test_build_model_compile_traceability_requires_schema_identity() -> None:
@@ -127,7 +168,7 @@ def test_build_model_compile_traceability_requires_schema_identity() -> None:
             integrator="exp_euler",
             q_format="Q8.8",
             module_name="sc_lapicque",
-            verilog="module sc_lapicque; endmodule\n",
+            verilog=lapicque_rtl(),
         )
 
 
@@ -138,7 +179,7 @@ def _studio_model_request(model_name: str, seed: int | None) -> dict[str, object
     ----------
     model_name : str
         A catalogue model with an RTL path.
-    seed : int or None
+    seed : int | None
         A seed to send in place of the catalogue's; None sends the defaults alone.
 
     Returns
@@ -168,13 +209,13 @@ def _stated_source_payload(model_name: str, seed: int | None) -> dict[str, JsonV
     ----------
     model_name : str
         A catalogue model with an RTL path.
-    seed : int or None
+    seed : int | None
         A seed to send in place of the catalogue's; None sends the defaults alone.
 
     Returns
     -------
     dict[str, JsonValue]
-        The configuration's step, integrator, model, format, schema and translated
+        The configuration's step, function choice, integrator, model, format, schema and translated
         parameters, with its seed when it has one.
     """
     configuration = resolve_model_compile_configuration(_studio_model_request(model_name, seed))
@@ -182,7 +223,15 @@ def _stated_source_payload(model_name: str, seed: int | None) -> dict[str, JsonV
     stated = configuration.to_public_dict()
     payload: dict[str, JsonValue] = {
         key: cast(JsonValue, stated[key])
-        for key in ("dt", "integrator", "model_name", "q_format", "schema_name", "schema_sha256")
+        for key in (
+            "dt",
+            "function_lowering",
+            "integrator",
+            "model_name",
+            "q_format",
+            "schema_name",
+            "schema_sha256",
+        )
     }
     payload["params"] = cast(dict[str, JsonValue], dict(configuration.params))
     if seed is not None:
@@ -212,7 +261,7 @@ def test_a_resolved_model_compile_states_its_configuration_in_its_traceability(
     ----------
     model_name : str
         A catalogue model with an RTL path.
-    seed : int or None
+    seed : int | None
         The seed sent with a seeded model; None for a deterministic one.
     """
     configuration = resolve_model_compile_configuration(_studio_model_request(model_name, seed))
@@ -235,11 +284,11 @@ def test_the_model_compile_route_binds_its_traceability_to_its_request_and_rtl(
 
     Parameters
     ----------
-    tmp_path : pathlib.Path
+    tmp_path : Path
         Test-owned jobs and audit location.
     model_name : str
         A catalogue model with an RTL path.
-    seed : int or None
+    seed : int | None
         The seed sent with a seeded model; None for a deterministic one.
     """
     settings = StudioRuntimeSettings(
@@ -270,8 +319,8 @@ def test_compile_traceability_rejects_unknown_evidence_classification() -> None:
         params={"tau": 10.0},
         init={"v": 0.0},
         module_name="sc_traceable_neuron",
-        verilog="module sc_traceable_neuron; endmodule\n",
-        evidence_classification="screenshots",  # type: ignore[arg-type]  # Invalid by design.
+        verilog=decay_rtl(),
+        evidence_classification=cast(StudioEvidenceClassification, "screenshots"),
     )
 
     with pytest.raises(ValueError, match="classification"):
@@ -287,8 +336,8 @@ def test_compile_traceability_rejects_unknown_status() -> None:
         params={"tau": 10.0},
         init={"v": 0.0},
         module_name="sc_traceable_neuron",
-        verilog="module sc_traceable_neuron; endmodule\n",
-        status="running",  # type: ignore[arg-type]  # Invalid by design.
+        verilog=decay_rtl(),
+        status=cast(StudioEvidenceStatus, "running"),
     )
 
     with pytest.raises(ValueError, match="status"):
@@ -332,8 +381,6 @@ def test_direct_sv_route_returns_traceability_manifest(client: TestClient) -> No
 @pytest.mark.parametrize("route", ["/api/compile", "/api/ir/emit-sv-direct"])
 def test_compile_routes_preserve_coupled_equations_and_init(client: TestClient, route: str) -> None:
     """Preserve coupled equations and initial state in the generated RTL."""
-    from sc_neurocore.compiler.equation_compiler import equation_to_fpga
-
     request = {
         "equations": ["dv/dt = -v + w + I", "dw/dt = -w"],
         "init": {"v": 2.0, "w": 3.0},
@@ -369,7 +416,13 @@ def test_compile_route_rejects_empty_equation_list(client: TestClient) -> None:
 
 
 def test_model_compile_route_emits_real_schema_backed_rtl(client: TestClient) -> None:
-    """The public model route compiles the selected schema and returns its configuration."""
+    """The public model route compiles the selected schema and returns its configuration.
+
+    Parameters
+    ----------
+    client : TestClient
+        Studio client backed by the running service and its job store.
+    """
     response = client.post(
         "/api/models/compile",
         json={
@@ -394,6 +447,7 @@ def test_model_compile_route_emits_real_schema_backed_rtl(client: TestClient) ->
     assert "exprel" in contract["bit_true_mirror"]["arithmetic"]["state_update"]
     assert configuration == {
         "dt": 1.0,
+        "function_lowering": "v2",
         "integrator": "exp_euler",
         "model_name": "SCLapicqueLIFNeuron",
         "q_format": "Q8.8",
@@ -496,9 +550,9 @@ def test_model_compile_route_fails_closed_for_invalid_configuration(
     ----------
     client : TestClient
         Real application HTTP client.
-    payload : dict of str to JsonValue
+    payload : dict[str, JsonValue]
         Unsupported format or model configuration to submit.
-    reason : str or None
+    reason : str | None
         The compiler's reason for a refused model configuration, or None for a
         format the request schema refuses.
     """

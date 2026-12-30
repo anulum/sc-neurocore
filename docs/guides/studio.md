@@ -480,9 +480,18 @@ badges.
 
 When a model has a canonical bundled schema, the sidebar also exposes its
 schema-declared, compiler-supported integrator choices and supported signed
-Q-formats. **Generate RTL** compiles the current selected model, parameter overrides,
-timestep, integrator and Q-format through the isolated schema-backed compiler
-job. The response includes
+Q-formats. In **RTL Configuration → Functions**, choose `v2` (the default
+function units) or `lut-v1` (lookup tables). [Compare their errors](../studio/numeric-contract.md#choose-the-circuit-for-each-function)
+before choosing a circuit for the device.
+
+Projects and sessions keep this choice. When you open older work without it,
+Studio tells you it selected `v2`. Choose `lut-v1` to reproduce a table
+circuit. An unavailable saved option stays visible until you replace it.
+Changing the choice clears the previous RTL and its measurements.
+
+**Generate RTL** compiles the selected model, parameter overrides, timestep,
+integrator, Q-format and function implementation in an isolated job.
+The response includes
 `studio.compile-traceability.v1` provenance with the exact model/schema and
 configuration used, including the canonical schema digest. Models without a
 canonical schema fail closed: Studio does not infer a fuzzy schema match or
@@ -1138,8 +1147,8 @@ with that reason.
 | POST | `/api/export/replay-pack` | Export a sealed pack another installation can run and compare |
 | POST | `/api/export/replay-notebook` | Export a cited Jupyter notebook that carries and replays a sealed pack |
 | POST | `/api/compile` | Compile ODE to Verilog with source-to-RTL traceability |
-| POST | `/api/models/compile` | Compile a selected catalogue model with explicit timestep, integrator and Q-format; its catalogue parameters are translated into its schema's names and values, and a request the compiler refuses is answered HTTP 422 with its reason before any job runs |
-| POST | `/api/models/cosim` | Run selected-model bit-exact C-reference versus real Icarus RTL parity; refused like `/api/models/compile`, and answered HTTP 422 with its reason before any job runs when the model offers no bit-exact path for the integrator or the current lies outside the Q-format's range |
+| POST | `/api/models/compile` | Compile a catalogue model with its timestep, integrator, Q-format and `function_lowering` (`v2` by default or `lut-v1`). The compiler maps catalogue parameters to schema values and returns HTTP 422 with the reason for a refusal before starting a job |
+| POST | `/api/models/cosim` | Compare the Icarus RTL trace with the C reference using the same `function_lowering` and compile settings. As well as compile refusals, HTTP 422 covers an integrator without a bit-exact path or a current outside the Q-format's range |
 | POST | `/api/ir/build` | Lower a versioned authored equation model and numeric profile through the native compiler |
 | POST | `/api/ir/verify` | Inspect native graph structure without claiming semantic replay |
 | POST | `/api/ir/replay` | Reconstruct bound equation source and require the same native graph |

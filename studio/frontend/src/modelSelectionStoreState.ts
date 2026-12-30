@@ -17,6 +17,7 @@
  */
 import type { ModelDetail, ModelSummary, NeuronTemplate, PresetSummary } from "./api/client";
 import { defaultEquationIrConfiguration } from "./equationIrConfig";
+import { DEFAULT_MODEL_FUNCTION_LOWERING } from "./modelCompileConfig";
 import { storedEventDetection } from "./studioEquationText";
 import {
   freshEquationWork, settledEquationsState, type StudioEquationWork, type StudioSettledEquations,
@@ -75,6 +76,7 @@ export interface FormerResultsClearedStatePatch {
 export interface NoModelStatePatch {
   modelCompilerNotice: null;
   modelDetail: null;
+  modelFunctionLowering: string;
   modelIntegrator: string;
   modelParams: Record<string, never>;
   selectedModelName: string;
@@ -122,6 +124,7 @@ export interface ModelDetailLoadedStatePatch {
   modelDetail: ModelDetail;
   seed: null;
   modelParams: Record<string, number>;
+  modelFunctionLowering: string;
   modelIntegrator: string;
   modelQFormat: string;
   sourceMode: "model";
@@ -207,7 +210,7 @@ export function presetsLoadedState(presets: PresetSummary[]): PresetsLoadedState
 
 /** The state of the page while no catalogue model is chosen. */
 export const NO_MODEL: Readonly<NoModelStatePatch> = {
-  modelCompilerNotice: null, modelDetail: null, modelIntegrator: "", modelParams: {}, selectedModelName: "",
+  modelCompilerNotice: null, modelDetail: null, modelFunctionLowering: "", modelIntegrator: "", modelParams: {}, selectedModelName: "",
 };
 
 /** The run settings that the library leaves open, as a page that has just been opened has them. */
@@ -331,6 +334,7 @@ export function modelDetailLoadedState(
     modelDetail: detail,
     seed: null,
     modelParams: modelDefaultParameters(detail),
+    modelFunctionLowering: compileConfiguration ? DEFAULT_MODEL_FUNCTION_LOWERING : "",
     modelIntegrator: compileConfiguration?.default_integrator ?? detail.integration_method,
     // A model with a compile configuration but no representable format gets
     // no format, so a compile is refused with the reasons instead of guessed.

@@ -8,7 +8,7 @@
 
 import { createHash } from "node:crypto";
 import { expect, test, type Page, type Request } from "@playwright/test";
-import type { CompileResponse, HardwareNumericContract, ModelCompileRequest } from "../src/api/types";
+import type { CompileResponse, HardwareNumericContract, ModelCompileRequest, ModelCosimReport } from "../src/api/types";
 import { hostTime } from "../src/hostTime";
 import { readCompileReplay } from "./compileReplay";
 
@@ -82,10 +82,50 @@ async function generate(page: Page): Promise<{
   const body = await compiled.json() as CompileResponse;
   const sha256 = createHash("sha256").update(body.verilog, "utf8").digest("hex");
   expect(sha256).toBe(body.compile_traceability.output.rtl_sha256);
+  const request = compiled.request().postDataJSON() as ModelCompileRequest;
+  expect(body.compile_traceability.source_payload).toMatchObject({ function_lowering: request.function_lowering });
+  expect(body.compile_configuration?.function_lowering).toBe(request.function_lowering);
   return {
-    request: compiled.request().postDataJSON() as ModelCompileRequest,
+    request,
     rtl: body.verilog, sha256, contract: body.compile_configuration?.numeric_contract,
   };
+}
+
+/**
+ * Drive the installed C and RTL tools from the page and check which circuit ran.
+ *
+ * @param page - The installed workbench.
+ * @param request - The settings submitted by Generate RTL.
+ * @param sha256 - The digest computed from the displayed circuit's source bytes.
+ * @returns The trace digest for the requested current.
+ */
+async function compareCircuit(page: Page, request: ModelCompileRequest, sha256: string): Promise<string> {
+  const [reply] = await Promise.all([
+    page.waitForResponse((response) => new URL(response.url()).pathname === "/api/models/cosim"
+      && response.request().method() === "POST"),
+    page.getByRole("button", { name: "Run selected model RTL co-simulation", exact: true }).click(),
+  ]);
+  expect(reply.ok(), await reply.text()).toBe(true);
+  expect(reply.request().postDataJSON()).toEqual({ ...request, current: experiment.current, n_steps: 128 });
+  const result = await reply.json() as ModelCosimReport;
+  expect(result).toMatchObject({
+    configuration: {
+      function_lowering: request.function_lowering,
+      numeric_contract: { function_lowering: request.function_lowering },
+    },
+    rtl: { source_sha256: sha256 }, sample_count: 128, bit_exact: true, first_mismatch: null,
+    stress: { bit_exact: true, first_mismatch: null },
+  });
+  expect(result.rtl.trace_sha256).toMatch(/^[0-9a-f]{64}$/);
+  expect(result.rtl.trace_sha256).toBe(result.reference.trace_sha256);
+  expect(result.stress?.sample_count).toBeGreaterThan(0);
+  expect(result.stress?.rtl_trace_sha256).toMatch(/^[0-9a-f]{64}$/);
+  expect(result.stress?.rtl_trace_sha256).toBe(result.stress?.reference_trace_sha256);
+  await expect(page.getByTestId("cosim-verdict")).toHaveText("RTL = bit-true C kernel");
+  const panel = page.getByRole("group", { name: "Selected model RTL co-simulation", exact: true });
+  await expect(panel).toContainText("compiled RTL match");
+  await expect(panel).toContainText(`trace ${result.rtl.trace_sha256.slice(0, 12)}`);
+  return result.rtl.trace_sha256;
 }
 
 /**
@@ -113,24 +153,28 @@ test("catalogue compiler settings survive project and session reopen", { tag: "@
   await saveFixture(page, origin, legacy);
   await openStudio(page, origin);
   await openProject(page, legacy);
+  const functions = page.getByRole("combobox", { name: "Functions", exact: true });
   const integrator = page.getByRole("combobox", { name: "Integrator", exact: true });
   const qFormat = page.getByRole("combobox", { name: "Q-format", exact: true });
   await expect(integrator).toHaveValue("euler");
   await expect(qFormat).toHaveValue("Q16.16");
   const note = page.getByTestId("model-compile-configuration").getByRole("status");
   await expect(note).toHaveText(/catalogue defaults for integrator euler and Q-format Q16.16/);
+  await expect(note).toContainText("No function choice was saved. Studio selected v2.");
+  await expect(functions).toHaveValue("v2");
   const euler = await generate(page);
-  expect(euler.request).toMatchObject({ model_name: "AdExNeuron", integrator: "euler", q_format: "Q16.16" });
+  expect(euler.request).toMatchObject({ model_name: "AdExNeuron", function_lowering: "v2", integrator: "euler", q_format: "Q16.16" });
 
   await integrator.selectOption("rk4");
+  await functions.selectOption("lut-v1");
   const authored = await generate(page);
-  expect(authored.request).toMatchObject({ model_name: "AdExNeuron", integrator: "rk4", q_format: "Q16.16" });
+  expect(authored.request).toMatchObject({ model_name: "AdExNeuron", function_lowering: "lut-v1", integrator: "rk4", q_format: "Q16.16" });
   expect(authored.sha256).not.toBe(euler.sha256);
   expect(await saveProject(page, project)).toBe(1);
   const stored = await page.request.get(origin + "/api/project/load/" + encodeURIComponent(project) + "?revision=1");
   expect(stored.ok()).toBe(true);
   expect(await stored.json()).toMatchObject({
-    revision: 1, state: { modelIntegrator: "rk4", modelQFormat: "Q16.16" },
+    revision: 1, state: { modelFunctionLowering: "lut-v1", modelIntegrator: "rk4", modelQFormat: "Q16.16" },
   });
 
   await page.getByRole("button", { name: "Save session", exact: true }).click();
@@ -139,16 +183,20 @@ test("catalogue compiler settings survive project and session reopen", { tag: "@
   await expect(page.getByRole("button", { name: `Open session ${project}`, exact: true })).toBeVisible();
 
   await integrator.selectOption("euler");
+  await functions.selectOption("v2");
   await openProject(page, project);
   await expect(integrator).toHaveValue("rk4");
+  await expect(functions).toHaveValue("lut-v1");
   await expect(note).toHaveCount(0);
   expect(await generate(page)).toEqual(authored);
 
   await page.reload();
   await openProject(page, legacy);
   await expect(integrator).toHaveValue("euler");
+  await expect(functions).toHaveValue("v2");
   await page.getByRole("button", { name: `Open session ${project}`, exact: true }).click();
   await expect(integrator).toHaveValue("rk4");
+  await expect(functions).toHaveValue("lut-v1");
   expect(await generate(page)).toEqual(authored);
 
   const cold = await browser.newPage();
@@ -157,24 +205,28 @@ test("catalogue compiler settings survive project and session reopen", { tag: "@
     await openProject(cold, project);
     await expect(cold.getByRole("combobox", { name: "Integrator", exact: true })).toHaveValue("rk4");
     await expect(cold.getByRole("combobox", { name: "Q-format", exact: true })).toHaveValue("Q16.16");
+    await expect(cold.getByRole("combobox", { name: "Functions", exact: true })).toHaveValue("lut-v1");
     expect(await generate(cold)).toEqual(authored);
   } finally {
     await cold.close();
   }
   await openProject(page, project);
   await expect(integrator).toHaveValue("rk4");
+  await expect(functions).toHaveValue("lut-v1");
   await integrator.selectOption("euler");
+  await functions.selectOption("v2");
   expect(await saveProject(page, project)).toBe(2);
-  for (const [revision, expected] of [[1, "rk4"], [2, "euler"]] as const) {
+  for (const [revision, expected, lowering] of [[1, "rk4", "lut-v1"], [2, "euler", "v2"]] as const) {
     const historical = await page.request.get(
       `${origin}/api/project/load/${encodeURIComponent(project)}?revision=${revision}`,
     );
     expect(historical.ok()).toBe(true);
     expect(await historical.json()).toMatchObject({
-      revision, state: { modelIntegrator: expected, modelQFormat: "Q16.16" },
+      revision, state: { modelFunctionLowering: lowering, modelIntegrator: expected, modelQFormat: "Q16.16" },
     });
   }
   await integrator.selectOption("rk4");
+  await functions.selectOption("lut-v1");
   expect(await saveProject(page, project)).toBe(3);
   await testInfo.attach("compiler-project-proof", {
     body: JSON.stringify({
@@ -188,11 +240,15 @@ test("catalogue compiler settings survive project and session reopen", { tag: "@
 test("catalogue compiler settings retain an unsupported saved choice", { tag: "@installed-journey:compiler-unsupported-choice" }, async ({ page, baseURL }) => {
   const origin = new URL(baseURL ?? "").origin;
   const name = `compiler-unavailable-${Date.now()}`;
-  await saveFixture(page, origin, name, { modelIntegrator: "historic", modelQFormat: "Q8.8" });
+  await saveFixture(page, origin, name, { modelFunctionLowering: "future", modelIntegrator: "historic", modelQFormat: "Q8.8" });
   await openStudio(page, origin);
   await openProject(page, name);
+  const functions = page.getByRole("combobox", { name: "Functions", exact: true });
   const integrator = page.getByRole("combobox", { name: "Integrator", exact: true });
   const qFormat = page.getByRole("combobox", { name: "Q-format", exact: true });
+  await expect(functions).toHaveValue("future");
+  await expect(functions.locator("option:checked")).toHaveText("future (unavailable)");
+  await expect(functions.locator("option:checked")).toBeDisabled();
   await expect(integrator).toHaveValue("historic");
   await expect(integrator.locator("option:checked")).toHaveText("historic (unavailable)");
   await expect(qFormat).toHaveValue("Q8.8");
@@ -203,13 +259,16 @@ test("catalogue compiler settings retain an unsupported saved choice", { tag: "@
   });
   const generateRtl = page.getByRole("button", { name: "Generate RTL", exact: true });
   await generateRtl.click();
+  await expect(page.getByRole("alert").filter({ hasText: "Function lowering future is unavailable" })).toBeVisible();
+  await functions.selectOption("lut-v1");
+  await generateRtl.click();
   await expect(page.getByRole("alert").filter({ hasText: "Integrator historic is not declared" })).toBeVisible();
   await integrator.selectOption("rk4");
   await generateRtl.click();
   await expect(page.getByRole("alert").filter({ hasText: "Q-format Q8.8 is not offered" })).toBeVisible();
   expect(sent).toBe(0);
   await qFormat.selectOption("Q16.16");
-  expect((await generate(page)).request).toMatchObject({ integrator: "rk4", q_format: "Q16.16" });
+  expect((await generate(page)).request).toMatchObject({ function_lowering: "lut-v1", integrator: "rk4", q_format: "Q16.16" });
 });
 
 test("a compiled resonator shows the error of each function and retires it on an edit", {
@@ -226,10 +285,21 @@ test("a compiled resonator shows the error of each function and retires it on an
   const format = page.getByRole("combobox", { name: "Q-format", exact: true });
   const report = page.getByRole("group", { name: "Function accuracy", exact: true });
   await expect(frequency).toHaveValue("10");
+  const functions = page.getByRole("combobox", { name: "Functions", exact: true });
+  await expect(functions).toHaveValue("v2");
   const circuits = new Set<string>();
-  for (const [qFormat, omega, code, scale] of [
-    ["Q8.8", 10, 30, 256], ["Q8.8", 5, 15, 256], ["Q16.16", 10, 6550, 65536],
+  const traces = new Set<string>();
+  for (const [qFormat, omega, code, scale, lowering] of [
+    ["Q8.8", 10, 30, 256, "v2"], ["Q8.8", 5, 15, 256, "v2"],
+    ["Q8.8", 5, 15, 256, "lut-v1"], ["Q8.8", 10, 30, 256, "lut-v1"],
+    ["Q16.16", 10, 6550, 65536, "v2"], ["Q16.16", 10, 6550, 65536, "lut-v1"],
   ] as const) {
+    if (await functions.inputValue() !== lowering) {
+      await functions.selectOption(lowering);
+      await expect(report).toHaveCount(0);
+      await expect(page.getByTestId("cosim-verdict")).toHaveCount(0);
+    }
+    await expect(functions).toHaveValue(lowering);
     if (await format.inputValue() !== qFormat) {
       await format.selectOption(qFormat);
       await expect(report).toHaveCount(0);
@@ -241,24 +311,26 @@ test("a compiled resonator shows the error of each function and retires it on an
     await expect(format).toHaveValue(qFormat);
     await expect(frequency).toHaveValue(String(omega));
     const { request, rtl, sha256, contract } = await generate(page);
-    expect(request).toMatchObject({ model_name: "ResonateAndFireNeuron", params: { omega }, q_format: qFormat });
+    expect(request).toMatchObject({ model_name: "ResonateAndFireNeuron", params: { omega }, function_lowering: lowering, q_format: qFormat });
     circuits.add(sha256);
-    expect(contract).toMatchObject({ q_format: qFormat, function_lowering: "v2" });
+    expect(contract).toMatchObject({ q_format: qFormat, function_lowering: lowering });
     const calls = contract?.function_calls ?? [];
     expect(calls).toHaveLength(6);
     const sine = calls.filter((call) => call.function === "sin");
     expect(sine.map((call) => call.location)).toEqual(["equation x", "equation y"]);
-    // The unit rounds the sine of the one operand to the nearest code.
+    // The unit rounds to the nearest code. The first positive sine table bin holds zero.
     const exact = Math.sin(code / scale) * scale;
+    const implemented = lowering === "v2" ? Math.round(exact) : 0;
     for (const call of sine) {
       expect(call.accuracy?.max_error_at_inputs).toEqual([code / scale]);
-      expect(call.accuracy?.max_error).toBeCloseTo(Math.abs(Math.round(exact) - exact) / scale, 12);
-      expect(call.accuracy?.max_error_lsb).toBeCloseTo(Math.abs(Math.round(exact) - exact), 8);
+      expect(call.accuracy?.max_error).toBeCloseTo(Math.abs(implemented - exact) / scale, 12);
+      expect(call.accuracy?.max_error_lsb).toBeCloseTo(Math.abs(implemented - exact), 8);
     }
 
     const summary = report.locator("summary");
-    await expect(summary).toContainText(`${qFormat} · v2`);
-    await expect(summary).not.toContainText("Error above 1 LSB");
+    await expect(summary).toContainText(`${qFormat} · ${lowering}`);
+    if (lowering === "v2") await expect(summary).not.toContainText("Error above 1 LSB");
+    else await expect(summary).toContainText("Error above 1 LSB");
     const simulations: string[] = [];
     const onRequest = (item: Request) => {
       const path = new URL(item.url()).pathname;
@@ -275,7 +347,9 @@ test("a compiled resonator shows the error of each function and retires it on an
       await expect(report).not.toHaveAttribute("open", "");
     }
     await summary.click();
-    await expect(report.getByText("--function-lowering v2", { exact: true })).toHaveCount(0);
+    const advice = report.getByText("--function-lowering v2", { exact: true });
+    if (lowering === "v2") await expect(advice).toHaveCount(0);
+    else await expect(advice).toBeVisible();
     const rows = report.getByRole("listitem");
     await expect(rows).toHaveCount(6);
     for (const [i, call] of calls.entries()) {
@@ -319,8 +393,10 @@ test("a compiled resonator shows the error of each function and retires it on an
     await expect.poll(async () => (await editor.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(96);
     await summary.scrollIntoViewIfNeeded();
     await expect(summary).toBeInViewport({ ratio: 1 });
+    if (qFormat === "Q16.16") traces.add(await compareCircuit(page, request, sha256));
     expect(simulations).toEqual([]);
     page.off("request", onRequest);
   }
-  expect(circuits.size).toBe(3);
+  expect(circuits.size).toBe(6);
+  expect(traces.size).toBe(2);
 });

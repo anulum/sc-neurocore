@@ -32,6 +32,7 @@ from sc_neurocore.studio.bit_true_execution import (
 from sc_neurocore.studio.model_compile_configuration import (
     ResolvedModelCompileConfiguration,
 )
+from sc_neurocore.studio.model_numeric_contracts import DEFAULT_FUNCTION_LOWERING
 
 STUDIO_COSIM_PARITY_SCHEMA_VERSION = "studio.cosim-parity.v1"
 BIT_TRUE_COSIM_INTEGRATORS = frozenset({"euler", "map"})
@@ -171,10 +172,28 @@ def run_model_cosim(
 ) -> ModelCosimExecution:
     """Compile and compare real C-reference and RTL state traces step by step.
 
-    The requested constant ``current`` runs for ``n_steps`` model steps, then the
-    :func:`stress_schedule` runs in the same simulation; ``bit_exact`` holds
-    only when both traces agree. ``current`` must lie inside the Q-format's
-    range, since an input word outside it would wrap.
+    Parameters
+    ----------
+    configuration : ResolvedModelCompileConfiguration
+        Catalogue neuron and the arithmetic shared by the circuit and C kernel.
+    current : float
+        Constant stimulus in the model's input units, within the Q-format's range.
+    n_steps : int
+        Number of steps at that current, from 1 to 2048. The stress schedule
+        follows in the same simulation.
+
+    Returns
+    -------
+    ModelCosimExecution
+        Sources, traces and the report. Each row holds the spike and every
+        state word. Both schedules must agree for ``bit_exact`` to hold.
+
+    Raises
+    ------
+    ValueError
+        The method, current, step count or word size cannot be used.
+    RuntimeError
+        A required tool is unavailable, fails or produces an incomplete trace.
     """
     if configuration.integrator not in BIT_TRUE_COSIM_INTEGRATORS:
         supported = ", ".join(sorted(BIT_TRUE_COSIM_INTEGRATORS))
@@ -188,6 +207,7 @@ def run_model_cosim(
         q_format=configuration.q_format,
         module_name=configuration.module_name,
         configuration=configuration.to_public_dict(),
+        function_lowering=configuration.function_lowering,
         current=current,
         n_steps=n_steps,
     )
@@ -202,6 +222,7 @@ def run_equation_cosim(
     configuration: Mapping[str, object],
     current: float,
     n_steps: int,
+    function_lowering: str = DEFAULT_FUNCTION_LOWERING,
 ) -> ModelCosimExecution:
     """Compare fixed-point equation RTL with the generated C kernel.
 
@@ -222,6 +243,8 @@ def run_equation_cosim(
     n_steps : int
         Number of model steps of the constant-current run, from 1 to 2048. The
         RTL takes ``neuron.substeps`` clocks for each of them.
+    function_lowering : str, default=DEFAULT_FUNCTION_LOWERING
+        Function units or tables to generate in the C reference, matching the RTL.
 
     Returns
     -------
@@ -264,6 +287,7 @@ def run_equation_cosim(
         requested + stress,
         data_width=q_format.total_bits,
         fraction=q_format.fraction_bits,
+        function_lowering=function_lowering,
         tools=tools,
     )
     rtl_output, reference_output = simulation.rtl_output, simulation.reference_output
@@ -353,12 +377,13 @@ def simulate_phases(
     fraction: int,
     overflow: str = "saturate",
     rounding: str = "truncate",
+    function_lowering: str = DEFAULT_FUNCTION_LOWERING,
     tools: dict[str, str | None] | None = None,
 ) -> PhaseSimulation:
     """Run ``rtl_source`` under Icarus and the generated C kernel through ``phases``.
 
     ``rtl_source`` must be the RTL of ``neuron`` compiled at the same word,
-    overflow and rounding the kernel is generated with. Each prints one row per
+    overflow, rounding and function implementation as the kernel. Each prints one row per
     model step: the spike and every state word. The RTL takes one clock for each
     of the ``neuron.substeps`` inner steps, the kernel takes them in one call.
 
@@ -380,6 +405,8 @@ def simulate_phases(
         Overflow policy of the kernel.
     rounding : str, default="truncate"
         Rounding policy of the kernel.
+    function_lowering : str, default=DEFAULT_FUNCTION_LOWERING
+        Use the same function units (``v2``) or tables (``lut-v1``) as the RTL.
     tools : dict[str, str | None] | None, default=None
         Paths of the native tools; looked up when omitted.
 
@@ -413,6 +440,7 @@ def simulate_phases(
         fraction=fraction,
         overflow=overflow,
         rounding=rounding,
+        function_lowering=function_lowering,
     )
     testbench = _rtl_testbench(neuron, module_name, phases, data_width)
     c_source = reference_source + "\n" + _c_main(neuron, module_name, phases, data_width)

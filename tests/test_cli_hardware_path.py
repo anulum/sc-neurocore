@@ -10,14 +10,19 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import os
 import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
 from sc_neurocore.cli.commands.hardware_path import parse_params
 from tests.cli_test_support import run_cli
+from tools.host_limits import time_limit
 
 HAS_SYNTHESIS = all(shutil.which(tool) for tool in ("gcc", "iverilog", "vvp", "yosys"))
 needs_synthesis = pytest.mark.skipif(
@@ -26,8 +31,28 @@ needs_synthesis = pytest.mark.skipif(
 
 
 @needs_synthesis
-def test_a_completed_path_exits_zero(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """A real model runs to synthesis; the summary and the manifest path are printed."""
+@pytest.mark.parametrize(
+    ("options", "expected"), [((), "v2"), (("--function-lowering", "lut-v1"), "lut-v1")]
+)
+def test_a_completed_path_exits_zero(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    options: tuple[str, ...],
+    expected: str,
+) -> None:
+    """Follow the chosen hardware through compilation, C comparison and synthesis.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Empty parent directory for the hardware record.
+    capsys : pytest.CaptureFixture[str]
+        Output of the public command.
+    options : tuple[str, ...]
+        Command-line choice, empty when the user accepts the default.
+    expected : str
+        Implementation that every recorded stage must use.
+    """
     out = tmp_path / "out"
     status = run_cli(
         "hardware-path",
@@ -50,6 +75,7 @@ def test_a_completed_path_exits_zero(tmp_path: Path, capsys: pytest.CaptureFixtu
         "xilinx",
         "--module-name",
         "lapicque_demo",
+        *options,
     )
     output = capsys.readouterr().out
     assert status == 0
@@ -59,6 +85,67 @@ def test_a_completed_path_exits_zero(tmp_path: Path, capsys: pytest.CaptureFixtu
     assert manifest["request"]["current"] == 5.0
     assert manifest["request"]["n_steps"] == 12
     assert "rtl/lapicque_demo.v" in manifest["artifacts"]
+    assert manifest["request"]["function_lowering"] == expected
+    digest = hashlib.sha256((out / "rtl/lapicque_demo.v").read_bytes()).hexdigest()
+    configuration = json.loads((out / "rtl/configuration.json").read_text(encoding="utf-8"))
+    trace = json.loads((out / "rtl/compile_traceability.json").read_text(encoding="utf-8"))
+    comparison = json.loads((out / "cosim/report.json").read_text(encoding="utf-8"))
+    guarantees = json.loads((out / "guarantees.json").read_text(encoding="utf-8"))
+    assert (
+        configuration["function_lowering"]
+        == configuration["numeric_contract"]["function_lowering"]
+        == expected
+    )
+    assert trace["source_payload"]["function_lowering"] == expected
+    assert comparison["configuration"] == configuration
+    assert comparison["bit_exact"] is True
+    assert comparison["rtl"]["trace_sha256"] == comparison["reference"]["trace_sha256"]
+    assert trace["output"]["rtl_sha256"] == comparison["rtl"]["source_sha256"] == digest
+    assert guarantees["rtl_sha256"] == digest
+    assert guarantees["guarantees"][0]["function_lowering"] == expected
+    assert guarantees["guarantees"][1]["run_parameters"]["function_lowering"] == expected
+
+
+@pytest.mark.parametrize("other", [("--list",), ("--equation", "model.json")])
+def test_only_a_catalogue_run_takes_the_function_choice(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], other: tuple[str, ...]
+) -> None:
+    """Refuse an option the command cannot honour before creating an output.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Parent directory that must stay empty.
+    capsys : pytest.CaptureFixture[str]
+        Output of the public command.
+    other : tuple[str, ...]
+        Non-catalogue-run mode.
+    """
+    out = tmp_path / "unused"
+    assert run_cli("hardware-path", *other, "--function-lowering", "v2", "-o", str(out)) == 1
+    assert "--function-lowering requires a catalogue model run" in capsys.readouterr().out
+    assert not out.exists()
+
+
+def test_an_unknown_function_choice_is_a_usage_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Reject an unrecognised choice without synthesising another circuit.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Parent directory that must stay empty.
+    capsys : pytest.CaptureFixture[str]
+        Parser output.
+    """
+    out = tmp_path / "unused"
+    with pytest.raises(SystemExit) as caught:
+        run_cli("hardware-path", "LapicqueNeuron", "--function-lowering", "v3", "-o", str(out))
+    assert caught.value.code == 2
+    error = capsys.readouterr().err
+    assert "--function-lowering" in error and "v3" in error
+    assert not out.exists()
 
 
 def test_a_refusal_exits_one_and_names_the_record(
@@ -127,13 +214,31 @@ def test_parameter_overrides_parse_into_numbers() -> None:
     assert parse_params(None) == {}
 
 
-def test_list_names_supported_and_refused_models(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """``--list`` prints each model's verdict on this host and the count."""
-    monkeypatch.setenv("PATH", str(tmp_path))
-    assert run_cli("hardware-path", "--list", "LapicqueNeuron", "ATypeKNeuron") == 0
-    output = capsys.readouterr().out
+def test_list_names_supported_and_refused_models(tmp_path: Path) -> None:
+    """Run the actual CLI in a process that has no synthesis tools.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Empty executable search directory for this child alone.
+    """
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "sc_neurocore.cli",
+            "hardware-path",
+            "--list",
+            "LapicqueNeuron",
+            "ATypeKNeuron",
+        ],
+        env={**os.environ, "PATH": str(tmp_path)},
+        capture_output=True,
+        text=True,
+        timeout=time_limit(600),
+        check=True,
+    )
+    output = result.stdout
     assert (
         "LapicqueNeuron: refused, cosimulate: co-simulation needs iverilog, vvp, gcc, "
         "which is not installed"
@@ -152,9 +257,23 @@ def test_list_on_a_host_with_the_tools(capsys: pytest.CaptureFixture[str]) -> No
 
 
 def test_help_lists_the_options(capsys: pytest.CaptureFixture[str]) -> None:
-    """The command's help names its options and the list mode."""
+    """The command's help names its options and the list mode.
+
+    Parameters
+    ----------
+    capsys : pytest.CaptureFixture[str]
+        Capture the command's usage text.
+    """
     with pytest.raises(SystemExit, match="0"):
         run_cli("hardware-path", "--help")
     output = capsys.readouterr().out
-    for option in ("--list", "--q-format", "--integrator", "--params", "--steps", "--target"):
+    for option in (
+        "--list",
+        "--q-format",
+        "--integrator",
+        "--function-lowering",
+        "--params",
+        "--steps",
+        "--target",
+    ):
         assert option in output

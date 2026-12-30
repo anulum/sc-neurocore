@@ -117,6 +117,46 @@ describe("Studio compiler state", () => {
     expect(restored.compileTraceability).toEqual(response.compile_traceability);
   });
 
+  it("refuses a successful compile or comparison for the other function implementation", async () => {
+    const tables = {
+      model_name: "AdExNeuron", integrator: "euler", q_format: "Q16.16", params: {},
+      function_lowering: "lut-v1" as const,
+    };
+    const units = { ...tables, function_lowering: "v2" as const };
+    const replay = { route: "/api/models/compile" as const, body: units };
+    const earlier = await compileModelVerilog(tables);
+    const requested = await compileModelVerilog(units);
+    const compared = await cosimModelVerilog({ ...tables, current: 10, n_steps: 32 });
+    expect(compared.bit_exact).toBe(true);
+    expect(compared.rtl.source_sha256).toBe(earlier.compile_traceability.output.rtl_sha256);
+    expect(earlier.verilog).not.toBe(requested.verilog);
+    expect(compilerVerilogLoadedState(requested, replay).verilogSrc).toBe(requested.verilog);
+    expect(compilerCosimLoadedState(compared, tables).cosimResult).toBe(compared);
+    expect(() => compilerVerilogLoadedState(earlier, replay)).toThrow(/did not confirm.*v2/);
+    expect(() => compilerCosimLoadedState(compared, units)).toThrow(/did not confirm.*v2/);
+
+    // Keep the service's actual documents but mix the contracts or the compile records.
+    const mixed = { ...compared, configuration: {
+      ...compared.configuration, numeric_contract: requested.compile_configuration?.numeric_contract,
+    } };
+    expect(() => compilerCosimLoadedState(mixed, tables)).toThrow(/did not confirm.*lut-v1/);
+    const stale = { ...requested, compile_traceability: earlier.compile_traceability };
+    expect(() => compilerVerilogLoadedState(stale, replay)).toThrow(/record does not confirm.*v2/);
+
+    // The earlier service returned a numeric contract without recording the choice.
+    const { function_lowering, ...older } = compared.configuration;
+    expect(function_lowering).toBe("lut-v1");
+    expect(() => compilerCosimLoadedState({ ...compared, configuration: older }, tables))
+      .toThrow(/Check the Studio service version/);
+    const source = requested.compile_traceability.source_payload;
+    if (!("function_lowering" in source)) throw new Error("Missing catalogue function choice");
+    const { function_lowering: choice, ...unsignedChoice } = source;
+    expect(choice).toBe("v2");
+    const record = { ...requested.compile_traceability, source_payload: unsignedChoice };
+    expect(() => compilerVerilogLoadedState({ ...requested, compile_traceability: record }, replay))
+      .toThrow(/record does not confirm.*v2/);
+  });
+
   it("loads the measurements of the circuit whose signals were compared and clears stale evidence", async () => {
     const model = {
       model_name: "AdaptiveThresholdIFNeuron", integrator: "map", q_format: "Q8.8", params: {},
@@ -136,7 +176,7 @@ describe("Studio compiler state", () => {
     expect(report.rtl.trace_sha256).toBe(report.reference.trace_sha256);
     expect(report.stress?.bit_exact).toBe(true);
     expect(report.stress?.rtl_trace_sha256).toBe(report.stress?.reference_trace_sha256);
-    expect(compilerCosimLoadedState(report)).toEqual({
+    expect(compilerCosimLoadedState(report, model)).toEqual({
       cosimResult: report,
       isSimulating: false,
     });

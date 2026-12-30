@@ -52,6 +52,7 @@ function source(overrides: Partial<StudioGuidedFlowSource> = {}): StudioGuidedFl
     verilogSrc: "", svSource: "", irText: "", irRequestKey: null, irResult: null,
     analysisExperimentKey: null,
     modelQFormat: "Q8.8",
+    modelFunctionLowering: "v2",
     modelIntegrator: "euler",
     bifResult: null,
     charResult: null,

@@ -15,7 +15,7 @@ import { formatReading } from "../plotAccessibility";
 import { useStudioStore } from "../stores/studio";
 import { drawnSeedOnView } from "../stores/studioHeavyAnalysis";
 import { modelParameterKind } from "../modelSelectionStoreState";
-import { qFormatRefusals } from "../modelCompileConfig";
+import { DEFAULT_MODEL_FUNCTION_LOWERING, isFunctionLowering, qFormatRefusals } from "../modelCompileConfig";
 
 /**
  * Bounds and a step for a parameter whose model declared none.
@@ -179,10 +179,12 @@ export default function ParameterSliders() {
   const {
     sourceMode, modelDetail, modelParams, setModelParam,
     modelIntegrator, modelQFormat, modelCompilerNotice, setModelIntegrator, setModelQFormat,
+    modelFunctionLowering: savedLowering, setModelFunctionLowering,
     odeParams, odeInit, setOdeParam, setOdeInit,
     current, dt, duration, protocol, frequencyHz, seed, trial,
     setCurrent, setDt, setDuration, setProtocol, setFrequencyHz, setSeed, setTrial, keepTrial,
   } = useStudioStore();
+  const modelFunctionLowering = savedLowering || DEFAULT_MODEL_FUNCTION_LOWERING;
   const drawnSeed = useStudioStore(drawnSeedOnView);
   const seedField = useRef<HTMLInputElement>(null);
   const macro = sourceMode === "model" ? modelDetail?.macro_step : null;
@@ -267,6 +269,24 @@ export default function ParameterSliders() {
                     ))}
                   </select>
                 </div>
+                <label className="slider-row">
+                  <span className="slider-label">Functions</span>
+                  <select
+                    aria-label="Functions"
+                    aria-describedby="model-function-note"
+                    value={modelFunctionLowering}
+                    onChange={(event) => { setModelFunctionLowering(event.currentTarget.value); }}
+                  >
+                    {!isFunctionLowering(modelFunctionLowering) && (
+                      <option value={modelFunctionLowering} disabled>{modelFunctionLowering} (unavailable)</option>
+                    )}
+                    <option value="v2">v2 · Function units</option>
+                    <option value="lut-v1">lut-v1 · Tables</option>
+                  </select>
+                </label>
+                <p className="panel-note" id="model-function-note">
+                  Use v2 for precision or lut-v1 for smaller circuits. RTL and the C reference use the same setting.
+                </p>
                 {modelCompilerNotice && <p className="panel-note" role="status">{modelCompilerNotice}</p>}
                 {qFormatRefusals(modelDetail.compile_configuration).map(({ qFormat, refusal }) => (
                   <div key={qFormat} className="slider-value" data-testid="q-format-refusal">

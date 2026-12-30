@@ -138,8 +138,10 @@ While an analysis started from the toolbar still runs, the analyse step waits
 for it, so that the same curve is not computed twice. It does not wait for an
 analysis whose state is unknown, because such an analysis may never end.
 When RTL compilation is refused, the compile step shows the compiler's reason
-and offers a retry. Changing the catalogue integrator or Q-format makes the
-guided step reflect the new configuration.
+and offers a retry. Changing the catalogue integrator, Q-format or
+[function implementation](numeric-contract.md#choose-the-circuit-for-each-function)
+clears the previous RTL and co-simulation result. Generate RTL again before
+running the next comparison.
 
 Changing the synthesis target clears the previous target’s result and retry
 message. The bit-exact co-simulation stays valid for unchanged RTL. If a

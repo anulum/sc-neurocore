@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7121
+expected_file_count = 7123
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -28543,3 +28543,11 @@ rationale = "Run the hub notebook and verify the network index it writes."
 [[file]]
 path = "tests/test_withdrawn_interfaces.py"
 rationale = "Check the import behaviour and package data after the simulated adapters and weight loader leave."
+
+[[file]]
+path = "src/sc_neurocore/studio/model_numeric_contracts.py"
+rationale = "Determine which fixed-point formats Studio offers for each model and when C can mirror the circuit."
+
+[[file]]
+path = "tests/test_studio_catalogue_function_choice.py"
+rationale = "Compare the catalogue model selected in Studio with its Verilog, C reference and recorded configuration."

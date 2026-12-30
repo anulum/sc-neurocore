@@ -18,7 +18,7 @@ import { startCandidateTestServer, type CandidateTestServer } from "../candidate
 import { restoreModelCompilerChoices, type SavedModelCompilerChoices } from "../modelCompilerPersistence";
 import { modelDetailLoadedState } from "../modelSelectionStoreState";
 import { useStudioStore } from "../stores/studio";
-import { studioStageExperimentKey } from "../stores/studioStageFailure";
+import { currentStudioStageFailure, studioStageExperimentKey } from "../stores/studioStageFailure";
 import ParameterSliders, { boundsHolding, sliderBounds } from "./ParameterSliders";
 import { hostTime } from "../hostTime";
 
@@ -178,8 +178,8 @@ async function simulation() {
 }
 
 it("recovers unavailable saved compiler settings with supported choices", async () => {
-  await openModel("AdExNeuron", { modelIntegrator: "heun", modelQFormat: "Q8.8" });
-  for (const [label, value] of [["Integrator", "heun"], ["Q-format", "Q8.8"]] as const) {
+  await openModel("AdExNeuron", { modelIntegrator: "heun", modelQFormat: "Q8.8", modelFunctionLowering: "future" });
+  for (const [label, value] of [["Integrator", "heun"], ["Q-format", "Q8.8"], ["Functions", "future"]] as const) {
     const selected = dropdown(label).selectedOptions[0];
     expect(selected?.value).toBe(value);
     expect(selected?.disabled).toBe(true);
@@ -188,8 +188,34 @@ it("recovers unavailable saved compiler settings with supported choices", async 
   expect(container.querySelector('[data-testid="q-format-refusal"]')?.textContent).toContain("Q8.8 not offered");
   await choose("Integrator", "rk4");
   await choose("Q-format", "Q16.16");
-  expect(useStudioStore.getState()).toMatchObject({ modelIntegrator: "rk4", modelQFormat: "Q16.16" });
+  await act(async () => { await useStudioStore.getState().runCompile(); });
+  expect(currentStudioStageFailure(useStudioStore.getState())).toMatchObject({
+    stage: "compile", message: "Function lowering future is unavailable. Choose v2 or lut-v1.",
+  });
+  await choose("Functions", "lut-v1");
+  expect(currentStudioStageFailure(useStudioStore.getState())).toBeNull();
+  expect(useStudioStore.getState()).toMatchObject({
+    modelIntegrator: "rk4", modelQFormat: "Q16.16", modelFunctionLowering: "lut-v1",
+  });
   expect(container.textContent).not.toContain("(unavailable)");
+});
+
+it("names the new default on an older project and lets the reader recover the table circuit", async () => {
+  await openModel("ResonateAndFireNeuron", { modelIntegrator: "map", modelQFormat: "Q16.16" });
+  const functions = dropdown("Functions");
+  expect(functions.value).toBe("v2");
+  expect(container.querySelector('[role="status"]')?.textContent).toContain("Choose lut-v1");
+  const experiment = studioStageExperimentKey(useStudioStore.getState());
+  expect(experiment).not.toBeNull();
+  await choose("Functions", "lut-v1");
+  expect(functions.value).toBe("lut-v1");
+  expect(container.querySelector('[role="status"]')).toBeNull();
+  const updated = studioStageExperimentKey(useStudioStore.getState());
+  expect(updated).not.toBeNull();
+  // A circuit change does not change the floating-point simulation.
+  expect(updated).toBe(experiment);
+  await choose("Functions", "v2");
+  expect(studioStageExperimentKey(useStudioStore.getState())).toBe(experiment);
 });
 
 it("clears the legacy defaults notice when the reader selects a Q-format", async () => {

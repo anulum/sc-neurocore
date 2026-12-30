@@ -21,7 +21,8 @@ export type StudioEditableWork = Omit<StudioProjectSnapshotInput & SavedModelCom
 const EDITABLE: Record<keyof StudioEditableWork, true> = {
   equations: true, threshold: true, reset: true, detection: true, odeParams: true, odeInit: true,
   equationIrConfig: true,
-  modelParams: true, modelIntegrator: true, modelQFormat: true, dt: true, duration: true, current: true,
+  modelParams: true, modelFunctionLowering: true, modelIntegrator: true, modelQFormat: true,
+  dt: true, duration: true, current: true,
   protocol: true, frequencyHz: true, seed: true, trial: true, graphPopulations: true, graphProjections: true,
   synthTarget: true, trainingConfig: true, candidates: true,
 };

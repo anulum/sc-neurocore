@@ -11,9 +11,10 @@
 :func:`model_guarantee_summary` uses the classes of
 :data:`~sc_neurocore.compiler.guarantee_summary.GUARANTEE_CLASSES`: the
 co-simulation is ``CO-SIMULATED ONLY``; the model's catalogue formal job
-(:func:`formal_guarantee`) is ``FORMAL`` only when its RTL file holds the
-emitted circuit byte for byte, ``PROVEN AT OTHER PARAMETERS`` otherwise,
-and ``NONE`` when the model has no job. No formal job is run here. The
+(:func:`formal_guarantee`) is ``FORMAL`` only when its circuit matches the
+emitted RTL after accounting for the final newline and the function choice
+in the header comment. A different circuit is ``PROVEN AT OTHER PARAMETERS``.
+A missing job gives ``NONE``. No formal job is run here. The
 readiness labels (:func:`readiness_labels`) come from the sealed
 ``verified_readiness.json``. The hardware path's guarantee stage consumes this
 classification; it does not own it.
@@ -55,16 +56,16 @@ def model_guarantee_summary(
         The resolved model configuration.
     verilog : str
         The RTL emitted for it.
-    cosim_report : Mapping
+    cosim_report : Mapping[str, Any]
         Its bit-exact ``studio.cosim-parity.v1`` report.
-    formal_inventory : Path, optional
+    formal_inventory : Path, default=FORMAL_INVENTORY
         The catalogue formal inventory.
-    readiness_seal : Path, optional
+    readiness_seal : Path, default=SEAL_PATH
         The sealed verified-readiness record.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         Schema, model, RTL digest, the co-simulation and formal guarantee
         entries, the readiness labels and the number of entries per class of
         :data:`~sc_neurocore.compiler.guarantee_summary.GUARANTEE_CLASSES`.
@@ -77,6 +78,7 @@ def model_guarantee_summary(
         "statement": boundary["statement"],
         "not_covered": list(boundary["not_covered"]),
         "q_format": configuration.q_format.q_label,
+        "function_lowering": configuration.function_lowering,
         "stimulus": cosim_report["stimulus"],
         "stress_sample_count": cosim_report["stress"]["sample_count"],
         "report": "cosim/report.json",
@@ -85,6 +87,7 @@ def model_guarantee_summary(
         "module": configuration.module_name,
         "schema": configuration.schema_name,
         "q_format": configuration.q_format.q_label,
+        "function_lowering": configuration.function_lowering,
         "integrator": configuration.integrator,
         "dt": configuration.dt,
         "params": dict(configuration.params),
@@ -135,15 +138,15 @@ def formal_guarantee(
         The catalogue model.
     verilog : str
         The emitted RTL.
-    run_parameters : Mapping
+    run_parameters : Mapping[str, object]
         This run's ``module``, ``schema`` and ``q_format`` (compared with the
         job's ``module``, ``profile`` and ``q_format``) and its other settings.
-    inventory : Path, optional
+    inventory : Path, default=FORMAL_INVENTORY
         ``hdl/formal/catalogue/inventory.json``; job RTL files are read beside it.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         A ``FORMAL``, ``PROVEN AT OTHER PARAMETERS`` or ``NONE`` entry with the
         reason; the first two carry the job and both parameter sets.
     """
@@ -198,12 +201,13 @@ def formal_guarantee(
             "job_rtl": job_rtl.name,
         }
     if identical:
-        reason = "the job's RTL file is byte-identical to the emitted RTL as the emitter writes it"
         if renamed:
-            reason += (
-                ", apart from the function lowering that its comment names; "
-                "nothing in this circuit depends on it"
+            reason = (
+                "the job's RTL file matches the catalogue emitter's output apart from "
+                "the function lowering that its comment names"
             )
+        else:
+            reason = "the job's RTL file is byte-identical to the catalogue emitter's output"
     else:
         if renamed:
             differs.append("function_lowering")
@@ -250,12 +254,12 @@ def readiness_labels(model_name: str, seal: Path = SEAL_PATH) -> dict[str, Any]:
     ----------
     model_name : str
         The catalogue model.
-    seal : Path, optional
+    seal : Path, default=SEAL_PATH
         The sealed ``verified_readiness.json``.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         ``source`` (``sealed`` or ``unsealed``), the verified ``profile``,
         ``science_label`` and ``silicon_label``, every facet's status and, for
         an unsealed record, the reason.
@@ -279,7 +283,7 @@ def render_model_guarantee_text(summary: Mapping[str, Any]) -> str:
 
     Parameters
     ----------
-    summary : Mapping
+    summary : Mapping[str, Any]
         A summary returned by :func:`model_guarantee_summary`.
 
     Returns

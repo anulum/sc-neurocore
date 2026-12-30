@@ -19,6 +19,7 @@ import hashlib
 import json
 from collections.abc import Mapping
 
+from sc_neurocore.compiler.verilog_compiler_config import FUNCTION_LOWERINGS
 from sc_neurocore.refusals import AuthoredRefusal
 from sc_neurocore.studio.compile_traceability import (
     STUDIO_COMPILE_TRACEABILITY_SCHEMA_VERSION,
@@ -28,6 +29,7 @@ from sc_neurocore.studio.compile_traceability import (
 #: Fields of a catalogue model that the compiled and the simulated circuit share.
 _SHARED_FIELDS = (
     "dt",
+    "function_lowering",
     "integrator",
     "model_name",
     "q_format",
@@ -135,6 +137,19 @@ def _require_matching_model_configuration(
         if configuration.get(key) != source_payload.get(key):
             raise AuthoredRefusal(
                 f"Selected RTL compile/co-simulation field {key!r} does not match."
+            )
+    # Earlier records omitted the choice on both sides. Do not reinterpret them
+    # using the default of the compiler installed today.
+    if "function_lowering" in source_payload or "function_lowering" in configuration:
+        choice = source_payload.get("function_lowering")
+        contract = configuration.get("numeric_contract")
+        if (
+            choice not in FUNCTION_LOWERINGS
+            or not isinstance(contract, Mapping)
+            or contract.get("function_lowering") != choice
+        ):
+            raise AuthoredRefusal(
+                "Selected RTL function_lowering disagrees with its numeric contract."
             )
 
 

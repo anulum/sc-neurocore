@@ -5,6 +5,7 @@
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Studio selected-model compile configuration
+import type { FunctionLowering } from "./api/functionAccuracy";
 import type { ModelParameters } from "./modelInputs";
 
 import type {
@@ -14,9 +15,23 @@ import type {
   ModelDetail,
 } from "./api/client";
 
+/** Match the compiler default for a new catalogue model. */
+export const DEFAULT_MODEL_FUNCTION_LOWERING: FunctionLowering = "v2";
+
+/**
+ * Recognise the choices the RTL compiler and its C reference share.
+ *
+ * @param value - A setting from a live editor or a saved project.
+ * @returns Whether both compilers support it.
+ */
+export function isFunctionLowering(value: string): value is FunctionLowering {
+  return value === "v2" || value === "lut-v1";
+}
+
 /** What the compile needs: the model, and the settings the reader chose. */
 export interface StudioModelCompileInput {
   dt: number;
+  functionLowering?: string;
   integrator: string;
   modelDetail: ModelDetail | null;
   modelParams: ModelParameters;
@@ -51,6 +66,10 @@ export function modelCompileRequest(input: StudioModelCompileInput): ModelCompil
   if (configuration === null || configuration === undefined) {
     throw new Error("The selected model has no canonical schema-backed RTL path.");
   }
+  const { functionLowering = DEFAULT_MODEL_FUNCTION_LOWERING } = input;
+  if (!isFunctionLowering(functionLowering)) {
+    throw new Error(`Function lowering ${functionLowering} is unavailable. Choose v2 or lut-v1.`);
+  }
   const integrator = input.integrator || configuration.default_integrator;
   if (!configuration.integrators.includes(integrator)) {
     throw new Error(`Integrator ${integrator} is not declared for the selected model.`);
@@ -81,6 +100,7 @@ export function modelCompileRequest(input: StudioModelCompileInput): ModelCompil
   const useSchemaClock = input.modelDetail.clock?.mode === "display" && input.dt === input.modelDetail.dt;
   return {
     ...(useSchemaClock ? {} : { dt: input.dt }),
+    function_lowering: functionLowering,
     integrator,
     model_name: input.selectedModelName,
     params,

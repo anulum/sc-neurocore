@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6145
+    "test_files": 6146
   },
   "documentation": {
     "public_pages": [
@@ -8364,6 +8364,7 @@
       "tests/test_studio_candidate_unit_values.py",
       "tests/test_studio_candidate_units.py",
       "tests/test_studio_catalogue_drive_defaults.py",
+      "tests/test_studio_catalogue_function_choice.py",
       "tests/test_studio_catalogue_identity_classification.py",
       "tests/test_studio_catalogue_metadata_state.py",
       "tests/test_studio_catalogue_query.py",

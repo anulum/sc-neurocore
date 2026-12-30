@@ -20,15 +20,17 @@
 | Place and route | The selected device/tool/constraint result | Programming a board or measuring latency/power |
 | Physical measurement | What the specified device/operator/instrumentation observed | Other boards, tool versions, stimuli or deployments |
 
-Keep model, parameters, initial state, method, timestep, Q-format, generated
-source digest, tool versions and target together. Changing any prerequisite
-can withdraw downstream qualification.
+Keep the model, parameters, initial state, method, timestep, Q-format,
+function implementation, generated source digest, tool versions and target
+together. Changing a setting can invalidate the results that depend on it.
 
 ## Compile a catalogue model
 
 1. Select **Models** and a model with a canonical schema and compiler capability.
 2. Read the supported integrators and signed Q-formats offered for that model.
-3. Set parameters, timestep, method and format deliberately.
+3. Set the parameters, timestep, method and format. In **RTL Configuration → Functions**,
+   choose `v2` for function units or `lut-v1` for lookup tables. Studio starts
+   with `v2`. The same choice applies to the RTL and its C reference.
 4. Choose **Generate RTL** and inspect the traceability strip and emitted source.
    When **Function accuracy** appears in the RTL panel, expand it before
    comparing spike trains.
@@ -47,11 +49,18 @@ See [Model readiness](../model-readiness.md) and
 ### Check a table against the model
 
 Choose `ResonateAndFireNeuron`, set `dt` to 0.01, `omega` to 10 and the
-format to Q8.8. Generate RTL. Under **Function accuracy**, find
+format to Q8.8. Select **Functions → lut-v1** and choose **Generate RTL**.
+Under **Function accuracy**, find
 `sin(omega * dt)` in both equations. The encoded argument is 30/256.
 At that point the fixed table returns zero. The error is about 0.117
 in model units, or 29.93 LSB. Set `omega` to 5 and generate RTL again.
 The new argument is 15/256 and the error falls to about 14.99 LSB.
+
+Now select **Functions → v2**. Studio clears the earlier result. Generate RTL
+again at each frequency. At `omega` 5 the unit returns 15/256, with an error
+of about 0.009 LSB. At `omega` 10 it returns 30/256, with an error of about
+0.069 LSB. These errors compare the sine with its value at the encoded
+argument. They do not measure the error in the argument itself.
 
 The circuit and the bit-true kernel can agree while both use the same
 coarse table. Compare the spikes with the floating-point model too.

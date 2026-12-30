@@ -2406,6 +2406,16 @@
             ],
             "title": "Dt"
           },
+          "function_lowering": {
+            "default": "v2",
+            "description": "Use function units (v2) or the smaller lookup tables (lut-v1) in RTL and C.",
+            "enum": [
+              "v2",
+              "lut-v1"
+            ],
+            "title": "Function Lowering",
+            "type": "string"
+          },
           "integrator": {
             "anyOf": [
               {
@@ -2475,6 +2485,16 @@
               }
             ],
             "title": "Dt"
+          },
+          "function_lowering": {
+            "default": "v2",
+            "description": "Use function units (v2) or the smaller lookup tables (lut-v1) in RTL and C.",
+            "enum": [
+              "v2",
+              "lut-v1"
+            ],
+            "title": "Function Lowering",
+            "type": "string"
           },
           "integrator": {
             "anyOf": [

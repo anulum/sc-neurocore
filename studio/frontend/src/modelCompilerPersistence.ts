@@ -7,16 +7,19 @@
 // SC-NeuroCore — Catalogue compiler choices in saved Studio workspaces
 
 import type { ModelDetail } from "./api/types";
+import { DEFAULT_MODEL_FUNCTION_LOWERING } from "./modelCompileConfig";
 import { DEFAULT_PRECISION_Q_FORMAT, type StudioSimulationSourceMode } from "./studioSimulationConfig";
 
-/** The two optional fields in a stored project or browser session. */
+/** The optional compiler fields in a stored project or browser session. */
 export interface SavedModelCompilerChoices {
+  modelFunctionLowering?: string;
   modelIntegrator?: string;
   modelQFormat?: string;
 }
 
 /** The compiler choices available to the editor after restoration. */
 interface RestoredModelCompilerChoices {
+  modelFunctionLowering: string;
   modelIntegrator: string;
   modelQFormat: string;
   modelCompilerNotice: string | null;
@@ -30,6 +33,7 @@ interface RestoredModelCompilerChoices {
  */
 export function snapshotModelCompilerChoices(input: SavedModelCompilerChoices): SavedModelCompilerChoices {
   return {
+    ...(input.modelFunctionLowering ? { modelFunctionLowering: input.modelFunctionLowering } : {}),
     ...(input.modelIntegrator ? { modelIntegrator: input.modelIntegrator } : {}),
     ...(input.modelQFormat ? { modelQFormat: input.modelQFormat } : {}),
   };
@@ -58,9 +62,11 @@ function readChoice(value: unknown, label: string): string | undefined {
  * @returns Explicit settings without supplying defaults ahead of model metadata.
  */
 export function readModelCompilerChoices(state: Record<string, unknown>): SavedModelCompilerChoices {
+  const lowering = readChoice(state.modelFunctionLowering, "function lowering");
   const integrator = readChoice(state.modelIntegrator, "integrator");
   const qFormat = readChoice(state.modelQFormat, "Q-format");
   return {
+    ...(lowering === undefined ? {} : { modelFunctionLowering: lowering }),
     ...(integrator === undefined ? {} : { modelIntegrator: integrator }),
     ...(qFormat === undefined ? {} : { modelQFormat: qFormat }),
   };
@@ -84,6 +90,7 @@ export function restoreModelCompilerChoices(
   sourceMode: StudioSimulationSourceMode,
 ): RestoredModelCompilerChoices {
   const configuration = detail?.compile_configuration;
+  const modelFunctionLowering = saved.modelFunctionLowering ?? (configuration ? DEFAULT_MODEL_FUNCTION_LOWERING : "");
   const modelIntegrator = saved.modelIntegrator ?? configuration?.default_integrator ?? detail?.integration_method ?? "";
   const fallbackQFormat = configuration
     ? (configuration.default_q_format ?? "")
@@ -94,11 +101,17 @@ export function restoreModelCompilerChoices(
     if (saved.modelIntegrator === undefined) appliedDefaults.push(`integrator ${modelIntegrator}`);
     if (saved.modelQFormat === undefined) appliedDefaults.push(modelQFormat ? `Q-format ${modelQFormat}` : "an empty Q-format selection");
   }
+  const notices = [];
+  if (appliedDefaults.length > 0) {
+    notices.push(`This saved workspace used the current catalogue defaults for ${appliedDefaults.join(" and ")}.`);
+  }
+  if (configuration && saved.modelFunctionLowering === undefined) {
+    notices.push("No function choice was saved. Studio selected v2. Choose lut-v1 to reproduce an older table circuit.");
+  }
   return {
+    modelFunctionLowering,
     modelIntegrator,
     modelQFormat,
-    modelCompilerNotice: appliedDefaults.length > 0
-      ? `This saved workspace used the current catalogue defaults for ${appliedDefaults.join(" and ")}.`
-      : null,
+    modelCompilerNotice: notices.join(" ") || null,
   };
 }

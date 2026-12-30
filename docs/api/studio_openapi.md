@@ -44,6 +44,29 @@ exists in the checkout.
 | Synthesis and hardware handoff | `/api/synth*`, `/api/pipeline/run` |
 | Design and training | project, graph, training, export, and progress routes |
 
+## Compile and co-simulate the same catalogue model
+
+Send this body to `POST /api/models/compile` for a resonator that uses lookup
+tables.
+
+```json
+{
+  "model_name": "ResonateAndFireNeuron",
+  "q_format": "Q16.16",
+  "function_lowering": "lut-v1"
+}
+```
+
+Send the same settings to `POST /api/models/cosim` with `"current": 2` and
+`"n_steps": 32`. Compare `rtl.source_sha256` in the report with
+`compile_traceability.output.rtl_sha256` in the compile response. The digests
+must match before you use the report for that circuit.
+
+Both routes default to `v2` function units. To compare implementations,
+change `function_lowering` on **both** requests. See the
+[numeric contract](../studio/numeric-contract.md#choose-the-circuit-for-each-function)
+for the error measurements.
+
 ## Preset action settings
 
 Use `GET /api/presets/{preset_id}/actions` to look up the action IDs and

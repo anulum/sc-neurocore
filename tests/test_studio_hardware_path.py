@@ -249,11 +249,18 @@ class TestCompletedPaths:
         assert "place_and_route: not run: this target has no place-and-route tool" in text
 
     @needs_synthesis
-    def test_a_model_whose_rtl_is_its_formal_jobs_rtl_is_formal(self, tmp_path: Path) -> None:
-        """Izhikevich's RTL under its job's module name is the job's RTL: FORMAL.
+    @pytest.mark.parametrize("lowering", ["v2", "lut-v1"])
+    def test_a_model_whose_rtl_is_its_formal_jobs_rtl_is_formal(
+        self, tmp_path: Path, lowering: str
+    ) -> None:
+        """Record when Izhikevich's circuit matches but the lowering comment differs.
 
-        The target is synthesis-only, so the classification does not depend on the
-        host's place-and-route build.
+        Parameters
+        ----------
+        tmp_path : Path
+            Directory for RTL, simulation, synthesis and the two published summaries.
+        lowering : str
+            The job uses tables. This model needs no function arithmetic under either choice.
         """
         job = _inventory_job("Izhikevich2007Neuron")
         out = tmp_path / "izhikevich"
@@ -263,19 +270,43 @@ class TestCompletedPaths:
             q_format=job["q_format"],
             n_steps=16,
             module_name=job["module"],
+            function_lowering=lowering,
             target="gowin",
         )
         summary = json.loads((out / "guarantees.json").read_text(encoding="utf-8"))
         formal = summary["guarantees"][1]
         assert formal["class"] == "FORMAL"
         assert "differs" not in formal
-        assert formal["job_rtl_sha256"] == _sha256(FORMAL_INVENTORY.parent / f"{job['module']}.v")
-        assert "apart from the function lowering that its comment names" in formal["reason"]
+        filename = f"{job['module']}.v"
+        archived = FORMAL_INVENTORY.parent / filename
+        emitted = out / "rtl" / filename
+        assert formal["job_rtl_sha256"] == formal["compared_rtl_sha256"] == _sha256(archived)
+        assert formal["rtl_sha256"] == _sha256(emitted)
+        assert formal["run_parameters"]["function_lowering"] == lowering
         assert summary["classes"]["FORMAL"] == 1
-        assert any(
-            "byte-identical to the RTL of catalogue formal job" in item
-            for item in result.manifest["boundary"]["establishes"]
+        assert formal["ran_here"] is False
+        text = result.summary_path.read_text(encoding="utf-8")
+        manifest = json.loads(result.manifest_path.read_text(encoding="utf-8"))
+        assert manifest["boundary"] == result.manifest["boundary"]
+        (statement,) = (
+            item for item in manifest["boundary"]["establishes"] if "catalogue formal job" in item
         )
+        assert job["module"] in statement and "was not run here" in statement
+        assert statement in text
+        as_written = emitted.read_bytes().removesuffix(b"\n") + b"\n"
+        if lowering == "v2":
+            assert as_written != archived.read_bytes()
+            assert (
+                as_written.replace(b"function_lowering=v2", b"function_lowering=lut-v1", 1)
+                == archived.read_bytes()
+            )
+            assert "apart from the function lowering that its comment names" in formal["reason"]
+            assert "byte-identical" not in statement
+        else:
+            assert as_written == archived.read_bytes()
+            assert "byte-identical" in statement
+            assert "apart from" not in statement
+        assert formal["reason"] in statement
         assert result.manifest["stages"][-2]["stage"] == "synthesis"
         assert result.manifest["stages"][-1]["status"] == "not run"
         assert "formal: FORMAL" in (out / "guarantees.txt").read_text(encoding="utf-8")
@@ -575,7 +606,13 @@ class TestGuarantees:
     """The formal class follows the job's RTL bytes; readiness follows the seal."""
 
     def test_formal_only_for_byte_identical_job_rtl(self, tmp_path: Path) -> None:
-        """The job's own circuit is FORMAL; one changed byte or another module is not."""
+        """Distinguish a changed comment from a changed circuit or module.
+
+        Parameters
+        ----------
+        tmp_path : Path
+            Directory for a separate inventory and the job's Verilog file.
+        """
         job = _inventory_job("RulkovMapNeuron")
         configuration = resolve_model_compile_configuration(
             {
@@ -592,10 +629,28 @@ class TestGuarantees:
         assert "function_lowering=v2" in verilog
         assert formal["rtl_sha256"] != formal["job_rtl_sha256"]
 
-        same = verilog.replace("function_lowering=v2", "function_lowering=lut-v1", 1)
-        exact = formal_guarantee("RulkovMapNeuron", same, run)
+        tables = resolve_model_compile_configuration(
+            {
+                "model_name": "RulkovMapNeuron",
+                "q_format": job["q_format"],
+                "module_name": job["module"],
+                "function_lowering": "lut-v1",
+            }
+        )
+        same = tables.to_verilog()
+        assert same == verilog.replace("function_lowering=v2", "function_lowering=lut-v1", 1)
+        exact = formal_guarantee(
+            "RulkovMapNeuron", same, {**run, "function_lowering": tables.function_lowering}
+        )
         assert exact["class"] == "FORMAL" and "apart from" not in exact["reason"]
         assert formal["compared_rtl_sha256"] == exact["compared_rtl_sha256"]
+
+        # An older header without a name cannot be normalised to match this job.
+        unlabelled = verilog.replace(", function_lowering=v2", "", 1)
+        unnamed = formal_guarantee("RulkovMapNeuron", unlabelled, run)
+        assert unnamed["class"] == "PROVEN AT OTHER PARAMETERS"
+        assert unnamed["compared_rtl_sha256"] != exact["job_rtl_sha256"]
+        assert "function_lowering" not in unnamed["differs"]
 
         copy_dir = tmp_path / "catalogue"
         copy_dir.mkdir()

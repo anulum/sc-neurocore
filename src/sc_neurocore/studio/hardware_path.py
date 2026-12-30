@@ -27,9 +27,10 @@ this order, and writes every artefact into one output directory:
 4. **Guarantee summary.** The classes of
    :data:`~sc_neurocore.compiler.guarantee_summary.GUARANTEE_CLASSES` are used:
    the co-simulation is ``CO-SIMULATED ONLY``; the model's catalogue formal job
-   is ``FORMAL`` only when its RTL file is byte-identical to the emitted RTL,
-   ``PROVEN AT OTHER PARAMETERS`` otherwise, and ``NONE`` when the model has no
-   job. No formal job is run here. The readiness labels come from the sealed
+   is ``FORMAL`` only when the emitted RTL matches the job after catalogue
+   newline handling and comparison of the function choice in the header.
+   A different circuit is ``PROVEN AT OTHER PARAMETERS``. A missing job gives
+   ``NONE``. No formal job is run here. The readiness labels come from the sealed
    ``verified_readiness.json``. The classification is
    :mod:`sc_neurocore.studio.model_guarantee`'s; this stage records it.
 5. **Synthesis.** :func:`~sc_neurocore.studio.synthesis.run_synthesis_terminal`
@@ -73,7 +74,7 @@ from sc_neurocore.studio.model_guarantee import (
     readiness_labels as readiness_labels,
     render_model_guarantee_text as render_model_guarantee_text,
 )
-from sc_neurocore.studio.model_numeric_contracts import STUDIO_Q_FORMATS
+from sc_neurocore.studio.model_numeric_contracts import DEFAULT_FUNCTION_LOWERING, STUDIO_Q_FORMATS
 from sc_neurocore.studio.readiness_seal import SEAL_PATH
 from sc_neurocore.studio.synthesis import (
     check_tools,
@@ -229,6 +230,7 @@ def run_hardware_path(
     out_dir: Path,
     q_format: str | None = None,
     integrator: str | None = None,
+    function_lowering: str = DEFAULT_FUNCTION_LOWERING,
     params: Mapping[str, float] | None = None,
     dt: float | None = None,
     current: float = DEFAULT_CURRENT,
@@ -252,6 +254,9 @@ def run_hardware_path(
         the model (the smallest that holds it).
     integrator : str | None, default=None
         Integrator; ``None`` takes the model's schema default.
+    function_lowering : str, default=DEFAULT_FUNCTION_LOWERING
+        Implement functions with units (``v2``) or lookup tables (``lut-v1``).
+        The generated C reference uses the same choice.
     params : Mapping[str, float] | None, default=None
         Schema parameter overrides.
     dt : float | None, default=None
@@ -295,6 +300,7 @@ def run_hardware_path(
         "model": model_name,
         "q_format": q_format,
         "integrator": integrator,
+        "function_lowering": function_lowering,
         "params": dict(params or {}),
         "dt": dt,
         "current": current,
@@ -594,6 +600,7 @@ def _configuration_stage(
         "model_name": model,
         "q_format": choice.q_format,
         "integrator": choice.integrator,
+        "function_lowering": recorder.request["function_lowering"],
         "params": params,
         "dt": dt,
         "module_name": module_name,
@@ -615,6 +622,7 @@ def _configuration_stage(
     recorder.stage(
         "configuration",
         module_name=configuration.module_name,
+        function_lowering=configuration.function_lowering,
         schema_name=configuration.schema_name,
         schema_sha256=configuration.schema_sha256,
         rtl=rtl_relative,
@@ -622,7 +630,8 @@ def _configuration_stage(
     )
     boundary["establishes"].append(
         f"{rtl_relative} (SHA-256 {rtl_sha256}) is the compiler's RTL for {model} at "
-        f"{configuration.q_format.q_label} with {configuration.integrator}, dt "
+        f"{configuration.q_format.q_label} with {configuration.integrator}, "
+        f"function lowering {configuration.function_lowering}, dt "
         f"{configuration.dt!r} and parameter overrides {configuration.params}"
     )
     return configuration, verilog, traceability
@@ -752,9 +761,9 @@ def _guarantee_stage(
     if formal["class"] == "FORMAL":
         job = formal["job"]
         boundary["establishes"].append(
-            f"the circuit is byte-identical to the RTL of catalogue formal job {job['module']}, "
-            f"whose {job['claim']} at depth {job['depth']} the inventory records; the job "
-            "was not run here"
+            f"for catalogue formal job {job['module']}, {formal['reason']}. "
+            f"The inventory records {job['claim']} at depth {job['depth']}. "
+            "The job was not run here"
         )
     boundary["does_not_establish"].append(
         "any formal result beyond bounded safety on a job's own RTL: catalogue jobs "

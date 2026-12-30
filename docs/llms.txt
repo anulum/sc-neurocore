@@ -382,7 +382,7 @@
 - [Experiments and Analysis](https://anulum.github.io/sc-neurocore/studio/manual/experiments/): Models runs a catalogue class with its declared constructor inputs and observable state.
 - [Networks and Training](https://anulum.github.io/sc-neurocore/studio/manual/networks-and-training/): The Network canvas is a graph of populations and projections.
 - [Projects, Recovery and Evidence](https://anulum.github.io/sc-neurocore/studio/manual/projects-and-evidence/): A project save is not a full backup of datasets, training tensors and every historical job artefact.
-- [Hardware and Target Catalogue](https://anulum.github.io/sc-neurocore/studio/manual/hardware/): Keep model, parameters, initial state, method, timestep, Q-format, generated source digest, tool versions and target together.
+- [Hardware and Target Catalogue](https://anulum.github.io/sc-neurocore/studio/manual/hardware/): Keep the model, parameters, initial state, method, timestep, Q-format, function implementation, generated source digest, tool versions and target together.
 - [Troubleshooting](https://anulum.github.io/sc-neurocore/studio/manual/troubleshooting/): Start by preserving the current project or export if the page still works.
 - [Glossary](https://anulum.github.io/sc-neurocore/studio/manual/glossary/): Return to the manual contents or first experiment.
 - [Overview](https://anulum.github.io/sc-neurocore/studio/): The Visual SNN Design Studio is a web interface for selected stages of the spiking neural network workflow: model design, network building, surrogate gradient training, SystemVerilog compilation…

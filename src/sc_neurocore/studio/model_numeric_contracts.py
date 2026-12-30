@@ -18,12 +18,17 @@ decides; the compile refuses any other format.
 
 from __future__ import annotations
 
+from typing import Final
+
 from sc_neurocore.compiler.hardware_numeric_contract import (
     HardwareNumericContract,
     hardware_numeric_contract,
 )
 from sc_neurocore.compiler.q_format import QFormat
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
+
+DEFAULT_FUNCTION_LOWERING: Final = "v2"
+"""New catalogue circuits use function units unless the request selects tables."""
 
 STUDIO_Q_FORMATS: tuple[str, ...] = ("Q8.8", "Q16.16")
 """The candidate formats, smallest word first."""
@@ -34,17 +39,20 @@ def studio_numeric_contracts(neuron: UniversalNeuron) -> dict[str, HardwareNumer
 
     Parameters
     ----------
-    neuron:
+    neuron : UniversalNeuron
         The instantiated schema neuron Studio would compile.
 
     Returns
     -------
-    dict
-        Contract per :data:`STUDIO_Q_FORMATS` label, in that order.
+    dict[str, HardwareNumericContract]
+        Contract with the default function units for each candidate in
+        :data:`STUDIO_Q_FORMATS` order. Compilation checks the actual choice.
     """
     equation_neuron = neuron.to_equation_neuron()
     return {
-        label: hardware_numeric_contract(equation_neuron, QFormat.from_string(label))
+        label: hardware_numeric_contract(
+            equation_neuron, QFormat.from_string(label), function_lowering=DEFAULT_FUNCTION_LOWERING
+        )
         for label in STUDIO_Q_FORMATS
     }
 
@@ -52,13 +60,38 @@ def studio_numeric_contracts(neuron: UniversalNeuron) -> dict[str, HardwareNumer
 def bit_true_mirrored(schema_name: str, integrator: str, q_format: str) -> bool:
     """Return whether a generated bit-true C kernel mirrors the schema's RTL.
 
-    The co-simulation compares the RTL with that kernel, so an integrator is
-    offered for it only when the kernel exists for the neuron as compiled with
-    that integrator.
+    Parameters
+    ----------
+    schema_name : str
+        Schema name of the catalogue model.
+    integrator : str
+        Method to apply to the schema before checking for a C kernel.
+    q_format : str
+        Fixed-point layout to check, such as ``Q16.16``.
+
+    Returns
+    -------
+    bool
+        Whether the C kernel supports the arithmetic of this method and
+        format with the default function units. This check runs no simulation.
+
+    Raises
+    ------
+    ValueError
+        The Q-format is malformed.
     """
     neuron = UniversalNeuron.from_schema(schema_name, method_override=integrator)
-    contract = hardware_numeric_contract(neuron.to_equation_neuron(), QFormat.from_string(q_format))
+    contract = hardware_numeric_contract(
+        neuron.to_equation_neuron(),
+        QFormat.from_string(q_format),
+        function_lowering=DEFAULT_FUNCTION_LOWERING,
+    )
     return contract.arithmetic is not None
 
 
-__all__ = ["STUDIO_Q_FORMATS", "bit_true_mirrored", "studio_numeric_contracts"]
+__all__ = [
+    "DEFAULT_FUNCTION_LOWERING",
+    "STUDIO_Q_FORMATS",
+    "bit_true_mirrored",
+    "studio_numeric_contracts",
+]

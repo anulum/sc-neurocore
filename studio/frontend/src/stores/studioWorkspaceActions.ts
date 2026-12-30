@@ -64,7 +64,7 @@ interface LaterEdits {
  */
 export type StudioWorkspaceActions = Pick<StudioStoreActions,
   "setSourceMode" | "setEquations" | "setThreshold" | "setReset" | "setDetection" | "setOdeParam" | "setOdeInit" |
-  "setModelParam" | "setModelIntegrator" | "setModelQFormat" | "setDt" | "setDuration" | "setCurrent" |
+  "setModelParam" | "setModelFunctionLowering" | "setModelIntegrator" | "setModelQFormat" | "setDt" | "setDuration" | "setCurrent" |
   "setProtocol" | "setFrequencyHz" | "setSeed" | "setTrial" | "keepTrial" | "setActiveTab" | "setCandidateDraft" |
   "setModelFilter" | "setCompareModel" | "setSweepParam" | "setSweepParamY" | "loadTemplates" | "loadModels" |
   "loadPresets" |
@@ -375,6 +375,10 @@ export function createStudioWorkspaceActions(
       ...compilerConfigurationInvalidatedState(),
     }));
     get().autoSimulate();
+  },
+  setModelFunctionLowering: (modelFunctionLowering) => {
+    edited("source");
+    set({ modelFunctionLowering, modelCompilerNotice: null, ...compilerConfigurationInvalidatedState() });
   },
   setModelIntegrator: (modelIntegrator) => {
     edited("source");

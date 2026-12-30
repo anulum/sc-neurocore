@@ -22,6 +22,7 @@ from sc_neurocore.compiler.hardware_numeric_contract import (
     hardware_numeric_contract,
 )
 from sc_neurocore.compiler.q_format import QFormat
+from sc_neurocore.compiler.verilog_compiler_config import FUNCTION_LOWERINGS
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron, load_schema
 from sc_neurocore.refusals import AuthoredRefusal
 from sc_neurocore.studio.compile_traceability import (
@@ -30,7 +31,7 @@ from sc_neurocore.studio.compile_traceability import (
 )
 from sc_neurocore.studio.model_catalogue import get_model_detail
 from sc_neurocore.studio.model_compile_parameters import to_schema_parameters
-from sc_neurocore.studio.model_numeric_contracts import STUDIO_Q_FORMATS
+from sc_neurocore.studio.model_numeric_contracts import DEFAULT_FUNCTION_LOWERING, STUDIO_Q_FORMATS
 
 ModelDetailGetter = Callable[[str], dict[str, object] | None]
 
@@ -61,6 +62,17 @@ class ResolvedModelCompileConfiguration:
     schema_name: str
     schema_sha256: str
 
+    @property
+    def function_lowering(self) -> str:
+        """Return the function implementation checked by the numeric contract.
+
+        Returns
+        -------
+        str
+            The choice shared by the circuit and its C reference.
+        """
+        return self.numeric_contract.function_lowering
+
     def to_public_dict(self) -> dict[str, object]:
         """Return the path-free configuration attached to Studio evidence.
 
@@ -68,14 +80,21 @@ class ResolvedModelCompileConfiguration:
         neuron actually runs (declared and effective method, exactness class,
         step, sub-steps, macro step, randomness) so the evidence states whether
         the RTL was generated from the authored profile or from an admitted
-        override. ``numeric_contract`` states what the RTL holds at the
+        override. ``function_lowering`` selects function units or lookup tables
+        for both RTL and C. ``numeric_contract`` states what the RTL holds at the
         selected format: every encoded value, the look-up tables and whether a
         bit-true C kernel mirrors it. ``rng_seed`` is the LFSR16 seed the RTL
         starts from when the request carried one, which the profile's
         randomness entry does not state.
+
+        Returns
+        -------
+        dict[str, object]
+            Settings, profile and arithmetic for the compile and comparison reports.
         """
         return {
             "dt": self.dt,
+            "function_lowering": self.function_lowering,
             "integrator": self.integrator,
             "model_name": self.model_name,
             "numeric_contract": self.numeric_contract.to_public_dict(),
@@ -87,11 +106,19 @@ class ResolvedModelCompileConfiguration:
         }
 
     def to_verilog(self) -> str:
-        """Compile the resolved neuron with the exact selected fixed-point geometry."""
+        """Compile the neuron with the selected arithmetic.
+
+        Returns
+        -------
+        str
+            Verilog source for this configuration's module, word size and
+            function implementation.
+        """
         return self.neuron.to_verilog(
             module_name=self.module_name,
             data_width=self.q_format.total_bits,
             fraction=self.q_format.fraction_bits,
+            function_lowering=self.function_lowering,
         )
 
     def to_traceability(self, verilog: str) -> StudioCompileTraceability:
@@ -121,6 +148,7 @@ class ResolvedModelCompileConfiguration:
             module_name=self.module_name,
             verilog=verilog,
             rng_seed=self.rng_seed,
+            function_lowering=self.function_lowering,
         )
 
 
@@ -131,18 +159,34 @@ def resolve_model_compile_configuration(
 ) -> ResolvedModelCompileConfiguration:
     """Validate a model-mode compiler payload and instantiate its canonical schema.
 
-    The Q-format must be one Studio compiles at, and the neuron, with the
-    requested parameter overrides, step and integrator, must be representable
-    in it: a value the format would wrap, or a non-zero parameter, constant,
-    initial state or step it would round to zero, refuses the compile rather
-    than producing RTL for a different neuron.
+    Parameters
+    ----------
+    payload : Mapping[str, object]
+        Catalogue model and optional overrides for the parameters, step,
+        integrator, module and Q-format. The function choice applies to both
+        RTL and its C reference. It defaults to ``v2`` when absent.
+    detail_getter : ModelDetailGetter, default=get_model_detail
+        Look up the catalogue entry by name, returning None for an unknown model.
 
-    The parameters are the model's catalogue parameters, as the Studio shows
-    and sends them; they are translated into the schema's names and values
-    first (:mod:`sc_neurocore.studio.model_compile_parameters`), and only a
-    name that neither side knows is refused as unknown.
+    Returns
+    -------
+    ResolvedModelCompileConfiguration
+        Neuron with its schema identity, effective settings and numeric contract.
+        :mod:`sc_neurocore.studio.model_compile_parameters` translates the
+        catalogue names and values into the schema's units.
+
+    Raises
+    ------
+    ModelCompileRefused
+        The request names an unavailable model, parameter, method, function
+        choice or format. Studio also refuses a format that would wrap a
+        value or round a non-zero parameter, constant, initial state or step
+        to zero.
+    ValueError
+        The catalogue or schema provides an invalid compile configuration.
     """
     model_name = _required_string(payload, "model_name")
+    function_lowering = _function_lowering(payload)
     params = _float_mapping(payload.get("params"))
     requested_dt = _optional_positive_float(payload.get("dt"), "dt")
     requested_integrator = _optional_string(payload.get("integrator"), "integrator")
@@ -218,7 +262,9 @@ def resolve_model_compile_configuration(
         method_override=integrator,
         rng_seed_override=translated.rng_seed,
     )
-    numeric_contract = hardware_numeric_contract(neuron.to_equation_neuron(), q_format)
+    numeric_contract = hardware_numeric_contract(
+        neuron.to_equation_neuron(), q_format, function_lowering=function_lowering
+    )
     if not numeric_contract.representable:
         raise ModelCompileRefused(numeric_contract.refusal())
     return ResolvedModelCompileConfiguration(
@@ -266,6 +312,30 @@ def _catalogue_defaults(detail: Mapping[str, object]) -> dict[str, float]:
         if isinstance(default, (int, float)) and not isinstance(default, bool):
             defaults[parameter["name"]] = float(default)
     return defaults
+
+
+def _function_lowering(payload: Mapping[str, object]) -> str:
+    """Resolve the catalogue function implementation before constructing the circuit.
+
+    Parameters
+    ----------
+    payload : Mapping[str, object]
+        A model request from HTTP, a worker or the hardware command.
+
+    Returns
+    -------
+    str
+        The requested compiler mode, or the default if the field is absent.
+
+    Raises
+    ------
+    ModelCompileRefused
+        When a caller supplies an unsupported or malformed choice.
+    """
+    choice = _required_string(payload, "function_lowering", default=DEFAULT_FUNCTION_LOWERING)
+    if choice not in FUNCTION_LOWERINGS:
+        raise ModelCompileRefused("Choose 'v2' or 'lut-v1' for function_lowering.")
+    return choice
 
 
 def _q_format(value: str) -> QFormat:

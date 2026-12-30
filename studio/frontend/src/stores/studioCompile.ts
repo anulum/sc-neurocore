@@ -60,14 +60,15 @@ function plan(state: StudioState, operation: Operation): CompilePlan {
       return { ...compilerIRLoadedState(emitted, sourceKey), ...compilerSVLoadedState(emitted) };
     } };
   }
-  const input = { dt: state.dt, integrator: state.modelIntegrator,
+  // The editor uses "" until model settings arrive. A saved blank is rejected on read.
+  const input = { dt: state.dt, functionLowering: state.modelFunctionLowering || undefined, integrator: state.modelIntegrator,
     modelDetail: state.modelDetail, modelParams: state.modelParams,
     qFormat: state.modelQFormat, selectedModelName: state.selectedModelName };
   if (operation === "cosim") {
     if (state.sourceMode !== "model") throw new Error("Bit-exact selected-model co-simulation requires catalogue model mode.");
     const request = modelCosimRequest(input, { current: state.current });
     return { key: canonicalSealText({ operation, request }),
-      execute: async () => compilerCosimLoadedState(await cosimModelVerilog(request)) };
+      execute: async () => compilerCosimLoadedState(await cosimModelVerilog(request), request) };
   }
   if (state.sourceMode === "model") {
     const request = modelCompileRequest(input);

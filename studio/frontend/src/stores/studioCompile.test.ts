@@ -147,6 +147,27 @@ afterAll(async () => {
   await server?.stop();
 });
 
+it.each(actions)("%s discards the earlier circuit when its function setting changes in flight", async (action) => {
+  get().setModelFunctionLowering("v2");
+  const armed = arm("answer", ROUTE[action]);
+  const pending = get()[action]();
+  await until(() => held > armed);
+  get().setModelFunctionLowering("lut-v1");
+  release();
+  await pending;
+  expect(get()).toMatchObject({
+    error: null, isSimulating: false, withdrawnRuns: ["verilog"],
+    compileTraceability: null, cosimResult: null, compiledNumericContract: null, verilogSrc: "",
+  });
+  await get()[action]();
+  expect(get().error).toBeNull();
+  if (action === "runCompile") {
+    expect(get().compiledNumericContract?.function_lowering).toBe("lut-v1");
+  } else {
+    expect(get().cosimResult).toMatchObject({ bit_exact: true, configuration: { function_lowering: "lut-v1" } });
+  }
+});
+
 it.each(actions)("%s drops an obsolete success", async (action) => {
   const armed = arm("answer", ROUTE[action]);
   const pending = get()[action]();

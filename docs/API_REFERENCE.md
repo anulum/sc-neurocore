@@ -14321,12 +14321,12 @@ Parse ``name=value`` pairs separated by commas.
 
 Parameters
 ----------
-text : str or None
+text : str | None
     The ``--params`` argument.
 
 Returns
 -------
-dict of str to float
+dict&#91;str, float&#93;
     The overrides; empty for ``None`` or an empty string.
 
 Raises
@@ -65855,13 +65855,46 @@ Raises
 ValueError
     If no equations are supplied.
 
-### Function `build_model_compile_traceability(*, model_name, schema_name, schema_sha256, params, dt, integrator, q_format, module_name, verilog, rng_seed)`
+### Function `build_model_compile_traceability(*, model_name, schema_name, schema_sha256, params, dt, integrator, q_format, module_name, verilog, rng_seed, function_lowering)`
 Build path-free traceability for catalogue-model RTL compilation.
 
-``rng_seed`` is the LFSR seed a stochastic model's RTL starts from. It is
-part of the input when the compile carried one, so two seeds never share
-an input digest while their RTL differs; a deterministic model's input,
-and so its digest, has no seed and stays as it was.
+Parameters
+----------
+model_name : str
+    Catalogue name selected in Studio.
+schema_name : str
+    Name of the schema used to construct the neuron.
+schema_sha256 : str
+    SHA-256 digest of the schema's canonical JSON.
+params : FloatMap | None
+    Overrides in the schema's units, or None to use its defaults.
+dt : float
+    Integration step in the model's time units.
+integrator : str
+    Method used to advance the model by one step.
+q_format : str
+    Fixed-point layout of the emitted circuit.
+module_name : str
+    Verilog module that implements the model.
+verilog : str
+    Source text emitted for these settings.
+rng_seed : int | None, default=None
+    Initial LFSR state for a stochastic circuit. Deterministic circuits
+    omit the seed from the recorded input.
+function_lowering : str, default=DEFAULT_FUNCTION_LOWERING
+    Function units (``v2``) or lookup tables (``lut-v1``). The input
+    records even the default so a later change cannot alter its meaning.
+
+Returns
+-------
+StudioCompileTraceability
+    Record binding the chosen inputs to the digest of the emitted source.
+
+Raises
+------
+ValueError
+    The model or schema name is empty, the schema digest has the wrong length
+    or the compiler does not support the requested function implementation.
 
 ### Function `validated_cosim_trace_digest(report)`
 Check the internal consistency of a successful co-simulation report.
@@ -67856,7 +67889,7 @@ manifest : dict&#91;str, Any&#93;
     The manifest as written.
 
 
-### Function `run_hardware_path(model_name, *, out_dir, q_format, integrator, params, dt, current, n_steps, target, module_name, formal_inventory, readiness_seal, cosimulate)`
+### Function `run_hardware_path(model_name, *, out_dir, q_format, integrator, function_lowering, params, dt, current, n_steps, target, module_name, formal_inventory, readiness_seal, cosimulate)`
 Run one catalogue model through capabilities, RTL, co-simulation and synthesis.
 
 Parameters
@@ -67870,6 +67903,9 @@ q_format : str | None, default=None
     the model (the smallest that holds it).
 integrator : str | None, default=None
     Integrator; ``None`` takes the model's schema default.
+function_lowering : str, default=DEFAULT_FUNCTION_LOWERING
+    Implement functions with units (``v2``) or lookup tables (``lut-v1``).
+    The generated C reference uses the same choice.
 params : Mapping&#91;str, float&#93; | None, default=None
     Schema parameter overrides.
 dt : float | None, default=None
@@ -68147,26 +68183,43 @@ working; a request boundary may show its text to the caller.
 ### Class `ResolvedModelCompileConfiguration`
 Validated schema, compiler options and instantiated universal neuron.
 
+- **function_lowering**()
+  - Return the function implementation checked by the numeric contract.
 - **to_public_dict**()
   - Return the path-free configuration attached to Studio evidence.
 - **to_verilog**()
-  - Compile the resolved neuron with the exact selected fixed-point geometry.
+  - Compile the neuron with the selected arithmetic.
 - **to_traceability**(verilog)
   - Bind this configuration, its seed included, to the RTL compiled from it.
 
 ### Function `resolve_model_compile_configuration(payload, *, detail_getter)`
 Validate a model-mode compiler payload and instantiate its canonical schema.
 
-The Q-format must be one Studio compiles at, and the neuron, with the
-requested parameter overrides, step and integrator, must be representable
-in it: a value the format would wrap, or a non-zero parameter, constant,
-initial state or step it would round to zero, refuses the compile rather
-than producing RTL for a different neuron.
+Parameters
+----------
+payload : Mapping&#91;str, object&#93;
+    Catalogue model and optional overrides for the parameters, step,
+    integrator, module and Q-format. The function choice applies to both
+    RTL and its C reference. It defaults to ``v2`` when absent.
+detail_getter : ModelDetailGetter, default=get_model_detail
+    Look up the catalogue entry by name, returning None for an unknown model.
 
-The parameters are the model's catalogue parameters, as the Studio shows
-and sends them; they are translated into the schema's names and values
-first (:mod:`sc_neurocore.studio.model_compile_parameters`), and only a
-name that neither side knows is refused as unknown.
+Returns
+-------
+ResolvedModelCompileConfiguration
+    Neuron with its schema identity, effective settings and numeric contract.
+    :mod:`sc_neurocore.studio.model_compile_parameters` translates the
+    catalogue names and values into the schema's units.
+
+Raises
+------
+ModelCompileRefused
+    The request names an unavailable model, parameter, method, function
+    choice or format. Studio also refuses a format that would wrap a
+    value or round a non-zero parameter, constant, initial state or step
+    to zero.
+ValueError
+    The catalogue or schema provides an invalid compile configuration.
 
 ---
 
@@ -68279,12 +68332,30 @@ Every phase starts after the requested run, from a reset neuron.
 ### Function `run_model_cosim(configuration, *, current, n_steps)`
 Compile and compare real C-reference and RTL state traces step by step.
 
-The requested constant ``current`` runs for ``n_steps`` model steps, then the
-:func:`stress_schedule` runs in the same simulation; ``bit_exact`` holds
-only when both traces agree. ``current`` must lie inside the Q-format's
-range, since an input word outside it would wrap.
+Parameters
+----------
+configuration : ResolvedModelCompileConfiguration
+    Catalogue neuron and the arithmetic shared by the circuit and C kernel.
+current : float
+    Constant stimulus in the model's input units, within the Q-format's range.
+n_steps : int
+    Number of steps at that current, from 1 to 2048. The stress schedule
+    follows in the same simulation.
 
-### Function `run_equation_cosim(neuron, emit_rtl, *, q_format, module_name, configuration, current, n_steps)`
+Returns
+-------
+ModelCosimExecution
+    Sources, traces and the report. Each row holds the spike and every
+    state word. Both schedules must agree for ``bit_exact`` to hold.
+
+Raises
+------
+ValueError
+    The method, current, step count or word size cannot be used.
+RuntimeError
+    A required tool is unavailable, fails or produces an incomplete trace.
+
+### Function `run_equation_cosim(neuron, emit_rtl, *, q_format, module_name, configuration, current, n_steps, function_lowering)`
 Compare fixed-point equation RTL with the generated C kernel.
 
 Parameters
@@ -68304,6 +68375,8 @@ current : float
 n_steps : int
     Number of model steps of the constant-current run, from 1 to 2048. The
     RTL takes ``neuron.substeps`` clocks for each of them.
+function_lowering : str, default=DEFAULT_FUNCTION_LOWERING
+    Function units or tables to generate in the C reference, matching the RTL.
 
 Returns
 -------
@@ -68318,11 +68391,11 @@ ValueError
 RuntimeError
     A tool is unavailable or fails, or a trace has another number of rows.
 
-### Function `simulate_phases(neuron, rtl_source, module_name, phases, *, data_width, fraction, overflow, rounding, tools)`
+### Function `simulate_phases(neuron, rtl_source, module_name, phases, *, data_width, fraction, overflow, rounding, function_lowering, tools)`
 Run ``rtl_source`` under Icarus and the generated C kernel through ``phases``.
 
 ``rtl_source`` must be the RTL of ``neuron`` compiled at the same word,
-overflow and rounding the kernel is generated with. Each prints one row per
+overflow, rounding and function implementation as the kernel. Each prints one row per
 model step: the spike and every state word. The RTL takes one clock for each
 of the ``neuron.substeps`` inner steps, the kernel takes them in one call.
 
@@ -68344,6 +68417,8 @@ overflow : str, default="saturate"
     Overflow policy of the kernel.
 rounding : str, default="truncate"
     Rounding policy of the kernel.
+function_lowering : str, default=DEFAULT_FUNCTION_LOWERING
+    Use the same function units (``v2``) or tables (``lut-v1``) as the RTL.
 tools : dict&#91;str, str | None&#93; | None, default=None
     Paths of the native tools; looked up when omitted.
 
@@ -68375,16 +68450,16 @@ configuration : ResolvedModelCompileConfiguration
     The resolved model configuration.
 verilog : str
     The RTL emitted for it.
-cosim_report : Mapping
+cosim_report : Mapping&#91;str, Any&#93;
     Its bit-exact ``studio.cosim-parity.v1`` report.
-formal_inventory : Path, optional
+formal_inventory : Path, default=FORMAL_INVENTORY
     The catalogue formal inventory.
-readiness_seal : Path, optional
+readiness_seal : Path, default=SEAL_PATH
     The sealed verified-readiness record.
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     Schema, model, RTL digest, the co-simulation and formal guarantee
     entries, the readiness labels and the number of entries per class of
     :data:`~sc_neurocore.compiler.guarantee_summary.GUARANTEE_CLASSES`.
@@ -68406,15 +68481,15 @@ model_name : str
     The catalogue model.
 verilog : str
     The emitted RTL.
-run_parameters : Mapping
+run_parameters : Mapping&#91;str, object&#93;
     This run's ``module``, ``schema`` and ``q_format`` (compared with the
     job's ``module``, ``profile`` and ``q_format``) and its other settings.
-inventory : Path, optional
+inventory : Path, default=FORMAL_INVENTORY
     ``hdl/formal/catalogue/inventory.json``; job RTL files are read beside it.
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     A ``FORMAL``, ``PROVEN AT OTHER PARAMETERS`` or ``NONE`` entry with the
     reason; the first two carry the job and both parameter sets.
 
@@ -68425,12 +68500,12 @@ Parameters
 ----------
 model_name : str
     The catalogue model.
-seal : Path, optional
+seal : Path, default=SEAL_PATH
     The sealed ``verified_readiness.json``.
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     ``source`` (``sealed`` or ``unsealed``), the verified ``profile``,
     ``science_label`` and ``silicon_label``, every facet's status and, for
     an unsealed record, the reason.
@@ -68440,7 +68515,7 @@ Render a model guarantee summary as short text.
 
 Parameters
 ----------
-summary : Mapping
+summary : Mapping&#91;str, Any&#93;
     A summary returned by :func:`model_guarantee_summary`.
 
 Returns
@@ -68457,20 +68532,37 @@ Return the hardware numeric contract of ``neuron`` at every candidate format.
 
 Parameters
 ----------
-neuron:
+neuron : UniversalNeuron
     The instantiated schema neuron Studio would compile.
 
 Returns
 -------
-dict
-    Contract per :data:`STUDIO_Q_FORMATS` label, in that order.
+dict&#91;str, HardwareNumericContract&#93;
+    Contract with the default function units for each candidate in
+    :data:`STUDIO_Q_FORMATS` order. Compilation checks the actual choice.
 
 ### Function `bit_true_mirrored(schema_name, integrator, q_format)`
 Return whether a generated bit-true C kernel mirrors the schema's RTL.
 
-The co-simulation compares the RTL with that kernel, so an integrator is
-offered for it only when the kernel exists for the neuron as compiled with
-that integrator.
+Parameters
+----------
+schema_name : str
+    Schema name of the catalogue model.
+integrator : str
+    Method to apply to the schema before checking for a C kernel.
+q_format : str
+    Fixed-point layout to check, such as ``Q16.16``.
+
+Returns
+-------
+bool
+    Whether the C kernel supports the arithmetic of this method and
+    format with the default function units. This check runs no simulation.
+
+Raises
+------
+ValueError
+    The Q-format is malformed.
 
 ---
 

@@ -38,7 +38,7 @@ const UNSTATED = { frequencyHz: 10, trial: "replay" };
 function withEquations(equations: Omit<StudioEquationWork, "equationIrConfig">) {
   return {
     ...UNSTATED, ...settledEquationsState({ ...equations, equationIrConfig: defaultEquationIrConfiguration() }),
-    modelCompilerNotice: null, modelDetail: null, modelIntegrator: "", modelParams: {}, selectedModelName: "",
+    modelCompilerNotice: null, modelDetail: null, modelFunctionLowering: "", modelIntegrator: "", modelParams: {}, selectedModelName: "",
     modelQFormat: "Q8.8", seed: null, sourceMode: "ode",
   };
 }
@@ -253,6 +253,7 @@ describe("model selection store state helpers", () => {
       modelDetail: detail,
       seed: null,
       modelParams: { E_L: -65, tau_m: 10, v: -65 },
+      modelFunctionLowering: "v2",
       modelIntegrator: "euler",
       modelQFormat: "Q8.8",
       sourceMode: "model",

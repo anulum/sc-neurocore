@@ -26,6 +26,7 @@ describe("the work on the page", () => {
     ["an initial value", { odeInit: { v: -60 } }],
     ["the hardware description", { equationIrConfig: { ...work.equationIrConfig, model: { ...work.equationIrConfig.model, spike_value: "2" } } }],
     ["a parameter of the model", { modelParams: { tau: 3 } }],
+    ["the model's function units", { modelFunctionLowering: "lut-v1" }],
     ["the model's integrator", { modelIntegrator: "rk4" }],
     ["the model's number format", { modelQFormat: "Q4.12" }],
     ["the time step", { dt: 0.2 }],

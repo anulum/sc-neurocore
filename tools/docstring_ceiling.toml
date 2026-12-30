@@ -212,7 +212,6 @@
 "src/sc_neurocore/cli/codec/legacy_rle.py" = { DOC101 = 1, DOC103 = 1, DOC110 = 1 }
 "src/sc_neurocore/cli/codec/recording.py" = { DOC101 = 2, DOC103 = 2, DOC109 = 1, DOC110 = 2, DOC501 = 1, DOC503 = 1, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/cli/commands/formal.py" = { DOC501 = 1, DOC503 = 1 }
-"src/sc_neurocore/cli/commands/hardware_path.py" = { DOC105 = 1, DOC203 = 1 }
 "src/sc_neurocore/cli/commands/scnir.py" = { DOC501 = 1, DOC503 = 1 }
 "src/sc_neurocore/cli/parser.py" = { DOC105 = 1 }
 "src/sc_neurocore/compiler/_verilog_registered_module.py" = { DOC501 = 1, DOC503 = 1 }
@@ -798,8 +797,6 @@
 "src/sc_neurocore/studio/model_capabilities.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1 }
 "src/sc_neurocore/studio/model_catalogue.py" = { DOC105 = 1, DOC203 = 5 }
 "src/sc_neurocore/studio/model_compile_parameters.py" = { DOC503 = 1, DOC605 = 1 }
-"src/sc_neurocore/studio/model_guarantee.py" = { DOC105 = 4, DOC203 = 3 }
-"src/sc_neurocore/studio/model_numeric_contracts.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1 }
 "src/sc_neurocore/studio/model_run_contract.py" = { DOC101 = 3, DOC103 = 3, DOC105 = 3, DOC201 = 3, DOC203 = 6, DOC503 = 1, DOC605 = 2 }
 "src/sc_neurocore/studio/model_scan.py" = { DOC101 = 1, DOC103 = 1, DOC201 = 1, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/studio/model_simulate.py" = { DOC104 = 1, DOC105 = 1 }

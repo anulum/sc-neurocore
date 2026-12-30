@@ -82,7 +82,8 @@ export default function FunctionAccuracy({ contract }: { contract: HardwareNumer
         {coarse && <strong style={{ color: "var(--warning)" }}> · Error above 1 LSB</strong>}
       </summary>
       {coarse && contract.function_lowering === "lut-v1" && (
-        <p style={{ marginTop: 6 }}>Try <code>--function-lowering v2</code> on the command line.
+        <p style={{ marginTop: 6 }}>For a catalogue model, try v2 under RTL Configuration → Functions.
+          On the command line, use <code>--function-lowering v2</code>.
           Compare the spikes from both circuits with your model.</p>
       )}
       <ol style={{ paddingLeft: "2em", marginTop: 6 }}>

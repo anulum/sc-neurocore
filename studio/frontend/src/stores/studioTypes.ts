@@ -110,6 +110,8 @@ export interface StudioState extends StudioSettledEquations {
   selectedModelName: string;
   modelDetail: ModelDetail | null;
   modelParams: ModelParameters;
+  /** The saved setting stays visible even if this compiler no longer offers it. */
+  modelFunctionLowering: string;
   modelIntegrator: string;
   modelQFormat: string;
   modelCompilerNotice: string | null;
@@ -410,6 +412,7 @@ export interface StudioState extends StudioSettledEquations {
   runVerifyIR: () => Promise<void>;
   runReplayIR: () => Promise<void>;
   setModelParam: (key: string, value: number) => void;
+  setModelFunctionLowering: (lowering: string) => void;
   setModelIntegrator: (integrator: string) => void;
   setModelQFormat: (qFormat: string) => void;
   setDt: (dt: number) => void;

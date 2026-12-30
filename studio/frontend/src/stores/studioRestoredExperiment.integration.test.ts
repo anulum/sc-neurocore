@@ -211,6 +211,7 @@ async function modelBehindEquations(changed: (typeof CHANGED)[number]) {
   get().setModelParam(param, value);
   get().setModelIntegrator(modelIntegrator);
   get().setModelQFormat(modelQFormat);
+  get().setModelFunctionLowering("lut-v1");
   get().setDt(dt);
   get().setSeed(seed);
   get().setCurrent(9);
@@ -220,7 +221,7 @@ async function modelBehindEquations(changed: (typeof CHANGED)[number]) {
   // The service takes a seed only for equations that draw noise.
   get().setEquations(["dv/dt = -v + 0.1 * xi"]);
   await settled();
-  return { selectedModelName: model, modelParams, dt, seed, current: 9, modelIntegrator, modelQFormat };
+  return { selectedModelName: model, modelParams, dt, seed, current: 9, modelIntegrator, modelQFormat, modelFunctionLowering: "lut-v1" };
 }
 
 /** Leave the page with another model's defaults and no requests of its own. */

@@ -37,6 +37,7 @@ export interface StudioStageFailure {
 
 /** What the stage-failure helpers read from the store. */
 export interface StudioStageFailureSource extends StudioSimulationConfigSource {
+  modelFunctionLowering: string;
   modelIntegrator: string;
   modelQFormat: string;
   stageFailure: StudioStageFailure | null;
@@ -72,7 +73,8 @@ function stageInputKey(
   const usesRtl = stage === "compile" || stage === "cosim" || stage === "synthesise";
   if (experimentKey === null || !usesRtl || state.sourceMode !== "model") return experimentKey;
   return studioKeyOrNull(() => canonicalSealText({
-    experimentKey, integrator: state.modelIntegrator, qFormat: state.modelQFormat,
+    experimentKey, functionLowering: state.modelFunctionLowering,
+    integrator: state.modelIntegrator, qFormat: state.modelQFormat,
   }));
 }
 

@@ -161,16 +161,43 @@ export function compilerFailureState(error: unknown): CompilerFailureStatePatch 
 }
 
 /**
+ * Reject results from a service that ignored the editor's explicit function choice.
+ *
+ * @param request - Settings sent by the editor. Earlier requests omitted the choice.
+ * @param configuration - The implementation and arithmetic the service actually used.
+ * @throws {Error} If the configuration or numeric contract fails to confirm the request.
+ */
+function requireFunctionChoice(
+  request: ModelCompileRequest,
+  configuration: CompileResponse["compile_configuration"],
+): void {
+  const method = request.function_lowering;
+  if (method !== undefined
+    && (configuration?.function_lowering !== method || configuration.numeric_contract?.function_lowering !== method)) {
+    throw new Error(`The compiler did not confirm the selected functions (${method}). Check the Studio service version and try again.`);
+  }
+}
+
+/**
  * Take generated RTL into the store.
  *
  * @param response - The compile response.
  * @param replay - The request the compiler received.
  * @returns The patch.
+ * @throws {Error} If a model result does not confirm the editor's function choice.
  */
 export function compilerVerilogLoadedState(
   response: CompileResponse,
   replay: CompiledRtlReplay,
 ): CompilerVerilogLoadedStatePatch {
+  if (replay.route === "/api/models/compile") {
+    requireFunctionChoice(replay.body, response.compile_configuration);
+    const method = replay.body.function_lowering;
+    const source = response.compile_traceability.source_payload;
+    if (method !== undefined && (!("function_lowering" in source) || source.function_lowering !== method)) {
+      throw new Error(`The compile record does not confirm the selected functions (${method}). Generate the RTL again.`);
+    }
+  }
   return {
     compileTraceability: response.compile_traceability,
     compiledRtlReplay: replay,
@@ -184,11 +211,15 @@ export function compilerVerilogLoadedState(
  * Take a co-simulation parity report into the store.
  *
  * @param response - The report.
+ * @param request - The model settings submitted to co-simulation.
  * @returns The patch.
+ * @throws {Error} If the service did not use the selected function implementation.
  */
 export function compilerCosimLoadedState(
   response: ModelCosimReport,
+  request: ModelCompileRequest,
 ): CompilerCosimLoadedStatePatch {
+  requireFunctionChoice(request, response.configuration);
   return { cosimResult: response, isSimulating: false };
 }
 
