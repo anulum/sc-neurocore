@@ -174,8 +174,9 @@ def formal_guarantee(
     as_written = (verilog if verilog.endswith("\n") else verilog + "\n").encode("utf-8")
     job_lowering = None if job_bytes is None else _header_lowering(job_bytes)
     run_lowering = _header_lowering(as_written)
-    renamed = None not in (job_lowering, run_lowering) and job_lowering != run_lowering
-    if renamed:
+    renamed = False
+    if job_lowering is not None and run_lowering not in (None, job_lowering):
+        renamed = True
         as_written = _HEADER_LOWERING.sub(rb"\g<1>" + job_lowering, as_written, count=1)
     identical = job_bytes == as_written
     proved = {"module": job["module"], "profile": job["profile"], "q_format": job["q_format"]}
