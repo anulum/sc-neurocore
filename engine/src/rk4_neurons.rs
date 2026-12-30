@@ -12,8 +12,7 @@
 
 pub(crate) mod bindings;
 
-/// The PyO3 simulator binding, kept at the path where 4.2.0 published it before it moved into
-/// [`bindings`]; see [`bindings::py_rk4_neuron_simulate`].
+/// The PyO3 simulator keeps the public import path used in version 4.2.0.
 pub use bindings::py_rk4_neuron_simulate;
 
 const IZH_SPIKE_THRESHOLD: f64 = 30.0;

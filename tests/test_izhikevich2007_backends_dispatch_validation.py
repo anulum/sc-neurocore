@@ -23,6 +23,7 @@ from sc_neurocore.neurons.models.izhikevich2007 import Izhikevich2007Neuron
 from sc_neurocore.neurons.models import izhikevich2007 as izh
 from tests.izhikevich2007_backends_support import _go, _julia, _mojo, _run
 from tests.julia_requirement import require_julia
+from tools.source_change_reviews import load_reviews, review_accepted
 
 _ROOT = Path(__file__).resolve().parents[1]
 
@@ -144,10 +145,12 @@ def test_julia_native_api_rejects_invalid_input() -> None:
 
 
 def test_committed_benchmark_has_complete_backend_and_source_custody() -> None:
-    """The committed benchmark lists every backend and binds the sources it measured."""
-    report = json.loads(
-        (_ROOT / "benchmarks/results/bench_izhikevich2007_simulate.json").read_text()
-    )
+    """The committed benchmark lists every backend and binds the sources it measured.
+
+    A source that changed since then carries an accepted review: its code is still the measured one.
+    """
+    record = "bench_izhikevich2007_simulate.json"
+    report = json.loads((_ROOT / "benchmarks/results" / record).read_text())
     rows = report["backend_summary"]
     assert set(rows) == {"python", "rust", "julia", "go", "mojo"}
     assert all(not row.get("skipped", False) for row in rows.values())
@@ -162,6 +165,7 @@ def test_committed_benchmark_has_complete_backend_and_source_custody() -> None:
     assert rows["mojo"]["spikes"] == reference["spikes"]
     assert rows["mojo"]["parity_max_abs_diff"] <= 1.0e-6
 
+    reviews = load_reviews(_ROOT)
     for relative in (
         "benchmarks/bench_izhikevich2007_simulate.py",
         "src/sc_neurocore/neurons/models/izhikevich2007.py",
@@ -176,5 +180,6 @@ def test_committed_benchmark_has_complete_backend_and_source_custody() -> None:
         "src/sc_neurocore/neurons/reference_receipts/izhikevich_2007.json",
         "src/sc_neurocore/neurons/reference_receipts/izhikevich_2007_rk4.json",
     ):
-        expected = hashlib.sha256((_ROOT / relative).read_bytes()).hexdigest()
-        assert report["source_hashes"][relative] == expected
+        measured = report["source_hashes"][relative]
+        if hashlib.sha256((_ROOT / relative).read_bytes()).hexdigest() != measured:
+            assert review_accepted(reviews[record, relative], _ROOT, measured)

@@ -18,3 +18,9 @@ record = "bench_sc_resetting_wilson_hr_simulate.json"
 path = "src/sc_neurocore/neurons/models/sc_resetting_wilson_hr.py"
 source_sha256 = "e352496112d3e943d1d0810c2ba40e0d9e264c8efc521d5d3a7bcb533c2571af"
 reason = "Only a docstring was added since the record: that of __post_init__, so that the module meets the public docstring policy. The syntax tree without docstrings equals that of the measured bytes, so the simulation timings cannot move."
+
+[[review]]
+record = "bench_izhikevich2007_simulate.json"
+path = "engine/src/rk4_neurons.rs"
+source_sha256 = "ff403c8062a23f50274b98e249fa161fe65098f6f56efd9d78591e0e1bcbe66e"
+reason = "Only the documentation on the PyO3 simulator re-export changed. Removing links to the private bindings module leaves the measured RK4 code unchanged."
