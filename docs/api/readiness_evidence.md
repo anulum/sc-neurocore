@@ -110,9 +110,18 @@ The recorder checks inputs again after execution and refuses credit if they
 changed. Receipt publication is atomic and exclusive; an existing file is never
 overwritten. Default execution timeout is 600 seconds; a positive finite override
 is allowed. POSIX execution waits for the owned process group, including members
-remaining after its leader exits; Windows execution owns the direct child.
-Timeout stops that owned scope. Cleanup has a separate finite budget equal to
-the execution timeout.
+remaining after its leader exits. On Windows the recorder owns the direct
+child. Cleanup after a timeout has a separate budget equal to the execution
+timeout.
+
+A Windows virtual environment can start Python through a launcher. In that
+case the launcher is the direct child. The native process test checks that
+the launcher has already exited, then allows its interpreter up to one
+command budget to exit. A direct interpreter gets no extra wait. The test
+records both process IDs and the allowed wait in milliseconds in
+`native-process-control.json`. These checks cover interruption and timeout.
+They give no credit towards scientific readiness.
+
 If the validator cannot be started, the CLI reports a fixed refusal and writes
 neither a receipt nor a raw execution archive.
 Missing formal mapping code or required local model inputs also refuses the

@@ -13,10 +13,12 @@ from __future__ import annotations
 import _thread
 import ctypes
 import json
+import math
 import os
 import sys
 import threading
 import time
+import venv
 from pathlib import Path
 
 import pytest
@@ -31,8 +33,17 @@ from tests.interrupt_support import python_interrupts
 from tools.facet_receipt import run_command
 
 
-def _require_process_exit(pid: int) -> None:
-    """Observe the exact recorded child using the native process interface."""
+def _require_process_exit(pid: int, *, wait_ms: int) -> None:
+    """Require the recorded process to have exited.
+
+    Parameters
+    ----------
+    pid : int
+        Process identifier reported by the running interpreter.
+    wait_ms : int
+        Zero for the recorder's own child. Only the Windows launcher's
+        interpreter can take time to exit after the launcher has stopped.
+    """
     if sys.platform == "win32":
         kernel = ctypes.WinDLL("kernel32", use_last_error=True)
         kernel.OpenProcess.argtypes = (ctypes.c_uint32, ctypes.c_int, ctypes.c_uint32)
@@ -44,7 +55,7 @@ def _require_process_exit(pid: int) -> None:
         handle = kernel.OpenProcess(0x00100000, False, pid)
         if handle:
             try:
-                assert kernel.WaitForSingleObject(handle, 0) == 0
+                assert kernel.WaitForSingleObject(handle, wait_ms) == 0
             finally:
                 assert kernel.CloseHandle(handle)
         else:
@@ -54,12 +65,37 @@ def _require_process_exit(pid: int) -> None:
             os.kill(pid, 0)
 
 
+@pytest.mark.parametrize(
+    "runtime",
+    ["current", "venv"]
+    if sys.platform == "win32" and sys.prefix == sys.base_prefix
+    else ["current"],
+)
 @pytest.mark.parametrize("termination", ["interruption", "timeout"])
-def test_native_recorder_reaps_the_started_child(tmp_path: Path, termination: str) -> None:
-    """Interrupt or time out a real child and require its native exit without platform mocks."""
+def test_native_recorder_reaps_the_started_child(
+    tmp_path: Path, termination: str, runtime: str
+) -> None:
+    """Check shutdown after an interrupt or timeout, including the Windows launcher.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Private directory for the process records and the optional environment.
+    termination : str
+        Interrupt the recorder after startup or let the command time out.
+    runtime : str
+        Use the current Python. A direct Windows run also tests a new virtual
+        environment so that the launcher path runs on a hosted machine.
+    """
+    executable = sys.executable
+    if runtime == "venv":
+        environment = tmp_path / "venv"
+        venv.create(environment, with_pip=False)
+        executable = str(environment / "Scripts" / "python.exe")
+
     started = time.monotonic()
     baseline_status, baseline_counts, baseline_outcome, _ = run_command(
-        [sys.executable, "-c", "pass"], timeout=None
+        [executable, "-c", "pass"], timeout=None
     )
     baseline = time.monotonic() - started
     assert baseline_status == 0
@@ -69,13 +105,21 @@ def test_native_recorder_reaps_the_started_child(tmp_path: Path, termination: st
     interval = poll_interval(baseline)
     pid_file = tmp_path / "child.pid"
     completed = tmp_path / "child.completed"
-    program = (
-        "import os,sys,time; from pathlib import Path; "
-        "Path(sys.argv[1]).write_text(str(os.getpid())); "
-        "print('started',flush=True); time.sleep(float(sys.argv[3])); "
-        "Path(sys.argv[2]).write_text('completed')"
-    )
-    command = [sys.executable, "-c", program, str(pid_file), str(completed), str(2 * budget)]
+    program = """
+import os
+import sys
+import time
+from pathlib import Path
+
+record = Path(sys.argv[1])
+pending = record.with_suffix(".tmp")
+pending.write_text(f"{os.getpid()} {os.getppid()}")
+pending.replace(record)
+print("started", flush=True)
+time.sleep(float(sys.argv[3]))
+Path(sys.argv[2]).write_text("completed")
+"""
+    command = [executable, "-c", program, str(pid_file), str(completed), str(2 * budget)]
     stopped = threading.Event()
     observed = threading.Event()
     deadline = time.monotonic() + budget
@@ -83,7 +127,7 @@ def test_native_recorder_reaps_the_started_child(tmp_path: Path, termination: st
     def interrupt_started_child() -> None:
         """Signal the actual calling thread only after its subprocess reports startup."""
         while not stopped.wait(interval) and time.monotonic() < deadline:
-            if pid_file.is_file() and pid_file.read_text():
+            if pid_file.is_file():
                 observed.set()
                 _thread.interrupt_main()
                 return
@@ -106,8 +150,17 @@ def test_native_recorder_reaps_the_started_child(tmp_path: Path, termination: st
             control.join(timeout=budget)
             assert not control.is_alive()
     assert termination == "timeout" or observed.is_set()
-    pid = int(pid_file.read_text())
-    _require_process_exit(pid)
+    pid, parent_pid = map(int, pid_file.read_text().split())
+    launcher_pid = parent_pid if parent_pid != os.getpid() else None
+    if runtime == "venv":
+        assert launcher_pid is not None
+    child_wait_ms = 0
+    if launcher_pid is not None:
+        assert sys.platform == "win32"
+        _require_process_exit(launcher_pid, wait_ms=0)
+        # Windows can signal the interpreter after the launcher's job closes.
+        child_wait_ms = math.ceil(budget * 1000)
+    _require_process_exit(pid, wait_ms=child_wait_ms)
     assert not completed.exists()
     (tmp_path / "native-process-control.json").write_text(
         json.dumps(
@@ -115,6 +168,8 @@ def test_native_recorder_reaps_the_started_child(tmp_path: Path, termination: st
                 "platform": sys.platform,
                 "termination": termination,
                 "child_pid": pid,
+                "launcher_pid": launcher_pid,
+                "child_wait_ms": child_wait_ms,
                 "command": command,
                 "measured_baseline_seconds": baseline,
                 "usable_processors": usable_processors(),
