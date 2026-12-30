@@ -2244,9 +2244,9 @@
       "@id": "bench_chiplet.json",
       "@type": "File",
       "name": "bench_chiplet.json",
-      "contentSize": "6918",
+      "contentSize": "6909",
       "encodingFormat": "application/json",
-      "sha256": "6eb43b60f251e15f2be9f279258132c042033e9d906b3c2d63f8328374d02c69"
+      "sha256": "b60b746169c3cd7ab62bd616af8c1c918fd31617684cb4dc59bfc51c4b0a34d2"
     },
     {
       "@id": "bench_compte_wm.json",
@@ -2558,9 +2558,9 @@
       "@id": "bench_kl_refine.json",
       "@type": "File",
       "name": "bench_kl_refine.json",
-      "contentSize": "7298",
+      "contentSize": "7286",
       "encodingFormat": "application/json",
-      "sha256": "fdbc113f2af0012e1b50ae21b69477b60becc35a97b33da8b1ef023ee0f5034d"
+      "sha256": "cd553d213704a9dee373efba89ffb2021b0740440aeee554165ec9a09c66d2f9"
     },
     {
       "@id": "bench_lapicque.json",

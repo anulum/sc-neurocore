@@ -282,32 +282,32 @@ PYTHONPATH=src taskset -c 10 .venv/bin/python benchmarks/bench_chiplet.py \
   --json benchmarks/results/bench_chiplet.json
 ```
 
-The committed run of 28 December 2026 used Python 3.14.11, NumPy 2.5.5,
+The committed run of 30 December 2026 used Python 3.14.11, NumPy 2.5.5,
 Linux 7.0.0-44, 30 repeats per cell, and scheduler affinity `[10]`. One-minute
-load was 11.62, so the numbers are diagnostic and are not isolated-core
+load was 17.96, so the numbers are diagnostic and are not isolated-core
 throughput claims. The JSON includes the runner hash and every imported chiplet
 source hash.
 
 | Operation | Size | Median (ms) | Minimum (ms) |
 |---|---:|---:|---:|
-| `make_torus` | 2×2 | 0.013 | 0.012 |
-| `make_torus` | 4×4 | 0.047 | 0.044 |
-| `make_torus` | 8×8 | 0.184 | 0.173 |
-| `compute_decorrelation_seeds` | 16 links | 0.004 | 0.004 |
-| `compute_decorrelation_seeds` | 64 links | 0.014 | 0.014 |
-| `compute_decorrelation_seeds` | 256 links | 0.060 | 0.056 |
+| `make_torus` | 2×2 | 0.022 | 0.014 |
+| `make_torus` | 4×4 | 0.051 | 0.047 |
+| `make_torus` | 8×8 | 0.290 | 0.277 |
+| `compute_decorrelation_seeds` | 16 links | 0.006 | 0.006 |
+| `compute_decorrelation_seeds` | 64 links | 0.023 | 0.020 |
+| `compute_decorrelation_seeds` | 256 links | 0.094 | 0.059 |
 | `estimate_package_energy` | 4 dies | 0.002 | 0.002 |
-| `estimate_package_energy` | 16 dies | 0.008 | 0.008 |
-| `estimate_package_energy` | 64 dies | 0.035 | 0.031 |
-| `simulate_thermal` | 4 dies | 0.028 | 0.026 |
-| `simulate_thermal` | 16 dies | 0.061 | 0.056 |
-| `simulate_thermal` | 64 dies | 0.194 | 0.175 |
-| `ChipletGenerator.generate` | 2 dies | 0.155 | 0.147 |
-| `ChipletGenerator.generate` | 8 dies | 0.773 | 0.706 |
-| `ChipletGenerator.generate` | 32 dies | 4.671 | 4.184 |
-| `HierarchicalPartitioner.partition` | V=50, P=2 | 0.665 | 0.564 |
-| `HierarchicalPartitioner.partition` | V=100, P=4 | 2.525 | 1.597 |
-| `HierarchicalPartitioner.partition` | V=200, P=4 | 3.059 | 2.614 |
+| `estimate_package_energy` | 16 dies | 0.008 | 0.007 |
+| `estimate_package_energy` | 64 dies | 0.033 | 0.031 |
+| `simulate_thermal` | 4 dies | 0.061 | 0.051 |
+| `simulate_thermal` | 16 dies | 0.127 | 0.118 |
+| `simulate_thermal` | 64 dies | 0.352 | 0.195 |
+| `ChipletGenerator.generate` | 2 dies | 0.287 | 0.257 |
+| `ChipletGenerator.generate` | 8 dies | 1.370 | 0.835 |
+| `ChipletGenerator.generate` | 32 dies | 8.562 | 5.096 |
+| `HierarchicalPartitioner.partition` | V=50, P=2 | 1.247 | 1.106 |
+| `HierarchicalPartitioner.partition` | V=100, P=4 | 2.811 | 2.473 |
+| `HierarchicalPartitioner.partition` | V=200, P=4 | 5.323 | 3.149 |
 
 A same-process, alternating-order comparison against the pre-refactor source
 showed topology construction 26–33% faster, seed and energy operations within
@@ -325,7 +325,7 @@ PYTHONPATH=src .venv/bin/python benchmarks/bench_kl_refine.py \
 ```
 
 The source-bound parent (`d9c172c84`), the candidate that replaced it, and the
-committed run of 28 December 2026 produced the same canonical partition SHA-256,
+committed run of 30 December 2026 produced the same canonical partition SHA-256,
 `258b5c0c54ea33758f60090e68b7ce2a7657800ec16a6c90bc0eb52fbbd3585f`,
 for every workload and all five backends. The V=1000 medians are diagnostic.
 Parent and candidate ran in one comparison. The committed run came later, on a
@@ -333,11 +333,11 @@ busier host, and is not part of that comparison:
 
 | Backend | Parent (ms) | Candidate (ms) | Committed run (ms) | Exact membership parity |
 |---|---:|---:|---:|:---:|
-| Python | 287.309 | 113.720 | 49.215 | yes |
-| Rust | 0.275 | 0.180 | 0.333 | yes |
-| Julia | 0.473 | 0.260 | 0.280 | yes |
-| Go | 0.767 | 0.360 | 0.406 | yes |
-| Mojo | 0.495 | 0.240 | 0.278 | yes |
+| Python | 287.309 | 113.720 | 73.689 | yes |
+| Rust | 0.275 | 0.180 | 0.322 | yes |
+| Julia | 0.473 | 0.260 | 0.412 | yes |
+| Go | 0.767 | 0.360 | 0.434 | yes |
+| Mojo | 0.495 | 0.240 | 0.340 | yes |
 
 The committed result hashes the benchmark runner, all eleven Python
 partitioner modules, every maintained kernel source, and the available compiled

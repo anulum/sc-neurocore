@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 26,
-    "outdated": 153,
+    "current": 27,
+    "outdated": 152,
     "reviewed": 1,
     "unbound": 177
   },
@@ -2681,12 +2681,7 @@
       "name": "bench_glif_simulate.json"
     },
     {
-      "changed": [
-        "src/sc_neurocore/accel/go/partition/partition.go",
-        "src/sc_neurocore/accel/mojo/partition/partition.mojo",
-        "src/sc_neurocore/chiplet/hierarchical_backends.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "bench_kl_refine.json"
     },
     {
