@@ -53,7 +53,7 @@
     "@vitest/coverage-v8": "5.1.2",
     "adm-zip": "0.6.3",
     "eslint": "10.17.0",
-    "eslint-plugin-jsdoc": "65.11.0",
+    "eslint-plugin-jsdoc": "65.12.0",
     "happy-dom": "21.0.4",
     "typescript": "6.0.3",
     "typescript-eslint": "8.79.0",
