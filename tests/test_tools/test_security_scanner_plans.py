@@ -23,9 +23,9 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
-import packaging
 import pytest
 
+from tests.scanner_host_support import host, surroundings
 from tools.host_limits import time_limit
 from tools.security_scan import python_code_scanner_plan, rust_supply_chain_scanner_plan
 from tools.security_scanner_manifest import build_scanner_manifest
@@ -45,29 +45,6 @@ PLANS = {
     },
 }
 HEAVY = {"cargo-fuzz-nightly", "trivy fs"}
-
-
-def host(folder: Path, *beside: str, on_path: tuple[str, ...] = ()) -> Path:
-    """Lay out an interpreter with programs beside it and others on ``PATH``.
-
-    The profiles of the dependency audit read requirements, so ``packaging`` is the one module
-    that the interpreter has besides its own.
-    """
-    for name, programs in (("python", beside), ("path", on_path)):
-        (folder / name).mkdir(parents=True)
-        for program in programs:
-            file = folder / name / program
-            file.write_text(f"#!/bin/sh\n: > '{folder}/started'\n", encoding="utf-8")
-            file.chmod(0o755)
-    (folder / "python/python").symlink_to(Path(sys.executable).resolve())
-    (folder / "modules").mkdir()
-    (folder / "modules/packaging").symlink_to(Path(packaging.__file__).parent)
-    return folder
-
-
-def surroundings(folder: Path) -> dict[str, str]:
-    """Return the whole environment of a program on a laid-out host."""
-    return {"PATH": str(folder / "path"), "PYTHONPATH": str(folder / "modules")}
 
 
 def plan(

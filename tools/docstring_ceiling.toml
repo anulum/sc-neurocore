@@ -1137,7 +1137,6 @@
 "tools/rust_toolchain_pin.py" = { DOC105 = 2, DOC203 = 3 }
 "tools/sc_nc_import_gate.py" = { DOC105 = 1, DOC501 = 2, DOC503 = 2 }
 "tools/security_scan/advisory_exceptions.py" = { DOC105 = 2, DOC203 = 3, DOC503 = 2 }
-"tools/security_scan/ci_security_packet.py" = { D103 = 5, DOC105 = 1 }
 "tools/security_scan/conda_dependency_audit.py" = { DOC105 = 1, DOC203 = 1, DOC503 = 1 }
 "tools/security_scan/conda_dependency_reports.py" = { DOC105 = 1, DOC203 = 3, DOC503 = 2 }
 "tools/security_scan/locked_dependency_audit.py" = { DOC105 = 1, DOC203 = 1, DOC501 = 1, DOC503 = 1 }

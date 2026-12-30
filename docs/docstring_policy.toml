@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7116
+expected_file_count = 7119
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -924,6 +924,10 @@ path = "tests/process_end_watch.py"
 rationale = "Names what holds a test process after its last test; every line runs in its own test."
 
 [[file]]
+path = "tests/scanner_host_support.py"
+rationale = "Hosts with chosen scanner programs for the tests of the security packet and its plans."
+
+[[file]]
 path = "tests/spike_stats_dimensionality_support.py"
 rationale = "Backend flags, trains and the parity check shared by the tests of three reductions."
 
@@ -1215,6 +1219,10 @@ rationale = "The Hodgkin-Huxley template of Studio runs from every voltage with 
 [[file]]
 path = "tests/test_studio_training_resume_complete.py"
 rationale = "An exact continuation needs the whole saved position and the same data."
+
+[[file]]
+path = "tests/test_tools/test_ci_security_packet.py"
+rationale = "Holds the security packet to its real manifest, plans and index on laid-out hosts."
 
 [[file]]
 path = "tests/test_tools/test_fpga_cost_records.py"
@@ -2743,6 +2751,10 @@ rationale = "Exercise coverage file validation with real measurements and worker
 [[file]]
 path = "tests/test_tools/test_studio_installed_http.py"
 rationale = "Serve catalogue responses and UI builds to the installed Studio HTTP client."
+
+[[file]]
+path = "tools/security_scan/ci_security_packet.py"
+rationale = "Builds the packet that the scanner lanes and the release read."
 
 [[file]]
 path = "tools/security_scan/release_security_sweep.py"

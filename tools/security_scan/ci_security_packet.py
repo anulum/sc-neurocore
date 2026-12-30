@@ -24,14 +24,17 @@ RELEASE_SECURITY_ARTIFACT_INDEX_SCHEMA_VERSION = "sc-neurocore.release-security-
 
 
 def _project_root() -> Path:
+    """Return the tree whose release files and scanner inputs the packet describes."""
     return Path(__file__).resolve().parents[2]
 
 
 def _script_root() -> Path:
+    """Return the tree that holds the programs of the packet."""
     return Path(__file__).resolve().parents[2]
 
 
 def _load_module(module_name: str, module_path: Path) -> Any:
+    """Load a neighbouring program, which belongs to no package, under a name of its own."""
     spec = importlib.util.spec_from_file_location(module_name, module_path)
     if spec is None or spec.loader is None:
         raise RuntimeError(f"failed to load module {module_name} from {module_path}")
@@ -43,6 +46,7 @@ def _load_module(module_name: str, module_path: Path) -> Any:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Return the parser of the command line."""
     parser = argparse.ArgumentParser(
         description="Build an offline security packet with deterministic planner outputs."
     )
@@ -66,6 +70,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def build_scanner_manifest() -> dict[str, Any]:
+    """Return the manifest of the security scanners of this repository."""
     module = _load_module(
         "security_scanner_manifest_for_packet",
         _script_root() / "tools" / "security_scanner_manifest.py",
@@ -76,6 +81,20 @@ def build_scanner_manifest() -> dict[str, Any]:
 def build_scanner_plan(
     *, repo_root: Path, manifest_payload: dict[str, Any] | None = None
 ) -> dict[str, Any]:
+    """Say for each scanner of Python code whether it can run here.
+
+    Parameters
+    ----------
+    repo_root : Path
+        Tree whose inputs are looked for.
+    manifest_payload : dict[str, Any] | None, default=None
+        The scanner manifest; without it the one of this checkout is read.
+
+    Returns
+    -------
+    dict[str, Any]
+        The plan of ``python_code_scanner_plan.py``.
+    """
     module = _load_module(
         "python_code_scanner_plan_for_packet",
         _script_root() / "tools" / "security_scan" / "python_code_scanner_plan.py",
@@ -91,6 +110,22 @@ def build_scanner_plan(
 def build_rust_supply_chain_plan(
     manifest_payload: dict[str, Any], *, repo_root: Path, include_heavy: bool
 ) -> dict[str, Any]:
+    """Say for each scanner of Rust code and of the supply chain whether it can run here.
+
+    Parameters
+    ----------
+    manifest_payload : dict[str, Any]
+        The scanner manifest.
+    repo_root : Path
+        Tree whose inputs are looked for.
+    include_heavy : bool
+        Whether the heavy scanners are looked for too.
+
+    Returns
+    -------
+    dict[str, Any]
+        The plan of ``rust_supply_chain_scanner_plan.py``.
+    """
     module = _load_module(
         "rust_supply_chain_scanner_plan_for_packet",
         _script_root() / "tools" / "security_scan" / "rust_supply_chain_scanner_plan.py",
@@ -106,6 +141,20 @@ def build_rust_supply_chain_plan(
 
 
 def build_artifact_index(manifest_payload: dict[str, Any], *, root: Path) -> dict[str, Any]:
+    """Compare the release manifest with the files of a packet.
+
+    Parameters
+    ----------
+    manifest_payload : dict[str, Any]
+        The release manifest.
+    root : Path
+        Folder of the packet.
+
+    Returns
+    -------
+    dict[str, Any]
+        The index of ``release_security_artifact_index.py``.
+    """
     module = _load_module(
         "release_security_artifact_index_for_packet",
         _script_root() / "tools" / "security_scan" / "release_security_artifact_index.py",
@@ -114,15 +163,18 @@ def build_artifact_index(manifest_payload: dict[str, Any], *, root: Path) -> dic
 
 
 def _load_release_manifest(root: Path) -> dict[str, Any]:
+    """Read the release manifest of a tree."""
     manifest_path = root / "security" / "release_artifacts_manifest.json"
     return cast(dict[str, Any], json.loads(manifest_path.read_text(encoding="utf-8")))
 
 
 def _write_json(path: Path, payload: dict[str, Any]) -> None:
+    """Write a record with sorted keys and a final newline."""
     path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
 def _copy_matrix_to_packet(root: Path, source_root: Path) -> None:
+    """Copy the licence matrix of models and data to both of its places in the packet."""
     source = source_root / "security" / "model_data_license_matrix.json"
     if not source.exists():
         raise FileNotFoundError(f"missing model data license matrix source: {source}")
@@ -137,6 +189,7 @@ def _copy_matrix_to_packet(root: Path, source_root: Path) -> None:
 def _build_artifact_paths(
     artifact_index_payload: dict[str, Any], *, output_dir: Path
 ) -> list[dict[str, str]]:
+    """Return the full path of each file of the index, sorted by its name."""
     artifacts = artifact_index_payload.get("artifacts", [])
     if not isinstance(artifacts, list):
         return []
@@ -192,6 +245,7 @@ def _build_summary(output_dir: Path, artifact_index_payload: dict[str, Any]) -> 
 
 
 def _load_packet_plan(path: Path) -> dict[str, Any]:
+    """Read a plan of the packet; one that cannot be read has no scanners."""
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
     except (FileNotFoundError, OSError, json.JSONDecodeError):
@@ -202,6 +256,7 @@ def _load_packet_plan(path: Path) -> dict[str, Any]:
 
 
 def _missing_required_scanner_inputs(plans: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+    """Name the scanners of all plans whose inputs the tree lacks, with those inputs."""
     missing: list[dict[str, Any]] = []
     for plan_name, plan in plans.items():
         scanners = plan.get("scanners", [])
@@ -234,8 +289,8 @@ def main(argv: list[str] | None = None) -> int:
 
     Parameters
     ----------
-    argv : list of str, optional
-        CLI arguments; defaults to the process arguments.
+    argv : list[str] | None, default=None
+        CLI arguments; ``None`` reads those of the process.
 
     Returns
     -------
@@ -274,7 +329,7 @@ def main(argv: list[str] | None = None) -> int:
         artifact_index = build_artifact_index(release_manifest, root=output_dir)
         _write_json(output_dir / "release_security_artifact_index.json", artifact_index)
 
-    except (RuntimeError, FileNotFoundError, OSError, json.JSONDecodeError, KeyError) as exc:
+    except (RuntimeError, OSError, ValueError, KeyError) as exc:
         print(f"failed to build CI security packet: {exc}", file=sys.stderr)
         return 1
 
