@@ -34,6 +34,9 @@ from sc_neurocore._native import learning_bridge
 NATIVE = Path(learning_bridge.__file__).resolve().parent
 LIBRARY = "libautonomous_learning.so"
 
+#: Admits a graphics driver that computes on the processor.
+SOFTWARE_VARIABLE = "SC_NEUROCORE_WGPU_SOFTWARE"
+
 #: ELF: the section of the symbols for other programs, and the mark of one that they do not see.
 SHT_DYNSYM = 11
 STV_HIDDEN = 2
@@ -62,6 +65,15 @@ NO_STATE = """
 #include <stdbool.h>
 #include <stdint.h>
 bool get_rule_layer_state_mem(const void *layer, uint8_t *out) { (void)layer; (void)out; return false; }
+"""
+
+NO_WEIGHTS_TAKEN = """
+#include <stdbool.h>
+#include <stddef.h>
+bool set_wgpu_weights(void *layer, const float *weights, size_t count) {
+    (void)layer; (void)weights; (void)count;
+    return false;
+}
 """
 
 _numbers = count()

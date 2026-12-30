@@ -1128,10 +1128,15 @@ jobs:
           # src/sc_neurocore/safety_cert stays unmeasured.
           # strace: tests/traced_interpreter.py lets the kernel refuse one call of
           # a real child process, or stops it there while a file changes.
+          # mesa-vulkan-drivers: its software Vulkan driver answers for the
+          # graphics layer of the learning bridge
+          # (tests/test_native/test_learning_bridge_wgpu.py) in whichever shard
+          # that file lands. It makes no hardware and no performance claim.
           sudo apt-get install -y -qq cvc5=1.1.2-1build1 git iverilog=12.0-2build2 make verilator=5.020-1 \
             libhdf5-dev pkg-config libreadline8t64 libtcl8.6 strace \
             nextpnr-ice40=0.6-3build5 nextpnr-ice40-chipdb=0.6-3build5 \
-            nextpnr-ecp5=0.6-3build5 nextpnr-ecp5-chipdb=0.6-3build5
+            nextpnr-ecp5=0.6-3build5 nextpnr-ecp5-chipdb=0.6-3build5 \
+            mesa-vulkan-drivers=25.2.8-0ubuntu0.24.04.5 libvulkan1=1.3.275.0-1build1
           # Build both deployment bitstreams with the real packers. Keep the
           # shared synthesis toolchain below in charge of the Yosys version.
           sudo apt-get install -y -qq --no-install-recommends \

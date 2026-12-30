@@ -14,9 +14,91 @@ use wgpu::util::DeviceExt;
 struct WgpuContext {
     device: std::sync::Arc<wgpu::Device>,
     queue: std::sync::Arc<wgpu::Queue>,
+    /// Largest vector of a layer that the adapter takes, in bytes.
+    storage_bytes: u64,
 }
 
 static WGPU_CONTEXT: OnceLock<Option<WgpuContext>> = OnceLock::new();
+
+/// Largest storage binding that a layer asks for, whatever the adapter offers.
+const LARGEST_BINDING: u64 = 1024 * 1024 * 1024;
+
+/// Variable that admits a driver which computes on the processor, with the value `1`.
+const SOFTWARE_VARIABLE: &str = "SC_NEUROCORE_WGPU_SOFTWARE";
+
+/// Return the device that all layers of the process share, or `None` without an adapter.
+///
+/// The first call decides for the process. A driver that computes on the
+/// processor is refused unless `SC_NEUROCORE_WGPU_SOFTWARE=1` asks for it, so that
+/// nobody takes one for a graphics processor.
+fn context() -> Option<&'static WgpuContext> {
+    WGPU_CONTEXT
+        .get_or_init(|| {
+            let mut instance_descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
+            instance_descriptor.backends = wgpu::Backends::all();
+            let instance = wgpu::Instance::new(instance_descriptor);
+
+            let adapter =
+                pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+                    power_preference: wgpu::PowerPreference::HighPerformance,
+                    compatible_surface: None,
+                    force_fallback_adapter: false,
+                }))
+                .ok()?;
+            if adapter.get_info().device_type == wgpu::DeviceType::Cpu
+                && std::env::var_os(SOFTWARE_VARIABLE).is_none_or(|value| value != "1")
+            {
+                return None;
+            }
+
+            let offered = adapter.limits();
+            let mut limits = wgpu::Limits::downlevel_defaults();
+            limits.max_storage_buffers_per_shader_stage = 16;
+            limits.max_compute_workgroups_per_dimension = GROUPS_PER_ROW;
+            limits.max_storage_buffer_binding_size =
+                offered.max_storage_buffer_binding_size.min(LARGEST_BINDING);
+            limits.max_buffer_size = offered.max_buffer_size.min(LARGEST_BINDING);
+            let storage_bytes = limits
+                .max_storage_buffer_binding_size
+                .min(limits.max_buffer_size);
+
+            let (device, queue) =
+                pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+                    label: Some("Zenith WGPU Singleton Context"),
+                    required_features: wgpu::Features::empty(),
+                    required_limits: limits,
+                    ..Default::default()
+                }))
+                .ok()?;
+
+            Some(WgpuContext {
+                device: std::sync::Arc::new(device),
+                queue: std::sync::Arc::new(queue),
+                storage_bytes,
+            })
+        })
+        .as_ref()
+}
+
+/// Bytes that one vector of a layer may have on the adapter of this process, 0 without one.
+pub fn storage_bytes() -> u64 {
+    context().map_or(0, |ctx| ctx.storage_bytes)
+}
+
+/// Rules that one work group steps, as `@workgroup_size` in `shaders/plasticity.wgsl` says.
+const RULES_PER_GROUP: u32 = 256;
+
+/// Work groups in one row of a dispatch, the width by which the shader counts its rows.
+const GROUPS_PER_ROW: u32 = 65_535;
+
+/// Columns and rows of work groups that step `count` rules, each at least once.
+///
+/// The numbers are whole: a count above 2^24 has no exact 32-bit floating-point
+/// value, and a rounded one leaves the last rules without a step.
+fn work_groups(count: u32) -> (u32, u32) {
+    let groups = count.div_ceil(RULES_PER_GROUP);
+    (groups.min(GROUPS_PER_ROW), groups.div_ceil(GROUPS_PER_ROW))
+}
 
 #[repr(C)]
 #[derive(Copy, Clone, Debug, Pod, Zeroable)]
@@ -106,42 +188,10 @@ impl WgpuRuleLayer {
         {
             return None;
         }
-        // Global Singleton context mapping replacing costly per-layer adapter querying over PCI-e
-        let ctx_opt = WGPU_CONTEXT.get_or_init(|| {
-            let mut instance_descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
-            instance_descriptor.backends = wgpu::Backends::all();
-            let instance = wgpu::Instance::new(instance_descriptor);
-
-            let adapter =
-                pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-                    power_preference: wgpu::PowerPreference::HighPerformance,
-                    compatible_surface: None,
-                    force_fallback_adapter: false,
-                }))
-                .ok()?;
-
-            let mut limits = wgpu::Limits::downlevel_defaults();
-            limits.max_storage_buffers_per_shader_stage = 16;
-            limits.max_compute_workgroups_per_dimension = 65535;
-            limits.max_storage_buffer_binding_size = 1024 * 1024 * 1024;
-            limits.max_buffer_size = 1024 * 1024 * 1024;
-
-            let (device, queue) =
-                pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-                    label: Some("Zenith WGPU Singleton Context"),
-                    required_features: wgpu::Features::empty(),
-                    required_limits: limits,
-                    ..Default::default()
-                }))
-                .ok()?;
-
-            Some(WgpuContext {
-                device: std::sync::Arc::new(device),
-                queue: std::sync::Arc::new(queue),
-            })
-        });
-
-        let ctx = ctx_opt.as_ref()?;
+        let ctx = context()?;
+        if storage_bytes as u64 > ctx.storage_bytes {
+            return None;
+        }
         // Natively, wgpu bindings (Device/Queue) are internally Arc-wrapped handles so cloning is virtually free
         let device = ctx.device.clone();
         let queue = ctx.queue.clone();
@@ -456,12 +506,7 @@ impl WgpuRuleLayer {
             });
             cpass.set_pipeline(&self.compute_pipeline);
             cpass.set_bind_group(0, &self.bind_group, &[]);
-            let mut workgroups_x = (self.count as f32 / 256.0).ceil() as u32;
-            let mut workgroups_y = 1;
-            if workgroups_x > 65535 {
-                workgroups_y = (workgroups_x as f32 / 65535.0).ceil() as u32;
-                workgroups_x = 65535;
-            }
+            let (workgroups_x, workgroups_y) = work_groups(self.count);
             cpass.dispatch_workgroups(workgroups_x, workgroups_y, 1);
         }
 
@@ -560,44 +605,25 @@ impl WgpuRuleLayer {
 mod tests {
     use super::WgpuRuleLayer;
 
-    // The production automatic profile requires 1 GiB storage bindings, which
-    // llvmpipe need not support. This explicit fixture supplies a real software
-    // Vulkan device at its advertised limits. The unmodified production shader,
-    // constructor, dispatch and weight readback still execute; this does not
-    // qualify the automatic production adapter-admission profile.
+    // The production path takes Mesa's software Vulkan driver here, admitted by the
+    // variable that a user would set. `VK_DRIVER_FILES` names the driver where the
+    // host has a graphics processor too.
     fn software_context() {
-        super::WGPU_CONTEXT
-            .get_or_init(|| {
-                let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
-                descriptor.backends = wgpu::Backends::VULKAN;
-                let instance = wgpu::Instance::new(descriptor);
-                let adapter =
-                    pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-                        power_preference: wgpu::PowerPreference::LowPower,
-                        compatible_surface: None,
-                        force_fallback_adapter: true,
-                    }))
-                    .expect("software Vulkan adapter required by explicit test gate");
-                let info = adapter.get_info();
-                assert_eq!(info.device_type, wgpu::DeviceType::Cpu);
-                eprintln!(
-                    "software Vulkan adapter: {info:?}; limits: {:?}",
-                    adapter.limits()
-                );
-                let (device, queue) =
-                    pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-                        label: Some("software Vulkan scientific witness"),
-                        required_limits: adapter.limits(),
-                        ..Default::default()
-                    }))
-                    .expect("software Vulkan device creation failed");
-                Some(super::WgpuContext {
-                    device: std::sync::Arc::new(device),
-                    queue: std::sync::Arc::new(queue),
-                })
-            })
-            .as_ref()
-            .expect("software context initialized");
+        static ADMITTED: std::sync::Once = std::sync::Once::new();
+        ADMITTED.call_once(|| std::env::set_var(super::SOFTWARE_VARIABLE, "1"));
+        let context = super::context().expect("software Vulkan adapter required by this test");
+        let info = context.device.adapter_info();
+        assert_eq!(info.device_type, wgpu::DeviceType::Cpu, "{info:?}");
+        assert_eq!(super::storage_bytes(), context.storage_bytes);
+        assert!((1..=super::LARGEST_BINDING).contains(&context.storage_bytes));
+    }
+
+    #[test]
+    #[ignore = "requires explicit software Vulkan adapter execution"]
+    fn a_layer_larger_than_a_binding_is_refused() {
+        software_context();
+        let fits = (super::storage_bytes() / 4) as usize;
+        assert!(WgpuRuleLayer::new(fits + 1, 1, 0.5, 0.01, 0.01, 20.0, 20.0, 20.0, 1.0).is_none());
     }
 
     #[test]
@@ -640,6 +666,28 @@ mod tests {
             right.step(&half, &half, &zero, 1.0);
             assert_eq!(left.get_weights(), right.get_weights());
         }
+    }
+
+    #[test]
+    fn every_rule_belongs_to_a_work_group() {
+        let row = super::GROUPS_PER_ROW * super::RULES_PER_GROUP;
+        let largest = (super::LARGEST_BINDING / 4) as u32;
+        for count in [1, 256, 257, row, row + 1, 16_777_217, 100_000_001, largest] {
+            let (columns, rows) = super::work_groups(count);
+            // The shader numbers the rules along full rows of 65535 groups.
+            let width = if rows == 1 {
+                columns * super::RULES_PER_GROUP
+            } else {
+                row
+            };
+            let reached = rows * width;
+            assert!(
+                reached >= count && reached - count < width,
+                "{count}: {columns} by {rows}"
+            );
+        }
+        assert_eq!(super::work_groups(257), (2, 1));
+        assert_eq!(super::work_groups(row + 1), (65_535, 2));
     }
 
     #[test]

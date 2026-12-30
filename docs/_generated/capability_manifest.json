@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6145
+    "test_files": 6144
   },
   "documentation": {
     "public_pages": [
@@ -7027,7 +7027,6 @@
       "tests/test_native/test_learning_bridge_runtime.py",
       "tests/test_native/test_learning_bridge_rust.py",
       "tests/test_native/test_learning_bridge_rust_layer.py",
-      "tests/test_native/test_learning_bridge_support.py",
       "tests/test_native/test_learning_bridge_torch_autograd.py",
       "tests/test_native/test_learning_bridge_torch_input_validation.py",
       "tests/test_native/test_learning_bridge_torch_layer_state.py",

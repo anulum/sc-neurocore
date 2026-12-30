@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7099
+expected_file_count = 7100
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -12443,6 +12443,10 @@ rationale = "Shows which libraries the learning runtime takes and what it refuse
 [[file]]
 path = "tests/test_native/learning_bridge_support.py"
 rationale = "Puts the learning bridge beside real, damaged and older native libraries."
+
+[[file]]
+path = "tests/test_native/test_learning_bridge_wgpu.py"
+rationale = "Holds the graphics rule layer on a real adapter against the layer on the processor."
 
 [[file]]
 path = "tests/test_native_lane_requirement_gate.py"

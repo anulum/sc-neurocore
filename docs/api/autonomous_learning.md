@@ -53,6 +53,20 @@ length-aware Rust parser and swaps the native handle only after the entire
 payload is validated. WGPU state restore checks the weight vector and calls the
 native `set_wgpu_weights` ABI; it never silently ignores requested state.
 
+The parameters of `RustWgpuRuleLayer` are those of the shader and differ from
+the ones of the other two backends: `param_b` is the depression rate, `tau_e`
+the eligibility time constant of ELIGENT and R-STDP, and `tau_plus` the
+sliding-threshold time constant of BCM. With the same constants the weights
+agree with those of `RustRuleLayer`.
+
+`RustWgpuRuleLayer` asks the graphics adapter for storage bindings of 1 GiB, or
+for as much as the adapter offers. A layer needs four bytes in one binding for
+each rule; a larger one is rejected with a `ValueError` that names both numbers.
+A driver that computes on the processor, such as Mesa's `lavapipe`, is taken only
+with `SC_NEUROCORE_WGPU_SOFTWARE=1` in the environment before the first layer is
+made, so that nobody takes it for a graphics processor. The library asks for the
+adapter once in a process.
+
 `create_plasticity_layer(count, backend=...)` accepts `"rust"`, `"rust-wgpu"`,
 or `"torch"`. Torch is imported only for the Torch choice. `TorchRuleLayer`
 validates public tensor shapes/domains, supports per-state mixed-precision

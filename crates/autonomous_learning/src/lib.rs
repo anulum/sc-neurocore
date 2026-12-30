@@ -1087,6 +1087,15 @@ fn create_wgpu_layer_impl(
     .map_or(std::ptr::null_mut(), |layer| Box::into_raw(Box::new(layer)))
 }
 
+/// Return how many bytes one vector of a WGPU layer may have here, 0 without an adapter.
+///
+/// A layer of `count` rules needs `4 * count` bytes. The first call that asks for
+/// the adapter decides for the process.
+#[no_mangle]
+pub extern "C" fn wgpu_storage_bytes() -> u64 {
+    wgpu_backend::storage_bytes()
+}
+
 #[no_mangle]
 pub extern "C" fn create_wgpu_layer(
     count: usize,

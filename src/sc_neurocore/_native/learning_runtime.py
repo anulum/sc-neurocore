@@ -52,6 +52,20 @@ def _library_path() -> Path:
     return Path(__file__).parent.resolve() / name
 
 
+def _bind_optional(lib: ct.CDLL, name: str, arguments: list[Any], result: Any) -> None:
+    """Attach the signature of a function that an older library may lack.
+
+    Each function is bound on its own: one without a signature would hand a pointer on as an
+    ``int`` of 32 bits.
+    """
+    try:
+        function = getattr(lib, name)
+    except AttributeError:
+        return
+    function.argtypes = arguments
+    function.restype = result
+
+
 def _bind_rule_api(lib: ct.CDLL) -> None:
     """Attach ctypes signatures for scalar and batched rule functions."""
     lib.create_rule.argtypes = [ct.c_uint32, ct.c_float, ct.c_float, ct.c_float]
@@ -137,12 +151,12 @@ def _bind_layer_api(lib: ct.CDLL) -> None:
     lib.get_rule_layer_state_mem.restype = ct.c_bool
     lib.set_rule_layer_state_mem.argtypes = [ct.c_void_p, ct.POINTER(ct.c_uint8)]
     lib.set_rule_layer_state_mem.restype = ct.c_bool
-    try:
-        checked = lib.set_rule_layer_state_mem_checked
-    except AttributeError:
-        return
-    checked.argtypes = [ct.c_void_p, ct.POINTER(ct.c_uint8), ct.c_size_t]
-    checked.restype = ct.c_bool
+    _bind_optional(
+        lib,
+        "set_rule_layer_state_mem_checked",
+        [ct.c_void_p, ct.POINTER(ct.c_uint8), ct.c_size_t],
+        ct.c_bool,
+    )
 
 
 def _bind_wgpu_api(lib: ct.CDLL) -> None:
@@ -174,44 +188,29 @@ def _bind_wgpu_api(lib: ct.CDLL) -> None:
     lib.free_wgpu_layer.restype = None
     lib.reset_wgpu_layer.argtypes = [ct.c_void_p]
     lib.reset_wgpu_layer.restype = None
-    try:
-        create_weighted = lib.create_wgpu_layer_with_weight
-        set_weights = lib.set_wgpu_weights
-    except AttributeError:
-        return
-    create_weighted.argtypes = [
-        ct.c_size_t,
-        ct.c_uint32,
-        ct.c_float,
-        ct.c_float,
-        ct.c_float,
-        ct.c_float,
-        ct.c_float,
-        ct.c_float,
-        ct.c_float,
-    ]
-    create_weighted.restype = ct.c_void_p
-    set_weights.argtypes = [ct.c_void_p, ct.POINTER(ct.c_float), ct.c_size_t]
-    set_weights.restype = ct.c_bool
+    _bind_optional(lib, "wgpu_storage_bytes", [], ct.c_uint64)
+    _bind_optional(
+        lib,
+        "create_wgpu_layer_with_weight",
+        [ct.c_size_t, ct.c_uint32, *[ct.c_float] * 7],
+        ct.c_void_p,
+    )
+    _bind_optional(
+        lib, "set_wgpu_weights", [ct.c_void_p, ct.POINTER(ct.c_float), ct.c_size_t], ct.c_bool
+    )
 
 
 def _bind_online_o1_api(lib: ct.CDLL) -> None:
     """Bind optional fixed-point online O(1) symbols when present."""
-    try:
-        create = lib.create_online_o1_synapse
-        step = lib.step_online_o1_synapse
-        state_bits = lib.online_o1_per_synapse_state_bits
-        destroy = lib.destroy_online_o1_synapse
-    except AttributeError:
-        return
-    create.argtypes = [ct.c_uint8, ct.c_uint8, ct.c_uint8, ct.c_uint8, ct.c_uint8, ct.c_uint32]
-    create.restype = ct.c_void_p
-    step.argtypes = [ct.c_void_p, ct.c_bool, ct.c_bool, ct.c_int32]
-    step.restype = OnlineO1SnapshotFFI
-    state_bits.argtypes = [ct.c_void_p]
-    state_bits.restype = ct.c_uint32
-    destroy.argtypes = [ct.c_void_p]
-    destroy.restype = None
+    _bind_optional(lib, "create_online_o1_synapse", [*[ct.c_uint8] * 5, ct.c_uint32], ct.c_void_p)
+    _bind_optional(
+        lib,
+        "step_online_o1_synapse",
+        [ct.c_void_p, ct.c_bool, ct.c_bool, ct.c_int32],
+        OnlineO1SnapshotFFI,
+    )
+    _bind_optional(lib, "online_o1_per_synapse_state_bits", [ct.c_void_p], ct.c_uint32)
+    _bind_optional(lib, "destroy_online_o1_synapse", [ct.c_void_p], None)
 
 
 def _load_native_library() -> bool:

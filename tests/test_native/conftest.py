@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 from collections.abc import Callable, Iterator
@@ -19,7 +20,7 @@ from types import ModuleType
 
 import pytest
 from core_engine_bridge_support import bridge_beside
-from learning_bridge_support import LIBRARY, NATIVE, forget, learning_beside
+from learning_bridge_support import LIBRARY, NATIVE, SOFTWARE_VARIABLE, forget, learning_beside
 
 from sc_neurocore._native import core_engine_bridge
 
@@ -71,12 +72,22 @@ def plain_bridge(tmp_path: Path) -> ModuleType:
 
 
 @pytest.fixture(scope="session")
-def learning_library() -> Path:
-    """Return the compiled learning library that the hosted jobs put beside the runtime."""
-    library = NATIVE / LIBRARY
-    if not library.is_file():
-        pytest.fail(f"{library} is missing: build crates/autonomous_learning and copy it there")
-    return library
+def learning_library(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
+    """Return a copy of the compiled learning library, with a software graphics driver admitted.
+
+    The library asks once in a process for a graphics adapter. The copy keeps its own answer, so
+    neither an earlier test decides for these tests nor they for a later one.
+    """
+    installed = NATIVE / LIBRARY
+    if not installed.is_file():
+        pytest.fail(f"{installed} is missing: build crates/autonomous_learning and copy it there")
+    named = os.environ.get(SOFTWARE_VARIABLE)
+    os.environ[SOFTWARE_VARIABLE] = "1"
+    yield Path(shutil.copy(installed, tmp_path_factory.mktemp("learning_library")))
+    if named is None:
+        del os.environ[SOFTWARE_VARIABLE]
+    else:
+        os.environ[SOFTWARE_VARIABLE] = named
 
 
 @pytest.fixture

@@ -57,6 +57,7 @@ class RustWgpuRuleLayer(_NativeOwner):
         tau_minus = require_positive_float(name="tau_minus", value=kwargs.get("tau_minus", 20.0))
         tau_eligibility = require_positive_float(name="tau_e", value=tau_e)
         target_sum = require_non_negative_float(name="target_sum_weights", value=target_sum_weights)
+        self._require_storage(self._count)
         common = (
             ct.c_size_t(self._count),
             ct.c_uint32(self._rule_type),
@@ -81,11 +82,26 @@ class RustWgpuRuleLayer(_NativeOwner):
             self._ptr = runtime.require_symbol("create_wgpu_layer")(*common, *parameters)
         if not self._ptr:
             raise RuntimeError(
-                "WGPU initialization failed; verify Vulkan, Metal, WebGPU, or DX12 support"
+                "WGPU initialisation failed; verify Vulkan, Metal, WebGPU, or DX12 support. "
+                "A driver that computes on the processor is taken only with "
+                "SC_NEUROCORE_WGPU_SOFTWARE=1"
             )
         configured_seed = runtime.deterministic_seed()
         if configured_seed is not None:
             self._set_seed(configured_seed)
+
+    @staticmethod
+    def _require_storage(count: int) -> None:
+        """Refuse a layer whose vectors are larger than the adapter takes; an older library cannot say."""
+        if not runtime.has_symbol("wgpu_storage_bytes"):
+            return
+        needed = count * ct.sizeof(ct.c_float)
+        offered = int(runtime.require_symbol("wgpu_storage_bytes")())
+        if 0 < offered < needed:
+            raise ValueError(
+                f"count {count} needs storage bindings of {needed} bytes, "
+                f"the graphics adapter takes {offered}"
+            )
 
     def _set_seed(self, seed: object) -> None:
         """Apply one validated deterministic seed to the native layer."""

@@ -64,7 +64,7 @@ def test_factory_selects_all_backends(learning: ModuleType) -> None:
         with learning.create_plasticity_layer(3, backend="RUST-WGPU") as wgpu:
             assert isinstance(wgpu, learning.RustWgpuRuleLayer)
     except RuntimeError as refusal:
-        assert str(refusal).startswith("WGPU initialization failed; verify Vulkan")
+        assert str(refusal).startswith("WGPU initialisation failed; verify Vulkan")
 
 
 def test_factory_rejects_invalid_backend(learning: ModuleType) -> None:
@@ -112,6 +112,7 @@ _OWNED_DEFINITIONS: dict[str, frozenset[str]] = {
         {
             "OnlineO1SnapshotFFI",
             "_library_path",
+            "_bind_optional",
             "_bind_rule_api",
             "_bind_learner_api",
             "_bind_layer_api",
