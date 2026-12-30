@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Environment that runs the Meep adapter with the real Meep
+
+# Meep has no package on PyPI. This environment is for tests only; nothing of it is shipped.
+[workspace]
+name = "sc-neurocore-meep"
+version = "0.1.0"
+description = "Meep for the tests of the photonic adapter"
+authors = ["Miroslav Šotek <protoscience@anulum.li>"]
+channels = ["conda-forge"]
+platforms = ["linux-64"]
+
+[dependencies]
+python = ">=3.14.11,<3.15"
+pymeep = { version = "==1.36.0", build = "nompi_*" }
+numpy = ">=2.5.5,<3"
+# What tests/conftest.py needs.
+filelock = ">=3.20"
+pytest = ">=9.2,<10"
+# The same version writes and joins the coverage of all jobs (requirements/ci-dev.txt).
+coverage = "==7.18.1"
+
+[tasks.test]
+# From the root of the repository: pixi run --locked --manifest-path tools/meep/pixi.toml test
+cmd = "python -m pytest -q -rs -p no:cacheprovider tests/test_optics/test_photonic_meep_simulation.py tests/test_optics/test_photonic_meep_requests.py"
+cwd = "../.."
+env = { PYTHONPATH = "src:.", OMP_NUM_THREADS = "1" }

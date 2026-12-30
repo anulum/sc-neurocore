@@ -1,0 +1,420 @@
+{
+  "CVE-2026-55200": {
+    "artifact": {
+      "id": "8f3694ee4322d0d9",
+      "metadataType": "conda-metadata-entry",
+      "name": "libssh2",
+      "purl": "",
+      "type": "conda",
+      "version": "1.11.1",
+      "metadata": {
+        "build": "h1814cea_3",
+        "build_number": 3,
+        "channel": "https://conda.anaconda.org/conda-forge/",
+        "fn": "libssh2-1.11.1-h1814cea_3.conda",
+        "md5": "f04c7940220da603fbc4d09f1996e674",
+        "name": "libssh2",
+        "sha256": "b797f345ab2f93a79650d3ff867564aec7ee1b2b68fe694e07d893aa15f330f1",
+        "size": 311642,
+        "subdir": "linux-64",
+        "version": "1.11.1"
+      }
+    },
+    "match": {
+      "vulnerability": {
+        "id": "CVE-2026-55200",
+        "dataSource": "https://nvd.nist.gov/vuln/detail/CVE-2026-55200",
+        "namespace": "nvd:cpe",
+        "severity": "High",
+        "urls": [
+          "https://github.com/libssh2/libssh2/commit/97acf3dfda80c91c3a8c9f2372546301d4a1a7a8",
+          "https://github.com/libssh2/libssh2/pull/2052",
+          "https://www.vulncheck.com/advisories/libssh2-out-of-bounds-write-via-unchecked-packet-length-in-transport-c",
+          "https://web.archive.org/web/20260623211210/https://github.com/bikini/exploitarium/tree/main/libssh2-cve-2026-55200-poc"
+        ],
+        "description": "libssh2 1.11.1, fixed in commit 97acf3d, contains an out-of-bounds write vulnerability in ssh2_transport_read() that fails to enforce upper bounds on packet_length field. Remote attackers can send crafted SSH packets with excessively large packet_length values to corrupt heap memory and achieve remote code execution.",
+        "cvss": [
+          {
+            "source": "nvd@nist.gov",
+            "type": "Primary",
+            "version": "3.1",
+            "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:L",
+            "metrics": {
+              "baseScore": 8.3,
+              "exploitabilityScore": 2.9,
+              "impactScore": 5.5
+            },
+            "vendorMetadata": {}
+          },
+          {
+            "source": "disclosure@vulncheck.com",
+            "type": "Secondary",
+            "version": "4.0",
+            "vector": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N/E:X/CR:X/IR:X/AR:X/MAV:X/MAC:X/MAT:X/MPR:X/MUI:X/MVC:X/MVI:X/MVA:X/MSC:X/MSI:X/MSA:X/S:X/AU:X/R:X/V:X/RE:X/U:X",
+            "metrics": {
+              "baseScore": 9.2
+            },
+            "vendorMetadata": {}
+          },
+          {
+            "source": "disclosure@vulncheck.com",
+            "type": "Secondary",
+            "version": "3.1",
+            "vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H",
+            "metrics": {
+              "baseScore": 8.1,
+              "exploitabilityScore": 2.3,
+              "impactScore": 5.9
+            },
+            "vendorMetadata": {}
+          }
+        ],
+        "epss": [
+          {
+            "cve": "CVE-2026-55200",
+            "epss": 0.03877,
+            "percentile": 0.90822,
+            "date": "2026-12-29"
+          }
+        ],
+        "cwes": [
+          {
+            "cve": "CVE-2026-55200",
+            "cwe": "CWE-680",
+            "source": "disclosure@vulncheck.com",
+            "type": "Secondary"
+          }
+        ],
+        "fix": {
+          "versions": [],
+          "state": ""
+        },
+        "advisories": [],
+        "risk": 3.1080616666666665
+      },
+      "relatedVulnerabilities": [],
+      "matchDetails": [
+        {
+          "type": "cpe-match",
+          "matcher": "stock-matcher",
+          "searchedBy": {
+            "namespace": "nvd:cpe",
+            "cpes": [
+              "cpe:2.3:a:libssh2:libssh2:1.11.1:*:*:*:*:*:*:*"
+            ],
+            "package": {
+              "name": "libssh2",
+              "version": "1.11.1"
+            }
+          },
+          "found": {
+            "vulnerabilityID": "CVE-2026-55200",
+            "versionConstraint": "= 1.11.1 (unknown)",
+            "cpes": [
+              "cpe:2.3:a:libssh2:libssh2:*:*:*:*:*:*:*:*"
+            ]
+          }
+        }
+      ],
+      "artifact": {
+        "id": "8f3694ee4322d0d9",
+        "name": "libssh2",
+        "version": "1.11.1",
+        "type": "conda",
+        "architecture": "x86_64",
+        "locations": [
+          {
+            "path": "/conda-meta/libssh2-1.11.1-h1814cea_3.json",
+            "accessPath": "/conda-meta/libssh2-1.11.1-h1814cea_3.json"
+          }
+        ],
+        "language": "",
+        "licenses": [
+          "BSD-3-Clause"
+        ],
+        "cpes": [
+          "cpe:2.3:a:libssh2:libssh2:1.11.1:*:*:*:*:*:*:*"
+        ],
+        "purl": "",
+        "upstreams": []
+      }
+    },
+    "origin": {
+      "remote_url": "https://github.com/conda-forge/libssh2-feedstock",
+      "sha": "c16aff263d18d63da3d12ae4d83b0292f3855a9e"
+    },
+    "recipe": "package:\n  name: libssh2\n  version: 1.11.1\nsource:\n  url: https://www.libssh2.org/download/libssh2-1.11.1.tar.gz\n  sha256: d9ec76cbe34db98eec3539fe2c899d26b0c837cb3eb466a56b0f109cabf658f7\n  patches:\n    - CVE-2025-15661.patch\n    - CVE-2026-55199.patch\n    - CVE-2026-55200.patch\n    - CVE-2026-58050.patch\n    - CVE-2026-58051.patch\n    - CVE-2026-66032.patch\n    - CVE-2026-66033.patch\n    - CVE-2026-66034.patch\n    - CVE-2026-66035.patch\n    - cve-2026-7598.patch\n    - libssh-unconst-backport.patch\n"
+  },
+  "CVE-2026-85091": {
+    "artifact": {
+      "id": "caf1a9d9476469ad",
+      "metadataType": "conda-metadata-entry",
+      "name": "zlib",
+      "purl": "",
+      "type": "conda",
+      "version": "1.3.2",
+      "metadata": {
+        "build": "hc0fcb76_4",
+        "build_number": 4,
+        "channel": "https://conda.anaconda.org/conda-forge/",
+        "fn": "zlib-1.3.2-hc0fcb76_4.conda",
+        "md5": "b119e723a3f6f0843b6456be51d5b4b2",
+        "name": "zlib",
+        "sha256": "82cc3327a428ecee3b615b9df2e9ec3574738f2972e7ce27e1852a948bd7adae",
+        "size": 96826,
+        "subdir": "linux-64",
+        "version": "1.3.2"
+      }
+    },
+    "match": {
+      "vulnerability": {
+        "id": "CVE-2026-85091",
+        "dataSource": "https://nvd.nist.gov/vuln/detail/CVE-2026-85091",
+        "namespace": "nvd:cpe",
+        "severity": "High",
+        "urls": [
+          "https://gist.github.com/thesmartshadow/e0b9481792afb7c31e86fee1ff084490",
+          "https://github.com/madler/zlib",
+          "https://github.com/madler/zlib/blob/v1.3.2/gzwrite.c#L393",
+          "https://github.com/madler/zlib/commit/df84af25dc1942490e1d1c899a07619152a46148",
+          "https://www.vulncheck.com/advisories/zlib-1.3.1.2-through-1.3.2-heap-buffer-overflow-via-gz-vacate",
+          "https://cert-portal.siemens.com/productcert/html/ssa-457936.html"
+        ],
+        "description": "zlib 1.2.11 through 1.3.2 contains a heap buffer overflow: after an underlying write() fails, gz_write() returns without resetting strm.next_in, leaving it pointed at the caller's buffer. A later gz* write call then derives a position from the stale pointer and writes past a heap allocation; any write() failure reaches it, including EPIPE on a blocking descriptor, and in versions before 1.3.1.2 the failed write must be followed by a gzclearerr() call.",
+        "cvss": [
+          {
+            "source": "disclosure@vulncheck.com",
+            "type": "Secondary",
+            "version": "4.0",
+            "vector": "CVSS:4.0/AV:N/AC:H/AT:N/PR:N/UI:N/VC:N/VI:H/VA:H/SC:N/SI:N/SA:N/E:X/CR:X/IR:X/AR:X/MAV:X/MAC:X/MAT:X/MPR:X/MUI:X/MVC:X/MVI:X/MVA:X/MSC:X/MSI:X/MSA:X/S:X/AU:X/R:X/V:X/RE:X/U:X",
+            "metrics": {
+              "baseScore": 8.3
+            },
+            "vendorMetadata": {}
+          },
+          {
+            "source": "disclosure@vulncheck.com",
+            "type": "Secondary",
+            "version": "3.1",
+            "vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:H/A:H",
+            "metrics": {
+              "baseScore": 7.4,
+              "exploitabilityScore": 2.3,
+              "impactScore": 5.2
+            },
+            "vendorMetadata": {}
+          }
+        ],
+        "epss": [
+          {
+            "cve": "CVE-2026-85091",
+            "epss": 0.00565,
+            "percentile": 0.48168,
+            "date": "2026-12-29"
+          }
+        ],
+        "cwes": [
+          {
+            "cve": "CVE-2026-85091",
+            "cwe": "CWE-787",
+            "source": "disclosure@vulncheck.com",
+            "type": "Secondary"
+          }
+        ],
+        "fix": {
+          "versions": [
+            "1.4"
+          ],
+          "state": "fixed",
+          "available": [
+            {
+              "version": "1.4",
+              "date": "2026-12-24",
+              "kind": "first-observed"
+            }
+          ]
+        },
+        "advisories": [],
+        "risk": 0.4336375
+      },
+      "relatedVulnerabilities": [],
+      "matchDetails": [
+        {
+          "type": "cpe-match",
+          "matcher": "stock-matcher",
+          "searchedBy": {
+            "namespace": "nvd:cpe",
+            "cpes": [
+              "cpe:2.3:a:zlib:zlib:1.3.2:*:*:*:*:*:*:*"
+            ],
+            "package": {
+              "name": "zlib",
+              "version": "1.3.2"
+            }
+          },
+          "found": {
+            "vulnerabilityID": "CVE-2026-85091",
+            "versionConstraint": ">= 1.2.11, < 1.4 (unknown)",
+            "cpes": [
+              "cpe:2.3:a:zlib:zlib:*:*:*:*:*:*:*:*"
+            ]
+          },
+          "fix": {
+            "suggestedVersion": "1.4"
+          }
+        }
+      ],
+      "artifact": {
+        "id": "caf1a9d9476469ad",
+        "name": "zlib",
+        "version": "1.3.2",
+        "type": "conda",
+        "architecture": "x86_64",
+        "locations": [
+          {
+            "path": "/conda-meta/zlib-1.3.2-hc0fcb76_4.json",
+            "accessPath": "/conda-meta/zlib-1.3.2-hc0fcb76_4.json"
+          }
+        ],
+        "language": "",
+        "licenses": [
+          "Zlib"
+        ],
+        "cpes": [
+          "cpe:2.3:a:zlib:zlib:1.3.2:*:*:*:*:*:*:*"
+        ],
+        "purl": "",
+        "upstreams": []
+      }
+    },
+    "origin": {
+      "remote_url": "https://github.com/conda-forge/zlib-feedstock",
+      "sha": "7b9eee4ca8f47dcb1443b6f220bf3e77e98e0b0a"
+    },
+    "recipe": "package:\n  name: zlib\n  version: 1.3.2\nsource:\n  url:\n    - http://zlib.net/zlib-1.3.2.tar.gz\n    - https://github.com/madler/zlib/releases/download/v1.3.2/zlib-1.3.2.tar.gz\n    - https://gnupg.org/ftp/gcrypt/zlib/zlib-1.3.2.tar.gz\n  sha256: bb329a0a2cd0274d05519d61c667c062e06990d72e125ee2dfa8de64f0119d16\n  patches:\n    - patches/CVE-2026-85091.patch\n"
+  },
+  "CVE-2023-37769": {
+    "artifact": {
+      "id": "7156504fa23645f0",
+      "metadataType": "conda-metadata-entry",
+      "name": "pixman",
+      "purl": "",
+      "type": "conda",
+      "version": "0.46.4",
+      "metadata": {
+        "build": "h54a6638_3",
+        "build_number": 3,
+        "channel": "https://conda.anaconda.org/conda-forge/",
+        "fn": "pixman-0.46.4-h54a6638_3.conda",
+        "md5": "0ee5bb30034b081a1386c1e2c98ab0a7",
+        "name": "pixman",
+        "sha256": "829d8288764282de5a9f7b9169acb75cc7dc0b6c3fe2535cfe87dea3436bbc5d",
+        "size": 376704,
+        "subdir": "linux-64",
+        "version": "0.46.4",
+        "files": [
+          "include/pixman-1/pixman-version.h",
+          "include/pixman-1/pixman.h",
+          "lib/libpixman-1.so",
+          "lib/libpixman-1.so.0",
+          "lib/libpixman-1.so.0.46.4",
+          "lib/pkgconfig/pixman-1.pc"
+        ]
+      }
+    },
+    "match": {
+      "vulnerability": {
+        "id": "CVE-2023-37769",
+        "dataSource": "https://nvd.nist.gov/vuln/detail/CVE-2023-37769",
+        "namespace": "nvd:cpe",
+        "severity": "Medium",
+        "urls": [
+          "https://gitlab.freedesktop.org/pixman/pixman/-/issues/76"
+        ],
+        "description": "stress-test master commit e4c878 was discovered to contain a FPE vulnerability via the component combine_inner at /pixman-combine-float.c.",
+        "cvss": [
+          {
+            "source": "nvd@nist.gov",
+            "type": "Primary",
+            "version": "3.1",
+            "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:N/A:H",
+            "metrics": {
+              "baseScore": 6.5,
+              "exploitabilityScore": 2.9,
+              "impactScore": 3.6
+            },
+            "vendorMetadata": {}
+          }
+        ],
+        "epss": [
+          {
+            "cve": "CVE-2023-37769",
+            "epss": 0.00586,
+            "percentile": 0.49386,
+            "date": "2026-12-29"
+          }
+        ],
+        "cwes": [
+          {
+            "cve": "CVE-2023-37769",
+            "cwe": "CWE-369",
+            "source": "nvd@nist.gov",
+            "type": "Primary"
+          }
+        ],
+        "fix": {
+          "versions": [],
+          "state": ""
+        },
+        "advisories": [],
+        "risk": 0.33694999999999997
+      },
+      "relatedVulnerabilities": [],
+      "matchDetails": [
+        {
+          "type": "cpe-match",
+          "matcher": "stock-matcher",
+          "searchedBy": {
+            "namespace": "nvd:cpe",
+            "cpes": [
+              "cpe:2.3:a:pixman:pixman:0.46.4:*:*:*:*:*:*:*"
+            ],
+            "package": {
+              "name": "pixman",
+              "version": "0.46.4"
+            }
+          },
+          "found": {
+            "vulnerabilityID": "CVE-2023-37769",
+            "versionConstraint": "none (unknown)",
+            "cpes": [
+              "cpe:2.3:a:pixman:pixman:*:*:*:*:*:*:*:*"
+            ]
+          }
+        }
+      ],
+      "artifact": {
+        "id": "7156504fa23645f0",
+        "name": "pixman",
+        "version": "0.46.4",
+        "type": "conda",
+        "architecture": "x86_64",
+        "locations": [
+          {
+            "path": "/conda-meta/pixman-0.46.4-h54a6638_3.json",
+            "accessPath": "/conda-meta/pixman-0.46.4-h54a6638_3.json"
+          }
+        ],
+        "language": "",
+        "licenses": [
+          "MIT"
+        ],
+        "cpes": [
+          "cpe:2.3:a:pixman:pixman:0.46.4:*:*:*:*:*:*:*"
+        ],
+        "purl": "",
+        "upstreams": []
+      }
+    }
+  }
+}

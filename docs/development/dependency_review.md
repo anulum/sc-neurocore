@@ -42,7 +42,7 @@ declared dependency or an import is a separate, reviewed change, listed under fo
 | `dwave` | `bridges/annealing_backends.py` | under a guard | D-Wave's cloud sampler (`dwave-system`) needs an account; the `annealing` extra provides the local samplers. |
 | `lava` | `integrations/lava_bridge.py` (9) | under a guard | The Intel Lava bridge is optional and not offered as an extra. |
 | `llm` | `quantum_cognition/gotm_brain.py`, `quantum_cognition/__main__.py` | under a guard | The research module's language-model client. |
-| `meep` | `optics/_photonic_meep.py` | inside functions | Meep is distributed through conda, not PyPI. |
+| `meep` | `optics/_photonic_meep.py` | inside functions | Meep is distributed through conda, not PyPI. `tools/meep/pixi.toml` pins an environment for the tests of the adapter; nothing of it is shipped. |
 | `nupack` | `bridges/dna_mapper.py` | under a guard | NUPACK is not distributed on PyPI. |
 | `psutil` | `quantum_cognition/bridge_adapter.py` | inside a function, under a guard | Falls back to `/proc/meminfo`. |
 | `pynq` | `drivers/sc_neurocore_driver.py` | inside a function, under a guard | Comes with the PYNQ board image. |

@@ -207,8 +207,9 @@ review date. Each record lapses at its review date and must be renewed or remove
 
 ## Conda inventory and vulnerability matching
 
-The Pixi lane installs its committed Mojo environment with `pixi install --locked`.
-Syft 1.58.0 catalogues its installed `conda-meta/*.json` records. Each URL, SHA-256,
+The Pixi lane installs each committed environment with `pixi install --locked`: the Mojo
+toolchain in `src/sc_neurocore/accel/mojo` and Meep in `tools/meep`, which only tests use.
+Syft 1.58.0 catalogues the installed `conda-meta/*.json` records. Each URL, SHA-256,
 name, version and build must match the lock, with no omitted or additional package.
 Metadata and lock bytes are checked again after scanning. The current adapter
 requires one default `linux-64` environment and Conda artefact records; additional
@@ -245,8 +246,9 @@ Unused, expired or unavailable proofs block the audit; no finding is hidden from
 the raw Grype output or the accepted/blocked decision.
 
 Each reason admits only the advisories named in
-`tools/security_scan/advisory_exceptions.py`, and each advisory is bound to its
-own immutable CPython file. An unnamed advisory, another reason or another
+`tools/security_scan/advisory_exceptions.py` and
+`tools/security_scan/conda_package_proofs.py`, and each advisory is bound to its
+own immutable source file. An unnamed advisory, another reason or another
 source file is refused:
 
 - `fixed_code_present`: the installed file equals the fixed vendor source, so the
@@ -260,8 +262,9 @@ source file is refused:
   lines, the record names the installed line's backport, never a later
   release. Every audit also reads the conda-forge package index, and
   any final release newer than the installed version blocks the audit, so the
-  lock moves as soon as the vendor publishes. The review date may be at most
-  14 days ahead.
+  lock moves as soon as the vendor publishes. A lock that another package
+  holds to one release line waits for the next release of that line. The
+  review date may be at most 14 days ahead.
 - `backported_fix_present`: the installed release carries the fix as a
   backport, but the advisory database lists only the fix of a later release
   line, so Grype still reports the installed version. The installed version
@@ -270,6 +273,16 @@ source file is refused:
   equal the file of the one release commit the tool names for the advisory,
   which contains the fix. The file of an earlier release is refused. No
   channel index is read. The review date may be at most 14 days ahead.
+- `recipe_patch_present`: the recipe that built the locked conda-forge package
+  applies the fix as a patch. The package keeps its recipe and names the commit
+  of the recipe repository. The patch in the package must equal the file of
+  that commit, and the recipe in the package must apply it. The record names
+  the first fix Grype lists, or that it lists none; when that changes, the
+  record ends. The review date may be at most 14 days ahead.
+- `affected_program_absent`: the fault needs a program of the vendor that the
+  locked package does not hold. The record names the immutable source of that
+  program, and no installed file may carry its name. The review date may be at
+  most 14 days ahead.
 
 One audit reads the channel index once for all of its unreleased-fix records.
 A vendor-source read may wait up to 30 seconds between bytes. The channel index,
@@ -283,8 +296,11 @@ the origin behind it fails or does not answer in time. Any other status
 fails at once, and the last failure stops the audit; a partial body is never
 compared or parsed.
 
-The current table holds eight records, all for conda-forge Python 3.15.3 in the
-Mojo lock.
+The current table holds 29 records.
+
+### Accepted in `src/sc_neurocore/accel/mojo/pixi.lock`
+
+This lock has eight records, all for conda-forge Python 3.15.3.
 
 Two records have the reason `vendor_fix_unreleased`:
 
@@ -371,3 +387,56 @@ The additional security-packet OSV runner also treats every nonzero scanner
 exit as failure. A partially written report cannot turn a service error green.
 Audit evidence does not itself establish a release, hosted CI success or
 eligibility to delete failed Actions history.
+
+### Accepted in `tools/meep/pixi.lock`
+
+This lock has 21 records. The environment runs the tests of the photonic adapter with the
+real Meep; no part of it is shipped. Its Python stays on 3.14, because conda-forge has no
+Meep for Python 3.15. An unreleased-fix record therefore waits for the next release of the
+3.14 line alone.
+
+Eleven records have the reason `recipe_patch_present`. conda-forge applies each fix to the
+locked build as a patch of the recipe, and Grype compares the version number only. The tests
+open no SSH connection.
+
+- CVE-2025-15661 (Medium): libssh2 read out of bounds in `sftp_symlink()` on a malformed packet.
+- CVE-2026-7598 (Critical): libssh2 did not bound the length of the user name.
+- CVE-2026-55199 (High): libssh2 did not check a string of the `EXT_INFO` packet.
+- CVE-2026-55200 (High): libssh2 lacked bounds on the length of a packet.
+- CVE-2026-58050 (High): a multiplication in the public-key code of libssh2 overflowed on
+  32-bit hosts.
+- CVE-2026-58051 (High): the public-key code of libssh2 could free an arbitrary address.
+- CVE-2026-66032 (High): libssh2 kept a dangling pointer in its SFTP code.
+- CVE-2026-66033 (High): libssh2 read and wrote out of bounds with AES-GCM.
+- CVE-2026-66034 (High): the public-key code of libssh2 read out of bounds.
+- CVE-2026-66035 (High): libssh2 overflowed the heap when it decrypted an encrypt-then-MAC packet.
+- CVE-2026-85091 (High): zlib before 1.4; the locked 1.3.2 carries the patch.
+
+One record has the reason `affected_program_absent`:
+
+- CVE-2023-37769 (Medium): a floating-point division by zero ends pixman's own program
+  `stress-test`. The program asks the processor to trap such divisions; without the trap they
+  end no program. The locked package holds the library, its headers and no program. pixman has
+  released no fix.
+
+Six records have the reason `backported_fix_present`. CPython 3.14.11 carries each fix, and
+the installed file must equal the one of its release commit
+`28de0e370c679378fe11ef1de8aecc6df1329e99`. They are the findings of the Mojo lock with the
+same reason:
+
+- CVE-2026-103995 (Low), proof `http/client.py`.
+- CVE-2026-116566 (Medium), proof `socket.py`.
+- CVE-2026-115559 (Medium), proof `imaplib.py`.
+- CVE-2026-115791 (Medium), proof `gzip.py`.
+- CVE-2026-16052 (Low), proof `http/cookies.py`.
+- CVE-2026-107784 (Medium), proof `tarfile.py`.
+
+Three records have the reason `vendor_fix_unreleased`. Python 3.14.11 has these faults, and the
+tests of the adapter use none of the three modules:
+
+- CVE-2026-19552 (Negligible): `ssl.get_server_certificate()` did not check the host name. The
+  3.14 branch carries the fix, no release does.
+- CVE-2026-147483 (Medium): `http.client` accepted conflicting `Content-Length` headers. The
+  3.14 branch carries the fix, no release does.
+- CVE-2025-15367 (Medium): `poplib` accepted control characters in commands. CPython fixed it
+  in 3.15 and not on the 3.14 branch.

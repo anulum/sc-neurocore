@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7198
+expected_file_count = 7200
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -1251,6 +1251,10 @@ rationale = "An exact continuation needs the whole saved position and the same d
 [[file]]
 path = "tests/test_tools/test_ci_security_packet.py"
 rationale = "Holds the security packet to its real manifest, plans and index on laid-out hosts."
+
+[[file]]
+path = "tests/test_tools/test_conda_package_proofs.py"
+rationale = "Holds package proofs to recorded findings and to every change that ends them."
 
 [[file]]
 path = "tests/test_tools/test_fpga_cost_records.py"
@@ -2783,6 +2787,10 @@ rationale = "Serve catalogue responses and UI builds to the installed Studio HTT
 [[file]]
 path = "tools/security_scan/ci_security_packet.py"
 rationale = "Builds the packet that the scanner lanes and the release read."
+
+[[file]]
+path = "tools/security_scan/conda_package_proofs.py"
+rationale = "Proves from a locked Conda package that a finding of its version does not concern it."
 
 [[file]]
 path = "tools/security_scan/release_security_sweep.py"

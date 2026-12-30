@@ -163,3 +163,343 @@ proof_sha256 = "f5bcac71ef3ffff786a92fabe16dfd93b9ef9497a39d2843ebecb99179fdaa26
 source = "https://raw.githubusercontent.com/python/cpython/3c3c05ec04b647b404a16fc93ec6ab8bd2e1e2d3/Lib/tarfile.py"
 review_by = "2027-01-07"
 rationale = "CPython 3.15.3 contains the vendor fix; the advisory database lists only 3.16.0. The installed tarfile.py must equal the CPython 3.15.3 release file, which refuses drive-relative names; the flaw is Windows-only, the Mojo lock resolves linux-64 packages only and the environment extracts no tar archive."
+
+# The findings of the Meep environment (tools/meep). It runs the tests of the photonic adapter and
+# nothing else; no part of it is shipped. Its Python stays on 3.14: Meep has no build for 3.15.
+
+# CVE-2026-19552: ssl.get_server_certificate() did not check the host name when ca_certs was given
+# (gh-161503). The 3.14 branch carries the fix since 2026-12-17, commit e71fc0b3e4b3, after the
+# 3.14.11 release.
+[[exception]]
+lock = "tools/meep/pixi.lock"
+package = "python"
+version = "3.14.11"
+advisory = "CVE-2026-19552"
+artifact_sha256 = "8c3e7b1811bbee55417649d4b20b4562873b35e44c62273df2f45c80bf735151"
+reason = "vendor_fix_unreleased"
+fixed_version = "3.16.0a2"
+proof_path = "lib/python3.14/ssl.py"
+proof_sha256 = "dc44dc9a0b041790b2527e3613bc97e7f268ac369cef2e69ad563e7bda5ecf2a"
+source = "https://raw.githubusercontent.com/python/cpython/28de0e370c679378fe11ef1de8aecc6df1329e99/Lib/ssl.py"
+review_by = "2027-01-07"
+rationale = "The vendor fix is on the 3.14 branch but in no release. The tests of the Meep adapter fetch no server certificate; the installed ssl.py must equal the CPython 3.14.11 release file and conda-forge must list no newer 3.14 release."
+
+# CVE-2026-147483: http.client accepted conflicting Content-Length headers (gh-163335). The 3.14
+# branch carries the fix since 2026-12-15, commit 03cc8bb1ea4d, after the 3.14.11 release.
+[[exception]]
+lock = "tools/meep/pixi.lock"
+package = "python"
+version = "3.14.11"
+advisory = "CVE-2026-147483"
+artifact_sha256 = "8c3e7b1811bbee55417649d4b20b4562873b35e44c62273df2f45c80bf735151"
+reason = "vendor_fix_unreleased"
+fixed_version = "3.16.0"
+proof_path = "lib/python3.14/http/client.py"
+proof_sha256 = "922e97c46c5aa11c8e740b04fa6067a70387e990515f2eede82f9ba4463b8efd"
+source = "https://raw.githubusercontent.com/python/cpython/28de0e370c679378fe11ef1de8aecc6df1329e99/Lib/http/client.py"
+review_by = "2027-01-07"
+rationale = "The vendor fix is on the 3.14 branch but in no release. The tests of the Meep adapter make no HTTP request; the installed http/client.py must equal the CPython 3.14.11 release file and conda-forge must list no newer 3.14 release."
+
+# CVE-2025-15367: poplib accepted control characters in POP3 commands (gh-143923). CPython fixed it
+# in 3.15 alone; the 3.14 branch does not carry the fix, and conda-forge has no Meep for Python
+# 3.15.
+[[exception]]
+lock = "tools/meep/pixi.lock"
+package = "python"
+version = "3.14.11"
+advisory = "CVE-2025-15367"
+artifact_sha256 = "8c3e7b1811bbee55417649d4b20b4562873b35e44c62273df2f45c80bf735151"
+reason = "vendor_fix_unreleased"
+fixed_version = "3.15.0a6"
+proof_path = "lib/python3.14/poplib.py"
+proof_sha256 = "527e714523264093910a0a0b1a55c6583f952835c89061537fc40ad98c347056"
+source = "https://raw.githubusercontent.com/python/cpython/28de0e370c679378fe11ef1de8aecc6df1329e99/Lib/poplib.py"
+review_by = "2027-01-07"
+rationale = "Python 3.14 has no release with the vendor fix, and Meep has no build for 3.15. The tests of the Meep adapter speak no POP3; the installed poplib.py must equal the CPython 3.14.11 release file and conda-forge must list no newer 3.14 release."
+
+# CVE-2026-103995: http.client accepted signed, underscored, padded and 0x-prefixed Content-Length
+# and chunk-size values (gh-150751). CPython 3.14.11 carries the fix as a backport.
+[[exception]]
+lock = "tools/meep/pixi.lock"
+package = "python"
+version = "3.14.11"
+advisory = "CVE-2026-103995"
+artifact_sha256 = "8c3e7b1811bbee55417649d4b20b4562873b35e44c62273df2f45c80bf735151"
+reason = "backported_fix_present"
+fixed_version = "3.16.0"
+proof_path = "lib/python3.14/http/client.py"
+proof_sha256 = "922e97c46c5aa11c8e740b04fa6067a70387e990515f2eede82f9ba4463b8efd"
+source = "https://raw.githubusercontent.com/python/cpython/28de0e370c679378fe11ef1de8aecc6df1329e99/Lib/http/client.py"
+review_by = "2027-01-07"
+rationale = "CPython 3.14.11 contains the vendor fix; the advisory database lists only 3.16.0. The installed http/client.py must equal the CPython 3.14.11 release file, which validates Content-Length and chunk sizes; the tests of the Meep adapter make no HTTP request."
+
+# CVE-2026-116566: socket.getaddrinfo() accepted null bytes in its host and port arguments
+# (gh-160898). CPython 3.14.11 carries the fix as a backport.
+[[exception]]
+lock = "tools/meep/pixi.lock"
+package = "python"
+version = "3.14.11"
+advisory = "CVE-2026-116566"
+artifact_sha256 = "8c3e7b1811bbee55417649d4b20b4562873b35e44c62273df2f45c80bf735151"
+reason = "backported_fix_present"
+fixed_version = "3.16.0"
+proof_path = "lib/python3.14/socket.py"
+proof_sha256 = "d0fd1130e427d7313a9f1ea0b7a6a7b4a1feceb7836ba33b3a70f999b778d476"
+source = "https://raw.githubusercontent.com/python/cpython/28de0e370c679378fe11ef1de8aecc6df1329e99/Lib/socket.py"
+review_by = "2027-01-07"
+rationale = "CPython 3.14.11 contains the vendor fix; the advisory database lists only 3.16.0. The fix is in the C module Modules/socketmodule.c of the 3.14.11 release; the installed socket.py, its Python front end, must equal the release file, which with the locked package digest proves the unmodified release. The tests of the Meep adapter open no connection."
+
+# CVE-2026-115559: IMAP4.starttls() kept plaintext bytes read ahead of the handshake (gh-160369).
+# CPython 3.14.11 carries the fix as a backport.
+[[exception]]
+lock = "tools/meep/pixi.lock"
+package = "python"
+version = "3.14.11"
+advisory = "CVE-2026-115559"
+artifact_sha256 = "8c3e7b1811bbee55417649d4b20b4562873b35e44c62273df2f45c80bf735151"
+reason = "backported_fix_present"
+fixed_version = "3.16.0"
+proof_path = "lib/python3.14/imaplib.py"
+proof_sha256 = "5c184c1a863f0d8a856f54b8628e66cf0c3945c6183a0f553d1a70dc2bdec58b"
+source = "https://raw.githubusercontent.com/python/cpython/28de0e370c679378fe11ef1de8aecc6df1329e99/Lib/imaplib.py"
+review_by = "2027-01-07"
+rationale = "CPython 3.14.11 contains the vendor fix; the advisory database lists only 3.16.0. The installed imaplib.py must equal the CPython 3.14.11 release file, which refuses buffered plaintext after STARTTLS; the tests of the Meep adapter open no IMAP connection."
+
+# CVE-2026-115791: the gzip, tarfile and zipfile command lines left the working directory on
+# sys.path (gh-161705). CPython 3.14.11 carries the fix as a backport.
+[[exception]]
+lock = "tools/meep/pixi.lock"
+package = "python"
+version = "3.14.11"
+advisory = "CVE-2026-115791"
+artifact_sha256 = "8c3e7b1811bbee55417649d4b20b4562873b35e44c62273df2f45c80bf735151"
+reason = "backported_fix_present"
+fixed_version = "3.16.0"
+proof_path = "lib/python3.14/gzip.py"
+proof_sha256 = "53b867b17c60f42657eb1f4b771b9cc30f530321ab927512d6b2622539b5e60b"
+source = "https://raw.githubusercontent.com/python/cpython/28de0e370c679378fe11ef1de8aecc6df1329e99/Lib/gzip.py"
+review_by = "2027-01-07"
+rationale = "CPython 3.14.11 contains the vendor fix; the advisory database lists only 3.16.0. The fix changes three command lines; the installed gzip.py, one of its files, must equal the CPython 3.14.11 release file. The tests of the Meep adapter run none of these command lines."
+
+# CVE-2026-16052: http.cookies.Morsel accepted separator semicolons in attribute values
+# (gh-161707). CPython 3.14.11 carries the fix as a backport.
+[[exception]]
+lock = "tools/meep/pixi.lock"
+package = "python"
+version = "3.14.11"
+advisory = "CVE-2026-16052"
+artifact_sha256 = "8c3e7b1811bbee55417649d4b20b4562873b35e44c62273df2f45c80bf735151"
+reason = "backported_fix_present"
+fixed_version = "3.16.0"
+proof_path = "lib/python3.14/http/cookies.py"
+proof_sha256 = "002e797f1a07e7ff0f811364815c63ea227acf33ccb7f77f8d0f146b3edc62ad"
+source = "https://raw.githubusercontent.com/python/cpython/28de0e370c679378fe11ef1de8aecc6df1329e99/Lib/http/cookies.py"
+review_by = "2027-01-07"
+rationale = "CPython 3.14.11 contains the vendor fix; the advisory database lists only 3.16.0. The installed http/cookies.py must equal the CPython 3.14.11 release file, which refuses a semicolon in every attribute but Comment; the tests of the Meep adapter set or parse no HTTP cookie."
+
+# CVE-2026-107784: on Windows the tarfile extraction filters did not refuse names with a drive but
+# no root (gh-161323). CPython 3.14.11 carries the fix as a backport.
+[[exception]]
+lock = "tools/meep/pixi.lock"
+package = "python"
+version = "3.14.11"
+advisory = "CVE-2026-107784"
+artifact_sha256 = "8c3e7b1811bbee55417649d4b20b4562873b35e44c62273df2f45c80bf735151"
+reason = "backported_fix_present"
+fixed_version = "3.16.0"
+proof_path = "lib/python3.14/tarfile.py"
+proof_sha256 = "1798af3f341c52925eaa161392c239e9c50cce8fa9eaf06fed6bf465eb6afae2"
+source = "https://raw.githubusercontent.com/python/cpython/28de0e370c679378fe11ef1de8aecc6df1329e99/Lib/tarfile.py"
+review_by = "2027-01-07"
+rationale = "CPython 3.14.11 contains the vendor fix; the advisory database lists only 3.16.0. The installed tarfile.py must equal the CPython 3.14.11 release file, which refuses drive-relative names; the flaw is Windows-only and the Meep lock resolves linux-64 packages only."
+
+# CVE-2025-15661: an out-of-bounds read in sftp_symlink() on a malformed packet. The recipe applies
+# libssh2 commit 2dae3024897e.
+[[exception]]
+lock = "tools/meep/pixi.lock"
+package = "libssh2"
+version = "1.11.1"
+advisory = "CVE-2025-15661"
+artifact_sha256 = "b797f345ab2f93a79650d3ff867564aec7ee1b2b68fe694e07d893aa15f330f1"
+reason = "recipe_patch_present"
+fixed_version = "none listed"
+proof_path = "info/recipe/parent/CVE-2025-15661.patch"
+proof_sha256 = "473ea2ffcf3509b39b5037196dc3e58153da2a2cd2a7a6514dd989349f472c71"
+source = "https://raw.githubusercontent.com/conda-forge/libssh2-feedstock/c16aff263d18d63da3d12ae4d83b0292f3855a9e/recipe/CVE-2025-15661.patch"
+review_by = "2027-01-07"
+rationale = "The locked build applies the libssh2 fix as a patch of its recipe; the advisory database compares the version number alone. The patch in the package must equal the file of the recipe commit that the package names. The tests of the Meep adapter open no SSH connection."
+
+# CVE-2026-7598: a missing bound on the length of the user name in userauth.c. The recipe applies
+# libssh2 commit 256d04b60d80.
+[[exception]]
+lock = "tools/meep/pixi.lock"
+package = "libssh2"
+version = "1.11.1"
+advisory = "CVE-2026-7598"
+artifact_sha256 = "b797f345ab2f93a79650d3ff867564aec7ee1b2b68fe694e07d893aa15f330f1"
+reason = "recipe_patch_present"
+fixed_version = "none listed"
+proof_path = "info/recipe/parent/cve-2026-7598.patch"
+proof_sha256 = "22cd854cbdec8ea898fcdd5b473c2bf6522c369c4e7f981aced24ab20def8137"
+source = "https://raw.githubusercontent.com/conda-forge/libssh2-feedstock/c16aff263d18d63da3d12ae4d83b0292f3855a9e/recipe/cve-2026-7598.patch"
+review_by = "2027-01-07"
+rationale = "The locked build applies the libssh2 fix as a patch of its recipe; the advisory database compares the version number alone. The patch in the package must equal the file of the recipe commit that the package names. The tests of the Meep adapter open no SSH connection."
+
+# CVE-2026-55199: an unchecked string read in the EXT_INFO packet. The recipe applies libssh2
+# commit 17626857d20b.
+[[exception]]
+lock = "tools/meep/pixi.lock"
+package = "libssh2"
+version = "1.11.1"
+advisory = "CVE-2026-55199"
+artifact_sha256 = "b797f345ab2f93a79650d3ff867564aec7ee1b2b68fe694e07d893aa15f330f1"
+reason = "recipe_patch_present"
+fixed_version = "none listed"
+proof_path = "info/recipe/parent/CVE-2026-55199.patch"
+proof_sha256 = "00565ae64a2185aeb6684d227f9724980749d1364d7237cfdf6c83ce7a0484da"
+source = "https://raw.githubusercontent.com/conda-forge/libssh2-feedstock/c16aff263d18d63da3d12ae4d83b0292f3855a9e/recipe/CVE-2026-55199.patch"
+review_by = "2027-01-07"
+rationale = "The locked build applies the libssh2 fix as a patch of its recipe; the advisory database compares the version number alone. The patch in the package must equal the file of the recipe commit that the package names. The tests of the Meep adapter open no SSH connection."
+
+# CVE-2026-55200: missing bounds on the packet length in transport.c. The recipe applies libssh2
+# commit 97acf3dfda80.
+[[exception]]
+lock = "tools/meep/pixi.lock"
+package = "libssh2"
+version = "1.11.1"
+advisory = "CVE-2026-55200"
+artifact_sha256 = "b797f345ab2f93a79650d3ff867564aec7ee1b2b68fe694e07d893aa15f330f1"
+reason = "recipe_patch_present"
+fixed_version = "none listed"
+proof_path = "info/recipe/parent/CVE-2026-55200.patch"
+proof_sha256 = "c0202096bf01b015888678774a215ec8acd9988a7cac2e4c55f160a04ce9fe11"
+source = "https://raw.githubusercontent.com/conda-forge/libssh2-feedstock/c16aff263d18d63da3d12ae4d83b0292f3855a9e/recipe/CVE-2026-55200.patch"
+review_by = "2027-01-07"
+rationale = "The locked build applies the libssh2 fix as a patch of its recipe; the advisory database compares the version number alone. The patch in the package must equal the file of the recipe commit that the package names. The tests of the Meep adapter open no SSH connection."
+
+# CVE-2026-58050: a multiplication overflow in publickey.c on 32-bit hosts. The recipe applies
+# libssh2 commit 34497525929b.
+[[exception]]
+lock = "tools/meep/pixi.lock"
+package = "libssh2"
+version = "1.11.1"
+advisory = "CVE-2026-58050"
+artifact_sha256 = "b797f345ab2f93a79650d3ff867564aec7ee1b2b68fe694e07d893aa15f330f1"
+reason = "recipe_patch_present"
+fixed_version = "none listed"
+proof_path = "info/recipe/parent/CVE-2026-58050.patch"
+proof_sha256 = "e05eb89d9bfcc6dd93a769a9beb87b05eccd0a1ce801e8cf729ef0bd05fd2ef6"
+source = "https://raw.githubusercontent.com/conda-forge/libssh2-feedstock/c16aff263d18d63da3d12ae4d83b0292f3855a9e/recipe/CVE-2026-58050.patch"
+review_by = "2027-01-07"
+rationale = "The locked build applies the libssh2 fix as a patch of its recipe; the advisory database compares the version number alone. The patch in the package must equal the file of the recipe commit that the package names. The tests of the Meep adapter open no SSH connection."
+
+# CVE-2026-58051: a possible arbitrary free in publickey.c. The recipe applies libssh2 commit
+# 32092f0d310f.
+[[exception]]
+lock = "tools/meep/pixi.lock"
+package = "libssh2"
+version = "1.11.1"
+advisory = "CVE-2026-58051"
+artifact_sha256 = "b797f345ab2f93a79650d3ff867564aec7ee1b2b68fe694e07d893aa15f330f1"
+reason = "recipe_patch_present"
+fixed_version = "none listed"
+proof_path = "info/recipe/parent/CVE-2026-58051.patch"
+proof_sha256 = "cc733a4e67d45e2a9eecef00a4c054d1db7a72a34607ca08324a80e99a1ca31b"
+source = "https://raw.githubusercontent.com/conda-forge/libssh2-feedstock/c16aff263d18d63da3d12ae4d83b0292f3855a9e/recipe/CVE-2026-58051.patch"
+review_by = "2027-01-07"
+rationale = "The locked build applies the libssh2 fix as a patch of its recipe; the advisory database compares the version number alone. The patch in the package must equal the file of the recipe commit that the package names. The tests of the Meep adapter open no SSH connection."
+
+# CVE-2026-66032: a dangling pointer in sftp.c. The recipe applies libssh2 commit 5e4776146552.
+[[exception]]
+lock = "tools/meep/pixi.lock"
+package = "libssh2"
+version = "1.11.1"
+advisory = "CVE-2026-66032"
+artifact_sha256 = "b797f345ab2f93a79650d3ff867564aec7ee1b2b68fe694e07d893aa15f330f1"
+reason = "recipe_patch_present"
+fixed_version = "none listed"
+proof_path = "info/recipe/parent/CVE-2026-66032.patch"
+proof_sha256 = "1fa55785573bb821718ff9375e8bb283ef06629b27ffd21e71766b3e4cec824b"
+source = "https://raw.githubusercontent.com/conda-forge/libssh2-feedstock/c16aff263d18d63da3d12ae4d83b0292f3855a9e/recipe/CVE-2026-66032.patch"
+review_by = "2027-01-07"
+rationale = "The locked build applies the libssh2 fix as a patch of its recipe; the advisory database compares the version number alone. The patch in the package must equal the file of the recipe commit that the package names. The tests of the Meep adapter open no SSH connection."
+
+# CVE-2026-66033: an out-of-bounds read and write with AES-GCM in openssl.c. The recipe applies
+# libssh2 commit a2ed82d40964.
+[[exception]]
+lock = "tools/meep/pixi.lock"
+package = "libssh2"
+version = "1.11.1"
+advisory = "CVE-2026-66033"
+artifact_sha256 = "b797f345ab2f93a79650d3ff867564aec7ee1b2b68fe694e07d893aa15f330f1"
+reason = "recipe_patch_present"
+fixed_version = "none listed"
+proof_path = "info/recipe/parent/CVE-2026-66033.patch"
+proof_sha256 = "4e8dae97d89b680927d0158dbbb7d46e96aa1ea117fa3b94b016e303404617ab"
+source = "https://raw.githubusercontent.com/conda-forge/libssh2-feedstock/c16aff263d18d63da3d12ae4d83b0292f3855a9e/recipe/CVE-2026-66033.patch"
+review_by = "2027-01-07"
+rationale = "The locked build applies the libssh2 fix as a patch of its recipe; the advisory database compares the version number alone. The patch in the package must equal the file of the recipe commit that the package names. The tests of the Meep adapter open no SSH connection."
+
+# CVE-2026-66034: an out-of-bounds read in publickey.c. The recipe applies libssh2 commit
+# a13bb6c773f0.
+[[exception]]
+lock = "tools/meep/pixi.lock"
+package = "libssh2"
+version = "1.11.1"
+advisory = "CVE-2026-66034"
+artifact_sha256 = "b797f345ab2f93a79650d3ff867564aec7ee1b2b68fe694e07d893aa15f330f1"
+reason = "recipe_patch_present"
+fixed_version = "none listed"
+proof_path = "info/recipe/parent/CVE-2026-66034.patch"
+proof_sha256 = "c5883daa1f3b2a5131237f2c9c0ab9139845e75988a1a275c0e5fd7b5b847669"
+source = "https://raw.githubusercontent.com/conda-forge/libssh2-feedstock/c16aff263d18d63da3d12ae4d83b0292f3855a9e/recipe/CVE-2026-66034.patch"
+review_by = "2027-01-07"
+rationale = "The locked build applies the libssh2 fix as a patch of its recipe; the advisory database compares the version number alone. The patch in the package must equal the file of the recipe commit that the package names. The tests of the Meep adapter open no SSH connection."
+
+# CVE-2026-66035: a heap overflow when an encrypt-then-MAC packet is decrypted. The recipe applies
+# libssh2 commit 42e33d81577e.
+[[exception]]
+lock = "tools/meep/pixi.lock"
+package = "libssh2"
+version = "1.11.1"
+advisory = "CVE-2026-66035"
+artifact_sha256 = "b797f345ab2f93a79650d3ff867564aec7ee1b2b68fe694e07d893aa15f330f1"
+reason = "recipe_patch_present"
+fixed_version = "none listed"
+proof_path = "info/recipe/parent/CVE-2026-66035.patch"
+proof_sha256 = "f96afd769fa0df8ee980a689611351c7e1171c0de238a80e3b8b63c62ef3903f"
+source = "https://raw.githubusercontent.com/conda-forge/libssh2-feedstock/c16aff263d18d63da3d12ae4d83b0292f3855a9e/recipe/CVE-2026-66035.patch"
+review_by = "2027-01-07"
+rationale = "The locked build applies the libssh2 fix as a patch of its recipe; the advisory database compares the version number alone. The patch in the package must equal the file of the recipe commit that the package names. The tests of the Meep adapter open no SSH connection."
+
+# CVE-2026-85091: fixed in zlib 1.4. The recipe applies the fix to 1.3.2.
+[[exception]]
+lock = "tools/meep/pixi.lock"
+package = "zlib"
+version = "1.3.2"
+advisory = "CVE-2026-85091"
+artifact_sha256 = "82cc3327a428ecee3b615b9df2e9ec3574738f2972e7ce27e1852a948bd7adae"
+reason = "recipe_patch_present"
+fixed_version = "1.4"
+proof_path = "info/recipe/parent/patches/CVE-2026-85091.patch"
+proof_sha256 = "110ff14375733173d8aa54574473424fbd7dfe4b81f1ca34a759c6fe14b15b14"
+source = "https://raw.githubusercontent.com/conda-forge/zlib-feedstock/7b9eee4ca8f47dcb1443b6f220bf3e77e98e0b0a/recipe/patches/CVE-2026-85091.patch"
+review_by = "2027-01-07"
+rationale = "The locked build applies the zlib fix as a patch of its recipe; the advisory database lists only 1.4. The patch in the package must equal the file of the recipe commit that the package names."
+
+# CVE-2023-37769: a floating-point division by zero ends the test program stress-test, which asks
+# the processor to trap it (enable_divbyzero_exceptions). Without the trap such a division ends no
+# program. The locked package holds the library and its headers only.
+[[exception]]
+lock = "tools/meep/pixi.lock"
+package = "pixman"
+version = "0.46.4"
+advisory = "CVE-2023-37769"
+artifact_sha256 = "829d8288764282de5a9f7b9169acb75cc7dc0b6c3fe2535cfe87dea3436bbc5d"
+reason = "affected_program_absent"
+fixed_version = "none listed"
+proof_path = "test/stress-test.c"
+proof_sha256 = "bb02e3ab953bff1a15b9f33d4e88080642b754752c36c23f7368023652e461f7"
+source = "https://gitlab.freedesktop.org/pixman/pixman/-/raw/9cc163c9da0fb4da430641715313d95a6ec466d9/test/stress-test.c"
+review_by = "2027-01-07"
+rationale = "The crash needs the test program stress-test, which traps divisions by zero; the locked package must not hold it. No fix is listed."

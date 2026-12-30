@@ -944,7 +944,11 @@ def test_reviewed_and_committed_tables_name_each_unreleased_advisory_once() -> N
     reviewed = "".join(unreleased_record(due, advisory) for advisory in sorted(UNRELEASED))
     assert [row["advisory"] for row in load_exceptions(reviewed.encode())] == sorted(UNRELEASED)
     committed = load_exceptions((ROOT / EXCEPTION_FILE).read_bytes())
-    unreleased = [row["advisory"] for row in committed if row["reason"] == "vendor_fix_unreleased"]
+    unreleased = [
+        row["advisory"]
+        for row in committed
+        if (row["lock"], row["reason"]) == (LOCK, "vendor_fix_unreleased")
+    ]
     assert len(unreleased) == len(set(unreleased))
     assert set(unreleased) <= set(UNRELEASED) | {"CVE-2026-147483"}
 
@@ -1197,9 +1201,10 @@ def test_backported_fix_review_cannot_exceed_two_weeks() -> None:
 
 
 def test_the_committed_table_holds_only_known_advisories_bound_to_the_locked_python() -> None:
-    """Every committed record names the locked python package and a tested advisory, once."""
+    """Every record of the Mojo lock names its python package and a tested advisory, once."""
     lock = (ROOT / LOCK).read_text(encoding="utf-8")
-    records = load_exceptions((ROOT / EXCEPTION_FILE).read_bytes())
+    table = load_exceptions((ROOT / EXCEPTION_FILE).read_bytes())
+    records = [row for row in table if row["lock"] == LOCK]
     scopes = [(row["advisory"], row["reason"]) for row in records]
     assert len(scopes) == len(set(scopes))
     for row in records:

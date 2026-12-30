@@ -8,21 +8,26 @@
 
 """Accept named Grype matches only while their exact installed vendor evidence still holds.
 
-Three reasons exist. ``fixed_code_present`` accepts a finding whose installed file
-equals the immutable fixed vendor source. ``vendor_fix_unreleased`` accepts, for at
-most two weeks per review, a finding whose fix the vendor has not released: the
-installed file must equal the immutable source of the installed release, and the
-vendor channel must list no release newer than the installed version.
-``backported_fix_present`` accepts, for at most two weeks per review, a finding whose
-fix the installed release carries as a backport while the advisory database still
-lists only the fix of a later release line: the installed file must equal the file of
-the one release commit named here, which contains the fix. Each reason admits only
-the advisories named here, each bound to its own vendor source file. Grype must list
-exactly the ``fixed_version`` of a ``fixed_code_present`` record. An unreleased-fix or
-backported-fix record must name the first fix Grype lists above the installed version,
-so a backport the database already knows cannot be passed over; once the database
-lists the installed release, Grype stops reporting the finding and the record, then
-unused, blocks until it is removed.
+Five reasons exist, three for the ``python`` package. ``fixed_code_present`` accepts a finding
+whose installed file equals the immutable fixed vendor source. ``vendor_fix_unreleased`` accepts,
+for at most two weeks per review, a finding whose fix the vendor has not released: the installed
+file must equal the immutable source of the installed release, and the vendor channel must list
+no release newer than the installed version. ``backported_fix_present`` accepts, for at most two
+weeks per review, a finding whose fix the installed release carries as a backport while the
+advisory database still lists only the fix of a later release line: the installed file must equal
+the file of a release commit named here, which contains the fix. Each reason admits only
+the advisories named here, each bound to its own vendor source file. Grype must list exactly the
+``fixed_version`` of a ``fixed_code_present`` record. An unreleased-fix or backported-fix record
+must name the first fix Grype lists above the installed version, so a backport the database
+already knows cannot be passed over; once the database lists the installed release, Grype stops
+reporting the finding and the record, then unused, blocks until it is removed.
+
+``recipe_patch_present`` and ``affected_program_absent`` rest on what a package holds;
+:mod:`tools.security_scan.conda_package_proofs` checks them. Their records lapse within two
+weeks as well, and hold only while the database lists the same first fix, or still lists none.
+
+A lock that cannot leave its Python release line (:data:`BOUND_RELEASE_LINES`) waits for the next
+release of that line. In every other lock any newer release ends an unreleased-fix record.
 """
 
 from __future__ import annotations
@@ -41,6 +46,12 @@ import urllib.error
 import urllib.request
 
 from packaging.version import InvalidVersion, Version
+from tools.security_scan.conda_package_proofs import (
+    NO_LISTED_FIX,
+    PACKAGE_REASONS,
+    package_proof,
+    package_source,
+)
 from tools.security_scan.locked_dependency_inventory import inventory_locks
 
 EXCEPTION_FILE = Path("tools/security_scan/advisory_exceptions.toml")
@@ -50,6 +61,8 @@ CONDA_FORGE_PYTHON_INDEX = "https://api.anaconda.org/package/conda-forge/python"
 _SOURCE_LIMIT = 131072
 _INDEX_LIMIT = 32 * 1024 * 1024
 UNRELEASED_FIX_REVIEW_WINDOW = timedelta(days=14)
+#: Release line of Python that a lock is held to by a package without a build for a later one.
+BOUND_RELEASE_LINES = {"tools/meep/pixi.lock": "3.14"}
 # Seconds one request may wait between bytes. A vendor source file answers in well under a
 # second; the channel index is generated per request and took 74 s to its first byte on
 # 2026-11-18 (6 s once cached), so it gets its own, longer wait.
@@ -64,6 +77,10 @@ TRANSIENT_HTTP_STATUSES = frozenset({408, 425, 429, 500, 502, 503, 504, 520, 521
 # Each (reason, advisory) pair admits exactly the immutable CPython file that proves it.
 _SOURCES = {
     ("fixed_code_present", "CVE-2025-15367"): (
+        r"https://raw\.githubusercontent\.com/python/cpython/[0-9a-f]{40}/Lib/poplib\.py"
+    ),
+    # The 3.14 branch does not carry this fix.
+    ("vendor_fix_unreleased", "CVE-2025-15367"): (
         r"https://raw\.githubusercontent\.com/python/cpython/[0-9a-f]{40}/Lib/poplib\.py"
     ),
     ("vendor_fix_unreleased", "CVE-2026-103995"): (
@@ -93,27 +110,28 @@ _SOURCES = {
         r"https://raw\.githubusercontent\.com/python/cpython/[0-9a-f]{40}/Lib/tarfile\.py"
     ),
 }
-# The CPython 3.15.3 release commit. A backported-fix record is bound to this one commit, so the
+# The CPython 3.15.3 and 3.14.11 release commits. A backported-fix record is bound to them, so the
 # file of an earlier release, which lacks the fix, can never satisfy it.
-_CPYTHON_3_15_3 = (
-    r"https://raw\.githubusercontent\.com/python/cpython/3c3c05ec04b647b404a16fc93ec6ab8bd2e1e2d3"
+_CPYTHON_BACKPORTS = (
+    r"https://raw\.githubusercontent\.com/python/cpython/"
+    r"(?:3c3c05ec04b647b404a16fc93ec6ab8bd2e1e2d3|28de0e370c679378fe11ef1de8aecc6df1329e99)"
 )
 _SOURCES.update(
     {
-        ("vendor_fix_unreleased", "CVE-2026-147483"): _CPYTHON_3_15_3 + r"/Lib/http/client\.py",
-        ("backported_fix_present", "CVE-2026-103995"): _CPYTHON_3_15_3 + r"/Lib/http/client\.py",
+        ("vendor_fix_unreleased", "CVE-2026-147483"): _CPYTHON_BACKPORTS + r"/Lib/http/client\.py",
+        ("backported_fix_present", "CVE-2026-103995"): _CPYTHON_BACKPORTS + r"/Lib/http/client\.py",
         # The fix is in the C socket module; the Python front end proves the unmodified release.
-        ("backported_fix_present", "CVE-2026-116566"): _CPYTHON_3_15_3 + r"/Lib/socket\.py",
-        ("backported_fix_present", "CVE-2026-115559"): _CPYTHON_3_15_3 + r"/Lib/imaplib\.py",
+        ("backported_fix_present", "CVE-2026-116566"): _CPYTHON_BACKPORTS + r"/Lib/socket\.py",
+        ("backported_fix_present", "CVE-2026-115559"): _CPYTHON_BACKPORTS + r"/Lib/imaplib\.py",
         # The fix changes the gzip, tarfile and zipfile command lines; gzip.py is one of its files.
-        ("backported_fix_present", "CVE-2026-115791"): _CPYTHON_3_15_3 + r"/Lib/gzip\.py",
-        ("backported_fix_present", "CVE-2026-16052"): _CPYTHON_3_15_3 + r"/Lib/http/cookies\.py",
-        ("backported_fix_present", "CVE-2026-107784"): _CPYTHON_3_15_3 + r"/Lib/tarfile\.py",
+        ("backported_fix_present", "CVE-2026-115791"): _CPYTHON_BACKPORTS + r"/Lib/gzip\.py",
+        ("backported_fix_present", "CVE-2026-16052"): _CPYTHON_BACKPORTS + r"/Lib/http/cookies\.py",
+        ("backported_fix_present", "CVE-2026-107784"): _CPYTHON_BACKPORTS + r"/Lib/tarfile\.py",
     }
 )
 # Reasons whose record names a fix boundary above the installed version and lapses in two weeks.
-_BOUNDED_REASONS = frozenset({"vendor_fix_unreleased", "backported_fix_present"})
-_REASONS = frozenset(reason for reason, _advisory in _SOURCES)
+_BOUNDED_REASONS = frozenset({"vendor_fix_unreleased", "backported_fix_present"}) | PACKAGE_REASONS
+_REASONS = frozenset(reason for reason, _advisory in _SOURCES) | PACKAGE_REASONS
 ReadUrl = Callable[[str, int], bytes]
 _FIELDS = frozenset(
     {
@@ -199,14 +217,17 @@ def fix_boundary_holds(versions: object, installed: str, fixed_version: str) -> 
     installed : str
         Version of the installed package.
     fixed_version : str
-        Fixed version the exception record names.
+        Fixed version the exception record names, or
+        :data:`~tools.security_scan.conda_package_proofs.NO_LISTED_FIX`.
 
     Returns
     -------
     bool
         True when every listed version parses and ``fixed_version`` is the lowest one above
-        ``installed``; False otherwise.
+        ``installed``, or when the record and the database both name no fix; False otherwise.
     """
+    if fixed_version == NO_LISTED_FIX:
+        return versions == []
     if not isinstance(versions, list) or not versions:
         return False
     try:
@@ -221,7 +242,7 @@ def fix_boundary_holds(versions: object, installed: str, fixed_version: str) -> 
     return bool(above) and min(above) == named and fixed_version in versions
 
 
-def newer_vendor_releases(index: bytes, installed: str) -> list[str]:
+def newer_vendor_releases(index: bytes, installed: str, line: str | None = None) -> list[str]:
     """Return the final releases in a channel package index that are newer than ``installed``.
 
     Parameters
@@ -230,6 +251,8 @@ def newer_vendor_releases(index: bytes, installed: str) -> list[str]:
         JSON package document whose ``versions`` member lists every published version.
     installed : str
         Version of the installed package.
+    line : str | None, default=None
+        Release line, such as ``3.14``, to which the answer is limited; None names every line.
 
     Returns
     -------
@@ -256,11 +279,30 @@ def newer_vendor_releases(index: bytes, installed: str) -> list[str]:
             raise ValueError("Vendor channel index version cannot be ordered.") from exc
         if not version.is_prerelease and not version.is_devrelease and version > current:
             newer.append(version)
-    return [str(version) for version in sorted(newer)]
+    return [
+        str(version)
+        for version in sorted(newer)
+        if line is None or f"{version.major}.{version.minor}" == line
+    ]
+
+
+def _admitted_source(row: dict[str, str]) -> tuple[str, str] | None:
+    """Return the package and the source pattern of a record's reason and advisory, if admitted."""
+    if row["reason"] in PACKAGE_REASONS:
+        return package_source(row["reason"], row["advisory"])
+    pattern = _SOURCES.get((row["reason"], row["advisory"]))
+    return None if pattern is None else ("python", pattern)
+
+
+def _predates_fix(row: dict[str, str]) -> bool:
+    """Return whether the installed version is older than the fix, where one is listed."""
+    if row["reason"] in PACKAGE_REASONS and row["fixed_version"] == NO_LISTED_FIX:
+        return True
+    return Version(row["version"]) < Version(row["fixed_version"])
 
 
 def load_exceptions(raw: bytes) -> tuple[dict[str, str], ...]:
-    """Read exact, dated Python vendor-source exception records.
+    """Read exact, dated exception records.
 
     Parameters
     ----------
@@ -276,7 +318,7 @@ def load_exceptions(raw: bytes) -> tuple[dict[str, str], ...]:
     ------
     ValueError
         Scope, evidence, review date or record cardinality is invalid.
-        Wildcards and non-Python version comparisons are unsupported.
+        Wildcards are unsupported.
     """
     payload = tomllib.loads(raw.decode("utf-8"))
     rows = payload.get("exception")
@@ -294,7 +336,8 @@ def load_exceptions(raw: bytes) -> tuple[dict[str, str], ...]:
             )
         ):
             raise ValueError("Advisory exception fields are invalid.")
-        if row["package"] != "python" or row["reason"] not in _REASONS:
+        of_package = row["reason"] in PACKAGE_REASONS
+        if row["reason"] not in _REASONS or (row["package"] == "python") is of_package:
             raise ValueError("Advisory exception reason or package is unsupported.")
         for key in ("lock", "proof_path"):
             path = PurePosixPath(row[key])
@@ -305,14 +348,18 @@ def load_exceptions(raw: bytes) -> tuple[dict[str, str], ...]:
             for key in ("artifact_sha256", "proof_sha256")
         ):
             raise ValueError("Advisory exception digest is invalid.")
-        source = _SOURCES.get((row["reason"], row["advisory"]))
-        if source is None or re.fullmatch(source, row["source"]) is None:
+        admitted = _admitted_source(row)
+        if (
+            admitted is None
+            or row["package"] != admitted[0]
+            or re.fullmatch(admitted[1], row["source"]) is None
+        ):
             raise ValueError("Advisory exception vendor source is unsupported.")
         today = datetime.now(timezone.utc).date()
         review_by = datetime.fromisoformat(row["review_by"]).date()
         if review_by < today:
             raise ValueError("Advisory exception requires renewed review.")
-        unfixed = Version(row["version"]) < Version(row["fixed_version"])
+        unfixed = _predates_fix(row)
         if row["reason"] == "fixed_code_present" and unfixed:
             raise ValueError("Advisory exception version predates the vendor fix.")
         if row["reason"] in _BOUNDED_REASONS:
@@ -326,6 +373,25 @@ def load_exceptions(raw: bytes) -> tuple[dict[str, str], ...]:
         seen.add(scope)
         records.append(row)
     return tuple(records)
+
+
+def _installed_source_proof(
+    record: dict[str, str], prefix: Path, read: ReadUrl
+) -> tuple[bool, str]:
+    """Compare the installed file of a record with its immutable vendor source."""
+    path = prefix / record["proof_path"]
+    if (
+        not path.is_file()
+        or path.is_symlink()
+        or not path.resolve().is_relative_to(prefix.resolve())
+    ):
+        return False, ""
+    with path.open("rb") as stream:
+        installed = stream.read(_SOURCE_LIMIT + 1)
+    digest = hashlib.sha256(installed).hexdigest()
+    if len(installed) > _SOURCE_LIMIT or digest != record["proof_sha256"]:
+        return False, digest
+    return read(record["source"], _SOURCE_LIMIT + 1) == installed, digest
 
 
 def conda_lock_decision(
@@ -388,7 +454,6 @@ def conda_lock_decision(
         number, record = chosen[0]
         used.add(number)
         native = artifacts[artifact["id"]]
-        path = prefix / record["proof_path"]
         fix = advisory.get("fix")
         holds = (
             advisory.get("namespace") == "nvd:cpe"
@@ -399,19 +464,12 @@ def conda_lock_decision(
                 else fix.get("versions") == [record["fixed_version"]]
             )
             and native["metadata"]["sha256"] == record["artifact_sha256"]
-            and path.is_file()
-            and not path.is_symlink()
-            and path.resolve().is_relative_to(prefix.resolve())
         )
         digest = ""
-        if holds:
-            with path.open("rb") as stream:
-                installed = stream.read(_SOURCE_LIMIT + 1)
-            digest = hashlib.sha256(installed).hexdigest()
-            holds = len(installed) <= _SOURCE_LIMIT and digest == record["proof_sha256"]
-            if holds:
-                upstream = read(record["source"], _SOURCE_LIMIT + 1)
-                holds = len(upstream) <= _SOURCE_LIMIT and upstream == installed
+        if holds and record["reason"] in PACKAGE_REASONS:
+            holds, digest = package_proof(record, native["metadata"], read, _SOURCE_LIMIT)
+        elif holds:
+            holds, digest = _installed_source_proof(record, prefix, read)
         evidence: dict[str, Any] = {
             "holds": holds,
             "source": record["source"],
@@ -424,7 +482,9 @@ def conda_lock_decision(
                     channel_index = read(CONDA_FORGE_PYTHON_INDEX, _INDEX_LIMIT + 1)
                     if len(channel_index) > _INDEX_LIMIT:
                         raise ValueError("Vendor channel index exceeds its size limit.")
-                newer = newer_vendor_releases(channel_index, record["version"])
+                newer = newer_vendor_releases(
+                    channel_index, record["version"], BOUND_RELEASE_LINES.get(relative)
+                )
                 holds = not newer
             evidence.update(holds=holds, channel=CONDA_FORGE_PYTHON_INDEX, newer_releases=newer)
         if holds:
