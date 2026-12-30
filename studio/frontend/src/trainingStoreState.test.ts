@@ -202,7 +202,7 @@ describe("training store state helpers", () => {
 
     expect(trainingCheckpointImportedState(trainingConfig, imported)).toEqual({
       activeTab: "train",
-      error: null,
+      trainingCheckpointNotice: null,
       trainingConfig: { ...trainingConfig, epochs: 5, lr: 0.002 },
       trainingEpochs: [],
       trainingJobId: "sj_training",

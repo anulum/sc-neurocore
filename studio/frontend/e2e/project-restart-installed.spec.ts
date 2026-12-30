@@ -274,6 +274,8 @@ test("the base installation explains the same failed run after the service resta
     const second = await inDesktop(python, root, async (page, instance) => {
       const { id, reason } = first;
       const endpoint = "/api/training/status/" + id;
+      // The catalogue may still be opening when the user selects a checkpoint.
+      const sendCatalogue = await holdRead(page, "/api/models");
       const sendStatus = await holdRead(page, endpoint);
       const sendReplay = await holdRead(page, "/api/training/stream/" + id);
       const message = page.getByRole("alert").filter({ hasText: reason });
@@ -282,6 +284,7 @@ test("the base installation explains the same failed run after the service resta
       try {
         await Promise.all([
           page.waitForRequest(request => new URL(request.url()).pathname === endpoint),
+          page.waitForRequest(request => new URL(request.url()).pathname === "/api/models"),
           openMonitor(page, instance.origin),
         ]);
         rejection = await rejectCheckpoint(page, testInfo.outputPath("wrong-checkpoint.json"));
@@ -297,11 +300,18 @@ test("the base installation explains the same failed run after the service resta
         await message.getByRole("button", { name: "Dismiss" }).click();
         await expect(message).toHaveCount(0);
         await expect(rejection).toBeVisible();
+        // Loading the first model starts a simulation. Neither action owns this refusal.
+        const openingRun = page.waitForResponse(reply => new URL(reply.url()).pathname === "/api/models/simulate");
+        sendCatalogue();
+        expect((await openingRun).ok()).toBe(true);
+        await expect(rejection).toBeVisible();
+        await expect(message).toHaveCount(0);
         replay = Promise.all([
           page.waitForResponse(reply => new URL(reply.url()).pathname === "/api/training/stream/" + id && reply.ok()),
           page.waitForResponse(reply => new URL(reply.url()).pathname === "/api/training/jobs" && reply.ok()),
         ]);
       } finally {
+        sendCatalogue();
         sendStatus();
         sendReplay();
       }

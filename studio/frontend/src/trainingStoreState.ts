@@ -59,6 +59,7 @@ export interface TrainingStartStatePatch {
 
 /** The person signed out: every run and everything a run has shown is gone; the settings of the form stay. */
 export interface TrainingSignedOutStatePatch extends Omit<TrainingStartStatePatch, "activeTab" | "error" | "trainingStatus"> {
+  trainingCheckpointNotice: null;
   trainingExperimentKey: null;
   trainingJobs: [];
   trainingJobsError: null;
@@ -126,7 +127,7 @@ export interface TrainingStopResultStatePatch {
 /** An imported checkpoint's configuration replaced the current one. */
 export interface TrainingCheckpointImportedStatePatch extends Omit<TrainingRecoveredStatePatch, "trainingWeightRestorePlan"> {
   activeTab: "train";
-  error: null;
+  trainingCheckpointNotice: null;
   trainingConfig: StudioProjectTrainingConfig;
   trainingEpochs: [];
   trainingJobId: string;
@@ -236,6 +237,7 @@ export function trainingStartState(): TrainingStartStatePatch {
  */
 export function trainingSignedOutState(): TrainingSignedOutStatePatch {
   return {
+    trainingCheckpointNotice: null,
     trainingConversionResult: null,
     trainingEpochs: [],
     trainingExperimentKey: null,
@@ -406,7 +408,7 @@ export function trainingCheckpointImportedState(
   return {
     ...trainingRecoveredState(imported.source_job_id, `checkpoint:${imported.source_status}`, null),
     activeTab: "train",
-    error: null,
+    trainingCheckpointNotice: null,
     trainingConfig,
     trainingWeightMaterialization: null,
     trainingWeightRestorePlan: imported.weight_restore_plan,

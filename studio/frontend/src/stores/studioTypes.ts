@@ -296,6 +296,8 @@ export interface StudioState extends StudioSettledEquations {
   trainingStatus: string;
   /** The selected run's public failure, until dismissed or another run is opened. */
   trainingRunNotice: string | null;
+  /** A refused checkpoint stays visible until dismissal, a successful import or sign-out. */
+  trainingCheckpointNotice: string | null;
   trainingEpochs: TrainingEpochMetrics[];
   trainingJobs: TrainingJobSummary[];
   trainingJobsLoading: boolean;

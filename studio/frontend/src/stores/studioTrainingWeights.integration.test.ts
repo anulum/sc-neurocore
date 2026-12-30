@@ -82,6 +82,7 @@ afterEach(async () => {
   await get().logoutBrowserUser();
   await dom.happyDOM.waitUntilComplete();
   expect(get().trainingJobId).toBeNull();
+  expect(get().trainingCheckpointNotice).toBeNull();
   await dom.happyDOM.abort();
   useStudioStore.setState(initial, true);
 });
@@ -148,29 +149,46 @@ describe("the checkpoint of a run", () => {
     useStudioStore.setState({ trainingJobId: running, trainingStatus: "running" });
     const settingsBefore = get().trainingConfig;
     await get().importTrainingCheckpointText("not a checkpoint");
-    expect(get().error).toMatch(/^Training checkpoint JSON is invalid: /);
+    expect(get().trainingCheckpointNotice).toMatch(/^Training checkpoint JSON is invalid: /);
+    expect(get().error).toBeNull();
     expect(requests).toEqual([]);
 
     const changed = JSON.stringify({ ...parseStudioJson(checkpoint) as object, checkpoint_sha256: "0".repeat(64) });
     await get().importTrainingCheckpointText(changed);
     expect(requests).toEqual(["POST /api/training/checkpoint/import"]);
-    expect(get().error).toMatch(/\S/);
-    expect(get().error).not.toMatch(/^Training checkpoint JSON is invalid: /);
+    expect(get().trainingCheckpointNotice).toBe(
+      "Studio could not validate this checkpoint. Your settings are unchanged. Try the original JSON file exported by Studio.",
+    );
+    expect(get().error).toBeNull();
     expect(get()).toMatchObject({ trainingJobId: running, trainingStatus: "running", trainingConfig: settingsBefore, trainingWeightRestorePlan: null });
 
     // A file the browser cannot read need not come with a reason.
     await get().importTrainingCheckpointText(Promise.reject(new Error("")));
-    expect(get()).toMatchObject({ error: "Training checkpoint import failed", trainingJobId: running, trainingStatus: "running" });
+    expect(get()).toMatchObject({ trainingCheckpointNotice: "Training checkpoint import failed", error: null,
+      trainingJobId: running, trainingStatus: "running" });
+  });
+
+  it("keeps a refused file separate from an export failure, including after a successful import", async () => {
+    get().exportTrainingWeightRestoreVerification();
+    const exportError = "No verified training weight artefact is available for export.";
+    expect(get().error).toBe(exportError);
+    await get().importTrainingCheckpointText("[]");
+    expect(get()).toMatchObject({ error: exportError, trainingCheckpointNotice: "Training checkpoint must be a JSON object." });
+    await get().importTrainingCheckpointText(checkpoint);
+    expect(get()).toMatchObject({ error: exportError, trainingCheckpointNotice: null,
+      trainingStatus: "checkpoint:completed", trainingJobId: finished });
+    expect(requests).toEqual(["POST /api/training/checkpoint/import"]);
   });
 
   it("gives way to the one chosen after it, read or not", async () => {
     let read: (text: string) => void = () => undefined;
     const slow = get().importTrainingCheckpointText(new Promise((resolve) => { read = resolve; }));
     await get().importTrainingCheckpointText("not a checkpoint");
-    const said = get().error;
+    const said = get().trainingCheckpointNotice;
+    expect(said).toMatch(/^Training checkpoint JSON is invalid: /);
     read(checkpoint);
     await slow;
-    expect([requests, get().error, get().trainingWeightRestorePlan]).toEqual([[], said, null]);
+    expect([requests, get().trainingCheckpointNotice, get().trainingWeightRestorePlan]).toEqual([[], said, null]);
 
     const answer = holdAnswer("POST /api/training/checkpoint/import");
     const late = get().importTrainingCheckpointText(checkpoint);
@@ -178,14 +196,14 @@ describe("the checkpoint of a run", () => {
     await get().importTrainingCheckpointText("not a checkpoint");
     answer.release();
     await late;
-    expect(get()).toMatchObject({ error: said, trainingWeightRestorePlan: null, trainingJobId: null });
+    expect(get()).toMatchObject({ trainingCheckpointNotice: said, error: null, trainingWeightRestorePlan: null, trainingJobId: null });
 
     let refuse: (reason: Error) => void = () => undefined;
     const unread = get().importTrainingCheckpointText(new Promise((_, reject) => { refuse = reject; }));
     await get().importTrainingCheckpointText(checkpoint);
     refuse(new Error("The file could not be read."));
     await unread;
-    expect(get()).toMatchObject({ error: null, trainingJobId: finished });
+    expect(get()).toMatchObject({ trainingCheckpointNotice: null, error: null, trainingJobId: finished });
   });
 });
 

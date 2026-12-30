@@ -79,6 +79,9 @@ it("restores a portable training file without adopting stale evidence or delayed
       save.click();
       await expect.poll(() => get().error).not.toBeNull();
     });
+    const exportError = get().error;
+    expect(exportError).toMatch(/\S/);
+    expect(get().trainingCheckpointNotice).toBeNull();
     expect(get().trainingJobId).toBe("sj_previous");
     let opened = false;
     input.addEventListener("click", () => { opened = true; });
@@ -95,7 +98,8 @@ it("restores a portable training file without adopting stale evidence or delayed
     });
     expect(get().trainingConfig).toMatchObject({ epochs: 3, max_grad_norm: 0 });
     expect(get().trainingJobId).toBe("sj_portable");
-    expect(get().error).toBeNull();
+    // Importing a different checkpoint does not make the earlier download succeed.
+    expect(get()).toMatchObject({ error: exportError, trainingCheckpointNotice: null });
     expect(save.disabled).toBe(true);
     expect(host.textContent).not.toContain("exact resume");
     expect(host.textContent).not.toContain("sj_previous");
@@ -105,7 +109,8 @@ it("restores a portable training file without adopting stale evidence or delayed
     await act(async () => {
       await get().importTrainingCheckpointText(text.replace('"epochs": 3', '"epochs": 8'));
     });
-    expect(get().error).not.toBeNull();
+    expect(get().trainingCheckpointNotice).toContain("Studio could not validate this checkpoint.");
+    expect(get().error).toBe(exportError);
     expect(get().trainingConfig).toBe(restored);
     let delivered = false;
     settings.interceptor = {
@@ -125,7 +130,7 @@ it("restores a portable training file without adopting stale evidence or delayed
       release();
       await Promise.all([delayed, lateRead, lateError]);
     });
-    expect(get().error).toBe("latest read failed");
+    expect(get()).toMatchObject({ error: exportError, trainingCheckpointNotice: "latest read failed" });
     expect(get().trainingConfig).toBe(restored);
   } finally {
     release();

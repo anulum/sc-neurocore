@@ -154,6 +154,9 @@ Distinguish:
 | Exact resume | The qualified state needed to continue the interrupted trajectory |
 | Live attach | A separately admitted change to a running worker |
 
+If Studio refuses a checkpoint file, your settings stay as they were. The reason
+remains visible until you dismiss it, import a valid file or sign out.
+
 Do not call a configuration import an exact weight/optimiser resume. Follow
 [Training Monitor](../training-monitor.md#portable-checkpoints) for artefact
 requirements, replayable seeds, warm start, exact resume and attach semantics.

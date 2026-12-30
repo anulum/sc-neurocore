@@ -68,7 +68,7 @@ import {
 import { studioTrainingKey } from "../studioExperimentKey";
 import { listLoad } from "./studioListLoad";
 import type { StudioState, StudioStoreActions } from "./studioTypes";
-import { failureText } from "../failureText";
+import { errorText, failureText } from "../failureText";
 import { epochsToContinue } from "../trainingResume";
 
 /** How many times a finished run is read in quick succession, until the service has recorded its end. */
@@ -374,13 +374,12 @@ export function createStudioTrainingActions(
       set(patch);
     } catch (e) {
       if (!current()) return;
-      if (e instanceof StudioRequestError && e.status === 422) {
-        set(trainingPreconditionErrorState(
-          "Studio could not validate this checkpoint. Your settings are unchanged. Try the original JSON file exported by Studio.",
-        ));
-        return;
-      }
-      set(trainingFailureState(e, "Training checkpoint import failed"));
+      // Opening the catalogue starts a simulation that clears the general error.
+      // The reader must still be able to see why this file was refused.
+      const trainingCheckpointNotice = e instanceof StudioRequestError && e.status === 422
+        ? "Studio could not validate this checkpoint. Your settings are unchanged. Try the original JSON file exported by Studio."
+        : errorText(e, "Training checkpoint import failed");
+      set({ trainingCheckpointNotice });
     }
   },
 
