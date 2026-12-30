@@ -108,7 +108,7 @@ impl WaveguideMaterial {
     ///
     /// Refuses an empty bank, negative dimensions and any dimension, doubled gap
     /// or coupling phase outside the finite range.
-    pub fn analyze_bank(
+    pub fn analyse_bank(
         &self,
         num_waveguides: usize,
         gap_nm: f64,
@@ -158,7 +158,7 @@ impl WaveguideMaterial {
     /// # Errors
     ///
     /// Refuses self-pairs, negative dimensions and nonfinite dimensions or phases.
-    pub fn analyze_pairs(
+    pub fn analyse_pairs(
         &self,
         pairs: &[(usize, usize, f64, f64)],
     ) -> Result<Vec<CrosstalkPairResult>, &'static str> {

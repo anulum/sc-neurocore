@@ -159,7 +159,7 @@ fn py_ph_analyze_crosstalk_bank<'py>(
     let material = photonic::WaveguideMaterial::new(wavelength_nm, core_index, cladding_index)
         .map_err(pyo3::exceptions::PyValueError::new_err)?;
     let r = material
-        .analyze_bank(num_waveguides, gap_nm, coupling_length_um)
+        .analyse_bank(num_waveguides, gap_nm, coupling_length_um)
         .map_err(pyo3::exceptions::PyValueError::new_err)?;
     let dict = PyDict::new(py);
     dict.set_item("num_waveguides", r.num_waveguides)?;

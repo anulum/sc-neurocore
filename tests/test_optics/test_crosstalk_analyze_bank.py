@@ -222,7 +222,7 @@ class TestAnalyzeBank:
         Parameters
         ----------
         model : CrosstalkModel
-            Analyzer that retains the physical pair between requests.
+            Model that retains the physical pair between requests.
         """
         pair = WaveguidePair(gap_nm=200.0, coupling_length_um=200.0)
         model.add_pair(pair)

@@ -18,4 +18,4 @@ update the engine to restore acceleration.
 The Rust functions `analyze_crosstalk_bank` and `analyze_crosstalk_pairs`
 now panic on invalid inputs, including a core index at or below the
 cladding index. To handle errors, use `WaveguideMaterial::new` and its
-`analyze_bank` or `analyze_pairs` method. Each returns a `Result`.
+`analyse_bank` or `analyse_pairs` method. Each returns a `Result`.

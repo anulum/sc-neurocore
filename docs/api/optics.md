@@ -591,7 +591,7 @@ The Rust functions ``analyze_crosstalk_bank`` and ``analyze_crosstalk_pairs``
 panic on invalid inputs. In particular, a core index at or below the
 cladding index now fails even where older releases clamped the contrast.
 For inputs that may be invalid, construct ``photonic::WaveguideMaterial``
-with ``new`` and call its ``analyze_bank`` or ``analyze_pairs`` method.
+with ``new`` and call its ``analyse_bank`` or ``analyse_pairs`` method.
 All three return ``Result``.
 
 The Python bindings report invalid material or geometry as
@@ -641,11 +641,11 @@ are bit-identical.
 
 | Runtime | Time per 4,096-pair batch |
 | ------- | ------------------------: |
-| Python  | 3.833 ms                  |
-| Rust    | 0.180 ms                  |
-| Go      | 0.394 ms                  |
-| Julia   | 0.185 ms                  |
-| Mojo    | 0.123 ms                  |
+| Python  | 3.675 ms                  |
+| Rust    | 0.143 ms                  |
+| Go      | 0.396 ms                  |
+| Julia   | 0.205 ms                  |
+| Mojo    | 0.150 ms                  |
 
 The five implementations ran on the same Intel Core i5-11600K with 31.13 GiB
 of usable memory under Linux x86-64. The run used CPython 3.14.11, Rust 1.100.1,
@@ -669,7 +669,7 @@ calls. For 5,000 explicitly supplied pairs, the best of five runs took
 8.48 ms with Rust and 14.08 ms with Python. The separate 200 × 100 cell
 field simulation took 563.8 ms for 500 steps. The measurements are in
 ``benchmarks/results/bench_optics.json``. The benchmark uses the ``backend`` field
-returned by each analyzer. With an older wheel or no engine it reports only
+returned by each analysis. With an older wheel or no engine it reports only
 the Python timings and field simulation. It omits the comparison ratios.
 
 ## 8. Citations

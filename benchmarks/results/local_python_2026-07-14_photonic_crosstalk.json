@@ -1,7 +1,7 @@
 {
   "benchmark": "photonic_crosstalk_pairs",
   "evidence_class": "local_regression_non_isolated",
-  "generated_at_utc": "2026-12-30T01:29:53.256302+00:00",
+  "generated_at_utc": "2026-12-30T01:42:25.004855+00:00",
   "host": {
     "affinity": [
       0
@@ -9,9 +9,9 @@
     "governor": "powersave",
     "isolated_cpus": "",
     "load_average_start": [
-      2.43017578125,
-      2.93994140625,
-      3.54541015625
+      3.2880859375,
+      2.89599609375,
+      3.05908203125
     ],
     "logical_cpu_count": 12,
     "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
@@ -20,9 +20,9 @@
   },
   "interpretation": "Local single-affinity regression evidence only. The host has no isolated CPU; native runtimes use different call boundaries, so latency is not a universal speed claim.",
   "load_average_end": [
-    2.33251953125,
-    2.8671875,
-    3.50146484375
+    3.08154296875,
+    2.87353515625,
+    3.04638671875
   ],
   "max_absolute_first_pair_error": {
     "go": 1.7763568394002505e-15,
@@ -44,7 +44,7 @@
         0.02576835896240242,
         15.889132382696776
       ],
-      "median_ns_per_batch": 394045.0,
+      "median_ns_per_batch": 395656.0,
       "mode": "native Go package batch",
       "samples": 3.0
     },
@@ -54,7 +54,7 @@
         0.02576835896240243,
         15.889132382696774
       ],
-      "median_ns_per_batch": 185128.044,
+      "median_ns_per_batch": 204902.544,
       "mode": "warm native Julia module batch"
     },
     "mojo": {
@@ -64,9 +64,9 @@
         15.889132382696774
       ],
       "iterations_per_sample": 250.0,
-      "maximum_ns_per_batch": 158323.624,
-      "median_ns_per_batch": 122599.948,
-      "minimum_ns_per_batch": 121206.464,
+      "maximum_ns_per_batch": 172719.78,
+      "median_ns_per_batch": 149724.616,
+      "minimum_ns_per_batch": 139756.216,
       "mode": "warm Mojo shared-library C ABI batch",
       "samples": 9.0
     },
@@ -77,9 +77,9 @@
         15.889132382696774
       ],
       "iterations_per_sample": 12.0,
-      "maximum_ns_per_batch": 5065510.833333333,
-      "median_ns_per_batch": 3833074.0,
-      "minimum_ns_per_batch": 3774109.25,
+      "maximum_ns_per_batch": 4948766.25,
+      "median_ns_per_batch": 3674715.0833333335,
+      "minimum_ns_per_batch": 3561436.25,
       "mode": "public validated Python fallback",
       "samples": 9.0
     },
@@ -89,7 +89,7 @@
         0.02576835896240243,
         15.889132382696774
       ],
-      "median_ns_per_batch": 180057.564,
+      "median_ns_per_batch": 142888.256,
       "mode": "native optimised Rust safety batch"
     }
   },
@@ -97,9 +97,9 @@
   "source_hashes": {
     "benchmarks/_photonic_crosstalk_native.py": "45b4948b1045c229306250b873f6a6a1fe69d4d5bfa0b7cd4112afb3aad37d73",
     "benchmarks/bench_photonic_crosstalk.py": "ab9d4137db26dc192e53264c1281ca029a55a4f25424f314ee0a1fed5a715ce2",
-    "engine/src/photonic.rs": "7a30e05550b761a35cd7466f0da2d2155abb1fdffdd1f2ddc3c5b3785b3b16e1",
-    "engine/src/photonic/bindings.rs": "9b45b35154312931302a745a6cdc4551a5265afad0f68c8ccc4078442e34f446",
-    "engine/src/photonic/coupling.rs": "bec7ee0f06c345152cc313b52ea3b68b9e151d8247be0f5dc510009b6a000400",
+    "engine/src/photonic.rs": "7b27e567579c5340a3db580f82a6ded7c138c861d39734cadd0b64f3e47c95f4",
+    "engine/src/photonic/bindings.rs": "5cc12955c53d1065ef977586732ad8b473866e2aa74117a84a574f2969bc2427",
+    "engine/src/photonic/coupling.rs": "5410101cf8e938a37fdcd9c1f2cf116ec488164b3cce0794398353ccfea6bf5d",
     "src/sc_neurocore/accel/go/services/photonic_emitter/photonic_emitter.go": "9e8fb0372289139c3e617299f39bebd488066bb1a5d4dda95393b6ee9d30797b",
     "src/sc_neurocore/accel/go/services/photonic_emitter/photonic_emitter_test.go": "51a4d601bfa03357530eab802cb59a22ce96f042cf2e7168f170532a0f0d25cc",
     "src/sc_neurocore/accel/julia/optics/photonic_emitter.jl": "8b1483dbda59e148f58bf05736080ecc2227df55c4c229ef8b232b4842b1cd97",

@@ -335,7 +335,7 @@ pub fn analyze_crosstalk_bank(
     cladding_index: f64,
 ) -> CrosstalkBankResult {
     WaveguideMaterial::new(wavelength_nm, core_index, cladding_index)
-        .and_then(|material| material.analyze_bank(num_waveguides, gap_nm, coupling_length_um))
+        .and_then(|material| material.analyse_bank(num_waveguides, gap_nm, coupling_length_um))
         .expect("invalid waveguide bank")
 }
 
@@ -352,7 +352,7 @@ pub fn analyze_crosstalk_pairs(
     cladding_index: f64,
 ) -> Vec<CrosstalkPairResult> {
     WaveguideMaterial::new(wavelength_nm, core_index, cladding_index)
-        .and_then(|material| material.analyze_pairs(pairs))
+        .and_then(|material| material.analyse_pairs(pairs))
         .expect("invalid waveguide pairs")
 }
 

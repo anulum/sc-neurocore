@@ -109,18 +109,18 @@ try:
             assert str(caught) == 'pairs_a, pairs_b, gaps_nm, lengths_um must be equal length'
         else:
             raise AssertionError('unequal pair columns were accepted')
-    for analyzer, args in (
+    for analyse, args in (
         (native.py_ph_analyze_crosstalk_bank, (3, 10000., 0.5)),
         (native.py_ph_analyze_crosstalk_pairs, ([0], [1], [10000.], [0.5])),
         (native.py_ph_analyze_crosstalk_pairs, ([], [], [], [])),
     ):
         try:
-            analyzer(*args, 1550., 1.45, 1.45)
+            analyse(*args, 1550., 1.45, 1.45)
         except ValueError as caught:
             assert str(caught) == 'core_index must be greater than cladding_index'
         else:
             raise AssertionError('equal refractive indices were accepted')
-    for analyzer, args, message in (
+    for analyse, args, message in (
         (native.py_ph_analyze_crosstalk_bank, (0, 100., 1.), 'num_waveguides'),
         (native.py_ph_analyze_crosstalk_bank, (2, sys.float_info.max, 1.), 'gap_nm'),
         (native.py_ph_analyze_crosstalk_pairs, ([0], [0], [100.], [1.]), 'distinct'),
@@ -128,7 +128,7 @@ try:
         (native.py_ph_analyze_crosstalk_pairs, ([0], [1], [100.], [float('nan')]), 'length_um'),
     ):
         try:
-            analyzer(*args)
+            analyse(*args)
         except ValueError as caught:
             assert message in str(caught)
         else:

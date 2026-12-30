@@ -141,12 +141,12 @@ import json
 from sc_neurocore.optics import photonic_emitter as optics
 model = optics.CrosstalkModel()
 bank = model.analyze_bank(2, 200.0, 200.0)
-for analyzer, args in (
+for analyse, args in (
     (optics.py_ph_analyze_crosstalk_bank, (2, 200.0, 200.0)),
     (optics.py_ph_analyze_crosstalk_pairs, ([0], [1], [200.0], [200.0])),
 ):
     try:
-        analyzer(*args)
+        analyse(*args)
     except ImportError as exc:
         assert "Rust photonic crosstalk" in str(exc)
     else:

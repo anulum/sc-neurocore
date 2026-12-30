@@ -66,25 +66,25 @@ fn invalid_material_is_refused_before_any_pair_is_evaluated() {
         assert!(WaveguideMaterial::new(1550.0, core, 1.45).is_err());
     }
     let material = WaveguideMaterial::new(1550.0, 1.45_f64.next_up(), 1.45).unwrap();
-    assert!(material.analyze_pairs(&[]).unwrap().is_empty());
+    assert!(material.analyse_pairs(&[]).unwrap().is_empty());
 }
 
 #[test]
 fn invalid_geometry_is_refused_before_processing_the_batch() {
     let material = WaveguideMaterial::new(1550.0, 3.48, 1.45).unwrap();
     let short = WaveguideMaterial::new(1.0, 3.48, 1.45).unwrap();
-    assert!(short.analyze_bank(2, 0.0, f64::MAX).is_err());
+    assert!(short.analyse_bank(2, 0.0, f64::MAX).is_err());
     assert!(short
-        .analyze_pairs(&[(0, 1, 0.0, 1.0), (1, 2, 0.0, f64::MAX)])
+        .analyse_pairs(&[(0, 1, 0.0, 1.0), (1, 2, 0.0, f64::MAX)])
         .is_err());
-    assert!(material.analyze_bank(0, 200.0, 10.0).is_err());
-    assert!(material.analyze_bank(2, f64::MAX, 10.0).is_err());
-    assert!(material.analyze_pairs(&[(0, 0, 200.0, 10.0)]).is_err());
+    assert!(material.analyse_bank(0, 200.0, 10.0).is_err());
+    assert!(material.analyse_bank(2, f64::MAX, 10.0).is_err());
+    assert!(material.analyse_pairs(&[(0, 0, 200.0, 10.0)]).is_err());
     for invalid in [-1.0, f64::INFINITY, f64::NAN] {
         for (gap, length) in [(invalid, 10.0), (200.0, invalid)] {
-            assert!(material.analyze_bank(3, gap, length).is_err());
+            assert!(material.analyse_bank(3, gap, length).is_err());
             assert!(material
-                .analyze_pairs(&[(0, 1, 200.0, 1.0), (1, 2, gap, length)])
+                .analyse_pairs(&[(0, 1, 200.0, 1.0), (1, 2, gap, length)])
                 .is_err());
         }
     }

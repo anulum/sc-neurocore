@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — optics subsystem microbenchmark harness
 
-"""Compare the two waveguide analyzers and time a two-dimensional field simulation.
+"""Compare the two waveguide analyses and time a two-dimensional field simulation.
 
 With a compatible engine, this script measures the Rust and Python implementations
 on the same inputs. Without it, the report contains only Python and the field
