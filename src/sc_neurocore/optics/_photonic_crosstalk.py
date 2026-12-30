@@ -20,14 +20,16 @@ import numpy as np
 from ._photonic_types import _require_finite, _require_non_negative, _require_positive
 
 CrosstalkAnalyzer = Callable[..., Mapping[str, object]]
+_MAX_GUIDE_INDEX = 2 * sys.maxsize + 1
 
 
-def _unavailable_analyzer(**_kwargs: object) -> Mapping[str, object]:
+def _unavailable_analyzer(*_args: object, **_kwargs: object) -> Mapping[str, object]:
     """Raise for an unavailable optional Rust analyzer."""
     raise ImportError("Rust photonic crosstalk backend unavailable")
 
 
 try:
+    from sc_neurocore_engine import sc_neurocore_engine as _engine
     from sc_neurocore_engine.photonics import (
         get_crosstalk_analyzer,
         get_crosstalk_bank_analyzer,
@@ -58,11 +60,16 @@ py_ph_analyze_crosstalk_bank: CrosstalkAnalyzer = _unavailable_analyzer
 py_ph_analyze_crosstalk_pairs: CrosstalkAnalyzer = _unavailable_analyzer
 try:
     py_ph_analyze_crosstalk = cast(CrosstalkAnalyzer, get_crosstalk_analyzer())
-    py_ph_analyze_crosstalk_bank = cast(CrosstalkAnalyzer, get_crosstalk_bank_analyzer())
-    py_ph_analyze_crosstalk_pairs = cast(CrosstalkAnalyzer, get_crosstalk_pair_analyzer())
-    _HAS_RUST_PH = has_full_photonic_crosstalk_backend()
+    # Earlier wheels expose both calls but can give the opposite isolation verdict.
+    _HAS_RUST_PH = has_full_photonic_crosstalk_backend() and getattr(
+        _engine, "_resolves_waveguide_contrast", False
+    )
 except ImportError:
     _HAS_RUST_PH = False
+
+if _HAS_RUST_PH:
+    py_ph_analyze_crosstalk_bank = cast(CrosstalkAnalyzer, get_crosstalk_bank_analyzer())
+    py_ph_analyze_crosstalk_pairs = cast(CrosstalkAnalyzer, get_crosstalk_pair_analyzer())
 
 
 def _facade_binding(name: str, default: object) -> object:
@@ -82,11 +89,54 @@ def _backend_analyzer(name: str, default: CrosstalkAnalyzer) -> CrosstalkAnalyze
 
 
 def _require_index(value: int, name: str) -> None:
-    """Reject a Boolean, non-integer, or negative waveguide index."""
+    """Require a non-Boolean integer that fits the native unsigned index type."""
     if isinstance(value, bool) or not isinstance(value, int):
         raise TypeError(f"{name} must be an integer")
     if value < 0:
         raise ValueError(f"{name} must be non-negative, got {value}")
+    if value > _MAX_GUIDE_INDEX:
+        raise OverflowError(f"{name} exceeds the native waveguide index range")
+
+
+def _require_guiding_material(
+    core_index: float, cladding_index: float, wavelength_nm: float
+) -> None:
+    """Require positive finite indices with a higher core index, even for an empty batch."""
+    _require_positive(core_index, "core_index")
+    _require_positive(cladding_index, "cladding_index")
+    if core_index <= cladding_index:
+        raise ValueError("core_index must be greater than cladding_index")
+    _require_positive(wavelength_nm * 1e-3, "wavelength_nm in micrometres")
+
+
+def _index_contrast(core: float, clad: float) -> float:
+    """Subtract first to resolve even a single step between the two indices."""
+    return core * math.sqrt(((core - clad) / core) * (1.0 + clad / core))
+
+
+def _effective_index_diff(gap_nm: float, wavelength_nm: float, contrast: float) -> float:
+    """Compute attenuation without forming a potentially infinite decay length."""
+    # Scale down an index contrast of at least one. When scaling up, divide the smaller factor first.
+    divide_gap = contrast < 1.0 if wavelength_nm >= 1.0 else gap_nm < contrast
+    if divide_gap:
+        scaled = (gap_nm / wavelength_nm) * contrast
+    else:
+        scaled = (contrast / wavelength_nm) * gap_nm
+    return 0.1 * math.exp(-math.tau * scaled)
+
+
+def _power_ratio(coefficient: float, length_um: float) -> float:
+    """Return the fraction of power transferred across the coupling length."""
+    phase = coefficient * length_um
+    _require_finite(phase, "coupling phase")
+    return math.sin(phase) ** 2
+
+
+def _isolation_db(ratio: float) -> float:
+    """Convert the coupled power fraction to decibels with the model's noise floor."""
+    if ratio < 1e-15:
+        return 300.0
+    return -10.0 * math.log10(ratio)
 
 
 @dataclass
@@ -105,19 +155,15 @@ class WaveguidePair:
         _require_positive(self.waveguide_width_nm, "waveguide_width_nm")
         _require_non_negative(self.gap_nm, "gap_nm")
         _require_non_negative(self.coupling_length_um, "coupling_length_um")
-        _require_positive(self.core_index, "core_index")
-        _require_positive(self.cladding_index, "cladding_index")
-        if self.core_index <= self.cladding_index:
-            raise ValueError("core_index must be greater than cladding_index")
-        _require_positive(self.wavelength_nm, "wavelength_nm")
+        _require_guiding_material(self.core_index, self.cladding_index, self.wavelength_nm)
+        if self.wavelength_nm * 1e-3 < math.pi * 0.1:
+            _require_finite(self.coupling_coefficient * self.coupling_length_um, "coupling phase")
 
     @property
     def effective_index_diff(self) -> float:
         """Return the Marcatili-form even/odd effective-index difference."""
-        decay_length_nm = self.wavelength_nm / (
-            2 * math.pi * math.sqrt(self.core_index**2 - self.cladding_index**2)
-        )
-        return 0.1 * math.exp(-self.gap_nm / decay_length_nm)
+        contrast = _index_contrast(self.core_index, self.cladding_index)
+        return _effective_index_diff(self.gap_nm, self.wavelength_nm, contrast)
 
     @property
     def coupling_coefficient(self) -> float:
@@ -127,16 +173,12 @@ class WaveguidePair:
     @property
     def coupling_ratio(self) -> float:
         """Return power coupling ratio at the end of the parallel run."""
-        kl = self.coupling_coefficient * self.coupling_length_um
-        return math.sin(kl) ** 2
+        return _power_ratio(self.coupling_coefficient, self.coupling_length_um)
 
     @property
     def isolation_db(self) -> float:
         """Return pair isolation in decibels with a 300 dB numeric ceiling."""
-        ratio = self.coupling_ratio
-        if ratio < 1e-15:
-            return 300.0
-        return -10.0 * math.log10(max(ratio, 1e-30))
+        return _isolation_db(self.coupling_ratio)
 
 
 class CrosstalkModel:
@@ -187,25 +229,16 @@ class CrosstalkModel:
         core_index: float = 3.48,
         cladding_index: float = 1.45,
     ) -> Dict[str, Any]:
-        """Analyze adjacent and next-nearest pairs in a uniform waveguide bank."""
+        """Compute isolation over only the pairs present in a uniform waveguide bank.
+
+        Both spacings have diagnostic values. The second spacing contributes to
+        the mean, maximum and safety decision only from three waveguides onward.
+        """
         _require_index(waveguides, "waveguides")
         if waveguides < 1:
             raise ValueError("waveguides must be >= 1")
-        near = WaveguidePair(
-            gap_nm=gap_nm,
-            coupling_length_um=coupling_length_um,
-            wavelength_nm=wavelength_nm,
-            core_index=core_index,
-            cladding_index=cladding_index,
-        )
-        far = WaveguidePair(
-            gap_nm=2.0 * gap_nm,
-            coupling_length_um=coupling_length_um,
-            wavelength_nm=wavelength_nm,
-            core_index=core_index,
-            cladding_index=cladding_index,
-        )
 
+        # The binding checks the material and both spacings before evaluation.
         if _rust_backend_enabled():
             analyzer = _backend_analyzer(
                 "py_ph_analyze_crosstalk_bank", py_ph_analyze_crosstalk_bank
@@ -221,17 +254,34 @@ class CrosstalkModel:
                 )
             )
 
-        num_near = max(0, waveguides - 1)
+        near = WaveguidePair(
+            gap_nm=gap_nm,
+            coupling_length_um=coupling_length_um,
+            wavelength_nm=wavelength_nm,
+            core_index=core_index,
+            cladding_index=cladding_index,
+        )
+        far = WaveguidePair(
+            gap_nm=2.0 * gap_nm,
+            coupling_length_um=coupling_length_um,
+            wavelength_nm=wavelength_nm,
+            core_index=core_index,
+            cladding_index=cladding_index,
+        )
+
+        num_near = waveguides - 1
         num_far = max(0, waveguides - 2)
         total = num_near + num_far
+        near_ratio, far_ratio = near.coupling_ratio, far.coupling_ratio
+        near_db, far_db = _isolation_db(near_ratio), _isolation_db(far_ratio)
         if total == 0:
-            worst = float("inf")
-            mean_ratio = 0.0
-            max_ratio = 0.0
+            worst, mean_ratio, max_ratio = math.inf, 0.0, 0.0
+        elif num_far == 0:
+            worst, mean_ratio, max_ratio = near_db, near_ratio, near_ratio
         else:
-            worst = min(near.isolation_db, far.isolation_db)
-            mean_ratio = (num_near * near.coupling_ratio + num_far * far.coupling_ratio) / total
-            max_ratio = max(near.coupling_ratio, far.coupling_ratio)
+            worst = min(near_db, far_db)
+            mean_ratio = (num_near * near_ratio + num_far * far_ratio) / total
+            max_ratio = max(near_ratio, far_ratio)
         return {
             "num_waveguides": waveguides,
             "num_pairs": total,
@@ -239,10 +289,10 @@ class CrosstalkModel:
             "num_far_pairs": num_far,
             "gap_nm": gap_nm,
             "coupling_length_um": coupling_length_um,
-            "adjacent_coupling_ratio": near.coupling_ratio,
-            "adjacent_isolation_db": near.isolation_db,
-            "next_nearest_coupling_ratio": far.coupling_ratio,
-            "next_nearest_isolation_db": far.isolation_db,
+            "adjacent_coupling_ratio": near_ratio,
+            "adjacent_isolation_db": near_db,
+            "next_nearest_coupling_ratio": far_ratio,
+            "next_nearest_isolation_db": far_db,
             "worst_isolation_db": worst,
             "mean_coupling_ratio": mean_ratio,
             "max_coupling_ratio": max_ratio,
@@ -272,16 +322,7 @@ class CrosstalkModel:
             if pair_a == pair_b:
                 raise ValueError(f"pair_indices[{index}] must name two distinct waveguides")
 
-        pairs = [
-            WaveguidePair(
-                gap_nm=gap,
-                coupling_length_um=length,
-                wavelength_nm=wavelength_nm,
-                core_index=core_index,
-                cladding_index=cladding_index,
-            )
-            for gap, length in zip(gaps_nm, coupling_lengths_um)
-        ]
+        # The engine checks every dimension before dispatching the first pair.
         if _rust_backend_enabled() and pair_count > 0:
             analyzer = _backend_analyzer(
                 "py_ph_analyze_crosstalk_pairs", py_ph_analyze_crosstalk_pairs
@@ -298,14 +339,28 @@ class CrosstalkModel:
                 )
             )
 
+        _require_guiding_material(core_index, cladding_index, wavelength_nm)
+        contrast = _index_contrast(core_index, cladding_index)
+        wavelength_um = wavelength_nm * 1e-3
+        coefficients: list[float] = []
+        ratios: list[float] = []
+        for gap, length in zip(gaps_nm, coupling_lengths_um, strict=True):
+            _require_non_negative(gap, "gap_nm")
+            _require_non_negative(length, "coupling_length_um")
+            coefficient = (
+                math.pi * _effective_index_diff(gap, wavelength_nm, contrast) / wavelength_um
+            )
+            coefficients.append(coefficient)
+            ratios.append(_power_ratio(coefficient, length))
+
         return {
             "pair_a": [pair_a for pair_a, _ in pair_indices],
             "pair_b": [pair_b for _, pair_b in pair_indices],
             "gap_nm": list(gaps_nm),
             "coupling_length_um": list(coupling_lengths_um),
-            "coupling_coefficient_per_um": [pair.coupling_coefficient for pair in pairs],
-            "coupling_ratio": [pair.coupling_ratio for pair in pairs],
-            "isolation_db": [pair.isolation_db for pair in pairs],
+            "coupling_coefficient_per_um": coefficients,
+            "coupling_ratio": ratios,
+            "isolation_db": [_isolation_db(ratio) for ratio in ratios],
             "num_pairs": pair_count,
             "backend": "python",
         }

@@ -1,27 +1,27 @@
 {
   "analyze_bank_rust": {
-    "calls_per_s": 833651.516018714,
-    "ns_per_call": 1199.541991809383
-  },
-  "analyze_bank_python": {
-    "calls_per_s": 149997.33745277353,
-    "ns_per_call": 6666.7850041994825
-  },
-  "analyze_bank_speedup": {
-    "rust_over_python": 5.557775425721728
+    "calls_per_s": 205568.025681888,
+    "ns_per_call": 4864.569753408432
   },
   "analyze_pairs_rust": {
-    "wall_ms_best_of_5": 0.6713799957651645
+    "wall_ms_best_of_5": 8.475757203996181
+  },
+  "analyze_bank_python": {
+    "calls_per_s": 53374.41586569637,
+    "ns_per_call": 18735.568039119244
   },
   "analyze_pairs_python": {
-    "wall_ms_best_of_5": 9.02625200978946
+    "wall_ms_best_of_5": 14.075585640966892
+  },
+  "analyze_bank_speedup": {
+    "rust_over_python": 3.8514337318304244
   },
   "analyze_pairs_speedup": {
-    "rust_over_python": 13.444326710244528
+    "rust_over_python": 1.6606876886858537
   },
   "fdtd2d_200x100_500steps": {
-    "wall_ms": 102.5470349995885,
-    "mcell_steps_per_s": 97.5162275539232,
+    "wall_ms": 563.7519974261522,
+    "mcell_steps_per_s": 17.738296353105042,
     "field_energy": 0.013810922758582346
   }
 }

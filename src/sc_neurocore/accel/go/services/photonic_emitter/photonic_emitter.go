@@ -56,8 +56,8 @@ func requireNonNegative(value float64, name string) error {
 }
 
 func validateMaterial(wavelengthNM, coreIndex, claddingIndex float64) error {
-	if math.IsNaN(wavelengthNM) || math.IsInf(wavelengthNM, 0) || wavelengthNM <= 0.0 {
-		return fmt.Errorf("wavelength_nm must be finite and positive")
+	if math.IsNaN(wavelengthNM) || math.IsInf(wavelengthNM, 0) || wavelengthNM*1.0e-3 <= 0.0 {
+		return fmt.Errorf("wavelength_nm must be finite and positive in micrometres")
 	}
 	if math.IsNaN(coreIndex) || math.IsInf(coreIndex, 0) || coreIndex <= 0.0 {
 		return fmt.Errorf("core_index must be finite and positive")
@@ -83,11 +83,25 @@ func AnalyzePair(gapNM, couplingLengthUM, wavelengthNM, coreIndex, claddingIndex
 		return PairMetrics{}, err
 	}
 
-	indexContrast := math.Sqrt(coreIndex*coreIndex - claddingIndex*claddingIndex)
-	decayLengthNM := wavelengthNM / (2.0 * math.Pi * indexContrast)
-	effectiveIndexDifference := 0.1 * math.Exp(-gapNM/decayLengthNM)
+	// Subtract before scaling so even adjacent floating-point indices remain distinct.
+	indexContrast := coreIndex * math.Sqrt(((coreIndex-claddingIndex)/coreIndex)*(1+claddingIndex/coreIndex))
+	// Scale down an index contrast of at least one. When scaling up, divide the smaller factor first.
+	divideGap := indexContrast < 1
+	if wavelengthNM < 1 {
+		divideGap = gapNM < indexContrast
+	}
+	var scaled float64
+	if divideGap {
+		scaled = (gapNM / wavelengthNM) * indexContrast
+	} else {
+		scaled = (indexContrast / wavelengthNM) * gapNM
+	}
+	effectiveIndexDifference := 0.1 * math.Exp(-2*math.Pi*scaled)
 	couplingCoefficient := math.Pi * effectiveIndexDifference / (wavelengthNM * 1.0e-3)
 	phase := couplingCoefficient * couplingLengthUM
+	if math.IsInf(phase, 0) || math.IsNaN(phase) {
+		return PairMetrics{}, fmt.Errorf("coupling phase must be finite")
+	}
 	ratio := math.Pow(math.Sin(phase), 2)
 	isolation := isolationCeilingDB
 	if ratio >= isolationRatioFloor {
@@ -96,7 +110,8 @@ func AnalyzePair(gapNM, couplingLengthUM, wavelengthNM, coreIndex, claddingIndex
 	return PairMetrics{couplingCoefficient, ratio, isolation}, nil
 }
 
-// AnalyzeBank evaluates adjacent and next-nearest coupling in a uniform bank.
+// AnalyzeBank reports both spacings and counts only existing pairs in its summary.
+// A two-guide bank has one adjacent pair and no next-nearest neighbour.
 func AnalyzeBank(numWaveguides int, gapNM, couplingLengthUM, wavelengthNM, coreIndex, claddingIndex float64) (BankMetrics, error) {
 	if numWaveguides < 1 {
 		return BankMetrics{}, fmt.Errorf("num_waveguides must be at least one")
@@ -114,13 +129,17 @@ func AnalyzeBank(numWaveguides int, gapNM, couplingLengthUM, wavelengthNM, coreI
 	if numFar < 0 {
 		numFar = 0
 	}
-	pairCount := numNear + numFar
+	pairCount := float64(numNear) + float64(numFar)
 	worst := math.Inf(1)
 	meanRatio := 0.0
 	maxRatio := 0.0
-	if pairCount > 0 {
+	if numFar == 0 && numNear > 0 {
+		worst = adjacent.IsolationDB
+		meanRatio = adjacent.CouplingRatio
+		maxRatio = adjacent.CouplingRatio
+	} else if numFar > 0 {
 		worst = math.Min(adjacent.IsolationDB, nextNearest.IsolationDB)
-		meanRatio = (float64(numNear)*adjacent.CouplingRatio + float64(numFar)*nextNearest.CouplingRatio) / float64(pairCount)
+		meanRatio = (float64(numNear)*adjacent.CouplingRatio + float64(numFar)*nextNearest.CouplingRatio) / pairCount
 		maxRatio = math.Max(adjacent.CouplingRatio, nextNearest.CouplingRatio)
 	}
 	return BankMetrics{

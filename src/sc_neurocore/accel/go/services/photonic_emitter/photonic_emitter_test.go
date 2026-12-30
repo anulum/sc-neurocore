@@ -46,6 +46,70 @@ func TestAnalyzeBankAndPairs(t *testing.T) {
 	}
 }
 
+// TestOnlyPresentNeighboursSetTheIsolation checks banks of one, two and three guides: a pair that a
+// bank does not have changes neither its isolation nor its mean.
+func TestOnlyPresentNeighboursSetTheIsolation(t *testing.T) {
+	single, err := AnalyzeBank(1, 200, 200, 1550, 3.48, 1.45)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !single.CrosstalkSafe || single.NumNearPairs != 0 || single.NumFarPairs != 0 ||
+		!math.IsInf(single.WorstIsolationDB, 1) || single.MeanCouplingRatio != 0 || single.MaxCouplingRatio != 0 {
+		t.Fatalf("isolated guide: %#v", single)
+	}
+	two, err := AnalyzeBank(2, 200, 200, 1550, 3.48, 1.45)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !two.CrosstalkSafe || two.NumFarPairs != 0 || two.WorstIsolationDB != two.Adjacent.IsolationDB ||
+		two.MaxCouplingRatio != two.Adjacent.CouplingRatio || two.MeanCouplingRatio != two.MaxCouplingRatio {
+		t.Fatalf("one real pair: %#v", two)
+	}
+	three, err := AnalyzeBank(3, 200, 200, 1550, 3.48, 1.45)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if three.CrosstalkSafe || three.WorstIsolationDB != three.NextNearest.IsolationDB ||
+		three.MaxCouplingRatio != three.NextNearest.CouplingRatio {
+		t.Fatalf("second neighbour present: %#v", three)
+	}
+	large, err := AnalyzeBank(math.MaxInt, 200, 200, 1550, 3.48, 1.45)
+	if err != nil {
+		t.Fatal(err)
+	}
+	near, far := float64(math.MaxInt-1), float64(math.MaxInt-2)
+	want := (near*two.Adjacent.CouplingRatio + far*three.NextNearest.CouplingRatio) / (near + far)
+	if large.MeanCouplingRatio != want {
+		t.Fatalf("mean for largest bank: got %.17g, want %.17g", large.MeanCouplingRatio, want)
+	}
+}
+
+// TestIndexContrast checks that a small difference of the two indices is used as it is.
+func TestIndexContrast(t *testing.T) {
+	for _, tc := range []struct{ gap, length, wavelength, core, clad, isolation float64 }{
+		{10000.0, 0.5, 1550.0, math.Nextafter(1.45, 2), 1.45, 19.899117970202155},
+		{10000.0, 0.5, 1550.0, 1.45000001, 1.45, 19.9588650514915},
+		{10000.0, 0.5, 1550.0, 1.450001, 1.45, 20.496790473577267},
+		{2e-306, 0.5, 1550.0, 1e308, 1.45, 26.929117048206642},
+		{5e307, 0.5, 1550.0, 1e-307, 5e-308, 20.051058365528682},
+		{0.02, 0.0005, 0.5, 3.48, 1.45, 16.992138939108894},
+		{0.1, 0.0005, 0.5, 0.09, 0.04, 11.053984964651129},
+	} {
+		bank, err := AnalyzeBank(3, tc.gap, tc.length, tc.wavelength, tc.core, tc.clad)
+		if err != nil {
+			t.Fatal(err)
+		}
+		pairs, err := AnalyzePairs([]PairSpec{{0, 1, tc.gap, tc.length}}, tc.wavelength, tc.core, tc.clad)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !(math.Abs(bank.WorstIsolationDB-tc.isolation) < 1e-12) ||
+			bank.CrosstalkSafe != (tc.isolation > 20) || pairs[0].IsolationDB != bank.WorstIsolationDB {
+			t.Fatalf("core %.17g: %#v, %#v", tc.core, bank, pairs)
+		}
+	}
+}
+
 func TestFailClosedInputsAndIsolationCeiling(t *testing.T) {
 	zero, err := AnalyzePair(200.0, 0.0, 1550.0, 3.48, 1.45)
 	if err != nil || zero.IsolationDB != 300.0 {
@@ -54,6 +118,9 @@ func TestFailClosedInputsAndIsolationCeiling(t *testing.T) {
 	invalid := []struct {
 		gap, length, wavelength, core, cladding float64
 	}{
+		{0, 0, math.Inf(1), 3.48, 1.45},
+		{0, 0, math.SmallestNonzeroFloat64, 3.48, 1.45},
+		{0, math.MaxFloat64, 1, 3.48, 1.45},
 		{math.NaN(), 10.0, 1550.0, 3.48, 1.45},
 		{200.0, -1.0, 1550.0, 3.48, 1.45},
 		{200.0, 10.0, 0.0, 3.48, 1.45},
@@ -69,6 +136,30 @@ func TestFailClosedInputsAndIsolationCeiling(t *testing.T) {
 	}
 	if _, err := AnalyzePairs([]PairSpec{{1, 1, 200.0, 10.0}}, 1550.0, 3.48, 1.45); err == nil {
 		t.Fatal("self-pair accepted")
+	}
+}
+
+// TestMaterialAndGeometryErrorsReturnNoPartialResults checks that one invalid value refuses the whole
+// request.
+func TestMaterialAndGeometryErrorsReturnNoPartialResults(t *testing.T) {
+	if pairs, err := AnalyzePairs(nil, 1550, 3.48, 1.45); err != nil || len(pairs) != 0 {
+		t.Fatalf("valid empty batch: %v, %v", pairs, err)
+	}
+	for _, indices := range [][2]float64{{math.NaN(), 1.45}, {0, 1.45}, {3.48, 0}, {3.48, math.Inf(1)}} {
+		if pairs, err := AnalyzePairs(nil, 1550, indices[0], indices[1]); err == nil || pairs != nil {
+			t.Fatalf("invalid material in an empty batch: %v, %v", pairs, err)
+		}
+	}
+	for _, gap := range []float64{-1, math.MaxFloat64} {
+		if _, err := AnalyzeBank(3, gap, 10, 1550, 3.48, 1.45); err == nil {
+			t.Fatalf("bank accepted invalid or overflowing spacing %g", gap)
+		}
+	}
+	first := PairSpec{0, 1, 0.02, 0.0005}
+	for _, last := range []PairSpec{{1, 2, -1, 1}, {1, 2, 0, -1}, {1, 2, 0, math.MaxFloat64}} {
+		if pairs, err := AnalyzePairs([]PairSpec{first, last}, 1, 3.48, 1.45); err == nil || pairs != nil {
+			t.Fatalf("batch with invalid final pair %+v: %v, %v", last, pairs, err)
+		}
 	}
 }
 

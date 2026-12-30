@@ -29,7 +29,7 @@ def test_photonic_worker_refusal_and_formula_recovery(operation: str) -> None:
 
     Parameters
     ----------
-    operation
+    operation : str
         Public routing, WDM, path power or geometric pair calculation.
     """
     program = """
@@ -98,12 +98,41 @@ try:
             assert str(caught) == 'adjacency storage must cover every off-diagonal entry'
         else:
             raise AssertionError('truncated or unrepresentable adjacency was accepted')
-    try:
-        native.py_ph_analyze_crosstalk_pairs([0], [], [200.], [10.])
-    except ValueError as caught:
-        assert str(caught) == 'pairs_a, pairs_b, gaps_nm, lengths_um must be equal length'
-    else:
-        raise AssertionError('unequal pair columns were accepted')
+    for columns in (
+        ([0], [], [200.], [10.]),
+        ([0], [1], [], [10.]),
+        ([0], [1], [200.], []),
+    ):
+        try:
+            native.py_ph_analyze_crosstalk_pairs(*columns)
+        except ValueError as caught:
+            assert str(caught) == 'pairs_a, pairs_b, gaps_nm, lengths_um must be equal length'
+        else:
+            raise AssertionError('unequal pair columns were accepted')
+    for analyzer, args in (
+        (native.py_ph_analyze_crosstalk_bank, (3, 10000., 0.5)),
+        (native.py_ph_analyze_crosstalk_pairs, ([0], [1], [10000.], [0.5])),
+        (native.py_ph_analyze_crosstalk_pairs, ([], [], [], [])),
+    ):
+        try:
+            analyzer(*args, 1550., 1.45, 1.45)
+        except ValueError as caught:
+            assert str(caught) == 'core_index must be greater than cladding_index'
+        else:
+            raise AssertionError('equal refractive indices were accepted')
+    for analyzer, args, message in (
+        (native.py_ph_analyze_crosstalk_bank, (0, 100., 1.), 'num_waveguides'),
+        (native.py_ph_analyze_crosstalk_bank, (2, sys.float_info.max, 1.), 'gap_nm'),
+        (native.py_ph_analyze_crosstalk_pairs, ([0], [0], [100.], [1.]), 'distinct'),
+        (native.py_ph_analyze_crosstalk_pairs, ([0], [1], [-1.], [1.]), 'gap_nm'),
+        (native.py_ph_analyze_crosstalk_pairs, ([0], [1], [100.], [float('nan')]), 'length_um'),
+    ):
+        try:
+            analyzer(*args)
+        except ValueError as caught:
+            assert message in str(caught)
+        else:
+            raise AssertionError('invalid waveguide geometry was accepted')
     if pressure:
         if operation == 'route':
             native.py_ph_route_waveguides(adjacency, 3)

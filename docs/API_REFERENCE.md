@@ -53443,7 +53443,7 @@ Evaluate evanescent crosstalk between parallel waveguide runs.
 - **worst_case_isolation**()
   - Return minimum isolation across registered pairs in decibels.
 - **analyze_bank**(waveguides, gap_nm, coupling_length_um, wavelength_nm, core_index, cladding_index)
-  - Analyze adjacent and next-nearest pairs in a uniform waveguide bank.
+  - Compute isolation over only the pairs present in a uniform waveguide bank.
 - **analyze_pairs**(pair_indices, gaps_nm, coupling_lengths_um, wavelength_nm, core_index, cladding_index)
   - Analyze per-pair crosstalk for arbitrary waveguide geometry.
 

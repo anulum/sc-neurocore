@@ -17,6 +17,11 @@
 #![deny(missing_docs)]
 
 pub(crate) mod bindings;
+mod coupling;
+#[cfg(test)]
+mod coupling_tests;
+
+pub use coupling::WaveguideMaterial;
 
 use rayon::prelude::*;
 
@@ -305,47 +310,22 @@ pub struct CrosstalkBankResult {
     pub next_nearest_coupling_ratio: f64,
     /// Isolation of a next-nearest pair (dB).
     pub next_nearest_isolation_db: f64,
-    /// The lower of the two isolations; infinite when the bank has no pair (dB).
+    /// Lowest isolation among actual pairs in dB, infinite for a bank without pairs.
     pub worst_isolation_db: f64,
     /// Mean coupling ratio over the counted pairs; 0 when there is none.
     pub mean_coupling_ratio: f64,
-    /// The larger of the two coupling ratios; 0 when there is no pair.
+    /// Highest coupling ratio among actual pairs, zero for a bank without pairs.
     pub max_coupling_ratio: f64,
     /// Whether the worst isolation exceeds 20 dB.
     pub crosstalk_safe: bool,
 }
 
-#[inline]
-fn pair_coupling(
-    gap_nm: f64,
-    coupling_length_um: f64,
-    wavelength_nm: f64,
-    core_index: f64,
-    cladding_index: f64,
-) -> (f64, f64, f64) {
-    // Transverse evanescent decay length (Marcatili).
-    let n2 = (core_index * core_index - cladding_index * cladding_index).max(1e-6);
-    let l_decay_nm = wavelength_nm / (2.0 * std::f64::consts::PI * n2.sqrt());
-    // Effective-index split at the coupler.
-    let dn_eff = 0.1 * (-gap_nm / l_decay_nm).exp();
-    // κ in per-µm. λ converted µm.
-    let lambda_um = wavelength_nm * 1.0e-3;
-    let kappa = std::f64::consts::PI * dn_eff / lambda_um;
-    // Power coupling ratio for uniform parallel coupler of length L.
-    let kl = kappa * coupling_length_um;
-    let ratio = kl.sin().powi(2);
-    let iso_db = if ratio < 1.0e-15 {
-        300.0
-    } else {
-        -10.0 * ratio.max(1.0e-30).log10()
-    };
-    (kappa, ratio, iso_db)
-}
-
-/// Analyse crosstalk in a uniform parallel-waveguide bank. Adjacent pairs
-/// (gap = g) are the dominant term; next-nearest (gap = 2g) are included
-/// as the largest secondary term — Marcatili 1969 predicts that all other
-/// pairs are at least `exp(-2·g/L_decay)` smaller still.
+/// Report crosstalk over the adjacent and next-nearest pairs present in a bank.
+///
+/// # Panics
+///
+/// Panics for invalid geometry, material or a nonfinite phase. For untrusted inputs use
+/// [`WaveguideMaterial::new`] and its fallible analysis methods.
 pub fn analyze_crosstalk_bank(
     num_waveguides: usize,
     gap_nm: f64,
@@ -354,80 +334,26 @@ pub fn analyze_crosstalk_bank(
     core_index: f64,
     cladding_index: f64,
 ) -> CrosstalkBankResult {
-    let (_, near_ratio, near_iso) = pair_coupling(
-        gap_nm,
-        coupling_length_um,
-        wavelength_nm,
-        core_index,
-        cladding_index,
-    );
-    let (_, far_ratio, far_iso) = pair_coupling(
-        2.0 * gap_nm,
-        coupling_length_um,
-        wavelength_nm,
-        core_index,
-        cladding_index,
-    );
-
-    let num_near = num_waveguides.saturating_sub(1);
-    let num_far = num_waveguides.saturating_sub(2);
-    let total_pairs = num_near + num_far;
-    let (worst_iso, mean_ratio, max_ratio) = if total_pairs == 0 {
-        (f64::INFINITY, 0.0, 0.0)
-    } else {
-        let worst = near_iso.min(far_iso);
-        let mean =
-            ((num_near as f64) * near_ratio + (num_far as f64) * far_ratio) / (total_pairs as f64);
-        let mx = near_ratio.max(far_ratio);
-        (worst, mean, mx)
-    };
-
-    CrosstalkBankResult {
-        num_waveguides,
-        num_near_pairs: num_near,
-        num_far_pairs: num_far,
-        gap_nm,
-        coupling_length_um,
-        adjacent_coupling_ratio: near_ratio,
-        adjacent_isolation_db: near_iso,
-        next_nearest_coupling_ratio: far_ratio,
-        next_nearest_isolation_db: far_iso,
-        worst_isolation_db: worst_iso,
-        mean_coupling_ratio: mean_ratio,
-        max_coupling_ratio: max_ratio,
-        crosstalk_safe: worst_iso > 20.0,
-    }
+    WaveguideMaterial::new(wavelength_nm, core_index, cladding_index)
+        .and_then(|material| material.analyze_bank(num_waveguides, gap_nm, coupling_length_um))
+        .expect("invalid waveguide bank")
 }
 
-/// Per-pair crosstalk for arbitrary waveguide geometry.
-/// `pairs` carries `(idx_a, idx_b, gap_nm, coupling_length_um)` per pair.
-/// Evaluated in parallel via Rayon — this is the O(N²) path the
-/// commercial layout tools call after full pair enumeration.
+/// Evaluate (first index, second index, gap in nm, length in µm) tuples in parallel.
+///
+/// # Panics
+///
+/// Panics for invalid geometry, material or a nonfinite phase. For untrusted inputs use
+/// [`WaveguideMaterial::new`] and its fallible analysis methods.
 pub fn analyze_crosstalk_pairs(
     pairs: &[(usize, usize, f64, f64)],
     wavelength_nm: f64,
     core_index: f64,
     cladding_index: f64,
 ) -> Vec<CrosstalkPairResult> {
-    if pairs.is_empty() {
-        return Vec::new();
-    }
-    pairs
-        .par_iter()
-        .map(|&(a, b, gap, len)| {
-            let (kappa, ratio, iso) =
-                pair_coupling(gap, len, wavelength_nm, core_index, cladding_index);
-            CrosstalkPairResult {
-                index_a: a,
-                index_b: b,
-                gap_nm: gap,
-                coupling_length_um: len,
-                coupling_coefficient_per_um: kappa,
-                coupling_ratio: ratio,
-                isolation_db: iso,
-            }
-        })
-        .collect()
+    WaveguideMaterial::new(wavelength_nm, core_index, cladding_index)
+        .and_then(|material| material.analyze_pairs(pairs))
+        .expect("invalid waveguide pairs")
 }
 
 // ── Thermal phase shifter ────────────────────────────────────────────
@@ -600,10 +526,10 @@ mod tests {
         ];
         let out = analyze_crosstalk_pairs(&pairs, 1550.0, 3.48, 1.45);
         assert_eq!(out.len(), 3);
-        // Sanity: larger gap ⇒ smaller coupling ratio.
+        // With these short couplers the larger gap transfers less power.
         assert!(out[0].coupling_ratio >= out[1].coupling_ratio);
         assert!(out[1].coupling_ratio >= out[2].coupling_ratio);
-        // Isolation monotonically increases (inverse of ratio).
+        // Isolation increases for these three ratios.
         assert!(out[0].isolation_db <= out[1].isolation_db);
         assert!(out[1].isolation_db <= out[2].isolation_db);
     }

@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import ctypes
+import math
 import shutil
 import subprocess
 from pathlib import Path
@@ -86,7 +87,7 @@ def test_standalone_rust_safety_contract_executes(tmp_path: Path) -> None:
     )
     assert output == ""
     test_output = _run([str(binary)])
-    assert "4 passed; 0 failed" in test_output
+    assert "7 passed; 0 failed" in test_output
 
 
 def test_go_service_contract_executes() -> None:
@@ -108,8 +109,7 @@ def test_julia_contract_executes() -> None:
             str(_JULIA_TEST),
         ]
     )
-    assert "photonic crosstalk parity" in output
-    assert "15" in output
+    assert "photonic crosstalk parity | 57 57" in " ".join(output.split())
 
 
 def test_mojo_pair_and_batch_abi_match_python_atomically(tmp_path: Path) -> None:
@@ -190,6 +190,57 @@ def test_mojo_pair_and_batch_abi_match_python_atomically(tmp_path: Path) -> None
     np.testing.assert_allclose(
         actual_matrix[:, 2], expected_matrix[:, 2], rtol=1.0e-11, atol=1.0e-11
     )
+
+    # Exercise the same range of contrasts through both exported entry points.
+    for gap, length, wavelength, core, clad, isolation in (
+        (10000.0, 0.5, 1550.0, math.nextafter(1.45, math.inf), 1.45, 19.899117970202155),
+        (10000.0, 0.5, 1550.0, 1.45000001, 1.45, 19.9588650514915),
+        (10000.0, 0.5, 1550.0, 1.450001, 1.45, 20.496790473577267),
+        (2e-306, 0.5, 1550.0, 1e308, 1.45, 26.929117048206642),
+        (5e307, 0.5, 1550.0, 1e-307, 5e-308, 20.051058365528682),
+        (0.02, 0.0005, 0.5, 3.48, 1.45, 16.992138939108894),
+        (0.1, 0.0005, 0.5, 0.09, 0.04, 11.053984964651129),
+    ):
+        gaps[0], lengths[0] = gap, length
+        assert pair_kernel(gap, length, wavelength, core, clad, ctypes.addressof(output)) == 0
+        assert output[2] == pytest.approx(isolation, abs=2e-10)
+        assert (
+            batch_kernel(
+                ctypes.addressof(gaps),
+                ctypes.addressof(lengths),
+                3,
+                wavelength,
+                core,
+                clad,
+                ctypes.addressof(batch_output),
+            )
+            == 0
+        )
+        assert tuple(batch_output[:3]) == tuple(output)
+    before = tuple(output)
+    assert pair_kernel(10000.0, 0.5, 1550.0, 1.45, 1.45, ctypes.addressof(output)) == -1
+    assert tuple(output) == before
+
+    # An unrepresentable phase at the second pair leaves all output alone.
+    before_batch = tuple(batch_output)
+    gaps[0], lengths[0] = 0.02, 0.0005
+    gaps[1], lengths[1] = 0.0, 1e308
+    for wavelength in (math.ulp(0.0), 1.0):
+        assert pair_kernel(0.0, 1e308, wavelength, 3.48, 1.45, ctypes.addressof(output)) == -1
+        assert tuple(output) == before
+        assert (
+            batch_kernel(
+                ctypes.addressof(gaps),
+                ctypes.addressof(lengths),
+                3,
+                wavelength,
+                3.48,
+                1.45,
+                ctypes.addressof(batch_output),
+            )
+            == -1
+        )
+        assert tuple(batch_output) == before_batch
 
     lengths[1] = -1.0
     before_batch = tuple(batch_output)

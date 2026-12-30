@@ -16,9 +16,10 @@ pip install "sc-neurocore[optics]"
 ```
 
 The Rust engine (``libsc_neurocore_engine``) exposes parallel Rayon
-kernels for crosstalk analysis; a validated pure-Python fallback uses the
-same closed-form model when the engine wheel is absent. Standalone Rust, Go,
-Julia, and Mojo implementations mirror only that numeric crosstalk contract.
+kernels for crosstalk analysis. If the installed wheel predates the correction
+for small index differences or is absent, the model uses Python for geometric
+crosstalk. Standalone Rust, Go and Julia support both banks and explicit pairs.
+Mojo exports single-pair and batch calculations through the C ABI.
 FDTD, Meep, compilation, netlist emission, and filesystem work remain owned by
 Python and are not presented as cross-language capabilities.
 
@@ -61,6 +62,12 @@ L_\text{decay}(\lambda, n_c, n_s)
 = \frac{\lambda}{2\pi\sqrt{n_c^2 - n_s^2}}.
 $$
 
+The model requires finite positive indices with $n_c > n_s$ and a finite
+positive wavelength. To resolve even consecutive floating-point indices, it
+evaluates the square root as $n_c\sqrt{((n_c-n_s)/n_c)(1+n_s/n_c)}$.
+Subtracting the indices first preserves a small difference that squaring can
+obscure. There is no lower cutoff on the positive index difference.
+
 The **effective-index difference** between the even and odd supermodes
 decays exponentially with the gap:
 
@@ -92,6 +99,9 @@ The **isolation** in dB between the adjacent ports:
 $$
 \mathrm{iso}_\text{dB}(g, L) = -10\,\log_{10}\eta(g, L).
 $$
+
+For $\eta < 10^{-15}$ the reported isolation is 300 dB. This convention
+also covers a coupler of zero length.
 
 ### 1.3 Transfer matrix for a single coupler
 
@@ -238,14 +248,12 @@ implementation-settled numerical methods; the value SC-NeuroCore adds
 is the tight integration with the SC compiler: layout → FDTD →
 bitstream metric (popcount, SCC) in a single Python call.
 
-The **crosstalk analysis** bounds the accuracy of the compiled layout.
-Coupled-mode theory (Marcatili 1969, Okamoto 2006 ch. 4) gives the
-closed-form coupling between adjacent parallel waveguides; the
-Rust-accelerated kernel evaluates every waveguide pair in a bank in
-parallel via Rayon (see §7 for the measured speedup). The analysis
-outputs an isolation budget in dB per pair plus the aggregate
-safety flag — the same abstraction the silicon-photonic design tools
-use for pre-layout routing decisions.
+The **crosstalk analysis** estimates isolation before routing. In a uniform
+bank, all pairs of a given spacing have the same coupling. Two evaluations
+therefore suffice for a bank of any size. For arbitrary geometry, the Rust
+engine evaluates the supplied pairs in parallel with Rayon and preserves
+their input order. The model estimates coupling between parallel guides.
+A fabricated layout needs separate validation.
 
 Finally, **GDSII export** bridges from the compiled netlist to a real
 foundry tape-out. SC-NeuroCore writes standard KLayout-compatible GDS
@@ -307,7 +315,7 @@ file. None of the stages is mandatory: most users stop at
 | ``FDTD2DSolver`` (2D)                     | Split-field Berenger PML; cubic sigma ramp; matched impedance σ* = σ·(μ₀/ε₀)        |
 | ``MeepAdapter``                           | Optional bridge to `pymeep`; unavailable runtimes raise ``ImportError`` and never fabricate simulation results |
 | ``CrosstalkModel.analyze_bank``           | Uniform parallel-bank crosstalk; adjacent + next-nearest pairs                      |
-| ``CrosstalkModel.analyze_pairs``          | Per-pair O(N²) crosstalk for arbitrary geometry; Rust parallel via Rayon            |
+| ``CrosstalkModel.analyze_pairs``          | One evaluation per supplied pair, parallel in the Rust engine                       |
 | ``WaveguidePair``                         | Coupled-mode properties as lazy Python properties                                   |
 | Rust acceleration                         | ``py_ph_route_waveguides``, ``py_ph_cascade_mzi``, ``py_ph_analyze_power_budget``, ``py_ph_analyze_crosstalk_bank``, ``py_ph_analyze_crosstalk_pairs`` |
 | Native crosstalk parity                   | Engine Rust and standalone Rust/Go/Julia/Mojo execute source-bound parity contracts against Python |
@@ -549,6 +557,24 @@ class CrosstalkModel:
 as field **amplitudes**; output power sums exactly match $|a|^2 + |b|^2$
 per unitary $T$.
 
+For a uniform bank of $N \ge 1$ waveguides, ``analyze_bank`` counts
+$N-1$ adjacent pairs at the specified gap and $\max(N-2,0)$ pairs at twice
+that gap. Both distances appear in the diagnostics. Only pairs present in
+the bank enter the weighted mean, maximum coupling and minimum isolation.
+Guide counts and pair indices must fit an unsigned machine word. The total
+pair count can exceed that range. A single waveguide has zero mean and
+maximum coupling and infinite worst isolation. At two waveguides the
+adjacent pair alone determines all three
+statistics. At three or more, either spacing can dominate because the power
+ratio oscillates with length. ``crosstalk_safe`` requires worst isolation
+strictly above 20 dB.
+
+For example, two guides at a 200 nm gap and 200 µm length with the default
+material give 32.823 dB. Adding a third introduces a pair at 400 nm with
+12.481 dB, which changes the verdict. For a 10,000 nm gap and 0.5 µm length
+at 1550 nm with indices 1.45000001 and 1.45, the adjacent pair gives
+19.959 dB. Check ``backend`` in the result to see which implementation ran.
+
 ### 6.7 Rust FFI surface
 
 | FFI name                         | Purpose                                                                     |
@@ -559,23 +585,39 @@ per unitary $T$.
 | ``py_ph_analyze_crosstalk``      | Spectral WDM crosstalk (channels = (id, λ, bw, power))                     |
 | ``py_ph_analyze_power_budget``   | Laser → detector path loss budget                                          |
 | ``py_ph_analyze_crosstalk_bank`` | Uniform parallel bank — closed-form per-pair + aggregate stats             |
-| ``py_ph_analyze_crosstalk_pairs``| Per-pair geometric crosstalk — O(N²) Rayon-parallel over pairs             |
+| ``py_ph_analyze_crosstalk_pairs``| Geometric crosstalk for each supplied pair in order                       |
 
-The validated Python fallback is exercised when ``_HAS_RUST_PH == False``.
-Focused engine tests require relative tolerance ``1e-9`` and absolute
-tolerance ``1e-12``. The separate source-bound Rust, Go, Julia, and Mojo
-crosstalk mirrors compile and execute against tighter per-runtime envelopes;
-they do not mirror the routing, MZI, power-budget, FDTD, Meep, netlist, or GDS
-surfaces.
+The Rust functions ``analyze_crosstalk_bank`` and ``analyze_crosstalk_pairs``
+panic on invalid inputs. In particular, a core index at or below the
+cladding index now fails even where older releases clamped the contrast.
+For inputs that may be invalid, construct ``photonic::WaveguideMaterial``
+with ``new`` and call its ``analyze_bank`` or ``analyze_pairs`` method.
+All three return ``Result``.
+
+The Python bindings report invalid material or geometry as
+``ValueError`` before starting parallel work. Pair indices must be distinct,
+gaps and lengths finite and nonnegative, and the doubled bank gap finite.
+The wavelength must remain positive when converted to micrometres and the
+coupling phase must be finite. Even an empty pair list requires a guiding
+material. The calculation forms the dimensionless attenuation directly so
+that a very long decay length cannot erase a measurable gap. On a host with an
+older wheel, use ``CrosstalkModel`` for the Python fallback. Calling a
+geometric Rust function through ``photonic_emitter`` on that host raises
+``ImportError``.
+
+Engine comparisons use relative tolerance ``1e-9`` and absolute tolerance
+``1e-12``. Section 7 gives the tighter tolerances for the first pair of
+a fixed benchmark workload in the standalone implementations.
 
 ---
 
 ## 7. Performance benchmarks
 
-The committed crosstalk harness is
-``benchmarks/bench_photonic_crosstalk.py``. It validates source hashes and the
-first output tuple before recording timing data in
+The harness in ``benchmarks/bench_photonic_crosstalk.py`` records source
+hashes, timings and differences from Python. The benchmark test checks
+the hashes and first-pair tolerances. The file keeps its original name,
 ``benchmarks/results/local_python_2026-07-14_photonic_crosstalk.json``.
+Its ``generated_at_utc`` field dates this run to 29 December 2026.
 
 ### 7.1 Enrolled workload and parity
 
@@ -589,7 +631,7 @@ from Python were:
 | Rust    | ``0``                        | ``1e-15``         |
 | Go      | ``1.78e-15``                 | ``3e-15``         |
 | Julia   | ``0``                        | ``1e-15``         |
-| Mojo    | ``1.35e-10``                 | ``2e-10``         |
+| Mojo    | ``0``                        | ``2e-10``         |
 
 The runtime-specific envelopes reflect ordinary floating-point-library and ABI
 differences. They are correctness bounds, not a claim that the implementations
@@ -597,21 +639,38 @@ are bit-identical.
 
 ### 7.2 Local regression timings
 
-| Runtime | Median time per 4,096-pair batch |
-| ------- | -------------------------------: |
-| Python  | 12.785 ms                        |
-| Rust    | 0.165 ms                         |
-| Go      | 0.422 ms                         |
-| Julia   | 0.219 ms                         |
-| Mojo    | 0.144 ms                         |
+| Runtime | Time per 4,096-pair batch |
+| ------- | ------------------------: |
+| Python  | 3.833 ms                  |
+| Rust    | 0.180 ms                  |
+| Go      | 0.394 ms                  |
+| Julia   | 0.185 ms                  |
+| Mojo    | 0.123 ms                  |
 
-These results were recorded on Linux x86-64 with CPython 3.12.3, Rust 1.96.0,
-Go 1.24.0, Julia 1.12.6, and Mojo 1.0.0b1. The process was pinned to logical
-CPU 0, but the host had no isolated CPUs, used the ``powersave`` governor, and
-was loaded. Native runtimes also use different call boundaries. The artefact is
-therefore marked ``local_regression_non_isolated`` and
-``promotion_eligible: false``: it is reproducible local diagnostic evidence,
-not a universal speed or production-throughput claim.
+The five implementations ran on the same Intel Core i5-11600K with 31.13 GiB
+of usable memory under Linux x86-64. The run used CPython 3.14.11, Rust 1.100.1,
+Go 1.27.5, Julia 1.13.5 and Mojo 1.0.0. It used logical CPU 0 with the
+``powersave`` governor and other work on the host. Rust reports elapsed
+time divided by iterations. The other entries use medians of repeated
+measurements. Python includes input checks, Rust measures its standalone
+implementation, and Mojo includes a call through the C ABI. These differences
+and the shared CPU limit comparisons to local regression checks.
+
+### 7.3 Calls from Python
+
+A separate run of ``benchmarks/bench_optics.py`` used a shared Linux server
+with two Intel Xeon E5-2640 processors, 24 logical CPUs and 251.85 GiB of
+usable memory. It used CPython 3.15.3, NumPy 2.6.0 and the release build of
+the Rust extension. Compare the two backends within this run because the
+processor, workload and timing method differ from section 7.2. The model
+handled a bank of 100 guides with a 200 nm gap and 10 µm coupling length in
+4.86 µs per call with Rust and 18.74 µs with Python, averaged over 1,000
+calls. For 5,000 explicitly supplied pairs, the best of five runs took
+8.48 ms with Rust and 14.08 ms with Python. The separate 200 × 100 cell
+field simulation took 563.8 ms for 500 steps. The measurements are in
+``benchmarks/results/bench_optics.json``. The benchmark uses the ``backend`` field
+returned by each analyzer. With an older wheel or no engine it reports only
+the Python timings and field simulation. It omits the comparison ratios.
 
 ## 8. Citations
 
@@ -683,13 +742,13 @@ not a universal speed or production-throughput claim.
   (106, 117, 297, 281, 218, 321, and 83 lines respectively). Their dependency
   graph and per-module ceilings are executable architecture contracts.
 - Layer module: `src/sc_neurocore/optics/photonic_layer.py`.
-- Focused verification: 102 tests, including public compatibility, deterministic
-  valid-output digests, validation, FDTD, GDSII, bridge integration, native
-  engine parity, and executable standalone Rust/Go/Julia/Mojo crosstalk parity.
-  The facade and seven responsibility modules have exact 100% statement and
-  branch coverage over 702 statements and 214 branches.
-- Rust engine: `engine/src/photonic.rs`; the crosstalk floor and zero-length
-  contract are shared with the standalone mirrors.
+- The tests in `tests/test_optics/` compare the bank with individual pairs,
+  check one-step differences in the refractive indices, and exercise the
+  standalone Rust, Go, Julia and Mojo implementations. The direct binding
+  tests in `tests/test_photonic_engine_binding_runtime.py` also check
+  validation under memory pressure.
+- The Rust engine exposes the model in `engine/src/photonic.rs` and
+  implements the geometric calculation in `engine/src/photonic/coupling.rs`.
 - Benchmark: `benchmarks/bench_photonic_crosstalk.py`, with native-build helpers
   in `benchmarks/_photonic_crosstalk_native.py` and committed local evidence in
   `benchmarks/results/local_python_2026-07-14_photonic_crosstalk.json`.

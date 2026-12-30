@@ -1,7 +1,7 @@
 {
   "benchmark": "photonic_crosstalk_pairs",
   "evidence_class": "local_regression_non_isolated",
-  "generated_at_utc": "2026-07-14T18:19:43.216170+00:00",
+  "generated_at_utc": "2026-12-30T01:29:53.256302+00:00",
   "host": {
     "affinity": [
       0
@@ -9,25 +9,25 @@
     "governor": "powersave",
     "isolated_cpus": "",
     "load_average_start": [
-      33.0068359375,
-      33.9150390625,
-      36.4375
+      2.43017578125,
+      2.93994140625,
+      3.54541015625
     ],
     "logical_cpu_count": 12,
-    "platform": "Linux-6.17.0-35-generic-x86_64-with-glibc2.39",
+    "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
     "processor": "x86_64",
     "selected_cpu": 0
   },
   "interpretation": "Local single-affinity regression evidence only. The host has no isolated CPU; native runtimes use different call boundaries, so latency is not a universal speed claim.",
   "load_average_end": [
-    40.3125,
-    35.85107421875,
-    36.95751953125
+    2.33251953125,
+    2.8671875,
+    3.50146484375
   ],
   "max_absolute_first_pair_error": {
     "go": 1.7763568394002505e-15,
     "julia": 0.0,
-    "mojo": 1.3532108766867168e-10,
+    "mojo": 0.0,
     "rust": 0.0
   },
   "parity_envelope": {
@@ -44,7 +44,7 @@
         0.02576835896240242,
         15.889132382696776
       ],
-      "median_ns_per_batch": 1155023.0,
+      "median_ns_per_batch": 394045.0,
       "mode": "native Go package batch",
       "samples": 3.0
     },
@@ -54,19 +54,19 @@
         0.02576835896240243,
         15.889132382696774
       ],
-      "median_ns_per_batch": 773916.86,
+      "median_ns_per_batch": 185128.044,
       "mode": "warm native Julia module batch"
     },
     "mojo": {
       "first_pair": [
-        0.02015284884137828,
-        0.02576835896235916,
-        15.889132382561453
+        0.02015284884139535,
+        0.02576835896240243,
+        15.889132382696774
       ],
       "iterations_per_sample": 250.0,
-      "maximum_ns_per_batch": 511492.056,
-      "median_ns_per_batch": 356642.144,
-      "minimum_ns_per_batch": 307026.388,
+      "maximum_ns_per_batch": 158323.624,
+      "median_ns_per_batch": 122599.948,
+      "minimum_ns_per_batch": 121206.464,
       "mode": "warm Mojo shared-library C ABI batch",
       "samples": 9.0
     },
@@ -77,9 +77,9 @@
         15.889132382696774
       ],
       "iterations_per_sample": 12.0,
-      "maximum_ns_per_batch": 49104565.166666664,
-      "median_ns_per_batch": 37903791.75,
-      "minimum_ns_per_batch": 33696291.666666664,
+      "maximum_ns_per_batch": 5065510.833333333,
+      "median_ns_per_batch": 3833074.0,
+      "minimum_ns_per_batch": 3774109.25,
       "mode": "public validated Python fallback",
       "samples": 9.0
     },
@@ -89,29 +89,31 @@
         0.02576835896240243,
         15.889132382696774
       ],
-      "median_ns_per_batch": 272912.336,
+      "median_ns_per_batch": 180057.564,
       "mode": "native optimised Rust safety batch"
     }
   },
   "schema_version": 1,
   "source_hashes": {
     "benchmarks/_photonic_crosstalk_native.py": "45b4948b1045c229306250b873f6a6a1fe69d4d5bfa0b7cd4112afb3aad37d73",
-    "benchmarks/bench_photonic_crosstalk.py": "95cc510ecfe73a2b4b8ff5ce4c4c3f755afbdd1369d425a18185ed3e5bfcf8d7",
-    "engine/src/photonic.rs": "d39cee4ac20061d72986b16b763bae6766176f6b2569d172c623e38047338534",
-    "src/sc_neurocore/accel/go/services/photonic_emitter/photonic_emitter.go": "711f39c3e5200bf8deaf7cce0eabe0f6e05a6b97cde6fdeabb12fe4fc9100148",
-    "src/sc_neurocore/accel/go/services/photonic_emitter/photonic_emitter_test.go": "674bf04c57fa97feac08a483dbb6ba081ad24259be4710e7da68e518454c458b",
-    "src/sc_neurocore/accel/julia/optics/photonic_emitter.jl": "ca21283a00fb475afb96a643cf4457dd4d600ac1002d653d822da2f7f9c65f0b",
-    "src/sc_neurocore/accel/julia/photonic_emitter_parity_test.jl": "a2b354f8d0078f61e83b0d2687e38655a2f042bbe67b4abd02239d63be7855e3",
-    "src/sc_neurocore/accel/mojo/kernels/photonic_emitter.mojo": "0ee1cdd2ef36c6760dc0c5cd5b1b56b3afb98532894e3b265fb6f698011847c9",
-    "src/sc_neurocore/accel/rust/safety/photonic_emitter.rs": "a4a3f9a590bedee54b1cf3bca0c4b521bd0c198f048bf68fa6cd908eabed7a3b",
-    "src/sc_neurocore/optics/_photonic_crosstalk.py": "d8c2ce0f60ca492c81a02bf9a2135b76c772f2c3d779b8033b1aa1e5f10b26ad"
+    "benchmarks/bench_photonic_crosstalk.py": "ab9d4137db26dc192e53264c1281ca029a55a4f25424f314ee0a1fed5a715ce2",
+    "engine/src/photonic.rs": "7a30e05550b761a35cd7466f0da2d2155abb1fdffdd1f2ddc3c5b3785b3b16e1",
+    "engine/src/photonic/bindings.rs": "9b45b35154312931302a745a6cdc4551a5265afad0f68c8ccc4078442e34f446",
+    "engine/src/photonic/coupling.rs": "bec7ee0f06c345152cc313b52ea3b68b9e151d8247be0f5dc510009b6a000400",
+    "src/sc_neurocore/accel/go/services/photonic_emitter/photonic_emitter.go": "9e8fb0372289139c3e617299f39bebd488066bb1a5d4dda95393b6ee9d30797b",
+    "src/sc_neurocore/accel/go/services/photonic_emitter/photonic_emitter_test.go": "51a4d601bfa03357530eab802cb59a22ce96f042cf2e7168f170532a0f0d25cc",
+    "src/sc_neurocore/accel/julia/optics/photonic_emitter.jl": "8b1483dbda59e148f58bf05736080ecc2227df55c4c229ef8b232b4842b1cd97",
+    "src/sc_neurocore/accel/julia/photonic_emitter_parity_test.jl": "5aa608bd9469c63f086ce9fc76b71975d2ffed481079f86a9ff4d4a1f6fcd1c0",
+    "src/sc_neurocore/accel/mojo/kernels/photonic_emitter.mojo": "1047526b201b82e7ff1cb754416b1ef26e463ec23a2b1f69ca5f866f8c7f2a8c",
+    "src/sc_neurocore/accel/rust/safety/photonic_emitter.rs": "10e130fdff2df5d8a934665bcb09212f33a5014d4d5bc73ff85ddd5ef158f905",
+    "src/sc_neurocore/optics/_photonic_crosstalk.py": "c0a6c56bb8ceef913e887ee87458f3dfa53018b2cdfc1d5a3387ad546821cde5"
   },
   "versions": {
-    "go": "go version go1.24.0 linux/amd64",
-    "julia": "julia version 1.12.6",
-    "mojo": "Mojo 1.0.0b1 (a9591de6)",
-    "python": "3.12.3",
-    "rust": "rustc 1.96.0 (ac68faa20 2026-05-25)"
+    "go": "go version go1.27.5 linux/amd64",
+    "julia": "julia version 1.13.5",
+    "mojo": "Mojo 1.0.0 (ed45d567)",
+    "python": "3.14.11",
+    "rust": "rustc 1.100.1 (20ddd0171 2026-11-25)"
   },
   "workload": {
     "cladding_index": 1.45,

@@ -156,17 +156,17 @@ fn py_ph_analyze_crosstalk_bank<'py>(
     core_index: f64,
     cladding_index: f64,
 ) -> PyResult<Py<PyAny>> {
-    let r = photonic::analyze_crosstalk_bank(
-        num_waveguides,
-        gap_nm,
-        coupling_length_um,
-        wavelength_nm,
-        core_index,
-        cladding_index,
-    );
+    let material = photonic::WaveguideMaterial::new(wavelength_nm, core_index, cladding_index)
+        .map_err(pyo3::exceptions::PyValueError::new_err)?;
+    let r = material
+        .analyze_bank(num_waveguides, gap_nm, coupling_length_um)
+        .map_err(pyo3::exceptions::PyValueError::new_err)?;
     let dict = PyDict::new(py);
     dict.set_item("num_waveguides", r.num_waveguides)?;
-    dict.set_item("num_pairs", r.num_near_pairs + r.num_far_pairs)?;
+    dict.set_item(
+        "num_pairs",
+        r.num_near_pairs as u128 + r.num_far_pairs as u128,
+    )?;
     dict.set_item("num_near_pairs", r.num_near_pairs)?;
     dict.set_item("num_far_pairs", r.num_far_pairs)?;
     dict.set_item("gap_nm", r.gap_nm)?;
@@ -204,9 +204,8 @@ fn py_ph_analyze_crosstalk_pairs<'py>(
             "pairs_a, pairs_b, gaps_nm, lengths_um must be equal length",
         ));
     }
-    if n != 0 {
-        crate::runtime_control_binding::ensure_parallel_runtime()?;
-    }
+    let material = photonic::WaveguideMaterial::new(wavelength_nm, core_index, cladding_index)
+        .map_err(pyo3::exceptions::PyValueError::new_err)?;
     let pairs: Vec<(usize, usize, f64, f64)> = pairs_a
         .into_iter()
         .zip(pairs_b)
@@ -214,8 +213,13 @@ fn py_ph_analyze_crosstalk_pairs<'py>(
         .zip(lengths_um)
         .map(|(((a, b), g), l)| (a, b, g, l))
         .collect();
-    let results =
-        photonic::analyze_crosstalk_pairs(&pairs, wavelength_nm, core_index, cladding_index);
+    material
+        .check_pairs(&pairs)
+        .map_err(pyo3::exceptions::PyValueError::new_err)?;
+    if n != 0 {
+        crate::runtime_control_binding::ensure_parallel_runtime()?;
+    }
+    let results = material.evaluate_pairs(&pairs);
 
     let dict = PyDict::new(py);
     let idx_a: Vec<usize> = results.iter().map(|r| r.index_a).collect();
@@ -242,6 +246,8 @@ fn py_ph_analyze_crosstalk_pairs<'py>(
 }
 
 pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    // Older wheels export the same function names with different bank and contrast rules.
+    m.add("_resolves_waveguide_contrast", true)?;
     m.add_function(wrap_pyfunction!(py_ph_route_waveguides, m)?)?;
     m.add_function(wrap_pyfunction!(py_ph_mzi_transfer_matrix, m)?)?;
     m.add_function(wrap_pyfunction!(py_ph_cascade_mzi, m)?)?;

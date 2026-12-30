@@ -6216,7 +6216,7 @@
     },
     {
       "path": "src/sc_neurocore/accel/julia/optics/photonic_emitter.jl",
-      "sha256": "ca21283a00fb475afb96a643cf4457dd4d600ac1002d653d822da2f7f9c65f0b",
+      "sha256": "8b1483dbda59e148f58bf05736080ecc2227df55c4c229ef8b232b4842b1cd97",
       "parses": true,
       "authoritative": false,
       "loaded": true,
@@ -6288,7 +6288,7 @@
     },
     {
       "path": "src/sc_neurocore/accel/julia/photonic_emitter_parity_test.jl",
-      "sha256": "a2b354f8d0078f61e83b0d2687e38655a2f042bbe67b4abd02239d63be7855e3",
+      "sha256": "5aa608bd9469c63f086ce9fc76b71975d2ffed481079f86a9ff4d4a1f6fcd1c0",
       "parses": true,
       "authoritative": false,
       "loaded": true,

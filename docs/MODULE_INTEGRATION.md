@@ -141,7 +141,7 @@ Simulates photonic parts and writes their netlists.
   - `PhotonicCompiler` and `CompilationResult`: from a bitstream to a mapping, a netlist and a simulation
   - `FDTDSolver` and `FDTD2DSolver`: field simulation in one and two dimensions
   - `MeepAdapter`: simulation with Meep, when it is installed
-  - `CrosstalkModel` and `WaveguidePair`: crosstalk between waveguides
+  - `CrosstalkModel` and `WaveguidePair` for [waveguide isolation](api/optics.md#66-crosstalkmodel-waveguidepair). A bank counts only neighbours present at each spacing. Its result identifies the backend that ran.
 
 ## Running and observing
 

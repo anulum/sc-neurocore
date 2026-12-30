@@ -2707,9 +2707,9 @@
       "@id": "bench_optics.json",
       "@type": "File",
       "name": "bench_optics.json",
-      "contentSize": "672",
+      "contentSize": "675",
       "encodingFormat": "application/json",
-      "sha256": "52c9e862073d926e120fd33091a331fda1f680c65d766311ed6b5a8f43ada355"
+      "sha256": "885da712b4e7dc727af48f932f8af0c4068cf963fd7f744963e815ac99184361"
     },
     {
       "@id": "bench_perfect_integrator.json",
@@ -4625,9 +4625,9 @@
       "@id": "local_python_2026-07-14_photonic_crosstalk.json",
       "@type": "File",
       "name": "local_python_2026-07-14_photonic_crosstalk.json",
-      "contentSize": "4272",
+      "contentSize": "4461",
       "encodingFormat": "application/json",
-      "sha256": "f37e563715c0786f7ed2aa46c84378ab570444cbb29f80eb8312f0ad77cb498e",
+      "sha256": "efe32a8c41f68a6c56244f49801947b674e1b870a3ee1afdcd85859bae598bac",
       "description": "Record of the benchmark photonic_crosstalk_pairs"
     },
     {
