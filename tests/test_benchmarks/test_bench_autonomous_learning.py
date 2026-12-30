@@ -6,217 +6,270 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Autonomous-learning benchmark tests
 
-"""Test source binding, probe validation, and deterministic comparisons."""
+"""Start the benchmark of the learning bridge for two source trees and one compiled library.
+
+The program measures a tree in an interpreter of its own, once for each sample, and publishes nothing when a sample is
+malformed, when two samples of one tree differ or when the two trees disagree. Each test lays the program out as a copy
+beside its probe, and a tree as links to the checkout with a copy of the module that it changes.
+"""
 
 from __future__ import annotations
 
-import argparse
-import importlib
 import json
-from pathlib import Path
+import os
+import shutil
+import statistics
 import subprocess
 import sys
+from pathlib import Path
 from typing import Any
 
-import numpy as np
 import pytest
 
+from sc_neurocore._native import learning_bridge
 from tests.benchmark_history_support import committed_bundle_digest
+from tests.benchmark_program_reports import file_digest
+from tests.studio_linked_installation import REPOSITORY, linked_installation
 from tools.benchmark_evidence_gate import committed_source_hash_failures
+from tools.host_limits import time_limit
 
-_ROOT = Path(__file__).resolve().parents[2]
-_BENCHMARKS = _ROOT / "benchmarks"
-_RESULT = _BENCHMARKS / "results/bench_learning_bridge.json"
-sys.path.insert(0, str(_BENCHMARKS))
-support: Any = importlib.import_module("_learning_benchmark_support")
-probe: Any = importlib.import_module("_learning_bridge_probe")
-
-
-def _tree(root: Path) -> Path:
-    bridge = root / "src/sc_neurocore/_native/learning_bridge.py"
-    bridge.parent.mkdir(parents=True)
-    bridge.write_text("VALUE = 1\n", encoding="utf-8")
-    library = root / "libautonomous_learning.so"
-    library.write_bytes(b"native")
-    return library
+_ROOT = REPOSITORY
+_RESULT = _ROOT / "benchmarks/results/bench_learning_bridge.json"
+LIBRARY = Path(learning_bridge.__file__).with_name("libautonomous_learning.so")
+PROGRAM = "bench_autonomous_learning.py"
+PROBE = "_learning_bridge_probe.py"
+FILES = (PROGRAM, PROBE, "_learning_benchmark_support.py", "_benchmark_context.py")
+LAYER = "_native/learning_rust_layer.py"
+#: One sample of each tree with a short train of events.
+SHORT = ("--iterations", "1", "--warmups", "0", "--steps", "32")
+LANGUAGES = ("rust_scalar", "rust_batched", "torch", "go", "julia")
 
 
-def _args(tmp_path: Path) -> argparse.Namespace:
-    baseline = tmp_path / "baseline"
-    candidate = tmp_path / "candidate"
-    return argparse.Namespace(
-        iterations=2,
-        steps=32,
-        warmups=1,
-        baseline_label="parent",
-        candidate_label="candidate",
-        baseline_ref="abc",
-        candidate_ref="working-tree",
-        baseline_root=baseline,
-        candidate_root=candidate,
-        baseline_lib=_tree(baseline),
-        candidate_lib=_tree(candidate),
-        cpu=None,
-        no_affinity=True,
+@pytest.fixture
+def folder(tmp_path: Path) -> Path:
+    """Lay out the program with its probe and a search path that has nothing but Git."""
+    folder = tmp_path / "benchmarks"
+    folder.mkdir()
+    for name in FILES:
+        shutil.copyfile(_ROOT / "benchmarks" / name, folder / name)
+    commands = tmp_path / "commands"
+    commands.mkdir()
+    git = shutil.which("git")
+    assert git is not None
+    (commands / "git").symlink_to(git)
+    return folder
+
+
+def _change(source: Path, written: str, instead: str) -> None:
+    """Replace a passage that stands in a copied source once."""
+    text = source.read_text(encoding="utf-8")
+    assert text.count(written) == 1, written
+    source.write_text(text.replace(written, instead), encoding="utf-8")
+
+
+def _tree(folder: Path, *real_files: str) -> Path:
+    """Lay out a source tree whose named files are copies."""
+    tree = folder.parent / "candidate"
+    linked_installation(tree, real_files=real_files)
+    return tree
+
+
+def _start(
+    folder: Path,
+    *options: str,
+    candidate: Path = _ROOT,
+    library: Path = LIBRARY,
+    every_tool: bool = False,
+) -> subprocess.CompletedProcess[str]:
+    """Compare the checkout with a candidate tree. The report goes to ``report.json`` beside the program."""
+    trees = {"baseline": (_ROOT, LIBRARY), "candidate": (candidate, library)}
+    arguments = ["--baseline-ref", "parent-commit", "--output", str(folder / "report.json")]
+    for name, (root, native) in trees.items():
+        arguments += [f"--{name}-root", str(root), f"--{name}-lib", str(native)]
+    search = os.environ["PATH"] if every_tool else str(folder.parent / "commands")
+    return subprocess.run(
+        [sys.executable, "-B", str(folder / PROGRAM), *arguments, *options],
+        env={**os.environ, "PATH": search},
+        capture_output=True,
+        text=True,
+        timeout=time_limit(900),
+        check=False,
     )
 
 
-@pytest.mark.parametrize(
-    ("field", "value", "message"),
-    [
-        ("iterations", 0, "iterations and steps"),
-        ("steps", 0, "iterations and steps"),
-        ("warmups", -1, "warmups"),
-        ("candidate_label", "parent", "labels"),
-        ("baseline_ref", "", "references"),
-    ],
-)
-def test_validate_args_rejects_invalid_configuration(
-    tmp_path: Path, field: str, value: object, message: str
-) -> None:
-    """Configuration errors fail before any probe is executed."""
-    args = _args(tmp_path)
-    setattr(args, field, value)
-    with pytest.raises(ValueError, match=message):
-        support.validate_args(args)
+def _report(folder: Path, run: subprocess.CompletedProcess[str]) -> dict[str, Any]:
+    """Return the report of a run that must have written one."""
+    assert (run.returncode, run.stderr) == (0, "")
+    report: dict[str, Any] = json.loads((folder / "report.json").read_text(encoding="utf-8"))
+    return report
 
 
-def test_validate_args_requires_source_and_library(tmp_path: Path) -> None:
-    """Both variants must bind real source and native-library artifacts."""
-    args = _args(tmp_path)
-    args.baseline_lib.unlink()
-    with pytest.raises(ValueError, match="library does not exist"):
-        support.validate_args(args)
-    args.baseline_lib.write_bytes(b"native")
-    (args.candidate_root / "src/sc_neurocore/_native/learning_bridge.py").unlink()
-    with pytest.raises(ValueError, match="no learning bridge"):
-        support.validate_args(args)
+def _expect_refusal(folder: Path, run: subprocess.CompletedProcess[str], reason: str) -> None:
+    """Check that a run ended with a reason and without a report."""
+    assert run.returncode == 2
+    assert run.stderr.endswith(f": error: {reason}\n"), run.stderr
+    assert not (folder / "report.json").exists()
 
 
-def test_source_digest_is_deterministic_and_content_bound(tmp_path: Path) -> None:
-    """Source identity changes with implementation bytes, not invocation path."""
-    root = tmp_path / "tree"
-    _tree(root)
-    first = support.source_digest(root)
-    assert first == support.source_digest(root)
-    bridge = root / "src/sc_neurocore/_native/learning_bridge.py"
-    bridge.write_text("VALUE = 2\n", encoding="utf-8")
-    second = support.source_digest(root)
-    assert first[0] != second[0]
-    assert set(second[1]) == {"src/sc_neurocore/_native/learning_bridge.py"}
-
-
-def _payload() -> dict[str, Any]:
-    timings = {metric: 10 for metric in support.TIMINGS[1:]}
-    outputs = {field: 0.5 for field in support.WEIGHTS}
-    outputs.update({field: "a" * 64 for field in support.HASHES})
-    return {
-        "timings": timings,
-        "outputs": outputs,
-        "canonical_sha256": "b" * 64,
-        "canonical_bytes": 128,
-        "max_rss_kib": 2048,
-    }
-
-
-def _completed(payload: object, *, returncode: int = 0) -> subprocess.CompletedProcess[str]:
-    stdout = payload if isinstance(payload, str) else json.dumps(payload)
-    return subprocess.CompletedProcess(["probe"], returncode, stdout, "failure")
-
-
-def test_sample_accepts_valid_nullable_language_timing(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Optional Go and Julia absence remains explicit rather than fabricated."""
-    root = tmp_path / "tree"
-    library = _tree(root)
-    payload = _payload()
-    payload["timings"]["go_process_ns"] = None
-    payload["outputs"]["go_weight"] = None
-    monkeypatch.setattr(support.subprocess, "run", lambda *args, **kwargs: _completed(payload))
-    result = support.sample(support.Variant("test", root, library, "ref"), 8, None, None)
-    assert result["go_process_ns"] is None
-    assert result["go_weight"] is None
-    assert result["subprocess_wall_ns"] > 0
-
-
-@pytest.mark.parametrize(
-    "mutation",
-    [
-        lambda payload: payload["timings"].update(import_ns=0),
-        lambda payload: payload["outputs"].update(rust_scalar_weight=float("nan")),
-        lambda payload: payload["outputs"].update(layer_state_sha256="short"),
-        lambda payload: payload.update(canonical_bytes=True),
-    ],
-)
-def test_sample_rejects_malformed_payloads(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mutation: Any
-) -> None:
-    """Malformed timing, output, hash, and count fields cannot enter evidence."""
-    root = tmp_path / "tree"
-    library = _tree(root)
-    payload = _payload()
-    mutation(payload)
-    monkeypatch.setattr(support.subprocess, "run", lambda *args, **kwargs: _completed(payload))
-    with pytest.raises(RuntimeError, match="probe emitted invalid"):
-        support.sample(support.Variant("test", root, library, "ref"), 8, None, None)
-
-
-def test_sample_rejects_process_and_json_failures(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Subprocess failures and non-JSON output retain actionable diagnostics."""
-    root = tmp_path / "tree"
-    variant = support.Variant("test", root, _tree(root), "ref")
-    monkeypatch.setattr(
-        support.subprocess, "run", lambda *args, **kwargs: _completed({}, returncode=4)
-    )
-    with pytest.raises(RuntimeError, match="probe failed: failure"):
-        support.sample(variant, 8, None, None)
-    monkeypatch.setattr(support.subprocess, "run", lambda *args, **kwargs: _completed("not-json"))
-    with pytest.raises(RuntimeError, match="invalid JSON"):
-        support.sample(variant, 8, None, None)
-
-
-def _sample_value(timing: int = 10) -> dict[str, Any]:
-    result: dict[str, Any] = {metric: timing for metric in support.TIMINGS}
-    result.update({field: 0.5 for field in support.WEIGHTS})
-    result.update({field: "a" * 64 for field in support.HASHES})
-    result.update(canonical_sha256="b" * 64, canonical_bytes=128, max_rss_kib=2048)
-    return result
-
-
-def test_summarize_and_compare_stable_samples() -> None:
-    """Stable outputs produce timing summaries and parent/candidate deltas."""
-    baseline = support.summarize([_sample_value(10), _sample_value(20)])
-    candidate = support.summarize([_sample_value(20), _sample_value(40)])
-    comparison = support.compare(baseline, candidate)
-    assert baseline["rust_scalar_ns"]["median"] == 15
+def test_every_language_of_this_host_learns_the_same_weight(folder: Path) -> None:
+    """One synapse gets the same train of events in each language. A missing tool leaves its place empty."""
+    run = _start(folder, *SHORT, "--cpu", str(min(os.sched_getaffinity(0))), every_tool=True)
+    report = _report(folder, run)
+    present = [
+        name for name in LANGUAGES if name not in {"go", "julia"} or shutil.which(name) is not None
+    ]
+    for row in report["results"].values():
+        weights = {name: row[f"{name}_weight"] for name in LANGUAGES}
+        assert [name for name, weight in weights.items() if weight is not None] == present
+        assert weights["rust_scalar"] != 0.5
+        assert {name: weights[name] for name in present} == pytest.approx(
+            dict.fromkeys(present, weights["rust_scalar"]), rel=1.0e-5, abs=1.0e-6
+        )
+    comparison = report["comparison"]
     assert comparison["canonical_output_equivalent"] is True
-    assert comparison["rust_scalar_ns"]["candidate_delta_percent"] == pytest.approx(100.0)
+    for tool in ("go", "julia"):
+        assert comparison[f"{tool}_process_ns"]["available"] is (tool in present)
+    pinned = shutil.which("taskset") is not None
+    assert report["configuration"]["cpu"] == (min(os.sched_getaffinity(0)) if pinned else None)
 
 
-def test_summarize_and_compare_reject_output_drift() -> None:
-    """Within-variant and cross-variant deterministic drift both fail closed."""
-    changed = _sample_value()
-    changed["rust_scalar_weight"] = 0.6
-    with pytest.raises(RuntimeError, match="changed rust_scalar_weight"):
-        support.summarize([_sample_value(), changed])
-    baseline = support.summarize([_sample_value()])
-    candidate = support.summarize([_sample_value()])
-    candidate["layer_state_sha256"] = "c" * 64
-    with pytest.raises(RuntimeError, match="layer_state_sha256"):
-        support.compare(baseline, candidate)
+def test_the_report_binds_both_trees_and_summarises_their_samples(folder: Path) -> None:
+    """The median, the change in percent and every digest follow from the files and the samples."""
+    candidate = _tree(folder)
+    run = _start(
+        folder,
+        *("--iterations", "2", "--warmups", "0", "--steps", "32", "--no-affinity"),
+        candidate=candidate,
+    )
+    report = _report(folder, run)
+    assert report["configuration"]["affinity_mode"] == "disabled by --no-affinity"
+    for name, field in ((PROGRAM, "benchmark"), (PROBE, "probe"), (FILES[2], "support")):
+        assert report[f"{field}_sha256"] == file_digest(folder / name)
+    trees = dict(zip(("parent", "candidate"), (_ROOT, candidate), strict=True))
+    for variant in report["variants"]:
+        sources = variant["source_hashes"]
+        assert "src/sc_neurocore/_native/learning_rust.py" in sources
+        assert sources == {name: file_digest(trees[variant["label"]] / name) for name in sources}
+        assert variant["library_sha256"] == file_digest(LIBRARY)
+    for metric in ("rust_scalar_ns", "rust_batched_ns", "rust_layer_ns", "torch_ns"):
+        medians = []
+        for label in trees:
+            row = report["results"][label]
+            samples = [sample[metric] for sample in row["samples"]]
+            assert len(samples) == 2
+            assert row[metric]["median"] == statistics.median(samples) > 0
+            medians.append(row[metric]["median"])
+        assert report["comparison"][metric]["candidate_delta_percent"] == pytest.approx(
+            (medians[1] / medians[0] - 1.0) * 100.0
+        )
+    assert report["comparison"]["go_process_ns"] == {"available": False}
+    assert report["comparison"]["julia_process_ns"] == {"available": False}
 
 
-def test_probe_events_are_deterministic_and_typed() -> None:
-    """Every language receives the same contiguous periodic event stream."""
-    first = probe._events(64)
-    second = probe._events(64)
-    assert all(np.array_equal(left, right) for left, right in zip(first, second, strict=True))
-    assert first[0].dtype == np.bool_
-    assert first[1].flags.c_contiguous
-    assert first[2].dtype == np.float32
+def test_a_candidate_that_learns_something_else_is_refused(folder: Path) -> None:
+    """A layer that starts at half of its weight has another state, and no timing is published for it."""
+    candidate = _tree(folder, LAYER)
+    _change(
+        candidate / "src/sc_neurocore" / LAYER,
+        "ct.c_float(weight),",
+        "ct.c_float(weight / 2),",
+    )
+    _expect_refusal(
+        folder,
+        _start(folder, *SHORT, candidate=candidate),
+        "candidate autonomous-learning output differs: canonical_sha256",
+    )
+
+
+def test_a_tree_whose_samples_differ_is_refused(folder: Path) -> None:
+    """A layer whose first weight depends on the process gives another result in each sample."""
+    _change(
+        folder / PROBE,
+        "layer = RustRuleLayer(steps, RULE_STDP, 0.5, 0.01, 20.0)",
+        "layer = RustRuleLayer(steps, RULE_STDP, 0.5 + os.getpid() * 1.0e-7, 0.01, 20.0)",
+    )
+    _expect_refusal(
+        folder,
+        _start(folder, "--iterations", "2", "--warmups", "0", "--steps", "32"),
+        "learning probe changed canonical_sha256 between samples",
+    )
+
+
+@pytest.mark.parametrize(
+    ("written", "instead", "reason"),
+    [
+        ('"import_ns": import_ns,', '"import_ns": 0,', "invalid import_ns"),
+        (
+            '"outputs": outputs,',
+            '"outputs": {**outputs, "torch_weight": float("nan")},',
+            "invalid torch_weight",
+        ),
+        (
+            '"outputs": outputs,',
+            '"outputs": {**outputs, "layer_state_sha256": "short"},',
+            "invalid layer_state_sha256",
+        ),
+        (
+            '"canonical_bytes": len(canonical),',
+            '"canonical_bytes": True,',
+            "invalid canonical_bytes",
+        ),
+        (
+            "    timings, outputs = _python_paths(args.steps)\n",
+            '    print("a line of a library")\n    timings, outputs = _python_paths(args.steps)\n',
+            "invalid JSON",
+        ),
+    ],
+    ids=["a time of zero", "no number", "a short digest", "a truth value", "another line"],
+)
+def test_a_malformed_sample_is_refused(
+    folder: Path, written: str, instead: str, reason: str
+) -> None:
+    """The first sample that is not what the program expects ends it."""
+    _change(folder / PROBE, written, instead)
+    _expect_refusal(folder, _start(folder, *SHORT), f"parent probe emitted {reason}")
+
+
+def test_a_library_that_does_not_load_is_named_with_its_error(folder: Path) -> None:
+    """The end of the probe's traceback stands in the refusal."""
+    library = folder / LIBRARY.name
+    library.write_bytes(b"\x7fELF")
+    run = _start(folder, *SHORT, library=library)
+    assert "error: candidate probe failed: Traceback (most recent call last):" in run.stderr
+    assert run.stderr.endswith("could not load the requested autonomous-learning library\n")
+    assert (run.returncode, (folder / "report.json").exists()) == (2, False)
+
+
+@pytest.mark.parametrize(
+    ("options", "reason"),
+    [
+        (("--iterations", "0"), "iterations and steps must be positive"),
+        (("--steps", "0"), "iterations and steps must be positive"),
+        (("--warmups", "-1"), "warmups must be non-negative"),
+        (("--candidate-label", "parent"), "baseline and candidate labels must differ"),
+        (("--candidate-ref", ""), "source references must be non-empty"),
+        (("--cpu", "100000"), "cpu 100000 is outside the process affinity set"),
+    ],
+)
+def test_an_ambiguous_request_is_refused(
+    folder: Path, options: tuple[str, ...], reason: str
+) -> None:
+    """The program says what is wrong before it starts a probe."""
+    _expect_refusal(folder, _start(folder, *options), reason)
+
+
+def test_a_tree_or_a_library_that_is_absent_is_refused(folder: Path) -> None:
+    """The refusal names the path that was given."""
+    empty = folder.parent / "empty"
+    empty.mkdir()
+    _expect_refusal(
+        folder, _start(folder, candidate=empty), f"source root has no learning bridge: {empty}"
+    )
+    _expect_refusal(
+        folder,
+        _start(folder, library=empty / "no.so"),
+        f"native learning library does not exist: {empty / 'no.so'}",
+    )
 
 
 def test_committed_evidence_matches_candidate_source() -> None:

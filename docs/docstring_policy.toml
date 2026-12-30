@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7149
+expected_file_count = 7150
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -26899,6 +26899,10 @@ rationale = "Compares every lane of the benchmark of the Jansen-Rit column with 
 [[file]]
 path = "tests/test_bench_wilson_cowan.py"
 rationale = "Compares every lane of the benchmark of the Wilson-Cowan population with the public model."
+
+[[file]]
+path = "tests/test_benchmarks/test_bench_autonomous_learning.py"
+rationale = "Compares two source trees with the learning benchmark and changes one of them."
 
 [[file]]
 path = "tests/test_bench_compte_wm.py"

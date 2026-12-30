@@ -9,17 +9,66 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
 import hashlib
 import json
 from pathlib import Path
+import shutil
+import subprocess
+import sys
+import time
 
+import psutil
 import pytest
 
 from benchmarks import bench_function_call_domains as bench
-from sc_neurocore.compiler import function_call_domains as domain_module
-from sc_neurocore.compiler.function_call_domains import FunctionCallContract
-from sc_neurocore.neurons.equation_builder import EquationNeuron
+from tests.studio_linked_installation import REPOSITORY, linked_installation
+from tools.host_limits import time_limit
+
+PROGRAM = "benchmarks/bench_function_call_domains.py"
+CONTEXT = "benchmarks/_benchmark_context.py"
+#: The module that collects the contracts, below the package.
+COLLECTOR = "compiler/function_call_domains.py"
+#: The shortest measurement.
+ONCE = ("--calls", "1", "--repeats", "1")
+
+
+def _repository(root: Path, *real_files: str) -> Path:
+    """Lay out a repository with the program and the package. The named files of the package are copies."""
+    repository = root / "repository"
+    linked_installation(repository, real_files=real_files)
+    (repository / "benchmarks").mkdir()
+    for name in (PROGRAM, CONTEXT):
+        shutil.copyfile(REPOSITORY / name, repository / name)
+    return repository
+
+
+def _change(source: Path, written: str, instead: str) -> None:
+    """Replace a passage that stands in a copied source once."""
+    text = source.read_text(encoding="utf-8")
+    assert text.count(written) == 1
+    source.write_text(text.replace(written, instead), encoding="utf-8")
+
+
+def _command(repository: Path, *options: str) -> list[str]:
+    """Return the command that starts the program of a repository."""
+    return [sys.executable, "-B", str(repository / PROGRAM), *options]
+
+
+def _start(repository: Path, *options: str) -> subprocess.CompletedProcess[str]:
+    """Start the program of a repository and wait for its end."""
+    return subprocess.run(
+        _command(repository, *options),
+        capture_output=True,
+        text=True,
+        timeout=time_limit(600),
+        check=False,
+    )
+
+
+def _expect_error(run: subprocess.CompletedProcess[str], error: str) -> None:
+    """Check that a run printed no measurement and ended with an error."""
+    assert (run.returncode, run.stdout) == (1, "")
+    assert run.stderr.endswith(f"{error}\n")
 
 
 def test_real_cli_measures_every_case_with_source_and_cache_scope(tmp_path: Path) -> None:
@@ -94,85 +143,84 @@ def test_worker_cli_and_unknown_model(capsys: pytest.CaptureFixture[str]) -> Non
     assert error.value.code == 2
 
 
-@pytest.mark.parametrize("expression", ["I", "exp(I,None)"])
-def test_empty_or_refused_contract_is_not_timing_evidence(
-    monkeypatch: pytest.MonkeyPatch, expression: str
-) -> None:
-    """Real collector refusals cannot be mistaken for a successful analysis run.
+@pytest.mark.parametrize("expression", ["I", "exp(I,None)"], ids=["no call", "a refused call"])
+def test_a_model_without_complete_evidence_is_not_timed(tmp_path: Path, expression: str) -> None:
+    """A case that has no call, or one that the hardware refuses, ends the worker before the cached runs.
 
     Parameters
     ----------
-    monkeypatch : MonkeyPatch
-        Supplies an authored model outside the benchmark's qualified cases.
+    tmp_path : Path
+        Folder for the repository of the program.
     expression : str
-        An expression with no calls, or a real hardware call refusal.
+        What the first case computes in the place of its two exponentials.
     """
-    monkeypatch.setattr(bench, "_model", lambda _: EquationNeuron({"v": expression}, method="map"))
-    with pytest.raises(ValueError, match="no complete call-domain evidence"):
-        bench.measure_case(bench.CASES[0], 1, 1)
+    repository = _repository(tmp_path)
+    _change(repository / PROGRAM, "exp(I)+exp(I/4)", expression)
+    _expect_error(
+        _start(repository, "--measure-case", "paired_exponentials", *ONCE),
+        "ValueError: benchmark model has no complete call-domain evidence",
+    )
 
 
-def test_changed_contract_refuses_the_cached_measurement(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A deliberately changed source location is detected after a real first call.
+def test_a_collector_that_changes_its_answer_is_refused(tmp_path: Path) -> None:
+    """A repetition whose contracts differ from the first call gives no timing.
 
     Parameters
     ----------
-    monkeypatch : MonkeyPatch
-        Injects a contract corruption after the initial real collector result.
+    tmp_path : Path
+        Folder for the repository of the program.
     """
-    original = domain_module.function_call_contracts
-    invocations = 0
-
-    def changed(
-        model: EquationNeuron, width: int, fraction: int
-    ) -> tuple[FunctionCallContract, ...]:
-        nonlocal invocations
-        invocations += 1
-        result = original(model, width, fraction)
-        return result if invocations == 1 else (replace(result[0], column=999), *result[1:])
-
-    monkeypatch.setattr(domain_module, "function_call_contracts", changed)
-    with pytest.raises(ValueError, match="changed between repetitions"):
-        bench.measure_case(bench.CASES[0], 1, 1)
+    repository = _repository(tmp_path, COLLECTOR)
+    _change(
+        repository / "src/sc_neurocore" / COLLECTOR,
+        "    return tuple(calls)\n",
+        "    _ANSWERS.append(len(_ANSWERS))\n"
+        "    return tuple(calls) if len(_ANSWERS) == 1 else tuple(reversed(calls))\n\n\n"
+        "_ANSWERS: list[int] = []\n",
+    )
+    _expect_error(
+        _start(repository, "--measure-case", "paired_exponentials", *ONCE),
+        "ValueError: call-domain contracts changed between repetitions",
+    )
 
 
-def test_import_from_a_different_checkout_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Source pins cannot describe an unrelated installed collector.
+def test_a_collector_of_another_checkout_is_refused(tmp_path: Path) -> None:
+    """A program without a package beside it imports the installed one, whose sources it cannot name.
 
     Parameters
     ----------
-    monkeypatch : MonkeyPatch
-        Changes the observed origin while retaining the real callable.
+    tmp_path : Path
+        Folder for the repository of the program.
     """
-    monkeypatch.setattr(domain_module, "__file__", str(bench.ROOT / "wrong.py"))
-    with pytest.raises(RuntimeError, match="does not belong"):
-        bench.build_payload(1, 1)
+    repository = _repository(tmp_path)
+    (repository / "src").rename(tmp_path / "elsewhere")
+    _expect_error(
+        _start(repository, *ONCE, "--output", str(tmp_path / "receipt.json")),
+        "RuntimeError: collector import does not belong to this checkout",
+    )
+    assert not (tmp_path / "receipt.json").exists()
 
 
-def test_changed_source_snapshot_refuses_real_worker_results(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Timings are discarded when the final source snapshot differs.
+def test_a_source_that_changes_during_the_measurement_gives_no_receipt(tmp_path: Path) -> None:
+    """The digests are taken before the first worker starts. A comment that is added after that is enough.
 
     Parameters
     ----------
-    monkeypatch : MonkeyPatch
-        Corrupts one final digest after all real child measurements.
+    tmp_path : Path
+        Folder for the repository of the program.
     """
-    original = bench._source_hashes
-    invocations = 0
-
-    def changed() -> dict[str, str]:
-        nonlocal invocations
-        invocations += 1
-        snapshot = original()
-        if invocations > 1:
-            snapshot[bench.SOURCE_PATHS[0]] = "0" * 64
-        return snapshot
-
-    monkeypatch.setattr(bench, "_source_hashes", changed)
-    with pytest.raises(ValueError, match="sources changed"):
-        bench.build_payload(1, 1)
+    repository, receipt = _repository(tmp_path), tmp_path / "receipt.json"
+    command = _command(repository, *ONCE, "--output", str(receipt))
+    with subprocess.Popen(command, stderr=subprocess.PIPE, text=True) as program:
+        observed = psutil.Process(program.pid)
+        while program.poll() is None and not observed.children():
+            time.sleep(0.01)
+        with (repository / CONTEXT).open("a", encoding="utf-8") as source:
+            source.write("# another comment\n")
+        _, errors = program.communicate(timeout=time_limit(600))
+    assert program.returncode == 1
+    assert errors.endswith("ValueError: measured sources changed during capture\n")
+    assert not receipt.exists()
 
 
 def test_recorded_timings_are_the_figures_published_in_the_guide() -> None:
