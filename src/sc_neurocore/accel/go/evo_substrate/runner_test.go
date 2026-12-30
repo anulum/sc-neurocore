@@ -9,6 +9,8 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
 	"math"
 	"testing"
 )
@@ -109,8 +111,9 @@ func TestFormalSafetyGuardRejectsOversizedGenomes(t *testing.T) {
 	}
 }
 
-func TestEvolveRunIsDeterministic(t *testing.T) {
-	cfg := &EvolveConfig{
+// populationConfig supplies the same small population to the runner contracts.
+func populationConfig() *EvolveConfig {
+	return &EvolveConfig{
 		Seed: 11, PopSize: 8, NGenerations: 5,
 		Elitism: 1, SurvivalFraction: 0.5, TournamentSize: 3,
 		CrossoverProb: 0.3, MaxAge: 20, HallOfFameSize: 5,
@@ -130,8 +133,19 @@ func TestEvolveRunIsDeterministic(t *testing.T) {
 		},
 		IndustrialMode: true,
 	}
-	a := evolveRun(cfg)
-	b := evolveRun(cfg)
+}
+
+// TestEvolveRunIsDeterministic compares the descendants of two seeded runs.
+func TestEvolveRunIsDeterministic(t *testing.T) {
+	cfg := populationConfig()
+	a, err := EvolveRun(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := EvolveRun(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if a.TotalReplications != b.TotalReplications {
 		t.Fatalf("total_replications diverges: %d vs %d", a.TotalReplications, b.TotalReplications)
 	}
@@ -141,6 +155,131 @@ func TestEvolveRunIsDeterministic(t *testing.T) {
 	for i := range a.FinalPopulation {
 		if a.FinalPopulation[i].GenomeID != b.FinalPopulation[i].GenomeID {
 			t.Fatalf("genome %d diverges: %q vs %q", i, a.FinalPopulation[i].GenomeID, b.FinalPopulation[i].GenomeID)
+		}
+	}
+}
+
+// TestEvolveRunRefusesTheFirstInvalidGeneration checks both visible and omitted genes.
+func TestEvolveRunRefusesTheFirstInvalidGeneration(t *testing.T) {
+	cfg := populationConfig()
+	cfg.PopSize, cfg.NGenerations, cfg.IndustrialMode = 4, 4, false
+	cfg.CrossoverProb = 0
+	cfg.Fitness = FitnessSpec{AccuracyBias: 1e100, WAccuracy: 1}
+	cfg.Mutation = MutationConfig{PointRate: 0.05, MinNeurons: 4, MaxNeurons: 1024}
+	for _, test := range []struct {
+		seed    uint64
+		sigma   float64
+		message string
+	}{
+		{2, 1e308, "non-finite genome at generation 1"},
+		{43, 1e306, "non-finite genome at generation 1"},
+		{9, 1e308, "non-finite genome at generation 2"},
+	} {
+		cfg.Seed, cfg.Mutation.PointSigma = test.seed, test.sigma
+		result, err := EvolveRun(cfg)
+		if err == nil || err.Error() != test.message || len(result.StatsPerGeneration) != 0 {
+			t.Fatalf("seed %d sigma %g: got %v, want %s without partial statistics", test.seed, test.sigma, err, test.message)
+		}
+	}
+	cfg.Fitness.AccuracyBias = 1e308
+	if _, err := EvolveRun(cfg); err == nil || err.Error() != "non-finite mean_fitness at generation 1" {
+		t.Fatalf("a later bad gene must not mask an overflowing mean: %v", err)
+	}
+}
+
+// TestResultEncodingRequiresFiniteFields exercises each group of numeric fields.
+func TestResultEncodingRequiresFiniteFields(t *testing.T) {
+	for _, test := range []struct {
+		field string
+		run   EvolveResult
+	}{
+		{"best_fitness", EvolveResult{StatsPerGeneration: []GenerationStats{{Generation: 2, BestFitness: math.Inf(1)}}}},
+		{"mean_fitness", EvolveResult{StatsPerGeneration: []GenerationStats{{Generation: 2, MeanFitness: math.Inf(-1)}}}},
+		{"diversity", EvolveResult{StatsPerGeneration: []GenerationStats{{Generation: 2, Diversity: math.NaN()}}}},
+		{"lineage.fitness", EvolveResult{Lineage: []LineageRecord{{Generation: 2, Fitness: math.NaN()}}}},
+		{"genome", EvolveResult{FinalPopulation: []GenomeOut{{Generation: 2, TauDeep: math.Inf(1)}}}},
+		{"genome", EvolveResult{HallOfFame: []GenomeOut{{Generation: 2, TauWork: math.Inf(1)}}}},
+		{"genome", EvolveResult{ParetoFrontOut: []GenomeOut{{Generation: 2, TauFast: math.NaN()}}}},
+		{"genome", EvolveResult{FinalPopulation: []GenomeOut{{Generation: 2, Connectivity: math.NaN()}}}},
+	} {
+		var out bytes.Buffer
+		err := test.run.Encode(&out)
+		if err == nil || err.Error() != "non-finite "+test.field+" at generation 2" || out.Len() != 0 {
+			t.Fatalf("field %s: error %v, output %q", test.field, err, out.String())
+		}
+	}
+	var out bytes.Buffer
+	g := defaultGenome()
+	valid := EvolveResult{
+		StatsPerGeneration: []GenerationStats{{Generation: 1, BestFitness: 1e100, MeanFitness: 1e100}},
+		FinalPopulation:    []GenomeOut{toOut(&g)},
+		Lineage:            []LineageRecord{{Fitness: 1e100}},
+	}
+	if err := valid.Encode(&out); err != nil {
+		t.Fatal(err)
+	}
+	var decoded EvolveResult
+	if err := json.Unmarshal(out.Bytes(), &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if len(decoded.StatsPerGeneration) != 1 || decoded.StatsPerGeneration[0] != valid.StatsPerGeneration[0] {
+		t.Fatalf("lost generation statistics in %s", out.String())
+	}
+}
+
+// TestLargeTopologyCannotBypassSelection exercises counts that overflow an unchecked cast.
+func TestLargeTopologyCannotBypassSelection(t *testing.T) {
+	cfg := populationConfig()
+	cfg.PopSize, cfg.IndustrialMode, cfg.CrossoverProb = 4, false, 0
+	cfg.Fitness = FitnessSpec{AccuracyBias: 1e100, WAccuracy: 1}
+	cfg.Mutation = MutationConfig{PointRate: 0.05, PointSigma: 1e100, MinNeurons: 4, MaxNeurons: 1024}
+	for _, test := range []struct {
+		seed     uint64
+		steps    int
+		rejected int64
+	}{{25, 3, 1}, {41, 4, 1}, {17, 3, 3}} {
+		cfg.Seed, cfg.NGenerations = test.seed, test.steps
+		result, err := EvolveRun(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if result.SafetyRejected != test.rejected || result.TotalReplications != int64(2*test.steps)-test.rejected {
+			t.Fatalf("seed %d: got %d rejections and %d births", test.seed, result.SafetyRejected, result.TotalReplications)
+		}
+		for _, member := range result.FinalPopulation {
+			bounds := cfg.SafetyBoundsCfg
+			if member.NumNeurons < bounds.MinNeurons || member.NumNeurons > bounds.MaxNeurons ||
+				member.NumLayers < 1 || member.NumLayers > bounds.MaxLayers ||
+				member.BitstreamLength < bounds.MinBitstream || member.BitstreamLength > bounds.MaxBitstream {
+				t.Fatalf("seed %d: invalid topology %+v", test.seed, member)
+			}
+		}
+	}
+}
+
+// TestMutationCountsStayInRange forces both kinds of topology edit through the runner.
+func TestMutationCountsStayInRange(t *testing.T) {
+	cfg := populationConfig()
+	cfg.PopSize, cfg.NGenerations, cfg.CrossoverProb = 4, 1, 0
+	for _, test := range []struct {
+		rates           MutationConfig
+		neurons, layers int32
+	}{
+		{MutationConfig{StructuralRate: 1, MinNeurons: 15, MaxNeurons: 15}, 15, 2},
+		{MutationConfig{DuplicationRate: 1, MinNeurons: 4, MaxNeurons: 23}, 23, 3},
+	} {
+		cfg.Mutation = test.rates
+		result, err := EvolveRun(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if result.SafetyChecked != 2 || result.SafetyRejected != 0 || result.TotalReplications != 2 || len(result.FinalPopulation) != 4 {
+			t.Fatalf("expected two survivors and two births, got %+v", result)
+		}
+		for _, child := range result.FinalPopulation[2:] {
+			if child.NumNeurons != test.neurons || child.NumLayers != test.layers || child.Generation != 1 {
+				t.Fatalf("want %d neurons and %d layers in the first generation, got %+v", test.neurons, test.layers, child)
+			}
 		}
 	}
 }

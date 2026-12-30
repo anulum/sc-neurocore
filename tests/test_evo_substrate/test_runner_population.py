@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
-from typing import Any, cast
+from typing import Any
 
 import pytest
 
@@ -20,12 +20,6 @@ JsonObject = dict[str, Any]
 RunEvolution = Callable[[str], JsonObject]
 
 pytest_plugins = ["tests.test_evo_substrate.multilang_parity_support"]
-
-
-@pytest.fixture(params=["rust", "julia", "go", "mojo"])
-def evolve(request: pytest.FixtureRequest) -> RunEvolution:
-    """Invoke the selected compiled extension or command in a bounded child process."""
-    return cast(RunEvolution, request.getfixturevalue(f"run_{request.param}"))
 
 
 @pytest.fixture
@@ -166,3 +160,80 @@ def test_lone_parent_can_only_mutate(evolve: RunEvolution, duplications: JsonObj
     seed = result["lineage"][0]["genome_id"]
     assert [child["parent_id"] for child in result["lineage"][3:]] == [seed, seed]
     assert result["safety_checked"] == result["total_replications"] == 2
+
+
+def test_large_sizes_cannot_wrap_and_bypass_the_safety_bounds(
+    evolve: RunEvolution, cfg_json: str
+) -> None:
+    """Count rejections of very large neuron counts and bitstream lengths.
+
+    Parameters
+    ----------
+    evolve : RunEvolution
+        Public runner for the selected backend.
+    cfg_json : str
+        Shared starting configuration for the population.
+    """
+    config = json.loads(cfg_json)
+    config.update(pop_size=4, industrial_mode=False, crossover_prob=0.0)
+    config["fitness"].update(
+        accuracy_bias=1e100, accuracy_neuron_coef=0.0, w_accuracy=1.0, w_energy=0.0, w_latency=0.0
+    )
+    config["mutation"].update(
+        point_rate=0.05, point_sigma=1e100, structural_rate=0.0, duplication_rate=0.0, swap_rate=0.0
+    )
+    bounds = config["safety_bounds"]
+    for seed, steps, rejected in ((25, 3, 1), (41, 4, 1), (17, 3, 3)):
+        config.update(seed=seed, n_generations=steps)
+        result = evolve(json.dumps(config, allow_nan=False))
+        assert result["safety_rejected"] == rejected
+        assert result["safety_checked"] == 2 * steps
+        assert result["total_replications"] == 2 * steps - rejected
+        for member in result["final_population"]:
+            topology = member.get("topology", member)
+            assert bounds["min_neurons"] <= topology["num_neurons"] <= bounds["max_neurons"]
+            assert 1 <= topology["num_layers"] <= bounds["max_layers"]
+            assert (
+                bounds["min_bitstream"] <= topology["bitstream_length"] <= bounds["max_bitstream"]
+            )
+
+
+def test_offspring_must_fit_each_inclusive_bound(
+    evolve: RunEvolution, duplications: JsonObject
+) -> None:
+    """Admit two duplicates at the limits and reject both just outside each one.
+
+    Parameters
+    ----------
+    evolve : RunEvolution
+        Public runner for the selected backend.
+    duplications : JsonObject
+        Seed population that produces two identical offspring.
+    """
+    bounds = duplications["safety_bounds"]
+    exact = dict(
+        min_neurons=24,
+        max_neurons=24,
+        max_layers=3,
+        min_bitstream=256,
+        max_bitstream=256,
+        max_connectivity=0.3,
+    )
+    duplications["safety_bounds"] = {**bounds, **exact}
+    accepted = evolve(json.dumps(duplications))
+    assert (accepted["safety_checked"], accepted["safety_rejected"]) == (2, 0)
+    assert [_shape(g) for g in accepted["final_population"]] == [(16, 2)] * 2 + [(24, 3)] * 2
+    for name, limit in (
+        ("min_neurons", 25),
+        ("max_neurons", 23),
+        ("max_layers", 2),
+        ("min_bitstream", 257),
+        ("max_bitstream", 255),
+        ("max_connectivity", 0.29),
+    ):
+        duplications["safety_bounds"] = {**bounds, name: limit}
+        result = evolve(json.dumps(duplications))
+        assert result["safety_checked"] == result["safety_rejected"] == 2, name
+        assert result["total_replications"] == 0, name
+        assert len(result["lineage"]) == 4, name
+        assert [_shape(g) for g in result["final_population"]] == [(16, 2)] * 2, name

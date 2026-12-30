@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+from math import isfinite
 from typing import Any, Callable, Dict, List, Optional
 
 import numpy as np
@@ -91,39 +92,82 @@ class ReplicationEngine:
         return org
 
     def replicate(self, parent: Organism) -> Optional[Organism]:
-        """Create a mutated child from a parent."""
-        child_genome, mut_type = self.mutator.mutate(parent.genome)
+        """Mutate a parent and record the child if it passes the safety check.
 
-        if self.industrial_mode:
-            result = self.safety_guard.check(child_genome)
-            if not result.passed:
-                return None
+        Parameters
+        ----------
+        parent : Organism
+            Source of the new genome.
 
-        child = Organism(
-            genome=child_genome,
-            birth_generation=self.generation,
-        )
-        self.total_replications += 1
-        self.lineage.record(child, mut_type.value)
-        if len(self.population) < self.max_population:
-            self.population.append(child)
-        return child
+        Returns
+        -------
+        Optional[Organism]
+            The child, or None when the configured safety limits reject it.
+
+        Raises
+        ------
+        RuntimeError
+            A gene remains non-finite after mutation and the safety check.
+        """
+        # A large draw can exceed the floating-point range. Topology sizes
+        # saturate during reconstruction. Check the remaining genes below.
+        with np.errstate(over="ignore"):
+            child_genome, mut_type = self.mutator.mutate(parent.genome)
+        return self._accept_child(child_genome, mut_type.value)
 
     def replicate_crossover(self, parent_a: Organism, parent_b: Organism) -> Optional[Organism]:
-        """Create a child via crossover of two parents."""
+        """Cross two genomes and record the child if it passes the safety check.
+
+        Parameters
+        ----------
+        parent_a : Organism
+            First source of genes.
+        parent_b : Organism
+            Second source of genes.
+
+        Returns
+        -------
+        Optional[Organism]
+            The child, or None when the configured safety limits reject it.
+
+        Raises
+        ------
+        RuntimeError
+            A gene remains non-finite after crossover and the safety check.
+        """
         child_genome = self.crossover.crossover(parent_a.genome, parent_b.genome)
+        return self._accept_child(child_genome, "crossover")
 
-        if self.industrial_mode:
-            result = self.safety_guard.check(child_genome)
-            if not result.passed:
-                return None
+    def _accept_child(self, genome: Genome, operation: str) -> Optional[Organism]:
+        """Validate a candidate before counting a birth or writing lineage.
 
-        child = Organism(
-            genome=child_genome,
-            birth_generation=self.generation,
-        )
+        Parameters
+        ----------
+        genome : Genome
+            Newly created candidate.
+        operation : str
+            Origin to record in the lineage.
+
+        Returns
+        -------
+        Optional[Organism]
+            The child, or None for a rejected candidate.
+
+        Raises
+        ------
+        RuntimeError
+            A gene in the accepted topology is non-finite.
+        """
+        if self.industrial_mode and not self.safety_guard.check(genome).passed:
+            return None
+        if not np.isfinite(genome.to_vector()).all():
+            raise RuntimeError(
+                f"non-finite genome at generation {self.generation or genome.generation}"
+            )
+
+        child = Organism(genome=genome, birth_generation=self.generation)
         self.total_replications += 1
-        self.lineage.record(child, "crossover")
+        self.lineage.record(child, operation)
         if len(self.population) < self.max_population:
             self.population.append(child)
         return child
@@ -139,7 +183,10 @@ class ReplicationEngine:
                     org.fitness.composite = self.bloat_penalizer.penalize(
                         org.fitness.composite, org.genome
                     )
-                    org.fitness.composite = shared_fitness(org, self.population)
+                    # A distance with an infinite gene is NaN in both the
+                    # native and NumPy paths. Check the survivors below.
+                    with np.errstate(invalid="ignore"):
+                        org.fitness.composite = shared_fitness(org, self.population)
                     if self.runtime_fault_config is not None:
                         self.verify_runtime_faults(org, self.runtime_fault_config)
                     self.hall_of_fame.update(org)
@@ -225,7 +272,23 @@ class ReplicationEngine:
         return len(cohort) - len(self.population)
 
     def evolve_generation(self, metrics_fn: Callable[[Genome], Dict[str, float]]) -> Dict[str, Any]:
-        """Run one full evolutionary generation."""
+        """Run a generation and report its survivors and their offspring.
+
+        Parameters
+        ----------
+        metrics_fn : Callable[[Genome], Dict[str, float]]
+            Return the measurements used to score a living genome.
+
+        Returns
+        -------
+        Dict[str, Any]
+            Counts, fitness and diversity after selection and replication.
+
+        Raises
+        ------
+        RuntimeError
+            An accepted gene or reported statistic is non-finite. The generation is not recorded.
+        """
         self.generation += 1
 
         # 1. Evaluate
@@ -265,12 +328,16 @@ class ReplicationEngine:
             if child_added:
                 children_created += 1
 
+        best = self.best_fitness
+        mean = self.mean_fitness
+        with np.errstate(invalid="ignore"):
+            diversity = self._finite_stat("diversity", population_diversity(self.population))
         stats = GenerationStats(
             generation=self.generation,
             population_size=len(self.population),
-            best_fitness=self.best_fitness,
-            mean_fitness=self.mean_fitness,
-            diversity=population_diversity(self.population),
+            best_fitness=best,
+            mean_fitness=mean,
+            diversity=diversity,
             extinctions=self.extinction_detector.extinction_count if self.industrial_mode else 0,
         )
         if self.industrial_mode:
@@ -281,11 +348,35 @@ class ReplicationEngine:
             "population_size": len(self.population),
             "killed": killed,
             "children": children_created,
-            "best_fitness": self.best_fitness,
-            "mean_fitness": self.mean_fitness,
+            "best_fitness": stats.best_fitness,
+            "mean_fitness": stats.mean_fitness,
             "diversity": stats.diversity,
             "extinctions": stats.extinctions,
         }
+
+    def _finite_stat(self, field: str, value: float) -> float:
+        """Check a numeric field before publishing it in a generation report.
+
+        Parameters
+        ----------
+        field : str
+            Name of the statistic in the result.
+        value : float
+            Score or distance computed for this generation.
+
+        Returns
+        -------
+        float
+            The unmodified finite statistic.
+
+        Raises
+        ------
+        RuntimeError
+            The calculation produced an infinity or a NaN.
+        """
+        if not isfinite(value):
+            raise RuntimeError(f"non-finite {field} at generation {self.generation}")
+        return value
 
     @property
     def best_organism(self) -> Optional[Organism]:
@@ -304,13 +395,16 @@ class ReplicationEngine:
     def best_fitness(self) -> float:
         """Return the best living composite fitness, or zero when unavailable."""
         b = self.best_organism
-        return b.fitness.composite if b and b.fitness else 0.0
+        return self._finite_stat("best_fitness", b.fitness.composite if b and b.fitness else 0.0)
 
     @property
     def mean_fitness(self) -> float:
         """Return mean composite fitness across evaluated organisms."""
         fits = [o.fitness.composite for o in self.population if o.fitness]
-        return float(np.mean(fits)) if fits else 0.0
+        # Treat an overflowing reduction like any other non-finite result,
+        # independently of the caller's NumPy warning settings.
+        with np.errstate(over="ignore", invalid="ignore"):
+            return self._finite_stat("mean_fitness", float(np.mean(fits)) if fits else 0.0)
 
 
 __all__ = ["ReplicationEngine"]

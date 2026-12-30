@@ -212,6 +212,55 @@ class NativeEvolution(unittest.TestCase):
             simple["stats_per_generation"][-1]["mean_fitness"],
         )
 
+    def test_overflow_in_a_valid_configuration_is_a_runtime_error(self) -> None:
+        """The binding rejects a non-finite score or mean and remains usable."""
+        config = json.loads(CONFIG.read_text(encoding="utf-8"))
+        config.update(pop_size=4, n_generations=1, industrial_mode=False)
+        fitness = config["fitness"]
+        fitness.update(accuracy_neuron_coef=0.0, w_energy=0.0, w_latency=0.0)
+        for bias, weight, field in (
+            (1e308, 2.0, "best_fitness"),
+            (-1e308, 2.0, "mean_fitness"),
+            (1e308, 1.0, "mean_fitness"),
+        ):
+            with self.subTest(bias=bias, weight=weight):
+                fitness.update(accuracy_bias=bias, w_accuracy=weight)
+                message = f"EvolveResult serialise failed: non-finite {field} at generation 1"
+                with self.assertRaisesRegex(RuntimeError, message):
+                    core.py_evolve_run(json.dumps(config, allow_nan=False))
+        fitness.update(accuracy_bias=1e100, w_accuracy=1.0)
+        result = json.loads(core.py_evolve_run(json.dumps(config, allow_nan=False)))
+        (stats,) = result["stats_per_generation"]
+        self.assertEqual(stats["best_fitness"], 1e100)
+        self.assertEqual(stats["mean_fitness"], 1e100)
+
+    def test_overflow_in_an_accepted_mutation_is_not_a_null_gene(self) -> None:
+        """Catch the first faulty mutation before a later cull removes the child."""
+        config = json.loads(CONFIG.read_text(encoding="utf-8"))
+        config.update(
+            seed=43, pop_size=4, n_generations=1, industrial_mode=False, crossover_prob=0.0
+        )
+        config["mutation"].update(
+            point_rate=0.05,
+            structural_rate=0.0,
+            duplication_rate=0.0,
+            swap_rate=0.0,
+        )
+        for seed, steps, sigma, generation in (
+            (43, 1, 1e306, 1),
+            (43, 4, 1e306, 1),
+            (9, 4, 1e308, 2),
+        ):
+            config["mutation"]["point_sigma"] = sigma
+            config.update(seed=seed, n_generations=steps)
+            with (
+                self.subTest(seed=seed, steps=steps),
+                self.assertRaisesRegex(
+                    RuntimeError, f"non-finite genome at generation {generation}"
+                ),
+            ):
+                core.py_evolve_run(json.dumps(config, allow_nan=False))
+
     def test_a_missing_run_configuration_raises_a_python_value_error(self) -> None:
         """Do not invent a configuration when the caller omitted required fields."""
         with self.assertRaisesRegex(ValueError, "invalid EvolveConfig JSON.*missing field"):

@@ -27,3 +27,12 @@ class TestTopologyGene:
         assert tg.num_layers >= 1
         assert tg.connectivity >= 0.01
         assert tg.bitstream_length >= 32
+
+    def test_large_counts_cannot_wrap_into_an_admissible_topology(self) -> None:
+        """Clamping precedes integer conversion even if a mutation overflowed."""
+        high = TopologyGene.from_vector(np.array([1e100, np.inf, 0.5, 0.25, 2.0**31]))
+        assert (high.num_neurons, high.num_layers, high.bitstream_length) == (2**31 - 1,) * 3
+        low = TopologyGene.from_vector(np.array([-np.inf, -1e100, 0.5, 0.25, -np.inf]))
+        assert (low.num_neurons, low.num_layers, low.bitstream_length) == (2, 1, 32)
+        within = TopologyGene.from_vector(np.array([3.9, 2.5, 0.5, 0.25, 47.8]))
+        assert (within.num_neurons, within.num_layers, within.bitstream_length) == (3, 2, 47)

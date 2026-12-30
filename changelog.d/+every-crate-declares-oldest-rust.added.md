@@ -8,10 +8,12 @@ Contact: www.anulum.li | protoscience@anulum.li
 SC-NeuroCore — changelog fragment
 -->
 
-Every crate declares the oldest Rust it builds with in `rust-version`, and the engine workflow builds each
-with exactly that toolchain (`tools/check_rust_msrv.py`): Rust 1.99.1 for the standalone and native crates
-(the evolutionary-substrate crate, whose manifest bytes a benchmark record binds, joins when that benchmark
-is measured again), 1.100.1 for the engine its toolchain file pins, 1.98.1 for the documentation-symbol tool.
-The lint job installs the system HDF5 that the SHD reader crate links through pkg-config, so that crate is
-built as well. The crates whose own code needs no unsafe code forbid it: the documentation-symbol tool, and
-the spike statistics crate in every build without its PyO3 bindings.
+All 17 Rust packages maintained here declare the oldest compiler they support. The engine
+workflow checks each locked dependency graph with that compiler. The native and standalone
+packages, including the evolutionary substrate, use Rust 1.99.1. The engine and both packages
+that exercise its parsers use Rust 1.100.1. The documentation symbol tool uses Rust 1.98.1.
+The separate instrumentation runs still use the pinned nightly toolchain.
+
+The workflow installs the system HDF5 library that the SHD reader links through pkg-config.
+The documentation symbol tool forbids unsafe code. The spike statistics crate also forbids it
+when built without the Python bindings.

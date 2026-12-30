@@ -254,25 +254,26 @@ searches when needed. This follows the same principle as PicBreeder
 (Secretan, 2011) — small active genome, large effective phenotype via
 developmental indirection.
 
-### 2.3 Formal safety as a hard filter
+### 2.3 Which offspring enter the population
 
-Every proposed genome passes through
-:class:`FormalSafetyGuard` *before* it enters the population. The guard
-checks three invariants:
+The Rust, Julia, Go and Mojo runners check every proposed child after
+mutation or crossover. Python's `ReplicationEngine` applies the same
+check in industrial mode. The guard counts each proposal once. A
+rejected child leaves a vacancy and creates no lineage entry. Changing
+a limit does not evict surviving parents.
 
-1. **Time-constant positivity.**
-   $\tau_{\text{fast}},\tau_{\text{work}},\tau_{\text{deep}} > 0$ and
-   $\tau_{\text{fast}} < \tau_{\text{work}} < \tau_{\text{deep}}$.
-2. **Connectivity bounds.** $c \in [0.01,\,1]$ and
-   $N_{\text{neurons}} \in [4,\,1024]$.
-3. **Lyapunov-bounded plasticity.**
-   $\eta_{\text{STDP}} \cdot \max(\tau_{+}, \tau_{-}) < C_{\text{lyap}}$
-   where $C_{\text{lyap}}$ is a pre-computed bound that keeps the STDP
-   update map contractive under worst-case rate inputs.
+| Property | Inclusive limits | Defaults |
+| --- | --- | --- |
+| Neurons | `min_neurons` to `max_neurons` | 4 to 1,024 |
+| Layers | 1 to `max_layers` | 1 to 16 |
+| Bitstream length | `min_bitstream` to `max_bitstream` | 32 to 4,096 |
+| Connectivity | At most `max_connectivity` | 1.0 |
 
-Invariant 3 is checked by
-:meth:`FormalSafetyGuard.check` rather than proved; the Lean statements
-listed in `docs/api/formal.md` do not cover it.
+Topology conversion caps large positive counts at the largest signed
+32-bit integer before the guard compares them with the configured bounds.
+For example, a duplicate with 24 neurons and three layers passes a
+three-layer limit. Setting `max_layers` to two rejects the duplicate
+even when its neuron count and bitstream length fit.
 
 ### 2.4 Extinction and selection
 
@@ -477,8 +478,8 @@ selection.
 
 | Symbol                          | Purpose                                                              |
 | ------------------------------- | -------------------------------------------------------------------- |
-| :class:`FormalSafetyGuard`      | genome-side invariants (tau positivity, c bounds, Lyapunov plast.)   |
-| :class:`SafetyBounds`           | hardware-side limits (V, I, routing length)                          |
+| :class:`FormalSafetyGuard`      | checks offspring topology and counts rejections                      |
+| :class:`SafetyBounds`           | limits on neurons, layers, bitstream length and connectivity         |
 | :class:`ResourceBudget`         | tracks `(power_mw, area_um2, latency_ns)`                            |
 | :class:`TileAllocation`         | which FPGA tile a genome occupies                                    |
 | :class:`TileDeploymentTracker`  | live map of tile occupancy; handles replication + extinction         |
@@ -644,6 +645,36 @@ result = json.loads(evo_substrate_core.py_evolve_run(config))
 print(result["stats_per_generation"][-1])
 ```
 
+#### Numeric limits and errors
+
+Keep fitness, population diversity and all genome values finite. Even
+finite inputs can overflow a double. For example, two survivors can each
+score `1e308`. The sum used to compute their mean then exceeds the range
+of a double. Scale the fitness terms or weights down together before
+starting the run. If mutation produces a non-finite gene, reduce
+`mutation.point_sigma`.
+
+Invalid configuration JSON raises `ValueError` in `py_evolve_run`. If the
+calculation produces a non-finite result, the binding raises `RuntimeError`
+with the field and generation. For example, `non-finite mean_fitness at
+generation 1` identifies the overflowing mean. Julia, Go and Mojo exit
+with a nonzero status, send the diagnostic to standard error and leave
+standard output empty. An invalid child is reported as a genome error,
+even if that gene is absent from the compact output. The runners stop at
+the first failed generation, before selection can remove that child or a
+later overflow can obscure the cause.
+
+Rust callers of `runner::evolve_run` can inspect the population and
+statistics through the first invalid generation. Encoding such a
+snapshot returns an error. The Go runner's `EvolveRun` returns an error
+and an empty result. A successful report contains numeric statistics that
+can be read back without replacing missing values.
+
+The Python `ReplicationEngine.evolve_generation` method also raises
+`RuntimeError` before recording non-finite statistics. The generation
+counter and population may already have changed. Restart from the last
+valid population before retrying a failed generation.
+
 #### Generations and ancestry
 
 The runners evaluate the living population before selection. The hall of
@@ -667,13 +698,13 @@ For the example above all four runners produced 80 offspring, including
 19 crossovers, and 96 lineage entries including the seeds. Each had a
 single Pareto member and a final best fitness of 0.69955078125. The table
 counts identifiers that matched Rust in the same position on the measured
-Linux host.
+Linux host. The diversity differences are rounded to three significant figures.
 
 | Backend | Lineage matches out of 96 | Final population matches out of 16 | Largest absolute difference in generation diversity |
 | --- | ---: | ---: | ---: |
 | Rust | 96 | 16 | 0 |
 | Julia | 96 | 16 | 0 |
-| Go | 92 | 15 | 1.74 × 10⁻¹⁸ |
+| Go | 92 | 15 | 1.73 × 10⁻¹⁸ |
 | Mojo | 20 | 0 | 4.95 × 10⁻¹³ |
 
 An identifier depends on the exact bytes of the 19 floating-point coordinates.

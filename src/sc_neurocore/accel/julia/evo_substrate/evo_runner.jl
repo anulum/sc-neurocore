@@ -133,14 +133,15 @@ function to_vector(g::Genome)
     ]
 end
 
+"""Restore a genome, bounding topology sizes before converting to signed 32-bit counts."""
 function from_vector!(g::Genome, v::Vector{Float64}, generation::Int32)
     g.generation = generation
     g.topology = TopologyGene(
-        max(Int32(2), Int32(floor(v[1]))),
-        max(Int32(1), Int32(floor(v[2]))),
+        floor(Int32, clamp(v[1], 2.0, Float64(typemax(Int32)))),
+        floor(Int32, clamp(v[2], 1.0, Float64(typemax(Int32)))),
         clamp(v[3], 0.01, 1.0),
         clamp(v[4], 0.0, 0.5),
-        max(Int32(32), Int32(floor(v[5]))),
+        floor(Int32, clamp(v[5], 32.0, Float64(typemax(Int32)))),
     )
     g.neuron = NeuronGene(
         max(0.5, v[6]), max(1.0, v[7]), max(10.0, v[8]),
@@ -193,19 +194,21 @@ function apply_point!(cfg::MutationConfig, g::Genome, rng::XorShift64)
     from_vector!(g, v, g.generation)
 end
 
+"""Change neuron count and connectivity without overflowing the stored count."""
 function apply_structural!(cfg::MutationConfig, g::Genome, rng::XorShift64)
     # gen_range!(rng, 0, 4) matches the Rust `rng.gen_range(0, 4)` semantics → [0, 4)
     delta = [-2, -1, 1, 2][gen_range!(rng, 0, 4) + 1]
     g.topology.num_neurons = clamp(
-        g.topology.num_neurons + Int32(delta), cfg.min_neurons, cfg.max_neurons,
+        Int64(g.topology.num_neurons) + delta, cfg.min_neurons, cfg.max_neurons,
     )
     conn_noise = next_normal!(rng, 0.0, 0.05)
     g.topology.connectivity = clamp(g.topology.connectivity + conn_noise, 0.01, 1.0)
 end
 
+"""Grow the topology in widened arithmetic and apply the limits before storage."""
 function apply_duplication!(cfg::MutationConfig, g::Genome)
-    g.topology.num_layers = min(Int32(10), g.topology.num_layers + Int32(1))
-    g.topology.num_neurons = min(cfg.max_neurons, Int32(floor(g.topology.num_neurons * 1.5)))
+    g.topology.num_layers = min(10, Int64(g.topology.num_layers) + 1)
+    g.topology.num_neurons = min(cfg.max_neurons, Int64(g.topology.num_neurons) * 3 ÷ 2)
 end
 
 function apply_swap!(g::Genome)
@@ -320,10 +323,11 @@ end
 
 function check_safety!(guard::FormalSafetyGuard, g::Genome)
     guard.checked += 1
-    n_ok = g.topology.num_neurons <= guard.bounds.max_neurons
-    c_ok = g.topology.connectivity <= guard.bounds.max_connectivity
-    b_ok = g.topology.bitstream_length <= guard.bounds.max_bitstream
-    passed = n_ok && c_ok && b_ok
+    shape, bounds = g.topology, guard.bounds
+    passed = bounds.min_neurons <= shape.num_neurons <= bounds.max_neurons &&
+             1 <= shape.num_layers <= bounds.max_layers &&
+             bounds.min_bitstream <= shape.bitstream_length <= bounds.max_bitstream &&
+             shape.connectivity <= bounds.max_connectivity
     passed || (guard.rejected += 1)
     passed
 end
@@ -653,6 +657,8 @@ function evolve_run(cfg::AbstractDict)
             end
 
             check_safety!(guard, child_genome) || continue
+            all(isfinite, to_vector(child_genome)) ||
+                error("non-finite genome at generation $gen")
 
             total_replications += 1
             child = Organism(child_genome, gen_i32)
@@ -667,16 +673,23 @@ function evolve_run(cfg::AbstractDict)
         for o in population
             o.fitness === nothing && continue
             push!(fits, o.fitness.composite)
-            best_fitness = max(best_fitness, o.fitness.composite)
+            if o.fitness.composite > best_fitness
+                best_fitness = o.fitness.composite
+            end
         end
         mean_fitness = isempty(fits) ? 0.0 : sum(fits) / length(fits)
+
+        diversity = pairwise_diversity(population)
+        isfinite(best_fitness) || error("non-finite best_fitness at generation $gen")
+        isfinite(mean_fitness) || error("non-finite mean_fitness at generation $gen")
+        isfinite(diversity) || error("non-finite diversity at generation $gen")
 
         push!(stats, Dict(
             "generation" => gen,
             "population_size" => length(population),
             "best_fitness" => best_fitness,
             "mean_fitness" => mean_fitness,
-            "diversity" => pairwise_diversity(population),
+            "diversity" => diversity,
             "killed" => killed,
             "children" => children,
             "extinctions" => extinction.extinction_count,

@@ -11,32 +11,22 @@
 A crate's ``rust-version`` is the oldest Rust it promises to build with. The promise is kept only
 while a build with exactly that toolchain passes, so this check installs each declared version and
 runs ``cargo +VERSION check --locked`` on the crate. Every tracked crate must declare one, except
-the vendored ``rayon-core``, the cargo-fuzz packages, which build with the nightly fuzzing
-toolchain only, and the crates in :data:`DEFERRED`, whose manifest bytes recorded evidence binds.
+the vendored ``rayon-core``. Both cargo-fuzz packages take part in this ordinary stable build.
+The separate instrumentation job still uses its pinned nightly toolchain.
 
 Usage: ``python tools/check_rust_msrv.py [--list]``
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from pathlib import Path
 import subprocess
 import sys
 import tomllib
 
-RunCommand = Callable[..., subprocess.CompletedProcess[str]]
-
 ROOT = Path(__file__).resolve().parents[1]
-EXCLUDED_PREFIXES = ("bridge/vendor/",)
-#: Crates whose manifest bytes a recorded measurement binds. Adding rust-version would change those bytes and
-#: invalidate the evidence, so the declaration joins with the crate's next re-measurement.
-DEFERRED: dict[str, str] = {
-    "crates/evo_substrate_core/Cargo.toml": (
-        "benchmarks/results/bench_evo_substrate_multilang.json binds this manifest's bytes; rust-version joins "
-        "the manifest when that benchmark is measured again"
-    ),
-}
+VENDORED = "bridge/vendor/rayon-core/Cargo.toml"
 
 
 def crates(root: Path = ROOT) -> list[tuple[str, str | None]]:
@@ -44,44 +34,40 @@ def crates(root: Path = ROOT) -> list[tuple[str, str | None]]:
 
     Parameters
     ----------
-    root : pathlib.Path
+    root : Path, default=ROOT
         The repository root.
 
     Returns
     -------
-    list of tuple of (str, str or None)
+    list[tuple[str, str | None]]
         Each manifest path and its ``rust-version``, None when it declares none.
     """
     listed = subprocess.run(
-        ["git", "ls-files", "--", "*Cargo.toml"],
+        ["git", "ls-files", "-z", "--", "Cargo.toml", "*/Cargo.toml"],
         cwd=root,
         check=True,
         capture_output=True,
         text=True,
-    ).stdout.split()
+    ).stdout.split("\0")
     found = []
     for manifest in sorted(listed):
-        if manifest.startswith(EXCLUDED_PREFIXES):
+        if not manifest or manifest == VENDORED:
             continue
         package = tomllib.loads((root / manifest).read_text(encoding="utf-8")).get("package")
-        if package is None or package.get("metadata", {}).get("cargo-fuzz") or manifest in DEFERRED:
+        if package is None:
             continue
         found.append((manifest, package.get("rust-version")))
     return found
 
 
-def main(
-    argv: Sequence[str] | None = None, run: RunCommand = subprocess.run, root: Path = ROOT
-) -> int:
+def main(argv: Sequence[str] | None = None, *, root: Path = ROOT) -> int:
     """Check every crate against its declared rust-version.
 
     Parameters
     ----------
-    argv : sequence of str, optional
-        ``--list`` prints the plan without building; ``sys.argv[1:]`` when omitted.
-    run : callable
-        Runs ``rustup`` and ``cargo``.
-    root : pathlib.Path
+    argv : Sequence[str] | None, default=None
+        Use ``--list`` to print the plan without building. Defaults to the command line.
+    root : Path, default=ROOT
         The repository root.
 
     Returns
@@ -91,8 +77,9 @@ def main(
     """
     args = list(sys.argv[1:] if argv is None else argv)
     plan = crates(root)
-    for manifest, reason in DEFERRED.items():
-        print(f"msrv: deferred {manifest}: {reason}")
+    if not plan:
+        print("msrv: no tracked Rust packages found", file=sys.stderr)
+        return 1
     missing = [manifest for manifest, version in plan if version is None]
     for manifest in missing:
         print(f"msrv: {manifest} declares no rust-version", file=sys.stderr)
@@ -104,14 +91,23 @@ def main(
         return 0
     failed = []
     for version in sorted({str(version) for _, version in plan}):
-        run(
-            ["rustup", "toolchain", "install", version, "--profile", "minimal"],
+        subprocess.run(
+            [
+                "rustup",
+                "toolchain",
+                "install",
+                version,
+                "--profile",
+                "minimal",
+                "--no-update",
+                "--no-self-update",
+            ],
             cwd=root,
             check=True,
         )
         for manifest in (manifest for manifest, declared in plan if declared == version):
             print(f"msrv: cargo +{version} check --locked --manifest-path {manifest}", flush=True)
-            built = run(
+            built = subprocess.run(
                 ["cargo", f"+{version}", "check", "--locked", "--manifest-path", manifest],
                 cwd=root,
                 check=False,

@@ -16,6 +16,8 @@ from typing import Any, Dict
 
 import numpy as np
 
+_MAX_TOPOLOGY_COUNT = 2**31 - 1
+
 
 @dataclass
 class TopologyGene:
@@ -41,20 +43,26 @@ class TopologyGene:
 
     @classmethod
     def from_vector(cls, v: np.ndarray[Any, Any]) -> TopologyGene:
-        """Construct a topology gene while enforcing physical parameter bounds.
+        """Restore counts in the signed 32-bit range used by the native runners.
 
         Parameters
         ----------
-        v
-            Five values ordered as neuron count, layer count, connectivity,
-            recurrent fraction, and bitstream length.
+        v : np.ndarray[Any, Any]
+            Neuron count, layer count, connectivity, recurrent fraction and
+            bitstream length, in order.
+
+        Returns
+        -------
+        TopologyGene
+            Counts truncated after clamping. The safety guard still applies
+            the configured network limits to the reconstructed genome.
         """
         return cls(
-            num_neurons=max(2, int(v[0])),
-            num_layers=max(1, int(v[1])),
+            num_neurons=int(min(max(v[0], 2), _MAX_TOPOLOGY_COUNT)),
+            num_layers=int(min(max(v[1], 1), _MAX_TOPOLOGY_COUNT)),
             connectivity=float(np.clip(v[2], 0.01, 1.0)),
             recurrent_fraction=float(np.clip(v[3], 0.0, 0.5)),
-            bitstream_length=max(32, int(v[4])),
+            bitstream_length=int(min(max(v[4], 32), _MAX_TOPOLOGY_COUNT)),
         )
 
 
@@ -88,12 +96,19 @@ class NeuronGene:
 
     @classmethod
     def from_vector(cls, v: np.ndarray[Any, Any]) -> NeuronGene:
-        """Construct neuron kinetics while enforcing finite lower bounds.
+        """Reconstruct neuron kinetics from the eight values after topology.
 
         Parameters
         ----------
-        v
-            Eight values ordered as the documented neuron parameter block.
+        v : np.ndarray[Any, Any]
+            Fast, working and deep time constants followed by theta, gamma,
+            delta confidence, kappa and the inhibitory weight.
+
+        Returns
+        -------
+        NeuronGene
+            Parameters with lower bounds on the time constants, theta and
+            kappa. The other three values lie in the unit interval.
         """
         return cls(
             tau_fast=max(0.5, float(v[0])),
@@ -133,12 +148,19 @@ class PlasticityGene:
 
     @classmethod
     def from_vector(cls, v: np.ndarray[Any, Any]) -> PlasticityGene:
-        """Construct plasticity parameters while enforcing valid rates.
+        """Reconstruct plasticity parameters from the last six values.
 
         Parameters
         ----------
-        v
-            Six values ordered as the documented plasticity parameter block.
+        v : np.ndarray[Any, Any]
+            Learning rate, two timing constants, baseline utilisation,
+            homeostatic rate and sensitivity, in order.
+
+        Returns
+        -------
+        PlasticityGene
+            Parameters with baseline utilisation between 0.01 and 0.99 and
+            a positive lower bound on each of the other five values.
         """
         return cls(
             stdp_lr=max(1e-6, float(v[0])),
@@ -179,10 +201,17 @@ class Genome:
 
         Parameters
         ----------
-        v
-            Nineteen-value canonical genome vector.
-        gen
+        v : np.ndarray[Any, Any]
+            Five topology values, eight neuron values and six plasticity values.
+        gen : int, default=0
             Generation assigned to the reconstructed genome.
+
+        Returns
+        -------
+        Genome
+            Candidate with each block reconstructed in order. Replication
+            checks the bounds and the finiteness of the resulting genes
+            before admitting a child in industrial mode.
         """
         return cls(
             generation=gen,

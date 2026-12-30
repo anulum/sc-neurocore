@@ -8,9 +8,9 @@
 
 """Every crate declares its rust-version and CI builds it with exactly that toolchain.
 
-``tools/check_rust_msrv.py`` lists every tracked crate except the vendored one and the cargo-fuzz
-packages, refuses one without ``rust-version`` and builds each with ``cargo +VERSION check
---locked``. The crates whose own code needs no unsafe code forbid it.
+``tools/check_rust_msrv.py`` lists every tracked package we own, including the two cargo-fuzz
+packages. It refuses missing declarations and checks each package against its lockfile.
+The crates whose own code needs no unsafe code forbid it.
 """
 
 from __future__ import annotations
@@ -19,7 +19,6 @@ from pathlib import Path
 import re
 import subprocess
 import tomllib
-from typing import Any
 
 import yaml
 
@@ -38,7 +37,7 @@ def _parts(version: str) -> tuple[int, ...]:
 
     Returns
     -------
-    tuple of int
+    tuple[int, ...]
         Its numbers.
     """
     return tuple(int(part) for part in version.split("."))
@@ -50,48 +49,52 @@ def test_every_crate_declares_a_version_no_newer_than_the_pinned_stable() -> Non
         "rust"
     ]["stable"]
     plan = check.crates()
-    assert len(plan) >= 14
-    for manifest, reason in check.DEFERRED.items():
-        evidence = reason.split()[0]
-        assert (ROOT / evidence).is_file() and manifest not in dict(plan), manifest
-        assert "rust-version" not in (ROOT / manifest).read_text(encoding="utf-8"), manifest
+    packages = dict(plan)
+    assert len(packages) >= 17
+    assert "bridge/vendor/rayon-core/Cargo.toml" not in packages
+    assert "crates/evo_substrate_core/Cargo.toml" in packages
+    for path in ("engine/fuzz/Cargo.toml", "fuzz/Cargo.toml"):
+        assert packages[path] == packages["engine/Cargo.toml"]
     for manifest, version in plan:
         assert version is not None, manifest
         assert _parts(version) <= _parts(stable), (manifest, version)
-    assert "engine/Cargo.toml" in dict(plan)
-    assert not any(
-        manifest.startswith(("bridge/vendor/", "fuzz/", "engine/fuzz/")) for manifest, _ in plan
-    )
 
 
 def test_the_check_refuses_a_missing_version_and_a_failed_build(tmp_path: Path) -> None:
-    """A crate without rust-version fails at once; a build that fails with its version fails the check.
+    """Check a real crate with and without its declaration, lockfile and valid code.
 
     Parameters
     ----------
-    tmp_path : pathlib.Path
-        A scratch repository.
+    tmp_path : Path
+        Scratch repository for a dependency-free Rust library.
     """
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
-    crate = tmp_path / "a" / "Cargo.toml"
-    crate.parent.mkdir()
-    crate.write_text('[package]\nname = "a"\nversion = "0.1.0"\n', encoding="utf-8")
-    subprocess.run(["git", "-C", str(tmp_path), "add", "a/Cargo.toml"], check=True)
+    assert check.main(["--list"], root=tmp_path) == 1
+    package = tmp_path / "sample package"
+    (package / "src").mkdir(parents=True)
+    source = package / "src/lib.rs"
+    valid = "pub fn size() -> usize { 4 }"
+    source.write_text(valid, encoding="utf-8")
+    manifest = package / "Cargo.toml"
+    metadata = '[package]\nname = "sample"\nversion = "0.1.0"\nedition = "2021"\n'
+    manifest.write_text(metadata, encoding="utf-8")
+    subprocess.run(["git", "add", "sample package/Cargo.toml"], cwd=tmp_path, check=True)
     assert check.main([], root=tmp_path) == 1
-    crate.write_text(
-        '[package]\nname = "a"\nversion = "0.1.0"\nrust-version = "1.90.0"\n', encoding="utf-8"
+    stable = tomllib.loads((ROOT / "tools/toolchain_manifest.toml").read_text(encoding="utf-8"))[
+        "rust"
+    ]["stable"]
+    manifest.write_text(metadata + f'rust-version = "{stable}"\n', encoding="utf-8")
+    assert check.crates(tmp_path) == [("sample package/Cargo.toml", stable)]
+    assert check.main(["--list"], root=tmp_path) == 0
+    assert check.main([], root=tmp_path) == 1
+    assert not (package / "Cargo.lock").exists()
+    subprocess.run(
+        ["cargo", f"+{stable}", "generate-lockfile", "--offline"], cwd=package, check=True
     )
-    calls: list[list[str]] = []
-
-    def run(command: list[str], **_: Any) -> subprocess.CompletedProcess[str]:
-        calls.append(command)
-        return subprocess.CompletedProcess(command, 1 if command[0] == "cargo" else 0, "", "")
-
-    assert check.main([], run=run, root=tmp_path) == 1
-    assert calls == [
-        ["rustup", "toolchain", "install", "1.90.0", "--profile", "minimal"],
-        ["cargo", "+1.90.0", "check", "--locked", "--manifest-path", "a/Cargo.toml"],
-    ]
+    source.write_text("pub fn size() -> usize { false }", encoding="utf-8")
+    assert check.main([], root=tmp_path) == 1
+    source.write_text(valid, encoding="utf-8")
+    assert check.main([], root=tmp_path) == 0
 
 
 def test_the_engine_workflow_runs_the_msrv_check() -> None:

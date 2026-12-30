@@ -106,12 +106,42 @@ class SafetyBounds:
         return genome
 
     def is_within_bounds(self, genome: Genome) -> bool:
-        """Return whether topology dimensions fit the configured bounds."""
-        return (
-            self.min_neurons <= genome.topology.num_neurons <= self.max_neurons
-            and 1 <= genome.topology.num_layers <= self.max_layers
-            and self.min_bitstream <= genome.topology.bitstream_length <= self.max_bitstream
-        )
+        """Check the dimensions of a candidate without recording an attempt.
+
+        Parameters
+        ----------
+        genome : Genome
+            Candidate topology to inspect.
+
+        Returns
+        -------
+        bool
+            Whether the neuron, layer and bitstream counts fit their inclusive limits.
+        """
+        return all(_size_checks(genome, self))
+
+
+def _size_checks(genome: Genome, bounds: SafetyBounds) -> tuple[bool, bool, bool]:
+    """Apply the same size limits during inspection and admission.
+
+    Parameters
+    ----------
+    genome : Genome
+        Candidate to inspect.
+    bounds : SafetyBounds
+        Inclusive limits for each dimension.
+
+    Returns
+    -------
+    tuple[bool, bool, bool]
+        Results for neuron count, layer count and bitstream length in that order.
+    """
+    shape = genome.topology
+    return (
+        bounds.min_neurons <= shape.num_neurons <= bounds.max_neurons,
+        1 <= shape.num_layers <= bounds.max_layers,
+        bounds.min_bitstream <= shape.bitstream_length <= bounds.max_bitstream,
+    )
 
 
 @dataclass
@@ -135,7 +165,7 @@ class ResourceBudget:
 
 @dataclass
 class SafetyCheckResult:
-    """Result of a formal safety check on emitted Verilog/NIR."""
+    """Admission decision for a candidate genome before deployment."""
 
     genome_id: str
     passed: bool
@@ -143,13 +173,11 @@ class SafetyCheckResult:
     neuron_count_ok: bool = True
     connectivity_ok: bool = True
     bitstream_ok: bool = True
+    layer_count_ok: bool = True
 
 
 class FormalSafetyGuard:
-    """Validates emitted organisms against safety constraints before deployment.
-
-    Links to the safety_cert module for IEC 61508 compliance.
-    """
+    """Check candidate dimensions and connectivity and count each rejection once."""
 
     def __init__(self, bounds: Optional[SafetyBounds] = None) -> None:
         self.bounds = bounds or SafetyBounds()
@@ -157,23 +185,44 @@ class FormalSafetyGuard:
         self.rejected: int = 0
 
     def check(self, genome: Genome) -> SafetyCheckResult:
-        """Evaluate topology limits and update cumulative rejection counters."""
+        """Check topology limits and record one admission decision.
+
+        Parameters
+        ----------
+        genome : Genome
+            Candidate whose dimensions and connectivity must fit the configured budget.
+
+        Returns
+        -------
+        SafetyCheckResult
+            One flag per check and a description of every failed bound.
+        """
         self.checked += 1
         violations = []
-        n_ok = genome.topology.num_neurons <= self.bounds.max_neurons
-        c_ok = genome.topology.connectivity <= self.bounds.max_connectivity
-        b_ok = genome.topology.bitstream_length <= self.bounds.max_bitstream
+        shape = genome.topology
+        bounds = self.bounds
+        n_ok, layers_ok, b_ok = _size_checks(genome, bounds)
+        c_ok = shape.connectivity <= bounds.max_connectivity
 
         if not n_ok:
-            violations.append(f"neurons={genome.topology.num_neurons}>{self.bounds.max_neurons}")
+            limit = (
+                f"<{bounds.min_neurons}"
+                if shape.num_neurons < bounds.min_neurons
+                else f">{bounds.max_neurons}"
+            )
+            violations.append(f"neurons={shape.num_neurons}{limit}")
+        if not layers_ok:
+            limit = "<1" if shape.num_layers < 1 else f">{bounds.max_layers}"
+            violations.append(f"layers={shape.num_layers}{limit}")
         if not c_ok:
-            violations.append(
-                f"connectivity={genome.topology.connectivity}>{self.bounds.max_connectivity}"
-            )
+            violations.append(f"connectivity={shape.connectivity}>{bounds.max_connectivity}")
         if not b_ok:
-            violations.append(
-                f"bitstream={genome.topology.bitstream_length}>{self.bounds.max_bitstream}"
+            limit = (
+                f"<{bounds.min_bitstream}"
+                if shape.bitstream_length < bounds.min_bitstream
+                else f">{bounds.max_bitstream}"
             )
+            violations.append(f"bitstream={shape.bitstream_length}{limit}")
 
         passed = len(violations) == 0
         if not passed:
@@ -186,6 +235,7 @@ class FormalSafetyGuard:
             neuron_count_ok=n_ok,
             connectivity_ok=c_ok,
             bitstream_ok=b_ok,
+            layer_count_ok=layers_ok,
         )
 
     @property

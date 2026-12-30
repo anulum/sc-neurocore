@@ -18,8 +18,8 @@
 "crates/core_engine" = [845, 863]
 "crates/neuro_symbolic" = [469, 505]
 # Cargo instruments the test binary. Python loads a separately instrumented library.
-"crates/evo_substrate_core" = [905, 985]
-"crates/evo_substrate_core:python" = [767, 835]
+"crates/evo_substrate_core" = [960, 1040]
+"crates/evo_substrate_core:python" = [821, 890]
 "crates/spike_stats_core" = [758, 950]
 # Keep separate profiles for C symbols compiled under different test configurations.
 "crates/stochastic_doctor_core:lib" = [739, 870]

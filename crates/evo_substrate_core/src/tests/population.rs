@@ -9,8 +9,8 @@
 //! Exercise the exported runner, including generations with no parents.
 
 use crate::runner::{
-    evolve_run, EvolveConfig, FitnessResult, Genome, HallOfFame, LineageTracker, MutationConfig,
-    MutationType, Organism, ParetoFront, SafetyBounds, XorShift64,
+    evolve_run, EvolveConfig, EvolveResult, FitnessResult, Genome, HallOfFame, LineageTracker,
+    MutationConfig, MutationEngine, MutationType, Organism, ParetoFront, SafetyBounds, XorShift64,
 };
 
 #[test]
@@ -278,4 +278,131 @@ fn a_single_parent_mutates_without_a_crossover_partner_outside_industrial_mode()
         assert_eq!(child.parent_id, result.lineage[0].genome_id);
         assert_eq!(child.generation, 1);
     }
+}
+
+#[test]
+fn results_require_finite_numbers_even_when_the_input_was_finite() {
+    let mut cfg = EvolveConfig {
+        n_generations: 1,
+        pop_size: 4,
+        industrial_mode: false,
+        ..EvolveConfig::default()
+    };
+    cfg.fitness.accuracy_bias = 1e308;
+    cfg.fitness.accuracy_neuron_coef = 0.0;
+    for (weight, field) in [(2.0, "best_fitness"), (1.0, "mean_fitness")] {
+        cfg.fitness.w_accuracy = weight;
+        let input = serde_json::to_string(&cfg).unwrap();
+        let result = evolve_run(&serde_json::from_str(&input).unwrap());
+        assert_eq!(
+            serde_json::to_string(&result).unwrap_err().to_string(),
+            format!("non-finite {field} at generation 1")
+        );
+    }
+
+    cfg.fitness.accuracy_bias = 1e100;
+    let result = evolve_run(&cfg);
+    let json = serde_json::to_string(&result).unwrap();
+    let restored: EvolveResult = serde_json::from_str(&json).unwrap();
+    assert_eq!(restored.stats_per_generation[0].best_fitness, 1e100);
+    assert_eq!(restored.stats_per_generation[0].mean_fitness, 1e100);
+}
+
+#[test]
+fn selection_cannot_change_the_first_invalid_generation() {
+    let mut cfg = EvolveConfig {
+        n_generations: 4,
+        pop_size: 4,
+        industrial_mode: false,
+        crossover_prob: 0.0,
+        mutation: MutationConfig {
+            point_rate: 0.05,
+            structural_rate: 0.0,
+            duplication_rate: 0.0,
+            swap_rate: 0.0,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    cfg.fitness.accuracy_bias = 1e100;
+    cfg.fitness.accuracy_neuron_coef = 0.0;
+    cfg.fitness.w_accuracy = 1.0;
+    cfg.fitness.w_energy = 0.0;
+    cfg.fitness.w_latency = 0.0;
+    for (seed, sigma, generation) in [(2, 1e308, 1), (43, 1e306, 1), (9, 1e308, 2)] {
+        cfg.seed = seed;
+        cfg.mutation.point_sigma = sigma;
+        let snapshot = evolve_run(&cfg);
+        assert_eq!(snapshot.stats_per_generation.len(), generation);
+        assert_eq!(
+            serde_json::to_string(&snapshot).unwrap_err().to_string(),
+            format!("non-finite genome at generation {generation}")
+        );
+    }
+
+    // With the same seed the overflowing mean precedes the faulty child.
+    cfg.fitness.accuracy_bias = 1e308;
+    let snapshot = evolve_run(&cfg);
+    assert_eq!(snapshot.stats_per_generation.len(), 1);
+    assert_eq!(
+        serde_json::to_string(&snapshot).unwrap_err().to_string(),
+        "non-finite mean_fitness at generation 1"
+    );
+}
+
+#[test]
+fn non_finite_values_in_a_saved_population_cannot_turn_into_null() {
+    let mut result = evolve_run(&EvolveConfig {
+        n_generations: 1,
+        pop_size: 4,
+        ..EvolveConfig::default()
+    });
+    result.stats_per_generation[0].diversity = f64::NAN;
+    assert_eq!(
+        serde_json::to_string(&result).unwrap_err().to_string(),
+        "non-finite diversity at generation 1"
+    );
+    result.stats_per_generation[0].diversity = 0.0;
+    result.lineage[0].fitness = f64::NEG_INFINITY;
+    assert_eq!(
+        serde_json::to_string(&result).unwrap_err().to_string(),
+        "non-finite lineage.fitness at generation 0"
+    );
+    result.lineage[0].fitness = 0.0;
+    result.hall_of_fame[0].identity_deep = f64::NAN;
+    assert_eq!(
+        serde_json::to_string(&result).unwrap_err().to_string(),
+        "non-finite genome at generation 0"
+    );
+    result.hall_of_fame[0].identity_deep = 0.0;
+    result.pareto_front[0].plasticity.stdp_lr = f64::INFINITY;
+    assert_eq!(
+        serde_json::to_string(&result).unwrap_err().to_string(),
+        "non-finite genome at generation 0"
+    );
+}
+
+#[test]
+fn topology_counts_cannot_wrap_before_the_safety_check() {
+    let mut vector = Genome::default().to_vector();
+    for index in [0, 1, 4] {
+        vector[index] = f64::MAX;
+    }
+    let parent = Genome::from_vector(&vector, 0);
+    assert_eq!(parent.topology.num_neurons, i32::MAX);
+    assert_eq!(parent.topology.num_layers, i32::MAX);
+    assert_eq!(parent.topology.bitstream_length, i32::MAX);
+
+    // The second draw of seed 2 selects a structural increment of two.
+    let mut engine = MutationEngine::new(
+        MutationConfig {
+            structural_rate: 1.0,
+            max_neurons: 1024,
+            ..Default::default()
+        },
+        2,
+    );
+    let (child, _) = engine.mutate(&parent);
+    assert_eq!(child.topology.num_neurons, 1024);
+    assert_eq!(parent.topology.num_neurons, i32::MAX);
 }

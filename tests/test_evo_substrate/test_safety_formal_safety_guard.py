@@ -68,3 +68,33 @@ class TestFormalSafetyGuard:
         assert not result.bitstream_ok
         assert "connectivity=0.8>0.2" in result.violations
         assert "bitstream=128>64" in result.violations
+
+    def test_check_agrees_with_size_limits_and_counts_each_candidate_once(self) -> None:
+        """Both endpoints are valid and a single child can violate several limits."""
+        bounds = SafetyBounds(
+            min_neurons=8, max_neurons=24, max_layers=3, min_bitstream=64, max_bitstream=128
+        )
+        guard = FormalSafetyGuard(bounds)
+        child = Genome()
+        for size, layers, length in ((8, 1, 64), (24, 3, 128)):
+            child.topology.num_neurons = size
+            child.topology.num_layers = layers
+            child.topology.bitstream_length = length
+            assert bounds.is_within_bounds(child)
+            assert guard.check(child).passed
+        for size, layers, length, messages in (
+            (7, 0, 63, ["neurons=7<8", "layers=0<1", "bitstream=63<64"]),
+            (25, 4, 129, ["neurons=25>24", "layers=4>3", "bitstream=129>128"]),
+        ):
+            child.topology.num_neurons = size
+            child.topology.num_layers = layers
+            child.topology.bitstream_length = length
+            assert not bounds.is_within_bounds(child)
+            result = guard.check(child)
+            assert not result.passed and result.connectivity_ok
+            assert (
+                not result.neuron_count_ok and not result.layer_count_ok and not result.bitstream_ok
+            )
+            assert result.violations == messages
+        assert (guard.checked, guard.rejected) == (4, 2)
+        assert guard.rejection_rate == 0.5

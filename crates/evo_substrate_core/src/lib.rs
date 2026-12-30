@@ -389,8 +389,9 @@ mod python {
     /// arrives as a JSON string (matching `runner::EvolveConfig`) and the
     /// result is returned as a JSON string (matching `runner::EvolveResult`).
     /// JSON is chosen to keep the FFI surface stable across pyo3 versions
-    /// and across the Julia / Go / Mojo runners that will share the same
-    /// wire format.
+    /// and across the Julia, Go and Mojo runners. Invalid input raises
+    /// ValueError. A non-finite result raises RuntimeError naming the field
+    /// and generation, so callers never receive null in a numeric field.
     #[pyfunction]
     fn py_evolve_run(config_json: &str) -> PyResult<String> {
         let cfg: crate::runner::EvolveConfig = serde_json::from_str(config_json).map_err(|e| {

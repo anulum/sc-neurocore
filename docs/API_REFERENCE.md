@@ -31551,7 +31551,7 @@ Encodes the network topology.
 - **to_vector**()
   - Serialise topology fields in their canonical five-value order.
 - **from_vector**(v)
-  - Construct a topology gene while enforcing physical parameter bounds.
+  - Restore counts in the signed 32-bit range used by the native runners.
 
 ### Class `NeuronGene`
 Encodes neuron-level parameters (ArcaneNeuron-compatible).
@@ -31559,7 +31559,7 @@ Encodes neuron-level parameters (ArcaneNeuron-compatible).
 - **to_vector**()
   - Serialise neuron kinetics in their canonical eight-value order.
 - **from_vector**(v)
-  - Construct neuron kinetics while enforcing finite lower bounds.
+  - Reconstruct neuron kinetics from the eight values after topology.
 
 ### Class `PlasticityGene`
 Encodes plasticity rule parameters.
@@ -31567,7 +31567,7 @@ Encodes plasticity rule parameters.
 - **to_vector**()
   - Serialise plasticity fields in their canonical six-value order.
 - **from_vector**(v)
-  - Construct plasticity parameters while enforcing valid rates.
+  - Reconstruct plasticity parameters from the last six values.
 
 ### Class `Genome`
 Complete genome for an evolving SC organism.
@@ -31631,9 +31631,9 @@ Selection → Replication → Mutation → Safety Check → Deploy
 - **seed**(genome)
   - Seed the population with an initial organism.
 - **replicate**(parent)
-  - Create a mutated child from a parent.
+  - Mutate a parent and record the child if it passes the safety check.
 - **replicate_crossover**(parent_a, parent_b)
-  - Create a child via crossover of two parents.
+  - Cross two genomes and record the child if it passes the safety check.
 - **evaluate_all**(metrics_fn)
   - Evaluate fitness for all living organisms.
 - **verify_runtime_faults**(organism, config)
@@ -31641,7 +31641,7 @@ Selection → Replication → Mutation → Safety Check → Deploy
 - **select_and_cull**(survival_fraction)
   - Count each member lost to age, extinction or fitness selection once.
 - **evolve_generation**(metrics_fn)
-  - Run one full evolutionary generation.
+  - Run a generation and report its survivors and their offspring.
 - **best_organism**()
   - Return the highest-fitness living organism, if one is evaluated.
 - **best_fitness**()
@@ -31674,7 +31674,7 @@ resource exhaustion or unsafe behaviour on FPGA tiles.
 - **clamp**(genome)
   - Clamp mutable genome fields to configured deployment bounds.
 - **is_within_bounds**(genome)
-  - Return whether topology dimensions fit the configured bounds.
+  - Check the dimensions of a candidate without recording an attempt.
 
 ### Class `ResourceBudget`
 Per-organism resource constraints.
@@ -31683,17 +31683,15 @@ Per-organism resource constraints.
   - Return budget compliance and human-readable resource violations.
 
 ### Class `SafetyCheckResult`
-Result of a formal safety check on emitted Verilog/NIR.
+Admission decision for a candidate genome before deployment.
 
 
 ### Class `FormalSafetyGuard`
-Validates emitted organisms against safety constraints before deployment.
-
-Links to the safety_cert module for IEC 61508 compliance.
+Check candidate dimensions and connectivity and count each rejection once.
 
 - **__init__**(bounds)
 - **check**(genome)
-  - Evaluate topology limits and update cumulative rejection counters.
+  - Check topology limits and record one admission decision.
 - **rejection_rate**()
   - Return rejected checks divided by all completed checks.
 

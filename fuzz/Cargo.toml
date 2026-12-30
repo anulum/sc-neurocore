@@ -11,6 +11,7 @@ name = "sc-neurocore-fuzz"
 version = "0.0.0"
 publish = false
 edition = "2021"
+rust-version = "1.100.1"
 
 [package.metadata]
 cargo-fuzz = true

@@ -33,7 +33,7 @@ from sc_neurocore.evo_substrate.safety import (
     SafetyBounds,
 )
 from sc_neurocore.evo_substrate.selection import AgeRegulator
-from sc_neurocore.evo_substrate.variation import MutationEngine
+from sc_neurocore.evo_substrate.variation import MutationConfig, MutationEngine
 
 
 class TestReplicationEngine:
@@ -125,6 +125,87 @@ class TestReplicationEngine:
         assert result["generation"] == 1
         assert result["population_size"] > 0
         assert result["best_fitness"] > 0
+
+    def test_invalid_score_is_not_published(self) -> None:
+        """An unusable best score stops the run before it enters the history."""
+        engine = ReplicationEngine()
+        engine.seed(Genome())
+        with pytest.raises(RuntimeError, match="non-finite best_fitness at generation 1"):
+            engine.evolve_generation(lambda genome: {"accuracy": float("inf")})
+        assert not engine.stats_tracker.history
+
+    def test_a_finite_score_can_overflow_the_mean(self) -> None:
+        """Four survivors each score 5e307, too large to sum in a double."""
+        engine = ReplicationEngine(industrial_mode=False, max_population=8)
+        for _ in range(8):
+            engine.seed(Genome())
+        with (
+            np.errstate(over="raise"),
+            pytest.raises(RuntimeError, match="non-finite mean_fitness at generation 1"),
+        ):
+            engine.evolve_generation(lambda genome: {"accuracy": 1e308})
+        assert engine.best_fitness == 5e307
+        assert engine.generation == 1
+
+    @pytest.mark.parametrize("industrial", [False, True])
+    @pytest.mark.parametrize("gene", [float("nan"), float("inf"), float("-inf")])
+    def test_diversity_must_also_be_finite(self, gene: float, industrial: bool) -> None:
+        """Invalid distances identify the generation even under strict NumPy settings."""
+        engine = ReplicationEngine(industrial_mode=industrial, max_population=2)
+        engine.seed(Genome())
+        other = Genome()
+        other.neuron.tau_deep = gene
+        engine.seed(other)
+        with (
+            np.errstate(invalid="raise"),
+            pytest.raises(RuntimeError, match="non-finite diversity at generation 1"),
+        ):
+            engine.evolve_generation(lambda genome: {"accuracy": 0.5})
+        assert not engine.stats_tracker.history
+
+    def test_failed_mutation_does_not_create_a_birth_or_an_ancestry_record(self) -> None:
+        """A continuous gene may overflow even if the child's topology fits."""
+        config = MutationConfig(
+            point_rate=0.05,
+            point_sigma=1e306,
+            structural_rate=0.0,
+            duplication_rate=0.0,
+            swap_rate=0.0,
+        )
+        engine = ReplicationEngine(
+            mutation_engine=MutationEngine(config, rng_seed=1), max_population=2
+        )
+        parent = engine.seed(Genome())
+        with (
+            np.errstate(over="raise", invalid="raise"),
+            pytest.raises(RuntimeError, match="non-finite genome at generation 1"),
+        ):
+            engine.evolve_generation(self._metrics_fn)
+        assert engine.population == [parent]
+        assert engine.total_replications == 0
+        assert len(engine.lineage.records) == 1
+        assert not engine.stats_tracker.history
+
+    def test_extreme_topology_sizes_are_rejected_before_a_birth(self) -> None:
+        """One seed overflows a count, another produces too many layers."""
+        config = MutationConfig(
+            point_rate=0.05,
+            point_sigma=1e306,
+            structural_rate=0.0,
+            duplication_rate=0.0,
+            swap_rate=0.0,
+        )
+        for seed in (27, 28):
+            engine = ReplicationEngine(
+                mutation_engine=MutationEngine(config, rng_seed=seed), max_population=2
+            )
+            parent = engine.seed(Genome())
+            with np.errstate(over="raise", invalid="raise"):
+                result = engine.evolve_generation(self._metrics_fn)
+            assert result["children"] == 0
+            assert engine.population == [parent]
+            assert engine.safety_guard.checked == engine.safety_guard.rejected == 1
+            assert len(engine.lineage.records) == 1
 
     def test_best_organism(self) -> None:
         """The engine reports its best organism."""

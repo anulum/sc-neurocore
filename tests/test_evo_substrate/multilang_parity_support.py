@@ -79,9 +79,18 @@ def _run_subprocess(cmd: list[str], cfg_json: str, cwd: str | None = None) -> Js
         cwd=cwd,
         timeout=time_limit(600),
     )
-    if proc.returncode != 0:
-        pytest.fail(f"{cmd[0]} runner failed: {proc.stderr[:500]}")
+    try:
+        proc.check_returncode()
+    except subprocess.CalledProcessError as error:
+        error.add_note(proc.stderr[:500])
+        raise
     return cast(JsonObject, json.loads(proc.stdout))
+
+
+@pytest.fixture(params=["rust", "julia", "go", "mojo"])
+def evolve(request: pytest.FixtureRequest) -> RunEvolution:
+    """Invoke the selected compiled extension or command in a bounded child process."""
+    return cast(RunEvolution, request.getfixturevalue(f"run_{request.param}"))
 
 
 @pytest.fixture(scope="session")

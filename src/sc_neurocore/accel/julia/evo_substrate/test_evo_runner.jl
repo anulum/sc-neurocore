@@ -15,6 +15,7 @@ using .EvoSubstrateBench: benchmark_inputs, crossover_uniform, genomic_distance,
 
 using .EvoRunner: XorShift64, XorShift64_seed, next_u64!, next_f64!,
     genome_default, compute_id!, to_vector, from_vector,
+    MutationConfig, MutationEngine, mutate!,
     fitness_defaults, evaluate_fitness,
     FormalSafetyGuard, safety_defaults, check_safety!,
     evolve_run
@@ -75,6 +76,26 @@ end
     @test abs(back.plasticity.stdp_lr - 0.02) < 1e-12
 end
 
+@testset "Topology counts cannot wrap or overflow before selection" begin
+    v = to_vector(genome_default())
+    v[1], v[2], v[5] = floatmax(Float64), 1e100, Inf
+    parent = from_vector(v, Int32(0))
+    @test parent.topology.num_neurons == typemax(Int32)
+    @test parent.topology.num_layers == typemax(Int32)
+    @test parent.topology.bitstream_length == typemax(Int32)
+    for (structural, duplicate) in ((1.0, 0.0), (0.0, 1.0))
+        cfg = MutationConfig(0.0, 0.0, structural, duplicate, 0.0, Int32(1024), Int32(4))
+        child, _ = mutate!(MutationEngine(cfg, XorShift64_seed(UInt64(2))), parent)
+        @test child.topology.num_neurons == Int32(1024)
+        @test child.topology.num_layers == (duplicate == 1.0 ? 10 : typemax(Int32))
+    end
+    v[1], v[2], v[5] = -Inf, -1e100, -floatmax(Float64)
+    low = from_vector(v, Int32(0))
+    @test low.topology.num_neurons == 2
+    @test low.topology.num_layers == 1
+    @test low.topology.bitstream_length == 32
+end
+
 @testset "Genome id is 12 hex chars and deterministic" begin
     g1 = genome_default()
     g2 = genome_default()
@@ -107,8 +128,9 @@ end
     @test guard.rejected == 1
 end
 
-@testset "evolve_run is deterministic under fixed seed" begin
-    cfg = Dict(
+"""Small industrial population shared by the end-to-end runner tests."""
+function industrial_config()
+    Dict(
         "seed" => 11, "pop_size" => 8, "n_generations" => 5,
         "elitism" => 1, "survival_fraction" => 0.5, "tournament_size" => 3,
         "crossover_prob" => 0.3, "max_age" => 20, "hall_of_fame_size" => 5,
@@ -128,6 +150,10 @@ end
         ),
         "industrial_mode" => true,
     )
+end
+
+@testset "evolve_run is deterministic under fixed seed" begin
+    cfg = industrial_config()
     a = evolve_run(cfg)
     b = evolve_run(cfg)
     @test a["total_replications"] == b["total_replications"]
@@ -135,6 +161,28 @@ end
     a_ids = [g["genome_id"] for g in a["final_population"]]
     b_ids = [g["genome_id"] for g in b["final_population"]]
     @test a_ids == b_ids
+end
+
+@testset "Only finite fitness statistics enter the result" begin
+    cfg = industrial_config()
+    cfg["industrial_mode"] = false
+    cfg["pop_size"] = 4
+    cfg["n_generations"] = 1
+    fitness = cfg["fitness"]
+    fitness["accuracy_neuron_coef"] = 0.0
+    fitness["accuracy_bias"] = 1e308
+    fitness["w_accuracy"] = 2.0
+    @test_throws "non-finite best_fitness at generation 1" evolve_run(cfg)
+    fitness["w_accuracy"] = 1.0
+    @test_throws "non-finite mean_fitness at generation 1" evolve_run(cfg)
+    fitness["accuracy_neuron_coef"] = 1e308
+    fitness["w_accuracy"] = 0.0
+    @test_throws "non-finite mean_fitness at generation 1" evolve_run(cfg)
+    fitness["accuracy_neuron_coef"] = 0.0
+    fitness["accuracy_bias"] = 1e100
+    fitness["w_accuracy"] = 1.0
+    stats = only(evolve_run(cfg)["stats_per_generation"])
+    @test stats["best_fitness"] == stats["mean_fitness"] == 1e100
 end
 
 println("Julia evo_runner unit tests: all passed")

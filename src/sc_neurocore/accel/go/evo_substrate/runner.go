@@ -15,9 +15,9 @@
 // CrossoverEngine, parametric FitnessEvaluator). Same 19-D genome +
 // SHA-256 id (12 hex chars). Same JSON wire contract.
 //
-// Build via `go build -o evo_runner runner.go` from this directory;
-// the resulting binary reads an EvolveConfig JSON on stdin and writes
-// an EvolveResult JSON on stdout.
+// Run `go build -o evo_runner .` from this directory. The command
+// `./evo_runner --runner` reads an EvolveConfig as JSON on stdin and
+// writes a complete EvolveResult on stdout or a diagnostic on stderr.
 
 package main
 
@@ -164,14 +164,9 @@ func (g *Genome) toVector() [genomeDim]float64 {
 	}
 }
 
-func clampInt32(x, lo, hi int32) int32 {
-	if x < lo {
-		return lo
-	}
-	if x > hi {
-		return hi
-	}
-	return x
+// clampInt32 bounds the widened mutation before narrowing the result.
+func clampInt32(x int64, lo, hi int32) int32 {
+	return int32(min(max(x, int64(lo)), int64(hi)))
 }
 
 func clampF64(x, lo, hi float64) float64 {
@@ -184,15 +179,16 @@ func clampF64(x, lo, hi float64) float64 {
 	return x
 }
 
+// fromVector clamps counts before conversion so overflow cannot look like a small network.
 func fromVector(v *[genomeDim]float64, generation int32) Genome {
 	g := defaultGenome()
 	g.Generation = generation
 	g.Topology = TopologyGene{
-		NumNeurons:        int32(math.Max(2, math.Floor(v[0]))),
-		NumLayers:         int32(math.Max(1, math.Floor(v[1]))),
+		NumNeurons:        int32(clampF64(v[0], 2, math.MaxInt32)),
+		NumLayers:         int32(clampF64(v[1], 1, math.MaxInt32)),
 		Connectivity:      clampF64(v[2], 0.01, 1.0),
 		RecurrentFraction: clampF64(v[3], 0.0, 0.5),
-		BitstreamLength:   int32(math.Max(32, math.Floor(v[4]))),
+		BitstreamLength:   int32(clampF64(v[4], 32, math.MaxInt32)),
 	}
 	g.Neuron = NeuronGene{
 		TauFast: math.Max(0.5, v[5]), TauWork: math.Max(1.0, v[6]),
@@ -247,20 +243,19 @@ func applyPoint(cfg *MutationConfig, g *Genome, rng *XorShift64) {
 	g.Plasticity = rebuilt.Plasticity
 }
 
+// applyStructural perturbs the network size and connectivity within the configured limits.
 func applyStructural(cfg *MutationConfig, g *Genome, rng *XorShift64) {
-	deltas := []int32{-2, -1, 1, 2}
+	deltas := [...]int64{-2, -1, 1, 2}
 	delta := deltas[rng.genRange(0, 4)]
-	g.Topology.NumNeurons = clampInt32(g.Topology.NumNeurons+delta, cfg.MinNeurons, cfg.MaxNeurons)
+	g.Topology.NumNeurons = clampInt32(int64(g.Topology.NumNeurons)+delta, cfg.MinNeurons, cfg.MaxNeurons)
 	g.Topology.Connectivity = clampF64(g.Topology.Connectivity+rng.nextNormal(0.0, 0.05), 0.01, 1.0)
 }
 
+// applyDuplication adds a layer and grows the neuron count by half within the budget.
 func applyDuplication(cfg *MutationConfig, g *Genome) {
-	g.Topology.NumLayers = clampInt32(g.Topology.NumLayers+1, 1, 10)
-	scaled := int32(math.Floor(float64(g.Topology.NumNeurons) * 1.5))
-	if scaled > cfg.MaxNeurons {
-		scaled = cfg.MaxNeurons
-	}
-	g.Topology.NumNeurons = scaled
+	g.Topology.NumLayers = clampInt32(int64(g.Topology.NumLayers)+1, 1, 10)
+	scaled := int64(g.Topology.NumNeurons) * 3 / 2
+	g.Topology.NumNeurons = int32(min(scaled, int64(cfg.MaxNeurons)))
 }
 
 func applySwap(g *Genome) {
@@ -401,10 +396,11 @@ type FormalSafetyGuard struct {
 
 func (g *FormalSafetyGuard) check(genome *Genome) bool {
 	g.Checked++
-	nOK := genome.Topology.NumNeurons <= g.Bounds.MaxNeurons
-	cOK := genome.Topology.Connectivity <= g.Bounds.MaxConnectivity
-	bOK := genome.Topology.BitstreamLength <= g.Bounds.MaxBitstream
-	passed := nOK && cOK && bOK
+	shape, bounds := &genome.Topology, &g.Bounds
+	passed := bounds.MinNeurons <= shape.NumNeurons && shape.NumNeurons <= bounds.MaxNeurons &&
+		1 <= shape.NumLayers && shape.NumLayers <= bounds.MaxLayers &&
+		bounds.MinBitstream <= shape.BitstreamLength && shape.BitstreamLength <= bounds.MaxBitstream &&
+		shape.Connectivity <= bounds.MaxConnectivity
 	if !passed {
 		g.Rejected++
 	}
@@ -669,7 +665,7 @@ func pairwiseDiversity(pop []Organism) float64 {
 	return acc / count
 }
 
-// ─── Config + Result ──────────────────────────────────────────────
+// ─── Config ──────────────────────────────────────────────
 
 type EvolveConfig struct {
 	Seed                   uint64         `json:"seed"`
@@ -689,6 +685,7 @@ type EvolveConfig struct {
 	IndustrialMode         bool           `json:"industrial_mode"`
 }
 
+// GenerationStats records survivors and offspring at the end of a generation.
 type GenerationStats struct {
 	Generation       int32   `json:"generation"`
 	PopulationSize   int     `json:"population_size"`
@@ -701,6 +698,7 @@ type GenerationStats struct {
 	SafetyRejections int64   `json:"safety_rejections"`
 }
 
+// GenomeOut is the subset of a genome included in a compact JSON report.
 type GenomeOut struct {
 	GenomeID        string  `json:"genome_id"`
 	ParentID        string  `json:"parent_id"`
@@ -714,15 +712,7 @@ type GenomeOut struct {
 	TauDeep         float64 `json:"tau_deep"`
 }
 
-func toOut(g *Genome) GenomeOut {
-	return GenomeOut{
-		GenomeID: g.GenomeID, ParentID: g.ParentID, Generation: g.Generation,
-		NumNeurons: g.Topology.NumNeurons, NumLayers: g.Topology.NumLayers,
-		Connectivity: g.Topology.Connectivity, BitstreamLength: g.Topology.BitstreamLength,
-		TauFast: g.Neuron.TauFast, TauWork: g.Neuron.TauWork, TauDeep: g.Neuron.TauDeep,
-	}
-}
-
+// EvolveResult contains all generations, the final population and its history.
 type EvolveResult struct {
 	FinalPopulation    []GenomeOut       `json:"final_population"`
 	StatsPerGeneration []GenerationStats `json:"stats_per_generation"`
@@ -737,7 +727,9 @@ type EvolveResult struct {
 
 // ─── Main runner ──────────────────────────────────────────────────
 
-func evolveRun(cfg *EvolveConfig) EvolveResult {
+// EvolveRun evolves a population and returns its report. An invalid child or
+// statistic identifies the generation that failed, before another cull can run.
+func EvolveRun(cfg *EvolveConfig) (EvolveResult, error) {
 	master := newXorShift64(cfg.Seed)
 	mutator := newMutationEngine(cfg.Mutation, master.nextU64())
 	xover := newCrossoverEngine(master.nextU64())
@@ -861,6 +853,13 @@ func evolveRun(cfg *EvolveConfig) EvolveResult {
 			if !guard.check(&childGenome) {
 				continue
 			}
+			// GenomeOut only reports a subset of the genes. Check the full
+			// vector before a bad gene can contaminate pairwise diversity.
+			for _, value := range childGenome.toVector() {
+				if !finite(value) {
+					return EvolveResult{}, fmt.Errorf("non-finite genome at generation %d", gen)
+				}
+			}
 			totalReplications++
 			child := Organism{Genome: childGenome, Alive: true, BirthGeneration: gen}
 			lineage.record(&child, "replicate")
@@ -869,29 +868,31 @@ func evolveRun(cfg *EvolveConfig) EvolveResult {
 		}
 
 		bestFitness := 0.0
-		var fits []float64
+		sum, count := 0.0, 0
 		for _, o := range population {
 			if o.Fitness != nil {
-				fits = append(fits, o.Fitness.Composite)
-				if o.Fitness.Composite > bestFitness {
-					bestFitness = o.Fitness.Composite
+				score := o.Fitness.Composite
+				sum += score
+				count++
+				if score > bestFitness {
+					bestFitness = score
 				}
 			}
 		}
 		meanFitness := 0.0
-		if len(fits) > 0 {
-			s := 0.0
-			for _, f := range fits {
-				s += f
-			}
-			meanFitness = s / float64(len(fits))
+		if count > 0 {
+			meanFitness = sum / float64(count)
 		}
-		stats = append(stats, GenerationStats{
+		row := GenerationStats{
 			Generation: gen, PopulationSize: len(population),
 			BestFitness: bestFitness, MeanFitness: meanFitness,
 			Diversity: pairwiseDiversity(population), Killed: killed, Children: children,
 			Extinctions: extinction.ExtinctionCount, SafetyRejections: guard.Rejected,
-		})
+		}
+		if err := row.check(); err != nil {
+			return EvolveResult{}, err
+		}
+		stats = append(stats, row)
 	}
 
 	result := EvolveResult{
@@ -914,17 +915,21 @@ func evolveRun(cfg *EvolveConfig) EvolveResult {
 	for i := range pareto.Front {
 		result.ParetoFrontOut = append(result.ParetoFrontOut, toOut(&pareto.Front[i].Genome))
 	}
-	return result
+	return result, nil
 }
 
+// runnerMain handles one request on the standard streams.
 func runnerMain() {
 	var cfg EvolveConfig
 	if err := json.NewDecoder(os.Stdin).Decode(&cfg); err != nil {
 		fmt.Fprintln(os.Stderr, "config decode error:", err)
 		os.Exit(1)
 	}
-	result := evolveRun(&cfg)
-	if err := json.NewEncoder(os.Stdout).Encode(&result); err != nil {
+	result, err := EvolveRun(&cfg)
+	if err == nil {
+		err = result.Encode(os.Stdout)
+	}
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "result encode error:", err)
 		os.Exit(1)
 	}

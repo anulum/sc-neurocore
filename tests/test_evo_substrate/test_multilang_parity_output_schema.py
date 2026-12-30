@@ -10,6 +10,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+import json
+import subprocess
 from typing import Any
 
 import pytest
@@ -125,3 +128,56 @@ def test_go_output_schema(go_output: JsonObject) -> None:
 def test_mojo_output_schema(mojo_output: JsonObject) -> None:
     """Verify the Mojo runner using its actual result."""
     _assert_evolve_result_schema(mojo_output)
+
+
+def test_non_finite_outputs_are_refused(cfg_json: str, evolve: Callable[[str], JsonObject]) -> None:
+    """A failed run names its field and generation and emits no partial JSON.
+
+    Parameters
+    ----------
+    cfg_json : str
+        Industrial configuration used by all four runners.
+    evolve : Callable[[str], JsonObject]
+        Compiled runner that reads the JSON configuration.
+    """
+    config = json.loads(cfg_json)
+    config.update(pop_size=4, n_generations=1, industrial_mode=False)
+    fitness = config["fitness"]
+    fitness.update(w_energy=0.0, w_latency=0.0)
+    for bias, weight, coefficient, field in (
+        (1e308, 2.0, 0.0, "best_fitness"),
+        (-1e308, 2.0, 0.0, "mean_fitness"),
+        (1e308, 1.0, 0.0, "mean_fitness"),
+        # Zero times the overflowed accuracy produces NaN in the mean.
+        (1e308, 0.0, 1e308, "mean_fitness"),
+    ):
+        fitness.update(accuracy_bias=bias, w_accuracy=weight, accuracy_neuron_coef=coefficient)
+        with pytest.raises(subprocess.CalledProcessError) as failure:
+            evolve(json.dumps(config, allow_nan=False))
+        assert failure.value.stdout == ""
+        assert f"non-finite {field} at generation 1" in failure.value.stderr
+
+    fitness.update(accuracy_bias=1e100, w_accuracy=1.0, accuracy_neuron_coef=0.0)
+    (stats,) = evolve(json.dumps(config, allow_nan=False))["stats_per_generation"]
+    assert stats["best_fitness"] == stats["mean_fitness"] == 1e100
+
+    config.update(crossover_prob=0.0)
+    config["mutation"].update(
+        point_rate=0.05, structural_rate=0.0, duplication_rate=0.0, swap_rate=0.0
+    )
+    # Some genes are omitted from compact reports. A later selection can
+    # also remove the affected child. Both must preserve the first error.
+    for seed, steps, sigma, bias, field, generation in (
+        (43, 1, 1e306, 1e100, "genome", 1),
+        (43, 4, 1e306, 1e100, "genome", 1),
+        (2, 4, 1e308, 1e100, "genome", 1),
+        (9, 4, 1e308, 1e100, "genome", 2),
+        (17, 4, 1e306, 1e308, "mean_fitness", 1),
+    ):
+        config.update(seed=seed, n_generations=steps)
+        config["mutation"]["point_sigma"] = sigma
+        fitness["accuracy_bias"] = bias
+        with pytest.raises(subprocess.CalledProcessError) as mutation:
+            evolve(json.dumps(config, allow_nan=False))
+        assert mutation.value.stdout == ""
+        assert f"non-finite {field} at generation {generation}" in mutation.value.stderr

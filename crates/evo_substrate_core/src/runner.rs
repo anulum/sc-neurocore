@@ -360,9 +360,14 @@ fn apply_point(cfg: &MutationConfig, genome: &mut Genome, rng: &mut XorShift64) 
     genome.plasticity = rebuilt.plasticity;
 }
 
+/// Bound the structural increment even when a point mutation reached the largest count.
 fn apply_structural(cfg: &MutationConfig, genome: &mut Genome, rng: &mut XorShift64) {
     let delta = [-2i32, -1, 1, 2][rng.gen_range(0, 4)];
-    let new_n = (genome.topology.num_neurons + delta).clamp(cfg.min_neurons, cfg.max_neurons);
+    let new_n = genome
+        .topology
+        .num_neurons
+        .saturating_add(delta)
+        .clamp(cfg.min_neurons, cfg.max_neurons);
     genome.topology.num_neurons = new_n;
     let conn_noise = rng.next_normal(0.0, 0.05);
     genome.topology.connectivity = (genome.topology.connectivity + conn_noise).clamp(0.01, 1.0);
@@ -557,10 +562,12 @@ impl FormalSafetyGuard {
 
     pub fn check(&mut self, genome: &Genome) -> bool {
         self.checked += 1;
-        let n_ok = genome.topology.num_neurons <= self.bounds.max_neurons;
-        let c_ok = genome.topology.connectivity <= self.bounds.max_connectivity;
-        let b_ok = genome.topology.bitstream_length <= self.bounds.max_bitstream;
-        let passed = n_ok && c_ok && b_ok;
+        let shape = &genome.topology;
+        let bounds = &self.bounds;
+        let passed = (bounds.min_neurons..=bounds.max_neurons).contains(&shape.num_neurons)
+            && (1..=bounds.max_layers).contains(&shape.num_layers)
+            && (bounds.min_bitstream..=bounds.max_bitstream).contains(&shape.bitstream_length)
+            && shape.connectivity <= bounds.max_connectivity;
         if !passed {
             self.rejected += 1;
         }
@@ -890,31 +897,8 @@ impl Default for EvolveConfig {
     }
 }
 
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct GenerationStats {
-    pub generation: i32,
-    pub population_size: usize,
-    pub best_fitness: f64,
-    pub mean_fitness: f64,
-    pub diversity: f64,
-    pub killed: usize,
-    pub children: usize,
-    pub extinctions: u64,
-    pub safety_rejections: u64,
-}
-
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct EvolveResult {
-    pub final_population: Vec<Genome>,
-    pub stats_per_generation: Vec<GenerationStats>,
-    pub hall_of_fame: Vec<Genome>,
-    pub pareto_front: Vec<Genome>,
-    pub lineage: Vec<LineageRecord>,
-    pub total_replications: u64,
-    pub safety_checked: u64,
-    pub safety_rejected: u64,
-    pub extinction_count: u64,
-}
+mod result;
+pub use result::{EvolveResult, GenerationStats};
 
 // ─── Helper — mean pairwise distance on an Organism slice ─────────────
 
@@ -942,7 +926,11 @@ fn pairwise_diversity(pop: &[Organism]) -> f64 {
 
 // ─── Main entry point ────────────────────────────────────────────────
 
-/// Run the full industrial evolve loop. See module docs for scope.
+/// Run the industrial evolution loop. See the module documentation for scope.
+///
+/// If a measurement becomes non-finite, the returned state ends at that
+/// generation for diagnosis. Encoding it returns an error that names the
+/// offending field and generation. Later selection cannot hide the cause.
 pub fn evolve_run(config: &EvolveConfig) -> EvolveResult {
     let mut master_rng = XorShift64::seed_from_u64(config.seed);
     let mut mutator = MutationEngine::new(config.mutation.clone(), master_rng.next_u64());
@@ -1064,24 +1052,17 @@ pub fn evolve_run(config: &EvolveConfig) -> EvolveResult {
             children += 1;
         }
 
-        // 5. Record generation stats.
-        let best_fitness = population
-            .iter()
-            .filter_map(|o| o.fitness.as_ref())
-            .map(|f| f.composite)
-            .fold(0.0f64, f64::max);
-        let fits: Vec<f64> = population
-            .iter()
-            .filter_map(|o| o.fitness.as_ref())
-            .map(|f| f.composite)
-            .collect();
-        let mean_fitness = if fits.is_empty() {
-            0.0
-        } else {
-            fits.iter().sum::<f64>() / fits.len() as f64
-        };
-
-        result.stats_per_generation.push(GenerationStats {
+        // 5. Sum in population order, excluding unevaluated newborns.
+        let mut best_fitness = 0.0_f64;
+        let mut sum = -0.0;
+        let mut count = 0_usize;
+        for fitness in population.iter().filter_map(|o| o.fitness.as_ref()) {
+            best_fitness = best_fitness.max(fitness.composite);
+            sum += fitness.composite;
+            count += 1;
+        }
+        let mean_fitness = if count == 0 { 0.0 } else { sum / count as f64 };
+        let stats = GenerationStats {
             generation: gen,
             population_size: population.len(),
             best_fitness,
@@ -1091,7 +1072,13 @@ pub fn evolve_run(config: &EvolveConfig) -> EvolveResult {
             children,
             extinctions: extinction.extinction_count,
             safety_rejections: guard.rejected,
-        });
+        };
+        // Keep the offending genome even if it would die in the next cull.
+        let failed = stats.non_finite_field().is_some();
+        result.stats_per_generation.push(stats);
+        if failed {
+            break;
+        }
     }
 
     // Emit final state.

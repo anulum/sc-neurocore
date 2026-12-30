@@ -22,8 +22,9 @@
 #   pixi run mojo run kernels/evo_runner.mojo < evo_cfg.json > evo_result.json
 
 from std.python import Python, PythonObject
-from std.math import abs, cos, log, sqrt
+from std.math import abs, cos, isfinite, log, sqrt
 from std.collections import List
+from std.sys.terminate import exit
 
 comptime GENOME_DIM: Int = 19
 comptime EPSILON: Float64 = 1.0e-10
@@ -97,10 +98,9 @@ def max_f(a: Float64, b: Float64) -> Float64:
     return b
 
 
-def max_i(a: Int, b: Int) -> Int:
-    if a > b:
-        return a
-    return b
+def topology_size(value: Float64, minimum: Float64) -> Float64:
+    """Bound a size to the signed 32-bit range before truncating its fraction."""
+    return Float64(Int(clamp_f64(value, minimum, 2147483647.0)))
 
 
 # ─── Default genome (flat 19-D vector) ────────────────────────────
@@ -137,11 +137,11 @@ def default_vector() -> List[Float64]:
 def clamp_vector(mut v: List[Float64]):
     """Apply gene-block clamping that matches `Genome.from_vector` in
     both the Python reference and the Rust runner."""
-    v[0] = Float64(max_i(2, Int(v[0])))
-    v[1] = Float64(max_i(1, Int(v[1])))
+    v[0] = topology_size(v[0], 2.0)
+    v[1] = topology_size(v[1], 1.0)
     v[2] = clamp_f64(v[2], 0.01, 1.0)
     v[3] = clamp_f64(v[3], 0.0, 0.5)
-    v[4] = Float64(max_i(32, Int(v[4])))
+    v[4] = topology_size(v[4], 32.0)
     v[5] = max_f(0.5, v[5])
     v[6] = max_f(1.0, v[6])
     v[7] = max_f(10.0, v[7])
@@ -351,14 +351,22 @@ def penalize(
 
 def safety_check(
     v: List[Float64],
+    min_neurons: Int,
     max_neurons: Int,
-    max_connectivity: Float64,
+    max_layers: Int,
+    min_bitstream: Int,
     max_bitstream: Int,
+    max_connectivity: Float64,
 ) -> Bool:
+    """Accept offspring on either endpoint of each configured size range."""
     return (
-        Int(v[0]) <= max_neurons
-        and v[2] <= max_connectivity
+        min_neurons <= Int(v[0])
+        and Int(v[0]) <= max_neurons
+        and 1 <= Int(v[1])
+        and Int(v[1]) <= max_layers
+        and min_bitstream <= Int(v[4])
         and Int(v[4]) <= max_bitstream
+        and v[2] <= max_connectivity
     )
 
 
@@ -438,7 +446,8 @@ def genome_record(
 # ─── Main entry point ────────────────────────────────────────────
 
 
-def main() raises:
+def run() raises:
+    """Read one configuration and emit the complete report only on success."""
     var json_mod = Python.import_module("json")
     var sys_mod = Python.import_module("sys")
     var hashlib = Python.import_module("hashlib")
@@ -479,6 +488,9 @@ def main() raises:
     var w_latency = atof(String(fit_cfg["w_latency"]))
 
     var sb_cfg = cfg["safety_bounds"]
+    var sb_min_neurons = Int(atol(String(sb_cfg["min_neurons"])))
+    var sb_max_layers = Int(atol(String(sb_cfg["max_layers"])))
+    var sb_min_bitstream = Int(atol(String(sb_cfg["min_bitstream"])))
     var sb_max_neurons = Int(atol(String(sb_cfg["max_neurons"])))
     var sb_max_bitstream = Int(atol(String(sb_cfg["max_bitstream"])))
     var sb_max_connectivity = atof(String(sb_cfg["max_connectivity"]))
@@ -732,10 +744,20 @@ def main() raises:
                     min_neurons_mut, max_neurons_mut,
                 )
             safety_checked = safety_checked + 1
-            if not safety_check(child_v, sb_max_neurons, sb_max_connectivity, sb_max_bitstream):
+            if not safety_check(
+                child_v,
+                sb_min_neurons,
+                sb_max_neurons,
+                sb_max_layers,
+                sb_min_bitstream,
+                sb_max_bitstream,
+                sb_max_connectivity,
+            ):
                 safety_rejected = safety_rejected + 1
                 continue
             for k in range(GENOME_DIM):
+                if not isfinite(child_v[k]):
+                    raise Error("non-finite genome at generation " + String(gen))
                 pop_flat[slot * GENOME_DIM + k] = child_v[k]
             ids[slot] = compute_id(child_v, hashlib)
             if mtype == String("crossover"):
@@ -769,6 +791,14 @@ def main() raises:
         var mean_fit: Float64 = 0.0
         if survivors > 0:
             mean_fit = sum_fit / Float64(survivors)
+        if not isfinite(best_fit):
+            raise Error("non-finite best_fitness at generation " + String(gen))
+        if not isfinite(mean_fit):
+            raise Error("non-finite mean_fitness at generation " + String(gen))
+        var diversity = population_diversity(pop_flat, current_size)
+        if not isfinite(diversity):
+            raise Error("non-finite diversity at generation " + String(gen))
+
         # Build dict by setitem because Python.dict kwargs mix Float/Int
         # remains rejected by the current compiler.
         var g_stats = json_mod.loads("{}")
@@ -776,7 +806,7 @@ def main() raises:
         g_stats["population_size"] = current_size
         g_stats["best_fitness"] = best_fit
         g_stats["mean_fitness"] = mean_fit
-        g_stats["diversity"] = population_diversity(pop_flat, current_size)
+        g_stats["diversity"] = diversity
         g_stats["killed"] = killed
         g_stats["children"] = children
         g_stats["extinctions"] = extinction_count
@@ -818,4 +848,15 @@ def main() raises:
     result["safety_checked"] = safety_checked
     result["safety_rejected"] = safety_rejected
     result["extinction_count"] = extinction_count
-    print(json_mod.dumps(result))
+    print(json_mod.dumps(result, allow_nan=False))
+
+
+def main() raises:
+    """Keep the JSON stream empty if a calculation or conversion fails."""
+    try:
+        run()
+    except error:
+        var stderr = Python.import_module("sys").stderr
+        _ = stderr.write(String(error) + "\n")
+        _ = stderr.flush()
+        exit(1)
