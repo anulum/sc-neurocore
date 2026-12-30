@@ -251,7 +251,9 @@ class ReplicationEngine:
                 parent = survivors[i]
                 partner = survivors[(i + 1) % len(survivors)] if len(survivors) > 1 else None
 
-            if parent is None:
+            # Named invariant (owner ruling 2026-12-30)
+            # The loop runs only for survivors. Both selectors return one of them.
+            if parent is None:  # pragma: no cover - named invariant
                 continue
 
             child_added: Optional[Organism] = None

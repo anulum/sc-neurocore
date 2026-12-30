@@ -9,12 +9,45 @@
 using Test
 
 include("evo_runner.jl")
+include("evo_substrate_bench.jl")
+
+using .EvoSubstrateBench: benchmark_inputs, crossover_uniform, genomic_distance, point_mutation!
 
 using .EvoRunner: XorShift64, XorShift64_seed, next_u64!, next_f64!,
     genome_default, compute_id!, to_vector, from_vector,
     fitness_defaults, evaluate_fitness,
     FormalSafetyGuard, safety_defaults, check_safety!,
     evolve_run
+
+@testset "The comparison uses nineteen values and fixed noise" begin
+    left, right, mask, noise = benchmark_inputs()
+    @test left ≈ collect(1:19) ./ 10
+    @test right ≈ collect(1:19) ./ 5
+    @test findall(!iszero, mask) == collect(2:2:18)
+    @test noise == fill(0.01, 19)
+end
+
+@testset "The kernels preserve an empty input" begin
+    left, right, mask, noise = benchmark_inputs(0)
+    @test genomic_distance(left, right) == 0.0
+    @test isempty(crossover_uniform(left, right, mask))
+    @test isempty(point_mutation!(left, mask, noise))
+end
+
+@testset "The timing kernels select the second coordinate of each pair" begin
+    for dimension in (1, 2, 19)
+        left, right, mask, noise = benchmark_inputs(dimension)
+        child = crossover_uniform(left, right, mask)
+        mutated = point_mutation!(copy(left), mask, noise)
+
+        @test findall(!iszero, mask) == collect(2:2:dimension)
+        @test child[1:2:end] == right[1:2:end]
+        @test child[2:2:end] == left[2:2:end]
+        @test mutated[1:2:end] == left[1:2:end]
+        selected = left[2:2:end]
+        @test mutated[2:2:end] == selected .+ 0.01 .* (abs.(selected) .+ 1e-8)
+    end
+end
 
 @testset "XorShift64 PRNG" begin
     r = XorShift64_seed(UInt64(7))

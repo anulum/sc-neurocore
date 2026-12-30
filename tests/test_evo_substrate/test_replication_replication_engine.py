@@ -10,8 +10,6 @@
 
 from __future__ import annotations
 
-from typing import Any, cast
-
 import numpy as np
 import pytest
 import sc_neurocore.evo_substrate.evo_substrate as evo_mod
@@ -245,26 +243,28 @@ class TestReplicationEngine:
             f"{first.genome.genome_id}x{second.genome.genome_id}"
         )
 
-    def test_industrial_generation_continues_when_tournament_returns_no_parent(self) -> None:
-        """A generation continues when no parent is selected."""
+    @pytest.mark.parametrize(
+        ("industrial", "seed", "crossover"), [(False, 3, False), (True, 42, False), (True, 3, True)]
+    )
+    def test_a_single_survivor_supplies_every_parent(
+        self, industrial: bool, seed: int, crossover: bool
+    ) -> None:
+        """A lone survivor supplies the parent and both sides of any crossover."""
+        engine = ReplicationEngine(
+            max_population=2,
+            industrial_mode=industrial,
+            mutation_engine=MutationEngine(rng_seed=seed),
+        )
+        survivor = engine.seed(Genome())
+        parent_id = survivor.genome.genome_id
 
-        class NoParentTournament:
-            def select(
-                self,
-                population: list[Organism],
-                rng: np.random.Generator,
-            ) -> None:
-                return None
+        result = engine.evolve_generation(self._metrics_fn)
 
-        re = ReplicationEngine(max_population=4)
-        re.tournament = cast(Any, NoParentTournament())
-        for _ in range(2):
-            re.seed(Genome())
-
-        result = re.evolve_generation(lambda genome: {"accuracy": 0.7})
-
-        assert result["children"] == 0
-        assert result["population_size"] == 2
+        assert (result["killed"], result["children"], result["population_size"]) == (0, 1, 2)
+        parent, child = engine.population
+        assert parent is survivor
+        assert child is not survivor
+        assert child.genome.parent_id == (f"{parent_id}x{parent_id}" if crossover else parent_id)
 
     def test_industrial_generation_continues_when_no_parent_survives(self) -> None:
         """A generation without survivors cannot select a parent or create a child."""

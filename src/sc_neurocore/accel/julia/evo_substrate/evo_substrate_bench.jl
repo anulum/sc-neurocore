@@ -24,7 +24,10 @@ Matches `sc_neurocore.evo_substrate.evo_substrate.genomic_distance` exactly:
 
 module EvoSubstrateBench
 
+export benchmark_inputs
+
 const EPSILON = 1e-10
+const BENCHMARK_DIMENSION = 19
 
 """Scale-invariant L1 distance between two real vectors."""
 function genomic_distance(a::AbstractVector{<:Real},
@@ -91,15 +94,30 @@ function population_diversity(population::AbstractMatrix{<:Real})
 end
 
 """
-Run a micro-benchmark over the three kernels; prints Julia wall times in
-nanoseconds per call. Invoked from
-`benchmarks/bench_evo_substrate_multilang.py` via a Julia subprocess.
+    benchmark_inputs(d::Int = 19)
+
+Build the two parent vectors, crossover and mutation mask, and noise used
+in the five-language comparison. The first coordinate comes from the
+second parent. The second comes from the first parent and receives noise
+in the mutation benchmark. The pattern repeats in each pair.
 """
-function run_benchmark(; iters::Int = 100_000, d::Int = 19)
+function benchmark_inputs(d::Int = BENCHMARK_DIMENSION)
     a = collect(1:d) .* 0.1
     b = collect(1:d) .* 0.2
-    mask = UInt8.([i % 2 for i in 1:d])
+    mask = UInt8.(iseven.(eachindex(a)))
     noise = fill(0.01, d)
+    return a, b, mask, noise
+end
+
+"""
+    run_benchmark(; iters::Int = 100_000, d::Int = 19)
+
+Time the three kernels on the shared vectors from `benchmark_inputs`.
+Return and print the elapsed nanoseconds per call for the comparison
+in `benchmarks/bench_evo_substrate_multilang.py`.
+"""
+function run_benchmark(; iters::Int = 100_000, d::Int = BENCHMARK_DIMENSION)
+    a, b, mask, noise = benchmark_inputs(d)
 
     # Warm-up one iteration each so Julia's JIT doesn't skew the numbers.
     genomic_distance(a, b)

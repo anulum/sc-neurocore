@@ -134,18 +134,17 @@ records to establish which tests ran and whether they passed.
 
 ## Parent selection in the evolution engine
 
-The `parent is None` guard in `ReplicationEngine.evolve_generation` is
-still measured. An empty population makes no selection. Otherwise the
-direct path indexes a survivor and the industrial path selects a member
-of the same population. An empty tournament input raises before a parent
-can be returned. No supported selector has returned a missing parent.
+`ReplicationEngine.evolve_generation` takes a snapshot of the survivors
+before it creates children. If nobody survives, the loop makes no draw.
+Direct selection takes a survivor by index. A tournament chooses among
+members of the same snapshot and rejects an empty input with `ValueError`.
 
-`test_selected_parents_belong_to_the_surviving_population` and
-`test_industrial_generation_continues_when_no_parent_survives` exercise
-these paths in `tests/test_evo_substrate/test_replication_replication_engine.py`.
-The older test that replaces the tournament can enter the guard. Its
-hit provides no evidence about the behaviour of a real tournament.
-This guard has no coverage exclusion.
+With one survivor, direct selection has no partner. A tournament can
+select the same individual twice. The tests check the child's recorded
+parentage for mutation and crossover, then check a larger population
+where some individuals die. The engine keeps the defensive check for
+a missing parent. The coverage report excludes that check because
+neither selection method can return a missing parent.
 
 ## Licensed guards
 
@@ -220,6 +219,7 @@ is impossible. A single reference with this label supplies both checks.
 | `src/sc_neurocore/network/sc_compte_wm_backends.py` | `_command` | The public function refuses every name that is not one of the five runtimes, runs Python and Mojo in its own process and sends only the three others here. | `tests/test_sc_compte_wm_backends.py::test_public_status_reports_every_runtime_active_without_auto_fallback`, `tests/test_sc_compte_wm_backends.py::test_explicit_backends_execute_exact_five_step_custody` |
 | `src/sc_neurocore/_native/core_engine_bridge.py` | `_mask_trailing_words` | The two public functions that cut a stream answer for an empty one themselves, whichever of the two it is, and hand over at least one word. | `tests/test_native/test_core_engine_bridge_native_delegation.py::test_empty_streams_have_no_correlation_and_no_quotient` |
 | `src/sc_neurocore/_native/core_engine_bridge.py` | `_python_lfsr_encode_packed` | The seed is refused outside 1 to 65535. A whole period passes each of these states once, so the register never holds 0. | `tests/test_native/test_core_engine_bridge_native_delegation.py::test_a_whole_period_fires_once_for_every_state_below_the_threshold` |
+| `src/sc_neurocore/evo_substrate/replication.py` | `evolve_generation` | The loop draws parents only from a nonempty snapshot of survivors. Both selection methods return a member of that snapshot. | `tests/test_evo_substrate/test_replication_replication_engine.py::TestReplicationEngine::test_industrial_generation_continues_when_no_parent_survives`, `tests/test_evo_substrate/test_replication_replication_engine.py::TestReplicationEngine::test_a_single_survivor_supplies_every_parent`, `tests/test_evo_substrate/test_replication_replication_engine.py::TestReplicationEngine::test_selected_parents_belong_to_the_surviving_population`, `tests/test_evo_substrate/test_tournament_selector_contracts.py::test_tournament_select_rejects_empty_population` |
 
 The inventory also pins older pragmas that predate these licences. They keep
 their recorded place there and are not listed here.
