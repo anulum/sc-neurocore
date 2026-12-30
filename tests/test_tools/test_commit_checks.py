@@ -104,10 +104,12 @@ def test_documentation_check_fails_when_ruff_is_unavailable(tmp_path: Path) -> N
         timeout=time_limit(600),
     )
     python = environment / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    # The event of a hosted run belongs to another checkout than the one made here.
+    local = {key: value for key, value in os.environ.items() if not key.startswith("GITHUB_")}
     result = subprocess.run(
         [str(python), "-B", "-m", "tools.docstring_policy_guard", "--repo", str(root)],
         cwd=REPO_ROOT,
-        env={**os.environ, "PYTHONPATH": str(REPO_ROOT)},
+        env={**local, "PYTHONPATH": str(REPO_ROOT)},
         capture_output=True,
         text=True,
         timeout=time_limit(600),
