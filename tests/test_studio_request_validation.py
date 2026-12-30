@@ -66,6 +66,36 @@ def test_unpaired_unicode_in_rejected_requests_remains_422(
         assert "\\\\ud" in response.text
 
 
+@pytest.mark.parametrize("mark", ["%0A", "%09", "%0D"])
+@pytest.mark.parametrize("place", ["oper{}ator", "{}operator", "operator{}"])
+def test_identity_routes_hide_input_for_every_path_that_reaches_them(
+    client: TestClient, mark: str, place: str
+) -> None:
+    """A line break or a tab in the name of a user does not bring the rejected input back."""
+    response = client.post(
+        f"/api/studio/identity/browser-users/{place.format(mark)}/password",
+        json={"password": {"nested": "correct horse"}, "note": "battery staple"},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"]
+    assert all("input" not in item and "ctx" not in item for item in response.json()["detail"])
+    assert "correct horse" not in response.text
+    assert "battery staple" not in response.text
+
+
+@pytest.mark.parametrize("mark", ["%0A", "%09", "%0D"])
+@pytest.mark.parametrize("path", ["/api/studio/auth{}/login", "/api/studio/auth/login{}"])
+def test_a_line_break_or_a_tab_in_the_name_of_a_route_reaches_no_route(
+    client: TestClient, mark: str, path: str
+) -> None:
+    """The router takes the path as it was sent, so such a request is not a login."""
+    response = client.post(path.format(mark), json={"username": "operator"})
+
+    assert response.status_code in {404, 405}
+    assert "operator" not in response.text
+
+
 def test_validation_preserves_valid_unicode_and_nested_values(client: TestClient) -> None:
     """Normal Unicode and nested JSON values retain their field-error input."""
     value = {"váhy 🧠": ["neurón", 1, True, None]}

@@ -220,7 +220,9 @@ async def request_validation_error_handler(request: Request, exc: Exception) -> 
         # only for RequestValidationError, and Starlette calls a handler only for its
         # registered class and its subclasses; the check narrows the declared Exception type.
         raise exc  # pragma: no cover - named invariant
-    identity_request = request.url.path.startswith(("/api/studio/auth/", "/api/studio/identity/"))
+    # The router compares this path. ``request.url`` leaves out its tabs and line breaks.
+    routed_path: str = request.scope["path"]
+    identity_request = routed_path.startswith(("/api/studio/auth/", "/api/studio/identity/"))
     errors = []
     for error in exc.errors():
         safe_error = dict(error)
