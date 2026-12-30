@@ -10,13 +10,16 @@
 
 from __future__ import annotations
 
-from types import SimpleNamespace
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pytest
 
-import sc_neurocore.bridges.dna_mapper as dna_mapper
 from sc_neurocore.bridges.dna_mapper import (
     BitstreamToDNA,
     CrossHybridizationChecker,
@@ -26,6 +29,112 @@ from sc_neurocore.bridges.dna_mapper import (
     GateType,
     NUPACKInterface,
 )
+from tools.host_limits import time_limit
+
+_NUPACK_STANDIN_MODULE = '''
+"""Self-written stand-in for the optional ``nupack`` module (dispatch wiring only)."""
+
+from __future__ import annotations
+
+import numpy as np
+
+CALLS: dict[str, list[dict[str, object]]] = {"model": [], "strand": []}
+
+
+class Model:
+    """Record thermodynamic model parameters forwarded by ``NUPACKInterface``."""
+
+    def __init__(self, *, material: str, celsius: float, sodium: float) -> None:
+        self.material = material
+        self.celsius = celsius
+        self.sodium = sodium
+        CALLS["model"].append(
+            {"material": material, "celsius": celsius, "sodium": sodium}
+        )
+
+
+class Strand:
+    """Record strand sequence and name forwarded by ``NUPACKInterface``."""
+
+    def __init__(self, sequence: str, *, name: str) -> None:
+        self.sequence = sequence
+        self.name = name
+        CALLS["strand"].append({"sequence": sequence, "name": name})
+
+
+class _MFEResult:
+    """Stand-in minimum free energy prediction item."""
+
+    def __init__(self, energy: float, structure: str) -> None:
+        self.energy = energy
+        self.structure = structure
+
+
+class _PairMatrix:
+    """Stand-in equilibrium pair-probability matrix container."""
+
+    def to_array(self) -> np.ndarray:
+        return np.array([[0.0, 0.25], [0.25, 0.0]])
+
+
+def mfe(*, strands: list[Strand], model: Model) -> list[_MFEResult]:
+    """Return a deterministic stand-in MFE prediction."""
+    assert len(strands) == 1
+    assert model.material == "dna"
+    return [_MFEResult(-3.5, "()")]
+
+
+def pairs(*, strands: list[Strand], model: Model) -> _PairMatrix:
+    """Return a deterministic stand-in pair-probability matrix."""
+    assert len(strands) == 1
+    assert model.material == "dna"
+    return _PairMatrix()
+'''
+
+_NUPACK_STANDIN_CHILD_PROGRAM = """
+import json
+import nupack
+from sc_neurocore.bridges.dna_mapper import NUPACKInterface
+
+interface = NUPACKInterface(temperature_c=25.0, na_concentration_M=0.5)
+energy, structure = interface.compute_mfe("AT")
+probs = interface.compute_pair_probabilities("AT").tolist()
+print(json.dumps({
+    "has_nupack": interface.has_nupack,
+    "mfe": [energy, structure],
+    "probs": probs,
+    "calls": nupack.CALLS,
+}))
+"""
+
+
+def _run_with_nupack_standin(folder: Path) -> dict[str, Any]:
+    """Run ``NUPACKInterface`` in a child interpreter with a stand-in ``nupack.py`` on ``PYTHONPATH``.
+
+    Parameters
+    ----------
+    folder : Path
+        Temporary directory holding the self-written stand-in ``nupack.py``.
+
+    Returns
+    -------
+    dict[str, Any]
+        JSON wiring report printed by the child interpreter.
+    """
+    source = Path(__file__).resolve().parents[2] / "src"
+    pythonpath = os.pathsep.join([str(source), str(folder)])
+    child = subprocess.run(
+        [sys.executable, "-c", _NUPACK_STANDIN_CHILD_PROGRAM],
+        cwd=folder,
+        env={**os.environ, "PYTHONPATH": pythonpath},
+        capture_output=True,
+        text=True,
+        timeout=time_limit(300),
+        check=False,
+    )
+    assert child.returncode == 0, child.stderr
+    report: dict[str, Any] = json.loads(child.stdout)
+    return report
 
 
 class TestNUPACKInterface:
@@ -72,37 +181,46 @@ class TestNUPACKInterface:
         with pytest.raises(ValueError, match="invalid bases"):
             interface.compute_mfe("ACGX")
 
-    def test_nupack_backend_path_uses_module_contract(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """With NUPACK present, its model results are used."""
+    def test_nupack_dispatch_wiring_uses_authorised_standin_module(self, tmp_path: Path) -> None:
+        """Check optional NUPACK dispatch wiring with an owner-authorised stand-in.
 
-        class FakeModel:
-            def __init__(self, **kwargs: object) -> None:
-                self.kwargs = kwargs
+        This is a child-process stand-in wiring test, not an installed-library
+        integration test: it checks only import-time detection and the ``Model``,
+        ``Strand``, ``mfe``, and ``pairs`` calls made by ``NUPACKInterface``
+        against a temporary self-written ``nupack.py`` stand-in.
 
-        class FakeStrand:
-            def __init__(self, sequence: str, name: str) -> None:
-                self.sequence = sequence
-                self.name = name
+        Authorised exception: the owner decided on 2026-12-29T05:00:45Z
+        (reaffirmed on 2026-12-30T07:13:06Z; maintainers' coordination record
+        kept outside the public tree) to keep the optional ``nupack``
+        dependency while authorising this stand-in because NUPACK 4 is
+        distributed by Caltech under a non-commercial academic licence rather
+        than standard PyPI and ships no Python 3.14 wheels for this host.
 
-        class FakePairs:
-            def to_array(self) -> np.ndarray[Any, Any]:
-                return np.array([[0.0, 0.25], [0.25, 0.0]])
+        Nearest real evidence: ``test_fallback_predicts_intramolecular_pairing``,
+        ``test_fallback_rejects_invalid_bases_and_handles_empty_or_unpairable_sequences``,
+        and the ``test_validate_design*`` tests in this module run the real
+        built-in nearest-neighbour thermodynamic fallback and
+        ``CrossHybridizationChecker`` on this host without stand-ins or
+        monkeypatching. No installed external NUPACK 4 run exists on this host;
+        that absence remains an explicit limitation.
+        """
+        # Owner-authorised stand-in (2026-12-29T05:00:45Z): exercises only
+        # child-process import/dispatch wiring, never an installed NUPACK run.
+        (tmp_path / "nupack.py").write_text(_NUPACK_STANDIN_MODULE, encoding="utf-8")
 
-        fake_nupack = SimpleNamespace(
-            Model=FakeModel,
-            Strand=FakeStrand,
-            mfe=lambda strands, model: [SimpleNamespace(energy=-3.5, structure="()")],
-            pairs=lambda strands, model: FakePairs(),
-        )
-        monkeypatch.setattr(dna_mapper, "_HAS_NUPACK", True)
-        monkeypatch.setattr(dna_mapper, "nupack", fake_nupack)
-        interface = NUPACKInterface(temperature_c=25.0, na_concentration_M=0.5)
+        seen = _run_with_nupack_standin(tmp_path)
 
-        assert interface.has_nupack is True
-        assert interface.compute_mfe("AT") == (-3.5, "()")
-        assert np.allclose(interface.compute_pair_probabilities("AT"), [[0.0, 0.25], [0.25, 0.0]])
+        assert seen["has_nupack"] is True
+        assert seen["mfe"] == [-3.5, "()"]
+        assert np.allclose(seen["probs"], [[0.0, 0.25], [0.25, 0.0]])
+        assert seen["calls"]["model"] == [
+            {"material": "dna", "celsius": 25.0, "sodium": 0.5},
+            {"material": "dna", "celsius": 25.0, "sodium": 0.5},
+        ]
+        assert seen["calls"]["strand"] == [
+            {"sequence": "AT", "name": "query"},
+            {"sequence": "AT", "name": "query"},
+        ]
 
     def test_validate_design(
         self,
