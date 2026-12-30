@@ -4,53 +4,204 @@
 // © Code 2020–2026 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
-// SC-NeuroCore — Studio project state snapshot helper tests
+// SC-NeuroCore — Saving and reopening Studio experiments
+// @vitest-environment happy-dom
+
+import type { Window } from "happy-dom";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+
+import { startCandidateTestServer, type CandidateTestServer } from "./candidateTestServer";
+import { seedFromInput } from "./simulationSeed";
+import { useStudioStore } from "./stores/studio";
 
 import { defaultEquationIrConfiguration } from "./equationIrConfig";
-import { describe, expect, it } from "vitest";
-
 import { studioExperimentKey, studioTrainingKey } from "./studioExperimentKey";
 import { readEventTrainingData } from "./studioEventTrainingData";
 import eventData from "./studioEventTrainingData.fixture.json";
-import { StudioRequestError } from "./api/client";
+import { listProjectRevisions, loadProject, saveProject } from "./api/client";
 import {
-  studioProjectDeletedListedState,
-  hasNothingToBranchFrom,
-  isChangedRevision,
-  isReplacedProject,
-  studioProjectSavedFrom,
-  studioProjectFailureState,
-  studioProjectListLoadedState,
   studioProjectRestoreState,
-  studioProjectRevisionFromLoadResponse,
-  studioProjectSaveFailureState,
   studioProjectSaveState,
-  studioProjectSavedState,
-  studioProjectSignedOutState,
   studioProjectStateFromLoadResponse,
-  type StudioProjectSnapshotInput,
   type StudioProjectStateSnapshot,
   type StudioProjectTrainingConfig,
 } from "./studioProjectState";
 
-const fallbackTrainingConfig: StudioProjectTrainingConfig = {
-  dataset: "synthetic",
-  epochs: 10,
-  batch_size: 64,
-  lr: 0.001,
-  hidden: [128],
-  timesteps: 25,
-  surrogate: "atan_surrogate",
-  learn_beta: false,
-  learn_threshold: false,
-};
+const dom = window as unknown as Window;
+const headers = dom.happyDOM.settings.fetch.requestHeaders;
+let server: CandidateTestServer | undefined;
+
+beforeAll(async () => {
+  server = await startCandidateTestServer();
+  dom.happyDOM.setURL(server.origin);
+  dom.happyDOM.settings.fetch.requestHeaders = [{
+    url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api\//, headers: { "Sec-Fetch-Site": "same-origin" },
+  }];
+});
+
+afterAll(async () => {
+  dom.happyDOM.settings.fetch.requestHeaders = headers;
+  await server?.stop();
+});
+
+const get = useStudioStore.getState;
+const initial = get();
+const fallbackTrainingConfig: StudioProjectTrainingConfig = initial.trainingConfig;
+let workspace: StudioProjectStateSnapshot;
+let editor: ReturnType<typeof get>;
+
+// Save the open work through the editor once. Each case starts from exactly that
+// revision and takes a separate copy, including the graph and the unfinished draft.
+beforeAll(async () => {
+  const work = authored();
+  useStudioStore.setState({ ...work, modelQFormat: "" });
+  get().setCandidateDraft('{"name": "Draft", "model": ');
+  expect(await get().saveProjectToServer("open-editor")).toBeNull();
+  editor = get();
+  expect(editor.projectRevision).toMatchObject({ name: "open-editor", revision: 1 });
+  const document = await loadProject("open-editor", 1);
+  expect(document.state).toStrictEqual(work);
+  workspace = studioProjectSaveState(studioProjectStateFromLoadResponse(document, fallbackTrainingConfig));
+  expect(workspace).toStrictEqual(work);
+});
+
+afterEach(() => { useStudioStore.setState(editor, true); });
+
+/** Return a detached copy of the state read from the service. */
+function snapshot(): StudioProjectStateSnapshot {
+  return structuredClone(workspace);
+}
 
 /**
- * A stored workspace.
+ * Store a workspace through the public API and read the same immutable revision.
+ * This route can also hold work by another client that the editor cannot use.
  *
- * @returns The fixture.
+ * @param state - Workspace submitted by the other client.
+ * @param expected - Expected decoded fields when the wire preserves a large seed as bigint.
+ * @returns The name and the unmodified load response.
  */
-function snapshot(): StudioProjectStateSnapshot {
+async function persisted(state: Record<string, unknown>, expected = state) {
+  const name = crypto.randomUUID();
+  const saved = await saveProject(name, state);
+  const document = await loadProject(name, saved.revision);
+  expect(document).toMatchObject({ revision: 1, project_id: saved.project_id, state_sha256: saved.state_sha256 });
+  expect(document.state).toStrictEqual(expected);
+  return { name, document };
+}
+
+/**
+ * Read the state from a persisted workspace.
+ *
+ * @param state - Inputs from this or an earlier release.
+ * @returns The settings the editor would restore.
+ */
+async function reopened(state: Record<string, unknown>): Promise<StudioProjectStateSnapshot> {
+  return studioProjectStateFromLoadResponse((await persisted(state)).document, fallbackTrainingConfig);
+}
+
+it("keeps the last readable revision and the draft when a fractional seed is saved", async () => {
+  const name = "fractional-seed";
+  useStudioStore.setState({ ...snapshot(), seed: 7 });
+  expect(await get().saveProjectToServer(name)).toBeNull();
+  const saved = await loadProject(name);
+  expect(saved).toMatchObject({ revision: 1, state: { seed: 7 } });
+  const pointer = structuredClone(get().projectRevision);
+  useStudioStore.setState({ seed: seedFromInput("0.5"), duration: 419 });
+  await get().runSimulation();
+  const simulationError = get().error;
+  expect(simulationError).toMatch(/seed/i);
+  const report = await get().saveProjectToServer(name);
+  const latest = await loadProject(name);
+  expect(studioProjectStateFromLoadResponse(latest, initial.trainingConfig).seed).toBe(7);
+  expect({ report, revision: latest.revision, state: latest.state }).toEqual({
+    report: "Enter a whole simulation seed from 0 to 9223372036854775807, or leave it empty.", revision: 1, state: saved.state,
+  });
+  expect(get().projectSaveNotice).toEqual({ name, message: report, captureFailed: true });
+  expect(get().error).toBe(simulationError);
+  expect(get().projectRevision).toEqual(pointer);
+  expect(get().seed).toBe(0.5);
+  expect(get().duration).toBe(419);
+
+  useStudioStore.setState({ seed: seedFromInput("9223372036854775807") });
+  expect(await get().saveProjectToServer(name)).toBeNull();
+  expect(get().projectSaveNotice).toBeNull();
+  expect(get().error).toBe(simulationError);
+  const corrected = await loadProject(name);
+  expect(corrected).toMatchObject({ revision: 2, state: { seed: 9223372036854775807n, duration: 419 } });
+  expect(studioProjectStateFromLoadResponse(corrected, initial.trainingConfig).seed).toBe(9223372036854775807n);
+  expect(await loadProject(name, 1)).toStrictEqual(saved);
+});
+
+it.each([
+  { fault: "negative seed", seed: "-1" },
+  { fault: "seed in scientific notation", seed: "1e3" },
+  { fault: "seed of 2^63", seed: "9223372036854775808" },
+])("needs a correction before creating a project with a $fault", async ({ seed }) => {
+  const name = crypto.randomUUID();
+  useStudioStore.setState({ seed: seedFromInput(seed), trial: "fresh" });
+  const report = await get().saveProjectToServer(name);
+  expect(report).toBe("Enter a whole simulation seed from 0 to 9223372036854775807, or leave it empty.");
+  expect(get().projectSaveNotice).toEqual({ name, message: report, captureFailed: true });
+  expect(get().projectRevision).toBe(editor.projectRevision);
+  expect(String(get().seed)).toBe(seed);
+  await expect(loadProject(name)).rejects.toMatchObject({ status: 404 });
+});
+
+it("keeps both stores intact when the sine frequency is zero", async () => {
+  const name = crypto.randomUUID();
+  const sessions = get().savedSessions;
+  useStudioStore.setState({ frequencyHz: 0, protocol: "sine" });
+  const report = await get().saveProjectToServer(name);
+  expect(report).toBe("Saved simulation frequency must be finite and positive");
+  expect(get().projectSaveNotice).toEqual({ name, message: report, captureFailed: true });
+  expect(get().saveSession(name)).toEqual({
+    status: "failed", captureFailed: true, message: `The current workspace could not be captured: ${report}`,
+  });
+  expect(get().savedSessions).toBe(sessions);
+  expect(get().frequencyHz).toBe(0);
+  await expect(loadProject(name)).rejects.toMatchObject({ status: 404 });
+});
+
+it.each([
+  { setting: "legacy", saved: {}, restored: "Q8.8" },
+  { setting: "explicit", saved: { modelQFormat: "Q16.16" }, restored: "Q16.16" },
+])("recovers the earlier revision with $setting precision without rewriting the bad head", async ({ setting, saved, restored }) => {
+  const name = "earlier-" + setting;
+  const freshName = "recovered-" + setting;
+  // This deterministic equation takes no seed. The older editor nevertheless saved the invalid draft.
+  const first = { ...snapshot(), ...saved, seed: null, odeInit: { v: 0.75 }, duration: 5 };
+  const good = await saveProject(name, first);
+  const latest = await saveProject(name, { ...first, seed: seedFromInput("0.5") }, 1, good.project_id);
+  const revisions = await listProjectRevisions(name);
+  expect(revisions.revisions.map(row => [row.revision, row.state_sha256])).toEqual([
+    [1, good.state_sha256], [2, latest.state_sha256],
+  ]);
+  await get().loadProjectFromServer(name);
+  expect(get().error).toBe("Saved simulation seed must be a non-negative integer below 2^63");
+  expect(get().projectRevision).toBe(editor.projectRevision);
+
+  await get().loadProjectFromServer(name, 1);
+  expect(get().projectRevision).toMatchObject({ name, revision: 1, stateSha256: good.state_sha256 });
+  expect(get().seed).toBeNull();
+  await expect.poll(() => get().isSimulating || get().simulationQueued).toBe(false);
+  expect(get().error).toBeNull();
+  expect(get().result).toMatchObject({ dt: 0.05, n_steps: 100, spikes: [] });
+  // With zero drive and a 10 ms time constant, v(5 ms) = v(0) exp(−1/2).
+  expect(get().result?.states.v?.at(-1)).toBeCloseTo(0.75 * Math.exp(-0.5), 2);
+
+  // A saved ODE without a precision choice opens at the editor's Q8.8 default.
+  expect(get().modelQFormat).toBe(restored);
+  expect(await get().saveProjectToServer(freshName)).toBeNull();
+  const copy = await loadProject(freshName);
+  expect(copy.project_id).not.toBe(good.project_id);
+  expect(copy.state).toStrictEqual({ ...first, modelQFormat: restored });
+  expect(await listProjectRevisions(name)).toStrictEqual(revisions);
+  expect(await loadProject(name)).toMatchObject({ revision: 2, state_sha256: latest.state_sha256, state: { seed: 0.5 } });
+  expect((await loadProject(name, 1)).state).toStrictEqual(first);
+});
+
+/** The experiment entered in the editor, with a draft still in progress. */
+function authored(): StudioProjectStateSnapshot {
   return {
     sourceMode: "ode",
     equations: ["dv/dt = -v / tau"],
@@ -106,83 +257,130 @@ function snapshot(): StudioProjectStateSnapshot {
   };
 }
 
-describe("Studio project state helpers", () => {
-  it("stores both catalogue compiler choices and rejects damaged explicit values", () => {
+describe("Studio project settings", () => {
+  it("stores both catalogue compiler choices and rejects damaged explicit values", async () => {
     const authored = {
       ...snapshot(), sourceMode: "model" as const, selectedModelName: "AdExNeuron",
       modelIntegrator: "rk4", modelQFormat: "Q16.16",
     };
     const saved = studioProjectSaveState(authored);
     expect(saved).toMatchObject({ modelIntegrator: "rk4", modelQFormat: "Q16.16" });
-    const restored = studioProjectStateFromLoadResponse({ state: saved }, fallbackTrainingConfig);
+    const restored = await reopened(saved);
     expect(studioProjectRestoreState(restored)).toMatchObject({ modelIntegrator: "rk4", modelQFormat: "Q16.16" });
-    expect(() => studioProjectStateFromLoadResponse(
-      { state: { ...saved, modelQFormat: null } }, fallbackTrainingConfig,
-    )).toThrow("Saved RTL Q-format must be a non-empty option.");
+    await expect(reopened({ ...saved, modelQFormat: null })).rejects.toThrow("Saved RTL Q-format must be a non-empty option.");
   });
 
-  it.each(["model", "ode"] as const)("preserves the %s experiment identity through save and reopen", (sourceMode) => {
-    for (const seed of [null, 0, 424242, 2 ** 63 - 1024]) {
-      for (const trial of ["replay", "fresh"] as const) {
+  for (const sourceMode of ["model", "ode"] as const) {
+    for (const trial of ["replay", "fresh"] as const) {
+      it.each([
+        { label: "default", seed: null },
+        { label: "zero", seed: 0 },
+        { label: "explicit", seed: 424242 },
+        { label: "2^63 minus 1024", seed: 2 ** 63 - 1024 },
+        { label: "maximum", seed: 9223372036854775807n },
+      ])(`keeps the ${sourceMode} ${trial} experiment identity with the $label seed`, async ({ seed }) => {
         const original = { ...snapshot(), sourceMode, seed, trial };
         const saved = studioProjectSaveState(original);
-        const restored = studioProjectStateFromLoadResponse({ state: saved }, fallbackTrainingConfig);
         expect(saved).toMatchObject({ frequencyHz: 37, seed, trial });
+        const direct = studioProjectStateFromLoadResponse({ state: saved }, fallbackTrainingConfig);
+        expect(studioExperimentKey(direct)).toBe(studioExperimentKey(original));
+        expect(studioProjectSaveState(studioProjectRestoreState(direct))).toStrictEqual(saved);
+        const expected = { ...saved, seed: seed === 2 ** 63 - 1024 ? 9223372036854774784n : seed };
+        const { document } = await persisted(saved, expected);
+        const restored = studioProjectStateFromLoadResponse(document, fallbackTrainingConfig);
         expect(studioExperimentKey(restored)).toBe(studioExperimentKey(original));
-        expect(studioProjectSaveState(studioProjectRestoreState(restored))).toEqual(saved);
-      }
+        expect(studioProjectSaveState(studioProjectRestoreState(restored))).toStrictEqual(expected);
+      });
     }
-  });
+  }
 
-  it("keeps how spikes are counted, and reads a project from before there was a choice as it was counted", () => {
-    const reopened = (state: unknown) => studioProjectStateFromLoadResponse({ state }, fallbackTrainingConfig).detection;
+  it("keeps crossing detection and uses level detection in a legacy workspace", async () => {
     const saved = studioProjectSaveState({ ...snapshot(), reset: "", detection: "crossing" });
-    expect(reopened(saved)).toBe("crossing");
+    expect((await reopened(saved)).detection).toBe("crossing");
     const { detection, ...earlier } = saved;
-    expect([detection, reopened(earlier), reopened({ ...earlier, detection: null })]).toEqual(["crossing", "level", "level"]);
-    expect(() => reopened({ ...earlier, detection: "edge" })).toThrow("in a way that is not known here");
+    expect(detection).toBe("crossing");
+    expect((await reopened(earlier)).detection).toBe("level");
+    expect((await reopened({ ...earlier, detection: null })).detection).toBe("level");
+    await expect(reopened({ ...earlier, detection: "edge" })).rejects.toThrow("in a way that is not known here");
   });
 
-  it("takes equations and rules over several lines as they are stored, without a remark among the equations", () => {
+  it("takes equations and rules over several lines as they are stored, without a remark among the equations", async () => {
     const written = { ...snapshot(), equations: [" dv/dt =\r\n2", "# note"], threshold: "v >\n1 ", reset: "v = 0;\r\nw = 1" };
-    expect(studioProjectStateFromLoadResponse({ state: written }, fallbackTrainingConfig))
+    expect(await reopened(written))
       .toMatchObject({ equations: [" dv/dt =\r\n2"], threshold: "v >\n1 ", reset: "v = 0;\r\nw = 1" });
   });
 
-  it("opens legacy revisions with explicit experiment defaults instead of the editor's later values", () => {
+  it("opens legacy revisions with explicit experiment defaults instead of the editor's later values", async () => {
     const legacy: Record<string, unknown> = { ...snapshot() };
     delete legacy.frequencyHz;
     delete legacy.seed;
     delete legacy.trial;
-    expect(studioProjectStateFromLoadResponse({ state: legacy }, fallbackTrainingConfig))
+    expect(await reopened(legacy))
       .toMatchObject({ frequencyHz: 10, seed: null, trial: "replay" });
   });
 
+  const frequency = "Saved simulation frequency must be finite and positive";
+  const seed = "Saved simulation seed must be a non-negative integer below 2^63";
+  const trial = "Saved simulation trial must be replay or fresh";
+
+  // JSON cannot carry any of these three numbers. Exercise the consumer with
+  // each original value so that a null cannot take the place of a refusal.
   it.each([
-    { frequencyHz: 0 }, { frequencyHz: -1 }, { frequencyHz: Number.NaN },
-    { frequencyHz: Number.POSITIVE_INFINITY }, { frequencyHz: "37" }, { frequencyHz: null },
-    { seed: -1 }, { seed: 0.5 }, { seed: Number.POSITIVE_INFINITY }, { seed: 2 ** 63 },
-    { seed: "424242" }, { seed: false }, { trial: "independent" }, { trial: null },
-  ])("refuses an explicitly malformed saved experiment without changing it: %j", (patch) => {
+    { fault: "a NaN frequency", patch: { frequencyHz: Number.NaN }, reason: frequency },
+    { fault: "an infinite frequency", patch: { frequencyHz: Number.POSITIVE_INFINITY }, reason: frequency },
+    { fault: "an infinite seed", patch: { seed: Number.POSITIVE_INFINITY }, reason: seed },
+  ])("refuses $fault in memory without changing the input", ({ patch, reason }) => {
     const state = { ...snapshot(), ...patch };
-    const before = { ...state };
-    expect(() => studioProjectStateFromLoadResponse({ state }, fallbackTrainingConfig))
-      .toThrow(/^Saved simulation /);
-    expect(state).toEqual(before);
+    const before = structuredClone(state);
+    expect(() => studioProjectStateFromLoadResponse({ state }, fallbackTrainingConfig)).toThrow(new Error(reason));
+    expect(state).toStrictEqual(before);
+  });
+
+  it.each([
+    { fault: "a zero frequency", patch: { frequencyHz: 0 }, reason: frequency },
+    { fault: "a negative frequency", patch: { frequencyHz: -1 }, reason: frequency },
+    { fault: "a frequency in text", patch: { frequencyHz: "37" }, reason: frequency },
+    { fault: "a null frequency", patch: { frequencyHz: null }, reason: frequency },
+    { fault: "a negative seed", patch: { seed: -1 }, reason: seed },
+    { fault: "a fractional seed", patch: { seed: 0.5 }, reason: seed },
+    { fault: "a seed at the excluded upper bound", patch: { seed: 2 ** 63 }, reason: seed },
+    { fault: "a seed in text", patch: { seed: "424242" }, reason: seed },
+    { fault: "a Boolean seed", patch: { seed: false }, reason: seed },
+    { fault: "an unknown trial", patch: { trial: "independent" }, reason: trial },
+    { fault: "a null trial", patch: { trial: null }, reason: trial },
+  ])("refuses $fault on disk without replacing the open experiment", async ({ patch, reason }) => {
+    const state = { ...snapshot(), duration: 77, ...patch };
+    const before = structuredClone(state);
+    expect(() => studioProjectStateFromLoadResponse({ state }, fallbackTrainingConfig)).toThrow(new Error(reason));
+    expect(state).toStrictEqual(before);
+    const expected = "seed" in patch && patch.seed === 2 ** 63 ? { ...before, seed: 2n ** 63n } : before;
+    const { name, document } = await persisted(state, expected);
+    const copy = structuredClone(document);
+    expect(() => studioProjectStateFromLoadResponse(document, fallbackTrainingConfig)).toThrow(new Error(reason));
+    expect(document).toStrictEqual(copy);
+
+    get().setCandidateDraft('{"name": "edited before opening"');
+    const draft = structuredClone(studioProjectSaveState(get()));
+    const { graphContextToken, projectRevision, projectOpened, projectSaveResult } = get();
+    expect(get().error).toBeNull();
+    await get().loadProjectFromServer(name, 1);
+    expect(get().error).toBe(reason);
+    expect(get().projectRevision).toBe(projectRevision);
+    expect(get().projectOpened).toBe(projectOpened);
+    expect(get().projectSaveResult).toBe(projectSaveResult);
+    expect(get().graphContextToken).toBe(graphContextToken);
+    expect(studioProjectSaveState(get())).toStrictEqual(draft);
+    expect(await loadProject(name)).toStrictEqual(copy);
   });
 
   it("builds the complete project save snapshot", () => {
     expect(studioProjectSaveState(snapshot())).toEqual(snapshot());
   });
 
-  it("builds a project save snapshot from a wider store state object", () => {
-    const widerState: StudioProjectSnapshotInput & { error: string | null; isSimulating: boolean } = {
-      ...snapshot(),
-      error: "ignored",
-      isSimulating: true,
-    };
-
-    expect(studioProjectSaveState(widerState)).toEqual(snapshot());
+  it("keeps the open experiment but leaves runtime flags and errors out of the saved state", () => {
+    const wider = { ...get(), error: "ignored", isSimulating: true };
+    expect(studioProjectSaveState(wider)).toStrictEqual(snapshot());
+    expect(studioProjectSaveState(get())).toStrictEqual(snapshot());
   });
 
   it("restores project state and preserves finite zero current", () => {
@@ -199,33 +397,30 @@ describe("Studio project state helpers", () => {
     expect(restored.graphProjections).toHaveLength(1);
   });
 
-  it("keeps a declared criterion across save and load, and drops one this build cannot judge", () => {
+  it("keeps a declared criterion across save and load, and drops one this build cannot judge", async () => {
     const declared = { metric: "val_loss" as const, threshold: 0.8, rationale: "below 0.8" };
     const state = snapshot();
     const saved = { ...state, trainingConfig: { ...state.trainingConfig, preregistration: declared } };
-    expect(studioProjectStateFromLoadResponse({ state: saved }, fallbackTrainingConfig)
-      .trainingConfig.preregistration).toEqual(declared);
+    expect((await reopened(saved)).trainingConfig.preregistration).toEqual(declared);
     const unjudgeable = { ...state, trainingConfig: { ...state.trainingConfig, preregistration: {
       metric: "val_accuracy", threshold: 4, rationale: "",
     } } };
-    expect(studioProjectStateFromLoadResponse({ state: unjudgeable }, fallbackTrainingConfig)
-      .trainingConfig).not.toHaveProperty("preregistration");
+    expect((await reopened(unjudgeable)).trainingConfig).not.toHaveProperty("preregistration");
   });
 
-  it("keeps a conversion run's kind across save and load and drops an unknown one", () => {
+  it("keeps a conversion run's kind across save and load and drops an unknown one", async () => {
     const state = snapshot();
     const conversion = { ...state, trainingConfig: {
       ...state.trainingConfig, model_kind: "qcfs_conversion", target_profile: "loihi2",
     } };
-    const restored = studioProjectStateFromLoadResponse({ state: conversion }, fallbackTrainingConfig).trainingConfig;
+    const restored = (await reopened(conversion)).trainingConfig;
     expect(restored.model_kind).toBe("qcfs_conversion");
     expect(restored.target_profile).toBe("loihi2");
     const unknown = { ...state, trainingConfig: { ...state.trainingConfig, model_kind: "ann" } };
-    expect(studioProjectStateFromLoadResponse({ state: unknown }, fallbackTrainingConfig)
-      .trainingConfig).not.toHaveProperty("model_kind");
+    expect((await reopened(unknown)).trainingConfig).not.toHaveProperty("model_kind");
   });
 
-  it("defaults malformed loaded state fields without accepting invalid numeric records", () => {
+  it("defaults malformed fields from memory without accepting non-finite numbers", () => {
     const restored = studioProjectStateFromLoadResponse({
       state: {
         sourceMode: "bad",
@@ -281,266 +476,74 @@ describe("Studio project state helpers", () => {
     });
   });
 
-  it.each([{ graphPopulations: [{ id: "p1" }, null] }, { graphProjections: "bad" },
-    { graphPopulations: null }, { graphProjections: null }])("refuses unreadable explicit graph input instead of dropping scientific fields: %j", (patch) => {
+  it.each([
+    { fault: "a population list with a null entry", patch: { graphPopulations: [{ id: "p1" }, null] } },
+    { fault: "a text projection list", patch: { graphProjections: "bad" } },
+    { fault: "a null population list", patch: { graphPopulations: null } },
+    { fault: "a null projection list", patch: { graphProjections: null } },
+  ])("refuses $fault without dropping stored scientific fields", async ({ patch }) => {
     const state = { ...snapshot(), ...patch };
     const before = structuredClone(state);
     expect(() => studioProjectStateFromLoadResponse({ state }, fallbackTrainingConfig)).toThrow("Saved graph input is unreadable");
-    expect(state).toEqual(before);
+    await expect(reopened(state)).rejects.toThrow("Saved graph input is unreadable");
+    expect(state).toStrictEqual(before);
   });
 
-  it("restores the fallback architecture when a saved hidden-layer field is not a list", () => {
-    const restored = studioProjectStateFromLoadResponse({ state: {
+  it("restores the fallback architecture when a saved hidden-layer field is not a list", async () => {
+    const restored = await reopened({
       trainingConfig: { ...fallbackTrainingConfig, hidden: "64,32" },
-    } }, fallbackTrainingConfig);
+    });
     expect(restored.trainingConfig.hidden).toEqual(fallbackTrainingConfig.hidden);
     expect(restored.equationIrConfig).toEqual(defaultEquationIrConfiguration());
   });
 
-  it("keeps each stored candidate draft that carries text, exactly as typed", () => {
-    const restored = studioProjectStateFromLoadResponse(
-      { state: { candidates: [{ text: '{"name": ' }, { text: 7 }, "loose", null, { text: "" }] } },
-      fallbackTrainingConfig,
-    );
+  it("keeps each stored candidate draft that carries text, exactly as typed", async () => {
+    const restored = await reopened({ candidates: [{ text: '{"name": ' }, { text: 7 }, "loose", null, { text: "" }] });
     expect(restored.candidates).toEqual([{ text: '{"name": ' }, { text: "" }]);
-    expect(
-      studioProjectStateFromLoadResponse({ state: { candidates: "x" } }, fallbackTrainingConfig)
-        .candidates,
-    ).toEqual([]);
+    expect((await reopened({ candidates: "x" })).candidates).toEqual([]);
   });
 
-  it("builds project persistence store patches", () => {
-    const saved = {
-      evidence_classification: "project_workspace" as const,
-      name: "demo",
-      project_sha256: "a".repeat(64),
-      parent_revision: 2,
-      revision: 3,
-      saved_at: 1782028800,
-      schema_version: "studio.project-save.v1" as const,
-      state_sha256: "b".repeat(64),
-      version: "studio.project.v1",
-      project_id: "c".repeat(64),
-    };
-    const summaries = [{
-      name: "demo",
-      revision: 3,
-      revision_count: 3,
-      saved_at: 1782028800,
-      version: "studio.project.v1",
-      project_id: "c".repeat(64),
-    }];
-
-    expect(studioProjectSavedState(saved)).toEqual({
-      projectRevision: { name: saved.name, revision: 3, projectId: "c".repeat(64), stateSha256: "b".repeat(64) },
-      projectSaveResult: saved,
-    });
-    expect(studioProjectListLoadedState(summaries)).toEqual({ serverProjects: summaries });
+  it("opens a fresh graph context for each restore without carrying a simulation result", () => {
     const reopened = studioProjectRestoreState(snapshot());
-    expect(studioProjectSaveState(reopened)).toEqual(snapshot());
+    expect(studioProjectSaveState(reopened)).toStrictEqual(snapshot());
     expect(reopened.graphSimResult).toBeNull();
     expect(reopened.graphContextToken).not.toBe(studioProjectRestoreState(snapshot()).graphContextToken);
-    expect(studioProjectFailureState(new Error("storage offline"), "fallback")).toEqual({
-      error: "storage offline",
-    });
-    expect(studioProjectFailureState("bad", "fallback")).toEqual({ error: "fallback" });
-    expect(studioProjectFailureState(new Error(""), "fallback")).toEqual({ error: "fallback" });
   });
 });
-
-describe("the revision and the project an editor saves from", () => {
-  const opened = { name: "demo", revision: 4, projectId: "c".repeat(64), stateSha256: "b".repeat(64) };
-
-  it("are the ones it loaded, for the workspace it loaded", () => {
-    expect(studioProjectSavedFrom(opened, "demo")).toBe(opened);
-  });
-
-  it("are absent under a different name, so a save-as claims a new workspace", () => {
-    // Sending revision 4 under "copy" would refuse a legitimate first save of
-    // a workspace that does not exist yet.
-    expect(studioProjectSavedFrom(opened, "copy")).toBeNull();
-  });
-
-  it("are absent before anything is loaded", () => {
-    expect(studioProjectSavedFrom(null, "demo")).toBeNull();
-  });
-
-  it("come back from a load response, the project and the digest of the state only when the response names them", () => {
-    const project = "c".repeat(64), state = "b".repeat(64), of = (answer: unknown) => studioProjectRevisionFromLoadResponse(answer, "demo");
-    expect(of({ revision: 7, project_id: project, state_sha256: state, state: {} }))
-      .toEqual({ name: "demo", revision: 7, projectId: project, stateSha256: state });
-    for (const missing of [undefined, null, 7]) {
-      expect(of({ revision: 7, project_id: missing, state_sha256: state })).toEqual({ name: "demo", revision: 7, projectId: null, stateSha256: state });
-      expect(of({ revision: 7, project_id: project, state_sha256: missing })).toEqual({ name: "demo", revision: 7, projectId: project, stateSha256: null });
-    }
-  });
-
-  it("are null when the response carries no usable revision", () => {
-    // A legacy payload, an error body, or a nonsense number: the editor then
-    // saves as if the workspace were new, and the server decides.
-    expect(studioProjectRevisionFromLoadResponse({ state: {} }, "demo")).toBeNull();
-    expect(studioProjectRevisionFromLoadResponse({ revision: 0 }, "demo")).toBeNull();
-    expect(studioProjectRevisionFromLoadResponse({ revision: 1.5 }, "demo")).toBeNull();
-    expect(studioProjectRevisionFromLoadResponse("not a document", "demo")).toBeNull();
-  });
-});
-
-describe("a refused save", () => {
-  it("reports the conflict in words and says nothing was overwritten", () => {
-    const conflict = new StudioRequestError(
-      "the workspace moved to revision 5 while you were editing revision 3; reload and reapply your change.",
-      409,
-      { actual_revision: 5, error: "workspace_conflict", expected_revision: 3 },
-    );
-
-    expect(studioProjectSaveFailureState(conflict)).toEqual({
-      error:
-        "the workspace moved to revision 5 while you were editing revision 3; "
-        + "reload and reapply your change. Choose an unused project name to save this draft.",
-      // No workspace or revision was supplied, so there is nothing to keep it
-      // from — the field says so rather than guessing a divergence point.
-      refusedEdit: null,
-    });
-  });
-
-  it("carries where the refused edit diverged from, so it can be kept", () => {
-    const conflict = new StudioRequestError(
-      "the workspace moved to revision 5 while you were editing revision 3; reload and reapply your change.",
-      409,
-      { actual_revision: 5, error: "workspace_conflict", expected_revision: 3 },
-    );
-
-    expect(studioProjectSaveFailureState(conflict, "column", 3).refusedEdit).toEqual({
-      name: "column",
-      baseRevision: 3,
-    });
-  });
-
-  it("offers no branch from a project that is gone from its name, and says what the service advises", () => {
-    const reason = "this name no longer holds the project that was opened; save the work under another name.";
-    const replaced = new StudioRequestError(reason, 409, { error: "workspace_replaced", reason });
-    expect(isReplacedProject(replaced)).toBe(true);
-    expect(studioProjectSaveFailureState(replaced, "column", 3)).toEqual({ error: reason });
-    for (const other of [
-      new StudioRequestError("moved on", 409, { error: "workspace_conflict" }), new StudioRequestError("taken", 409, null),
-      new Error(reason), "workspace_replaced",
-    ]) expect([isReplacedProject(other), hasNothingToBranchFrom(other)]).toEqual([false, false]);
-    expect(hasNothingToBranchFrom(replaced)).toBe(true);
-    const missing = new StudioRequestError("Project 'column' revision 3 not found", 404, "Project 'column' revision 3 not found");
-    expect([isReplacedProject(missing), hasNothingToBranchFrom(missing)]).toEqual([false, true]);
-  });
-
-  it("offers nothing to keep when the failure was not a conflict", () => {
-    const unavailable = new StudioRequestError("busy", 503, {});
-
-    expect(studioProjectSaveFailureState(unavailable, "column", 3).refusedEdit).toBeUndefined();
-  });
-
-  it("tells the editor a busy workspace can simply be saved again", () => {
-    const busy = new StudioRequestError(
-      "another writer held workspace 'demo' for longer than 10.0 seconds; "
-      + "nothing was written, so the same save can be retried.",
-      503,
-      { error: "workspace_busy", name: "demo", reason: "busy", timeout_seconds: 10 },
-    );
-
-    expect(studioProjectSaveFailureState(busy)).toEqual({
-      error:
-        "another writer held workspace 'demo' for longer than 10.0 seconds; "
-        + "nothing was written, so the same save can be retried.",
-    });
-  });
-
-  it("falls back to the ordinary failure message for anything else", () => {
-    expect(studioProjectSaveFailureState(new Error("network down"))).toEqual({
-      error: "network down",
-    });
-    expect(studioProjectSaveFailureState("nonsense")).toEqual({ error: "Project save failed" });
-  });
-});
-
-describe("a refused comment", () => {
-  it("asks for the revision to be opened again only when it holds another state than the one read", () => {
-    const reason = "revision 1 no longer holds the state that this comment is about; open it again and write a new comment. Nothing was added.";
-    expect(isChangedRevision(new StudioRequestError(reason, 409, { error: "workspace_review_state_changed", reason }))).toBe(true);
-    for (const other of [
-      new StudioRequestError("this name holds another project", 409, { error: "workspace_replaced" }),
-      new StudioRequestError("taken", 409, null), new Error(reason), "workspace_review_state_changed",
-    ]) expect(isChangedRevision(other)).toBe(false);
-  });
-});
-
-describe("the recoverable trash", () => {
-  it("is carried into state as the server listed it", () => {
-    const deleted = [{ deleted_at: 1782028800, name: "demo", token: "demo.1782028800000" }];
-
-    expect(studioProjectDeletedListedState(deleted)).toEqual({ deletedProjects: deleted });
-  });
-
-  it("is empty rather than absent when nothing is deleted", () => {
-    expect(studioProjectDeletedListedState([])).toEqual({ deletedProjects: [] });
-  });
-});
-
-describe("the project names at sign-out", () => {
-  it("are forgotten with the failures of their lists, and the work on screen stays", () => {
-    const signedIn = {
-      ...snapshot(),
-      ...studioProjectListLoadedState([
-        { name: "demo", revision: 3, revision_count: 3, project_id: "p", saved_at: 1782028800, version: "studio.project.v1" },
-      ]),
-      ...studioProjectDeletedListedState([
-        { deleted_at: 1782028800, name: "old demo", token: "old-demo.1782028800000" },
-      ]),
-      serverProjectsError: "The projects could not be listed.",
-      deletedProjectsError: "The deleted projects could not be listed.",
-      projectOpenNotice: 'The project "demo" was not opened.',
-      reviewDrafts: { "alice demo 3": { body: "Not sent yet" } },
-    };
-
-    expect({ ...signedIn, ...studioProjectSignedOutState() }).toEqual({
-      ...snapshot(),
-      serverProjects: [],
-      deletedProjects: [],
-      serverProjectsError: null,
-      deletedProjectsError: null,
-      projectOpenNotice: null,
-      reviewDrafts: {},
-    });
-  });
-});
-
 
 describe("event training workspace custody", () => {
-  it("retains the backend-produced portable input and replay settings through JSON save/load", () => {
+  it("retains the backend-produced portable input and replay settings through JSON save/load", async () => {
     const original = snapshot();
     const training = { ...original.trainingConfig, dataset: "nmnist", timesteps: 4,
       seed: 7, max_grad_norm: 0, event_data: readEventTrainingData(eventData, "nmnist", 4) };
     const saved = studioProjectSaveState({ ...original, trainingConfig: training });
-    const loaded: unknown = JSON.parse(JSON.stringify({ state: saved }));
-    const restored = studioProjectStateFromLoadResponse(loaded, fallbackTrainingConfig);
+    const restored = await reopened(saved);
     expect(restored.trainingConfig).toEqual(training);
     expect(studioTrainingKey(restored.trainingConfig)).toBe(studioTrainingKey(training));
     expect(studioTrainingKey(training)).not.toBeNull();
   });
-});
 
+  it.each([
+    { fault: "negative seed", patch: { seed: -1 } },
+    { fault: "seed above the 32-bit range", patch: { seed: 2 ** 32 } },
+    { fault: "fractional seed", patch: { seed: 0.5 } },
+    { fault: "negative gradient norm", patch: { max_grad_norm: -1 } },
+    { fault: "gradient norm in text", patch: { max_grad_norm: "1" } },
+  ])("refuses a saved training $fault", async ({ patch }) => {
+    await expect(reopened({ trainingConfig: { ...fallbackTrainingConfig, ...patch } })).rejects.toThrow("invalid");
+  });
 
-it("refuses saved replay settings and event windows that cannot be honoured", () => {
-  for (const patch of [{ seed: -1 }, { seed: 2 ** 32 }, { seed: 0.5 },
-    { max_grad_norm: -1 }, { max_grad_norm: "1" }]) {
-    expect(() => studioProjectStateFromLoadResponse({ state: {
-      trainingConfig: { ...fallbackTrainingConfig, ...patch },
-    } }, fallbackTrainingConfig)).toThrow("invalid");
-  }
-  expect(() => studioProjectStateFromLoadResponse({ state: {
-    trainingConfig: { ...fallbackTrainingConfig, dataset: "nmnist", event_data: eventData },
-  } }, fallbackTrainingConfig)).toThrow("incompatible");
-});
+  it("refuses saved event windows that cannot be honoured", async () => {
+    await expect(reopened({
+      trainingConfig: { ...fallbackTrainingConfig, dataset: "nmnist", event_data: eventData },
+    })).rejects.toThrow("incompatible");
+  });
 
-
-it("retains a complete event fallback when a workspace has no training block", () => {
-  const fallback = { ...fallbackTrainingConfig, dataset: "nmnist", timesteps: 4,
-    event_data: readEventTrainingData(eventData, "nmnist", 4), seed: 0, max_grad_norm: 0 };
-  expect(studioProjectStateFromLoadResponse({}, fallback).trainingConfig).toEqual(fallback);
+  it("retains a complete event fallback when a workspace has no training block", async () => {
+    const fallback = { ...fallbackTrainingConfig, dataset: "nmnist", timesteps: 4,
+      event_data: readEventTrainingData(eventData, "nmnist", 4), seed: 0, max_grad_norm: 0 };
+    expect(studioProjectStateFromLoadResponse({}, fallback).trainingConfig).toEqual(fallback);
+    const { document } = await persisted({ current: 0 });
+    expect(studioProjectStateFromLoadResponse(document, fallback).trainingConfig).toEqual(fallback);
+  });
 });

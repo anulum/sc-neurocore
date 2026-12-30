@@ -2035,8 +2035,10 @@ The Randomness seed control supplies the explicit seed; it does not also add a `
 model or resetting its defaults clears the explicit seed; in replay mode
 this uses the model's default. For older saved projects with a parameter seed,
 the control shows the saved value; editing or clearing it removes the legacy parameter
-binding. Invalid seed values are submitted for the server's normal refusal,
-without rounding or clamping. Model-specific seed domains still apply.
+binding. Simulation requests pass invalid seed values to the server for
+refusal without rounding or clamping. Model-specific seed domains still apply.
+When saving a project or a browser session, the editor asks you to correct an
+invalid seed before it writes the work. Clearing the field uses the default.
 
 Seeds are edited as decimal text so large integers are never rounded by a
 numeric input. Simulation seeds span 0 through 9223372036854775807; workspace,

@@ -351,8 +351,8 @@ export interface StudioState extends StudioSettledEquations {
   error: string | null;
   /** The latest failed attempt at a workflow stage, with the experiment it failed under. */
   stageFailure: StudioStageFailure | null;
-  /** Feedback belonging to a specific server project save. */
-  projectSaveNotice: { name: string; message: string } | null;
+  /** Advice about the current draft (captureFailed) or a refusal by the named project. */
+  projectSaveNotice: { name: string; message: string; captureFailed?: true } | null;
   /** Why a project that was asked for was not opened, until it is dismissed or the next one is asked for. */
   projectOpenNotice: string | null;
   /** Why the example that was chosen last was not opened, or null. */

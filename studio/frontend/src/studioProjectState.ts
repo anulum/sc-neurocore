@@ -164,6 +164,27 @@ export interface StudioProjectFailureStatePatch {
 }
 
 /**
+ * Refuse an experiment the editor could not reopen, before either store writes it.
+ *
+ * Keep this check at the save actions. The editor and the simulation request
+ * must still carry the exact draft, including a seed the user is correcting.
+ *
+ * @param input - The simulation settings in the open workspace.
+ * @throws {Error} When a frequency, trial or seed cannot be read back.
+ */
+export function requireRestorableExperiment(
+  input: Pick<StudioProjectSnapshotInput, "frequencyHz" | "trial" | "seed">,
+): void {
+  simulationFrequencyValue(input.frequencyHz);
+  simulationTrialValue(input.trial);
+  try {
+    readSimulationSeed(input.seed);
+  } catch {
+    throw new Error("Enter a whole simulation seed from 0 to 9223372036854775807, or leave it empty.");
+  }
+}
+
+/**
  * Take a snapshot of the store, for saving.
  *
  * @param input - What the store holds.

@@ -17,6 +17,7 @@ import {
   deleteProject as apiDeleteProject,
 } from "../api/client";
 import {
+  requireRestorableExperiment,
   studioProjectSaveState,
   studioProjectDeletedListedState,
   studioProjectSavedFrom,
@@ -43,17 +44,27 @@ import type { StudioRefusedEdit, StudioState, StudioStoreActions } from "./studi
 export type StudioProjectActions = Pick<StudioStoreActions,
   "saveProjectToServer" | "keepRefusedEdit" | "discardRefusedEdit" | "loadProjectFromServer" | "listServerProjects" | "deleteServerProject" | "listDeletedServerProjects" | "restoreDeletedServerProject">;
 
+/** Advice about saving the draft or recovering a submitted edit on this page. */
+type ProjectFeedback = StudioState["projectSaveNotice"];
+
 /**
- * Clear feedback for the completed project only if it still belongs to the
- * operation being resolved. A later refusal can have the same name and text.
+ * Clear only the feedback the completed action resolves.
  *
- * @param name - Project whose request finished.
- * @param before - Feedback captured when the request started.
- * @param current - Feedback present when the request finished.
- * @returns The feedback to retain.
+ * A correction belongs to the current draft, even on Save As. Keeping an
+ * earlier edit cannot resolve it. A server refusal belongs to its project.
+ * Compare the notices themselves because two attempts can fail identically.
+ *
+ * @param name - The project that was saved or branched.
+ * @param before - Feedback when the request started.
+ * @param current - Feedback on the page when the request finished.
+ * @param action - Whether the user saved the draft or kept an earlier edit.
+ * @returns The feedback that still applies.
  */
-function remainingFeedback<T extends { name: string }>(name: string, before: T | null, current: T | null): T | null {
-  return before?.name === name && before === current ? null : current;
+function remainingFeedback(
+  name: string, before: ProjectFeedback, current: ProjectFeedback, action: "save" | "branch" = "save",
+): ProjectFeedback {
+  const resolved = before?.captureFailed ? action === "save" : before?.name === name;
+  return resolved && before === current ? null : current;
 }
 
 /**
@@ -90,7 +101,8 @@ function unsavedEdits(edits: StudioRefusedEdit[], name: string, state: object): 
  * Bind these actions to the Studio store.
  *
  * The server project actions: saving, branching a refused edit, loading, listing, deleting and
- * restoring projects. Work whose equations cannot be read is not saved, and the save says why.
+ * restoring projects. A save explains which equations or simulation settings need fixing
+ * before the work can be kept and reopened.
  * A save states the revision and the project it was based on, and a save the server refuses as stale
  * keeps the edit so that it can be branched. What a person asked for stands at the service even
  * when they sign out before the answer, but the answer changes nothing on the page any more, and a list or
@@ -140,15 +152,25 @@ export function createStudioProjectActions(
   };
   return {
   saveProjectToServer: async (name) => {
-    const { projectRevision, projectSaveNotice } = get();
+    const draft = get();
+    const { projectRevision, projectSaveNotice } = draft;
+    // A simulation of this draft may already be in flight. Its result must
+    // neither clear the save advice nor be hidden by it.
+    try {
+      requireRestorableExperiment(draft);
+    } catch (failure) {
+      const { error } = studioProjectFailureState(failure, "Check the simulation settings.");
+      set({ projectSaveNotice: { name, message: error, captureFailed: true } });
+      return error;
+    }
     const turn = studioSaveTurn(versions, name);
     const awaited = askedNow();
     const from = studioProjectSavedFrom(projectRevision, name);
     const expected = from?.revision ?? null, projectId = from?.projectId ?? null;
     let submitted: ReturnType<typeof studioProjectSaveState> | undefined;
     try {
-      requireStudioEquations(get());
-      const state = submitted = structuredClone(studioProjectSaveState(get()));
+      requireStudioEquations(draft);
+      const state = submitted = structuredClone(studioProjectSaveState(draft));
       const settledEquations = studioEquationWork(state);
       const projectSaveResult = await apiSaveProject(name, state, expected, projectId);
       if (!awaited()) return null;
@@ -162,14 +184,17 @@ export function createStudioProjectActions(
       return null;
     } catch (e) {
       const { error, ...conflict } = studioProjectSaveFailureState(e, name, expected);
-      if (!awaited() || !turn.refused()) return error;
+      // A draft refused here has not superseded an earlier submission.
+      // Its reply can still be the only way to recover the submitted work.
+      if (!awaited() || (submitted !== undefined && !turn.refused())) return error;
       if (e instanceof StudioRequestError && (e.status === 409 || e.status === 503)) {
         const rejected = conflict.refusedEdit && submitted
           ? { ...conflict.refusedEdit, submission: turn.number, work: turn.work, projectId, state: submitted }
           : null;
         set(current => ({
           ...(rejected && { projectBranchMessage: null }),
-          projectSaveNotice: { name, message: error },
+          projectSaveNotice: current.projectSaveNotice?.captureFailed && current.projectSaveNotice !== projectSaveNotice
+            ? current.projectSaveNotice : { name, message: error },
           refusedEdits: rejected === null ? current.refusedEdits : withRefusedEdit(current.refusedEdits, rejected),
         }));
       } else {
@@ -200,7 +225,7 @@ export function createStudioProjectActions(
         projectBranchMessage: current.refusedEdits.includes(pending) ? `Kept as "${branch.branched}".`
           : `The edit submitted before this one was kept as "${branch.branched}".`,
         refusedEdits: current.refusedEdits.filter(edit => edit !== pending),
-        projectSaveNotice: remainingFeedback(pending.name, projectSaveNotice, current.projectSaveNotice),
+        projectSaveNotice: remainingFeedback(pending.name, projectSaveNotice, current.projectSaveNotice, "branch"),
       }));
       await get().listServerProjects();
     } catch (e) {

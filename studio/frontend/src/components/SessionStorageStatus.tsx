@@ -26,7 +26,7 @@ export default function SessionStorageStatus({ result, pageOnly }: {
       {saved ? "Session changes saved in this browser." : (
         <>{result.message}{pageOnly && <> A session marked “this page only” is lost when the page is reloaded.
           {" "}Studio tries to store it again at the next change to the sessions.</>}
-          {" "}Save a server project to keep a separate copy of the current experiment.</>
+          {!result.captureFailed && <> Save a server project to keep a separate copy of the current experiment.</>}</>
       )}
     </p>
   );

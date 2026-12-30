@@ -50,6 +50,71 @@ const confirm = (page: Page) => page.getByRole("dialog", { name: "Save session" 
 /** The controls that open a session, in the order of the list. */
 const sessions = (page: Page) => page.getByRole("button", { name: /^Open session / });
 
+/**
+ * Confirm a project name in the ordinary save dialog.
+ *
+ * @param page - The tab.
+ * @param name - The workspace to create or update.
+ */
+async function saveProject(page: Page, name: string): Promise<void> {
+  await page.getByLabel("Save project", { exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Save project", exact: true });
+  await dialog.getByLabel("Project name").fill(name);
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+}
+
+test("an invalid seed leaves both saves readable until the user corrects it", async ({ page }) => {
+  const name = "seed-" + crypto.randomUUID();
+  const seed = page.getByRole("textbox", { name: "seed", exact: true });
+  const current = page.getByTestId("slider-I");
+  const status = page.getByTestId("session-storage-status");
+  const reason = "Enter a whole simulation seed from 0 to 9223372036854775807, or leave it empty.";
+  const requests: string[] = [];
+  page.on("request", request => {
+    if (new URL(request.url()).pathname === "/api/project/save") requests.push(request.method());
+  });
+  await openWorkbench(page);
+  await prepare(page, name, "11");
+  await confirm(page);
+  await expect(sessions(page)).toHaveText([name]);
+  await saveProject(page, name);
+  await expect(page.getByRole("button", { name: `Open project ${name} r1`, exact: true })).toBeVisible();
+
+  const simulation = page.waitForResponse(response => new URL(response.url()).pathname === "/api/models/simulate"
+    && response.request().postData()?.includes('"seed":0.5') === true);
+  await seed.fill("0.5");
+  expect((await simulation).status()).toBe(422);
+  await saveProject(page, name);
+  const projectError = page.getByRole("alert").filter({ hasText: /^Enter a whole simulation seed/ });
+  await expect(projectError).toBeVisible();
+  await expect(projectError).toContainText(reason);
+  await prepare(page, name, "14");
+  await confirm(page);
+  await expect(status).toHaveAttribute("role", "alert");
+  await expect(status).toHaveText(`The current workspace could not be captured: ${reason}`);
+  await expect(seed).toHaveValue("0.5");
+  await expect(current).toHaveValue("14");
+  expect(requests).toEqual(["POST"]);
+
+  await seed.clear();
+  await saveProject(page, name);
+  await expect(page.getByRole("button", { name: `Open project ${name} r2`, exact: true })).toBeVisible();
+  expect(requests).toEqual(["POST", "POST"]);
+  await expect(projectError).toHaveCount(0);
+  await page.reload();
+  await expect(sessions(page)).toHaveText([name]);
+  await sessions(page).first().click();
+  await expect(current).toHaveValue("11");
+  await expect(seed).toHaveValue("");
+  await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
+  await page.getByRole("button", { name: `Open project ${name} r2`, exact: true }).click();
+  await expect(current).toHaveValue("14");
+  await expect(seed).toHaveValue("");
+  await prepare(page, name, "14");
+  await confirm(page);
+  await expect(status).toHaveText("Session changes saved in this browser.");
+});
+
 test("two tabs keep each other's sessions, also when both save one name at the same moment", async ({ page }) => {
   await openWorkbench(page);
   // The tour has been closed for this browser, so the second tab starts without it.

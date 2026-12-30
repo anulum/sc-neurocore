@@ -9,6 +9,8 @@
 
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { useStudioStore } from "./studio";
+import { seedFromInput } from "../simulationSeed";
+import { studioProjectFailureState } from "../studioProjectState";
 import { studioSavedSessionRestoreState } from "../studioSavedSessions";
 import { openStudioSessions, STUDIO_SESSION_KEY_PREFIX, type StudioSavedSession } from "../studioSessionEntries";
 import { stringifyStudioJson } from "../studioJson";
@@ -31,6 +33,23 @@ const stored = () => openStudioSessions().savedSessions;
 const texts = () => Object.entries(localStorage as Record<string, string>)
   .filter(([key]) => key.startsWith(STUDIO_SESSION_KEY_PREFIX)).map(([, text]) => text).sort();
 let filler: string[] = [];
+
+it("refuses to write a session that a fractional simulation seed would prevent reopening", () => {
+  const old = texts();
+  useStudioStore.setState({ seed: seedFromInput("0.5"), duration: 419 });
+  const result = get().saveSession("fractional");
+  expect(stored().map(({ state }) => studioSavedSessionRestoreState(state).seed)).toEqual([424242]);
+  expect({ result, names: stored().map(({ name }) => name) }).toEqual({
+    result: { status: "failed", captureFailed: true, message: "The current workspace could not be captured: Enter a whole simulation seed from 0 to 9223372036854775807, or leave it empty." },
+    names: ["previous"],
+  });
+  expect(get().sessionWriteResult).toEqual(result);
+  expect(texts()).toEqual(old);
+  expect(get().savedSessions).toEqual([previous]);
+  expect(get().seed).toBe(0.5);
+  expect(get().duration).toBe(419);
+  expect(get().error).toBe("An unrelated simulation failed");
+});
 
 /** Fill the storage until even a short entry no longer fits, checking each refusal is the quota's. */
 function fillToQuota(): void {
@@ -136,14 +155,28 @@ it("does nothing when asked to restore a session it does not hold", () => {
 });
 
 it.each([
-  { fault: "a seed below zero", state: { duration: 250, seed: -1 }, message: "Saved simulation seed must be a non-negative integer below 2^63" },
-  { fault: "a refusal without words", state: { get seed(): never { throw new Error(""); } }, message: "Failed to restore the saved session" },
-])("reports a saved session with $fault and leaves the workspace as it was", ({ state, message }) => {
-  useStudioStore.setState({ savedSessions: [{ ...previous, id: "damaged", state }] });
-  const before = useStudioStore.getState();
-  before.loadSession("damaged");
-  // The one new state is the one with the message: nothing was restored and no run was started.
-  expect(useStudioStore.getState()).toEqual({ ...before, error: message });
+  { fault: "a seed below zero", state: { duration: 250, seed: -1 } },
+  { fault: "a fractional seed", state: { duration: 419, seed: 0.5 } },
+  { fault: "a seed outside the 63-bit range", state: { seed: 2n ** 63n } },
+  { fault: "a seed in text", state: { seed: "7" } },
+])("reports a stored session with $fault and leaves the workspace as it was", ({ state }) => {
+  const id = STUDIO_SESSION_KEY_PREFIX + "damaged";
+  localStorage.setItem(id, stringifyStudioJson({ name: "damaged", state }));
+  get().refreshSessions();
+  const before = get();
+  expect(before.savedSessions.find(session => session.id === id)?.state).toStrictEqual(state);
+  const contents = texts();
+  before.loadSession(id);
+  expect(get()).toEqual({ ...before, error: "Saved simulation seed must be a non-negative integer below 2^63" });
+  expect(texts()).toEqual(contents);
+});
+
+// The saved-session readers above all give a reason. A getter throwing a
+// blank exception cannot be stored in JSON. Exercise the public failure
+// formatter with an empty error as its input.
+it("keeps the restore fallback when a failure has no words", () => {
+  const fallback = "Failed to restore the saved session";
+  expect(studioProjectFailureState(new Error(), fallback)).toEqual({ error: fallback });
 });
 
 it("keeps the session on the page and the stored one as it was when the storage's quota refuses", () => {

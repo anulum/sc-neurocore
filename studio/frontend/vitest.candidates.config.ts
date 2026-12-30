@@ -36,7 +36,8 @@ export default defineConfig({
       "src/components/CandidateJobHistory.test.tsx", ...nativeCandidateTests, ...nativeGraphTests,
       "src/graphJobs.test.ts", "src/graphJobRequest.test.ts", "src/graphJobResult.test.ts",
       "src/graphJobResultTransport.test.ts", "src/graphJobSavedInput.test.ts", "src/graphJobRecovery.test.ts",
-      "src/studioGraphWorkspace.test.ts", "src/studioProjectState.test.ts", "src/studioSavedSessions.test.ts",
+      "src/studioGraphWorkspace.test.ts", "src/studioProjectState.test.ts",
+      "src/studioProjectRevisions.integration.test.ts", "src/studioSavedSessions.test.ts",
       "src/components/NetworkCanvas.test.tsx", "src/stores/studioBundle.test.ts",
       // The second check of a refused network, which the graph account store starts, runs only here.
       "src/stores/studioGraphActions.integration.test.ts"],

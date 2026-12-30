@@ -15,7 +15,7 @@ import {
   deleteStudioSession, refreshStudioSessions, removeUnreadStudioSessions, saveStudioSession,
   type StudioSessionWriteResult,
 } from "../studioSessionEntries";
-import { studioProjectFailureState } from "../studioProjectState";
+import { requireRestorableExperiment, studioProjectFailureState } from "../studioProjectState";
 import { settledEquationsState, studioEquationWork } from "../studioEquationWork";
 import { studioWorkspaceVersions } from "../studioWorkspaceOrder";
 import {
@@ -59,10 +59,11 @@ export function createStudioSessionAndShareActions(
     let state: Record<string, unknown>;
     try {
       requireStudioEquations(get());
+      requireRestorableExperiment(get());
       state = studioSavedSessionState(get());
     } catch (failure) {
       const sessionWriteResult: StudioSessionWriteResult = {
-        status: "failed", message: `The current workspace could not be captured: ${failureText(failure)}`,
+        status: "failed", captureFailed: true, message: `The current workspace could not be captured: ${failureText(failure)}`,
       };
       set({ sessionWriteResult });
       return sessionWriteResult;

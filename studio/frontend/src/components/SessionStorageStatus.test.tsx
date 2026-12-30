@@ -10,10 +10,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import SessionStorageStatus from "./SessionStorageStatus";
-import type { StudioSessionWriteStatus } from "../studioSessionEntries";
+import type { StudioSessionWriteResult, StudioSessionWriteStatus } from "../studioSessionEntries";
+import { useStudioStore } from "../stores/studio";
 
 /** What the message says, with the role that it is announced by. */
-function said(result: { status: StudioSessionWriteStatus; message: string } | null, pageOnly: boolean) {
+function said(result: StudioSessionWriteResult | null, pageOnly: boolean) {
   const container = document.createElement("div");
   container.innerHTML = renderToStaticMarkup(<SessionStorageStatus result={result} pageOnly={pageOnly} />);
   const message = container.querySelector("p");
@@ -28,6 +29,20 @@ it("renders no durability claim before a session write", () => {
 
 it("announces a successful browser write without a failure warning", () => {
   expect(said({ status: "ok", message: "" }, false)).toEqual(["status", "Session changes saved in this browser."]);
+});
+
+it("asks for a seed correction without suggesting that a different store can save the invalid draft", () => {
+  const initial = useStudioStore.getState();
+  try {
+    useStudioStore.setState({ seed: 2n ** 63n });
+    const refusal = useStudioStore.getState().saveSession("above the seed limit");
+    expect(refusal.status).toBe("failed");
+    expect(said(refusal, false)).toEqual(["alert",
+      "The current workspace could not be captured: Enter a whole simulation seed from 0 to 9223372036854775807, or leave it empty.",
+    ]);
+  } finally {
+    useStudioStore.setState(initial, true);
+  }
 });
 
 it.each<StudioSessionWriteStatus>(["unavailable", "quota-exceeded", "failed"])(

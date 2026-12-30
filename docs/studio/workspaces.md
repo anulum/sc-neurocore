@@ -31,6 +31,18 @@ seed; a fresh trial still asks the runtime to draw a new seed. Saving the
 fresh-trial selection does not turn it into a repeat of an earlier draw. Keep
 the exported replay pack when you need to reproduce that particular draw.
 
+Before **Save project** or **Save session** writes anything, the editor checks
+that it can read back the frequency, seed and trial. Leave the seed empty or
+enter a whole number from 0 through 9223372036854775807. If a setting is
+invalid, the editor explains the problem and keeps your edits. The previous
+revision and browser sessions stay intact. Correct the field and save again.
+
+An older editor could save a fractional seed. Studio leaves such a revision
+untouched and refuses to open it. For a project, list the revisions with
+`GET /api/projects/{name}/revisions` and read an earlier one with
+`GET /api/project/load/{name}?revision=N`. Check the settings before saving
+a copy under an unused name. A browser session has no revision history.
+
 Older revisions without these three fields open with the historical defaults:
 10 Hz, no explicit seed, and replay. They do not inherit the editor's current
 values. Settings that an older build never saved cannot be recovered from that
@@ -334,6 +346,10 @@ between, both edits stay, each with a form of its own, numbered in the order
 they were submitted. Saving other work under the project's name does not take
 them away; they stay until you keep them or choose **Discard refused edit**. They
 are held in this tab only: wait for **Kept as** before reloading or closing it.
+If the editor asks you to correct a draft while a previous save is in flight,
+that correction applies to the work on screen. **Keep refused edit** still
+saves the earlier submission. Correct the draft and use **Save project** to
+save the changes you made since then.
 Refresh the project list to reopen the recovered edit at revision 1 and compare
 it with the original.
 

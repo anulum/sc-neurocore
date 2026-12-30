@@ -65,6 +65,8 @@ export type StudioSessionWriteStatus = "ok" | "unavailable" | "quota-exceeded" |
 /** Whether the browser holds the list on view, and what to tell the reader when it does not. */
 export interface StudioSessionWriteResult {
   status: StudioSessionWriteStatus;
+  /** The editor could not capture the draft, so changing storage cannot save it. */
+  captureFailed?: true;
   /** The reason; empty when the browser holds everything. */
   message: string;
 }

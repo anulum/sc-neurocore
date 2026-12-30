@@ -21,7 +21,7 @@ export default defineConfig({
       "src/stores/studioEquationIrActions.test.ts", "src/stores/studioIR.test.ts",
       "src/stores/studioCompile.test.ts", "src/stores/studioBundle.test.ts",
       "src/studioBundleContext.test.ts", "src/studioProjectState.test.ts",
-      "src/studioSavedSessions.test.ts",
+      "src/studioProjectRevisions.integration.test.ts", "src/studioSavedSessions.test.ts",
       "e2e/compiler-inspector-live.test.tsx",
       "e2e/compiler-current-range-live.test.tsx",
     ],
