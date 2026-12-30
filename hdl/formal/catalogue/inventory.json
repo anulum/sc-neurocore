@@ -309,7 +309,7 @@
       ],
       "q_format": "Q16.16",
       "reachability_asserted": false,
-      "solver": "cvc5"
+      "solver": "yices"
     },
     {
       "assumptions": [

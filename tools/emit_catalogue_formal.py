@@ -319,9 +319,7 @@ FLATTEN_FORMAL_SCHEMAS: frozenset[str] = frozenset({"wilson_cowan"})
 # Use a bit-vector state for the wide RK4 jobs. This changes only the SMT
 # encoding, preserving the full input space, reset assertion and proof depth.
 BIT_VECTOR_STATE_SCHEMAS = frozenset({"fitzhugh_rinzel", "hindmarsh_rose", "pernarowski"})
-CVC5_FORMAL_SCHEMAS: frozenset[str] = (
-    frozenset({"dpi_neuron", "iqif", "terman_wang"}) | BIT_VECTOR_STATE_SCHEMAS
-)
+CVC5_FORMAL_SCHEMAS: frozenset[str] = frozenset({"iqif", "terman_wang"}) | BIT_VECTOR_STATE_SCHEMAS
 
 # Yices ends each of these jobs within the limits of the hosted run. Z3 4.8.12
 # needs more memory or time for them. The solver changes no property, depth or
@@ -330,6 +328,7 @@ YICES_FORMAL_SCHEMAS: frozenset[str] = frozenset(
     {
         "adaptive_threshold_if",
         "connor_stevens",
+        "dpi_neuron",
         "ermentrout_kopell_map_neuron",
         "escape_rate",
         "hodgkin_huxley",

@@ -13,14 +13,11 @@ attested external results. CI validates the external evidence and its bindings;
 it does not reproduce that external execution.
 
 Three jobs have an external result: the Amari field, the chaotic map and the
-Chialvo map. Every other job runs on the hosted runner. Full formal
-qualification is not claimed until a complete run of the `formal-all` gate is
-green. The complete run of 30 December 2026 accepted 93 of 95 jobs. One of the
-other two needed more memory than a hosted job may use and names another solver
-now, see [Solver placement](#solver-placement). The other one proved its
-assertions, but its bound ended before 27 of their conditions could be reached.
-It runs to a greater depth now, see
-[What the hosted jobs observe](#what-the-hosted-jobs-observe).
+Chialvo map. Every other job runs on the hosted runner. The complete run of the
+`formal-all` gate on 30 December 2026 accepted all 95 jobs of commit
+`12e7e5714ec3`: 92 hosted proofs, each with the conditions of its assertions
+reached, and the three external results. It holds for that commit. A change of a
+circuit, a property or a job needs a new run.
 The indexed Amari primary PASS has a separate, independently reviewed
 assertion-enable audit over its retained prepared model. All six enables are
 reached at step 2 within the original prove depth 12. Timeouts, memory limits
@@ -177,6 +174,13 @@ took between 2 and 128 seconds for each job. The solver of the largest one,
 the same verdict for 21, each within 26 minutes, and did not end the other two.
 A fault put into the reset branch of each circuit made each of the 24 proofs
 fail.
+
+The DPI job names `yices` too. In the complete run above cvc5 1.1.2 took 26 of
+the 30 minutes that a hosted job may use. Both solvers were then started at the
+same time on the server named above, while other work ran there: Yices ended the
+proof and the audit after 531 seconds with 140 MB, and cvc5 was stopped after 30
+minutes without a result. A fault in the reset and one in the state after the
+first spike each made the proof with Yices fail.
 
 The audit also found that the theta job had ended one step before the first
 event of its drive. The job now runs to depth 112 and the event is at step 110.

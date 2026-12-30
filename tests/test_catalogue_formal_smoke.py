@@ -53,9 +53,9 @@ def test_catalogue_formal_smoke_pass(sby_name: str, tmp_path: Path) -> None:
     solver = "yices-smt2" if engine[1] == "yices" else engine[1]
     if shutil.which(solver) is None:
         pytest.skip(f"{solver} not on PATH")
-    # The DPI job's wider saturating datapath needs about 8 minutes of cvc5
-    # time and 5 GB (933 s wall measured on a loaded workstation), so it gets
-    # twice that; the other jobs finish in seconds.
+    # The DPI job's wider saturating datapath needs up to nine minutes of Yices
+    # on a loaded server, so it gets three times that; the other jobs finish in
+    # seconds.
     limit = time_limit(1800 if sby_name == "sc_dpineuron.sby" else 120)
     work = tmp_path / "job"
     proc = subprocess.run(
