@@ -8344,7 +8344,7 @@
     },
     {
       "python": "benchmarks/bench_ermentrout_kopell_pop.py",
-      "line": 75,
+      "line": 76,
       "status": "named",
       "target": "src/sc_neurocore/accel/julia/neurons/ermentrout_kopell_pop.jl"
     },
@@ -8416,7 +8416,7 @@
     },
     {
       "python": "benchmarks/bench_jansen_rit.py",
-      "line": 75,
+      "line": 78,
       "status": "named",
       "target": "src/sc_neurocore/accel/julia/neurons/jansen_rit.jl"
     },
@@ -8596,7 +8596,7 @@
     },
     {
       "python": "benchmarks/bench_model_iqif.py",
-      "line": 58,
+      "line": 59,
       "status": "named",
       "target": "src/sc_neurocore/accel/julia/neurons/iqif.jl"
     },
@@ -9076,7 +9076,7 @@
     },
     {
       "python": "benchmarks/bench_wilson_cowan.py",
-      "line": 67,
+      "line": 69,
       "status": "named",
       "target": "src/sc_neurocore/accel/julia/neurons/wilson_cowan.jl"
     },
@@ -9088,7 +9088,7 @@
     },
     {
       "python": "benchmarks/bench_wong_wang.py",
-      "line": 71,
+      "line": 73,
       "status": "named",
       "target": "src/sc_neurocore/accel/julia/neurons/wong_wang.jl"
     },

@@ -20,7 +20,6 @@ from __future__ import annotations
 import argparse
 import gc
 import hashlib
-import importlib
 import json
 import os
 import platform
@@ -35,6 +34,7 @@ from typing import Any
 import numpy as np
 import numpy.typing as npt
 
+from benchmarks._measured_lanes import binary_hashes
 from sc_neurocore.accel import iqif as backends
 from sc_neurocore.neurons.models.iqif import IntegerQIFNeuron
 
@@ -46,6 +46,7 @@ CURRENT = 10
 KERNEL = "iqif_integer_q03_batch"
 BACKENDS = ("python", "rust", "julia", "go", "mojo")
 SOURCE_PATHS = (
+    "benchmarks/_measured_lanes.py",
     "benchmarks/bench_model_iqif.py",
     "bridge/sc_neurocore_engine/__init__.py",
     "engine/src/bindings/iqif.rs",
@@ -62,8 +63,6 @@ SOURCE_PATHS = (
     "src/sc_neurocore/neurons/model_schemas/iqif.toml",
     "src/sc_neurocore/neurons/models/iqif.py",
 )
-GO_LIBRARY = REPOSITORY / "src/sc_neurocore/accel/go/neurons/iqif/libiqif.so"
-MOJO_LIBRARY = REPOSITORY / "src/sc_neurocore/accel/mojo/kernels/libiqif.so"
 
 
 def _configured() -> IntegerQIFNeuron:
@@ -133,33 +132,6 @@ def _source_hashes() -> dict[str, object]:
             raise RuntimeError(f"source hash namespace collision at {stem}")
         grouped[suffix] = digest
     return {**flat, **nested}
-
-
-def _binary_hashes() -> dict[str, dict[str, str | int]]:
-    """Bind the exact native artifacts loaded by the measured dispatchers."""
-    native = importlib.import_module("sc_neurocore_engine.sc_neurocore_engine")
-    native_file = getattr(native, "__file__", None)
-    if not isinstance(native_file, str):
-        raise RuntimeError("loaded Rust extension does not expose a filesystem path")
-    binaries = {
-        "rust_extension": Path(native_file),
-        "go_shared_library": GO_LIBRARY,
-        "mojo_shared_library": MOJO_LIBRARY,
-    }
-    records: dict[str, dict[str, str | int]] = {}
-    repository = REPOSITORY.resolve()
-    for name, path in binaries.items():
-        resolved = path.resolve(strict=True)
-        try:
-            display_path = resolved.relative_to(repository).as_posix()
-        except ValueError:
-            display_path = str(resolved)
-        records[name] = {
-            "path": display_path,
-            "sha256": hashlib.sha256(resolved.read_bytes()).hexdigest(),
-            "size_bytes": resolved.stat().st_size,
-        }
-    return records
 
 
 def _trace_digest(trace: npt.NDArray[np.int64]) -> str:
@@ -440,7 +412,7 @@ def main(argv: list[str]) -> int:
         ),
         "verification": {"rust_safety": rust_safety},
         "source_hashes": _source_hashes(),
-        "binary_hashes": _binary_hashes(),
+        "binary_hashes": binary_hashes(REPOSITORY, "iqif", measured_order),
     }
     args.json.parent.mkdir(parents=True, exist_ok=True)
     args.json.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")

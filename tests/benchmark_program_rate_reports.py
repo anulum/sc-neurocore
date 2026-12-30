@@ -23,6 +23,8 @@ from tests.benchmark_program_reports import (
 )
 
 _LANES = ("python", "rust", "julia", "go", "mojo")
+#: The two names that the programs give the fastest lane beside Python. It is ``None`` where Python was alone.
+_FASTEST = {"fastest_measured_native_backend", "lowest_median_native_backend"}
 
 
 def expect_rate_order(report: Mapping[str, Any], *, repeats: int) -> list[str]:
@@ -58,8 +60,9 @@ def expect_rate_order(report: Mapping[str, Any], *, repeats: int) -> list[str]:
     assert sorted([*native, "python"]) == sorted(measured)
     medians = [lanes[name]["median_call_ns"] for name in native]
     assert medians == sorted(medians)
-    assert report["fastest_measured_native_backend"] == native[0]
-    assert report["recommended_auto_backend"] == native[0]
+    (fastest,) = _FASTEST & set(report)
+    assert report[fastest] == (native[0] if native else None)
+    assert report["recommended_auto_backend"] == report["auto_backend_order"][0]
     expect_only_local_claims(report)
     assert report["meta"]["runtime_cpuset_shield_claimed"] is False
     return measured

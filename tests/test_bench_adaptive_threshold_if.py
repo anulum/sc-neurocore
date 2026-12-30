@@ -4,193 +4,79 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Adaptive-threshold benchmark evidence gates
+# SC-NeuroCore — Tests of the benchmark program of the integrate-and-fire neuron with an adaptive threshold
 
-"""Validate runtime evidence, source binding, and fail-closed benchmark gates."""
+"""Start the benchmark of the integrate-and-fire neuron with an adaptive threshold as its user does and compare every lane with the public model."""
 
 from __future__ import annotations
 
-import hashlib
-import importlib
-import json
-import os
-from pathlib import Path
-import re
+from collections.abc import Mapping
+from typing import Any
 
 import numpy as np
 import pytest
 
-from benchmarks import bench_model_adaptive_threshold_if as benchmark
-from tools.benchmark_evidence_gate import committed_source_hash_failures
+from benchmarks import bench_model_adaptive_threshold_if as program
+from sc_neurocore.accel.adaptive_threshold_if import PARITY_ATOL
+from sc_neurocore.neurons.models.adaptive_threshold_if import AdaptiveThresholdIFNeuron
+from tests.benchmark_program import BenchmarkHost, ProgramRun, benchmark_host
+from tests.benchmark_program_batches import (
+    SHORT,
+    Batch,
+    expect_batch,
+    expect_batch_host,
+    expect_stored_batch,
+)
 
 
-def _passing_safety() -> dict[str, object]:
-    return {"command": ["focused"], "passed": True, "returncode": 0, "output_tail": []}
-
-
-def _constant_result(value: float, n_steps: int) -> benchmark.BenchmarkResult:
-    return {
-        "v": np.full(n_steps, value, dtype=np.float64),
-        "theta": np.full(n_steps, value, dtype=np.float64),
-        "spikes": np.zeros(n_steps, dtype=np.float64),
-        "v_final": value,
-        "theta_final": value,
-        "spike_count": 0,
-    }
-
-
-def test_every_public_runtime_matches_configured_python_trace() -> None:
-    reference = benchmark._run_backend("python", 64)
-    for backend in benchmark.BACKENDS[1:]:
-        tolerance = benchmark.PARITY_ATOL[backend]
-        actual = benchmark._run_backend(backend, 64)
-        for key in benchmark.TRACE_KEYS:
-            np.testing.assert_allclose(actual[key], reference[key], rtol=0.0, atol=tolerance)
-        for key in benchmark.FINAL_KEYS:
-            assert float(actual[key]) == pytest.approx(float(reference[key]), abs=tolerance)
-        assert actual["spike_count"] == reference["spike_count"]
-
-
-def test_source_hashes_cover_declared_implementation_surfaces() -> None:
-    hashes = benchmark._source_hashes()
-    expected_aliases: dict[str, dict[str, str]] = {}
-    for relative in benchmark.SOURCE_PATHS:
-        expected = hashlib.sha256((benchmark.REPOSITORY / relative).read_bytes()).hexdigest()
-        assert hashes[relative] == expected
-        stem, suffix = relative.rsplit(".", 1)
-        expected_aliases.setdefault(stem, {})[suffix] = expected
-    for stem, aliases in expected_aliases.items():
-        assert hashes[stem] == aliases
-
-
-def test_binary_hashes_bind_loaded_native_artefacts() -> None:
-    records = benchmark._binary_hashes()
-    assert set(records) == {"rust_extension", "go_shared_library", "mojo_shared_library"}
-    extension = importlib.import_module("sc_neurocore_engine.sc_neurocore_engine")
-    paths = {
-        "rust_extension": Path(str(extension.__file__)),
-        "go_shared_library": (
-            benchmark.REPOSITORY
-            / "src/sc_neurocore/accel/go/adaptive_threshold_if/libadaptive_threshold_if.so"
-        ),
-        "mojo_shared_library": (
-            benchmark.REPOSITORY
-            / "src/sc_neurocore/accel/mojo/adaptive_threshold_if/libadaptive_threshold_if.so"
-        ),
-    }
-    assert str(records["rust_extension"]["path"]).startswith("$WHEEL_SITE/")
-    for name, record in records.items():
-        path = paths[name]
-        assert record["sha256"] == hashlib.sha256(path.read_bytes()).hexdigest()
-        assert record["size_bytes"] == path.stat().st_size
-
-
-def test_environment_separates_loaded_runtime_and_path_cli_provenance() -> None:
-    environment = benchmark._environment()
-    assert environment["numpy"] == np.__version__
-    assert re.fullmatch(r"\d+\.\d+\.\d+", str(environment["julia_runtime"]))
-    assert str(environment["julia_cli"]).startswith("julia version ")
-    assert str(environment["mojo_pixi"]).startswith("Mojo ")
-    assert str(environment["mojo_cli"]).startswith("Mojo ")
-    go_binary = environment["go_binary"]
-    assert isinstance(go_binary, dict)
-    assert str(go_binary["go_version"]).startswith("go1.")
-    assert go_binary["package"] == "github.com/anulum/sc-neurocore/accel/adaptive_threshold_if"
-    assert go_binary["cgo_enabled"] == "1"
-    assert str(environment["go_cli"]).startswith("go version ")
-
-
-def test_committed_evidence_matches_sources_and_bounded_parity() -> None:
-    payload = json.loads(benchmark.DEFAULT_OUTPUT.read_text(encoding="utf-8"))
-    assert payload["schema_version"] == "sc-neurocore.polyglot-benchmark.v1"
-    assert payload["kernel"] == benchmark.KERNEL
-    assert payload["production_speed_claim"] is False
-    assert payload["hardware_measurement_claimed"] is False
-    assert payload["meta"]["single_cpu_pinned"] is True
-    assert payload["meta"]["exclusive_cpu_isolation_claimed"] is False
-    assert payload["verification"]["rust_safety"]["passed"] is True
-    assert set(payload["measured_order"]) == set(benchmark.BACKENDS)
-    for backend in benchmark.BACKENDS:
-        row = payload["backends"][backend]
-        assert row["available"] is True and row["used"] is True
-        assert row["trace_matches_python"] is True
-        assert row["trace_mismatch_count"] == 0
-        assert row["parity_max_abs_diff"] <= benchmark.PARITY_ATOL[backend]
-        assert row["final_state_matches_python"] is True
-        assert row["spike_count_matches_python"] is True
-    assert (
-        committed_source_hash_failures(benchmark.DEFAULT_OUTPUT, repo_root=benchmark.REPOSITORY)
-        == []
+def _simulate(steps: int) -> tuple[Mapping[str, Any], Mapping[str, float]]:
+    """Return the traces and the last state of the model for the drive of the program."""
+    step = np.arange(steps, dtype=np.float64)
+    current = 22.0 + 6.0 * np.sin(step * 0.037) + 1.5 * np.cos(step * 0.011)
+    neuron = AdaptiveThresholdIFNeuron(
+        v=-63.5,
+        theta=-52.5,
+        v_rest=-68.0,
+        v_reset=-67.0,
+        theta_rest=-49.0,
+        delta_theta=4.5,
+        tau_m=8.0,
+        tau_theta=42.0,
+        dt=0.05,
     )
-    committed_binaries = payload["binary_hashes"]
-    live_binaries = benchmark._binary_hashes()
-    assert set(committed_binaries) == set(live_binaries)
-    for name in live_binaries:
-        recorded = committed_binaries[name]
-        assert len(str(recorded["sha256"])) == 64
-        assert isinstance(recorded["size_bytes"], int) and recorded["size_bytes"] > 0
-        assert isinstance(recorded["path"], str) and recorded["path"]
+    result = neuron.simulate(current, backend="python")
+    return result, {name: float(result[f"{name}_final"]) for name in ("v", "theta")}
 
 
-def test_unpinned_run_is_rejected_before_measurement(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
+BATCH = Batch(
+    "adaptive_threshold_if", program.SOURCE_PATHS, ("v", "theta", "spikes"), _simulate, PARITY_ATOL
+)
+
+
+@pytest.fixture(scope="module")
+def host(tmp_path_factory: pytest.TempPathFactory) -> BenchmarkHost:
+    """Lay out a host with every lane that the checkout or its compilers can give."""
+    return benchmark_host(tmp_path_factory.mktemp("adaptive_threshold_if"), "adaptive_threshold_if")
+
+
+@pytest.fixture(scope="module")
+def measured(host: BenchmarkHost) -> ProgramRun:
+    """Measure every lane that this host has, once."""
+    return host.measure_what_is_here(*SHORT)
+
+
+def test_every_lane_computes_the_batch_of_the_public_model(measured: ProgramRun) -> None:
+    """Python has the digest of the model, and the other lanes stay within their tolerance."""
+    assert {"python", "rust"} <= set(expect_batch(measured, BATCH))
+
+
+def test_the_report_binds_its_sources_its_binaries_and_its_host(
+    host: BenchmarkHost, measured: ProgramRun
 ) -> None:
-    monkeypatch.setattr(os, "sched_getaffinity", lambda _pid: {0, 1})
-    output = tmp_path / "unused.json"
-    assert benchmark.main(["--json", str(output), "--steps", "1", "--repeats", "1"]) == 2
-    assert not output.exists()
+    """The digests are those of the files that were used, and the host is the one that the test finds."""
+    expect_batch_host(host, measured, BATCH, measured.written()["measured_order"])
 
 
-def test_missing_runtime_is_rejected_by_default(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(os, "sched_getaffinity", lambda _pid: {0})
-    monkeypatch.setattr(
-        benchmark,
-        "_probe_backend",
-        lambda backend: (backend != "mojo", "missing") if backend == "mojo" else (True, ""),
-    )
-    output = tmp_path / "unused.json"
-    assert benchmark.main(["--json", str(output), "--steps", "1", "--repeats", "1"]) == 2
-    assert not output.exists()
-
-
-def test_parity_failure_is_not_published(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(os, "sched_getaffinity", lambda _pid: {0})
-    monkeypatch.setattr(benchmark, "_probe_backend", lambda _backend: (True, ""))
-    monkeypatch.setattr(benchmark, "_verify_rust_safety", _passing_safety)
-    monkeypatch.setattr(benchmark, "_binary_hashes", lambda: {})
-    monkeypatch.setattr(benchmark, "_environment", lambda: {})
-
-    def measured(
-        backend: str,
-        n_steps: int,
-        _repeats: int,
-    ) -> tuple[list[int], benchmark.BenchmarkResult]:
-        return [1], _constant_result(-60.8 if backend == "mojo" else -65.2, n_steps)
-
-    monkeypatch.setattr(benchmark, "_measure_backend", measured)
-    output = tmp_path / "unused.json"
-    assert benchmark.main(["--json", str(output), "--steps", "2", "--repeats", "1"]) == 3
-    assert not output.exists()
-
-
-def test_rust_safety_failure_is_not_published(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(os, "sched_getaffinity", lambda _pid: {0})
-    monkeypatch.setattr(benchmark, "_probe_backend", lambda _backend: (True, ""))
-    monkeypatch.setattr(
-        benchmark,
-        "_verify_rust_safety",
-        lambda: {"passed": False, "returncode": 1},
-    )
-    output = tmp_path / "unused.json"
-    assert benchmark.main(["--json", str(output), "--steps", "2", "--repeats", "1"]) == 4
-    assert not output.exists()
+def test_the_record_in_the_repository_holds_the_result_of_the_model() -> None:
+    """The stored measurement has all five lanes and the sources of its commit."""
+    expect_stored_batch(BATCH)

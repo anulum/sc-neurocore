@@ -145,9 +145,7 @@ PYTHONPATH=bridge:src:. .venv/bin/python -m pytest -q \
   tests/test_iqif_backend_loading.py \
   tests/test_iqif_backends.py \
   tests/test_cosim_iqif.py \
-  tests/test_bench_iqif_evidence_and_hashes.py \
-  tests/test_bench_iqif_gates_and_rejects.py \
-  tests/test_bench_iqif_probes_and_metadata.py
+  tests/test_bench_iqif.py
 
 taskset -c 3 env PYTHONPATH=bridge:src:. .venv/bin/python \
   benchmarks/bench_model_iqif.py \

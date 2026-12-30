@@ -70,6 +70,12 @@ REASONS = {
         "go": "compiled Go libescape_rate.so unavailable",
         "mojo": "compiled Mojo libescape_rate.so unavailable",
     },
+    "iqif": {
+        "rust": "Rust engine IQIF batch unavailable",
+        "julia": "juliacall or IQIF module unavailable",
+        "go": "compiled Go libiqif.so unavailable",
+        "mojo": "compiled Mojo libiqif.so unavailable",
+    },
 }
 
 #: A changed rule for which the tests of a safety module that is compiled on its own fail.
@@ -81,6 +87,7 @@ OTHER_RULES = {
         "self.refractory_time <= 0.0",
     ),
     "escape_rate": ("(-self.dt / self.tau_m).exp()", "1.0 - self.dt / self.tau_m"),
+    "iqif": ("candidate > self.v_max", "candidate >= self.v_max - 60"),
 }
 
 
@@ -160,6 +167,7 @@ def test_a_safety_module_whose_tests_fail_ends_the_program_with_its_code(
         ("dpi_neuron", ".pixi/bin", "mojo", "cargo"),
         ("coba_lif", ".pixi/bin", "mojo", "rustc"),
         ("escape_rate", ".pixi/bin", "mojo", "rustc"),
+        ("iqif", ".juliaup/bin", "julia", "rustc"),
     ],
 )
 def test_tools_that_are_absent_or_do_not_work_are_recorded(

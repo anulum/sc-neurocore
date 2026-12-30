@@ -27,6 +27,7 @@ PROGRAMS = (
     "perfect_integrator",
     "escape_rate",
     "expif",
+    "iqif",
 )
 
 

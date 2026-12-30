@@ -33,7 +33,7 @@ from typing import Any
 import pytest
 
 from sc_neurocore.accel.mojo.isa_baseline import MOJO_TARGET_CPU
-from tests.studio_linked_installation import REPOSITORY, linked_installation
+from tests.studio_linked_installation import REPOSITORY, SOURCE_PACKAGE, linked_installation
 from tests.studio_reduced_interpreter import reduced_interpreter
 from tools.host_limits import time_limit
 
@@ -50,7 +50,7 @@ _DISTRIBUTIONS = {"rust": "sc-neurocore-engine", "julia": "juliacall"}
 #: What an interrupted copy leaves of a library: the first bytes of the file.
 _CUT_OFF = b"\x7fELF"
 #: What the programs read outside the package.
-_LINKED_FOLDERS = ("bridge", "docs", "engine", "hdl", "tests", "tools")
+_LINKED_ENTRIES = ("Cargo.lock", "bridge", "docs", "engine", "hdl", "tests", "tools")
 #: The two sentences with which the programs refuse a host that lacks lanes.
 _MISSING = re.compile(r"(?:Missing required backend\(s\)|required backends unavailable): (.+)\n")
 
@@ -121,7 +121,7 @@ class BenchmarkHost:
         Path
             Its file below ``benchmarks``.
         """
-        return self.repository / "benchmarks" / f"bench_model_{self.kernel}.py"
+        return self.repository / "benchmarks" / _program_name(self.kernel)
 
     def source(self, lane: str) -> Path:
         """Return the source file of a lane.
@@ -151,7 +151,7 @@ class BenchmarkHost:
         Path
             The file beside the source of the lane. It need not exist.
         """
-        return self.source(lane).with_name(f"lib{self.kernel}.so")
+        return self.source(lane).with_name(_library_name(self.kernel))
 
     def build_library(self, lane: str) -> None:
         """Build the library of a lane from the source in this repository, or skip without the compiler.
@@ -308,29 +308,34 @@ class BenchmarkHost:
             completed.returncode, completed.stdout, completed.stderr, decoded, processors
         )
 
-    def measure_what_is_here(self) -> ProgramRun:
+    def measure_what_is_here(self, *options: str) -> ProgramRun:
         """Measure every lane that this host has, as a user does who reads the refusal first.
 
         The program is started without any flag. When it refuses because of lanes that are not here, and the host is not
         obliged to have them, it is started again with ``--allow-unavailable-backends``. A library that is here has to
         load: the program must not call its lane missing.
 
+        Parameters
+        ----------
+        *options : str
+            Further options of the program, for example a shorter workload.
+
         Returns
         -------
         ProgramRun
             The run that measured.
         """
-        for lane in LIBRARY_LANES:
+        for lane in _built_lanes(self.kernel):
             if compiler_works(lane):
                 self.provide_library(lane)
-        run = self.run()
+        run = self.run(*options)
         refusal = _MISSING.fullmatch(run.output) if run.returncode == 2 else None
         if refusal is None:
             return run
         for lane in refusal[1].split(", "):
             assert os.environ.get(_REQUIRED[lane]) != "1", run.output
-            assert lane not in LIBRARY_LANES or not self.has_library(lane), run.output
-        return self.run("--allow-unavailable-backends")
+            assert lane not in _built_lanes(self.kernel) or not self.has_library(lane), run.output
+        return self.run("--allow-unavailable-backends", *options)
 
 
 def compiler_works(lane: str) -> bool:
@@ -364,13 +369,48 @@ def _taskset() -> str:
     return command
 
 
+def _program_name(kernel: str) -> str:
+    """Return the file name of the program of a model. Models of a population have the shorter form."""
+    names = (f"bench_model_{kernel}.py", f"bench_{kernel}.py", f"bench_{kernel}_mojo.py")
+    return next(name for name in names if (REPOSITORY / "benchmarks" / name).is_file())
+
+
+def _library_name(kernel: str) -> str:
+    """Return the file name of the libraries of a model."""
+    return "libchialvo.so" if kernel == "chialvo_map" else f"lib{kernel}.so"
+
+
+def _in_own_folders(kernel: str) -> bool:
+    """Say whether each lane of a model is a package of its own, with its library beside it."""
+    return (SOURCE_PACKAGE / f"accel/go/{kernel}/{kernel}.go").is_file()
+
+
 def _sources(kernel: str) -> dict[str, str]:
     """Return the sources of a model that a test may change, relative to the package."""
-    return {
-        "go": f"accel/go/neurons/{kernel}/{kernel}.go",
-        "mojo": f"accel/mojo/kernels/{kernel}.mojo",
-        "safety": f"accel/rust/safety/{kernel}.rs",
+    safety = f"accel/rust/safety/{kernel}.rs"
+    if _in_own_folders(kernel):
+        lanes = {lane: f"accel/{lane}/{kernel}/{kernel}.{lane}" for lane in LIBRARY_LANES}
+        return {**lanes, "safety": safety}
+    places = {
+        "go": (f"accel/go/neurons/{kernel}/{kernel}.go", f"accel/go/services/{kernel}.go"),
+        "mojo": (f"accel/mojo/kernels/{kernel}.mojo", f"accel/mojo/neurons/{kernel}.mojo"),
     }
+    lanes = {
+        lane: next(name for name in names if (SOURCE_PACKAGE / name).is_file())
+        for lane, names in places.items()
+    }
+    return {**lanes, "safety": safety}
+
+
+def _built_lanes(kernel: str) -> list[str]:
+    """Return the lanes with a library. A Go service has none: its program runs the source with the go command."""
+    return [lane for lane in LIBRARY_LANES if "/services/" not in _sources(kernel)[lane]]
+
+
+def _finders(kernel: str) -> list[str]:
+    """Return the modules that look for a library beside their own file."""
+    packages = [f"accel/{lane}/{kernel}/__init__.py" for lane in LIBRARY_LANES]
+    return [f"accel/{kernel}.py", *(packages if _in_own_folders(kernel) else [])]
 
 
 def benchmark_host(root: Path, kernel: str, *, without: Iterable[str] = ()) -> BenchmarkHost:
@@ -396,15 +436,16 @@ def benchmark_host(root: Path, kernel: str, *, without: Iterable[str] = ()) -> B
     repository = root / "repository"
     sources = _sources(kernel)
     libraries = {
-        lane: str(Path(sources[lane]).with_name(f"lib{kernel}.so")) for lane in LIBRARY_LANES
+        lane: str(Path(sources[lane]).with_name(_library_name(kernel))) for lane in LIBRARY_LANES
     }
     linked_installation(
         repository,
-        real_files=[*sources.values(), f"accel/{kernel}.py"],
-        withheld=[*libraries.values(), "accel/rust/target"],
+        real_files=[*sources.values(), *_finders(kernel)],
+        # The pinned Mojo stays out, so that no program can touch the environment of the checkout.
+        withheld=[*libraries.values(), "accel/rust/target", "accel/mojo/.pixi"],
     )
-    for folder in _LINKED_FOLDERS:
-        (repository / folder).symlink_to(REPOSITORY / folder, target_is_directory=True)
+    for entry in _LINKED_ENTRIES:
+        (repository / entry).symlink_to(REPOSITORY / entry)
     interpreter = Path(sys.executable)
     withheld = [_DISTRIBUTIONS[lane] for lane in _DISTRIBUTIONS if lane in lacking]
     if withheld:
@@ -419,6 +460,8 @@ def benchmark_host(root: Path, kernel: str, *, without: Iterable[str] = ()) -> B
     )
     host.program.parent.mkdir()
     shutil.copyfile(REPOSITORY / "benchmarks" / host.program.name, host.program)
+    for shared in (REPOSITORY / "benchmarks").glob("_*.py"):
+        (host.program.parent / shared.name).symlink_to(shared)
     for lane, relative in libraries.items():
         built = REPOSITORY / "src/sc_neurocore" / relative
         if lane not in lacking and built.is_file():

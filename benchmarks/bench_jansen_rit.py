@@ -13,20 +13,22 @@ from __future__ import annotations
 import argparse
 from datetime import datetime, timezone
 import hashlib
-import importlib
 import json
 import os
 from pathlib import Path
-import platform
 import statistics
-import subprocess
-import tempfile
 import time
 from typing import Any, SupportsFloat, TypeAlias, cast
 
 import numpy as np
 import numpy.typing as npt
 
+from benchmarks._measured_lanes import (
+    binary_hashes,
+    measured_lanes,
+    runtime_environment,
+    verify_rust_safety,
+)
 from sc_neurocore.accel import jansen_rit as backends
 from sc_neurocore.accel.backend_selection import current_cpu
 from sc_neurocore.neurons.models.jansen_rit import JansenRitUnit
@@ -59,6 +61,7 @@ INITIAL_STATE = {
     "dt": 0.00012,
 }
 SOURCE_PATHS = (
+    "benchmarks/_measured_lanes.py",
     "benchmarks/bench_jansen_rit.py",
     "bridge/sc_neurocore_engine/__init__.py",
     "engine/src/bindings/jansen_rit.rs",
@@ -112,35 +115,6 @@ def _source_hashes() -> dict[str, object]:
     return hashes
 
 
-def _display_path(path: Path) -> str:
-    try:
-        return str(path.resolve().relative_to(REPOSITORY.resolve()))
-    except ValueError:
-        return str(path.resolve())
-
-
-def _binary_record(path: Path) -> dict[str, object]:
-    resolved = path.resolve()
-    return {
-        "path": _display_path(resolved),
-        "sha256": _sha256(resolved),
-        "size_bytes": resolved.stat().st_size,
-    }
-
-
-def _binary_hashes() -> dict[str, dict[str, object]]:
-    extension = importlib.import_module("sc_neurocore_engine.sc_neurocore_engine")
-    return {
-        "rust_extension": _binary_record(Path(str(extension.__file__))),
-        "go_shared_library": _binary_record(
-            REPOSITORY / "src/sc_neurocore/accel/go/jansen_rit/libjansen_rit.so"
-        ),
-        "mojo_shared_library": _binary_record(
-            REPOSITORY / "src/sc_neurocore/accel/mojo/jansen_rit/libjansen_rit.so"
-        ),
-    }
-
-
 def _drive(n_steps: int) -> FloatArray:
     index: FloatArray = np.arange(n_steps, dtype=np.float64)
     return 220.0 + 80.0 * np.sin(index * 0.037) + 20.0 * np.cos(index * 0.011)
@@ -168,75 +142,6 @@ def _measure_backend(
         result = _run_backend(backend, n_steps)
         samples.append(time.perf_counter_ns() - start)
     return samples, result
-
-
-def _tool_version(command: list[str]) -> str:
-    try:
-        completed = subprocess.run(
-            command,
-            check=False,
-            capture_output=True,
-            text=True,
-            timeout=30,
-        )
-    except OSError:
-        return "unavailable"
-    output = (completed.stdout or completed.stderr).strip().splitlines()
-    return output[0] if output else f"exit {completed.returncode}"
-
-
-def _environment() -> dict[str, object]:
-    affinity = sorted(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else []
-    return {
-        "python": platform.python_version(),
-        "platform": platform.platform(),
-        "processor": platform.processor() or "unknown",
-        "affinity": affinity,
-        "load_average": list(os.getloadavg()) if hasattr(os, "getloadavg") else [],
-        "rustc": _tool_version(["rustc", "--version"]),
-        "go": _tool_version(["go", "version"]),
-        "julia": _tool_version(["julia", "--version"]),
-        "mojo": _tool_version(["mojo", "--version"]),
-    }
-
-
-def _verify_rust_safety() -> dict[str, object]:
-    source = REPOSITORY / "src/sc_neurocore/accel/rust/safety/jansen_rit.rs"
-    recorded_command = [
-        "rustc",
-        "--edition",
-        "2021",
-        "--test",
-        str(source.relative_to(REPOSITORY)),
-        "-o",
-        "<temporary-directory>/jansen_rit_tests",
-    ]
-    with tempfile.TemporaryDirectory(prefix="jansen-rit-rust-") as directory:
-        binary = Path(directory) / "jansen_rit_tests"
-        command = ["rustc", "--edition", "2021", "--test", str(source), "-o", str(binary)]
-        compiled = subprocess.run(
-            command,
-            check=False,
-            capture_output=True,
-            text=True,
-            timeout=120,
-        )
-        if compiled.returncode != 0:
-            executed = compiled
-        else:
-            executed = subprocess.run(
-                [str(binary)],
-                check=False,
-                capture_output=True,
-                text=True,
-                timeout=60,
-            )
-    return {
-        "command": recorded_command,
-        "passed": executed.returncode == 0,
-        "returncode": executed.returncode,
-        "output_tail": (executed.stdout + executed.stderr).splitlines()[-20:],
-    }
 
 
 def _backend_record(
@@ -325,7 +230,7 @@ def main(argv: list[str] | None = None) -> int:
     if missing and not args.allow_unavailable_backends:
         print(f"required backends unavailable: {', '.join(missing)}", flush=True)
         return 2
-    rust_safety = _verify_rust_safety()
+    rust_safety = verify_rust_safety(REPOSITORY, "jansen_rit")
     if not rust_safety["passed"]:
         print("standalone Rust-safety verification failed", flush=True)
         return 4
@@ -351,8 +256,9 @@ def main(argv: list[str] | None = None) -> int:
         print("runtime parity exceeded the declared tolerance", flush=True)
         return 3
 
+    measured_order = measured_lanes(measured)
     native_order = sorted(
-        (backend for backend in BACKENDS if backend != "python" and measured[backend]["used"]),
+        (backend for backend in measured_order if backend != "python"),
         key=lambda name: float(cast(SupportsFloat, measured[name]["median_call_ns"])),
     )
     report: dict[str, Any] = {
@@ -379,7 +285,7 @@ def main(argv: list[str] | None = None) -> int:
             "input_formula": "220 + 80*sin(step*0.037) + 20*cos(step*0.011)",
             "initial_state": INITIAL_STATE,
         },
-        "measured_order": list(BACKENDS),
+        "measured_order": measured_order,
         "lowest_median_native_backend": native_order[0] if native_order else None,
         "recommended_auto_backend": native_order[0] if native_order else "python",
         "auto_backend_order": [*native_order, "python"],
@@ -389,8 +295,8 @@ def main(argv: list[str] | None = None) -> int:
         "backends": measured,
         "verification": {"rust_safety": rust_safety},
         "source_hashes": _source_hashes(),
-        "binary_hashes": _binary_hashes(),
-        "environment": _environment(),
+        "binary_hashes": binary_hashes(REPOSITORY, "jansen_rit", measured_order),
+        "environment": runtime_environment(REPOSITORY, "jansen_rit", measured_order),
         "meta": {
             "cpu": current_cpu(),
             "single_cpu_pinned": len(affinity) == 1,

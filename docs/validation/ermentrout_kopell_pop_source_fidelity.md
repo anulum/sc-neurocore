@@ -132,27 +132,26 @@ trace/final-state drift, or an invalid run size. The committed JSON binds raw
 timing samples, source hashes, exact loaded Rust/Go/Mojo binaries, tool
 versions, affinity, load, and every parity delta.
 
-The recorded run used logical CPU 10, five 50,000-step samples after a
-1,000-step warm-up, and the exact isolated Rust wheel built for this source
-tree. Its one-minute load average was 23.65, so the timings are deliberately
-classified as non-exclusive diagnostics. The record separately identifies
-the JuliaCall runtime (1.11.9) and PATH Julia CLI (1.12.6), the Go shared
-library's embedded builder (1.26.3) and PATH Go CLI (1.24.0), and the pinned
-Pixi Mojo builder (0.26.2) and PATH Mojo CLI (1.0.0b1).
+The recorded run used logical CPU 5, five 50,000-step samples after a
+1,000-step warm-up, and a Rust wheel built from this source tree. Its
+one-minute load average was 27.90, so the timings are deliberately classified
+as non-exclusive diagnostics. The artefact names the measured JuliaCall runtime
+(1.13.5), the Go release that built the shared library (1.27.5) and the
+compilers on PATH: Julia 1.13.5, Go 1.27.5 and Mojo 1.2.0.
 
 | Runtime | Median call | Median ns/step | Maximum trace difference | Trace mismatches |
 |---|---:|---:|---:|---:|
-| Julia | 3.844 ms | 76.875 | `0` | 0 |
-| Mojo | 4.088 ms | 81.761 | `2.220e-16` | 0 |
-| Go | 4.571 ms | 91.429 | `0` | 0 |
-| Rust | 4.703 ms | 94.058 | `0` | 0 |
-| Python | 170.959 ms | 3,419.182 | `0` | 0 |
+| Rust | 3.219 ms | 64.379 | `0` | 0 |
+| Mojo | 3.272 ms | 65.434 | `2.220e-16` | 0 |
+| Go | 3.918 ms | 78.354 | `0` | 0 |
+| Julia | 4.147 ms | 82.939 | `0` | 0 |
+| Python | 238.828 ms | 4,776.558 | `0` | 0 |
 
 Python, Rust, Julia, and Go share interleaved-trace SHA-256
-`0e9c59cbe73cb9019d309fc484fa67c838ae503d0c9f9f7a6825bb6fa857cb7b`.
-Mojo has a distinct byte digest because of its bounded final-bit difference.
-The complete JSON evidence SHA-256 is
-`7c5c1ac6acd7e3593dd7289612d1a8687f361d1b52c6d564ca8b95961036206e`.
+`0e9c59cbe73cb9019d309fc484fa67c838ae503d0c9f9f7a6825bb6fa857cb7b`. Mojo has a
+distinct byte digest because of its bounded final-bit difference. The complete
+JSON evidence SHA-256 is
+`51a0a037473416a1ba9d02992c32d067d2a5329e55aec622c60124c4eb579a87`.
 
 The record is one-logical-CPU, non-exclusive local regression evidence. It is
 not a production, cross-host, cross-framework, or hardware performance claim.

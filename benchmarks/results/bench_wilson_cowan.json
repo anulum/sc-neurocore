@@ -16,19 +16,19 @@
       },
       "final_state_matches_python": true,
       "final_state_max_abs_diff": 2.2898349882893854e-15,
-      "max_call_ns": 43765025,
-      "median_call_ms": 42.113833,
-      "median_call_ns": 42113833.0,
-      "median_ns_per_step": 421.13833,
-      "min_call_ns": 38333866,
+      "max_call_ns": 58619928,
+      "median_call_ms": 58.011501,
+      "median_call_ns": 58011501.0,
+      "median_ns_per_step": 580.11501,
+      "min_call_ns": 48324729,
       "parity_atol": 1e-09,
       "parity_max_abs_diff": 8.870681966755001e-14,
       "samples_ns": [
-        38333866,
-        39585312,
-        42113833,
-        43765025,
-        42473622
+        58122787,
+        58619928,
+        58011501,
+        54507833,
+        48324729
       ],
       "trace_matches_python": true,
       "trace_mismatch_count": 0,
@@ -43,19 +43,19 @@
       },
       "final_state_matches_python": true,
       "final_state_max_abs_diff": 3.0531133177191805e-16,
-      "max_call_ns": 20475995,
-      "median_call_ms": 20.055086,
-      "median_call_ns": 20055086.0,
-      "median_ns_per_step": 200.55086,
-      "min_call_ns": 16523421,
+      "max_call_ns": 35970728,
+      "median_call_ms": 32.21945,
+      "median_call_ns": 32219450.0,
+      "median_ns_per_step": 322.1945,
+      "min_call_ns": 23321797,
       "parity_atol": 1e-09,
       "parity_max_abs_diff": 1.6986412276764895e-14,
       "samples_ns": [
-        16523421,
-        20475995,
-        20055086,
-        20179561,
-        19911873
+        33509435,
+        23321797,
+        32219450,
+        35970728,
+        26517553
       ],
       "trace_matches_python": true,
       "trace_mismatch_count": 0,
@@ -70,19 +70,19 @@
       },
       "final_state_matches_python": true,
       "final_state_max_abs_diff": 2.3616616995347783e-10,
-      "max_call_ns": 37115368,
-      "median_call_ms": 35.320518,
-      "median_call_ns": 35320518.0,
-      "median_ns_per_step": 353.20518,
-      "min_call_ns": 33681978,
+      "max_call_ns": 72924730,
+      "median_call_ms": 49.823664,
+      "median_call_ns": 49823664.0,
+      "median_ns_per_step": 498.23664,
+      "min_call_ns": 45553772,
       "parity_atol": 1e-08,
       "parity_max_abs_diff": 4.8150621267950555e-09,
       "samples_ns": [
-        34852195,
-        37115368,
-        35320518,
-        33681978,
-        35323509
+        46502097,
+        49823664,
+        45553772,
+        58524637,
+        72924730
       ],
       "trace_matches_python": true,
       "trace_mismatch_count": 0,
@@ -97,19 +97,19 @@
       },
       "final_state_matches_python": true,
       "final_state_max_abs_diff": 0.0,
-      "max_call_ns": 1143503695,
-      "median_call_ms": 1102.719351,
-      "median_call_ns": 1102719351.0,
-      "median_ns_per_step": 11027.19351,
-      "min_call_ns": 1093861249,
+      "max_call_ns": 1402513854,
+      "median_call_ms": 1161.02617,
+      "median_call_ns": 1161026170.0,
+      "median_ns_per_step": 11610.2617,
+      "min_call_ns": 973560532,
       "parity_atol": 0.0,
       "parity_max_abs_diff": 0.0,
       "samples_ns": [
-        1143503695,
-        1093861249,
-        1110263644,
-        1102719351,
-        1099983587
+        1161026170,
+        1402513854,
+        1292301900,
+        973560532,
+        1105782093
       ],
       "trace_matches_python": true,
       "trace_mismatch_count": 0,
@@ -124,19 +124,19 @@
       },
       "final_state_matches_python": true,
       "final_state_max_abs_diff": 0.0,
-      "max_call_ns": 14607396,
-      "median_call_ms": 12.312224,
-      "median_call_ns": 12312224.0,
-      "median_ns_per_step": 123.12224,
-      "min_call_ns": 11955047,
+      "max_call_ns": 17952274,
+      "median_call_ms": 15.882627,
+      "median_call_ns": 15882627.0,
+      "median_ns_per_step": 158.82627,
+      "min_call_ns": 15233868,
       "parity_atol": 1e-09,
       "parity_max_abs_diff": 0.0,
       "samples_ns": [
-        14607396,
-        13172262,
-        11955047,
-        12312224,
-        12123987
+        15233868,
+        15882627,
+        16134926,
+        17952274,
+        15800467
       ],
       "trace_matches_python": true,
       "trace_mismatch_count": 0,
@@ -148,37 +148,63 @@
   "binary_hashes": {
     "go_shared_library": {
       "path": "src/sc_neurocore/accel/go/wilson_cowan/libwilson_cowan.so",
-      "sha256": "baaa150e0dcd3014018c074079ce6b212d12e78c0ab3105e389e6aa6b8674b2d",
-      "size_bytes": 2021024
+      "sha256": "b58a5425915f4126ba0916984af02e078fa3e9a3e4085f463b63e4767d8c1671",
+      "size_bytes": 2053648
     },
     "mojo_shared_library": {
       "path": "src/sc_neurocore/accel/mojo/wilson_cowan/libwilson_cowan.so",
-      "sha256": "559acc4a3db71a36306cf1537135e633650a3a64af1976b9e87744b18a8043f9",
-      "size_bytes": 19584
+      "sha256": "6da1ed6c7664566c4acd095c0bd5899aaefe6d694464ab75fda5016fb490e2ac",
+      "size_bytes": 19568
     },
     "rust_extension": {
-      "path": ".venv/lib/python3.12/site-packages/sc_neurocore_engine/sc_neurocore_engine.cpython-312-x86_64-linux-gnu.so",
-      "sha256": "6967cd6b1f68b0f6fe2b80a61f33be8accab8da39d06210c95416234a7504778",
-      "size_bytes": 34806584
+      "path": "$WHEEL_SITE/sc_neurocore_engine/sc_neurocore_engine.cpython-314-x86_64-linux-gnu.so",
+      "sha256": "cacf33b367fb3ec1532285deac5618a3ceb7cdc5723aed170929858abfcbfaf6",
+      "size_bytes": 44337056
     }
   },
   "command": "taskset -c <cpu> env PYTHONPATH=bridge:src:. .venv/bin/python benchmarks/bench_wilson_cowan.py --json benchmarks/results/bench_wilson_cowan.json",
   "environment": {
     "affinity": [
-      0
+      5
     ],
-    "go": "go version go1.24.0 linux/amd64",
-    "julia": "julia version 1.12.6",
+    "go_binary": {
+      "binary": "src/sc_neurocore/accel/go/wilson_cowan/libwilson_cowan.so",
+      "build_settings": {
+        "-buildmode": "c-shared",
+        "-compiler": "gc",
+        "CGO_CFLAGS": "",
+        "CGO_CPPFLAGS": "",
+        "CGO_CXXFLAGS": "",
+        "CGO_ENABLED": "1",
+        "CGO_LDFLAGS": "",
+        "GOAMD64": "v1",
+        "GOARCH": "amd64",
+        "GOOS": "linux",
+        "vcs": "git",
+        "vcs.modified": "true",
+        "vcs.revision": "8760eaae1de435801dec541f4596b2ac835990af",
+        "vcs.time": "2026-12-30T13:11:39Z"
+      },
+      "cgo_enabled": "1",
+      "go_version": "go1.27.5",
+      "module": "github.com/anulum/sc-neurocore/accel",
+      "package": "github.com/anulum/sc-neurocore/accel/wilson_cowan"
+    },
+    "go_cli": "go version go1.27.5 linux/amd64",
+    "julia_cli": "julia version 1.13.5",
+    "julia_runtime": "1.13.5",
     "load_average": [
-      5.4560546875,
-      5.22900390625,
-      5.20068359375
+      26.52587890625,
+      29.30126953125,
+      28.17529296875
     ],
-    "mojo": "Mojo 1.0.0b1 (a9591de6)",
-    "platform": "Linux-7.0.0-28-generic-x86_64-with-glibc2.39",
+    "mojo_cli": "Mojo 1.2.0 (2016d0cd)",
+    "mojo_pixi": "unavailable",
+    "numpy": "2.6.0",
+    "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
     "processor": "x86_64",
-    "python": "3.12.3",
-    "rustc": "rustc 1.98.0 (88d9e12ae 2026-08-18)"
+    "python": "3.14.11",
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)"
   },
   "evidence_class": "local_regression_single_cpu_affinity_non_exclusive",
   "fastest_measured_native_backend": "rust",
@@ -212,58 +238,64 @@
   "recommended_auto_backend": "rust",
   "schema_version": "sc-neurocore.polyglot-benchmark.v1",
   "source_hashes": {
+    "benchmarks/_measured_lanes": {
+      "py": "52cd311910caaa097ed4fff1ccc281ac3bcdb26fbe36a001d5628aa3990d4cc8"
+    },
+    "benchmarks/_measured_lanes.py": "52cd311910caaa097ed4fff1ccc281ac3bcdb26fbe36a001d5628aa3990d4cc8",
     "benchmarks/bench_wilson_cowan": {
-      "py": "24c08a08b2aafbbe3f4fa9ebb29f4036d78a7acf1696c014f610c3058ca879f5"
+      "py": "aa9704093fb961d835c32b2ab0b9c8518d61ab6259c87578f990c3b832f6ea93"
     },
-    "benchmarks/bench_wilson_cowan.py": "24c08a08b2aafbbe3f4fa9ebb29f4036d78a7acf1696c014f610c3058ca879f5",
+    "benchmarks/bench_wilson_cowan.py": "aa9704093fb961d835c32b2ab0b9c8518d61ab6259c87578f990c3b832f6ea93",
     "bridge/sc_neurocore_engine/__init__": {
-      "py": "88bc427f9fab05ee08027d07c021cc191c963f04f579701f387fc7908577fa70"
+      "py": "6e8cf4262dbb03c44a8826d3c6bad118efab5a1fc134a31ea45ec129051e5a88"
     },
-    "bridge/sc_neurocore_engine/__init__.py": "88bc427f9fab05ee08027d07c021cc191c963f04f579701f387fc7908577fa70",
+    "bridge/sc_neurocore_engine/__init__.py": "6e8cf4262dbb03c44a8826d3c6bad118efab5a1fc134a31ea45ec129051e5a88",
     "engine/src/bindings/wilson_cowan": {
       "rs": "b96579ececbecbb570f76cd4aa5d877900ef8666267e5a683b5ab662850b0004"
     },
     "engine/src/bindings/wilson_cowan.rs": "b96579ececbecbb570f76cd4aa5d877900ef8666267e5a683b5ab662850b0004",
     "engine/src/wilson_cowan": {
-      "rs": "86c4742f5095e497daff90c3b20870e1467cc47bd5be0c1c6fd9b8ab619c34ec"
+      "rs": "07c21ef31284079040489773e107ebf12fc9a091e87210a09d12d5902a610f15"
     },
-    "engine/src/wilson_cowan.rs": "86c4742f5095e497daff90c3b20870e1467cc47bd5be0c1c6fd9b8ab619c34ec",
+    "engine/src/wilson_cowan.rs": "07c21ef31284079040489773e107ebf12fc9a091e87210a09d12d5902a610f15",
     "src/sc_neurocore/accel/go/wilson_cowan/__init__": {
-      "py": "6d8eb3bc28c784f1b42e640eae62bce855757ac89476c5be65add613f3e13246"
+      "py": "2cc60f345a7ddf656964d4752fd6cde74aaac46b559784439b3455ff67da28a4"
     },
-    "src/sc_neurocore/accel/go/wilson_cowan/__init__.py": "6d8eb3bc28c784f1b42e640eae62bce855757ac89476c5be65add613f3e13246",
+    "src/sc_neurocore/accel/go/wilson_cowan/__init__.py": "2cc60f345a7ddf656964d4752fd6cde74aaac46b559784439b3455ff67da28a4",
     "src/sc_neurocore/accel/go/wilson_cowan/wilson_cowan": {
-      "go": "08b67f17a251fe66b75ea982d8b7027efeeeddb51c2a0ea962c6f936100b60a3"
+      "go": "dceaccf9eaecbb27d71a40115b21e1265328f2b7d437ad74d97e93a8974a69f1"
     },
-    "src/sc_neurocore/accel/go/wilson_cowan/wilson_cowan.go": "08b67f17a251fe66b75ea982d8b7027efeeeddb51c2a0ea962c6f936100b60a3",
-    "src/sc_neurocore/accel/julia/neurons/__init__": {
-      "py": "5aaa79efe90ec4c3f2f9ebc8f8367489a63c3e701c02c9e9a0ba7bf45691b3ce"
+    "src/sc_neurocore/accel/go/wilson_cowan/wilson_cowan.go": "dceaccf9eaecbb27d71a40115b21e1265328f2b7d437ad74d97e93a8974a69f1",
+    "src/sc_neurocore/accel/julia/kernel": {
+      "py": "13d23b78cd4a280c220f65ccdd7cf7c6efe5f0b0c5b9e1c5cc5503851d8d19f0"
     },
-    "src/sc_neurocore/accel/julia/neurons/__init__.py": "5aaa79efe90ec4c3f2f9ebc8f8367489a63c3e701c02c9e9a0ba7bf45691b3ce",
+    "src/sc_neurocore/accel/julia/kernel.py": "13d23b78cd4a280c220f65ccdd7cf7c6efe5f0b0c5b9e1c5cc5503851d8d19f0",
     "src/sc_neurocore/accel/julia/neurons/wilson_cowan": {
-      "jl": "4e56646e2df541b9fd8eb7695714afed13d62415735e6fce4d7d2c4e013cf8ce"
+      "jl": "d3e36f93191085e1f0d4e1d3c67039b34d0c7c3cc5d78566d914bbe4a56e2189",
+      "py": "22bff1c204c6316b9963265b0a066abd4290c588dfd313a6aae82aafa9b61499"
     },
-    "src/sc_neurocore/accel/julia/neurons/wilson_cowan.jl": "4e56646e2df541b9fd8eb7695714afed13d62415735e6fce4d7d2c4e013cf8ce",
+    "src/sc_neurocore/accel/julia/neurons/wilson_cowan.jl": "d3e36f93191085e1f0d4e1d3c67039b34d0c7c3cc5d78566d914bbe4a56e2189",
+    "src/sc_neurocore/accel/julia/neurons/wilson_cowan.py": "22bff1c204c6316b9963265b0a066abd4290c588dfd313a6aae82aafa9b61499",
     "src/sc_neurocore/accel/mojo/wilson_cowan/__init__": {
-      "py": "a987b0fa8a7597d953b2c1c289a52e6d85c218695fe3d5406d1310ff497b9298"
+      "py": "d6e5d8c714d7409cc19fee7b678d0cf439e5cdad99f81a65c5ef3046570d856a"
     },
-    "src/sc_neurocore/accel/mojo/wilson_cowan/__init__.py": "a987b0fa8a7597d953b2c1c289a52e6d85c218695fe3d5406d1310ff497b9298",
+    "src/sc_neurocore/accel/mojo/wilson_cowan/__init__.py": "d6e5d8c714d7409cc19fee7b678d0cf439e5cdad99f81a65c5ef3046570d856a",
     "src/sc_neurocore/accel/mojo/wilson_cowan/wilson_cowan": {
-      "mojo": "68944220f9f4da309e7dfc8e622db53e6f2b5af724812b23f28c472298647d43"
+      "mojo": "7088175549ac51c11d7c644119b0c8486ecdf1e5eb7dae13f78c6dd03a3a0354"
     },
-    "src/sc_neurocore/accel/mojo/wilson_cowan/wilson_cowan.mojo": "68944220f9f4da309e7dfc8e622db53e6f2b5af724812b23f28c472298647d43",
+    "src/sc_neurocore/accel/mojo/wilson_cowan/wilson_cowan.mojo": "7088175549ac51c11d7c644119b0c8486ecdf1e5eb7dae13f78c6dd03a3a0354",
     "src/sc_neurocore/accel/rust/safety/wilson_cowan": {
       "rs": "00e9a75fe65462df30f13c39503b24713dac43172740d4c49a93d0108aa2c406"
     },
     "src/sc_neurocore/accel/rust/safety/wilson_cowan.rs": "00e9a75fe65462df30f13c39503b24713dac43172740d4c49a93d0108aa2c406",
     "src/sc_neurocore/accel/wilson_cowan": {
-      "py": "70c049e8d24cbd649ac0a24fe9e212f21e3b361fddf8afeef1cc54cad15c7c25"
+      "py": "c3d329ae3b7455bab6778c6106f94f1fbba5665061942907cca5f8036dd9eba0"
     },
-    "src/sc_neurocore/accel/wilson_cowan.py": "70c049e8d24cbd649ac0a24fe9e212f21e3b361fddf8afeef1cc54cad15c7c25",
+    "src/sc_neurocore/accel/wilson_cowan.py": "c3d329ae3b7455bab6778c6106f94f1fbba5665061942907cca5f8036dd9eba0",
     "src/sc_neurocore/neurons/model_descriptors/WilsonCowanUnit": {
-      "toml": "9a7853032e4681d80838359129722963b25ed3353a8ed812c8196a55b8433261"
+      "toml": "51bc44f26f8af76f0320f8cf9f4bb8f8f29a87f4d776f402a291a2570b54ffd2"
     },
-    "src/sc_neurocore/neurons/model_descriptors/WilsonCowanUnit.toml": "9a7853032e4681d80838359129722963b25ed3353a8ed812c8196a55b8433261",
+    "src/sc_neurocore/neurons/model_descriptors/WilsonCowanUnit.toml": "51bc44f26f8af76f0320f8cf9f4bb8f8f29a87f4d776f402a291a2570b54ffd2",
     "src/sc_neurocore/neurons/model_schemas/wilson_cowan": {
       "json": "170fcaac71da92c834a8127dcf30e4e0836ec349cdcf5fe247225ad02456fd6c",
       "toml": "a9a41e2a861c87ddce7443bd8f17cccf74590b19341080bc6b4b7198d8ba9f02"
@@ -275,7 +307,7 @@
     },
     "src/sc_neurocore/neurons/models/wilson_cowan.py": "a61840a8f24d62caea859ebdcb94cdbb160a2055440bf96e2a83d46594f4523f"
   },
-  "timestamp_utc": "2026-08-30T10:38:25+00:00",
+  "timestamp_utc": "2026-12-30T14:02:56+00:00",
   "verification": {
     "rust_safety": {
       "command": [
@@ -285,7 +317,7 @@
         "--test",
         "src/sc_neurocore/accel/rust/safety/wilson_cowan.rs",
         "-o",
-        "<temporary>/wilson_cowan_tests"
+        "<temporary>/wilson_cowan"
       ],
       "output_tail": [
         "",

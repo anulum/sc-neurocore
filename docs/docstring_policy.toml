@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7125
+expected_file_count = 7135
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -12441,6 +12441,14 @@ path = "benchmarks/bench_model_alpha.py"
 rationale = "Document the alpha benchmark, which binds the simulator registry it measures through."
 
 [[file]]
+path = "benchmarks/bench_model_iqif.py"
+rationale = "Measures the integer quadratic neuron in five languages and compares every state."
+
+[[file]]
+path = "benchmarks/_measured_lanes.py"
+rationale = "Says for a batch benchmark which binaries, runtimes and tools stood behind the lanes that were measured."
+
+[[file]]
 path = "benchmarks/bench_balanced_resonate_and_fire.py"
 rationale = "Document the balanced resonate-and-fire benchmark, which refuses and names an absent native tool."
 
@@ -15091,18 +15099,6 @@ rationale = "Exercise SC-NeuroCore: autofit fitted model dataclass."
 [[file]]
 path = "tests/test_autofit_simulate.py"
 rationale = "Exercise SC-NeuroCore: autofit simulate."
-
-[[file]]
-path = "tests/test_bench_iqif_evidence_and_hashes.py"
-rationale = "Exercise SC-NeuroCore: bench iqif evidence and hashes."
-
-[[file]]
-path = "tests/test_bench_iqif_gates_and_rejects.py"
-rationale = "Exercise SC-NeuroCore: bench iqif gates and rejects."
-
-[[file]]
-path = "tests/test_bench_iqif_probes_and_metadata.py"
-rationale = "Exercise SC-NeuroCore: bench iqif probes and metadata."
 
 [[file]]
 path = "tests/test_benchmarks_neurobench_benchmark_result.py"
@@ -26851,6 +26847,50 @@ rationale = "Real runs of a benchmark program checked against independent soluti
 [[file]]
 path = "tests/benchmark_program.py"
 rationale = "Hosts on which the benchmark programs run with chosen lanes"
+
+[[file]]
+path = "tests/test_bench_iqif.py"
+rationale = "Compares every lane of the benchmark of the integer quadratic neuron with the rule, number by number."
+
+[[file]]
+path = "tests/test_bench_ermentrout_kopell_pop.py"
+rationale = "Compares every lane of the benchmark of the population of theta neurons with the public model."
+
+[[file]]
+path = "tests/test_bench_jansen_rit.py"
+rationale = "Compares every lane of the benchmark of the Jansen-Rit column with the public model."
+
+[[file]]
+path = "tests/test_bench_wilson_cowan.py"
+rationale = "Compares every lane of the benchmark of the Wilson-Cowan population with the public model."
+
+[[file]]
+path = "tests/test_bench_wong_wang.py"
+rationale = "Compares every lane of the benchmark of the Wong-Wang decision unit with the public model."
+
+[[file]]
+path = "tests/test_bench_adaptive_threshold_if.py"
+rationale = "Compares every lane of the benchmark of the integrate-and-fire neuron with an adaptive threshold with the public model."
+
+[[file]]
+path = "tests/test_bench_resonate_and_fire.py"
+rationale = "Compares every lane of the benchmark of the resonate-and-fire neuron with the public model."
+
+[[file]]
+path = "tests/test_bench_alpha.py"
+rationale = "Compares every lane of the benchmark of the dual alpha synapse with the public model."
+
+[[file]]
+path = "tests/test_benchmark_program_batch_refusals.py"
+rationale = "Starts seven batch benchmarks where a lane, a tool or a result is not as it should be."
+
+[[file]]
+path = "tests/test_benchmark_measured_lanes.py"
+rationale = "Shows that the pinned Mojo is asked for only where its environment is installed."
+
+[[file]]
+path = "tests/benchmark_program_batches.py"
+rationale = "Holds a batch benchmark's report against the public model and against the host of its run."
 
 [[file]]
 path = "tests/benchmark_program_draws.py"

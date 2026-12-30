@@ -13,20 +13,21 @@ from __future__ import annotations
 import argparse
 from datetime import datetime, timezone
 import hashlib
-import importlib
 import json
 import os
 from pathlib import Path
-import platform
 import statistics
-import subprocess
-import tempfile
 import time
 from typing import Any, SupportsFloat, TypeAlias, cast
 
 import numpy as np
 import numpy.typing as npt
 
+from benchmarks._measured_lanes import (
+    binary_hashes,
+    runtime_environment,
+    verify_rust_safety,
+)
 from sc_neurocore.accel import wong_wang as backends
 from sc_neurocore.accel.backend_selection import current_cpu
 from sc_neurocore.neurons.models.wong_wang import WongWangUnit
@@ -57,6 +58,7 @@ INITIAL_STATE = {
     "dt": 0.0002,
 }
 SOURCE_PATHS = (
+    "benchmarks/_measured_lanes.py",
     "benchmarks/bench_wong_wang.py",
     "bridge/sc_neurocore_engine/__init__.py",
     "engine/src/bindings/wong_wang.rs",
@@ -112,38 +114,6 @@ def _source_hashes() -> dict[str, object]:
     return hashes
 
 
-def _display_path(path: Path) -> str:
-    """Prefer a repository-relative artefact path when possible."""
-    try:
-        return str(path.resolve().relative_to(REPOSITORY.resolve()))
-    except ValueError:
-        return str(path.resolve())
-
-
-def _binary_record(path: Path) -> dict[str, object]:
-    """Return the digest, size, and location of one loaded native object."""
-    resolved = path.resolve()
-    return {
-        "path": _display_path(resolved),
-        "sha256": _sha256(resolved),
-        "size_bytes": resolved.stat().st_size,
-    }
-
-
-def _binary_hashes() -> dict[str, dict[str, object]]:
-    """Bind the measured Rust, Go, and Mojo machine-code artefacts."""
-    extension = importlib.import_module("sc_neurocore_engine.sc_neurocore_engine")
-    return {
-        "rust_extension": _binary_record(Path(str(extension.__file__))),
-        "go_shared_library": _binary_record(
-            REPOSITORY / "src/sc_neurocore/accel/go/wong_wang/libwong_wang.so"
-        ),
-        "mojo_shared_library": _binary_record(
-            REPOSITORY / "src/sc_neurocore/accel/mojo/wong_wang/libwong_wang.so"
-        ),
-    }
-
-
 def _inputs(n_steps: int) -> tuple[FloatArray, FloatArray, FloatArray]:
     """Return varied deterministic currents and explicit normal samples."""
     index: FloatArray = np.arange(n_steps, dtype=np.float64)
@@ -182,90 +152,6 @@ def _measure_backend(
         result = _run_backend(backend, n_steps)
         samples.append(time.perf_counter_ns() - start)
     return samples, result
-
-
-def _tool_version(command: list[str]) -> str:
-    """Return the first non-empty version line or an explicit fallback."""
-    try:
-        completed = subprocess.run(
-            command,
-            check=False,
-            capture_output=True,
-            text=True,
-            timeout=30,
-        )
-    except OSError:
-        return "unavailable"
-    output = (completed.stdout or completed.stderr).strip().splitlines()
-    return output[0] if output else f"exit {completed.returncode}"
-
-
-def _environment() -> dict[str, object]:
-    """Record enough host context to prevent production-speed overclaiming."""
-    affinity = sorted(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else []
-    return {
-        "python": platform.python_version(),
-        "platform": platform.platform(),
-        "processor": platform.processor() or "unknown",
-        "affinity": affinity,
-        "load_average": list(os.getloadavg()) if hasattr(os, "getloadavg") else [],
-        "rustc": _tool_version(["rustc", "--version"]),
-        "go": _tool_version(["go", "version"]),
-        "julia": _tool_version(["julia", "--version"]),
-        "mojo": _tool_version(["mojo", "--version"]),
-    }
-
-
-def _verify_rust_safety() -> dict[str, object]:
-    """Compile and execute the standalone Rust-safety module tests."""
-    source = REPOSITORY / "src/sc_neurocore/accel/rust/safety/wong_wang.rs"
-    with tempfile.TemporaryDirectory(prefix="wong-wang-rust-") as directory:
-        binary = Path(directory) / "wong_wang_tests"
-        command = ["rustc", "--edition", "2021", "--test", str(source), "-o", str(binary)]
-        display_command = [
-            "rustc",
-            "--edition",
-            "2021",
-            "--test",
-            _display_path(source),
-            "-o",
-            "<temporary>/wong_wang_tests",
-        ]
-        try:
-            compiled = subprocess.run(
-                command,
-                check=False,
-                capture_output=True,
-                text=True,
-                timeout=120,
-            )
-            if compiled.returncode != 0:
-                return {
-                    "command": display_command,
-                    "passed": False,
-                    "returncode": compiled.returncode,
-                    "output_tail": (compiled.stdout + compiled.stderr).splitlines()[-20:],
-                }
-            executed = subprocess.run(
-                [str(binary)],
-                check=False,
-                capture_output=True,
-                text=True,
-                timeout=60,
-            )
-        except OSError as exc:
-            return {
-                "command": display_command,
-                "passed": False,
-                "returncode": -1,
-                "output_tail": [str(exc)],
-            }
-    return {
-        "command": display_command,
-        "passed": executed.returncode == 0,
-        "returncode": executed.returncode,
-        "output_tail": (executed.stdout + executed.stderr).splitlines()[-20:],
-    }
 
 
 def _backend_record(
@@ -337,7 +223,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"required backends unavailable: {', '.join(missing)}", flush=True)
         return 2
 
-    rust_safety = _verify_rust_safety()
+    rust_safety = verify_rust_safety(REPOSITORY, "wong_wang")
     if not rust_safety["passed"]:
         print("standalone Rust-safety verification failed", flush=True)
         return 4
@@ -415,8 +301,8 @@ def main(argv: list[str] | None = None) -> int:
         "backends": measured,
         "verification": {"rust_safety": rust_safety},
         "source_hashes": _source_hashes(),
-        "binary_hashes": _binary_hashes(),
-        "environment": _environment(),
+        "binary_hashes": binary_hashes(REPOSITORY, "wong_wang", measured_order),
+        "environment": runtime_environment(REPOSITORY, "wong_wang", measured_order),
         "meta": {
             "cpu": current_cpu(),
             "single_cpu_pinned": len(affinity) == 1,

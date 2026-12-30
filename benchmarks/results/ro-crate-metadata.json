@@ -1225,6 +1225,9 @@
           "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/_mckean_benchmark.py"
         },
         {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/_measured_lanes.py"
+        },
+        {
           "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/_non_resetting_lif_benchmark.py"
         },
         {
@@ -2096,11 +2099,11 @@
       "@id": "bench_adaptive_threshold_if.json",
       "@type": "File",
       "name": "bench_adaptive_threshold_if.json",
-      "contentSize": "17087",
+      "contentSize": "16850",
       "encodingFormat": "application/json",
-      "sha256": "1e953c0816c8563634100f71aef316daec480239bfb543a7ef105997c79404f6",
+      "sha256": "39a6e0b49232362e82d1e5b9cf1de689798814d6df6e4ca3ecd07d92a5cd65df",
       "description": "Record of the benchmark AdaptiveThresholdIFNeuron five-runtime exact-relaxation batch",
-      "dateCreated": "2026-09-07T14:11:55+00:00"
+      "dateCreated": "2026-12-30T14:02:27+00:00"
     },
     {
       "@id": "bench_adc_to_spike_kernel.json",
@@ -2132,11 +2135,11 @@
       "@id": "bench_alpha.json",
       "@type": "File",
       "name": "bench_alpha.json",
-      "contentSize": "17160",
+      "contentSize": "16914",
       "encodingFormat": "application/json",
-      "sha256": "0290b655341dd5af5431b387472e4fd2bad1f8e4cd08a0a4f12a65f8218e6371",
+      "sha256": "75f8bec47e34d92ba131b490e93b5aa5da0042c6323e1783735b6c5428bff0f0",
       "description": "Record of the benchmark AlphaNeuron five-runtime exact-flow batch",
-      "dateCreated": "2026-11-23T01:24:16+00:00"
+      "dateCreated": "2026-12-30T14:04:59+00:00"
     },
     {
       "@id": "bench_amari_field.json",
@@ -2366,11 +2369,11 @@
       "@id": "bench_ermentrout_kopell_pop.json",
       "@type": "File",
       "name": "bench_ermentrout_kopell_pop.json",
-      "contentSize": "16310",
+      "contentSize": "16531",
       "encodingFormat": "application/json",
-      "sha256": "a96fb9d88cb95b2fca3462139d08a4280d8a2d71d93b23f6e82a680fa34faf17",
+      "sha256": "51a0a037473416a1ba9d02992c32d067d2a5329e55aec622c60124c4eb579a87",
       "description": "Record of the benchmark ErmentroutKopellPopulation five-runtime equation-(12) batch",
-      "dateCreated": "2026-09-07T14:12:41+00:00"
+      "dateCreated": "2026-12-30T14:03:22+00:00"
     },
     {
       "@id": "bench_evo_substrate.json",
@@ -2540,11 +2543,11 @@
       "@id": "bench_jansen_rit.json",
       "@type": "File",
       "name": "bench_jansen_rit.json",
-      "contentSize": "13607",
+      "contentSize": "14878",
       "encodingFormat": "application/json",
-      "sha256": "8c151d887e9d8f8f191e1c20f532edcb22a473fa4ce48da6bffe0590f1b1c96c",
+      "sha256": "6cd12996e9065897b9dcc1bf5fbaef8d39196970f784621fb745d6dd9c6f2473",
       "description": "Record of the benchmark JansenRitUnit five-runtime equation-(6) batch",
-      "dateCreated": "2026-08-31T18:22:34+00:00"
+      "dateCreated": "2026-12-30T14:03:09+00:00"
     },
     {
       "@id": "bench_julia_solvers.json",
@@ -2775,11 +2778,11 @@
       "@id": "bench_resonate_and_fire.json",
       "@type": "File",
       "name": "bench_resonate_and_fire.json",
-      "contentSize": "16675",
+      "contentSize": "16673",
       "encodingFormat": "application/json",
-      "sha256": "4604a5a1cf501135ee5dbffc06d8620c9bae0211425ef09ea09bf48da1c94f22",
+      "sha256": "5b8c7af12c776b67556d0fc7f60cc0adf0371d9b78774d236a4a0bdb42b4f002",
       "description": "Record of the benchmark ResonateAndFireNeuron five-runtime exact-flow batch",
-      "dateCreated": "2026-09-07T14:12:48+00:00"
+      "dateCreated": "2026-12-30T14:05:14+00:00"
     },
     {
       "@id": "bench_rulkov_map.json",
@@ -3086,11 +3089,11 @@
       "@id": "bench_wilson_cowan.json",
       "@type": "File",
       "name": "bench_wilson_cowan.json",
-      "contentSize": "12127",
+      "contentSize": "13369",
       "encodingFormat": "application/json",
-      "sha256": "e4032127e51d32f8e0f4e9a1f3522821c8be88fabddb49d4f1cafdb4158476ff",
+      "sha256": "ac381c28b9bdf9c27ae970c079aaaf0fcf2683553070bf3a826b06332295fa58",
       "description": "Record of the benchmark WilsonCowanUnit five-backend RK4 batch",
-      "dateCreated": "2026-08-30T10:38:25+00:00"
+      "dateCreated": "2026-12-30T14:02:56+00:00"
     },
     {
       "@id": "bench_wilson_hr_simulate.json",
@@ -3106,11 +3109,11 @@
       "@id": "bench_wong_wang.json",
       "@type": "File",
       "name": "bench_wong_wang.json",
-      "contentSize": "13409",
+      "contentSize": "14669",
       "encodingFormat": "application/json",
-      "sha256": "de87f7fda4d48f67946fcce9bd817eb3372ae8cefae3465a762e14944c189c15",
+      "sha256": "9514904a435258ac6676fbdb366ce7c0bb4781a5cd6bf2d3c0c6ab117f8ad1de",
       "description": "Record of the benchmark WongWangUnit five-runtime Euler/OU batch",
-      "dateCreated": "2026-08-31T18:22:56+00:00"
+      "dateCreated": "2026-12-30T14:02:39+00:00"
     },
     {
       "@id": "benchmark_evidence_gate_report.json",
@@ -4607,10 +4610,10 @@
       "@id": "local_python_2026-07-14_iqif.json",
       "@type": "File",
       "name": "local_python_2026-07-14_iqif.json",
-      "contentSize": "11301",
+      "contentSize": "11520",
       "encodingFormat": "application/json",
-      "sha256": "4658ec6a39f19bdb30ab6e366f4b5391af2b9451343e6f97086533be85a29fd0",
-      "dateCreated": "2026-11-16T13:22:35Z"
+      "sha256": "051a590dedfafbfc05150c98e1b6bc8f73cea09e0a46b33cb6d690ac1ce46311",
+      "dateCreated": "2026-12-30T14:08:57Z"
     },
     {
       "@id": "local_python_2026-07-14_mcculloch_pitts.json",
@@ -5623,6 +5626,19 @@
         "SoftwareSourceCode"
       ],
       "name": "benchmarks/_mckean_benchmark.py",
+      "description": "Benchmark script as it is on the main branch today; the record holds the digest of the version that wrote it",
+      "encodingFormat": "text/x-python",
+      "programmingLanguage": {
+        "@id": "https://www.python.org/"
+      }
+    },
+    {
+      "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/_measured_lanes.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "benchmarks/_measured_lanes.py",
       "description": "Benchmark script as it is on the main branch today; the record holds the digest of the version that wrote it",
       "encodingFormat": "text/x-python",
       "programmingLanguage": {
@@ -7215,14 +7231,19 @@
       "@id": "#run-bench_adaptive_threshold_if.json",
       "@type": "CreateAction",
       "name": "Benchmark run that wrote bench_adaptive_threshold_if.json",
-      "instrument": {
-        "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_model_adaptive_threshold_if.py"
-      },
+      "instrument": [
+        {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/_measured_lanes.py"
+        },
+        {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_model_adaptive_threshold_if.py"
+        }
+      ],
       "result": {
         "@id": "bench_adaptive_threshold_if.json"
       },
       "description": "taskset -c <cpu> env PYTHONPATH=$WHEEL_SITE:src:. python benchmarks/bench_model_adaptive_threshold_if.py --json benchmarks/results/bench_adaptive_threshold_if.json",
-      "endTime": "2026-09-07T14:11:55+00:00"
+      "endTime": "2026-12-30T14:02:27+00:00"
     },
     {
       "@id": "#run-bench_adex.json",
@@ -7250,14 +7271,19 @@
       "@id": "#run-bench_alpha.json",
       "@type": "CreateAction",
       "name": "Benchmark run that wrote bench_alpha.json",
-      "instrument": {
-        "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_model_alpha.py"
-      },
+      "instrument": [
+        {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/_measured_lanes.py"
+        },
+        {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_model_alpha.py"
+        }
+      ],
       "result": {
         "@id": "bench_alpha.json"
       },
       "description": "taskset -c <cpu> env PYTHONPATH=$WHEEL_SITE:src:. python benchmarks/bench_model_alpha.py --json benchmarks/results/bench_alpha.json",
-      "endTime": "2026-11-23T01:24:16+00:00"
+      "endTime": "2026-12-30T14:04:59+00:00"
     },
     {
       "@id": "#run-bench_amari_field.json",
@@ -7414,14 +7440,19 @@
       "@id": "#run-bench_ermentrout_kopell_pop.json",
       "@type": "CreateAction",
       "name": "Benchmark run that wrote bench_ermentrout_kopell_pop.json",
-      "instrument": {
-        "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_ermentrout_kopell_pop.py"
-      },
+      "instrument": [
+        {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/_measured_lanes.py"
+        },
+        {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_ermentrout_kopell_pop.py"
+        }
+      ],
       "result": {
         "@id": "bench_ermentrout_kopell_pop.json"
       },
       "description": "taskset -c <cpu> env PYTHONPATH=$WHEEL_SITE:src:. .venv/bin/python benchmarks/bench_ermentrout_kopell_pop.py --json benchmarks/results/bench_ermentrout_kopell_pop.json",
-      "endTime": "2026-09-07T14:12:41+00:00"
+      "endTime": "2026-12-30T14:03:22+00:00"
     },
     {
       "@id": "#run-bench_expif.json",
@@ -7536,14 +7567,19 @@
       "@id": "#run-bench_jansen_rit.json",
       "@type": "CreateAction",
       "name": "Benchmark run that wrote bench_jansen_rit.json",
-      "instrument": {
-        "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_jansen_rit.py"
-      },
+      "instrument": [
+        {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/_measured_lanes.py"
+        },
+        {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_jansen_rit.py"
+        }
+      ],
       "result": {
         "@id": "bench_jansen_rit.json"
       },
       "description": "taskset -c <cpu> env PYTHONPATH=bridge:src:. .venv/bin/python benchmarks/bench_jansen_rit.py --json benchmarks/results/bench_jansen_rit.json",
-      "endTime": "2026-08-31T18:22:34+00:00"
+      "endTime": "2026-12-30T14:03:09+00:00"
     },
     {
       "@id": "#run-bench_lapicque.json",
@@ -7690,14 +7726,19 @@
       "@id": "#run-bench_resonate_and_fire.json",
       "@type": "CreateAction",
       "name": "Benchmark run that wrote bench_resonate_and_fire.json",
-      "instrument": {
-        "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_model_resonate_and_fire.py"
-      },
+      "instrument": [
+        {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/_measured_lanes.py"
+        },
+        {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_model_resonate_and_fire.py"
+        }
+      ],
       "result": {
         "@id": "bench_resonate_and_fire.json"
       },
       "description": "taskset -c <cpu> env PYTHONPATH=$WHEEL_SITE:src:. python benchmarks/bench_model_resonate_and_fire.py --json benchmarks/results/bench_resonate_and_fire.json",
-      "endTime": "2026-09-07T14:12:48+00:00"
+      "endTime": "2026-12-30T14:05:14+00:00"
     },
     {
       "@id": "#run-bench_rulkov_map.json",
@@ -8002,14 +8043,19 @@
       "@id": "#run-bench_wilson_cowan.json",
       "@type": "CreateAction",
       "name": "Benchmark run that wrote bench_wilson_cowan.json",
-      "instrument": {
-        "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_wilson_cowan.py"
-      },
+      "instrument": [
+        {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/_measured_lanes.py"
+        },
+        {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_wilson_cowan.py"
+        }
+      ],
       "result": {
         "@id": "bench_wilson_cowan.json"
       },
       "description": "taskset -c <cpu> env PYTHONPATH=bridge:src:. .venv/bin/python benchmarks/bench_wilson_cowan.py --json benchmarks/results/bench_wilson_cowan.json",
-      "endTime": "2026-08-30T10:38:25+00:00"
+      "endTime": "2026-12-30T14:02:56+00:00"
     },
     {
       "@id": "#run-bench_wilson_hr_simulate.json",
@@ -8027,14 +8073,19 @@
       "@id": "#run-bench_wong_wang.json",
       "@type": "CreateAction",
       "name": "Benchmark run that wrote bench_wong_wang.json",
-      "instrument": {
-        "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_wong_wang.py"
-      },
+      "instrument": [
+        {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/_measured_lanes.py"
+        },
+        {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_wong_wang.py"
+        }
+      ],
       "result": {
         "@id": "bench_wong_wang.json"
       },
       "description": "taskset -c <cpu> env PYTHONPATH=src:. .venv/bin/python benchmarks/bench_wong_wang.py --json benchmarks/results/bench_wong_wang.json",
-      "endTime": "2026-08-31T18:22:56+00:00"
+      "endTime": "2026-12-30T14:02:39+00:00"
     },
     {
       "@id": "#run-codec_cli_backends.json",
@@ -8579,14 +8630,19 @@
       "@id": "#run-local_python_2026-07-14_iqif.json",
       "@type": "CreateAction",
       "name": "Benchmark run that wrote local_python_2026-07-14_iqif.json",
-      "instrument": {
-        "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_model_iqif.py"
-      },
+      "instrument": [
+        {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/_measured_lanes.py"
+        },
+        {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_model_iqif.py"
+        }
+      ],
       "result": {
         "@id": "local_python_2026-07-14_iqif.json"
       },
       "description": "taskset --cpu-list <cpu> env PYTHONPATH=bridge:src:. .venv/bin/python benchmarks/bench_model_iqif.py --json <artifact>",
-      "endTime": "2026-11-16T13:22:35Z"
+      "endTime": "2026-12-30T14:08:57Z"
     },
     {
       "@id": "#run-local_python_2026-07-14_mcculloch_pitts.json",

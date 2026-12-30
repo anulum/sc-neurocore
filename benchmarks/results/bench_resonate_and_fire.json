@@ -1,9 +1,9 @@
 {
   "auto_backend_order": [
     "mojo",
-    "rust",
     "julia",
     "go",
+    "rust",
     "python"
   ],
   "auto_backend_selection_basis": "same-host measured warm batch order; non-exclusive timings remain diagnostic",
@@ -16,19 +16,19 @@
       },
       "final_state_matches_python": true,
       "final_state_max_abs_diff": 0.0,
-      "max_call_ns": 9523294,
-      "median_call_ms": 3.783002,
-      "median_call_ns": 3783002.0,
-      "median_ns_per_step": 75.66004,
-      "min_call_ns": 3447434,
+      "max_call_ns": 7201427,
+      "median_call_ms": 5.716048,
+      "median_call_ns": 5716048.0,
+      "median_ns_per_step": 114.32096,
+      "min_call_ns": 4617002,
       "parity_atol": 1e-12,
       "parity_max_abs_diff": 0.0,
       "samples_ns": [
-        3783002,
-        3942535,
-        3469093,
-        9523294,
-        3447434
+        6540313,
+        7201427,
+        5716048,
+        4617002,
+        4661033
       ],
       "spike_count": 295,
       "spike_count_matches_python": true,
@@ -45,19 +45,19 @@
       },
       "final_state_matches_python": true,
       "final_state_max_abs_diff": 0.0,
-      "max_call_ns": 4561615,
-      "median_call_ms": 3.767142,
-      "median_call_ns": 3767142.0,
-      "median_ns_per_step": 75.34284,
-      "min_call_ns": 3164629,
+      "max_call_ns": 5876314,
+      "median_call_ms": 5.163597,
+      "median_call_ns": 5163597.0,
+      "median_ns_per_step": 103.27194,
+      "min_call_ns": 4657575,
       "parity_atol": 1e-12,
       "parity_max_abs_diff": 0.0,
       "samples_ns": [
-        3164629,
-        3767142,
-        3678005,
-        4073267,
-        4561615
+        5775528,
+        5876314,
+        4657575,
+        4945467,
+        5163597
       ],
       "spike_count": 295,
       "spike_count_matches_python": true,
@@ -74,19 +74,19 @@
       },
       "final_state_matches_python": true,
       "final_state_max_abs_diff": 2.7755575615628914e-16,
-      "max_call_ns": 1835447,
-      "median_call_ms": 1.587759,
-      "median_call_ns": 1587759.0,
-      "median_ns_per_step": 31.75518,
-      "min_call_ns": 1540117,
+      "max_call_ns": 6135323,
+      "median_call_ms": 3.480761,
+      "median_call_ns": 3480761.0,
+      "median_ns_per_step": 69.61522,
+      "min_call_ns": 2871470,
       "parity_atol": 1e-10,
       "parity_max_abs_diff": 8.881784197001252e-16,
       "samples_ns": [
-        1594038,
-        1835447,
-        1540117,
-        1587759,
-        1574482
+        3297428,
+        3665342,
+        2871470,
+        3480761,
+        6135323
       ],
       "spike_count": 295,
       "spike_count_matches_python": true,
@@ -103,19 +103,19 @@
       },
       "final_state_matches_python": true,
       "final_state_max_abs_diff": 0.0,
-      "max_call_ns": 112718416,
-      "median_call_ms": 100.367278,
-      "median_call_ns": 100367278.0,
-      "median_ns_per_step": 2007.34556,
-      "min_call_ns": 99692718,
+      "max_call_ns": 281224210,
+      "median_call_ms": 234.648485,
+      "median_call_ns": 234648485.0,
+      "median_ns_per_step": 4692.9697,
+      "min_call_ns": 176101455,
       "parity_atol": 0.0,
       "parity_max_abs_diff": 0.0,
       "samples_ns": [
-        112718416,
-        107175894,
-        99989335,
-        100367278,
-        99692718
+        246423114,
+        184949041,
+        234648485,
+        281224210,
+        176101455
       ],
       "spike_count": 295,
       "spike_count_matches_python": true,
@@ -132,19 +132,19 @@
       },
       "final_state_matches_python": true,
       "final_state_max_abs_diff": 0.0,
-      "max_call_ns": 2407188,
-      "median_call_ms": 2.176405,
-      "median_call_ns": 2176405.0,
-      "median_ns_per_step": 43.5281,
-      "min_call_ns": 2127954,
+      "max_call_ns": 9071944,
+      "median_call_ms": 8.245885,
+      "median_call_ns": 8245885.0,
+      "median_ns_per_step": 164.9177,
+      "min_call_ns": 5361554,
       "parity_atol": 1e-12,
       "parity_max_abs_diff": 0.0,
       "samples_ns": [
-        2176405,
-        2407188,
-        2341721,
-        2140260,
-        2127954
+        6475673,
+        8245885,
+        9071944,
+        8592049,
+        5361554
       ],
       "spike_count": 295,
       "spike_count_matches_python": true,
@@ -158,24 +158,24 @@
   "binary_hashes": {
     "go_shared_library": {
       "path": "src/sc_neurocore/accel/go/resonate_and_fire/libresonate_and_fire.so",
-      "sha256": "6e6b5be2ee2524182137b9dcec13713ad13ffb388090ab1512b4e032f8dc5b44",
-      "size_bytes": 2023752
+      "sha256": "53ab3a27a4974253253eac582cee99f493a2065ffc31b90562cd3a7d95db4018",
+      "size_bytes": 2060256
     },
     "mojo_shared_library": {
       "path": "src/sc_neurocore/accel/mojo/resonate_and_fire/libresonate_and_fire.so",
-      "sha256": "b95b964687f99f22c6063ce975b18562057557096a7ecb0a75fd71cbcb6f84ab",
-      "size_bytes": 15488
+      "sha256": "d3f155509d0544c458dda0248e65923dd46484a16c2461cf9ef4a75537ad9c94",
+      "size_bytes": 15688
     },
     "rust_extension": {
-      "path": "$WHEEL_SITE/sc_neurocore_engine/sc_neurocore_engine.cpython-312-x86_64-linux-gnu.so",
-      "sha256": "522c0b5d93ad56ee8a3bc5890c6796023ff94ee6a20272b677eef4fb078558e4",
-      "size_bytes": 34833897
+      "path": "$WHEEL_SITE/sc_neurocore_engine/sc_neurocore_engine.cpython-314-x86_64-linux-gnu.so",
+      "sha256": "cacf33b367fb3ec1532285deac5618a3ceb7cdc5723aed170929858abfcbfaf6",
+      "size_bytes": 44337056
     }
   },
   "command": "taskset -c <cpu> env PYTHONPATH=$WHEEL_SITE:src:. python benchmarks/bench_model_resonate_and_fire.py --json benchmarks/results/bench_resonate_and_fire.json",
   "environment": {
     "affinity": [
-      0
+      5
     ],
     "go_binary": {
       "binary": "src/sc_neurocore/accel/go/resonate_and_fire/libresonate_and_fire.so",
@@ -192,29 +192,29 @@
         "GOOS": "linux",
         "vcs": "git",
         "vcs.modified": "true",
-        "vcs.revision": "f646e5a0aa49c51c00173b7e85c17ed61240af63",
-        "vcs.time": "2026-08-30T08:45:02Z"
+        "vcs.revision": "8760eaae1de435801dec541f4596b2ac835990af",
+        "vcs.time": "2026-12-30T13:11:39Z"
       },
       "cgo_enabled": "1",
-      "go_version": "go1.26.7",
+      "go_version": "go1.27.5",
       "module": "github.com/anulum/sc-neurocore/accel",
       "package": "github.com/anulum/sc-neurocore/accel/resonate_and_fire"
     },
-    "go_cli": "go version go1.24.0 linux/amd64",
-    "julia_cli": "julia version 1.11.4",
-    "julia_runtime": "1.11.9",
+    "go_cli": "go version go1.27.5 linux/amd64",
+    "julia_cli": "julia version 1.13.5",
+    "julia_runtime": "1.13.5",
     "load_average": [
-      8.5654296875,
-      7.56005859375,
-      7.1689453125
+      28.4892578125,
+      29.0400390625,
+      28.23583984375
     ],
-    "mojo_cli": "Mojo 1.0.0b1 (a9591de6)",
-    "mojo_pixi": "Mojo 1.0.0 (ed45d567)",
-    "numpy": "2.2.6",
-    "platform": "Linux-7.0.0-30-generic-x86_64-with-glibc2.39",
+    "mojo_cli": "Mojo 1.2.0 (2016d0cd)",
+    "mojo_pixi": "unavailable",
+    "numpy": "2.6.0",
+    "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
     "processor": "x86_64",
-    "python": "3.12.3",
-    "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)"
+    "python": "3.14.11",
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)"
   },
   "evidence_class": "local_regression_single_cpu_affinity_non_exclusive",
   "hardware_measurement_claimed": false,
@@ -248,26 +248,26 @@
   "recommended_auto_backend": "mojo",
   "schema_version": "sc-neurocore.polyglot-benchmark.v1",
   "source_hashes": {
-    ".github/workflows/ci": {
-      "yml": "f687ad8709a0b0211cc7e7030248922edaa7f67fddbc6cfa3657de302354bd4e"
-    },
-    ".github/workflows/ci.yml": "f687ad8709a0b0211cc7e7030248922edaa7f67fddbc6cfa3657de302354bd4e",
     "Cargo": {
-      "lock": "91ed757d87477abf6bed5195e9258761d8f52a6dce4cd94ae653448871edd3ea"
+      "lock": "2c853434a2e6c9a88be7dafe329a1efb6d855250dcc5b7ae34d958a366934422"
     },
-    "Cargo.lock": "91ed757d87477abf6bed5195e9258761d8f52a6dce4cd94ae653448871edd3ea",
+    "Cargo.lock": "2c853434a2e6c9a88be7dafe329a1efb6d855250dcc5b7ae34d958a366934422",
+    "benchmarks/_measured_lanes": {
+      "py": "52cd311910caaa097ed4fff1ccc281ac3bcdb26fbe36a001d5628aa3990d4cc8"
+    },
+    "benchmarks/_measured_lanes.py": "52cd311910caaa097ed4fff1ccc281ac3bcdb26fbe36a001d5628aa3990d4cc8",
     "benchmarks/bench_model_resonate_and_fire": {
-      "py": "acb0621ba3f15c4b4630caac0112e0fb092d53f9ad9d9b7e0d8357bb203b1166"
+      "py": "5469eb8cf92342e180422cc031df6054269bb1f648184f9bd1dbcfbaa6c61812"
     },
-    "benchmarks/bench_model_resonate_and_fire.py": "acb0621ba3f15c4b4630caac0112e0fb092d53f9ad9d9b7e0d8357bb203b1166",
+    "benchmarks/bench_model_resonate_and_fire.py": "5469eb8cf92342e180422cc031df6054269bb1f648184f9bd1dbcfbaa6c61812",
     "bridge/sc_neurocore_engine/__init__": {
-      "py": "88bc427f9fab05ee08027d07c021cc191c963f04f579701f387fc7908577fa70"
+      "py": "6e8cf4262dbb03c44a8826d3c6bad118efab5a1fc134a31ea45ec129051e5a88"
     },
-    "bridge/sc_neurocore_engine/__init__.py": "88bc427f9fab05ee08027d07c021cc191c963f04f579701f387fc7908577fa70",
+    "bridge/sc_neurocore_engine/__init__.py": "6e8cf4262dbb03c44a8826d3c6bad118efab5a1fc134a31ea45ec129051e5a88",
     "engine/Cargo": {
-      "toml": "18987357c785befcdfac0970e51114dcbd396a286c9b7e1b3355865c57e5771a"
+      "toml": "503f5b73c80be720a0d24b8f619ed2760c1d4413c378aea8a9d8b21d3a38bac0"
     },
-    "engine/Cargo.toml": "18987357c785befcdfac0970e51114dcbd396a286c9b7e1b3355865c57e5771a",
+    "engine/Cargo.toml": "503f5b73c80be720a0d24b8f619ed2760c1d4413c378aea8a9d8b21d3a38bac0",
     "engine/src/bindings/resonate_and_fire": {
       "rs": "6d07ee3d8793dcd6e744e4490dd136961823ab4f17b64f2feb5c05e159f7e30d"
     },
@@ -280,18 +280,14 @@
       "rs": "bfccff5508c95fcde4a5848fb17cd18f2293b127fd1ea80286bf7e08993eb5fc"
     },
     "engine/src/neurons/simple_spiking/resonate_and_fire.rs": "bfccff5508c95fcde4a5848fb17cd18f2293b127fd1ea80286bf7e08993eb5fc",
-    "pyproject": {
-      "toml": "87a43969c4ec63c0a6ceda0d258ec6b9601c929bfb3cb5e14ffc198967af823b"
-    },
-    "pyproject.toml": "87a43969c4ec63c0a6ceda0d258ec6b9601c929bfb3cb5e14ffc198967af823b",
     "src/sc_neurocore/accel/go/go": {
-      "mod": "b2976e0d6b929312eb6fd46c9edcdda48fccb1cc46ba86b754afaaa6d49ed005"
+      "mod": "3cb2cb93acb54c2d07689544d8b0f93fe0da6bbb7c986fe3f9f7fb6999dcec2e"
     },
-    "src/sc_neurocore/accel/go/go.mod": "b2976e0d6b929312eb6fd46c9edcdda48fccb1cc46ba86b754afaaa6d49ed005",
+    "src/sc_neurocore/accel/go/go.mod": "3cb2cb93acb54c2d07689544d8b0f93fe0da6bbb7c986fe3f9f7fb6999dcec2e",
     "src/sc_neurocore/accel/go/resonate_and_fire/__init__": {
-      "py": "398a165ae5a2d332f6be9c647c02890bbec51b0d2cb49ae4c03709176fd4ee50"
+      "py": "bb618b847d323bfc65a3bf32da7dbc5eeebd438fdfea21fa715ee00dd4113e3d"
     },
-    "src/sc_neurocore/accel/go/resonate_and_fire/__init__.py": "398a165ae5a2d332f6be9c647c02890bbec51b0d2cb49ae4c03709176fd4ee50",
+    "src/sc_neurocore/accel/go/resonate_and_fire/__init__.py": "bb618b847d323bfc65a3bf32da7dbc5eeebd438fdfea21fa715ee00dd4113e3d",
     "src/sc_neurocore/accel/go/resonate_and_fire/resonate_and_fire": {
       "go": "3f5aeb4ec5beea756daa932d33fe768492a098af3ed81540b883b50c991c6f4c"
     },
@@ -304,36 +300,38 @@
       "go": "0072c569315a995bf089519a05786ba1f5cca16ed393e2ef60dff1f9f1a59c90"
     },
     "src/sc_neurocore/accel/go/services/resonate_and_fire_test.go": "0072c569315a995bf089519a05786ba1f5cca16ed393e2ef60dff1f9f1a59c90",
-    "src/sc_neurocore/accel/julia/neurons/__init__": {
-      "py": "5aaa79efe90ec4c3f2f9ebc8f8367489a63c3e701c02c9e9a0ba7bf45691b3ce"
+    "src/sc_neurocore/accel/julia/kernel": {
+      "py": "13d23b78cd4a280c220f65ccdd7cf7c6efe5f0b0c5b9e1c5cc5503851d8d19f0"
     },
-    "src/sc_neurocore/accel/julia/neurons/__init__.py": "5aaa79efe90ec4c3f2f9ebc8f8367489a63c3e701c02c9e9a0ba7bf45691b3ce",
+    "src/sc_neurocore/accel/julia/kernel.py": "13d23b78cd4a280c220f65ccdd7cf7c6efe5f0b0c5b9e1c5cc5503851d8d19f0",
     "src/sc_neurocore/accel/julia/neurons/resonate_and_fire": {
-      "jl": "998021e53c47a6302862e06580d3f2301fa18bb849125d3961952dcdc8d253b4"
+      "jl": "998021e53c47a6302862e06580d3f2301fa18bb849125d3961952dcdc8d253b4",
+      "py": "310316b69665ee6dbf63049761292b2df228f935ebb96f2f59ad4c74ef3e32f5"
     },
     "src/sc_neurocore/accel/julia/neurons/resonate_and_fire.jl": "998021e53c47a6302862e06580d3f2301fa18bb849125d3961952dcdc8d253b4",
+    "src/sc_neurocore/accel/julia/neurons/resonate_and_fire.py": "310316b69665ee6dbf63049761292b2df228f935ebb96f2f59ad4c74ef3e32f5",
     "src/sc_neurocore/accel/mojo/kernels/resonate_and_fire": {
       "mojo": "b2bdb7c20368fd4bc0b5846559d32dded3178c4f0ac213c73f1916665134569b"
     },
     "src/sc_neurocore/accel/mojo/kernels/resonate_and_fire.mojo": "b2bdb7c20368fd4bc0b5846559d32dded3178c4f0ac213c73f1916665134569b",
     "src/sc_neurocore/accel/mojo/pixi": {
-      "lock": "ce2094ef3249440e2b2f07e74531915cfea101647eebbd36be6fa7c8c74fe585",
-      "toml": "cc9d3398db119800ffc48ac0e32e11e6195e029007a4d4007b2b0b83d29fa89a"
+      "lock": "fbbd630267c0f6de03443a2978192f31b52db547b42cee79354352b478e678cf",
+      "toml": "6c8623d4e4f903a75e237456e552f1a62ec00d61a37fb57c22a90696cae16566"
     },
-    "src/sc_neurocore/accel/mojo/pixi.lock": "ce2094ef3249440e2b2f07e74531915cfea101647eebbd36be6fa7c8c74fe585",
-    "src/sc_neurocore/accel/mojo/pixi.toml": "cc9d3398db119800ffc48ac0e32e11e6195e029007a4d4007b2b0b83d29fa89a",
+    "src/sc_neurocore/accel/mojo/pixi.lock": "fbbd630267c0f6de03443a2978192f31b52db547b42cee79354352b478e678cf",
+    "src/sc_neurocore/accel/mojo/pixi.toml": "6c8623d4e4f903a75e237456e552f1a62ec00d61a37fb57c22a90696cae16566",
     "src/sc_neurocore/accel/mojo/resonate_and_fire/__init__": {
-      "py": "d5009a0296b1174204727b9c2b9944fe43574bd9427833ef68da6633191c92cc"
+      "py": "f514e2c6a523176ba8d8bee4e44402e672cddaacdb48db376b9b5ef9930c88df"
     },
-    "src/sc_neurocore/accel/mojo/resonate_and_fire/__init__.py": "d5009a0296b1174204727b9c2b9944fe43574bd9427833ef68da6633191c92cc",
+    "src/sc_neurocore/accel/mojo/resonate_and_fire/__init__.py": "f514e2c6a523176ba8d8bee4e44402e672cddaacdb48db376b9b5ef9930c88df",
     "src/sc_neurocore/accel/mojo/resonate_and_fire/resonate_and_fire": {
-      "mojo": "4ad39b067940f73586b484cf96cf4c4c84b3ba8d0babda3a9acd2b3614850994"
+      "mojo": "7290cee2a6dd4b6a690b9ce18cf02cbf18ccc654bd0eef0dc7b5b9c2e3e9c615"
     },
-    "src/sc_neurocore/accel/mojo/resonate_and_fire/resonate_and_fire.mojo": "4ad39b067940f73586b484cf96cf4c4c84b3ba8d0babda3a9acd2b3614850994",
+    "src/sc_neurocore/accel/mojo/resonate_and_fire/resonate_and_fire.mojo": "7290cee2a6dd4b6a690b9ce18cf02cbf18ccc654bd0eef0dc7b5b9c2e3e9c615",
     "src/sc_neurocore/accel/resonate_and_fire": {
-      "py": "d4bea5fcd695e2326eec05120d6bbe0bb6e94c4fddb4ad85ce92da03001b8589"
+      "py": "81e8c4668c8efa9fafeacc39a99c15e9092af85b759e64351665a3ced48d8736"
     },
-    "src/sc_neurocore/accel/resonate_and_fire.py": "d4bea5fcd695e2326eec05120d6bbe0bb6e94c4fddb4ad85ce92da03001b8589",
+    "src/sc_neurocore/accel/resonate_and_fire.py": "81e8c4668c8efa9fafeacc39a99c15e9092af85b759e64351665a3ced48d8736",
     "src/sc_neurocore/accel/rust/safety/resonate_and_fire": {
       "rs": "796c0135af5816b08a60243af64fd3db32a3834ae7577bf8b8dee8b8d3054ef2"
     },
@@ -357,15 +355,15 @@
     },
     "src/sc_neurocore/neurons/reference_trace_data/resonate_fire_subthreshold_resonance_doi.json": "af52cdd834c1e875ca2fe6d386b1866e6d5c41914442784733612eaf33531bda",
     "tools/build_accel_backends": {
-      "py": "78862f16e9fe308596bf354adfef3a56234a6c78eecc6f640457687eee857fc0"
+      "py": "3ad3092e8fff5bd97913340dc078034903e079fe74d4f8c3593b38c688ab22b1"
     },
-    "tools/build_accel_backends.py": "78862f16e9fe308596bf354adfef3a56234a6c78eecc6f640457687eee857fc0",
+    "tools/build_accel_backends.py": "3ad3092e8fff5bd97913340dc078034903e079fe74d4f8c3593b38c688ab22b1",
     "tools/check_mojo_isa_baseline": {
-      "py": "9041c9b2d63ca0362cfd163e84bd228a4bc483610941fcdb881038f1cc8043e0"
+      "py": "b3611c328e3be217093847ee4a17d7a3b32f150fa6020b3c5b8e140f1e41ed77"
     },
-    "tools/check_mojo_isa_baseline.py": "9041c9b2d63ca0362cfd163e84bd228a4bc483610941fcdb881038f1cc8043e0"
+    "tools/check_mojo_isa_baseline.py": "b3611c328e3be217093847ee4a17d7a3b32f150fa6020b3c5b8e140f1e41ed77"
   },
-  "timestamp_utc": "2026-09-07T14:12:48+00:00",
+  "timestamp_utc": "2026-12-30T14:05:14+00:00",
   "verification": {
     "rust_safety": {
       "command": [
@@ -375,7 +373,7 @@
         "--test",
         "src/sc_neurocore/accel/rust/safety/resonate_and_fire.rs",
         "-o",
-        "<temporary>/resonate_and_fire_tests"
+        "<temporary>/resonate_and_fire"
       ],
       "output_tail": [
         "",

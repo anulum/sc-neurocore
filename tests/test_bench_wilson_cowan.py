@@ -4,153 +4,76 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Wilson-Cowan benchmark evidence gates
+# SC-NeuroCore — Tests of the benchmark program of the Wilson-Cowan population
 
-"""Validate five-backend evidence, source binding, and fail-closed CLI gates."""
+"""Start the benchmark of the Wilson-Cowan population as its user does and compare every lane with the public model."""
 
 from __future__ import annotations
 
-import hashlib
-import json
-import os
-from pathlib import Path
+from collections.abc import Mapping
+from typing import Any
 
-import numpy as np
-import numpy.typing as npt
 import pytest
 
-from benchmarks import bench_wilson_cowan as benchmark
-from tools.benchmark_evidence_gate import committed_source_hash_failures
+from benchmarks import bench_wilson_cowan as program
+from sc_neurocore.accel.wilson_cowan import PARITY_ATOL
+from sc_neurocore.neurons.models.wilson_cowan import WilsonCowanUnit
+from tests.benchmark_program import BenchmarkHost, ProgramRun, benchmark_host
+from tests.benchmark_program_batches import (
+    SHORT,
+    Batch,
+    expect_batch,
+    expect_batch_host,
+    expect_stored_batch,
+)
 
 
-def _passing_safety() -> dict[str, object]:
-    return {"command": ["focused"], "passed": True, "returncode": 0, "output_tail": []}
-
-
-def test_every_public_backend_matches_configured_python_trace() -> None:
-    reference, reference_final = benchmark._run_backend("python", 64)
-    for backend in benchmark.BACKENDS[1:]:
-        tolerance = benchmark.PARITY_ATOL[backend]
-        actual, final_state = benchmark._run_backend(backend, 64)
-        np.testing.assert_allclose(actual[0], reference[0], rtol=0.0, atol=tolerance)
-        np.testing.assert_allclose(actual[1], reference[1], rtol=0.0, atol=tolerance)
-        assert final_state[0] == pytest.approx(reference_final[0], abs=tolerance)
-        assert final_state[1] == pytest.approx(reference_final[1], abs=tolerance)
-
-
-def test_source_hashes_cover_declared_implementation_surfaces() -> None:
-    hashes = benchmark._source_hashes()
-    expected_aliases: dict[str, dict[str, str]] = {}
-    for relative in benchmark.SOURCE_PATHS:
-        expected = hashlib.sha256((benchmark.REPOSITORY / relative).read_bytes()).hexdigest()
-        assert hashes[relative] == expected
-        stem, suffix = relative.rsplit(".", 1)
-        expected_aliases.setdefault(stem, {})[suffix] = expected
-    for stem, aliases in expected_aliases.items():
-        assert hashes[stem] == aliases
-
-
-def test_binary_hashes_bind_loaded_native_artifacts() -> None:
-    records = benchmark._binary_hashes()
-    assert set(records) == {"rust_extension", "go_shared_library", "mojo_shared_library"}
-    for record in records.values():
-        path = Path(str(record["path"]))
-        if not path.is_absolute():
-            path = benchmark.REPOSITORY / path
-        assert record["sha256"] == hashlib.sha256(path.read_bytes()).hexdigest()
-        assert record["size_bytes"] == path.stat().st_size
-
-
-def test_committed_evidence_matches_sources_and_bounded_parity() -> None:
-    artifact_text = benchmark.DEFAULT_OUTPUT.read_text(encoding="utf-8")
-    assert str(benchmark.REPOSITORY) not in artifact_text
-    payload = json.loads(artifact_text)
-    assert payload["schema_version"] == "sc-neurocore.polyglot-benchmark.v1"
-    assert payload["kernel"] == benchmark.KERNEL
-    assert payload["production_speed_claim"] is False
-    assert payload["hardware_measurement_claimed"] is False
-    assert payload["meta"]["single_cpu_pinned"] is True
-    assert payload["meta"]["exclusive_cpu_isolation_claimed"] is False
-    assert payload["verification"]["rust_safety"]["passed"] is True
-    assert set(payload["measured_order"]) == set(benchmark.BACKENDS)
-    for backend in benchmark.BACKENDS:
-        row = payload["backends"][backend]
-        assert row["available"] is True and row["used"] is True
-        assert row["trace_matches_python"] is True
-        assert row["trace_mismatch_count"] == 0
-        assert row["parity_max_abs_diff"] <= benchmark.PARITY_ATOL[backend]
-        assert row["final_state_matches_python"] is True
-    assert (
-        committed_source_hash_failures(benchmark.DEFAULT_OUTPUT, repo_root=benchmark.REPOSITORY)
-        == []
+def _simulate(steps: int) -> tuple[Mapping[str, Any], Mapping[str, float]]:
+    """Return the traces and the last state of the model for the drive of the program."""
+    unit = WilsonCowanUnit(
+        e=0.1,
+        i=0.05,
+        w_ee=10.0,
+        w_ei=6.0,
+        w_ie=10.0,
+        w_ii=1.0,
+        tau_e=1.0,
+        tau_i=2.0,
+        a=1.2,
+        theta=4.0,
+        dt=0.1,
     )
-    # Native artifacts are rebuilt per environment; their exact bytes are a
-    # reproducible-build property, not part of this local-regression fidelity
-    # claim (evidence_class is local_regression, production_speed_claim is
-    # False). Bind the committed provenance shape and confirm the current tree
-    # still produces the three loadable native lanes, rather than demanding
-    # cross-build byte-for-byte reproducibility (see
-    # test_binary_hashes_bind_loaded_native_artifacts for live self-consistency).
-    committed_binaries = payload["binary_hashes"]
-    live_binaries = benchmark._binary_hashes()
-    assert set(committed_binaries) == set(live_binaries)
-    assert set(live_binaries) == {"rust_extension", "go_shared_library", "mojo_shared_library"}
-    for name in live_binaries:
-        recorded = committed_binaries[name]
-        assert len(str(recorded["sha256"])) == 64
-        assert isinstance(recorded["size_bytes"], int)
-        assert recorded["size_bytes"] > 0
-        assert isinstance(recorded["path"], str)
-        assert recorded["path"]
+    excitatory, inhibitory = unit.simulate(steps, 1.5, backend="python")
+    return {"e": excitatory, "i": inhibitory}, {"e": unit.e, "i": unit.i}
 
 
-def test_unpinned_run_is_rejected_before_measurement(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
+BATCH = Batch("wilson_cowan", program.SOURCE_PATHS, ("e", "i"), _simulate, PARITY_ATOL)
+
+
+@pytest.fixture(scope="module")
+def host(tmp_path_factory: pytest.TempPathFactory) -> BenchmarkHost:
+    """Lay out a host with every lane that the checkout or its compilers can give."""
+    return benchmark_host(tmp_path_factory.mktemp("wilson_cowan"), "wilson_cowan")
+
+
+@pytest.fixture(scope="module")
+def measured(host: BenchmarkHost) -> ProgramRun:
+    """Measure every lane that this host has, once."""
+    return host.measure_what_is_here(*SHORT)
+
+
+def test_every_lane_computes_the_batch_of_the_public_model(measured: ProgramRun) -> None:
+    """Python has the digest of the model, and the other lanes stay within their tolerance."""
+    assert {"python", "rust"} <= set(expect_batch(measured, BATCH))
+
+
+def test_the_report_binds_its_sources_its_binaries_and_its_host(
+    host: BenchmarkHost, measured: ProgramRun
 ) -> None:
-    monkeypatch.setattr(os, "sched_getaffinity", lambda _pid: {0, 1})
-    output = tmp_path / "unused.json"
-    assert benchmark.main(["--json", str(output), "--steps", "1", "--repeats", "1"]) == 2
-    assert not output.exists()
+    """The digests are those of the files that were used, and the host is the one that the test finds."""
+    expect_batch_host(host, measured, BATCH, measured.written()["measured_order"])
 
 
-def test_missing_backend_is_rejected_by_default(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(os, "sched_getaffinity", lambda _pid: {0})
-    monkeypatch.setattr(
-        benchmark,
-        "_probe_backend",
-        lambda backend: (backend != "mojo", "missing") if backend == "mojo" else (True, ""),
-    )
-    output = tmp_path / "unused.json"
-    assert benchmark.main(["--json", str(output), "--steps", "1", "--repeats", "1"]) == 2
-    assert not output.exists()
-
-
-def test_parity_failure_is_not_published(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(os, "sched_getaffinity", lambda _pid: {0})
-    monkeypatch.setattr(benchmark, "_probe_backend", lambda _backend: (True, ""))
-    monkeypatch.setattr(benchmark, "_verify_rust_safety", _passing_safety)
-    monkeypatch.setattr(benchmark, "_binary_hashes", lambda: {})
-    monkeypatch.setattr(benchmark, "_environment", lambda: {})
-
-    def measured(
-        backend: str, n_steps: int, _repeats: int
-    ) -> tuple[
-        list[int],
-        tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]],
-        tuple[float, float],
-    ]:
-        value = 0.8 if backend == "mojo" else 0.2
-        traces = (np.full(n_steps, value), np.full(n_steps, 0.1))
-        return [1], traces, (value, 0.1)
-
-    monkeypatch.setattr(benchmark, "_measure_backend", measured)
-    output = tmp_path / "unused.json"
-    assert benchmark.main(["--json", str(output), "--steps", "2", "--repeats", "1"]) == 3
-    assert not output.exists()
+def test_the_record_in_the_repository_holds_the_result_of_the_model() -> None:
+    """The stored measurement has all five lanes and the sources of its commit."""
+    expect_stored_batch(BATCH)

@@ -56,6 +56,23 @@ def committed_record(name: str) -> dict[str, Any]:
     return record
 
 
+def expect_gated_sources(name: str, declared: Iterable[str]) -> None:
+    """Check that every gate of a stored record compares exactly the sources that its program declares.
+
+    Parameters
+    ----------
+    name : str
+        File name below ``benchmarks/results``. A record without a gate has nothing to compare.
+    declared : Iterable[str]
+        The paths that the program declares.
+    """
+    manifest = REPOSITORY / "benchmarks/benchmark_regression_gates.json"
+    gates = json.loads(manifest.read_text(encoding="utf-8"))["gates"]
+    compared = [gate for gate in gates if gate["artefact"] == f"benchmarks/results/{name}"]
+    expected = {source: f"source_hashes.{source}" for source in declared}
+    assert [gate["source_hashes"] for gate in compared] == [expected] * len(compared)
+
+
 def file_digest(path: Path) -> str:
     """Return the SHA-256 of a file.
 
@@ -317,6 +334,7 @@ __all__ = [
     "committed_record",
     "expect_binary_digests",
     "expect_digests",
+    "expect_gated_sources",
     "expect_measured_lanes",
     "expect_only_local_claims",
     "expect_source_digests",

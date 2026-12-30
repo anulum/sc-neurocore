@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 29,
-    "outdated": 151,
+    "current": 37,
+    "outdated": 143,
     "reviewed": 0,
     "unbound": 177
   },
@@ -13,8 +13,8 @@
   "catalogue_models": 185,
   "cited_records": 89,
   "record_currency_totals": {
-    "current": 3,
-    "outdated": 85,
+    "current": 11,
+    "outdated": 77,
     "reviewed": 0,
     "unbound": 1
   },
@@ -46,30 +46,7 @@
       "records": [
         {
           "attribution": "bound_script",
-          "changed": [
-            ".github/workflows/ci.yml",
-            "Cargo.lock",
-            "benchmarks/bench_model_adaptive_threshold_if.py",
-            "bridge/sc_neurocore_engine/__init__.py",
-            "engine/Cargo.toml",
-            "engine/src/bindings/adaptive_threshold_if.rs",
-            "engine/src/neurons/trivial/adaptive_threshold_if.rs",
-            "pyproject.toml",
-            "src/sc_neurocore/accel/adaptive_threshold_if.py",
-            "src/sc_neurocore/accel/go/adaptive_threshold_if/__init__.py",
-            "src/sc_neurocore/accel/go/adaptive_threshold_if/adaptive_threshold_if.go",
-            "src/sc_neurocore/accel/go/go.mod",
-            "src/sc_neurocore/accel/julia/neurons/__init__.py",
-            "src/sc_neurocore/accel/julia/neurons/adaptive_threshold_if.jl",
-            "src/sc_neurocore/accel/mojo/adaptive_threshold_if/__init__.py",
-            "src/sc_neurocore/accel/mojo/adaptive_threshold_if/adaptive_threshold_if.mojo",
-            "src/sc_neurocore/accel/mojo/pixi.lock",
-            "src/sc_neurocore/accel/mojo/pixi.toml",
-            "src/sc_neurocore/neurons/model_descriptors/AdaptiveThresholdIFNeuron.toml",
-            "tools/build_accel_backends.py",
-            "tools/check_mojo_isa_baseline.py"
-          ],
-          "currency": "outdated",
+          "currency": "current",
           "name": "bench_adaptive_threshold_if.json",
           "script": "bench_model_adaptive_threshold_if.py"
         }
@@ -108,23 +85,7 @@
       "records": [
         {
           "attribution": "bound_script",
-          "changed": [
-            ".github/workflows/ci.yml",
-            "Cargo.lock",
-            "benchmarks/bench_model_alpha.py",
-            "engine/Cargo.toml",
-            "pyproject.toml",
-            "src/sc_neurocore/accel/alpha.py",
-            "src/sc_neurocore/accel/go/alpha/__init__.py",
-            "src/sc_neurocore/accel/go/go.mod",
-            "src/sc_neurocore/accel/julia/neurons/__init__.py",
-            "src/sc_neurocore/accel/mojo/alpha/__init__.py",
-            "src/sc_neurocore/accel/mojo/pixi.lock",
-            "src/sc_neurocore/accel/mojo/pixi.toml",
-            "tools/build_accel_backends.py",
-            "tools/check_mojo_isa_baseline.py"
-          ],
-          "currency": "outdated",
+          "currency": "current",
           "name": "bench_alpha.json",
           "script": "bench_model_alpha.py"
         }
@@ -702,25 +663,7 @@
       "records": [
         {
           "attribution": "bound_script",
-          "changed": [
-            "Cargo.lock",
-            "benchmarks/bench_ermentrout_kopell_pop.py",
-            "bridge/sc_neurocore_engine/__init__.py",
-            "engine/Cargo.toml",
-            "engine/src/neurons/mod.rs",
-            "pyproject.toml",
-            "src/sc_neurocore/accel/ermentrout_kopell_pop.py",
-            "src/sc_neurocore/accel/go/ermentrout_kopell_pop/__init__.py",
-            "src/sc_neurocore/accel/go/go.mod",
-            "src/sc_neurocore/accel/julia/neurons/__init__.py",
-            "src/sc_neurocore/accel/mojo/ermentrout_kopell_pop/__init__.py",
-            "src/sc_neurocore/accel/mojo/pixi.lock",
-            "src/sc_neurocore/accel/mojo/pixi.toml",
-            "src/sc_neurocore/neurons/model_descriptors/ErmentroutKopellPopulation.toml",
-            "tools/build_accel_backends.py",
-            "tools/check_mojo_isa_baseline.py"
-          ],
-          "currency": "outdated",
+          "currency": "current",
           "name": "bench_ermentrout_kopell_pop.json",
           "script": "bench_ermentrout_kopell_pop.py"
         }
@@ -1085,11 +1028,7 @@
       "records": [
         {
           "attribution": "bound_script",
-          "changed": [
-            "bridge/sc_neurocore_engine/__init__.py",
-            "src/sc_neurocore/accel/iqif.py"
-          ],
-          "currency": "outdated",
+          "currency": "current",
           "name": "local_python_2026-07-14_iqif.json",
           "script": "bench_model_iqif.py"
         }
@@ -1119,21 +1058,7 @@
       "records": [
         {
           "attribution": "bound_script",
-          "changed": [
-            "benchmarks/bench_jansen_rit.py",
-            "bridge/sc_neurocore_engine/__init__.py",
-            "engine/src/neurons/jansen_rit.rs",
-            "engine/src/neurons/mod.rs",
-            "src/sc_neurocore/accel/go/jansen_rit/__init__.py",
-            "src/sc_neurocore/accel/go/jansen_rit/jansen_rit.go",
-            "src/sc_neurocore/accel/jansen_rit.py",
-            "src/sc_neurocore/accel/julia/neurons/__init__.py",
-            "src/sc_neurocore/accel/julia/neurons/jansen_rit.jl",
-            "src/sc_neurocore/accel/mojo/jansen_rit/__init__.py",
-            "src/sc_neurocore/accel/mojo/jansen_rit/jansen_rit.mojo",
-            "src/sc_neurocore/neurons/model_descriptors/JansenRitUnit.toml"
-          ],
-          "currency": "outdated",
+          "currency": "current",
           "name": "bench_jansen_rit.json",
           "script": "bench_jansen_rit.py"
         }
@@ -1755,25 +1680,7 @@
       "records": [
         {
           "attribution": "bound_script",
-          "changed": [
-            ".github/workflows/ci.yml",
-            "Cargo.lock",
-            "benchmarks/bench_model_resonate_and_fire.py",
-            "bridge/sc_neurocore_engine/__init__.py",
-            "engine/Cargo.toml",
-            "pyproject.toml",
-            "src/sc_neurocore/accel/go/go.mod",
-            "src/sc_neurocore/accel/go/resonate_and_fire/__init__.py",
-            "src/sc_neurocore/accel/julia/neurons/__init__.py",
-            "src/sc_neurocore/accel/mojo/pixi.lock",
-            "src/sc_neurocore/accel/mojo/pixi.toml",
-            "src/sc_neurocore/accel/mojo/resonate_and_fire/__init__.py",
-            "src/sc_neurocore/accel/mojo/resonate_and_fire/resonate_and_fire.mojo",
-            "src/sc_neurocore/accel/resonate_and_fire.py",
-            "tools/build_accel_backends.py",
-            "tools/check_mojo_isa_baseline.py"
-          ],
-          "currency": "outdated",
+          "currency": "current",
           "name": "bench_resonate_and_fire.json",
           "script": "bench_model_resonate_and_fire.py"
         }
@@ -2519,20 +2426,7 @@
       "records": [
         {
           "attribution": "bound_script",
-          "changed": [
-            "benchmarks/bench_wilson_cowan.py",
-            "bridge/sc_neurocore_engine/__init__.py",
-            "engine/src/wilson_cowan.rs",
-            "src/sc_neurocore/accel/go/wilson_cowan/__init__.py",
-            "src/sc_neurocore/accel/go/wilson_cowan/wilson_cowan.go",
-            "src/sc_neurocore/accel/julia/neurons/__init__.py",
-            "src/sc_neurocore/accel/julia/neurons/wilson_cowan.jl",
-            "src/sc_neurocore/accel/mojo/wilson_cowan/__init__.py",
-            "src/sc_neurocore/accel/mojo/wilson_cowan/wilson_cowan.mojo",
-            "src/sc_neurocore/accel/wilson_cowan.py",
-            "src/sc_neurocore/neurons/model_descriptors/WilsonCowanUnit.toml"
-          ],
-          "currency": "outdated",
+          "currency": "current",
           "name": "bench_wilson_cowan.json",
           "script": "bench_wilson_cowan.py"
         }
@@ -2566,20 +2460,7 @@
       "records": [
         {
           "attribution": "bound_script",
-          "changed": [
-            "benchmarks/bench_wong_wang.py",
-            "bridge/sc_neurocore_engine/__init__.py",
-            "engine/src/wong_wang.rs",
-            "src/sc_neurocore/accel/go/wong_wang/__init__.py",
-            "src/sc_neurocore/accel/go/wong_wang/wong_wang.go",
-            "src/sc_neurocore/accel/julia/neurons/__init__.py",
-            "src/sc_neurocore/accel/julia/neurons/wong_wang.jl",
-            "src/sc_neurocore/accel/mojo/wong_wang/__init__.py",
-            "src/sc_neurocore/accel/mojo/wong_wang/wong_wang.mojo",
-            "src/sc_neurocore/accel/wong_wang.py",
-            "src/sc_neurocore/neurons/model_descriptors/WongWangUnit.toml"
-          ],
-          "currency": "outdated",
+          "currency": "current",
           "name": "bench_wong_wang.json",
           "script": "bench_wong_wang.py"
         }

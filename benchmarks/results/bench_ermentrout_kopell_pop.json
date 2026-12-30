@@ -1,9 +1,9 @@
 {
   "auto_backend_order": [
-    "go",
-    "mojo",
-    "julia",
     "rust",
+    "mojo",
+    "go",
+    "julia",
     "python"
   ],
   "auto_backend_selection_basis": "same-host measured warm batch order; non-exclusive timings remain diagnostic",
@@ -16,19 +16,19 @@
       },
       "final_state_matches_python": true,
       "final_state_max_abs_diff": 0.0,
-      "max_call_ns": 3295614,
-      "median_call_ms": 2.150725,
-      "median_call_ns": 2150725.0,
-      "median_ns_per_step": 43.0145,
-      "min_call_ns": 1972648,
+      "max_call_ns": 4085627,
+      "median_call_ms": 3.917689,
+      "median_call_ns": 3917689.0,
+      "median_ns_per_step": 78.35378,
+      "min_call_ns": 3536885,
       "parity_atol": 1e-12,
       "parity_max_abs_diff": 0.0,
       "samples_ns": [
-        2150725,
-        2218486,
-        1972648,
-        2107142,
-        3295614
+        3605332,
+        3937361,
+        3536885,
+        4085627,
+        3917689
       ],
       "trace_matches_python": true,
       "trace_mismatch_count": 0,
@@ -43,19 +43,19 @@
       },
       "final_state_matches_python": true,
       "final_state_max_abs_diff": 0.0,
-      "max_call_ns": 2994736,
-      "median_call_ms": 2.501068,
-      "median_call_ns": 2501068.0,
-      "median_ns_per_step": 50.02136,
-      "min_call_ns": 2277904,
+      "max_call_ns": 4242531,
+      "median_call_ms": 4.146968,
+      "median_call_ns": 4146968.0,
+      "median_ns_per_step": 82.93936,
+      "min_call_ns": 3158961,
       "parity_atol": 1e-12,
       "parity_max_abs_diff": 0.0,
       "samples_ns": [
-        2277904,
-        2501068,
-        2994736,
-        2423402,
-        2612717
+        3158961,
+        4242531,
+        4146968,
+        4173931,
+        4120313
       ],
       "trace_matches_python": true,
       "trace_mismatch_count": 0,
@@ -70,19 +70,19 @@
       },
       "final_state_matches_python": true,
       "final_state_max_abs_diff": 2.220446049250313e-16,
-      "max_call_ns": 2834754,
-      "median_call_ms": 2.406771,
-      "median_call_ns": 2406771.0,
-      "median_ns_per_step": 48.13542,
-      "min_call_ns": 1964074,
+      "max_call_ns": 3632417,
+      "median_call_ms": 3.2717,
+      "median_call_ns": 3271700.0,
+      "median_ns_per_step": 65.434,
+      "min_call_ns": 2772147,
       "parity_atol": 1e-10,
       "parity_max_abs_diff": 2.220446049250313e-16,
       "samples_ns": [
-        2834754,
-        2406771,
-        1964074,
-        2166756,
-        2794098
+        3271700,
+        3632417,
+        2772147,
+        3552711,
+        3061376
       ],
       "trace_matches_python": true,
       "trace_mismatch_count": 0,
@@ -97,19 +97,19 @@
       },
       "final_state_matches_python": true,
       "final_state_max_abs_diff": 0.0,
-      "max_call_ns": 80334149,
-      "median_call_ms": 79.687777,
-      "median_call_ns": 79687777.0,
-      "median_ns_per_step": 1593.75554,
-      "min_call_ns": 77489703,
+      "max_call_ns": 298185664,
+      "median_call_ms": 238.827885,
+      "median_call_ns": 238827885.0,
+      "median_ns_per_step": 4776.5577,
+      "min_call_ns": 197978109,
       "parity_atol": 0.0,
       "parity_max_abs_diff": 0.0,
       "samples_ns": [
-        77489703,
-        80334149,
-        78975208,
-        79687777,
-        79858372
+        238827885,
+        197978109,
+        265117443,
+        298185664,
+        203808252
       ],
       "trace_matches_python": true,
       "trace_mismatch_count": 0,
@@ -124,19 +124,19 @@
       },
       "final_state_matches_python": true,
       "final_state_max_abs_diff": 0.0,
-      "max_call_ns": 3302284,
-      "median_call_ms": 2.620361,
-      "median_call_ns": 2620361.0,
-      "median_ns_per_step": 52.40722,
-      "min_call_ns": 1904382,
+      "max_call_ns": 3582235,
+      "median_call_ms": 3.218964,
+      "median_call_ns": 3218964.0,
+      "median_ns_per_step": 64.37928,
+      "min_call_ns": 3127553,
       "parity_atol": 1e-12,
       "parity_max_abs_diff": 0.0,
       "samples_ns": [
-        1904382,
-        1943745,
-        3121130,
-        3302284,
-        2620361
+        3127553,
+        3582235,
+        3218964,
+        3510746,
+        3138081
       ],
       "trace_matches_python": true,
       "trace_mismatch_count": 0,
@@ -148,24 +148,24 @@
   "binary_hashes": {
     "go_shared_library": {
       "path": "src/sc_neurocore/accel/go/ermentrout_kopell_pop/libermentrout_kopell_pop.so",
-      "sha256": "d101846af0af985c1f4def14d58eb9442e267627fcc0de91a419449a87429c52",
-      "size_bytes": 2019792
+      "sha256": "bb9241063f6a7780e628020e32081c551c466715454a5ddd3b23dab5ef0956a8",
+      "size_bytes": 2048032
     },
     "mojo_shared_library": {
       "path": "src/sc_neurocore/accel/mojo/ermentrout_kopell_pop/libermentrout_kopell_pop.so",
-      "sha256": "1083a804304292f4c9ba3d5b837b2bdfb3e16ecaca956f75af12ddc2f4b93cc5",
-      "size_bytes": 15416
+      "sha256": "e5c74d0da949aec332fe948aad5904875876d9fa6422fed22b1887849b4ee000",
+      "size_bytes": 15408
     },
     "rust_extension": {
-      "path": "$WHEEL_SITE/sc_neurocore_engine/sc_neurocore_engine.cpython-312-x86_64-linux-gnu.so",
-      "sha256": "522c0b5d93ad56ee8a3bc5890c6796023ff94ee6a20272b677eef4fb078558e4",
-      "size_bytes": 34833897
+      "path": "$WHEEL_SITE/sc_neurocore_engine/sc_neurocore_engine.cpython-314-x86_64-linux-gnu.so",
+      "sha256": "cacf33b367fb3ec1532285deac5618a3ceb7cdc5723aed170929858abfcbfaf6",
+      "size_bytes": 44337056
     }
   },
   "command": "taskset -c <cpu> env PYTHONPATH=$WHEEL_SITE:src:. .venv/bin/python benchmarks/bench_ermentrout_kopell_pop.py --json benchmarks/results/bench_ermentrout_kopell_pop.json",
   "environment": {
     "affinity": [
-      0
+      5
     ],
     "go_binary": {
       "binary": "src/sc_neurocore/accel/go/ermentrout_kopell_pop/libermentrout_kopell_pop.so",
@@ -182,34 +182,34 @@
         "GOOS": "linux",
         "vcs": "git",
         "vcs.modified": "true",
-        "vcs.revision": "f646e5a0aa49c51c00173b7e85c17ed61240af63",
-        "vcs.time": "2026-08-30T08:45:02Z"
+        "vcs.revision": "8760eaae1de435801dec541f4596b2ac835990af",
+        "vcs.time": "2026-12-30T13:11:39Z"
       },
       "cgo_enabled": "1",
-      "go_version": "go1.26.7",
+      "go_version": "go1.27.5",
       "module": "github.com/anulum/sc-neurocore/accel",
       "package": "github.com/anulum/sc-neurocore/accel/ermentrout_kopell_pop"
     },
-    "go_cli": "go version go1.24.0 linux/amd64",
-    "julia_cli": "julia version 1.11.4",
-    "julia_runtime": "1.11.9",
+    "go_cli": "go version go1.27.5 linux/amd64",
+    "julia_cli": "julia version 1.13.5",
+    "julia_runtime": "1.13.5",
     "load_average": [
-      8.66845703125,
-      7.54443359375,
-      7.1591796875
+      27.90283203125,
+      29.4052734375,
+      28.240234375
     ],
-    "mojo_cli": "Mojo 1.0.0b1 (a9591de6)",
-    "mojo_pixi": "Mojo 1.0.0 (ed45d567)",
-    "numpy": "2.2.6",
-    "platform": "Linux-7.0.0-30-generic-x86_64-with-glibc2.39",
+    "mojo_cli": "Mojo 1.2.0 (2016d0cd)",
+    "mojo_pixi": "unavailable",
+    "numpy": "2.6.0",
+    "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
     "processor": "x86_64",
-    "python": "3.12.3",
-    "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)"
+    "python": "3.14.11",
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)"
   },
   "evidence_class": "local_regression_single_cpu_affinity_non_exclusive",
   "hardware_measurement_claimed": false,
   "kernel": "ermentrout_kopell_pop_euler_batch",
-  "lowest_median_native_backend": "go",
+  "lowest_median_native_backend": "rust",
   "measured_order": [
     "python",
     "rust",
@@ -235,25 +235,29 @@
     "reason": "independent compiler evaluation orders may differ by bounded ulps"
   },
   "production_speed_claim": false,
-  "recommended_auto_backend": "go",
+  "recommended_auto_backend": "rust",
   "schema_version": "sc-neurocore.polyglot-benchmark.v1",
   "source_hashes": {
     "Cargo": {
-      "lock": "91ed757d87477abf6bed5195e9258761d8f52a6dce4cd94ae653448871edd3ea"
+      "lock": "2c853434a2e6c9a88be7dafe329a1efb6d855250dcc5b7ae34d958a366934422"
     },
-    "Cargo.lock": "91ed757d87477abf6bed5195e9258761d8f52a6dce4cd94ae653448871edd3ea",
+    "Cargo.lock": "2c853434a2e6c9a88be7dafe329a1efb6d855250dcc5b7ae34d958a366934422",
+    "benchmarks/_measured_lanes": {
+      "py": "52cd311910caaa097ed4fff1ccc281ac3bcdb26fbe36a001d5628aa3990d4cc8"
+    },
+    "benchmarks/_measured_lanes.py": "52cd311910caaa097ed4fff1ccc281ac3bcdb26fbe36a001d5628aa3990d4cc8",
     "benchmarks/bench_ermentrout_kopell_pop": {
-      "py": "6f7808249c5100ac23997e07d62a391c9cb933388aa4ffe8557e7ef07635912c"
+      "py": "77065b043b59ea90ccf363cc6095e43d88b8bb59600102bf0ab78bdb892794b4"
     },
-    "benchmarks/bench_ermentrout_kopell_pop.py": "6f7808249c5100ac23997e07d62a391c9cb933388aa4ffe8557e7ef07635912c",
+    "benchmarks/bench_ermentrout_kopell_pop.py": "77065b043b59ea90ccf363cc6095e43d88b8bb59600102bf0ab78bdb892794b4",
     "bridge/sc_neurocore_engine/__init__": {
-      "py": "88bc427f9fab05ee08027d07c021cc191c963f04f579701f387fc7908577fa70"
+      "py": "6e8cf4262dbb03c44a8826d3c6bad118efab5a1fc134a31ea45ec129051e5a88"
     },
-    "bridge/sc_neurocore_engine/__init__.py": "88bc427f9fab05ee08027d07c021cc191c963f04f579701f387fc7908577fa70",
+    "bridge/sc_neurocore_engine/__init__.py": "6e8cf4262dbb03c44a8826d3c6bad118efab5a1fc134a31ea45ec129051e5a88",
     "engine/Cargo": {
-      "toml": "18987357c785befcdfac0970e51114dcbd396a286c9b7e1b3355865c57e5771a"
+      "toml": "503f5b73c80be720a0d24b8f619ed2760c1d4413c378aea8a9d8b21d3a38bac0"
     },
-    "engine/Cargo.toml": "18987357c785befcdfac0970e51114dcbd396a286c9b7e1b3355865c57e5771a",
+    "engine/Cargo.toml": "503f5b73c80be720a0d24b8f619ed2760c1d4413c378aea8a9d8b21d3a38bac0",
     "engine/src/bindings/ermentrout_kopell_pop": {
       "rs": "f8e44affaf710a562d0d2dfd3381a89f60dac98c9d2acd5526379e4152f5edd9"
     },
@@ -263,25 +267,21 @@
     },
     "engine/src/neurons/ermentrout_kopell_pop.rs": "5b0837cdb401bfddde77a052895093b4cbec20122b1aff9c54e9801ada18ca2e",
     "engine/src/neurons/mod": {
-      "rs": "21bd9cc14d4bd42af078959a6fcd30e6b8781f80193a1ed71dd54a024c672e22"
+      "rs": "458d111c8fd738ddd7f2cf577b4f2b89e4f640658fc7495ba658e3257d073009"
     },
-    "engine/src/neurons/mod.rs": "21bd9cc14d4bd42af078959a6fcd30e6b8781f80193a1ed71dd54a024c672e22",
+    "engine/src/neurons/mod.rs": "458d111c8fd738ddd7f2cf577b4f2b89e4f640658fc7495ba658e3257d073009",
     "engine/src/neurons/special": {
       "rs": "973ab2368ecc09889b2577ccf23f80c979fcb2d0107eaa05f3adfbe21b349bbf"
     },
     "engine/src/neurons/special.rs": "973ab2368ecc09889b2577ccf23f80c979fcb2d0107eaa05f3adfbe21b349bbf",
-    "pyproject": {
-      "toml": "87a43969c4ec63c0a6ceda0d258ec6b9601c929bfb3cb5e14ffc198967af823b"
-    },
-    "pyproject.toml": "87a43969c4ec63c0a6ceda0d258ec6b9601c929bfb3cb5e14ffc198967af823b",
     "src/sc_neurocore/accel/ermentrout_kopell_pop": {
-      "py": "6a4bf4259c981c65d085a179d4147bdefdae710915ecff80ad08d0aad75ead2a"
+      "py": "f00fbe53f94805d5687449612940ceddb7869f14972ed6fbf7381953d82c1452"
     },
-    "src/sc_neurocore/accel/ermentrout_kopell_pop.py": "6a4bf4259c981c65d085a179d4147bdefdae710915ecff80ad08d0aad75ead2a",
+    "src/sc_neurocore/accel/ermentrout_kopell_pop.py": "f00fbe53f94805d5687449612940ceddb7869f14972ed6fbf7381953d82c1452",
     "src/sc_neurocore/accel/go/ermentrout_kopell_pop/__init__": {
-      "py": "26eed5c8b05e74595fb56106f0bb212615db9fe2c19f6a57d0522fd0d2216111"
+      "py": "141bfdc326cd5ed289547df2692c373e60f7972f55503459b09858551f8b0fe3"
     },
-    "src/sc_neurocore/accel/go/ermentrout_kopell_pop/__init__.py": "26eed5c8b05e74595fb56106f0bb212615db9fe2c19f6a57d0522fd0d2216111",
+    "src/sc_neurocore/accel/go/ermentrout_kopell_pop/__init__.py": "141bfdc326cd5ed289547df2692c373e60f7972f55503459b09858551f8b0fe3",
     "src/sc_neurocore/accel/go/ermentrout_kopell_pop/ermentrout_kopell_pop": {
       "go": "84be6b7c615892780c676a8236f35f79103c16848f8960652f7c368e3011198a"
     },
@@ -291,9 +291,9 @@
     },
     "src/sc_neurocore/accel/go/ermentrout_kopell_pop/libermentrout_kopell_pop.h": "8bb71cc3c2e9e88924084bf6c9f1cdaa0ec77b3b15a34a834496d52f8f19511a",
     "src/sc_neurocore/accel/go/go": {
-      "mod": "b2976e0d6b929312eb6fd46c9edcdda48fccb1cc46ba86b754afaaa6d49ed005"
+      "mod": "3cb2cb93acb54c2d07689544d8b0f93fe0da6bbb7c986fe3f9f7fb6999dcec2e"
     },
-    "src/sc_neurocore/accel/go/go.mod": "b2976e0d6b929312eb6fd46c9edcdda48fccb1cc46ba86b754afaaa6d49ed005",
+    "src/sc_neurocore/accel/go/go.mod": "3cb2cb93acb54c2d07689544d8b0f93fe0da6bbb7c986fe3f9f7fb6999dcec2e",
     "src/sc_neurocore/accel/go/services/ermentrout_kopell_pop": {
       "go": "fd8e4d471c304d79bea7b7991b73a9b69eec8ae5a99c987de80e6520e7612b63"
     },
@@ -302,36 +302,38 @@
       "go": "a41d2dc31fbd47fcc145f1f2679d79bb917bdabb7a12dafcc56def7849817ff6"
     },
     "src/sc_neurocore/accel/go/services/ermentrout_kopell_pop_test.go": "a41d2dc31fbd47fcc145f1f2679d79bb917bdabb7a12dafcc56def7849817ff6",
-    "src/sc_neurocore/accel/julia/neurons/__init__": {
-      "py": "5aaa79efe90ec4c3f2f9ebc8f8367489a63c3e701c02c9e9a0ba7bf45691b3ce"
+    "src/sc_neurocore/accel/julia/kernel": {
+      "py": "13d23b78cd4a280c220f65ccdd7cf7c6efe5f0b0c5b9e1c5cc5503851d8d19f0"
     },
-    "src/sc_neurocore/accel/julia/neurons/__init__.py": "5aaa79efe90ec4c3f2f9ebc8f8367489a63c3e701c02c9e9a0ba7bf45691b3ce",
+    "src/sc_neurocore/accel/julia/kernel.py": "13d23b78cd4a280c220f65ccdd7cf7c6efe5f0b0c5b9e1c5cc5503851d8d19f0",
     "src/sc_neurocore/accel/julia/neurons/ermentrout_kopell_pop": {
-      "jl": "0a82c4bf7d5505b94ae7f50783f4f3a7fe010be19520b2495763305aa798d349"
+      "jl": "0a82c4bf7d5505b94ae7f50783f4f3a7fe010be19520b2495763305aa798d349",
+      "py": "d1ab14ed84f739f97956d5a476f319c47607f1bfe1d3795aa313382e3d029630"
     },
     "src/sc_neurocore/accel/julia/neurons/ermentrout_kopell_pop.jl": "0a82c4bf7d5505b94ae7f50783f4f3a7fe010be19520b2495763305aa798d349",
+    "src/sc_neurocore/accel/julia/neurons/ermentrout_kopell_pop.py": "d1ab14ed84f739f97956d5a476f319c47607f1bfe1d3795aa313382e3d029630",
     "src/sc_neurocore/accel/mojo/ermentrout_kopell_pop/__init__": {
-      "py": "01769ca1643207617c2f8a76b933229c30ff2d639ec153ceffaca7a2781be69f"
+      "py": "e0d7c1e9fdcf3d3ebf6b86c40563d0bc69bba4be9f42bc002d48c38d4444417d"
     },
-    "src/sc_neurocore/accel/mojo/ermentrout_kopell_pop/__init__.py": "01769ca1643207617c2f8a76b933229c30ff2d639ec153ceffaca7a2781be69f",
+    "src/sc_neurocore/accel/mojo/ermentrout_kopell_pop/__init__.py": "e0d7c1e9fdcf3d3ebf6b86c40563d0bc69bba4be9f42bc002d48c38d4444417d",
     "src/sc_neurocore/accel/mojo/ermentrout_kopell_pop/ermentrout_kopell_pop": {
       "mojo": "eaeacb07b0a97d47714c3ce92ca65872d1957af89e772d2a8691f3ad54d50ab8"
     },
     "src/sc_neurocore/accel/mojo/ermentrout_kopell_pop/ermentrout_kopell_pop.mojo": "eaeacb07b0a97d47714c3ce92ca65872d1957af89e772d2a8691f3ad54d50ab8",
     "src/sc_neurocore/accel/mojo/pixi": {
-      "lock": "ce2094ef3249440e2b2f07e74531915cfea101647eebbd36be6fa7c8c74fe585",
-      "toml": "cc9d3398db119800ffc48ac0e32e11e6195e029007a4d4007b2b0b83d29fa89a"
+      "lock": "fbbd630267c0f6de03443a2978192f31b52db547b42cee79354352b478e678cf",
+      "toml": "6c8623d4e4f903a75e237456e552f1a62ec00d61a37fb57c22a90696cae16566"
     },
-    "src/sc_neurocore/accel/mojo/pixi.lock": "ce2094ef3249440e2b2f07e74531915cfea101647eebbd36be6fa7c8c74fe585",
-    "src/sc_neurocore/accel/mojo/pixi.toml": "cc9d3398db119800ffc48ac0e32e11e6195e029007a4d4007b2b0b83d29fa89a",
+    "src/sc_neurocore/accel/mojo/pixi.lock": "fbbd630267c0f6de03443a2978192f31b52db547b42cee79354352b478e678cf",
+    "src/sc_neurocore/accel/mojo/pixi.toml": "6c8623d4e4f903a75e237456e552f1a62ec00d61a37fb57c22a90696cae16566",
     "src/sc_neurocore/accel/rust/safety/ermentrout_kopell_pop": {
       "rs": "0337e66f2577841e425d23e1678eebe6b82adb4c830a437dff4e1c62f86b7754"
     },
     "src/sc_neurocore/accel/rust/safety/ermentrout_kopell_pop.rs": "0337e66f2577841e425d23e1678eebe6b82adb4c830a437dff4e1c62f86b7754",
     "src/sc_neurocore/neurons/model_descriptors/ErmentroutKopellPopulation": {
-      "toml": "fbbfa81e3ca82fe9094ac9bcd667acb48953a2c9e233f62e43d966f6f7388983"
+      "toml": "5e2b16cfc0bd419771fbec97593ae9e329cc08a038469e8e7ddeec5b3f007bdd"
     },
-    "src/sc_neurocore/neurons/model_descriptors/ErmentroutKopellPopulation.toml": "fbbfa81e3ca82fe9094ac9bcd667acb48953a2c9e233f62e43d966f6f7388983",
+    "src/sc_neurocore/neurons/model_descriptors/ErmentroutKopellPopulation.toml": "5e2b16cfc0bd419771fbec97593ae9e329cc08a038469e8e7ddeec5b3f007bdd",
     "src/sc_neurocore/neurons/model_schemas/ermentrout_kopell_pop": {
       "json": "33bdd1bdaa8e05859ee3f92e60bb06fc298b431cfffd361231b4a182d4807153",
       "toml": "7213b12aea906f4ef91c780bfb3ce80e6c05a9df055f6c2f2ccc168ccab6c8bf"
@@ -347,15 +349,15 @@
     },
     "src/sc_neurocore/neurons/reference_trace_data/ermentrout_kopell_pop_eq12_euler_doi.json": "d8618c37256eee3104b0f63234e2c81af2a624c77e2361a5add831b0e418bc71",
     "tools/build_accel_backends": {
-      "py": "78862f16e9fe308596bf354adfef3a56234a6c78eecc6f640457687eee857fc0"
+      "py": "3ad3092e8fff5bd97913340dc078034903e079fe74d4f8c3593b38c688ab22b1"
     },
-    "tools/build_accel_backends.py": "78862f16e9fe308596bf354adfef3a56234a6c78eecc6f640457687eee857fc0",
+    "tools/build_accel_backends.py": "3ad3092e8fff5bd97913340dc078034903e079fe74d4f8c3593b38c688ab22b1",
     "tools/check_mojo_isa_baseline": {
-      "py": "9041c9b2d63ca0362cfd163e84bd228a4bc483610941fcdb881038f1cc8043e0"
+      "py": "b3611c328e3be217093847ee4a17d7a3b32f150fa6020b3c5b8e140f1e41ed77"
     },
-    "tools/check_mojo_isa_baseline.py": "9041c9b2d63ca0362cfd163e84bd228a4bc483610941fcdb881038f1cc8043e0"
+    "tools/check_mojo_isa_baseline.py": "b3611c328e3be217093847ee4a17d7a3b32f150fa6020b3c5b8e140f1e41ed77"
   },
-  "timestamp_utc": "2026-09-07T14:12:41+00:00",
+  "timestamp_utc": "2026-12-30T14:03:22+00:00",
   "verification": {
     "rust_safety": {
       "command": [
@@ -365,7 +367,7 @@
         "--test",
         "src/sc_neurocore/accel/rust/safety/ermentrout_kopell_pop.rs",
         "-o",
-        "<temporary>/ermentrout_kopell_pop_tests"
+        "<temporary>/ermentrout_kopell_pop"
       ],
       "output_tail": [
         "",
