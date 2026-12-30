@@ -8,6 +8,9 @@
 
 #![allow(non_camel_case_types, non_snake_case)]
 
+/// Match the eleven decimal places of the Python and Julia routing parameter.
+const DEFAULT_PHI: f64 = (std::f64::consts::GOLDEN_RATIO * 1e11).round() / 1e11;
+
 #[derive(Debug, Clone)]
 pub struct L7_SymbolicAdapter {
     pub n_nodes: usize,
@@ -21,8 +24,9 @@ pub struct L7_SymbolicAdapter {
 }
 
 impl L7_SymbolicAdapter {
+    /// Build the thirteen-node routing matrix with the shared adapter defaults.
     pub fn new() -> Self {
-        Self::try_new(13, 1024, 1.2, 1.618_033_988_75, 0.05)
+        Self::try_new(13, 1024, 1.2, DEFAULT_PHI, 0.05)
             .expect("default L7 symbolic adapter parameters are valid")
     }
 
@@ -289,6 +293,7 @@ mod tests {
     #[test]
     fn test_l7_sym_new() {
         let state = L7_SymbolicAdapter::new();
+        assert_eq!(state.phi_golden_ratio * 1e11, 161_803_398_875.0);
         assert!(validate_l7_sym(&state));
     }
 
@@ -310,11 +315,11 @@ mod tests {
 
     #[test]
     fn test_l7_sym_rejects_invalid_parameters() {
-        assert!(L7_SymbolicAdapter::try_new(0, 1024, 1.2, 1.61803398875, 0.05).is_err());
-        assert!(L7_SymbolicAdapter::try_new(13, 0, 1.2, 1.61803398875, 0.05).is_err());
-        assert!(L7_SymbolicAdapter::try_new(13, 1024, 0.0, 1.61803398875, 0.05).is_err());
+        assert!(L7_SymbolicAdapter::try_new(0, 1024, 1.2, DEFAULT_PHI, 0.05).is_err());
+        assert!(L7_SymbolicAdapter::try_new(13, 0, 1.2, DEFAULT_PHI, 0.05).is_err());
+        assert!(L7_SymbolicAdapter::try_new(13, 1024, 0.0, DEFAULT_PHI, 0.05).is_err());
         assert!(L7_SymbolicAdapter::try_new(13, 1024, 1.2, 0.0, 0.05).is_err());
-        assert!(L7_SymbolicAdapter::try_new(13, 1024, 1.2, 1.61803398875, 1.0).is_err());
+        assert!(L7_SymbolicAdapter::try_new(13, 1024, 1.2, DEFAULT_PHI, 1.0).is_err());
     }
 
     #[test]

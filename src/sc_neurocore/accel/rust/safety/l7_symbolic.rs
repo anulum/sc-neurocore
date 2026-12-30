@@ -8,7 +8,8 @@
 
 #![allow(non_camel_case_types, non_snake_case)]
 
-const PHI: f64 = 1.618_033_988_749_895;
+use std::f64::consts::GOLDEN_RATIO;
+
 const DEFAULT_RNG_SEED: u64 = 0x4c37_5359_4d42_4f4c;
 const FIBONACCI: [f64; 12] = [
     1.0, 1.0, 2.0, 3.0, 5.0, 8.0, 13.0, 21.0, 34.0, 55.0, 89.0, 144.0,
@@ -248,7 +249,7 @@ impl L7_SymbolicLayer {
         if sorted.len() > 1 && sorted[1] > 0.01 {
             let distances = sorted
                 .windows(2)
-                .map(|pair| (pair[0] / (pair[1] + 1.0e-8) - PHI).abs())
+                .map(|pair| (pair[0] / (pair[1] + 1.0e-8) - GOLDEN_RATIO).abs())
                 .collect::<Vec<_>>();
             self.phi_alignment = (-mean(&distances)).exp();
         } else {

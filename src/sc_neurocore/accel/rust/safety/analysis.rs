@@ -737,7 +737,8 @@ mod tests {
     #[test]
     fn spike_triggered_window_is_bounded_by_the_run_and_not_by_a_number_of_steps() {
         // (steps, dt, spikes, side in steps, used, left out), as in studio_sta_cases.json
-        let cases: [(usize, f64, &[usize], usize, usize, usize); 9] = [
+        type Case = (usize, f64, &'static [usize], usize, usize, usize);
+        let cases: [Case; 9] = [
             (10_000, 0.01, &[500, 2000, 5000, 9000, 9001], 1000, 3, 2),
             (2000, 0.05, &[100, 400, 1000, 1800, 1801], 200, 3, 2),
             (1000, 0.01, &[249, 400, 500, 750, 751], 250, 3, 2),
