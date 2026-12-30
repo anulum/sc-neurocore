@@ -10,16 +10,16 @@
 
 from __future__ import annotations
 
-from typing import Any
+from itertools import count
 
 import numpy as np
+import numpy.typing as npt
 import pytest
 
 from sc_neurocore.layers.fusion import SCFusionLayer
 from sc_neurocore.layers.sc_learning_layer import SCLearningLayer
 from sc_neurocore.layers.vectorized_layer import VectorizedSCLayer
 from sc_neurocore.learning.neuroevolution import SNNGeneticEvolver
-from sc_neurocore.utils.model_bridge import layer_weights
 
 
 def _layer() -> VectorizedSCLayer:
@@ -27,7 +27,7 @@ def _layer() -> VectorizedSCLayer:
     return VectorizedSCLayer(n_inputs=5, n_neurons=2, length=8192)
 
 
-def _output(layer: VectorizedSCLayer) -> np.ndarray:
+def _output(layer: VectorizedSCLayer) -> npt.NDArray[np.float64]:
     """Give the sums of the weights as the layer computes them."""
     return np.asarray(layer.forward(np.ones(5)))
 
@@ -126,9 +126,13 @@ def test_sparse_layers_evolve_with_their_connections() -> None:
 
 def test_a_learning_layer_keeps_its_range() -> None:
     """The weights of the synapses evolve, inside the range that the layer sets."""
+    seeds = count(1)
 
     def layer() -> SCLearningLayer:
-        return SCLearningLayer(n_inputs=4, n_neurons=2, w_min=0.2, w_max=0.7, length=16)
+        """Give each layer its own reproducible weights and bitstreams."""
+        return SCLearningLayer(
+            n_inputs=4, n_neurons=2, w_min=0.2, w_max=0.7, length=16, base_seed=next(seeds)
+        )
 
     np.random.seed(5)
     evolver = SNNGeneticEvolver(layer, lambda one: float(one.get_weights().sum()))
@@ -139,22 +143,28 @@ def test_a_learning_layer_keeps_its_range() -> None:
 
 
 def test_the_best_of_a_small_population_survives() -> None:
-    """The returned layer was evaluated, also where a fifth of the population is below one."""
-
-    class Small(SNNGeneticEvolver):
-        population_size = 3
-
-    scores: dict[int, float] = {}
-
-    def fitness(layer: Any) -> float:
-        scores[id(layer)] = float(layer_weights(layer).sum())
-        return scores[id(layer)]
-
+    """When a fifth of the population is below one, exactly one top scorer survives."""
     np.random.seed(6)
-    evolver = Small(_layer, fitness)
-    best = evolver.evolve(generations=5)
-    assert scores[id(best)] == best.weights.sum()
-    assert best.weights.sum() >= max(scores[id(layer)] for layer in evolver.population[:1])
+
+    def fitness(layer: VectorizedSCLayer) -> float:
+        """Rank a layer by the sum of all its weights."""
+        return float(layer.weights.sum())
+
+    evolver = SNNGeneticEvolver(_layer, fitness)
+    evolver.population_size = 3
+    evolver.evolve(generations=1)
+    for _ in range(5):
+        previous = tuple(evolver.population)
+        assert len(previous) == 3
+        top_score = max(map(fitness, previous))
+        winners = [(one, one.weights.copy()) for one in previous if fitness(one) == top_score]
+        best = evolver.evolve(generations=1)
+        assert len(evolver.population) == 3
+        assert best is evolver.population[0]
+        assert any(
+            best is one and np.array_equal(best.weights, weights) for one, weights in winners
+        )
+        assert all(child is not old for child in evolver.population[1:] for old in previous)
 
 
 def test_no_generation_is_refused() -> None:
