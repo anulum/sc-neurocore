@@ -9,6 +9,7 @@
 """MLIR text of the emitter, and the bundle with and without a CIRCT tool on the host."""
 
 import json
+import os
 import shutil
 from pathlib import Path
 
@@ -129,17 +130,29 @@ def _tool(folder: Path, *, verify: int, export: int) -> str:
     -------
     str
         Its path. It prints one line of Verilog, and on the error stream what it was asked for.
+        It is a command file on Windows, which starts no shell script by its first line.
     """
-    program = folder / "circt-opt"
-    program.write_text(
-        "#!/bin/sh\n"
-        'echo "asked for $1" >&2\n'
-        f'[ "$1" = --verify-diagnostics ] && exit {verify}\n'
-        "echo 'module from_the_tool;'\n"
-        f"exit {export}\n",
-        encoding="utf-8",
-    )
-    program.chmod(0o755)
+    if os.name == "nt":
+        program = folder / "circt-opt.cmd"
+        program.write_text(
+            "@echo off\n"
+            "echo asked for %1>&2\n"
+            f'if "%1"=="--verify-diagnostics" exit /b {verify}\n'
+            "echo module from_the_tool;\n"
+            f"exit /b {export}\n",
+            encoding="utf-8",
+        )
+    else:
+        program = folder / "circt-opt"
+        program.write_text(
+            "#!/bin/sh\n"
+            'echo "asked for $1" >&2\n'
+            f'[ "$1" = --verify-diagnostics ] && exit {verify}\n'
+            "echo 'module from_the_tool;'\n"
+            f"exit {export}\n",
+            encoding="utf-8",
+        )
+        program.chmod(0o755)
     return str(program)
 
 
