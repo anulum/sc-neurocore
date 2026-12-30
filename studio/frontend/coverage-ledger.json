@@ -526,10 +526,8 @@
       "branches": 100
     },
     "src/components/SimulationPlot.tsx": {
-      "statements": 99.01,
-      "branches": 98.6,
-      "reason": "The default frontend cohort leaves 2 statements and 3 branches unexercised.",
-      "todo": "Draw a measured f-I curve and inspect the data table before the first run. Verify heatmap pointer selection and trace panning at resize and unmount boundaries."
+      "statements": 100,
+      "branches": 100
     },
     "src/components/SpikeLogReceipt.tsx": {
       "statements": 100,

@@ -6,9 +6,38 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Independent network raster and accessible results
 
-import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { NetworkResult, PrecisionResponse } from "../src/api/types";
 import { hostTime } from "../src/hostTime";
+
+/**
+ * Check the raster and rate curve of each population separately.
+ * A blank plot can still have the right accessible name.
+ *
+ * @param plot - The network canvas on the live page.
+ */
+async function expectNetworkDrawing(plot: Locator): Promise<void> {
+  await expect.poll(() => plot.evaluate((canvas: HTMLCanvasElement) => {
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Network plot has no drawing context");
+    const top = Math.floor(canvas.height * 0.12);
+    const bottom = Math.floor(canvas.height * 0.6);
+    const pixels = ctx.getImageData(0, top, canvas.width, canvas.height - top).data;
+    let blueSpikes = 0, redSpikes = 0, blueRates = 0, redRates = 0;
+    const split = (bottom - top) * canvas.width * 4;
+    for (let i = 0; i < pixels.length; i += 4) {
+      const delta = (pixels[i + 2] ?? 0) - (pixels[i] ?? 0);
+      if (i < split) {
+        if (delta > 80) blueSpikes++;
+        if (delta < -80) redSpikes++;
+      } else {
+        if (delta > 80) blueRates++;
+        if (delta < -80) redRates++;
+      }
+    }
+    return Math.min(redSpikes, blueSpikes, redRates, blueRates);
+  })).toBeGreaterThan(10);
+}
 
 test("shows the network raster and both population rates before a single-cell trace exists", async ({ page }) => {
   // Defer catalogue discovery. The network uses its own inputs and real API.
@@ -44,32 +73,85 @@ test("shows the network raster and both population rates before a single-cell tr
     await expect(table.getByRole("row", { name: /^inhibitory / }).getByRole("cell"))
       .toHaveText([String(net.n_inh), String(Number(net.mean_inh_rate.toPrecision(4)))]);
     expect(net.n_spikes).toBeGreaterThan(0);
-    // Inspect the spike raster below its legend and the two rate curves
-    // separately. The accessible label alone survives a blank plot.
-    await expect.poll(() => plot.evaluate((canvas: HTMLCanvasElement) => {
-      const ctx = canvas.getContext("2d");
-      if (!ctx) throw new Error("Network plot has no drawing context");
-      const top = Math.floor(canvas.height * 0.12);
-      const bottom = Math.floor(canvas.height * 0.6);
-      const pixels = ctx.getImageData(0, top, canvas.width, canvas.height - top).data;
-      let blueSpikes = 0, redSpikes = 0, blueRates = 0, redRates = 0;
-      const split = (bottom - top) * canvas.width * 4;
-      for (let i = 0; i < pixels.length; i += 4) {
-        const delta = (pixels[i + 2] ?? 0) - (pixels[i] ?? 0);
-        if (i < split) {
-          if (delta > 80) blueSpikes++;
-          if (delta < -80) redSpikes++;
-        } else {
-          if (delta > 80) blueRates++;
-          if (delta < -80) redRates++;
-        }
-      }
-      return Math.min(redSpikes, blueSpikes, redRates, blueRates);
-    })).toBeGreaterThan(10);
+    await expectNetworkDrawing(plot);
   } finally {
     resume();
     await page.unrouteAll({ behavior: "wait" });
   }
+});
+
+test.describe("the network plot on a high-density display", () => {
+  const wide = { width: 1560, height: 1000 };
+  test.use({ viewport: wide, deviceScaleFactor: 2 });
+
+  test("redraws the same spikes and rates after shrinking and restoring the window", async ({ page }) => {
+    await page.addInitScript(() => { localStorage.setItem("sc-studio-onboarding-dismissed", "true"); });
+    let runs = 0;
+    page.on("request", request => {
+      if (request.method() === "POST" && new URL(request.url()).pathname === "/api/network/ei") runs++;
+    });
+    // Opening the first catalogue model supplies its own time step. Wait for
+    // that run before choosing the clock that should survive the resize.
+    await page.goto("./");
+    await expect(page.getByRole("button", { name: "Inspect trace", exact: true })).toBeVisible();
+    await page.getByRole("tab", { name: "E-I network", exact: true }).click();
+    const step = page.getByRole("slider", { name: "dt (ms)", exact: true });
+    await step.fill("0.1");
+    await expect(step).toHaveValue("0.1");
+    const [response] = await Promise.all([
+      page.waitForResponse(reply => reply.url().endsWith("/api/network/ei") && reply.request().method() === "POST"),
+      page.getByRole("group", { name: "Analyse", exact: true })
+        .getByRole("button", { name: "Run E-I network", exact: true }).click(),
+    ]);
+    expect(response.ok()).toBe(true);
+    const net = await response.json() as NetworkResult;
+    const plot = page.getByRole("img", { name: /^E-I network of / });
+    await expect(plot).toBeVisible();
+    await page.getByRole("button", { name: "Data table", exact: true }).click();
+    const table = page.getByRole("table", { name: "E-I network: mean rate per population" });
+    await expect(table.getByRole("row")).toHaveCount(3);
+    expect(net.dt).toBe(0.1);
+    expect(net.n_spikes).toBe(net.spike_neurons.length);
+    expect(net.spike_times).toHaveLength(net.n_spikes);
+    const warning = "Computed with other settings than those on the page now.";
+    const stale = page.getByRole("status").filter({ hasText: warning });
+    // Read the rate from the spikes, independently of both displayed means.
+    const excitatory = net.spike_neurons.filter(id => id < net.n_exc).length;
+    const hz = (spikes: number, neurons: number) =>
+      String(Number((1000 * spikes / (net.duration * neurons)).toPrecision(4)));
+    const rates = [
+      String(net.n_exc), hz(excitatory, net.n_exc),
+      String(net.n_inh), hz(net.spike_neurons.length - excitatory, net.n_inh),
+    ];
+    const label = await plot.getAttribute("aria-label");
+    expect(label).toContain(String(net.spike_neurons.length) + " spikes");
+    const width = () => plot.evaluate((canvas: HTMLCanvasElement) => canvas.width);
+    const check = async () => {
+      await expect.poll(() => plot.evaluate((canvas: HTMLCanvasElement) => [
+        canvas.width / canvas.clientWidth, canvas.height / canvas.clientHeight,
+      ])).toEqual([2, 2]);
+      await expectNetworkDrawing(plot);
+      await expect(table.getByRole("cell")).toHaveText(rates);
+      await expect(stale).toHaveCount(0);
+      await expect(plot).not.toHaveAttribute("aria-label", /Computed with other settings/u);
+      expect(await plot.getAttribute("aria-label")).toBe(label);
+    };
+    await check();
+    const start = await width();
+    await page.setViewportSize({ width: 1120, height: 780 });
+    await expect.poll(width).toBeLessThan(start);
+    await check();
+    await page.setViewportSize(wide);
+    await expect.poll(width).toBe(start);
+    await check();
+    // An actual change of clock must mark this same drawing as out of date.
+    await step.fill("0.2");
+    await expect(step).toHaveValue("0.2");
+    await expect(stale).toBeVisible();
+    await expect(plot).toHaveAttribute("aria-label", /^E-I network .*at dt 0\.1 ms: .*Computed with other settings/u);
+    await expect(table.getByRole("cell")).toHaveText(rates);
+    expect(runs).toBe(1);
+  });
 });
 
 test("inspecting a completed simulation returns to Trace without starting a second run", async ({ page }) => {
