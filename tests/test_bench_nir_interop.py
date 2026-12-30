@@ -13,18 +13,23 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-from pathlib import Path
+import runpy
 import subprocess
 import sys
+from collections.abc import Callable
+from pathlib import Path
 
 import pytest
 import sc_neurocore
-from tools.host_limits import time_limit
 
 pytest.importorskip("snntorch")
 pytest.importorskip("nirtorch")
 
 _ROOT = Path(__file__).resolve().parents[1]
+# The job with the installed package runs outside the repository, where ``tools`` cannot be imported.
+time_limit: Callable[[float], float] = runpy.run_path(str(_ROOT / "tools" / "host_limits.py"))[
+    "time_limit"
+]
 
 
 def _producer(relative: str) -> Path:

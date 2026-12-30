@@ -10,7 +10,10 @@
 
 from __future__ import annotations
 
+import ast
+import re
 from pathlib import Path
+
 from tools.ci_workflow_inventory import ci_job, ci_job_text
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -50,3 +53,20 @@ def test_framework_profiles_require_installed_real_boundaries_and_no_skips() -> 
     ):
         assert name in commands
     assert "--confcutdir=" in commands and "-o pythonpath=" in commands
+
+
+def test_the_tests_of_the_installed_profiles_import_no_tool_of_the_repository() -> None:
+    """They are collected outside the repository, where ``tools`` is no module."""
+    commands = "\n".join(
+        step.get("run", "") for step in ci_job("test-nir-interoperability")["steps"]
+    )
+    files = set(re.findall(r"\$GITHUB_WORKSPACE/(tests/[\w/]+\.py)", commands))
+    assert "tests/test_bench_nir_interop.py" in files
+    for name in sorted(files):
+        modules = set()
+        for node in ast.walk(ast.parse((ROOT / name).read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Import):
+                modules |= {alias.name.partition(".")[0] for alias in node.names}
+            elif isinstance(node, ast.ImportFrom):
+                modules.add((node.module or "").partition(".")[0])
+        assert "tools" not in modules, name
