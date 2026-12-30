@@ -102,8 +102,8 @@ the format holds (formats up to {exhaustive} bits) or over 65 536 codes spread o
 the word plus every code within 4096 of zero (wider formats; a sampled maximum can
 miss the worst code). Correct rounding is 0.5 LSB. `log`, `sqrt` and `x ** (1/3)`
 are measured on the inputs the Python model evaluates. These tables cover
-words through 32 bits with `data_width + fraction <= 61`. For the wider `exp`,
-`sin` and `cos` units, see the [standalone function units](../compiler/standalone_function_units.md).
+words through 32 bits with `data_width + fraction <= 61`. For the wide units, which
+also compute Q2.30 and Q1.31, see the [standalone function units](../compiler/standalone_function_units.md).
 
 `round(x)` uses exact integer ties-to-even arithmetic and saturates the final word; its error bound against the clipped reference is zero. `heaviside(x, at_zero)` selects zero, the complete second operand, or saturated one, also with a zero error bound. Binary words up to 8 bits are measured exhaustively. Wider Heaviside measurements sample the sign boundaries and 257 second-operand codes plus -1, 0 and 1; they are marked (s), not exhaustive.
 

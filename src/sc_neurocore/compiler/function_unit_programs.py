@@ -655,7 +655,7 @@ def program(function: str, data_width: int, fraction: int) -> Program:
     """
     if function not in _BUILDERS and function not in _BINARY_BUILDERS:
         raise ValueError(f"no v2 unit for {function!r}")
-    if data_width > fu.MAX_WIDTH:
+    if fu.uses_wide_unit(function, data_width, fraction):
         return wide_program(function, data_width, fraction)
     fu.check_format(data_width, fraction)
     p = Program(tables={name: fu.table(name) for name in fu.SEGMENT_BITS})

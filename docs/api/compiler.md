@@ -2171,10 +2171,10 @@ Active readback is fail-closed as well: invalid bank or entry selections on
 `sc_neurocore.compiler.function_unit_ir.Program` represents shared signed
 arithmetic for Python evaluation and emission to Verilog, C and Rust.
 The default intermediate width is 64 bits. Wide v2 programs use 128-bit
-intermediates for signed input words of 33 to 64 bits. The wide function
-list in `kernel_arithmetic_contract` comes from the implementation registry
-and includes `cbrt`, `cos`, `cosh`, `exp`, `exprel`, `log`, `sigmoid`, `sin`
-and `tanh`. The accuracy report compares integer output codes with a
+intermediates for signed input words of 33 to 64 bits and for Q2.30 and
+Q1.31. The wide function list in `kernel_arithmetic_contract` comes from the
+implementation registry and includes `cbrt`, `cos`, `cosh`, `exp`, `exprel`,
+`log`, `sigmoid`, `sin`, `sqrt` and `tanh`. The accuracy report compares integer output codes with a
 high-precision Decimal reference before converting the error to binary64.
 Operands have zero-based indices; repeated references read the same operand.
 The original `input()` and first positional argument retain index zero.

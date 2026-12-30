@@ -73,9 +73,9 @@ guarantee.
 
 ### Wide cube root, exponential, logarithm, activation and circular units
 
-With `v2`, `cbrt`, `cos`, `cosh`, `exp`, `exprel`, `log`, `sigmoid`, `sin` and `tanh` support
-signed words from 33 through 64 bits with any fractional width below the word
-size. The standalone API and equation compiler emit the same signed 128-bit programs. Each wide unit has
+With `v2`, `cbrt`, `cos`, `cosh`, `exp`, `exprel`, `log`, `sigmoid`, `sin`, `sqrt` and `tanh`
+support signed words from 33 through 64 bits with any fractional width below the word
+size, and the 32-bit formats Q2.30 and Q1.31. The standalone API and equation compiler emit the same signed 128-bit programs. Each wide unit has
 an absolute error bound of one output LSB over the full input word, including
 after saturation. Other `v2` functions can refuse wider formats.
 
@@ -91,6 +91,11 @@ and the upper half of the low product contribute the remaining units.
   magnitude to the nearest integer, then restores the input sign and clips
   to the signed output rails. The error over all encoded inputs is at most
   half an output LSB after clipping.
+- The square root processes the exact radicand `code * 2**fraction`, which is
+  below `2**126`, two bits at a time. The exact remainder decides the rounding:
+  a remainder larger than the root lies above the square at the half-code
+  boundary. The error is at most half an output LSB, no positive input leaves
+  the word, and a negative input gives zero.
 - Exponential reduction uses the nearest multiple of `ln(2)`. The reduced
   argument has magnitude below 0.35 after limiting the input to ±48. At
   most 70 times the half-unit quantisation error of `ln(2)` enters the
@@ -162,10 +167,11 @@ output code units before conversion for display.
 ## Accepted formats and refusals
 
 Narrow units accept integer word widths from 2 through 32. The fractional width
-must be a non-negative integer smaller than the word width and at most 30. The
-sum of the word and fractional widths must not exceed 61. The wide `v2` units
-for `cbrt`, `cos`, `cosh`, `exp`, `exprel`, `log`, `sigmoid`, `sin` and `tanh` accept widths
-from 33 through 64 and any non-negative fractional width below the word width. Boolean and floating-point geometry
+must be a non-negative integer smaller than the word width, and the sum of the
+two widths must not exceed 61, which leaves out Q2.30 and Q1.31. The wide `v2` units
+for `cbrt`, `cos`, `cosh`, `exp`, `exprel`, `log`, `sigmoid`, `sin`, `sqrt` and `tanh` accept
+these two formats, widths from 33 through 64 and any non-negative fractional width below
+the word width. Boolean and floating-point geometry
 values raise `TypeError`.
 
 Unknown functions, unavailable legacy functions, unsupported formats and

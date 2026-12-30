@@ -121,8 +121,6 @@ def expression_code_range(
         raise ValueError(f"unknown product rounding {rounding!r}")
     if function_lowering not in {"lut-v1", "v2"}:
         raise ValueError(f"unknown function lowering {function_lowering!r}")
-    if function_lowering == "v2" and data_width <= function_units.MAX_WIDTH:
-        function_units.check_format(data_width, fraction)
     analysis = _Ranges(
         data_width, fraction, values or {}, frozenset(variables), rounding, function_lowering
     )
@@ -474,7 +472,7 @@ class _Ranges:
                 return (result, result)
             self.notes.add(f"{name} has no legacy table; no narrower bound")
         if name in {"exp", "exprel"}:
-            if self.width > function_units.MAX_WIDTH:
+            if function_units.uses_wide_unit(name, self.width, self.fraction):
                 return wide_exponential_bounds(name, words[0], self.width, self.fraction)
             if (self.width, self.fraction) == (32, 16):
                 return narrow_exponential_bounds(name, words[0])

@@ -233,7 +233,11 @@ def _measure(
     axes = _valid_axes(function, ranges, fraction, exponent)
     total = math.prod(high - low + 1 for low, high in ranges)
     cardinality = math.prod(_count(axis) for axis in axes)
-    wide_v2 = lowering == "v2" and width > function_units.MAX_WIDTH and function != "power"
+    wide_v2 = (
+        lowering == "v2"
+        and function != "power"
+        and function_units.uses_wide_unit(function, width, fraction)
+    )
     reference_name = (
         "96-digit Decimal real power, clipped to the signed word"
         if function == "power"

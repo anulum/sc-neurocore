@@ -228,13 +228,23 @@ def test_refuses_non_string_function_at_the_public_boundary(function: object) ->
         emit_function_unit_verilog(cast(str, function))
 
 
-@pytest.mark.parametrize("width,fraction", [(1, 0), (65, 8), (16, -1), (16, 16), (32, 30)])
+@pytest.mark.parametrize("width,fraction", [(1, 0), (65, 8), (16, -1), (16, 16), (32, 32)])
 def test_refuses_formats_outside_the_existing_integer_unit_contract(
     width: int, fraction: int
 ) -> None:
     """Apply the same representability limits as the shared numerical function units."""
     with pytest.raises(ValueError):
         emit_function_unit_verilog("sin", data_width=width, fraction=fraction)
+
+
+@pytest.mark.parametrize("function,lowering", [("softplus", "v2"), ("sin", "lut-v1")])
+def test_refuses_fractional_32_bit_words_without_a_wide_unit(function: str, lowering: str) -> None:
+    """Name the limit of the 64-bit units for Q2.30, which only wide units compute."""
+    with pytest.raises(ValueError, match="data_width \\+ fraction <= 61, got 62"):
+        emit_function_unit_verilog(function, data_width=32, fraction=30, function_lowering=lowering)
+    assert "// Function: sin; lowering: v2." in emit_function_unit_verilog(
+        "sin", data_width=32, fraction=30
+    )
 
 
 @pytest.mark.parametrize("width,fraction", [(True, 8), (16, False), (16.0, 8), (16, 8.0)])

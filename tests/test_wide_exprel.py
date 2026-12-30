@@ -33,7 +33,7 @@ from tests.test_native_equation_division import _native_rtl, _word_trace
 require_engine()
 
 
-@pytest.mark.parametrize(("width", "fraction"), ((33, 0), (64, 32), (64, 63)))
+@pytest.mark.parametrize(("width", "fraction"), ((32, 30), (32, 31), (33, 0), (64, 32), (64, 63)))
 def test_wide_exprel_standalone_matches_the_integer_program(
     width: int, fraction: int, tmp_path: Path
 ) -> None:

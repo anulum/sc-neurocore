@@ -486,7 +486,7 @@ def _measure_v2(function: str, data_width: int, fraction: int) -> LutAccuracy:
     """Measure one ``v2`` unit at one format against the Python model's function."""
     if function not in fu.FUNCTIONS:
         raise ValueError(f"no v2 unit for {function!r}")
-    if data_width > fu.MAX_WIDTH:
+    if fu.uses_wide_unit(function, data_width, fraction):
         return _measure_wide_v2(function, data_width, fraction)
     fu.check_format(data_width, fraction)
     if function == "atan2":

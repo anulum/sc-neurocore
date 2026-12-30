@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Wide fixed-point transcendental function programs
 
-"""Width-preserving logarithm, cube root, exponential, activation and circular units.
+"""Width-preserving roots, logarithm, exponential, activation and circular units.
 
 Range-reduced Taylor polynomials run in signed Q56.72. Splitting operands
 into 36-bit limbs keeps the rounded fixed-point products within 128 bits.
@@ -20,9 +20,11 @@ from functools import cache
 from math import factorial, isqrt
 
 from .function_unit_ir import Program
-from .magnitude_function_programs import build_bit_length
+from .magnitude_function_programs import build_bit_length, build_bounded_isqrt_with_remainder
 
-FUNCTIONS = frozenset({"cbrt", "cos", "cosh", "exp", "exprel", "log", "sigmoid", "sin", "tanh"})
+FUNCTIONS = frozenset(
+    {"cbrt", "cos", "cosh", "exp", "exprel", "log", "sigmoid", "sin", "sqrt", "tanh"}
+)
 _FRACTION = 72
 _SCALE = 1 << _FRACTION
 _LIMB = _FRACTION // 2
@@ -338,6 +340,19 @@ def _cbrt(p: Program, code: str, width: int, fraction: int) -> str:
     return p.select(negative, p.neg(rounded), p.select(p.lt(rail, rounded), rail, rounded))
 
 
+def _sqrt(p: Program, code: str, width: int, fraction: int) -> str:
+    """Round the exact square root of the radicand; a negative input gives zero."""
+    zero = p.const(0)
+    # The output squared is code * 2**fraction, below 2**126 for every format.
+    radicand = p.shl(p.select(p.lt(code, zero), zero, code), fraction)
+    top_pair = (width - 2 + fraction) // 2 * 2
+    root, remainder = build_bounded_isqrt_with_remainder(p, radicand, top_pair, use_borrow=True)
+    # (root + 1/2)**2 is root**2 + root + 1/4, so a larger integer remainder rounds up.
+    # Even the largest code of Q1.(width-1) leaves a remainder equal to the root, and
+    # the result stays inside the word without clipping.
+    return p.add(root, p.lt(root, remainder))
+
+
 def _turns(p: Program, code: str, fraction: int) -> str:
     _, tau = _constants()
     coefficient = round(Fraction(1 << (_FRACTION + 64 - fraction), 1) / tau)
@@ -376,10 +391,10 @@ def wide_program(function: str, data_width: int, fraction: int) -> Program:
 
     Parameters
     ----------
-    function : {'cbrt', 'cos', 'cosh', 'exp', 'exprel', 'log', 'sigmoid', 'sin', 'tanh'}
+    function : {'cbrt', 'cos', 'cosh', 'exp', 'exprel', 'log', 'sigmoid', 'sin', 'sqrt', 'tanh'}
         Arithmetic unit to emit or evaluate.
     data_width, fraction : int
-        Signed output width in [33, 64] and a fractional width below it.
+        Signed output width in [32, 64] and a fractional width below it.
 
     Returns
     -------
@@ -393,7 +408,7 @@ def wide_program(function: str, data_width: int, fraction: int) -> Program:
     """
     if function not in FUNCTIONS:
         raise ValueError(f"no wide v2 unit for {function!r}")
-    if not 33 <= data_width <= 64 or not 0 <= fraction < data_width:
+    if not 32 <= data_width <= 64 or not 0 <= fraction < data_width:
         raise ValueError(f"invalid wide v2 format: {data_width} bits with {fraction} fractional")
     p = Program(word_bits=128)
     code = p.input()
@@ -409,6 +424,8 @@ def wide_program(function: str, data_width: int, fraction: int) -> Program:
         p.output = _log(p, code, data_width, fraction)
     elif function in {"sigmoid", "tanh"}:
         p.output = _activation(p, code, data_width, fraction, tanh=function == "tanh")
+    elif function == "sqrt":
+        p.output = _sqrt(p, code, data_width, fraction)
     else:
         p.output = _circular(p, code, data_width, fraction, cosine=function == "cos")
     return p

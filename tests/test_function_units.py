@@ -194,11 +194,18 @@ class TestDomainStatements:
 class TestFormats:
     """Formats the 64-bit units cannot mirror are refused."""
 
-    @pytest.mark.parametrize(("dw", "fr"), [(1, 0), (16, 16), (32, 30)])
+    @pytest.mark.parametrize(("dw", "fr"), [(1, 0), (16, 16), (32, 32)])
     def test_refused(self, dw: int, fr: int) -> None:
-        """Words below 2 bits, fractions not below the width, and ``dw + fr > 61``."""
+        """Words below 2 bits and fractions not below the width."""
         with pytest.raises(ValueError):
             fu.evaluate("exp", 0, dw, fr)
+
+    @pytest.mark.parametrize("fr", (30, 31))
+    def test_fractional_32_bit_words_need_a_wide_unit(self, fr: int) -> None:
+        """Q2.30 and Q1.31 run in the wide units; a function without one is refused."""
+        assert fu.evaluate("exp", 0, 32, fr) == min(1 << fr, (1 << 31) - 1)
+        with pytest.raises(ValueError, match="needs"):
+            fu.evaluate("softplus", 0, 32, fr)
 
     def test_wide_word_without_a_wide_unit_is_refused(self) -> None:
         """A word above 32 bits needs a wide program; a function without one is refused."""

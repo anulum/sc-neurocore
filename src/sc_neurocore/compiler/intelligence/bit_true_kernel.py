@@ -267,9 +267,10 @@ def kernel_arithmetic_contract(
 def _transcendentals(function_lowering: str, data_width: int, fraction: int) -> str:
     """Describe the validated lowering using the wide unit registry or actual grid widths."""
     if function_lowering == "v2":
-        if data_width > 32:
-            from ..wide_function_units import FUNCTIONS
+        from ..function_units import uses_wide_unit
+        from ..wide_function_units import FUNCTIONS
 
+        if uses_wide_unit("exp", data_width, fraction):
             return (
                 f"v2 functions ({', '.join(sorted(FUNCTIONS))}): shared 128-bit integer "
                 "programs with rounded, saturated signed output codes"

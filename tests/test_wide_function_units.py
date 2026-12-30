@@ -27,6 +27,7 @@ from sc_neurocore.compiler.intelligence.bit_true_kernel import generate_bittrue_
 from sc_neurocore.compiler.lut_accuracy import measure
 from sc_neurocore.compiler.verilog_compiler import compile_to_verilog
 from sc_neurocore.compiler.wide_function_accuracy import wide_error_lsb
+from sc_neurocore.compiler.wide_function_units import FUNCTIONS as WIDE_FUNCTIONS
 from sc_neurocore.neurons.equation_builder import EquationNeuron
 from sc_neurocore.neurons.models import MorrisLecarNeuron
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
@@ -72,6 +73,11 @@ require_engine()
         ("sigmoid", 3.25),
         ("sin", -2147483648.0),
         ("sin", 3.25),
+        ("sqrt", -2147483648.0),
+        ("sqrt", 0.0),
+        ("sqrt", 2**-32),
+        ("sqrt", 2.0),
+        ("sqrt", 1073741824.5),
         ("cos", 123456789.125),
         ("cos", 1.625),
         ("tanh", -24.0),
@@ -148,28 +154,52 @@ def test_wide_equation_program_matches_compiled_targets(
         assert int(_run([str(executable)])) == expected
 
 
-@pytest.mark.parametrize(("width", "fraction"), ((33, 0), (64, 32), (64, 63)))
-def test_wide_cube_root_standalone_exact_rounding(
-    width: int, fraction: int, tmp_path: Path
+@pytest.mark.parametrize("function", ("cbrt", "sqrt"))
+@pytest.mark.parametrize(
+    ("width", "fraction"), ((32, 30), (32, 31), (33, 0), (40, 15), (64, 32), (64, 63))
+)
+def test_wide_root_standalone_exact_rounding(
+    function: str, width: int, fraction: int, tmp_path: Path
 ) -> None:
     """Compare emitted RTL and the signed program with an independent half-LSB reference."""
     rail = 1 << (width - 1)
     codes = {-rail, -rail + 1, -2, -1, 0, 1, 2, rail - 2, rail - 1}
-    unit = program("cbrt", width, fraction)
+    # A radicand of the form n * (n + 1) lies closest to the boundary between two results.
+    middle = isqrt((rail - 1) << fraction)
+    for root in (3, middle // 2, middle - 1, middle):
+        code = root * (root + 1) >> fraction
+        codes.update(near for near in range(code - 1, code + 2) if near < rail)
+    unit = program(function, width, fraction)
     operands: list[tuple[int, ...]] = [(code,) for code in sorted(codes)]
     expected = [unit.evaluate(code) for (code,) in operands]
     actual = _simulate(
         tmp_path,
-        emit_function_unit_verilog("cbrt", data_width=width, fraction=fraction),
+        emit_function_unit_verilog(function, data_width=width, fraction=fraction),
         width,
         operands,
     )
     assert actual == expected
-    assert all(wide_error_lsb("cbrt", code, width, fraction) <= 0.5 for code in codes)
+    assert all(wide_error_lsb(function, code, width, fraction) <= 0.5 for code in codes)
+
+
+@pytest.mark.skipif(not HAS_COSIM, reason="iverilog and gcc are required for the reference trace")
+@pytest.mark.parametrize("fraction", (30, 31))
+@pytest.mark.parametrize("function", sorted(WIDE_FUNCTIONS))
+def test_fractional_32_bit_words_run_in_the_wide_units(function: str, fraction: int) -> None:
+    """Compile Q2.30 and Q1.31, which the 64-bit units refuse, and hold RTL and kernel together."""
+    neuron = EquationNeuron({"v": _EXPRESSIONS[function]}, method="map", dt=1.0)
+    for current in (-0.8125, 0.3125):
+        code = _q_input(current, 32, fraction)
+        expected = evaluate(function, code, 32, fraction)
+        direct, c_model = _traces(neuron, current, 32, fraction, 2)
+        assert direct == c_model == [["0", str(expected)]] * 2
+        assert wide_error_lsb(function, code, 32, fraction) <= 1.0
 
 
 @pytest.mark.parametrize(("function", "cutoff"), (("sigmoid", 48), ("tanh", 24)))
-@pytest.mark.parametrize(("width", "fraction"), ((33, 0), (64, 32), (64, 54), (64, 55), (64, 63)))
+@pytest.mark.parametrize(
+    ("width", "fraction"), ((32, 30), (32, 31), (33, 0), (64, 32), (64, 54), (64, 55), (64, 63))
+)
 def test_wide_activation_checks_signed_rails_and_dividend_split(
     function: str, cutoff: int, width: int, fraction: int, tmp_path: Path
 ) -> None:
@@ -204,7 +234,7 @@ def test_wide_activation_split_dividend_matches_compiled_targets(
     assert direct == c_model == rust == [["0", str(expected)]] * 2
 
 
-@pytest.mark.parametrize(("width", "fraction"), ((33, 0), (64, 32), (64, 61), (64, 63)))
+@pytest.mark.parametrize(("width", "fraction"), ((32, 30), (33, 0), (64, 32), (64, 61), (64, 63)))
 def test_wide_log_standalone_tracks_binary_reduction_and_domain(
     width: int, fraction: int, tmp_path: Path
 ) -> None:
@@ -290,7 +320,9 @@ def test_wide_activation_preserves_catalogue_trace(
     assert native_rows == [[int(value) for value in row] for row in direct]
 
 
-@pytest.mark.parametrize(("width", "fraction"), ((33, 0), (64, 0), (64, 32), (64, 62), (64, 63)))
+@pytest.mark.parametrize(
+    ("width", "fraction"), ((32, 30), (32, 31), (33, 0), (64, 0), (64, 32), (64, 62), (64, 63))
+)
 def test_wide_cosh_standalone_matches_decimal_at_symmetric_edges(
     width: int, fraction: int, tmp_path: Path
 ) -> None:
@@ -541,7 +573,9 @@ def _run(command: list[str], *, reference_seconds: int = 120) -> str:
     return result.stdout
 
 
-@pytest.mark.parametrize("function", ("cos", "cosh", "exp", "log", "sigmoid", "sin", "tanh"))
+@pytest.mark.parametrize(
+    "function", ("cos", "cosh", "exp", "log", "sigmoid", "sin", "sqrt", "tanh")
+)
 @pytest.mark.parametrize(("width", "fraction"), ((64, 0), (64, 32), (64, 63)))
 def test_wide_report_compares_codes_before_float_conversion(
     function: str, width: int, fraction: int

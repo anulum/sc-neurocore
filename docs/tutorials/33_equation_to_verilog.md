@@ -360,7 +360,8 @@ Each unit is written once as a 64-bit integer program (`sc_neurocore.compiler.fu
 as Verilog wires and as C or Rust statements, so the RTL and the bit-true kernel are identical; both equal the
 separately written integer reference `sc_neurocore.compiler.function_units` (checked by Icarus, gcc with
 undefined-behaviour checks, and rustc with overflow checks). The units accept words of at most 32 bits with
-`data_width + fraction <= 61`; other formats are refused. `sinh`, `tan`, `arctan`, `arcsin`, `arccos`, `exp2`,
+`data_width + fraction <= 61`. Ten functions also run at Q2.30, Q1.31 and in words of 33 to 64 bits
+([list](../compiler/standalone_function_units.md#accepted-formats-and-refusals)); other formats are refused. `sinh`, `tan`, `arctan`, `arcsin`, `arccos`, `exp2`,
 `log2`, `log10`, `expm1`, `log1p`, `softplus`, `atan2`, `erf`, `round` and `heaviside` exist only in `v2`; the exact
 `floor`, `ceil`, `trunc` and `sign` work in both lowerings. Most names are bound in the Python model to the NumPy
 functions of the same name (`erf` to `scipy.special.erf`). `softplus` uses `numpy.logaddexp(0, x)` for finite real
@@ -376,7 +377,7 @@ at Q16.16 where `|tan x| <= 100`. At 32-bit formats the exponential family is
 limited by the 30-bit internal fraction, a few LSB at the top of the range.
 [The v2 accuracy report](../validation/function_units_v2_accuracy.md) lists every
 unit and format. `lut-v1` remains the default. The `v2` units use 64-bit
-intermediates and coefficient tables.
+intermediates and coefficient tables, and 128-bit ones in the wide formats.
 
 To confirm the selected mode after compilation, look for the fixed-point
 header before the module declaration. With `--data-width 32 --fraction 12`

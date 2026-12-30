@@ -2653,6 +2653,9 @@
     {
       "changed": [
         "src/sc_neurocore/compiler/expr_lut_tables.py",
+        "src/sc_neurocore/compiler/function_unit_hardware.py",
+        "src/sc_neurocore/compiler/function_unit_programs.py",
+        "src/sc_neurocore/compiler/function_units.py",
         "src/sc_neurocore/compiler/verilog_expr_emitter.py"
       ],
       "currency": "outdated",
@@ -2667,7 +2670,15 @@
     },
     {
       "changed": [
-        "src/sc_neurocore/compiler/hardware_numeric_contract.py"
+        "src/sc_neurocore/compiler/fixed_expression_ranges.py",
+        "src/sc_neurocore/compiler/function_call_accuracy.py",
+        "src/sc_neurocore/compiler/function_unit_hardware.py",
+        "src/sc_neurocore/compiler/function_unit_programs.py",
+        "src/sc_neurocore/compiler/function_units.py",
+        "src/sc_neurocore/compiler/hardware_numeric_contract.py",
+        "src/sc_neurocore/compiler/lut_accuracy.py",
+        "src/sc_neurocore/compiler/wide_function_accuracy.py",
+        "src/sc_neurocore/compiler/wide_function_units.py"
       ],
       "currency": "outdated",
       "name": "bench_function_call_domains.json"
@@ -2775,7 +2786,13 @@
     },
     {
       "changed": [
-        "src/sc_neurocore/compiler/hardware_numeric_contract.py"
+        "src/sc_neurocore/compiler/fixed_expression_ranges.py",
+        "src/sc_neurocore/compiler/function_call_accuracy.py",
+        "src/sc_neurocore/compiler/function_unit_programs.py",
+        "src/sc_neurocore/compiler/function_units.py",
+        "src/sc_neurocore/compiler/hardware_numeric_contract.py",
+        "src/sc_neurocore/compiler/intelligence/bit_true_kernel.py",
+        "src/sc_neurocore/compiler/wide_function_units.py"
       ],
       "currency": "outdated",
       "name": "bench_verilog_compiler.json"
@@ -4308,15 +4325,24 @@
         "Cargo.lock",
         "src/sc_neurocore/compiler/arithmetic_analysis/__init__.py",
         "src/sc_neurocore/compiler/arithmetic_analysis/api.py",
+        "src/sc_neurocore/compiler/fixed_expression_ranges.py",
+        "src/sc_neurocore/compiler/function_call_accuracy.py",
+        "src/sc_neurocore/compiler/function_unit_hardware.py",
+        "src/sc_neurocore/compiler/function_unit_programs.py",
+        "src/sc_neurocore/compiler/function_units.py",
         "src/sc_neurocore/compiler/hardware_numeric_contract.py",
         "src/sc_neurocore/compiler/intelligence/aging_reliability.py",
+        "src/sc_neurocore/compiler/intelligence/bit_true_kernel.py",
         "src/sc_neurocore/compiler/intelligence/dispatch_planner.py",
         "src/sc_neurocore/compiler/intelligence/drift_compensation.py",
         "src/sc_neurocore/compiler/intelligence/equivalence_sketch.py",
         "src/sc_neurocore/compiler/intelligence/hil_calibration.py",
         "src/sc_neurocore/compiler/intelligence/multi_die_floorplan.py",
         "src/sc_neurocore/compiler/intelligence/supply_chain_risk.py",
-        "src/sc_neurocore/compiler/intelligence/target_recommender.py"
+        "src/sc_neurocore/compiler/intelligence/target_recommender.py",
+        "src/sc_neurocore/compiler/lut_accuracy.py",
+        "src/sc_neurocore/compiler/wide_function_accuracy.py",
+        "src/sc_neurocore/compiler/wide_function_units.py"
       ],
       "currency": "outdated",
       "name": "local_python_2026-12-10_graph_proof_call_domain_equation_ir.json"
@@ -4457,15 +4483,24 @@
         "Cargo.lock",
         "src/sc_neurocore/compiler/arithmetic_analysis/__init__.py",
         "src/sc_neurocore/compiler/arithmetic_analysis/api.py",
+        "src/sc_neurocore/compiler/fixed_expression_ranges.py",
+        "src/sc_neurocore/compiler/function_call_accuracy.py",
+        "src/sc_neurocore/compiler/function_unit_hardware.py",
+        "src/sc_neurocore/compiler/function_unit_programs.py",
+        "src/sc_neurocore/compiler/function_units.py",
         "src/sc_neurocore/compiler/hardware_numeric_contract.py",
         "src/sc_neurocore/compiler/intelligence/aging_reliability.py",
+        "src/sc_neurocore/compiler/intelligence/bit_true_kernel.py",
         "src/sc_neurocore/compiler/intelligence/dispatch_planner.py",
         "src/sc_neurocore/compiler/intelligence/drift_compensation.py",
         "src/sc_neurocore/compiler/intelligence/equivalence_sketch.py",
         "src/sc_neurocore/compiler/intelligence/hil_calibration.py",
         "src/sc_neurocore/compiler/intelligence/multi_die_floorplan.py",
         "src/sc_neurocore/compiler/intelligence/supply_chain_risk.py",
-        "src/sc_neurocore/compiler/intelligence/target_recommender.py"
+        "src/sc_neurocore/compiler/intelligence/target_recommender.py",
+        "src/sc_neurocore/compiler/lut_accuracy.py",
+        "src/sc_neurocore/compiler/wide_function_accuracy.py",
+        "src/sc_neurocore/compiler/wide_function_units.py"
       ],
       "currency": "outdated",
       "name": "local_python_2026-12-10_native_denominator_equation_ir.json"
@@ -4514,8 +4549,10 @@
         "src/sc_neurocore/compiler/formal_evidence.py",
         "src/sc_neurocore/compiler/formal_property_check.py",
         "src/sc_neurocore/compiler/fpga_wrapper.py",
+        "src/sc_neurocore/compiler/function_call_accuracy.py",
         "src/sc_neurocore/compiler/function_unit_hardware.py",
         "src/sc_neurocore/compiler/function_unit_programs.py",
+        "src/sc_neurocore/compiler/function_units.py",
         "src/sc_neurocore/compiler/guarantee_summary.py",
         "src/sc_neurocore/compiler/guard_bits.py",
         "src/sc_neurocore/compiler/hardware_numeric_contract.py",
@@ -4557,6 +4594,7 @@
         "src/sc_neurocore/compiler/intelligence/weight_rom.py",
         "src/sc_neurocore/compiler/ir_equivalence.py",
         "src/sc_neurocore/compiler/length_planner.py",
+        "src/sc_neurocore/compiler/lut_accuracy.py",
         "src/sc_neurocore/compiler/magnitude_function_programs.py",
         "src/sc_neurocore/compiler/mixed_dense_kernel.py",
         "src/sc_neurocore/compiler/mixed_dense_quantization.py",

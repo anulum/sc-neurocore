@@ -26,7 +26,9 @@ fraction of :data:`P` bits, and rounds once to the output format:
 
 Every emitted-program intermediate fits a signed 64-bit integer through 32 bits,
 so the C/Rust kernel can mirror this module with ``int64_t`` and the RTL with
-64-bit signed registers; :func:`check_format` refuses wider words. Divisions
+64-bit signed registers; wider words, Q2.30 and Q1.31 run in the programs of
+:mod:`~sc_neurocore.compiler.wide_function_units` where it has the function, and
+:func:`check_format` refuses them elsewhere. Divisions
 truncate towards zero and right shifts floor, as in those targets. Results are
 signed codes of the format, saturated to the word. Inputs outside the Python
 model's domain have a stated value instead of an error: ``log`` of ``x <= 0`` is
@@ -48,6 +50,7 @@ from sc_neurocore.utils.numerics import trunc_div
 from .discrete_function_units import heaviside_code, round_code
 from .magnitude_function_units import hypot_code
 from .reciprocal_root_units import rsqrt_code
+from .wide_function_units import FUNCTIONS as WIDE_FUNCTIONS
 from .wide_function_units import wide_program
 
 LOWERING = "v2"
@@ -88,6 +91,30 @@ def check_format(data_width: int, fraction: int) -> None:
         raise ValueError(
             f"function lowering v2 needs data_width + fraction <= 61, got {data_width + fraction}"
         )
+
+
+def uses_wide_unit(function: str, data_width: int, fraction: int) -> bool:
+    """Return whether a function runs in a 128-bit program at a format.
+
+    Parameters
+    ----------
+    function : str
+        A member of :data:`FUNCTIONS`.
+    data_width : int
+        Bits of the word.
+    fraction : int
+        Fractional bits of the word.
+
+    Returns
+    -------
+    bool
+        True above 32 bits, and for Q2.30 and Q1.31, which the 64-bit units
+        refuse, wherever :mod:`~sc_neurocore.compiler.wide_function_units` has
+        the function.
+
+    """
+    beyond_narrow = data_width == MAX_WIDTH and data_width + fraction > 61
+    return data_width > MAX_WIDTH or beyond_narrow and function in WIDE_FUNCTIONS
 
 
 def shift_round(value: int, shift: int) -> int:
@@ -1137,17 +1164,18 @@ def evaluate(
     Raises
     ------
     ValueError
-        For an unknown function, wrong operand count, a format
-        :func:`check_format` refuses, or binary/``softplus``/``round``/``rsqrt`` input codes outside the declared word domain.
+        For an unknown function, wrong operand count, a format neither
+        :func:`check_format` nor a wide unit accepts, or binary/``softplus``/``round``/``rsqrt`` input codes outside the declared word domain.
 
     """
     if function not in FUNCTION_ARITY:
         raise ValueError(f"no v2 unit for {function!r}")
-    if data_width <= MAX_WIDTH:
+    wide = uses_wide_unit(function, data_width, fraction)
+    if not wide:
         check_format(data_width, fraction)
     if 1 + len(additional_inputs) != FUNCTION_ARITY[function]:
         raise ValueError(f"{function} needs exactly {FUNCTION_ARITY[function]} input code(s)")
-    if data_width > MAX_WIDTH:
+    if wide:
         unit = wide_program(function, data_width, fraction)
         if not -(1 << (data_width - 1)) <= code < 1 << (data_width - 1):
             raise ValueError(f"{function} input code outside signed {data_width}-bit domain")
@@ -1170,6 +1198,7 @@ __all__ = [
     "MAX_WIDTH",
     "P",
     "check_format",
+    "uses_wide_unit",
     "evaluate",
     "isqrt",
     "exp_parts",

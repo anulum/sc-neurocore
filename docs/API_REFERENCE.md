@@ -17451,10 +17451,12 @@ function : str
 data_width : int, optional
     Signed input and output width. Narrow units support 2 to 32 bits.
     The v2 ``cbrt``, ``cos``, ``cosh``, ``exp``, ``exprel``, ``log``,
-    ``sigmoid``, ``sin``, and ``tanh`` units also support 33 to 64 bits.
+    ``sigmoid``, ``sin``, ``sqrt`` and ``tanh`` units also support 33 to
+    64 bits.
 fraction : int, optional
     Fractional bits, less than the word width. Narrow units also require
-    at most 30 fractional bits and ``data_width + fraction <= 61``.
+    ``data_width + fraction <= 61``, which leaves out Q2.30 and Q1.31; the
+    ten functions above compute these two formats in their wide units.
 function_lowering : str, optional
     ``"v2"`` or ``"lut-v1"``. Existing function arithmetic is preserved.
 
@@ -17646,6 +17648,25 @@ ValueError
     If ``data_width`` is outside ``&#91;2, 32&#93;``, ``fraction`` outside
     ``&#91;0, min(P, data_width - 1)&#93;``, or ``data_width + fraction > 61`` (the
     square root's ``x·2**(fraction+2)`` would leave 63 bits).
+
+### Function `uses_wide_unit(function, data_width, fraction)`
+Return whether a function runs in a 128-bit program at a format.
+
+Parameters
+----------
+function : str
+    A member of :data:`FUNCTIONS`.
+data_width : int
+    Bits of the word.
+fraction : int
+    Fractional bits of the word.
+
+Returns
+-------
+bool
+    True above 32 bits, and for Q2.30 and Q1.31, which the 64-bit units
+    refuse, wherever :mod:`~sc_neurocore.compiler.wide_function_units` has
+    the function.
 
 ### Function `shift_round(value, shift)`
 Return ``value · 2**shift``, rounding half up when ``shift`` is negative.
@@ -18277,8 +18298,8 @@ int
 Raises
 ------
 ValueError
-    For an unknown function, wrong operand count, a format
-    :func:`check_format` refuses, or binary/``softplus``/``round``/``rsqrt`` input codes outside the declared word domain.
+    For an unknown function, wrong operand count, a format neither
+    :func:`check_format` nor a wide unit accepts, or binary/``softplus``/``round``/``rsqrt`` input codes outside the declared word domain.
 
 ---
 
@@ -25102,7 +25123,7 @@ Return absolute error in output LSB against a clipped Decimal reference.
 
 Parameters
 ----------
-function : {'cbrt', 'cos', 'cosh', 'exp', 'exprel', 'log', 'sigmoid', 'sin', 'tanh'}
+function : {'cbrt', 'cos', 'cosh', 'exp', 'exprel', 'log', 'sigmoid', 'sin', 'sqrt', 'tanh'}
     Wide arithmetic unit.
 code, width, fraction : int
     Signed input code and its Q format.
@@ -25121,10 +25142,10 @@ Build a checked 128-bit program for an original-width v2 function call.
 
 Parameters
 ----------
-function : {'cbrt', 'cos', 'cosh', 'exp', 'exprel', 'log', 'sigmoid', 'sin', 'tanh'}
+function : {'cbrt', 'cos', 'cosh', 'exp', 'exprel', 'log', 'sigmoid', 'sin', 'sqrt', 'tanh'}
     Arithmetic unit to emit or evaluate.
 data_width, fraction : int
-    Signed output width in &#91;33, 64&#93; and a fractional width below it.
+    Signed output width in &#91;32, 64&#93; and a fractional width below it.
 
 Returns
 -------
