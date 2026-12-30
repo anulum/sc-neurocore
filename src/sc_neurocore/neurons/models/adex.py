@@ -61,22 +61,12 @@ def _ensure_julia_loaded() -> bool:
     global _julia_module, _HAS_JULIA
     if _julia_module is not None:
         return True
-    import importlib.util as importlib_util
+    from sc_neurocore.accel.julia.kernel import find_julia_module
 
-    if importlib_util.find_spec("juliacall") is None:
-        return False
     source_path = _os.path.join(_ACCEL_ROOT, "julia", "neurons", "adex.jl")
-    if not _os.path.isfile(source_path):
-        return False
-    try:
-        juliacall = _importlib.import_module("juliacall")
-        julia = juliacall.Main
-        julia.include(source_path)
-        _julia_module = julia.AdexAccel
-    except (ImportError, AttributeError, RuntimeError):
-        return False
-    _HAS_JULIA = True
-    return True
+    _julia_module = find_julia_module(source_path, "AdexAccel")
+    _HAS_JULIA = _julia_module is not None
+    return _HAS_JULIA
 
 
 def _ensure_go_loaded() -> bool:

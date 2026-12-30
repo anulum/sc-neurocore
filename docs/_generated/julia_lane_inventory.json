@@ -9484,7 +9484,7 @@
     },
     {
       "python": "src/sc_neurocore/neurons/models/adex.py",
-      "line": 68,
+      "line": 66,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/adex.jl"
     },
@@ -9508,25 +9508,25 @@
     },
     {
       "python": "src/sc_neurocore/neurons/models/ermentrout_kopell_map_neuron.py",
-      "line": 83,
+      "line": 81,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/ermentrout_kopell_map_neuron.jl"
     },
     {
       "python": "src/sc_neurocore/neurons/models/expif.py",
-      "line": 64,
+      "line": 62,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/expif.jl"
     },
     {
       "python": "src/sc_neurocore/neurons/models/fitzhugh_nagumo.py",
-      "line": 75,
+      "line": 73,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/fitzhugh_nagumo.jl"
     },
     {
       "python": "src/sc_neurocore/neurons/models/fitzhugh_rinzel.py",
-      "line": 71,
+      "line": 69,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/fitzhugh_rinzel.jl"
     },
@@ -9538,7 +9538,7 @@
     },
     {
       "python": "src/sc_neurocore/neurons/models/hindmarsh_rose.py",
-      "line": 69,
+      "line": 67,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/hindmarsh_rose.jl"
     },
@@ -9550,7 +9550,7 @@
     },
     {
       "python": "src/sc_neurocore/neurons/models/izhikevich2007.py",
-      "line": 70,
+      "line": 68,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/izhikevich2007.jl"
     },
@@ -9562,13 +9562,13 @@
     },
     {
       "python": "src/sc_neurocore/neurons/models/mihalas_niebur.py",
-      "line": 64,
+      "line": 62,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/mihalas_niebur.jl"
     },
     {
       "python": "src/sc_neurocore/neurons/models/pernarowski.py",
-      "line": 69,
+      "line": 67,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/pernarowski.jl"
     },
@@ -9580,7 +9580,7 @@
     },
     {
       "python": "src/sc_neurocore/neurons/models/sc_clipped_logistic_bursting_map.py",
-      "line": 112,
+      "line": 110,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/sc_clipped_logistic_bursting_map.jl"
     },
@@ -9598,19 +9598,19 @@
     },
     {
       "python": "src/sc_neurocore/neurons/models/sc_resetting_wilson_hr.py",
-      "line": 57,
+      "line": 55,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/sc_resetting_wilson_hr.jl"
     },
     {
       "python": "src/sc_neurocore/neurons/models/sc_scaled_reset_adaptive_if.py",
-      "line": 60,
+      "line": 59,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/sc_scaled_reset_adaptive_if.jl"
     },
     {
       "python": "src/sc_neurocore/neurons/models/sc_triangular_mckean.py",
-      "line": 70,
+      "line": 68,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/sc_triangular_mckean.jl"
     },
@@ -9622,13 +9622,13 @@
     },
     {
       "python": "src/sc_neurocore/neurons/models/terman_wang.py",
-      "line": 70,
+      "line": 68,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/terman_wang.jl"
     },
     {
       "python": "src/sc_neurocore/neurons/models/wilson_hr.py",
-      "line": 68,
+      "line": 66,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/wilson_hr.jl"
     },

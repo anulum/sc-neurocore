@@ -2,10 +2,10 @@
   "backend_summary": {
     "go": {
       "backend": "go",
-      "median_ms": 94.94588896632195,
-      "min_ms": 85.0009040441364,
+      "median_ms": 105.49152106977999,
+      "min_ms": 104.32266118004918,
       "parity_max_abs_diff": 0.0,
-      "speedup_vs_python": 20.27650739736577,
+      "speedup_vs_python": 35.23755336258938,
       "spikes": 10695,
       "trace_sha256": "12d46d3293051747222b086985a1227510586fa900f036ef3ce0b4a43e108670",
       "u_final": 83.08976063199837,
@@ -13,10 +13,10 @@
     },
     "julia": {
       "backend": "julia",
-      "median_ms": 96.30737011320889,
-      "min_ms": 85.90406202711165,
+      "median_ms": 111.19675519876182,
+      "min_ms": 106.73489910550416,
       "parity_max_abs_diff": 0.0,
-      "speedup_vs_python": 19.989861811324158,
+      "speedup_vs_python": 33.42960049825704,
       "spikes": 10695,
       "trace_sha256": "12d46d3293051747222b086985a1227510586fa900f036ef3ce0b4a43e108670",
       "u_final": 83.08976063199837,
@@ -24,10 +24,10 @@
     },
     "mojo": {
       "backend": "mojo",
-      "median_ms": 69.54727903939784,
-      "min_ms": 66.29108404740691,
+      "median_ms": 81.58907084725797,
+      "min_ms": 80.53484908305109,
       "parity_max_abs_diff": 8.775202786637237e-12,
-      "speedup_vs_python": 27.68147146180235,
+      "speedup_vs_python": 45.56079710671228,
       "spikes": 10695,
       "trace_sha256": "2d9fbb2c141fbf0b06b303701c5eb56275d3cb0d6d2ce49b88723080591bbc86",
       "u_final": 83.08976063199837,
@@ -35,8 +35,8 @@
     },
     "python": {
       "backend": "python",
-      "median_ms": 1925.171019975096,
-      "min_ms": 1650.6270631216466,
+      "median_ms": 3717.2631029970944,
+      "min_ms": 3033.649130957201,
       "parity_max_abs_diff": 0.0,
       "speedup_vs_python": 1.0,
       "spikes": 10695,
@@ -46,10 +46,10 @@
     },
     "rust": {
       "backend": "rust",
-      "median_ms": 85.35509090870619,
-      "min_ms": 84.51086818240583,
+      "median_ms": 110.41249404661357,
+      "min_ms": 102.32068691402674,
       "parity_max_abs_diff": 0.0,
-      "speedup_vs_python": 22.55484704520102,
+      "speedup_vs_python": 33.66705131602002,
       "spikes": 10695,
       "trace_sha256": "12d46d3293051747222b086985a1227510586fa900f036ef3ce0b4a43e108670",
       "u_final": 83.08976063199837,
@@ -59,15 +59,15 @@
   "benchmark": "izhikevich2007_simulate_rk4",
   "environment": {
     "isolation": "non-isolated (loaded 12-core workstation, cores not reserved)",
-    "numpy": "2.5.5",
+    "numpy": "2.6.0",
     "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
     "python": "3.14.11"
   },
   "results": [
     {
       "backend": "python",
-      "median_ms": 1925.171019975096,
-      "min_ms": 1650.6270631216466,
+      "median_ms": 3717.2631029970944,
+      "min_ms": 3033.649130957201,
       "parity_max_abs_diff": 0.0,
       "speedup_vs_python": 1.0,
       "spikes": 10695,
@@ -77,10 +77,10 @@
     },
     {
       "backend": "rust",
-      "median_ms": 85.35509090870619,
-      "min_ms": 84.51086818240583,
+      "median_ms": 110.41249404661357,
+      "min_ms": 102.32068691402674,
       "parity_max_abs_diff": 0.0,
-      "speedup_vs_python": 22.55484704520102,
+      "speedup_vs_python": 33.66705131602002,
       "spikes": 10695,
       "trace_sha256": "12d46d3293051747222b086985a1227510586fa900f036ef3ce0b4a43e108670",
       "u_final": 83.08976063199837,
@@ -88,10 +88,10 @@
     },
     {
       "backend": "julia",
-      "median_ms": 96.30737011320889,
-      "min_ms": 85.90406202711165,
+      "median_ms": 111.19675519876182,
+      "min_ms": 106.73489910550416,
       "parity_max_abs_diff": 0.0,
-      "speedup_vs_python": 19.989861811324158,
+      "speedup_vs_python": 33.42960049825704,
       "spikes": 10695,
       "trace_sha256": "12d46d3293051747222b086985a1227510586fa900f036ef3ce0b4a43e108670",
       "u_final": 83.08976063199837,
@@ -99,10 +99,10 @@
     },
     {
       "backend": "go",
-      "median_ms": 94.94588896632195,
-      "min_ms": 85.0009040441364,
+      "median_ms": 105.49152106977999,
+      "min_ms": 104.32266118004918,
       "parity_max_abs_diff": 0.0,
-      "speedup_vs_python": 20.27650739736577,
+      "speedup_vs_python": 35.23755336258938,
       "spikes": 10695,
       "trace_sha256": "12d46d3293051747222b086985a1227510586fa900f036ef3ce0b4a43e108670",
       "u_final": 83.08976063199837,
@@ -110,10 +110,10 @@
     },
     {
       "backend": "mojo",
-      "median_ms": 69.54727903939784,
-      "min_ms": 66.29108404740691,
+      "median_ms": 81.58907084725797,
+      "min_ms": 80.53484908305109,
       "parity_max_abs_diff": 8.775202786637237e-12,
-      "speedup_vs_python": 27.68147146180235,
+      "speedup_vs_python": 45.56079710671228,
       "spikes": 10695,
       "trace_sha256": "2d9fbb2c141fbf0b06b303701c5eb56275d3cb0d6d2ce49b88723080591bbc86",
       "u_final": 83.08976063199837,
@@ -130,9 +130,9 @@
     },
     "engine/src/bindings/izhikevich2007.rs": "aa36d039ea9660bf47e16c1d5eeffe56ea1f84dffefaaf680b31448743027219",
     "engine/src/rk4_neurons": {
-      "rs": "13cff9cd4530f4c3e9272ddf35a49bfdc104045584f08e4047bbc11dca1a011e"
+      "rs": "ff403c8062a23f50274b98e249fa161fe65098f6f56efd9d78591e0e1bcbe66e"
     },
-    "engine/src/rk4_neurons.rs": "13cff9cd4530f4c3e9272ddf35a49bfdc104045584f08e4047bbc11dca1a011e",
+    "engine/src/rk4_neurons.rs": "ff403c8062a23f50274b98e249fa161fe65098f6f56efd9d78591e0e1bcbe66e",
     "src/sc_neurocore/accel/go/neurons/izhikevich2007/izhikevich2007": {
       "go": "a5dbbc7e2525435112cc7b874581c083381afc2438e8da771615bdc4484e7bc8"
     },
@@ -156,9 +156,9 @@
     "src/sc_neurocore/neurons/model_schemas/izhikevich2007.json": "cce5c2940154cfef4412efec7d191cd5420bcb5d292fbe2a969aa23d8bac57c9",
     "src/sc_neurocore/neurons/model_schemas/izhikevich2007.toml": "b9ec3c8108bdf62cb9a89c932dd6f0040bcfc14205d5cae2fecf43aeba79dbde",
     "src/sc_neurocore/neurons/models/izhikevich2007": {
-      "py": "49168e6b6774ebd9400c424b77126b749755c56d112384519972bfd2a8832881"
+      "py": "471479f7ac65611aa471eec543da2e6c3579c48656c5efc354c903f722ef4494"
     },
-    "src/sc_neurocore/neurons/models/izhikevich2007.py": "49168e6b6774ebd9400c424b77126b749755c56d112384519972bfd2a8832881",
+    "src/sc_neurocore/neurons/models/izhikevich2007.py": "471479f7ac65611aa471eec543da2e6c3579c48656c5efc354c903f722ef4494",
     "src/sc_neurocore/neurons/reference_receipts/izhikevich_2007": {
       "json": "591623de23b47f6dcb6c8c0772677ebe84c8c11afbc2a2823cf20d3b63efbf8c"
     },

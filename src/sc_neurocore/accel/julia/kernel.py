@@ -15,6 +15,7 @@ with its next backend.
 
 from __future__ import annotations
 
+import functools
 from pathlib import Path
 from typing import Any
 
@@ -135,4 +136,30 @@ class JuliaKernel:
             raise
 
 
-__all__ = ["JuliaKernel", "started_julia"]
+@functools.cache
+def find_julia_module(source: str, module: str) -> Any:
+    """Return the Julia module of a source file, or ``None`` when this process has no lane for it.
+
+    A dispatcher that chooses by itself goes on with its next backend then. The answer is kept, so that a Julia that
+    does not start or a source that does not load costs its time once.
+
+    Parameters
+    ----------
+    source : str
+        Path of the ``.jl`` file that defines the module.
+    module : str
+        Name of the module.
+
+    Returns
+    -------
+    Any
+        The module as ``juliacall`` presents it. ``None`` if ``juliacall`` or the source is missing, Julia does not
+        start or it does not take the source.
+    """
+    try:
+        return JuliaKernel(Path(source), module).require()
+    except (ImportError, FileNotFoundError):
+        return None
+
+
+__all__ = ["JuliaKernel", "find_julia_module", "started_julia"]

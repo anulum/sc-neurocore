@@ -1,8 +1,8 @@
 {
   "all_record_currency_totals": {
-    "current": 28,
+    "current": 29,
     "outdated": 151,
-    "reviewed": 1,
+    "reviewed": 0,
     "unbound": 177
   },
   "all_records": 357,
@@ -13,9 +13,9 @@
   "catalogue_models": 185,
   "cited_records": 89,
   "record_currency_totals": {
-    "current": 2,
+    "current": 3,
     "outdated": 85,
-    "reviewed": 1,
+    "reviewed": 0,
     "unbound": 1
   },
   "rows": [
@@ -1104,11 +1104,8 @@
       "records": [
         {
           "attribution": "bound_script",
-          "currency": "reviewed",
+          "currency": "current",
           "name": "bench_izhikevich2007_simulate.json",
-          "reviewed": [
-            "engine/src/rk4_neurons.rs"
-          ],
           "script": "bench_izhikevich2007_simulate.py"
         }
       ],
@@ -1823,7 +1820,8 @@
           "attribution": "bound_script",
           "changed": [
             "src/sc_neurocore/accel/go/neurons/sc_clipped_logistic_bursting_map/sc_clipped_logistic_bursting_map.go",
-            "src/sc_neurocore/accel/mojo/neurons/sc_clipped_logistic_bursting_map.mojo"
+            "src/sc_neurocore/accel/mojo/neurons/sc_clipped_logistic_bursting_map.mojo",
+            "src/sc_neurocore/neurons/models/sc_clipped_logistic_bursting_map.py"
           ],
           "currency": "outdated",
           "name": "bench_sc_clipped_logistic_bursting_map.json",

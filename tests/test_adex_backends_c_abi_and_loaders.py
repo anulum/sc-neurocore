@@ -11,7 +11,6 @@
 from __future__ import annotations
 
 import ctypes
-import importlib
 import math
 import numpy as np
 import os
@@ -102,27 +101,3 @@ def test_c_backend_loader_rejects_invalid_library_boundaries(
     assert getattr(adex, f"_ensure_{backend}_loaded")() is False
     assert getattr(adex, f"_{backend}_lib") is None
     assert getattr(adex, f"_HAS_{backend.upper()}") is False
-
-
-@pytest.mark.parametrize("failure", ("missing", "load", "module"))
-def test_julia_loader_rejects_invalid_runtime_boundaries(
-    failure: str,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Keep missing runtimes, source files and broken modules unavailable."""
-    monkeypatch.setattr(adex, "_julia_module", None)
-    monkeypatch.setattr(adex, "_HAS_JULIA", False)
-    monkeypatch.setattr(
-        importlib.util, "find_spec", lambda _name: None if failure == "missing" else 1
-    )
-    monkeypatch.setattr(os.path, "isfile", lambda _path: failure != "load")
-    if failure == "module":
-
-        def reject_import(_name: str) -> object:
-            raise RuntimeError("broken Julia runtime")
-
-        monkeypatch.setattr(importlib, "import_module", reject_import)
-
-    assert adex._ensure_julia_loaded() is False
-    assert adex._julia_module is None
-    assert adex._HAS_JULIA is False

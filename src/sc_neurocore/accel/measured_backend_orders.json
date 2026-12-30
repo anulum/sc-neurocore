@@ -6,14 +6,14 @@
       "isa_level": "unrecorded",
       "kernel": "adex_baseline_euler_simulate",
       "order": [
-        "julia",
         "rust",
+        "julia",
         "mojo",
         "go",
         "python"
       ],
       "record": "bench_adex.json",
-      "record_sha256": "c3b3f4e721b63c8fb7227cc304361de1dfdae89455446f85a5b8884ecaf6e76c",
+      "record_sha256": "65ca15b258e90f5197968d0c0ef07a303640f7e96fcb7190d832d0c3dd65102c",
       "source_digests": {
         "benchmarks/bench_adex.py": "9b10151484fd51b0b41af31c91483a0d734bc001f30dcbda2ce5c98057538810",
         "bridge/sc_neurocore_engine/__init__.py": "6e8cf4262dbb03c44a8826d3c6bad118efab5a1fc134a31ea45ec129051e5a88",
@@ -36,7 +36,7 @@
         "src/sc_neurocore/neurons/model_descriptors/AdExNeuron.toml": "098acc2eca46847584172d00c4c149b8dc1bbdca60e059e01d64729ddc982fc1",
         "src/sc_neurocore/neurons/model_schemas/adex.json": "bb469e16344fd3bc6a6af800f4757689e0feb16aba05b559eb43c7d13ee715c4",
         "src/sc_neurocore/neurons/model_schemas/adex.toml": "98eafef87b845817c12e97b49cbc882eb414a398dd69881beac855a2f4c77513",
-        "src/sc_neurocore/neurons/models/adex.py": "ce354563f7a0df9db96f632cfd9784b833680e53823c077387c23fa5a122b668",
+        "src/sc_neurocore/neurons/models/adex.py": "265ac3cbb686248fe26562cb85845b6f910846a1809b7d12fe24a31b05530119",
         "src/sc_neurocore/neurons/reference_receipts/adex_brette_gerstner_2005.json": "e6b747d6e0db330b9e5ed9ddb9df7655810d9e5af54ed8653753b60889c7e50c",
         "src/sc_neurocore/neurons/reference_trace_data/adex_resting_adaptation_doi.json": "5a5c2b5df423e07dd47066619a677bd0b1cc1a13bfbcea9989e933b914a1fcd0"
       }

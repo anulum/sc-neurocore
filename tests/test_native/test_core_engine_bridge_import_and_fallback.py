@@ -17,8 +17,6 @@ import numpy as np
 import pytest
 from core_engine_bridge_support import bridge_beside
 
-from sc_neurocore._native import core_engine_bridge
-
 
 def test_a_library_that_cannot_be_loaded_leaves_the_python_fallback(tmp_path: Path) -> None:
     """The bridge imports beside a damaged library and computes without it."""
@@ -50,9 +48,3 @@ def test_lfsr_and_scc_python_fallbacks_when_engine_absent(plain_bridge: ModuleTy
     assert packed.dtype == np.uint64
     correlation = plain_bridge.sc_scc_packed_np(packed, packed, bit_length=128)
     assert correlation == pytest.approx(1.0)
-
-
-def test_python_lfsr_fallback_escapes_zero_state() -> None:
-    """Preserve progress if a direct helper call starts from the invalid zero state."""
-    words = core_engine_bridge._python_lfsr_encode_packed(seed=0, threshold=1, bit_length=2)
-    assert words == [1]

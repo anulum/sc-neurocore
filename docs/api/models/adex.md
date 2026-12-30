@@ -154,25 +154,27 @@ feature receipt remains supplementary evidence rather than the primary oracle.
 governor, host load, exact event-vector parity, final states, complete packet
 digests, and both voltage/adaptation trace errors.
 
-The 29 December 2026 record measures 100,000 steps, seven repeats, and
+The 30 December 2026 record measures 100,000 steps, seven repeats, and
 `I=500` on one logical CPU of an Intel Core i5-11600K under CPython 3.14.11.
 The Rust wheel was built from the measured engine sources. The
+[29 December](https://github.com/anulum/sc-neurocore/blob/07956fb0595be818c8143bd7d699daa1da5202b0/benchmarks/results/bench_adex.json),
 [13 December](https://github.com/anulum/sc-neurocore/blob/256ca9be390bda1da4f7928fa16d43eb1656d1e3/benchmarks/results/bench_adex.json)
 and [31 August 2026](https://github.com/anulum/sc-neurocore/blob/b574fef5e5fdebf305babb1772aef05f84904af3/benchmarks/results/bench_adex.json)
 records preserve the earlier runs and their source hashes.
 
 | Backend | Median call time | Speed-up vs Python | Events |
 |---|---:|---:|---:|
-| Julia | `4.104 ms` | `224.20x` | `1065` |
-| Rust | `4.315 ms` | `213.24x` | `1065` |
-| Mojo | `8.094 ms` | `113.67x` | `1065` |
-| Go | `8.917 ms` | `103.18x` | `1065` |
-| Python | `920.086 ms` | `1.00x` | `1065` |
+| Rust | `3.215 ms` | `226.93x` | `1065` |
+| Julia | `3.243 ms` | `224.97x` | `1065` |
+| Mojo | `7.328 ms` | `99.57x` | `1065` |
+| Go | `7.361 ms` | `99.12x` | `1065` |
+| Python | `729.605 ms` | `1.00x` | `1065` |
 
-The host used the powersave governor and was busy with other work, more than
-on 13 December, so every time is longer. It is the first of three runs. Julia
-was before Rust in all three, and Go and Mojo changed places. The timing
-comparisons apply to that host and workload.
+The host used the powersave governor and was busy with other work, less than
+on 29 December. It is the first of three runs. Rust was before Julia in it by
+less than one per cent, and Julia before Rust in the two that followed; Mojo
+was before Go in all three. The timing comparisons apply to that host and
+workload.
 
 Reproduce it from a checkout with every optional runtime built:
 

@@ -10,9 +10,9 @@
         "v": -52.37869326736922,
         "w": 74.9573115525648
       },
-      "median_call_ms": 8.917465,
-      "minimum_call_ms": 7.105576,
-      "speedup_vs_python": 103.17792578944801,
+      "median_call_ms": 7.361086,
+      "minimum_call_ms": 6.099782,
+      "speedup_vs_python": 99.1165338918741,
       "used": true,
       "v_parity_max_abs_diff": 7.105427357601002e-15,
       "w_parity_max_abs_diff": 0.0
@@ -27,9 +27,9 @@
         "v": -52.37869326736922,
         "w": 74.9573115525648
       },
-      "median_call_ms": 4.103887,
-      "minimum_call_ms": 3.919315,
-      "speedup_vs_python": 224.19855663667153,
+      "median_call_ms": 3.243059,
+      "minimum_call_ms": 2.958126,
+      "speedup_vs_python": 224.97442383872755,
       "used": true,
       "v_parity_max_abs_diff": 0.0,
       "w_parity_max_abs_diff": 0.0
@@ -44,9 +44,9 @@
         "v": -52.37869326736917,
         "w": 74.95731155256478
       },
-      "median_call_ms": 8.094258,
-      "minimum_call_ms": 7.8115,
-      "speedup_vs_python": 113.67138803828591,
+      "median_call_ms": 7.327611,
+      "minimum_call_ms": 7.003954,
+      "speedup_vs_python": 99.56933166894366,
       "used": true,
       "v_parity_max_abs_diff": 7.389644451905042e-13,
       "w_parity_max_abs_diff": 5.684341886080802e-14
@@ -61,8 +61,8 @@
         "v": -52.37869326736922,
         "w": 74.9573115525648
       },
-      "median_call_ms": 920.085542,
-      "minimum_call_ms": 733.827045,
+      "median_call_ms": 729.60533,
+      "minimum_call_ms": 569.113991,
       "speedup_vs_python": 1.0,
       "used": true,
       "v_parity_max_abs_diff": 0.0,
@@ -78,9 +78,9 @@
         "v": -52.37869326736922,
         "w": 74.9573115525648
       },
-      "median_call_ms": 4.314815,
-      "minimum_call_ms": 4.205923,
-      "speedup_vs_python": 213.23870015284547,
+      "median_call_ms": 3.215164,
+      "minimum_call_ms": 2.99459,
+      "speedup_vs_python": 226.9263185330515,
       "used": true,
       "v_parity_max_abs_diff": 0.0,
       "w_parity_max_abs_diff": 0.0
@@ -88,8 +88,8 @@
   },
   "kernel": "adex_baseline_euler_simulate",
   "measured_order": [
-    "julia",
     "rust",
+    "julia",
     "mojo",
     "go",
     "python"
@@ -102,22 +102,22 @@
     "governor": "powersave",
     "kernel_isolated_cpus": "",
     "load_average_end": [
-      24.2119140625,
-      21.68359375,
-      23.96240234375
+      17.06640625,
+      21.974609375,
+      27.17041015625
     ],
     "load_average_start": [
-      22.57568359375,
-      21.28271484375,
-      23.8896484375
+      15.8837890625,
+      21.99462890625,
+      27.26025390625
     ],
     "measurement_scope": "single-logical-CPU affinity; kernel isolation and workstation load reported separately",
     "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
     "runtime_versions": {
       "go": "go version go1.27.5 linux/amd64",
-      "julia": "julia version 1.11.9",
+      "julia": "julia version 1.13.5",
       "mojo": "Mojo 1.2.0 (2016d0cd)",
-      "numpy": "2.5.5",
+      "numpy": "2.6.0",
       "python": "3.14.11",
       "rust": "rustc 1.100.1 (20ddd0171 2026-11-25)"
     },
@@ -146,7 +146,7 @@
     "src/sc_neurocore/neurons/model_descriptors/AdExNeuron.toml": "098acc2eca46847584172d00c4c149b8dc1bbdca60e059e01d64729ddc982fc1",
     "src/sc_neurocore/neurons/model_schemas/adex.json": "bb469e16344fd3bc6a6af800f4757689e0feb16aba05b559eb43c7d13ee715c4",
     "src/sc_neurocore/neurons/model_schemas/adex.toml": "98eafef87b845817c12e97b49cbc882eb414a398dd69881beac855a2f4c77513",
-    "src/sc_neurocore/neurons/models/adex.py": "ce354563f7a0df9db96f632cfd9784b833680e53823c077387c23fa5a122b668",
+    "src/sc_neurocore/neurons/models/adex.py": "265ac3cbb686248fe26562cb85845b6f910846a1809b7d12fe24a31b05530119",
     "src/sc_neurocore/neurons/reference_receipts/adex_brette_gerstner_2005.json": "e6b747d6e0db330b9e5ed9ddb9df7655810d9e5af54ed8653753b60889c7e50c",
     "src/sc_neurocore/neurons/reference_trace_data/adex_resting_adaptation_doi.json": "5a5c2b5df423e07dd47066619a677bd0b1cc1a13bfbcea9989e933b914a1fcd0"
   },

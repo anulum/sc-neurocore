@@ -15,7 +15,6 @@ from types import ModuleType
 import numpy as np
 import pytest
 
-from sc_neurocore._native import core_engine_bridge
 
 ALTERNATING = 0xAAAA_AAAA_AAAA_AAAA
 COMPLEMENT = 0x5555_5555_5555_5555
@@ -72,22 +71,26 @@ def test_the_engine_and_python_encode_the_same_stream(
 
 @pytest.mark.parametrize("threshold", [1, 4, 0x8000, 0xFFFF])
 def test_a_whole_period_fires_once_for_every_state_below_the_threshold(
-    native_bridge: ModuleType, threshold: int
+    native_bridge: ModuleType, plain_bridge: ModuleType, threshold: int
 ) -> None:
-    """A register of 16 bits passes each of the states 1 to 65535 once."""
-    words = native_bridge.lfsr_encode_packed(seed=0xACE1, threshold=threshold, bit_length=0xFFFF)
-    assert native_bridge.sc_popcount_packed_np(words) == threshold - 1
+    """A register of 16 bits passes each of the states 1 to 65535 once, so it never holds 0."""
+    for bridge in (native_bridge, plain_bridge):
+        words = bridge.lfsr_encode_packed(seed=0xACE1, threshold=threshold, bit_length=0xFFFF)
+        assert bridge.sc_popcount_packed_np(words) == threshold - 1
 
 
-def test_empty_streams_have_no_correlation(
+def test_empty_streams_have_no_correlation_and_no_quotient(
     native_bridge: ModuleType, plain_bridge: ModuleType
 ) -> None:
-    """Empty lists and empty arrays give zero before anything is asked of the engine."""
+    """An empty stream of any kind is answered before a word is read, also beside a full one."""
     empty = np.array([], dtype=np.uint64)
     for bridge in (native_bridge, plain_bridge):
-        assert bridge.sc_scc_packed([], []) == 0.0
         assert bridge.sc_scc_packed_np(empty, empty) == 0.0
         assert bridge.sc_popcount_packed([]) == 0
+        for nothing in ([], (), empty):
+            for pair in ((nothing, nothing), (nothing, [ONES]), ([ONES], nothing)):
+                assert bridge.sc_scc_packed(*pair) == 0.0
+                assert bridge.sc_cordiv_packed(*pair) == []
 
 
 @pytest.mark.parametrize("words", [[0], [5], [0, 0], [1, 2], [0, ONES, ALTERNATING]])
@@ -116,11 +119,6 @@ def test_the_functions_for_lists_refuse_words_that_are_no_integers(
         ):
             with pytest.raises(TypeError, match="integer"):
                 call([1.5])
-
-
-def test_mask_trailing_words_empty_input_is_stable() -> None:
-    """Return an empty mask result for empty packed-word inputs."""
-    assert core_engine_bridge._mask_trailing_words([], 64) == []
 
 
 @pytest.mark.parametrize("length", [4_096, 999_986, 1_280_000])

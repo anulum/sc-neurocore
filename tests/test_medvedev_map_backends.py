@@ -11,7 +11,6 @@
 from __future__ import annotations
 
 import ctypes
-import importlib.util
 import os
 from collections.abc import Callable
 from types import SimpleNamespace
@@ -120,13 +119,7 @@ def test_optional_runtime_loader_rejections_are_fail_closed(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Missing runtimes, binaries, and ABI symbols cannot become false availability."""
-    monkeypatch.setattr(medvedev_map, "_julia_module", None)
-    monkeypatch.setattr(importlib.util, "find_spec", lambda _name: None)
-    assert not medvedev_map._ensure_julia_loaded()
-
-    monkeypatch.setattr(importlib.util, "find_spec", lambda _name: object())
     monkeypatch.setattr(os.path, "isfile", lambda _path: False)
-    assert not medvedev_map._ensure_julia_loaded()
     assert medvedev_map._load_c_backend("missing.so", mojo=False) is None
 
     monkeypatch.setattr(os.path, "isfile", lambda _path: True)

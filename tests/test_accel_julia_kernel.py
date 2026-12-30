@@ -18,7 +18,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from sc_neurocore.accel.julia.kernel import JuliaKernel
+from sc_neurocore.accel.julia.kernel import JuliaKernel, find_julia_module
 from tests.julia_requirement import require_julia, require_julia_package
 from tests.studio_linked_installation import linked_installation, run_in_installation
 from tests.studio_reduced_interpreter import reduced_interpreter
@@ -77,6 +77,17 @@ def test_a_missing_source_is_named(tmp_path: Path) -> None:
     kernel = JuliaKernel(tmp_path / "kernel.jl", "Kernel")
     with pytest.raises(FileNotFoundError, match=f"^kernel.jl is missing at {tmp_path}$"):
         kernel.require()
+
+
+def test_a_module_is_looked_for_once(countdown: JuliaKernel, tmp_path: Path) -> None:
+    """The answer stays, whether there is a module or none."""
+    source = tmp_path / "countdown.jl"
+    assert find_julia_module(str(source), "CountdownAccel") is None
+    source.write_text(_MODULE, encoding="utf-8")
+    assert find_julia_module(str(source), "CountdownAccel") is None
+    found = find_julia_module(str(countdown.source), "CountdownAccel")
+    assert found is find_julia_module(str(countdown.source), "CountdownAccel")
+    assert bool(found.is_candidate_error(1)) is False
 
 
 def test_a_host_without_juliacall_names_the_extra(tmp_path: Path) -> None:
@@ -154,6 +165,7 @@ def test_a_source_that_julia_does_not_take_leaves_the_lane_unavailable(
     with pytest.raises(ImportError, match="^unfinished.jl does not load in this Julia$") as refusal:
         kernel.require()
     assert type(refusal.value.__cause__).__name__ in {"JuliaError", "AttributeError"}
+    assert find_julia_module(str(source), "UnfinishedAccel") is None
 
 
 def test_a_julia_that_does_not_start_leaves_the_lane_unavailable(tmp_path: Path) -> None:

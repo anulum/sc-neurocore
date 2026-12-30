@@ -2387,6 +2387,25 @@ Raises
 ImportError
     If ``juliacall`` is missing or Julia does not start.
 
+### Function `find_julia_module(source, module)`
+Return the Julia module of a source file, or ``None`` when this process has no lane for it.
+
+A dispatcher that chooses by itself goes on with its next backend then. The answer is kept, so that a Julia that
+does not start or a source that does not load costs its time once.
+
+Parameters
+----------
+source : str
+    Path of the ``.jl`` file that defines the module.
+module : str
+    Name of the module.
+
+Returns
+-------
+Any
+    The module as ``juliacall`` presents it. ``None`` if ``juliacall`` or the source is missing, Julia does not
+    start or it does not take the source.
+
 ---
 
 ## Module `accel.julia.neurons._runtime`

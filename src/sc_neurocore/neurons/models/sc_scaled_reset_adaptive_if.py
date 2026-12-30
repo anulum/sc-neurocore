@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import ctypes
 import importlib as _importlib
-import importlib.util as _importlib_util
 import os as _os
 from dataclasses import dataclass, replace
 from math import isfinite
@@ -54,17 +53,13 @@ def _ensure_julia_loaded() -> bool:
     global _julia_module
     if _julia_module is not None:
         return True
-    if _importlib_util.find_spec("juliacall") is None:
-        return False
+    from sc_neurocore.accel.julia.kernel import find_julia_module
+
     path = _os.path.abspath(
         _os.path.join(_ACCEL_ROOT, "julia", "neurons", "sc_scaled_reset_adaptive_if.jl")
     )
-    if not _os.path.isfile(path):
-        return False
-    julia = _importlib.import_module("juliacall").Main
-    julia.include(path)
-    _julia_module = julia.SCScaledResetAdaptiveIFAccel
-    return True
+    _julia_module = find_julia_module(path, "SCScaledResetAdaptiveIFAccel")
+    return _julia_module is not None
 
 
 def _ensure_go_loaded() -> bool:

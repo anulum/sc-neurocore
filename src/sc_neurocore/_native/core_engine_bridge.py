@@ -382,7 +382,8 @@ def _logical_bit_length(word_count: int, bit_length: int | None) -> int:
 
 
 def _mask_trailing_words(words: list[int], bit_length: int) -> list[int]:
-    if len(words) == 0:
+    # Named invariant (owner rule 2026-12-21): each public caller answers for an empty stream itself.
+    if len(words) == 0:  # pragma: no cover - named invariant
         return []
     required_words = (bit_length + 63) // 64
     masked = [_index(word) & _U64_MASK for word in words[:required_words]]
@@ -429,7 +430,8 @@ def _python_lfsr_encode_packed(*, seed: int, threshold: int, bit_length: int) ->
             words[index // 64] |= 1 << (index % 64)
         feedback = ((state >> 15) ^ (state >> 13) ^ (state >> 12) ^ (state >> 10)) & 1
         state = ((state << 1) & 0xFFFF) | feedback
-        if state == 0:
+        # Named invariant (owner rule 2026-12-21): from a seed of 1 to 65535 the register never holds 0.
+        if state == 0:  # pragma: no cover - named invariant
             state = 1
     return words
 

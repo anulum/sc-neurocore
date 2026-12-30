@@ -108,24 +108,25 @@ Reproduce with `python benchmarks/bench_izhikevich2007_simulate.py --json
 benchmarks/results/bench_izhikevich2007_simulate.json`. Workload: 2,000,000 RK4
 steps, default parameters, current = 300 pA (tonic spiking), median of 5 repeats.
 **Non-isolated** (a loaded 12-core workstation with no cores reserved, the
-process pinned to one core, Python 3.14.11 / NumPy 2.5.5, the engine built in
-release mode from the same sources) —
+process pinned to one core, Python 3.14.11 / NumPy 2.6.0, the engine built in
+release mode from the same code) —
 functional/regression evidence, not isolated-core release numbers.
 
 | backend | median (ms) | speedup vs NumPy | parity Δ vs NumPy |
 |---|---:|---:|---:|
-| python (NumPy) | 1925.17 | 1.00× | 0 |
-| mojo | 69.55 | 27.68× | 8.78e-12 (FMA band at I=300) |
-| rust | 85.36 | 22.55× | 0 (bit-exact) |
-| go | 94.95 | 20.28× | 0 (bit-exact) |
-| julia | 96.31 | 19.99× | 0 (bit-exact) |
+| python (NumPy) | 3717.26 | 1.00× | 0 |
+| mojo | 81.59 | 45.56× | 8.78e-12 (FMA band at I=300) |
+| go | 105.49 | 35.24× | 0 (bit-exact) |
+| rust | 110.41 | 33.67× | 0 (bit-exact) |
+| julia | 111.20 | 33.43× | 0 (bit-exact) |
 
 Mojo is fastest in raw throughput, but it is not bit-exact. `auto` takes Rust
-whenever the engine provides it, otherwise NumPy; Rust is also the fastest
-bit-exact backend in this run. Go and Julia are bit-exact too, but the wheel
-ships neither the Go nor the Julia lane for this model. The four derivative
-stages per step keep the absolute per-step cost high, so the speedups settle
-around 20–28×.
+whenever the engine provides it, otherwise NumPy. Go, Rust and Julia are
+bit-exact and lie within six per cent of each other in this run, but the wheel
+ships neither the Go nor the Julia lane for this model. The host was busier
+than for the record before, and NumPy lost more by it than the compiled lanes:
+the speedups of 33–46× are higher than the 20–28× of that record, and the
+compiled lanes are not faster.
 
 ## NeuroML Import
 

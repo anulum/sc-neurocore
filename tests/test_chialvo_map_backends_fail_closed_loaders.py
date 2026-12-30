@@ -53,24 +53,6 @@ def test_import_without_rust_extension_keeps_python_floor(
     importlib.reload(chialvo_map)
 
 
-def test_julia_loader_reports_missing_runtime_and_source(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Julia selection must fail closed when either required surface is absent."""
-    with monkeypatch.context() as context:
-        context.setattr(chialvo_map, "_julia_module", None)
-        context.setattr(importlib.util, "find_spec", lambda _name: None)
-        with pytest.raises(RuntimeError, match="unavailable"):
-            ChialvoMapNeuron().simulate(1, backend="julia")
-
-    with monkeypatch.context() as context:
-        context.setattr(chialvo_map, "_julia_module", None)
-        context.setattr(importlib.util, "find_spec", lambda _name: object())
-        context.setattr(os.path, "isfile", lambda _path: False)
-        with pytest.raises(RuntimeError, match="unavailable"):
-            ChialvoMapNeuron().simulate(1, backend="julia")
-
-
 def test_c_loader_reports_missing_file_load_failure_and_symbol(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -106,8 +106,8 @@ def _ensure_julia_loaded() -> bool:
     global _julia_module
     if _julia_module is not None:
         return True
-    if importlib.util.find_spec("juliacall") is None:
-        return False
+    from sc_neurocore.accel.julia.kernel import find_julia_module
+
     path = os.path.abspath(
         os.path.join(
             _ACCEL_ROOT,
@@ -116,12 +116,8 @@ def _ensure_julia_loaded() -> bool:
             "sc_clipped_rational_recovery_map.jl",
         )
     )
-    if not os.path.isfile(path):
-        return False
-    julia = importlib.import_module("juliacall").Main
-    julia.include(path)
-    _julia_module = cast(_JuliaAccel, julia.SCClippedRationalRecoveryMapAccel)
-    return True
+    _julia_module = find_julia_module(path, "SCClippedRationalRecoveryMapAccel")
+    return _julia_module is not None
 
 
 def _load_c_backend(path: str, *, mojo: bool) -> ctypes.CDLL | None:

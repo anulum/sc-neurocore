@@ -11,7 +11,6 @@
 from __future__ import annotations
 
 import ctypes
-import importlib.util
 import math
 import os
 from collections.abc import Callable, Mapping
@@ -83,6 +82,7 @@ _REGIMES: tuple[dict[str, float], ...] = (
 def test_exact_backends_match_complete_default_state(
     backend: str, available: Callable[[], bool], current: float
 ) -> None:
+    """Rust, Julia and Go give the trace, the events and the state of Python to the last bit."""
     if not available():
         pytest.skip(f"{backend} Mihalas-Niebur backend unavailable")
     reference = _run("python", current=current)
@@ -101,6 +101,7 @@ def test_exact_backends_match_source_parameter_regimes(
     available: Callable[[], bool],
     parameters: dict[str, float],
 ) -> None:
+    """They also do so in the parameter regimes of the publication and with a held input."""
     if not available():
         pytest.skip(f"{backend} Mihalas-Niebur backend unavailable")
     reference = _run("python", parameters=parameters)
@@ -112,6 +113,7 @@ def test_exact_backends_match_source_parameter_regimes(
 
 @pytest.mark.parametrize("current", _CURRENTS)
 def test_mojo_is_event_exact_and_ulp_bounded(current: float) -> None:
+    """Mojo gives the same events, and values that differ in the last places alone."""
     if not _mojo():
         pytest.skip("Mojo Mihalas-Niebur backend unavailable")
     reference = _run("python", steps=20_000, current=current)
@@ -123,6 +125,7 @@ def test_mojo_is_event_exact_and_ulp_bounded(current: float) -> None:
 
 
 def test_auto_dispatch_matches_explicit_python() -> None:
+    """The backend that the model chooses itself computes what Python does."""
     reference = _run("python")
     observed = _run("auto")
 
@@ -132,11 +135,13 @@ def test_auto_dispatch_matches_explicit_python() -> None:
 
 @pytest.mark.parametrize("steps", [-1, True, 1.5, (1 << 31)])
 def test_invalid_step_count_is_rejected(steps: Any) -> None:
+    """A negative, truthy, fractional or too large number of steps is refused by name."""
     with pytest.raises(ValueError, match="n_steps"):
         MihalasNieburNeuron().simulate(steps, 0.002)
 
 
 def test_public_dispatch_rejects_invalid_backend_and_current() -> None:
+    """An unknown backend and a current without a value are refused by name."""
     with pytest.raises(ValueError, match="backend"):
         MihalasNieburNeuron().simulate(1, backend="cuda")
     with pytest.raises(ValueError, match="current"):
@@ -158,6 +163,7 @@ def test_backend_result_validation_is_failure_atomic(
     state: tuple[float, float, float, float],
     message: str,
 ) -> None:
+    """A malformed answer of a backend is refused, and the neuron keeps its state."""
     neuron = MihalasNieburNeuron(v=-0.06)
     before = (neuron.v, neuron.theta, neuron.i1, neuron.i2)
     monkeypatch.setattr(neuron, "_simulate_python", lambda *_: (trace, events, state))
@@ -169,6 +175,7 @@ def test_backend_result_validation_is_failure_atomic(
 
 
 def test_public_rust_batch_dispatch_contract(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The answer of the Rust batch becomes the trace, the events and the state of the neuron."""
     reference = MihalasNieburNeuron()
     expected_trace, expected_events = reference.simulate(3, 0.002, backend="python")
     expected_state = (reference.v, reference.theta, reference.i1, reference.i2)
@@ -200,6 +207,7 @@ def test_explicit_optional_backend_reports_unavailability(
     backend: str,
     availability_name: str,
 ) -> None:
+    """A backend asked for by name is not replaced when its loader finds none."""
     monkeypatch.setattr(mihalas_niebur, availability_name, lambda: False)
 
     with pytest.raises(RuntimeError, match=backend.capitalize()):
@@ -207,6 +215,7 @@ def test_explicit_optional_backend_reports_unavailability(
 
 
 def test_explicit_rust_backend_reports_unavailability(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rust asked for by name is not replaced when the engine is absent."""
     monkeypatch.setattr(mihalas_niebur, "_HAS_RUST", False)
 
     with pytest.raises(RuntimeError, match="Rust"):
@@ -215,17 +224,16 @@ def test_explicit_rust_backend_reports_unavailability(monkeypatch: pytest.Monkey
 
 @pytest.mark.parametrize(
     ("backend", "cache_name"),
-    (("julia", "_julia_module"), ("go", "_go_lib"), ("mojo", "_mojo_lib")),
+    (("go", "_go_lib"), ("mojo", "_mojo_lib")),
 )
 def test_public_dispatch_reports_missing_optional_library(
     monkeypatch: pytest.MonkeyPatch,
     backend: str,
     cache_name: str,
 ) -> None:
+    """A library that is not there leaves the Go or Mojo lane refused by name."""
     monkeypatch.setattr(mihalas_niebur, cache_name, None)
     monkeypatch.setattr(os.path, "isfile", lambda _: False)
-    if backend == "julia":
-        monkeypatch.setattr(importlib.util, "find_spec", lambda _: object())
 
     with pytest.raises(RuntimeError, match=backend.capitalize()):
         MihalasNieburNeuron().simulate(1, 0.002, backend=backend)
@@ -239,6 +247,7 @@ def test_public_dispatch_reports_invalid_native_library(
     cache_name: str,
     failure: str,
 ) -> None:
+    """So does a library that does not open or lacks the function."""
     monkeypatch.setattr(mihalas_niebur, cache_name, None)
     monkeypatch.setattr(os.path, "isfile", lambda _: True)
 
@@ -253,18 +262,9 @@ def test_public_dispatch_reports_invalid_native_library(
         MihalasNieburNeuron().simulate(1, 0.002, backend=backend)
 
 
-def test_public_dispatch_reports_missing_julia_dependency(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(mihalas_niebur, "_julia_module", None)
-    monkeypatch.setattr(importlib.util, "find_spec", lambda _: None)
-
-    with pytest.raises(RuntimeError, match="Julia"):
-        MihalasNieburNeuron().simulate(1, 0.002, backend="julia")
-
-
 @pytest.mark.parametrize("backend,available", (("go", _go), ("mojo", _mojo)))
 def test_native_zero_step_preserves_state(backend: str, available: Callable[[], bool]) -> None:
+    """A run of no steps gives an empty trace and changes nothing."""
     if not available():
         pytest.skip(f"{backend} Mihalas-Niebur backend unavailable")
     neuron = MihalasNieburNeuron(v=-0.06, theta=-0.04, i1=0.001, i2=-0.002)
