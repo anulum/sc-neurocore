@@ -60,8 +60,8 @@ _VERDICTS = """
 import importlib.util
 import json
 import sys
-import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from sc_neurocore.studio.platform.jobs import StudioJobManager
@@ -85,34 +85,45 @@ def finished(job_id):
 
 jobs = {"completed": start_training(tiny)["job_id"]}
 jobs["stopped"] = start_training({**tiny, "epochs": 200})["job_id"]
-stop_training(jobs["stopped"])
+stop = stop_training(jobs["stopped"])
 jobs["failed"] = start_training({**tiny, "dataset": "mnist"})["job_id"]
 runs = {name: finished(job_id) for name, job_id in jobs.items()}
-for job_id in jobs.values():
-    list(stream_metrics(job_id))
+
+
+def frames(job_id, manager=None):
+    '''Read a whole subscription, including any history.'''
+    return [
+        json.loads(frame.removeprefix("data: ").strip())
+        for frame in stream_metrics(job_id, manager)
+    ]
+
+
+for name, job_id in jobs.items():
+    runs[name]["initial"] = frames(job_id)
 manager = StudioJobManager(
     root=root, allowed_kinds=frozenset({"training"}), default_timeout_seconds=limit
 )
 
 
-def read(name):
+def read(job_id):
+    '''Time the stream itself, including the wait for a missing record.'''
     began = time.monotonic()
-    frames = [
-        json.loads(frame.removeprefix("data: ").strip())
-        for frame in stream_metrics(jobs[name], manager)
-    ]
-    runs[name]["end"] = frames[-1]
-    runs[name]["elapsed"] = time.monotonic() - began
+    replay = frames(job_id, manager)
+    return replay, time.monotonic() - began
 
 
-readers = [threading.Thread(target=read, args=(name,)) for name in jobs]
-for reader in readers:
-    reader.start()
-for reader in readers:
-    reader.join(timeout=limit)
-manager.close()
+try:
+    with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
+        readers = {name: pool.submit(read, job_id) for name, job_id in jobs.items()}
+        for name, reader in readers.items():
+            runs[name]["replay"], runs[name]["elapsed"] = reader.result(timeout=limit)
+    records = len(manager.list_records())
+finally:
+    manager.close()
 print(json.dumps({
     "torchvision_installed": importlib.util.find_spec("torchvision") is not None,
+    "stop": stop,
+    "records": records,
     "runs": runs,
 }))
 """
@@ -445,13 +456,19 @@ class TestSSEStream:
             "stopped": "stopped",
             "failed": "failed",
         }
-        for run in runs.values():
+        assert answer["records"] == 0
+        assert answer["stop"] == {"job_id": runs["stopped"]["job_id"], "status": "stopping"}
+        for name, run in runs.items():
             assert bound - 1.0 <= run["elapsed"] < bound + 20.0
-        assert runs["completed"]["end"]["event"] == "completed"
-        assert runs["completed"]["end"]["data"] == runs["completed"]["final_metrics"]
-        assert runs["stopped"]["end"]["event"] == "stopped"
-        assert runs["stopped"]["end"]["data"] == {}
+            terminal = "error" if name == "failed" else name
+            assert run["initial"][-1]["event"] == terminal
+            assert [frame["event"] for frame in run["replay"]] == [terminal]
+        completed = runs["completed"]
+        assert [f["data"]["epoch"] for f in completed["initial"] if f["event"] == "epoch"] == [0]
+        assert completed["initial"][-1]["data"] == completed["final_metrics"]
+        assert completed["replay"][0]["data"] == completed["final_metrics"]
+        assert runs["stopped"]["replay"][0]["data"] == {}
         refusal = runs["failed"]["error"]
         assert "needs torchvision" in refusal
-        assert runs["failed"]["end"]["event"] == "error"
-        assert runs["failed"]["end"]["data"] == {"message": refusal}
+        assert runs["failed"]["initial"][-1]["data"]["message"] == refusal
+        assert runs["failed"]["replay"][0]["data"] == {"message": refusal}
