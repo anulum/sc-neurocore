@@ -2,8 +2,8 @@
   "auto_backend_order": [
     "mojo",
     "rust",
-    "go",
     "julia",
+    "go",
     "python"
   ],
   "auto_backend_selection_basis": "same-host measured warm batch order; non-exclusive timings remain diagnostic",
@@ -16,19 +16,19 @@
       },
       "final_state_matches_python": true,
       "final_state_max_abs_diff": 0.0,
-      "max_call_ns": 24751064,
-      "median_call_ms": 20.46633,
-      "median_call_ns": 20466330.0,
-      "median_ns_per_step": 102.33165,
-      "min_call_ns": 19806367,
+      "max_call_ns": 20696234,
+      "median_call_ms": 20.011628,
+      "median_call_ns": 20011628.0,
+      "median_ns_per_step": 100.05814,
+      "min_call_ns": 17322650,
       "parity_atol": 1e-12,
       "parity_max_abs_diff": 0.0,
       "samples_ns": [
-        24751064,
-        24513056,
-        20033495,
-        20466330,
-        19806367
+        17322650,
+        17681077,
+        20011628,
+        20311632,
+        20696234
       ],
       "spike_count": 277,
       "spike_count_matches_python": true,
@@ -45,19 +45,19 @@
       },
       "final_state_matches_python": true,
       "final_state_max_abs_diff": 0.0,
-      "max_call_ns": 56657759,
-      "median_call_ms": 25.721882,
-      "median_call_ns": 25721882.0,
-      "median_ns_per_step": 128.60941,
-      "min_call_ns": 16243869,
+      "max_call_ns": 18016316,
+      "median_call_ms": 16.246764,
+      "median_call_ns": 16246764.0,
+      "median_ns_per_step": 81.23382,
+      "min_call_ns": 15677752,
       "parity_atol": 1e-12,
       "parity_max_abs_diff": 0.0,
       "samples_ns": [
-        25898722,
-        25721882,
-        56657759,
-        16243869,
-        23177537
+        18016316,
+        15677752,
+        16364823,
+        15678751,
+        16246764
       ],
       "spike_count": 277,
       "spike_count_matches_python": true,
@@ -74,19 +74,19 @@
       },
       "final_state_matches_python": true,
       "final_state_max_abs_diff": 1.4210854715202004e-14,
-      "max_call_ns": 13980075,
-      "median_call_ms": 12.891316,
-      "median_call_ns": 12891316.0,
-      "median_ns_per_step": 64.45658,
-      "min_call_ns": 11608753,
+      "max_call_ns": 14691634,
+      "median_call_ms": 11.812925,
+      "median_call_ns": 11812925.0,
+      "median_ns_per_step": 59.064625,
+      "min_call_ns": 11495421,
       "parity_atol": 1e-10,
       "parity_max_abs_diff": 1.1368683772161603e-13,
       "samples_ns": [
-        12891316,
-        13980075,
-        12882699,
-        11608753,
-        13345711
+        14691634,
+        13326986,
+        11812925,
+        11550688,
+        11495421
       ],
       "spike_count": 277,
       "spike_count_matches_python": true,
@@ -103,19 +103,19 @@
       },
       "final_state_matches_python": true,
       "final_state_max_abs_diff": 0.0,
-      "max_call_ns": 725412401,
-      "median_call_ms": 661.933471,
-      "median_call_ns": 661933471.0,
-      "median_ns_per_step": 3309.667355,
-      "min_call_ns": 591809249,
+      "max_call_ns": 428849934,
+      "median_call_ms": 412.588368,
+      "median_call_ns": 412588368.0,
+      "median_ns_per_step": 2062.94184,
+      "min_call_ns": 370073398,
       "parity_atol": 0.0,
       "parity_max_abs_diff": 0.0,
       "samples_ns": [
-        591809249,
-        661933471,
-        725412401,
-        675125588,
-        646154186
+        370073398,
+        412588368,
+        404881849,
+        428849934,
+        426523846
       ],
       "spike_count": 277,
       "spike_count_matches_python": true,
@@ -132,19 +132,19 @@
       },
       "final_state_matches_python": true,
       "final_state_max_abs_diff": 0.0,
-      "max_call_ns": 21201693,
-      "median_call_ms": 18.755378,
-      "median_call_ns": 18755378.0,
-      "median_ns_per_step": 93.77689,
-      "min_call_ns": 15759228,
+      "max_call_ns": 13342120,
+      "median_call_ms": 12.527046,
+      "median_call_ns": 12527046.0,
+      "median_ns_per_step": 62.63523,
+      "min_call_ns": 11054282,
       "parity_atol": 1e-12,
       "parity_max_abs_diff": 0.0,
       "samples_ns": [
-        19592666,
-        21201693,
-        15759228,
-        18755378,
-        18144395
+        12527046,
+        13342120,
+        12895260,
+        11054282,
+        11437240
       ],
       "spike_count": 277,
       "spike_count_matches_python": true,
@@ -158,13 +158,13 @@
   "binary_hashes": {
     "go_shared_library": {
       "path": "src/sc_neurocore/accel/go/adaptive_threshold_if/libadaptive_threshold_if.so",
-      "sha256": "9925e9e43462266e35354c2dddd71cf55bd035b49ca2b741b3433cb67a5533de",
+      "sha256": "ad4c477cf605c8de161abb5abfc3d6bc3799593d86bf1b4d936c7c167fd5679c",
       "size_bytes": 2073824
     },
     "mojo_shared_library": {
       "path": "src/sc_neurocore/accel/mojo/adaptive_threshold_if/libadaptive_threshold_if.so",
-      "sha256": "8a2d161ad5b6deb3814dc5c360fa5feb00eee8ca60a0e786272fb83ccc1494ee",
-      "size_bytes": 15504
+      "sha256": "76281ef2fcaa32ee2a369d01a82b65969c9e75bd4281167453e4cdb3a7fc6ffa",
+      "size_bytes": 15792
     },
     "rust_extension": {
       "path": "$WHEEL_SITE/sc_neurocore_engine/sc_neurocore_engine.cpython-314-x86_64-linux-gnu.so",
@@ -192,8 +192,8 @@
         "GOOS": "linux",
         "vcs": "git",
         "vcs.modified": "true",
-        "vcs.revision": "8760eaae1de435801dec541f4596b2ac835990af",
-        "vcs.time": "2026-12-30T13:11:39Z"
+        "vcs.revision": "5a751d69e428f644bf9776bbab8e4ca082cd056a",
+        "vcs.time": "2026-12-30T18:15:14Z"
       },
       "cgo_enabled": "1",
       "go_version": "go1.27.5",
@@ -204,11 +204,11 @@
     "julia_cli": "julia version 1.13.5",
     "julia_runtime": "1.13.5",
     "load_average": [
-      25.81982421875,
-      29.4892578125,
-      28.19775390625
+      12.2861328125,
+      18.76513671875,
+      27.81103515625
     ],
-    "mojo_cli": "Mojo 1.2.0 (2016d0cd)",
+    "mojo_cli": "Mojo 1.0.0 (ed45d567)",
     "mojo_pixi": "unavailable",
     "numpy": "2.6.0",
     "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
@@ -351,15 +351,15 @@
     },
     "src/sc_neurocore/neurons/reference_trace_data/adaptive_threshold_if_tonic_adaptation_doi.json": "a5b5a4167762e596ed3be5cf09636efd73b91b9f7dd1f8a03b898219dd04e694",
     "tools/build_accel_backends": {
-      "py": "3ad3092e8fff5bd97913340dc078034903e079fe74d4f8c3593b38c688ab22b1"
+      "py": "b777e530770da89ed3b7ace90354861d583b950f623c3307fb6577b7a8c1a9bb"
     },
-    "tools/build_accel_backends.py": "3ad3092e8fff5bd97913340dc078034903e079fe74d4f8c3593b38c688ab22b1",
+    "tools/build_accel_backends.py": "b777e530770da89ed3b7ace90354861d583b950f623c3307fb6577b7a8c1a9bb",
     "tools/check_mojo_isa_baseline": {
       "py": "b3611c328e3be217093847ee4a17d7a3b32f150fa6020b3c5b8e140f1e41ed77"
     },
     "tools/check_mojo_isa_baseline.py": "b3611c328e3be217093847ee4a17d7a3b32f150fa6020b3c5b8e140f1e41ed77"
   },
-  "timestamp_utc": "2026-12-30T14:02:27+00:00",
+  "timestamp_utc": "2026-12-30T20:20:29+00:00",
   "verification": {
     "rust_safety": {
       "command": [

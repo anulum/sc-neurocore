@@ -12,8 +12,10 @@
 # The kernel implements equations 2.1–2.2 of doi:10.1162/neco.2008.12-07-680.
 # Rates are per millisecond and current-like quantities are divided by
 # capacitance. The output buffer contains n voltages followed by final
-# (v, theta, i1, i2).
+# (v, theta, i1, i2). A batch whose state overflows before or after the event
+# reset is refused with -1.
 
+from std.math import isfinite
 from std.memory import UnsafePointer
 
 
@@ -41,6 +43,11 @@ def _dtheta(
     var voltage_term = threshold_voltage_coupling * (v - v_rest)
     var decay_term = threshold_decay_rate * (theta - theta_inf)
     return voltage_term - decay_term
+
+
+@always_inline
+def _finite(v: Float64, theta: Float64, i1: Float64, i2: Float64) -> Bool:
+    return isfinite(v) and isfinite(theta) and isfinite(i1) and isfinite(i2)
 
 
 def _unusable(address: Int, *extents: Int) -> Bool:
@@ -141,6 +148,8 @@ def mihalas_niebur_simulate_c(
         i1 += dt * (k1i1 + 2.0 * k2i1 + 2.0 * k3i1 + k4i1) / 6.0
         i2 += dt * (k1i2 + 2.0 * k2i2 + 2.0 * k3i2 + k4i2) / 6.0
 
+        if not _finite(v, theta, i1, i2):
+            return -1
         if v >= theta:
             i1 = current_retention_1 * i1 + current_jump_1
             i2 = current_retention_2 * i2 + current_jump_2
@@ -148,6 +157,8 @@ def mihalas_niebur_simulate_c(
             if theta_reset > theta:
                 theta = theta_reset
             events += 1
+            if not _finite(v, theta, i1, i2):
+                return -1
         trace[index] = v
     trace[n_steps] = v
     trace[n_steps + 1] = theta

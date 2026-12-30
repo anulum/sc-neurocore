@@ -119,14 +119,14 @@ consistency checks. Empty batches preserve every state.
 
 The committed `benchmarks/results/bench_jansen_rit.json` records five
 50,000-step samples per public runtime after a 1,000-step warm-up. On the
-recorded, non-exclusive CPU-5 run, median cost ranged from `103.811 ns/step`
-for Rust to `10,395.154 ns/step` for the always-available Python path. The
-artefact also binds the exact loaded native binaries, raw samples, affinity,
-host load, complete-trajectory digest, and parity deltas. These timings are
-local regression evidence, not a production, cross-host, hardware, or
-universal-ranking claim. See
-[Benchmark Comparison](../../benchmarks/comparison.md) for the complete table
-and run conditions.
+recorded, non-exclusive CPU-5 run, median cost ranged from `61.919 ns/step` for
+Mojo to `8,412.617 ns/step` for the always-available Python path. The artefact
+also binds the exact loaded native binaries, raw samples, affinity, host load,
+complete-trajectory digest, and parity deltas. These timings are local
+regression evidence, not a production, cross-host, hardware, or
+universal-ranking claim. See [Benchmark
+Comparison](../../benchmarks/comparison.md) for the complete table and run
+conditions.
 
 ## Reference and validation evidence
 

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7173
+expected_file_count = 7174
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -15051,6 +15051,10 @@ rationale = "Takes a lane of three neuron models away on a real host and sees wh
 [[file]]
 path = "tests/test_model_batch_refusals.py"
 rationale = "Drives neuron models out of their range on every lane and expects the error of the Python reference."
+
+[[file]]
+path = "tests/benchmark_history_support.py"
+rationale = "Reads the history of the repository for the tests of the benchmark gates and records."
 
 [[file]]
 path = "tests/test_hodgkin_huxley_mojo.py"

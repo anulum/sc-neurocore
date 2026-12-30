@@ -17,7 +17,11 @@ module MihalasNieburAccel
 
 export simulate_trace
 
-"""Return voltage trace, event count, and final four-state tuple."""
+"""
+Return voltage trace, event count, and final four-state tuple.
+
+Throws an `OverflowError` when the state overflows before or after the event map.
+"""
 function simulate_trace(
     v0::Float64,
     theta0::Float64,
@@ -72,12 +76,16 @@ function simulate_trace(
         theta += dt * (k1[2] + 2.0 * k2[2] + 2.0 * k3[2] + k4[2]) / 6.0
         i1 += dt * (k1[3] + 2.0 * k2[3] + 2.0 * k3[3] + k4[3]) / 6.0
         i2 += dt * (k1[4] + 2.0 * k2[4] + 2.0 * k3[4] + k4[4]) / 6.0
+        all(isfinite, (v, theta, i1, i2)) ||
+            throw(OverflowError("Mihalas-Niebur candidate state became non-finite"))
         if v >= theta
             i1 = current_retention_1 * i1 + current_jump_1
             i2 = current_retention_2 * i2 + current_jump_2
             v = v_reset
             theta = max(theta_reset, theta)
             events += 1
+            all(isfinite, (i1, i2)) ||
+                throw(OverflowError("Mihalas-Niebur reset state became non-finite"))
         end
         trace[index] = v
     end

@@ -134,24 +134,24 @@ versions, affinity, load, and every parity delta.
 
 The recorded run used logical CPU 5, five 50,000-step samples after a
 1,000-step warm-up, and a Rust wheel built from this source tree. Its
-one-minute load average was 27.90, so the timings are deliberately classified
+one-minute load average was 10.29, so the timings are deliberately classified
 as non-exclusive diagnostics. The artefact names the measured JuliaCall runtime
 (1.13.5), the Go release that built the shared library (1.27.5) and the
-compilers on PATH: Julia 1.13.5, Go 1.27.5 and Mojo 1.2.0.
+compilers on PATH: Julia 1.13.5, Go 1.27.5 and Mojo 1.0.0.
 
 | Runtime | Median call | Median ns/step | Maximum trace difference | Trace mismatches |
 |---|---:|---:|---:|---:|
-| Rust | 3.219 ms | 64.379 | `0` | 0 |
-| Mojo | 3.272 ms | 65.434 | `2.220e-16` | 0 |
-| Go | 3.918 ms | 78.354 | `0` | 0 |
-| Julia | 4.147 ms | 82.939 | `0` | 0 |
-| Python | 238.828 ms | 4,776.558 | `0` | 0 |
+| Mojo | 2.504 ms | 50.081 | `2.220e-16` | 0 |
+| Rust | 2.617 ms | 52.330 | `0` | 0 |
+| Julia | 2.989 ms | 59.771 | `0` | 0 |
+| Go | 3.444 ms | 68.872 | `0` | 0 |
+| Python | 83.353 ms | 1,667.070 | `0` | 0 |
 
 Python, Rust, Julia, and Go share interleaved-trace SHA-256
 `0e9c59cbe73cb9019d309fc484fa67c838ae503d0c9f9f7a6825bb6fa857cb7b`. Mojo has a
 distinct byte digest because of its bounded final-bit difference. The complete
 JSON evidence SHA-256 is
-`51a0a037473416a1ba9d02992c32d067d2a5329e55aec622c60124c4eb579a87`.
+`8a984e8aad13154b8bb9d2bd241f1af33ad0646cdcc3de8061521f90412a5d94`.
 
 The record is one-logical-CPU, non-exclusive local regression evidence. It is
 not a production, cross-host, cross-framework, or hardware performance claim.

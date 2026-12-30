@@ -57,6 +57,37 @@ def assert_committed_source_hashes(
         assert hashlib.sha256(content).hexdigest() == expected, source_path
 
 
+def source_of_record(artefact: Path, source: str, *, repo_root: Path) -> str:
+    """Read a text file of the repository as it was in the commit that wrote a record.
+
+    Parameters
+    ----------
+    artefact : Path
+        Committed benchmark record.
+    source : str
+        Path of the file below the repository.
+    repo_root : Path
+        Repository whose full Git history holds both.
+
+    Returns
+    -------
+    str
+        The text of the file at that commit.
+
+    Raises
+    ------
+    AssertionError
+        The record changed since its commit, or the commit has no such file.
+    """
+    relative = artefact.resolve().relative_to(repo_root.resolve()).as_posix()
+    failures: list[GateFailure] = []
+    revision = _artefact_commit(repo_root, relative, "record", failures)
+    assert revision is not None, failures
+    content = _git_bytes(repo_root, "show", f"{revision}:{source}")
+    assert content is not None, source
+    return content.decode("utf-8")
+
+
 def committed_bundle_digest(
     artifact: Path,
     *,

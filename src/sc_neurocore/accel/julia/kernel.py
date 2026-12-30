@@ -11,11 +11,15 @@
 A :class:`JuliaKernel` starts nothing when it is made. A host without ``juliacall``, or on which Julia does not start or
 does not take the source, has no Julia lane: every such failure is an :class:`ImportError`, so that a dispatcher goes on
 with its next backend.
+
+A recurrence that leaves its range throws a ``DomainError`` or an ``OverflowError`` of Julia. The caller gets the
+:class:`FloatingPointError` that the other lanes raise there.
 """
 
 from __future__ import annotations
 
 import functools
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -53,6 +57,36 @@ def started_julia() -> tuple[Any, type[Exception]]:
     raise ImportError("Julia did not start. Check the PYTHON_JULIACALL settings") from _failed_start
 
 
+class JuliaFunctions:
+    """The functions of a Julia module, whose range errors arrive as errors of Python.
+
+    Parameters
+    ----------
+    module : Any
+        The module as ``juliacall`` presents it.
+    """
+
+    def __init__(self, module: Any) -> None:
+        self._module = module
+
+    def __getattr__(self, name: str) -> Callable[..., Any]:
+        """Return a function of the module, spelled as ``juliacall`` does with ``_b`` for ``!``."""
+        return functools.partial(_call, getattr(self._module, name))
+
+
+def _call(function: Callable[..., Any], *arguments: Any) -> Any:
+    """Call a function of Julia and raise its range errors as :class:`FloatingPointError`."""
+    main, julia_error = started_julia()
+    try:
+        return function(*arguments)
+    except julia_error as error:
+        thrown: Any = error
+        refusal = thrown.exception
+        if main.isa(refusal, main.DomainError) or main.isa(refusal, main.OverflowError):
+            raise FloatingPointError(f"Julia refused the state: {refusal.msg}") from error
+        raise
+
+
 class JuliaKernel:
     """One Julia module that is included into ``Main`` on its first use.
 
@@ -67,15 +101,15 @@ class JuliaKernel:
     def __init__(self, source: Path, module: str) -> None:
         self.source = source
         self.name = module
-        self._module: Any = None
+        self._module: JuliaFunctions | None = None
 
     def require(self) -> Any:
-        """Return the Julia module.
+        """Return the functions of the Julia module.
 
         Returns
         -------
         Any
-            The module as ``juliacall`` presents it.
+            A :class:`JuliaFunctions`. It is declared as ``Any``, because Python does not know the functions.
 
         Raises
         ------
@@ -90,7 +124,7 @@ class JuliaKernel:
             main, julia_error = started_julia()
             try:
                 main.include(str(self.source))
-                self._module = getattr(main, self.name)
+                self._module = JuliaFunctions(getattr(main, self.name))
             except (julia_error, AttributeError) as error:
                 raise ImportError(f"{self.source.name} does not load in this Julia") from error
         return self._module
@@ -138,7 +172,7 @@ class JuliaKernel:
 
 @functools.cache
 def find_julia_module(source: str, module: str) -> Any:
-    """Return the Julia module of a source file, or ``None`` when this process has no lane for it.
+    """Return the functions of a Julia source file, or ``None`` when this process has no lane for it.
 
     A dispatcher that chooses by itself goes on with its next backend then. The answer is kept, so that a Julia that
     does not start or a source that does not load costs its time once.
@@ -153,8 +187,8 @@ def find_julia_module(source: str, module: str) -> Any:
     Returns
     -------
     Any
-        The module as ``juliacall`` presents it. ``None`` if ``juliacall`` or the source is missing, Julia does not
-        start or it does not take the source.
+        A :class:`JuliaFunctions`. ``None`` if ``juliacall`` or the source is missing, Julia does not start or it does
+        not take the source.
     """
     try:
         return JuliaKernel(Path(source), module).require()
@@ -162,4 +196,4 @@ def find_julia_module(source: str, module: str) -> Any:
         return None
 
 
-__all__ = ["JuliaKernel", "find_julia_module", "started_julia"]
+__all__ = ["JuliaFunctions", "JuliaKernel", "find_julia_module", "started_julia"]

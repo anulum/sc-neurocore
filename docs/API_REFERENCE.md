@@ -2355,6 +2355,18 @@ RuntimeError
 
 ## Module `accel.julia.kernel`
 
+### Class `JuliaFunctions`
+The functions of a Julia module, whose range errors arrive as errors of Python.
+
+Parameters
+----------
+module : Any
+    The module as ``juliacall`` presents it.
+
+- **__init__**(module)
+- **__getattr__**(name)
+  - Return a function of the module, spelled as ``juliacall`` does with ``_b`` for ``!``.
+
 ### Class `JuliaKernel`
 One Julia module that is included into ``Main`` on its first use.
 
@@ -2367,7 +2379,7 @@ module : str
 
 - **__init__**(source, module)
 - **require**()
-  - Return the Julia module.
+  - Return the functions of the Julia module.
 - **run**(function, \*arguments)
   - Call a function of a module that marks its refusals, and raise them as errors of Python.
 
@@ -2388,7 +2400,7 @@ ImportError
     If ``juliacall`` is missing or Julia does not start.
 
 ### Function `find_julia_module(source, module)`
-Return the Julia module of a source file, or ``None`` when this process has no lane for it.
+Return the functions of a Julia source file, or ``None`` when this process has no lane for it.
 
 A dispatcher that chooses by itself goes on with its next backend then. The answer is kept, so that a Julia that
 does not start or a source that does not load costs its time once.
@@ -2403,8 +2415,8 @@ module : str
 Returns
 -------
 Any
-    The module as ``juliacall`` presents it. ``None`` if ``juliacall`` or the source is missing, Julia does not
-    start or it does not take the source.
+    A :class:`JuliaFunctions`. ``None`` if ``juliacall`` or the source is missing, Julia does not start or it does
+    not take the source.
 
 ---
 

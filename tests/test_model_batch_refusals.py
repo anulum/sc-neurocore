@@ -21,9 +21,12 @@ from typing import Any
 
 import pytest
 
+from tests.julia_requirement import require_julia
+
 #: The variable of the hosted runners that makes the absence of a lane a failure.
 _REQUIRED = {
     "rust": "SC_NEUROCORE_REQUIRE_ENGINE",
+    "julia": "SC_NEUROCORE_REQUIRE_JULIA",
     "go": "SC_NEUROCORE_REQUIRE_GO",
     "mojo": "SC_NEUROCORE_REQUIRE_MOJO",
 }
@@ -60,6 +63,7 @@ OVERRUNS = {
     "ibarz_tanaka_map": Overrun("IbarzTanakaMapNeuron", -1.7e308, {"v": -1.0e308, "u": -1.7e308}),
     "izhikevich2007": Overrun("Izhikevich2007Neuron", 1.0e8),
     "medvedev_map": Overrun("MedvedevMapNeuron", 1.7e308, {"input_gain": 10.0}),
+    "mihalas_niebur": Overrun("MihalasNieburNeuron", 1.7e308),
     "quadratic_if": Overrun(
         "QuadraticIFNeuron", -1.0e10, refusals=(ValueError, FloatingPointError)
     ),
@@ -94,6 +98,15 @@ def test_python_refuses_a_batch_that_leaves_the_range(model: str) -> None:
 @pytest.mark.parametrize("lane", ["rust", "go", "mojo"])
 @pytest.mark.parametrize("model", OVERRUNS)
 def test_a_compiled_lane_refuses_it_with_the_same_error(model: str, lane: str) -> None:
-    """Rust, Go and Mojo take nothing over from a batch that they end."""
+    """A state that overflows before the event map is refused, although the map puts the voltage back."""
     refusal = _overrun(model, lane)
     assert refusal is None or isinstance(refusal, OVERRUNS[model].refusals)
+
+
+@pytest.mark.parametrize("model", OVERRUNS)
+def test_julia_refuses_it_with_an_error_of_python(model: str) -> None:
+    """The caller sees neither an error type of the bridge nor the stack of Julia."""
+    require_julia()
+    refusal = _overrun(model, "julia")
+    assert isinstance(refusal, OVERRUNS[model].refusals)
+    assert "Stacktrace" not in str(refusal)

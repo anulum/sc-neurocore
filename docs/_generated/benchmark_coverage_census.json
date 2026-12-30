@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 41,
-    "outdated": 144,
+    "current": 55,
+    "outdated": 130,
     "reviewed": 0,
     "unbound": 176
   },
@@ -13,8 +13,8 @@
   "catalogue_models": 185,
   "cited_records": 89,
   "record_currency_totals": {
-    "current": 10,
-    "outdated": 78,
+    "current": 24,
+    "outdated": 64,
     "reviewed": 0,
     "unbound": 1
   },
@@ -46,10 +46,7 @@
       "records": [
         {
           "attribution": "bound_script",
-          "changed": [
-            "tools/build_accel_backends.py"
-          ],
-          "currency": "outdated",
+          "currency": "current",
           "name": "bench_adaptive_threshold_if.json",
           "script": "bench_model_adaptive_threshold_if.py"
         }
@@ -88,10 +85,7 @@
       "records": [
         {
           "attribution": "bound_script",
-          "changed": [
-            "tools/build_accel_backends.py"
-          ],
-          "currency": "outdated",
+          "currency": "current",
           "name": "bench_alpha.json",
           "script": "bench_model_alpha.py"
         }
@@ -579,17 +573,7 @@
       "records": [
         {
           "attribution": "class_name",
-          "changed": [
-            "benchmarks/_non_resetting_lif_benchmark.py",
-            "engine/src/bindings/fixed_point_lif.rs",
-            "engine/src/bindings/fixed_point_lif/array_allocation.rs",
-            "engine/src/neurons/trivial/energy_lif.rs",
-            "src/sc_neurocore/accel/energy_lif.py",
-            "src/sc_neurocore/accel/julia/neurons/energy_lif.jl",
-            "src/sc_neurocore/accel/mojo/energy_lif/energy_lif_abi.mojo",
-            "src/sc_neurocore/neurons/model_descriptors/EnergyLIFNeuron.toml"
-          ],
-          "currency": "outdated",
+          "currency": "current",
           "name": "bench_energy_lif.json"
         },
         {
@@ -638,10 +622,7 @@
       "records": [
         {
           "attribution": "bound_script",
-          "changed": [
-            "tools/build_accel_backends.py"
-          ],
-          "currency": "outdated",
+          "currency": "current",
           "name": "bench_ermentrout_kopell_pop.json",
           "script": "bench_ermentrout_kopell_pop.py"
         }
@@ -1152,20 +1133,7 @@
       "records": [
         {
           "attribution": "class_name",
-          "changed": [
-            "benchmarks/bench_model_mat.py",
-            "bridge/sc_neurocore_engine/__init__.py",
-            "engine/src/bindings/trivial/mat.rs",
-            "engine/src/neurons/trivial/mat.rs",
-            "src/sc_neurocore/accel/go/mat/mat.go",
-            "src/sc_neurocore/accel/go/services/mat.go",
-            "src/sc_neurocore/accel/julia/neurons/mat.jl",
-            "src/sc_neurocore/accel/mat.py",
-            "src/sc_neurocore/accel/mojo/mat/mat.mojo",
-            "src/sc_neurocore/accel/rust/safety/mat.rs",
-            "src/sc_neurocore/neurons/models/mat.py"
-          ],
-          "currency": "outdated",
+          "currency": "current",
           "name": "bench_mat.json"
         },
         {
@@ -1249,15 +1217,7 @@
       "records": [
         {
           "attribution": "class_name",
-          "changed": [
-            "benchmarks/_non_resetting_lif_benchmark.py",
-            "engine/src/neurons/simple_spiking/mckean.rs",
-            "src/sc_neurocore/accel/julia/neurons/mckean.jl",
-            "src/sc_neurocore/accel/mckean.py",
-            "src/sc_neurocore/accel/mojo/mckean/mckean_abi.mojo",
-            "src/sc_neurocore/neurons/model_descriptors/McKeanNeuron.toml"
-          ],
-          "currency": "outdated",
+          "currency": "current",
           "name": "bench_mckean.json"
         }
       ],
@@ -1399,18 +1359,7 @@
       "records": [
         {
           "attribution": "class_name",
-          "changed": [
-            "benchmarks/_non_resetting_lif_benchmark.py",
-            "bridge/sc_neurocore_engine/__init__.py",
-            "engine/src/bindings/fixed_point_lif.rs",
-            "engine/src/bindings/fixed_point_lif/array_allocation.rs",
-            "src/sc_neurocore/accel/go/non_resetting_lif/non_resetting_lif.go",
-            "src/sc_neurocore/accel/julia/neurons/non_resetting_lif.jl",
-            "src/sc_neurocore/accel/mojo/non_resetting_lif/non_resetting_lif.mojo",
-            "src/sc_neurocore/accel/non_resetting_lif.py",
-            "src/sc_neurocore/neurons/model_descriptors/NonResettingLIFNeuron.toml"
-          ],
-          "currency": "outdated",
+          "currency": "current",
           "name": "bench_non_resetting_lif.json"
         }
       ],
@@ -1659,10 +1608,7 @@
       "records": [
         {
           "attribution": "bound_script",
-          "changed": [
-            "tools/build_accel_backends.py"
-          ],
-          "currency": "outdated",
+          "currency": "current",
           "name": "bench_resonate_and_fire.json",
           "script": "bench_model_resonate_and_fire.py"
         }
@@ -1798,16 +1744,7 @@
       "records": [
         {
           "attribution": "class_name",
-          "changed": [
-            "benchmarks/_non_resetting_lif_benchmark.py",
-            "bridge/sc_neurocore_engine/__init__.py",
-            "engine/src/bindings/fixed_point_lif.rs",
-            "engine/src/bindings/fixed_point_lif/array_allocation.rs",
-            "src/sc_neurocore/accel/julia/neurons/sc_non_resetting_adaptive_lif.jl",
-            "src/sc_neurocore/accel/sc_non_resetting_adaptive_lif.py",
-            "src/sc_neurocore/neurons/model_descriptors/SCNonResettingAdaptiveLIFNeuron.toml"
-          ],
-          "currency": "outdated",
+          "currency": "current",
           "name": "bench_sc_non_resetting_adaptive_lif.json"
         }
       ],
@@ -1821,17 +1758,7 @@
       "records": [
         {
           "attribution": "class_name",
-          "changed": [
-            "benchmarks/_non_resetting_lif_benchmark.py",
-            "engine/src/bindings/fixed_point_lif.rs",
-            "engine/src/bindings/fixed_point_lif/array_allocation.rs",
-            "engine/src/neurons/trivial/sc_normalized_energy_lif.rs",
-            "src/sc_neurocore/accel/julia/neurons/sc_normalized_energy_lif.jl",
-            "src/sc_neurocore/accel/mojo/sc_normalized_energy_lif/sc_normalized_energy_lif_abi.mojo",
-            "src/sc_neurocore/accel/sc_normalized_energy_lif.py",
-            "src/sc_neurocore/neurons/model_descriptors/SCNormalizedEnergyLIFNeuron.toml"
-          ],
-          "currency": "outdated",
+          "currency": "current",
           "name": "bench_sc_normalized_energy_lif.json"
         }
       ],
@@ -1845,20 +1772,7 @@
       "records": [
         {
           "attribution": "class_name",
-          "changed": [
-            "benchmarks/bench_model_sc_resetting_mat.py",
-            "bridge/sc_neurocore_engine/__init__.py",
-            "engine/src/bindings/trivial/sc_resetting_mat.rs",
-            "engine/src/neurons/trivial/sc_resetting_mat.rs",
-            "src/sc_neurocore/accel/go/sc_resetting_mat/sc_resetting_mat.go",
-            "src/sc_neurocore/accel/go/services/sc_resetting_mat.go",
-            "src/sc_neurocore/accel/julia/neurons/sc_resetting_mat.jl",
-            "src/sc_neurocore/accel/mojo/sc_resetting_mat/sc_resetting_mat.mojo",
-            "src/sc_neurocore/accel/rust/safety/sc_resetting_mat.rs",
-            "src/sc_neurocore/accel/sc_resetting_mat.py",
-            "src/sc_neurocore/neurons/models/sc_resetting_mat.py"
-          ],
-          "currency": "outdated",
+          "currency": "current",
           "name": "bench_sc_resetting_mat.json"
         }
       ],
@@ -1907,17 +1821,7 @@
       "records": [
         {
           "attribution": "class_name",
-          "changed": [
-            "benchmarks/_non_resetting_lif_benchmark.py",
-            "engine/src/bindings/fixed_point_lif.rs",
-            "engine/src/bindings/fixed_point_lif/array_allocation.rs",
-            "engine/src/neurons/trivial/sc_sigma_delta_accumulator.rs",
-            "src/sc_neurocore/accel/go/sc_sigma_delta_accumulator/sc_sigma_delta_accumulator.go",
-            "src/sc_neurocore/accel/julia/neurons/sc_sigma_delta_accumulator.jl",
-            "src/sc_neurocore/accel/mojo/sc_sigma_delta_accumulator/sc_sigma_delta_accumulator.mojo",
-            "src/sc_neurocore/accel/sc_sigma_delta_accumulator.py"
-          ],
-          "currency": "outdated",
+          "currency": "current",
           "name": "bench_sc_sigma_delta_accumulator.json"
         }
       ],
@@ -1957,16 +1861,7 @@
       "records": [
         {
           "attribution": "class_name",
-          "changed": [
-            "benchmarks/_non_resetting_lif_benchmark.py",
-            "engine/src/bindings/sc_triangular_mckean.rs",
-            "engine/src/neurons/simple_spiking/sc_triangular_mckean.rs",
-            "src/sc_neurocore/accel/go/neurons/mckean/mckean.go",
-            "src/sc_neurocore/accel/mojo/neurons/sc_triangular_mckean.mojo",
-            "src/sc_neurocore/accel/sc_triangular_mckean.py",
-            "src/sc_neurocore/neurons/models/sc_triangular_mckean.py"
-          ],
-          "currency": "outdated",
+          "currency": "current",
           "name": "bench_sc_triangular_mckean.json"
         }
       ],
@@ -2120,17 +2015,7 @@
       "records": [
         {
           "attribution": "class_name",
-          "changed": [
-            "benchmarks/_non_resetting_lif_benchmark.py",
-            "engine/src/bindings/fixed_point_lif.rs",
-            "engine/src/bindings/fixed_point_lif/array_allocation.rs",
-            "src/sc_neurocore/accel/go/sigma_delta/sigma_delta.go",
-            "src/sc_neurocore/accel/julia/neurons/sigma_delta.jl",
-            "src/sc_neurocore/accel/mojo/sigma_delta/sigma_delta.mojo",
-            "src/sc_neurocore/accel/sigma_delta.py",
-            "src/sc_neurocore/neurons/model_descriptors/SigmaDeltaNeuron.toml"
-          ],
-          "currency": "outdated",
+          "currency": "current",
           "name": "bench_sigma_delta.json"
         }
       ],

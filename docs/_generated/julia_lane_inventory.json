@@ -4901,7 +4901,7 @@
     },
     {
       "path": "src/sc_neurocore/accel/julia/neurons/mihalas_niebur.jl",
-      "sha256": "76f2ed87633646a0926fd61ba0d98e95748f54c9512d2b98352df18d3b4b9176",
+      "sha256": "7bdf794eb3f5e425b0ebaaa83431093036716630e3bf587408d09fb151edf321",
       "parses": true,
       "authoritative": false,
       "loaded": true,

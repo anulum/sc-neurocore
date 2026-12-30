@@ -1,17 +1,6 @@
 {
   "affinity": [
-    0,
-    1,
-    2,
-    3,
-    4,
-    5,
-    6,
-    7,
-    8,
-    9,
-    10,
-    11
+    5
   ],
   "backend_summary": {
     "go": {
@@ -22,17 +11,119 @@
         -50.37751782881152,
         0.09580083971250167
       ],
-      "max_ns_per_step": 393.626765,
-      "median_ns_per_step": 359.33929,
-      "min_ns_per_step": 279.567865,
+      "max_ns_per_step": 263.230975,
+      "median_ns_per_step": 232.65159,
+      "min_ns_per_step": 226.76236,
       "parity_atol": 2e-12,
       "parity_max_abs_diff": 7.105427357601002e-15,
+      "repetitions": [
+        {
+          "available": true,
+          "event_vector_matches_python": true,
+          "events": 17,
+          "final_state": [
+            -50.37751782881152,
+            0.09580083971250167
+          ],
+          "max_ns_per_step": 263.230975,
+          "median_ns_per_step": 263.230975,
+          "min_ns_per_step": 263.230975,
+          "parity_atol": 2e-12,
+          "parity_max_abs_diff": 7.105427357601002e-15,
+          "samples_ns": [
+            52646195
+          ],
+          "spikes": 17,
+          "trace_matches_python": true,
+          "trace_sha256": "fd29a236bd0501ee91947eaa647f71df527119d36482961411bbb2e60e901d5c"
+        },
+        {
+          "available": true,
+          "event_vector_matches_python": true,
+          "events": 17,
+          "final_state": [
+            -50.37751782881152,
+            0.09580083971250167
+          ],
+          "max_ns_per_step": 226.76236,
+          "median_ns_per_step": 226.76236,
+          "min_ns_per_step": 226.76236,
+          "parity_atol": 2e-12,
+          "parity_max_abs_diff": 7.105427357601002e-15,
+          "samples_ns": [
+            45352472
+          ],
+          "spikes": 17,
+          "trace_matches_python": true,
+          "trace_sha256": "fd29a236bd0501ee91947eaa647f71df527119d36482961411bbb2e60e901d5c"
+        },
+        {
+          "available": true,
+          "event_vector_matches_python": true,
+          "events": 17,
+          "final_state": [
+            -50.37751782881152,
+            0.09580083971250167
+          ],
+          "max_ns_per_step": 228.26828,
+          "median_ns_per_step": 228.26828,
+          "min_ns_per_step": 228.26828,
+          "parity_atol": 2e-12,
+          "parity_max_abs_diff": 7.105427357601002e-15,
+          "samples_ns": [
+            45653656
+          ],
+          "spikes": 17,
+          "trace_matches_python": true,
+          "trace_sha256": "fd29a236bd0501ee91947eaa647f71df527119d36482961411bbb2e60e901d5c"
+        },
+        {
+          "available": true,
+          "event_vector_matches_python": true,
+          "events": 17,
+          "final_state": [
+            -50.37751782881152,
+            0.09580083971250167
+          ],
+          "max_ns_per_step": 232.65159,
+          "median_ns_per_step": 232.65159,
+          "min_ns_per_step": 232.65159,
+          "parity_atol": 2e-12,
+          "parity_max_abs_diff": 7.105427357601002e-15,
+          "samples_ns": [
+            46530318
+          ],
+          "spikes": 17,
+          "trace_matches_python": true,
+          "trace_sha256": "fd29a236bd0501ee91947eaa647f71df527119d36482961411bbb2e60e901d5c"
+        },
+        {
+          "available": true,
+          "event_vector_matches_python": true,
+          "events": 17,
+          "final_state": [
+            -50.37751782881152,
+            0.09580083971250167
+          ],
+          "max_ns_per_step": 253.835095,
+          "median_ns_per_step": 253.835095,
+          "min_ns_per_step": 253.835095,
+          "parity_atol": 2e-12,
+          "parity_max_abs_diff": 7.105427357601002e-15,
+          "samples_ns": [
+            50767019
+          ],
+          "spikes": 17,
+          "trace_matches_python": true,
+          "trace_sha256": "fd29a236bd0501ee91947eaa647f71df527119d36482961411bbb2e60e901d5c"
+        }
+      ],
       "samples_ns": [
-        71867858,
-        78725353,
-        78376140,
-        66538424,
-        55913573
+        52646195,
+        45352472,
+        45653656,
+        46530318,
+        50767019
       ],
       "spikes": 17,
       "trace_matches_python": true,
@@ -46,17 +137,119 @@
         -50.37751782881152,
         0.09580083971250167
       ],
-      "max_ns_per_step": 318.54728,
-      "median_ns_per_step": 176.96658,
-      "min_ns_per_step": 147.418435,
+      "max_ns_per_step": 160.116005,
+      "median_ns_per_step": 148.885865,
+      "min_ns_per_step": 127.20042,
       "parity_atol": 2e-12,
       "parity_max_abs_diff": 7.105427357601002e-15,
+      "repetitions": [
+        {
+          "available": true,
+          "event_vector_matches_python": true,
+          "events": 17,
+          "final_state": [
+            -50.37751782881152,
+            0.09580083971250167
+          ],
+          "max_ns_per_step": 127.20042,
+          "median_ns_per_step": 127.20042,
+          "min_ns_per_step": 127.20042,
+          "parity_atol": 2e-12,
+          "parity_max_abs_diff": 7.105427357601002e-15,
+          "samples_ns": [
+            25440084
+          ],
+          "spikes": 17,
+          "trace_matches_python": true,
+          "trace_sha256": "fd29a236bd0501ee91947eaa647f71df527119d36482961411bbb2e60e901d5c"
+        },
+        {
+          "available": true,
+          "event_vector_matches_python": true,
+          "events": 17,
+          "final_state": [
+            -50.37751782881152,
+            0.09580083971250167
+          ],
+          "max_ns_per_step": 131.489875,
+          "median_ns_per_step": 131.489875,
+          "min_ns_per_step": 131.489875,
+          "parity_atol": 2e-12,
+          "parity_max_abs_diff": 7.105427357601002e-15,
+          "samples_ns": [
+            26297975
+          ],
+          "spikes": 17,
+          "trace_matches_python": true,
+          "trace_sha256": "fd29a236bd0501ee91947eaa647f71df527119d36482961411bbb2e60e901d5c"
+        },
+        {
+          "available": true,
+          "event_vector_matches_python": true,
+          "events": 17,
+          "final_state": [
+            -50.37751782881152,
+            0.09580083971250167
+          ],
+          "max_ns_per_step": 151.06034,
+          "median_ns_per_step": 151.06034,
+          "min_ns_per_step": 151.06034,
+          "parity_atol": 2e-12,
+          "parity_max_abs_diff": 7.105427357601002e-15,
+          "samples_ns": [
+            30212068
+          ],
+          "spikes": 17,
+          "trace_matches_python": true,
+          "trace_sha256": "fd29a236bd0501ee91947eaa647f71df527119d36482961411bbb2e60e901d5c"
+        },
+        {
+          "available": true,
+          "event_vector_matches_python": true,
+          "events": 17,
+          "final_state": [
+            -50.37751782881152,
+            0.09580083971250167
+          ],
+          "max_ns_per_step": 160.116005,
+          "median_ns_per_step": 160.116005,
+          "min_ns_per_step": 160.116005,
+          "parity_atol": 2e-12,
+          "parity_max_abs_diff": 7.105427357601002e-15,
+          "samples_ns": [
+            32023201
+          ],
+          "spikes": 17,
+          "trace_matches_python": true,
+          "trace_sha256": "fd29a236bd0501ee91947eaa647f71df527119d36482961411bbb2e60e901d5c"
+        },
+        {
+          "available": true,
+          "event_vector_matches_python": true,
+          "events": 17,
+          "final_state": [
+            -50.37751782881152,
+            0.09580083971250167
+          ],
+          "max_ns_per_step": 148.885865,
+          "median_ns_per_step": 148.885865,
+          "min_ns_per_step": 148.885865,
+          "parity_atol": 2e-12,
+          "parity_max_abs_diff": 7.105427357601002e-15,
+          "samples_ns": [
+            29777173
+          ],
+          "spikes": 17,
+          "trace_matches_python": true,
+          "trace_sha256": "fd29a236bd0501ee91947eaa647f71df527119d36482961411bbb2e60e901d5c"
+        }
+      ],
       "samples_ns": [
-        39519842,
-        30221117,
-        29483687,
-        63709456,
-        35393316
+        25440084,
+        26297975,
+        30212068,
+        32023201,
+        29777173
       ],
       "spikes": 17,
       "trace_matches_python": true,
@@ -70,17 +263,119 @@
         -50.37751782881152,
         0.09580083971250167
       ],
-      "max_ns_per_step": 673.221825,
-      "median_ns_per_step": 275.196055,
-      "min_ns_per_step": 251.118475,
+      "max_ns_per_step": 264.408885,
+      "median_ns_per_step": 235.56038,
+      "min_ns_per_step": 231.828075,
       "parity_atol": 2e-12,
       "parity_max_abs_diff": 7.105427357601002e-15,
+      "repetitions": [
+        {
+          "available": true,
+          "event_vector_matches_python": true,
+          "events": 17,
+          "final_state": [
+            -50.37751782881152,
+            0.09580083971250167
+          ],
+          "max_ns_per_step": 258.40136,
+          "median_ns_per_step": 258.40136,
+          "min_ns_per_step": 258.40136,
+          "parity_atol": 2e-12,
+          "parity_max_abs_diff": 7.105427357601002e-15,
+          "samples_ns": [
+            51680272
+          ],
+          "spikes": 17,
+          "trace_matches_python": true,
+          "trace_sha256": "d9e5ca4c35b2807d1ca43fa19f8cda19a098f00f7fffa6ea249dfcbcb2ee6ad8"
+        },
+        {
+          "available": true,
+          "event_vector_matches_python": true,
+          "events": 17,
+          "final_state": [
+            -50.37751782881152,
+            0.09580083971250167
+          ],
+          "max_ns_per_step": 234.552445,
+          "median_ns_per_step": 234.552445,
+          "min_ns_per_step": 234.552445,
+          "parity_atol": 2e-12,
+          "parity_max_abs_diff": 7.105427357601002e-15,
+          "samples_ns": [
+            46910489
+          ],
+          "spikes": 17,
+          "trace_matches_python": true,
+          "trace_sha256": "d9e5ca4c35b2807d1ca43fa19f8cda19a098f00f7fffa6ea249dfcbcb2ee6ad8"
+        },
+        {
+          "available": true,
+          "event_vector_matches_python": true,
+          "events": 17,
+          "final_state": [
+            -50.37751782881152,
+            0.09580083971250167
+          ],
+          "max_ns_per_step": 231.828075,
+          "median_ns_per_step": 231.828075,
+          "min_ns_per_step": 231.828075,
+          "parity_atol": 2e-12,
+          "parity_max_abs_diff": 7.105427357601002e-15,
+          "samples_ns": [
+            46365615
+          ],
+          "spikes": 17,
+          "trace_matches_python": true,
+          "trace_sha256": "d9e5ca4c35b2807d1ca43fa19f8cda19a098f00f7fffa6ea249dfcbcb2ee6ad8"
+        },
+        {
+          "available": true,
+          "event_vector_matches_python": true,
+          "events": 17,
+          "final_state": [
+            -50.37751782881152,
+            0.09580083971250167
+          ],
+          "max_ns_per_step": 235.56038,
+          "median_ns_per_step": 235.56038,
+          "min_ns_per_step": 235.56038,
+          "parity_atol": 2e-12,
+          "parity_max_abs_diff": 7.105427357601002e-15,
+          "samples_ns": [
+            47112076
+          ],
+          "spikes": 17,
+          "trace_matches_python": true,
+          "trace_sha256": "d9e5ca4c35b2807d1ca43fa19f8cda19a098f00f7fffa6ea249dfcbcb2ee6ad8"
+        },
+        {
+          "available": true,
+          "event_vector_matches_python": true,
+          "events": 17,
+          "final_state": [
+            -50.37751782881152,
+            0.09580083971250167
+          ],
+          "max_ns_per_step": 264.408885,
+          "median_ns_per_step": 264.408885,
+          "min_ns_per_step": 264.408885,
+          "parity_atol": 2e-12,
+          "parity_max_abs_diff": 7.105427357601002e-15,
+          "samples_ns": [
+            52881777
+          ],
+          "spikes": 17,
+          "trace_matches_python": true,
+          "trace_sha256": "d9e5ca4c35b2807d1ca43fa19f8cda19a098f00f7fffa6ea249dfcbcb2ee6ad8"
+        }
+      ],
       "samples_ns": [
-        59579461,
-        134644365,
-        51498924,
-        55039211,
-        50223695
+        51680272,
+        46910489,
+        46365615,
+        47112076,
+        52881777
       ],
       "spikes": 17,
       "trace_matches_python": true,
@@ -94,17 +389,119 @@
         -50.37751782881152,
         0.09580083971250167
       ],
-      "max_ns_per_step": 8271.7784,
-      "median_ns_per_step": 7954.32105,
-      "min_ns_per_step": 6285.43254,
+      "max_ns_per_step": 6215.219215,
+      "median_ns_per_step": 5412.962665,
+      "min_ns_per_step": 4931.842165,
       "parity_atol": 0.0,
       "parity_max_abs_diff": 0.0,
+      "repetitions": [
+        {
+          "available": true,
+          "event_vector_matches_python": true,
+          "events": 17,
+          "final_state": [
+            -50.37751782881152,
+            0.09580083971250167
+          ],
+          "max_ns_per_step": 4931.842165,
+          "median_ns_per_step": 4931.842165,
+          "min_ns_per_step": 4931.842165,
+          "parity_atol": 0.0,
+          "parity_max_abs_diff": 0.0,
+          "samples_ns": [
+            986368433
+          ],
+          "spikes": 17,
+          "trace_matches_python": true,
+          "trace_sha256": "ad9c5c76e1636abfe4dea513b9dee696c9b552a5728e1a77e1bac95a3ba3e0b1"
+        },
+        {
+          "available": true,
+          "event_vector_matches_python": true,
+          "events": 17,
+          "final_state": [
+            -50.37751782881152,
+            0.09580083971250167
+          ],
+          "max_ns_per_step": 5412.962665,
+          "median_ns_per_step": 5412.962665,
+          "min_ns_per_step": 5412.962665,
+          "parity_atol": 0.0,
+          "parity_max_abs_diff": 0.0,
+          "samples_ns": [
+            1082592533
+          ],
+          "spikes": 17,
+          "trace_matches_python": true,
+          "trace_sha256": "ad9c5c76e1636abfe4dea513b9dee696c9b552a5728e1a77e1bac95a3ba3e0b1"
+        },
+        {
+          "available": true,
+          "event_vector_matches_python": true,
+          "events": 17,
+          "final_state": [
+            -50.37751782881152,
+            0.09580083971250167
+          ],
+          "max_ns_per_step": 5142.010975,
+          "median_ns_per_step": 5142.010975,
+          "min_ns_per_step": 5142.010975,
+          "parity_atol": 0.0,
+          "parity_max_abs_diff": 0.0,
+          "samples_ns": [
+            1028402195
+          ],
+          "spikes": 17,
+          "trace_matches_python": true,
+          "trace_sha256": "ad9c5c76e1636abfe4dea513b9dee696c9b552a5728e1a77e1bac95a3ba3e0b1"
+        },
+        {
+          "available": true,
+          "event_vector_matches_python": true,
+          "events": 17,
+          "final_state": [
+            -50.37751782881152,
+            0.09580083971250167
+          ],
+          "max_ns_per_step": 6215.219215,
+          "median_ns_per_step": 6215.219215,
+          "min_ns_per_step": 6215.219215,
+          "parity_atol": 0.0,
+          "parity_max_abs_diff": 0.0,
+          "samples_ns": [
+            1243043843
+          ],
+          "spikes": 17,
+          "trace_matches_python": true,
+          "trace_sha256": "ad9c5c76e1636abfe4dea513b9dee696c9b552a5728e1a77e1bac95a3ba3e0b1"
+        },
+        {
+          "available": true,
+          "event_vector_matches_python": true,
+          "events": 17,
+          "final_state": [
+            -50.37751782881152,
+            0.09580083971250167
+          ],
+          "max_ns_per_step": 5759.977215,
+          "median_ns_per_step": 5759.977215,
+          "min_ns_per_step": 5759.977215,
+          "parity_atol": 0.0,
+          "parity_max_abs_diff": 0.0,
+          "samples_ns": [
+            1151995443
+          ],
+          "spikes": 17,
+          "trace_matches_python": true,
+          "trace_sha256": "ad9c5c76e1636abfe4dea513b9dee696c9b552a5728e1a77e1bac95a3ba3e0b1"
+        }
+      ],
       "samples_ns": [
-        1630981283,
-        1503140800,
-        1654355680,
-        1590864210,
-        1257086508
+        986368433,
+        1082592533,
+        1028402195,
+        1243043843,
+        1151995443
       ],
       "spikes": 17,
       "trace_matches_python": true,
@@ -118,17 +515,119 @@
         -50.37751782881152,
         0.09580083971250167
       ],
-      "max_ns_per_step": 133.778835,
-      "median_ns_per_step": 117.928915,
-      "min_ns_per_step": 111.46577,
+      "max_ns_per_step": 156.834855,
+      "median_ns_per_step": 147.864135,
+      "min_ns_per_step": 143.493555,
       "parity_atol": 2e-12,
       "parity_max_abs_diff": 7.105427357601002e-15,
+      "repetitions": [
+        {
+          "available": true,
+          "event_vector_matches_python": true,
+          "events": 17,
+          "final_state": [
+            -50.37751782881152,
+            0.09580083971250167
+          ],
+          "max_ns_per_step": 143.493555,
+          "median_ns_per_step": 143.493555,
+          "min_ns_per_step": 143.493555,
+          "parity_atol": 2e-12,
+          "parity_max_abs_diff": 7.105427357601002e-15,
+          "samples_ns": [
+            28698711
+          ],
+          "spikes": 17,
+          "trace_matches_python": true,
+          "trace_sha256": "fd29a236bd0501ee91947eaa647f71df527119d36482961411bbb2e60e901d5c"
+        },
+        {
+          "available": true,
+          "event_vector_matches_python": true,
+          "events": 17,
+          "final_state": [
+            -50.37751782881152,
+            0.09580083971250167
+          ],
+          "max_ns_per_step": 156.834855,
+          "median_ns_per_step": 156.834855,
+          "min_ns_per_step": 156.834855,
+          "parity_atol": 2e-12,
+          "parity_max_abs_diff": 7.105427357601002e-15,
+          "samples_ns": [
+            31366971
+          ],
+          "spikes": 17,
+          "trace_matches_python": true,
+          "trace_sha256": "fd29a236bd0501ee91947eaa647f71df527119d36482961411bbb2e60e901d5c"
+        },
+        {
+          "available": true,
+          "event_vector_matches_python": true,
+          "events": 17,
+          "final_state": [
+            -50.37751782881152,
+            0.09580083971250167
+          ],
+          "max_ns_per_step": 149.3735,
+          "median_ns_per_step": 149.3735,
+          "min_ns_per_step": 149.3735,
+          "parity_atol": 2e-12,
+          "parity_max_abs_diff": 7.105427357601002e-15,
+          "samples_ns": [
+            29874700
+          ],
+          "spikes": 17,
+          "trace_matches_python": true,
+          "trace_sha256": "fd29a236bd0501ee91947eaa647f71df527119d36482961411bbb2e60e901d5c"
+        },
+        {
+          "available": true,
+          "event_vector_matches_python": true,
+          "events": 17,
+          "final_state": [
+            -50.37751782881152,
+            0.09580083971250167
+          ],
+          "max_ns_per_step": 147.5224,
+          "median_ns_per_step": 147.5224,
+          "min_ns_per_step": 147.5224,
+          "parity_atol": 2e-12,
+          "parity_max_abs_diff": 7.105427357601002e-15,
+          "samples_ns": [
+            29504480
+          ],
+          "spikes": 17,
+          "trace_matches_python": true,
+          "trace_sha256": "fd29a236bd0501ee91947eaa647f71df527119d36482961411bbb2e60e901d5c"
+        },
+        {
+          "available": true,
+          "event_vector_matches_python": true,
+          "events": 17,
+          "final_state": [
+            -50.37751782881152,
+            0.09580083971250167
+          ],
+          "max_ns_per_step": 147.864135,
+          "median_ns_per_step": 147.864135,
+          "min_ns_per_step": 147.864135,
+          "parity_atol": 2e-12,
+          "parity_max_abs_diff": 7.105427357601002e-15,
+          "samples_ns": [
+            29572827
+          ],
+          "spikes": 17,
+          "trace_matches_python": true,
+          "trace_sha256": "fd29a236bd0501ee91947eaa647f71df527119d36482961411bbb2e60e901d5c"
+        }
+      ],
       "samples_ns": [
-        23585783,
-        26755767,
-        23932444,
-        22957243,
-        22293154
+        28698711,
+        31366971,
+        29874700,
+        29504480,
+        29572827
       ],
       "spikes": 17,
       "trace_matches_python": true,
@@ -139,68 +638,110 @@
   "binary_hashes": {
     "go_shared_library": {
       "path": "src/sc_neurocore/accel/go/energy_lif/libenergy_lif.so",
-      "sha256": "dee63309a5c0280bb9461fe2a43be595c5e1896e73f19f8dd739dc9cd4323222",
-      "size_bytes": 2227440
+      "sha256": "69a73d174dc498576938f2834463ce41903d761518f4882268d67960ebba8d10",
+      "size_bytes": 2232208
     },
     "mojo_shared_library": {
       "path": "src/sc_neurocore/accel/mojo/energy_lif/libenergy_lif.so",
-      "sha256": "46b234a3b40804a94d68503c23a8120ab4ae193ba2ee169c37fcaf6b9bb82f6b",
-      "size_bytes": 20648
+      "sha256": "579595ffde010881793a9866bf10122abeaced453d61da166302c29b91ebfdec",
+      "size_bytes": 21368
     },
     "rust_extension": {
-      "path": "$WHEEL_SITE/sc_neurocore_engine/sc_neurocore_engine.cpython-312-x86_64-linux-gnu.so",
-      "sha256": "ce4c322e4260248139119f38d61ecb02e49911dcfd42de2cecce3fb055559914",
-      "size_bytes": 35924016
+      "path": "$WHEEL_SITE/sc_neurocore_engine/sc_neurocore_engine.cpython-314-x86_64-linux-gnu.so",
+      "sha256": "cacf33b367fb3ec1532285deac5618a3ceb7cdc5723aed170929858abfcbfaf6",
+      "size_bytes": 44337056
     }
   },
   "current": 80.0,
   "evidence_class": "local_regression_non_isolated",
   "hardware_measurement_claimed": false,
-  "host": "aaarthuus",
   "load_average": [
-    34.5927734375,
-    35.7333984375,
-    39.314453125
+    12.75146484375,
+    17.95751953125,
+    21.82373046875
   ],
+  "measurement_context": {
+    "architecture": "x86_64",
+    "concurrent_load_status": "non-exclusive workstation run; other heavy jobs may have been active",
+    "cpu_affinity": [
+      5
+    ],
+    "cpu_frequency_mhz": {
+      "max_observed_mhz": 3700.038,
+      "min_observed_mhz": 3699.962,
+      "sampled_cpu_count": 12.0
+    },
+    "cpu_governor": [
+      "powersave"
+    ],
+    "cpu_isolation": "taskset affinity only when launched with taskset; no kernel-reserved isolated cores were detected on this workstation",
+    "cpu_model": "11th Gen Intel(R) Core(TM) i5-11600K @ 3.90GHz",
+    "host_load": "workstation under concurrent load during capture",
+    "load_average_after": [
+      12.75146484375,
+      17.95751953125,
+      21.82373046875
+    ],
+    "load_average_before": [
+      13.1337890625,
+      18.2109375,
+      21.94677734375
+    ],
+    "logical_cpu_count": 12,
+    "numpy_version": "2.6.0",
+    "operating_system": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+    "production_rerun_requirement": "rerun on reserved isolated cores with recorded affinity, governor, frequency, versions, and host-load evidence before publishing performance claims",
+    "python_version": "3.14.11",
+    "ram_bytes": 33422028800,
+    "timing_interpretation": "use timing medians as local regression context only, not final throughput claims"
+  },
   "model": "EnergyLIFNeuron",
-  "platform": "Linux-7.0.0-34-generic-x86_64-with-glibc2.39",
+  "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
   "production_speed_claim": false,
-  "python": "3.12.14",
+  "python": "3.14.11",
   "repeats": 5,
   "schema_version": "sc-neurocore.polyglot-benchmark.v1",
   "source_hashes": {
+    "benchmarks/_benchmark_context": {
+      "py": "0efcfdb16171cbdc0915ddde5f50dd4067f3bbab70195fb5440fb3b7b27680cf"
+    },
+    "benchmarks/_benchmark_context.py": "0efcfdb16171cbdc0915ddde5f50dd4067f3bbab70195fb5440fb3b7b27680cf",
     "benchmarks/_energy_lif_benchmark": {
       "py": "00b572b24e64d821e3e7b8b023c1ee08abd09fdc5a8a8c3f0ea8ce1ab823808f"
     },
     "benchmarks/_energy_lif_benchmark.py": "00b572b24e64d821e3e7b8b023c1ee08abd09fdc5a8a8c3f0ea8ce1ab823808f",
     "benchmarks/_non_resetting_lif_benchmark": {
-      "py": "3d4a88bcc2536f7f5f81744c937b93903c5f4f83c6c25dcade4477a73c60f01e"
+      "py": "b0c11ec65c8459cef9e333f21ba08dd4d17ee4abbb7fdb6fa19aaff1d91fd000"
     },
-    "benchmarks/_non_resetting_lif_benchmark.py": "3d4a88bcc2536f7f5f81744c937b93903c5f4f83c6c25dcade4477a73c60f01e",
+    "benchmarks/_non_resetting_lif_benchmark.py": "b0c11ec65c8459cef9e333f21ba08dd4d17ee4abbb7fdb6fa19aaff1d91fd000",
+    "benchmarks/_repeated_measurements": {
+      "py": "a90ec223a8b610e8110aabd2202282521ace648a3447c5bd78d870130c61b566"
+    },
+    "benchmarks/_repeated_measurements.py": "a90ec223a8b610e8110aabd2202282521ace648a3447c5bd78d870130c61b566",
     "benchmarks/bench_model_energy_lif": {
       "py": "08bd0c59659a7dcd83d87a1cf9f06e46cbc7411462672f1034db3d31c4e68a69"
     },
     "benchmarks/bench_model_energy_lif.py": "08bd0c59659a7dcd83d87a1cf9f06e46cbc7411462672f1034db3d31c4e68a69",
     "engine/src/bindings/fixed_point_lif": {
-      "rs": "949868c9471fb925a196b53086a69d1f93d18c05a7b2e4590a4ecef9d525be73"
+      "rs": "ffb396e3847c4bc77999462f14a66f0776831ba5b4c104cfcd943c68bffa2e94"
     },
-    "engine/src/bindings/fixed_point_lif.rs": "949868c9471fb925a196b53086a69d1f93d18c05a7b2e4590a4ecef9d525be73",
+    "engine/src/bindings/fixed_point_lif.rs": "ffb396e3847c4bc77999462f14a66f0776831ba5b4c104cfcd943c68bffa2e94",
     "engine/src/bindings/fixed_point_lif/array_allocation": {
-      "rs": "d2df3321f37ab221df8f9f4aade787626313ba2632dbd9cdd891db3a5fc28dbe"
+      "rs": "eebdf8b2919f342e77b8c92c0b065ca6184fad95be599b19f9a9d11ab1b4768e"
     },
-    "engine/src/bindings/fixed_point_lif/array_allocation.rs": "d2df3321f37ab221df8f9f4aade787626313ba2632dbd9cdd891db3a5fc28dbe",
+    "engine/src/bindings/fixed_point_lif/array_allocation.rs": "eebdf8b2919f342e77b8c92c0b065ca6184fad95be599b19f9a9d11ab1b4768e",
     "engine/src/bindings/trivial/energy_lif": {
       "rs": "ee19968f340456aaaeccdadc93bc5697a6fda2dc3ccfce100ca997dcd2a3d9c9"
     },
     "engine/src/bindings/trivial/energy_lif.rs": "ee19968f340456aaaeccdadc93bc5697a6fda2dc3ccfce100ca997dcd2a3d9c9",
     "engine/src/neurons/trivial/energy_lif": {
-      "rs": "a9fdb0b01493a609afdf98116400eec2be02f2e9093c3dc3d02a701e38309d3a"
+      "rs": "267fe3b64c221393083d99be33648930812adfa31c1eebbd1bbf7e53c9763810"
     },
-    "engine/src/neurons/trivial/energy_lif.rs": "a9fdb0b01493a609afdf98116400eec2be02f2e9093c3dc3d02a701e38309d3a",
+    "engine/src/neurons/trivial/energy_lif.rs": "267fe3b64c221393083d99be33648930812adfa31c1eebbd1bbf7e53c9763810",
     "src/sc_neurocore/accel/energy_lif": {
-      "py": "3984f3aea9fde15a490eda050c29883c5efdd102d320ff439023eb47f3c5fbe1"
+      "py": "846df0f115fd53b756d7f78a917fa3877e7946ae5fe6bf16021207f40b84c123"
     },
-    "src/sc_neurocore/accel/energy_lif.py": "3984f3aea9fde15a490eda050c29883c5efdd102d320ff439023eb47f3c5fbe1",
+    "src/sc_neurocore/accel/energy_lif.py": "846df0f115fd53b756d7f78a917fa3877e7946ae5fe6bf16021207f40b84c123",
     "src/sc_neurocore/accel/go/energy_lif/energy_lif": {
       "go": "1ed9c0f8bcab0ffa8a7367c8df748949e27f17033e91d84fb1a506f23622fac9"
     },
@@ -210,13 +751,13 @@
     },
     "src/sc_neurocore/accel/go/services/energy_lif.go": "53188a3687454148223b3565d04620ad70f84d446286a43faa930a78aa298e3c",
     "src/sc_neurocore/accel/julia/neurons/energy_lif": {
-      "jl": "e83c610692206b833e9e575b7b967b44466bf9773d4e93b681c761760af531f1"
+      "jl": "0f1f0a8dab33f765f81c9749131447c6195c80a75bdaffe3ed071830eee21d30"
     },
-    "src/sc_neurocore/accel/julia/neurons/energy_lif.jl": "e83c610692206b833e9e575b7b967b44466bf9773d4e93b681c761760af531f1",
+    "src/sc_neurocore/accel/julia/neurons/energy_lif.jl": "0f1f0a8dab33f765f81c9749131447c6195c80a75bdaffe3ed071830eee21d30",
     "src/sc_neurocore/accel/mojo/energy_lif/energy_lif_abi": {
-      "mojo": "f8915f53e7bb9c830c0db0780a4fc57fb9a64ec82abc93946e79106af3dd1632"
+      "mojo": "c6fe14c54f0c4ead5151572b8842428b7e40b2a785cf88337ddeaf38cbffdb89"
     },
-    "src/sc_neurocore/accel/mojo/energy_lif/energy_lif_abi.mojo": "f8915f53e7bb9c830c0db0780a4fc57fb9a64ec82abc93946e79106af3dd1632",
+    "src/sc_neurocore/accel/mojo/energy_lif/energy_lif_abi.mojo": "c6fe14c54f0c4ead5151572b8842428b7e40b2a785cf88337ddeaf38cbffdb89",
     "src/sc_neurocore/accel/mojo/kernels/energy_lif": {
       "mojo": "66be33e91d819b58b07d3293bb3eff1147571dc02f60c790ed055b6ca0c60800"
     },
@@ -226,9 +767,9 @@
     },
     "src/sc_neurocore/accel/rust/safety/energy_lif.rs": "7d10f71bad39e785b5de29385f7865c44f874ab63cb4142a897a946162942fb1",
     "src/sc_neurocore/neurons/model_descriptors/EnergyLIFNeuron": {
-      "toml": "4568ec8d57716d053639e961c78ec8802659a4e51dd9d577e3381aa9d0b99de9"
+      "toml": "5b5e0ea8ef2da0e9dc2ef6cbaa1a6912f6a68d7f130ea6c17036db4154666fc6"
     },
-    "src/sc_neurocore/neurons/model_descriptors/EnergyLIFNeuron.toml": "4568ec8d57716d053639e961c78ec8802659a4e51dd9d577e3381aa9d0b99de9",
+    "src/sc_neurocore/neurons/model_descriptors/EnergyLIFNeuron.toml": "5b5e0ea8ef2da0e9dc2ef6cbaa1a6912f6a68d7f130ea6c17036db4154666fc6",
     "src/sc_neurocore/neurons/model_schemas/energy_lif": {
       "json": "f6656749082853b3d646ce9bcfaf870e90ac9ec26b753827245ffbca8153f7be",
       "toml": "cce76974265004009222aeebdd9062e3e1f5d94d78319ef91f3da8ac378ca9bb"
@@ -245,13 +786,13 @@
     "src/sc_neurocore/neurons/reference_receipts/energy_lif_fardet_levina.json": "5601a2efe3e8e66a2df8908bac70d67494adf789e0bca8c6ae23ab861a68b7cb"
   },
   "steps": 200000,
-  "timestamp_utc": "2026-10-03T16:25:44.714699+00:00",
+  "timestamp_utc": "2026-12-30T20:39:13.104871+00:00",
   "tool_versions": {
-    "go": "go1.27.1",
-    "go_cli": "go version go1.27.1 linux/amd64",
-    "julia": "julia version 1.11.9",
-    "julia_cli": "julia version 1.13.1",
+    "go": "go1.27.5",
+    "go_cli": "go version go1.27.5 linux/amd64",
+    "julia": "julia version 1.13.5",
+    "julia_cli": "julia version 1.13.5",
     "mojo": "Mojo 1.0.0 (ed45d567)",
-    "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)"
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)"
   }
 }

@@ -8,7 +8,7 @@
 
 """A host without a working Julia has no Julia lane, and importing a wrapper starts nothing.
 
-The refusals that a module of Julia marks as its own arrive as errors of Python, and no others.
+The refusals that a module of Julia marks as its own arrive as errors of Python, its range errors as well, and no others.
 """
 
 from __future__ import annotations
@@ -58,6 +58,9 @@ function count_down!(trace::AbstractVector, start::Real)
     end
     return trace[end]
 end
+
+logarithm(value::Real) = log(value)
+factorial_of(value::Int) = factorial(value)
 
 end
 """
@@ -207,6 +210,26 @@ def test_a_marked_refusal_becomes_an_error_of_python(
     """The module says which of the two it was, and its reason is kept."""
     with pytest.raises(expected, match=reason):
         countdown.run("count_down_b", np.zeros(4), start)
+
+
+@pytest.mark.parametrize(
+    ("function", "argument"),
+    [("logarithm", -1.0), ("factorial_of", 100)],
+    ids=["DomainError", "OverflowError"],
+)
+def test_a_range_error_of_julia_becomes_an_error_of_python(
+    countdown: JuliaKernel, function: str, argument: float
+) -> None:
+    """Every way to call the module raises what the other lanes raise, without the stack of Julia."""
+    found = find_julia_module(str(countdown.source), "CountdownAccel")
+    for call in (
+        getattr(countdown.require(), function),
+        getattr(found, function),
+        lambda value: countdown.run(function, value),
+    ):
+        with pytest.raises(FloatingPointError, match="^Julia refused the state: ") as refusal:
+            call(argument)
+        assert "Stacktrace" not in str(refusal.value)
 
 
 def test_an_error_that_the_module_does_not_mark_stays_an_error_of_julia(

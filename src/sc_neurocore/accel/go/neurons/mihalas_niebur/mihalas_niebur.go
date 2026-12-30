@@ -14,7 +14,8 @@
 //
 // Rates are per millisecond and current-like quantities are divided by
 // capacitance. The kernel matches the Python fixed-grid RK4 specialisation,
-// including the published event reset.
+// including the published event reset. A batch whose state overflows before or
+// after that reset is refused with -1.
 package main
 
 /*
@@ -47,10 +48,8 @@ func mihalas_niebur_simulate_c(
 		float64(currentRetention1), float64(currentRetention2),
 		float64(currentJump1), float64(currentJump2), float64(dt), float64(current),
 	}
-	for _, value := range values {
-		if math.IsNaN(value) || math.IsInf(value, 0) {
-			return -1
-		}
+	if !finite(values...) {
+		return -1
 	}
 	if leakRate <= 0 || thresholdDecayRate <= 0 || currentDecayRate1 <= 0 ||
 		currentDecayRate2 <= 0 || dt <= 0 || thetaReset <= vReset {
@@ -97,6 +96,9 @@ func mihalas_niebur_simulate_c(
 		theta = state[1] + stepDT*(k1[1]+2*k2[1]+2*k3[1]+k4[1])/6
 		i1 = state[2] + stepDT*(k1[2]+2*k2[2]+2*k3[2]+k4[2])/6
 		i2 = state[3] + stepDT*(k1[3]+2*k2[3]+2*k3[3]+k4[3])/6
+		if !finite(v, theta, i1, i2) {
+			return -1
+		}
 		if v >= theta {
 			i1 = float64(currentRetention1)*i1 + float64(currentJump1)
 			i2 = float64(currentRetention2)*i2 + float64(currentJump2)
@@ -104,9 +106,7 @@ func mihalas_niebur_simulate_c(
 			theta = math.Max(float64(thetaReset), theta)
 			events++
 		}
-		if math.IsNaN(v) || math.IsInf(v, 0) || math.IsNaN(theta) ||
-			math.IsInf(theta, 0) || math.IsNaN(i1) || math.IsInf(i1, 0) ||
-			math.IsNaN(i2) || math.IsInf(i2, 0) {
+		if !finite(v, theta, i1, i2) {
 			return -1
 		}
 		trace[index] = v
@@ -116,6 +116,16 @@ func mihalas_niebur_simulate_c(
 	trace[n+2] = i1
 	trace[n+3] = i2
 	return C.longlong(events)
+}
+
+// finite reports whether no value is infinite or not a number.
+func finite(values ...float64) bool {
+	for _, value := range values {
+		if math.IsNaN(value) || math.IsInf(value, 0) {
+			return false
+		}
+	}
+	return true
 }
 
 func main() {}

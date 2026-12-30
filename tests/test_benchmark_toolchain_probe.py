@@ -22,10 +22,14 @@ so a record cannot quietly name the wrong one again.
 
 from __future__ import annotations
 
+import json
 import re
 import tomllib
 from pathlib import Path
 
+import pytest
+
+from tests.benchmark_history_support import source_of_record
 from tests.benchmark_program import benchmark_host, compiler_works
 from tests.benchmark_program_five_lanes import measure_five_lanes
 from tests.benchmark_program_reports import tool_version
@@ -34,6 +38,32 @@ from tools.ci_workflow_inventory import ci_job_text, ci_jobs_text
 REPOSITORY = Path(__file__).resolve().parents[1]
 GO_MOD = REPOSITORY / "src" / "sc_neurocore" / "accel" / "go" / "go.mod"
 PIXI_MANIFEST = REPOSITORY / "src" / "sc_neurocore" / "accel" / "mojo" / "pixi.toml"
+
+
+#: The records of the programs that share a description of the toolchain.
+RECORDS = (
+    "bench_adaptive_threshold_if.json",
+    "bench_alpha.json",
+    "bench_amari_field.json",
+    "bench_brunel_wang.json",
+    "bench_compte_wm.json",
+    "bench_energy_lif.json",
+    "bench_ermentrout_kopell_pop.json",
+    "bench_jansen_rit.json",
+    "bench_mat.json",
+    "bench_mckean.json",
+    "bench_non_resetting_lif.json",
+    "bench_resonate_and_fire.json",
+    "bench_sc_non_resetting_adaptive_lif.json",
+    "bench_sc_normalized_energy_lif.json",
+    "bench_sc_resetting_mat.json",
+    "bench_sc_sigma_delta_accumulator.json",
+    "bench_sc_triangular_mckean.json",
+    "bench_sigma_delta.json",
+    "bench_wilson_cowan.json",
+    "bench_wong_wang.json",
+    "local_python_2026-07-14_iqif.json",
+)
 
 
 def _declared_go_version() -> str:
@@ -84,3 +114,18 @@ def test_a_record_names_the_compilers_that_built_its_libraries(tmp_path: Path) -
     assert versions["go_cli"].split()[2] == versions["go"]
     assert versions["mojo"] == tool_version(host, "mojo")
     assert not (host.repository / "src/sc_neurocore/accel/mojo/.pixi").exists()
+
+
+@pytest.mark.parametrize("name", RECORDS)
+def test_the_mojo_lane_of_a_record_was_built_with_the_pinned_compiler(name: str) -> None:
+    """The pin is the one of the commit that wrote the record, so a later release of Mojo leaves it alone.
+
+    A program builds no library. It names the compiler that is installed beside it, which has to be the pinned one.
+    """
+    path = REPOSITORY / "benchmarks/results" / name
+    record = json.loads(path.read_text(encoding="utf-8"))
+    named = record.get("tool_versions") or record.get("environment")
+    named = named or record["meta"]["runtime_versions"]
+    manifest = str(PIXI_MANIFEST.relative_to(REPOSITORY))
+    pinned = _pinned_mojo_version(source_of_record(path, manifest, repo_root=REPOSITORY))
+    assert named.get("mojo", named.get("mojo_cli")).split()[:2] == ["Mojo", pinned]
