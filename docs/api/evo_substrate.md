@@ -289,6 +289,12 @@ never enters the population. A generation with no survivors has no births.
 The hall of fame records earlier performance but does not reseed the
 population automatically.
 
+The engine selects parents from the survivors present at the start of
+reproduction. Newborns first become eligible in the next generation.
+With one survivor, direct selection uses mutation. In industrial mode
+both tournaments can choose that survivor, so a crossover can record
+the same identifier twice.
+
 ### 2.5 Island migration
 
 :class:`IslandModel` holds separate populations. The caller supplies the
@@ -509,20 +515,30 @@ selection.
 
 ## 7. Verified diagnostic benchmarks
 
-On 2026-12-29 we measured the NumPy path with CPython
-3.14.11 and NumPy 2.6.0 on an Intel i5-11600K. Each row gives
-the median of 30 samples after two warmups. The process ran on one
-logical CPU shared with other work. The governor was `powersave` and
-the one-minute load average at the start was 52.4.
+On 2026-12-30 we timed the NumPy path on an Intel Core i5-11600K
+running Linux 7.0.0, CPython 3.14.11 and NumPy 2.6.0.
+Both benchmarks used logical CPU 9 with the `powersave` governor
+on a shared workstation. The one-minute load average was
+26.1 at the start of the Python run.
 
-| Operation                                                  | Median latency | Diagnostic rate |
-| ---------------------------------------------------------- | -------------: | --------------: |
-| `MutationEngine.mutate`                                    |      158.71 µs |     6 301 ops/s |
-| `CrossoverEngine.crossover`                                |       86.18 µs |    11 603 ops/s |
-| `genomic_distance` (19-D)                                  |       22.73 µs |    44 003 ops/s |
-| `FormalSafetyGuard.check`                                  |        1.37 µs |   729 765 ops/s |
-| `assign_species` (n=64, $\theta=0.3$)                       |    1 952.22 µs |       512 ops/s |
-| `ReplicationEngine.evolve_generation` (pop=32, industrial) |       12.38 ms |        81 gen/s |
+Each row summarises 30 samples after two warmups. The interquartile range
+(IQR) is the difference between the 75th and 25th percentiles, calculated
+with inclusive quartiles. The diagnostic rate is the reciprocal of the
+median latency.
+
+The `evolve_generation_pop32` key names the population limit. Each
+sample starts with 16 individuals and times ten successive generations
+in industrial mode. Both random generators start with seed 42. The
+engine evaluates the initial population before timing begins.
+
+| Operation                                  |      Median |       IQR | Diagnostic rate |
+| ------------------------------------------ | ----------: | --------: | --------------: |
+| `MutationEngine.mutate`                    |   103.55 µs |  29.73 µs |     9 658 ops/s |
+| `CrossoverEngine.crossover`                |    46.33 µs |  11.35 µs |    21 586 ops/s |
+| `genomic_distance` (19 values)             |    16.76 µs |   3.39 µs |    59 657 ops/s |
+| `FormalSafetyGuard.check`                  |     0.91 µs |   0.41 µs | 1 100 924 ops/s |
+| `assign_species` ($n=64$, $\theta=0.3$)    | 1 480.98 µs | 376.02 µs |       675 ops/s |
+| `evolve_generation` (16 initial, limit 32) |     9.32 ms |   2.16 ms |       107 gen/s |
 
 `benchmarks/bench_evo_substrate.py` records all raw samples, summary
 statistics, source-tree SHA-256, runtime versions, affinity, governor,
@@ -552,25 +568,40 @@ their parameter values.
 
 ### 7.2 Multi-language kernel comparison
 
-The five implementations use the same input dimension. On 2026-12-30
-`benchmarks/bench_evo_substrate_multilang.py` interleaved 30 samples per
-backend after two warmups. Each sample ran 100 000 calls over vectors of
-19 double-precision values. The figures below give the median cost per
-call on the shared workstation. The complete runners also compute
-population diversity, which this table does not time separately.
+On 2026-12-30 we ran `benchmarks/bench_evo_substrate_multilang.py`
+with Rust 1.100.1, Julia 1.11.9, Go 1.27.5, Mojo 1.0.0 and the Python
+environment above. The Mojo build used the repository lock and the
+`x86-64-v3` target. The initial one-minute load average was
+24.8. Each cell gives the median in nanoseconds per call with the
+IQR in parentheses. The driver interleaved 30 samples per language
+after two warmups. Each sample timed 100 000 calls per kernel.
 
-| Kernel (ns/call, dim=19) |    Rust |  Julia |    Go |   Mojo |   Python |
-| ------------------------ | ------: | -----: | ----: | -----: | -------: |
-| `genomic_distance`       |   555.2 |   32.3 |  60.3 |   61.6 |  7 425.2 |
-| `crossover_uniform`      | 1 141.2 |   732.9 | 108.4 |  416.6 |  2 452.7 |
-| `point_mutation`         | 1 106.6 |   48.0 | 106.0 |  397.1 |  8 192.9 |
+Each input vector has 19 double-precision values. Crossover takes the
+second, fourth and subsequent even positions from the left parent and
+the remaining ten from the right. Mutation changes those same nine
+positions. To inspect the inputs in Julia, include
+`src/sc_neurocore/accel/julia/evo_substrate/evo_substrate_bench.jl`
+and call `EvoSubstrateBench.benchmark_inputs()`. It returns the left
+and right parents, mask and noise in that order.
 
-The Rust timings include the Python call through PyO3. Julia, Go and
-Mojo run in separate processes and report kernel time. Python calls
-the Rust extension directly when it is available. The raw samples,
-binary hashes, source digest and runtime details are in
-`benchmarks/results/bench_evo_substrate_multilang.json`. Host load and
-call overhead limit comparisons between the columns.
+| Kernel (ns/call)    |            Rust |         Julia |           Go |          Mojo |            Python |
+| ------------------- | --------------: | ------------: | -----------: | ------------: | ----------------: |
+| `genomic_distance`  |   573.2 (289.4) |    32.9 (3.3) |  61.7 (39.3) |  111.4 (41.5) | 8 138.9 (2 143.3) |
+| `crossover_uniform` | 1 156.9 (553.7) | 850.9 (492.7) | 117.3 (49.1) | 472.2 (263.6) |   2 479.3 (996.8) |
+| `point_mutation`    | 1 230.6 (644.6) |    50.0 (5.8) | 110.9 (24.4) | 416.7 (139.9) | 9 151.6 (3 740.2) |
+
+Rust includes the Python call through PyO3. Julia, Go and Mojo report
+kernel time from separate processes. The Python column measures the
+NumPy reference. Host load and different call costs limit comparisons.
+The raw samples, binary hashes and source digest are in
+`benchmarks/results/bench_evo_substrate_multilang.json`. Population
+diversity is a separate operation outside this comparison.
+
+To repeat both runs, follow the evolutionary substrate commands in
+`benchmarks/README.md`. Start without the Rust extension for the first
+run, then build the extension and both executables from the same
+revision for the five-language run. The checked-in Julia project
+specifies the dependencies for the Julia process.
 
 **Fallback order.** Python callers currently dispatch
 `genomic_distance` to Rust PyO3 when importable, else fall back to
