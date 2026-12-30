@@ -163,7 +163,7 @@ python -m sc_neurocore.studio.replay_pack pack.json
 `--json` prints the whole outcome, `--tolerance` sets the largest absolute state
 deviation still called a match (the default is exact), and
 `--allow-runtime-drift` admits a different package, interpreter, NumPy or
-platform, or a [revised model descriptor](#a-revised-model-descriptor), and
+platform, or a [revised model](#a-revised-model), and
 reports it rather than refusing.
 
 The stages `schema`, `request`, `identity`, `revision` and `runtime` refuse a pack before
@@ -193,7 +193,7 @@ which is another sample: the reader refuses such a pack, because the samples no
 longer fit the digest of their trace. The Studio saved packs this way up to version
 4.3; export the experiment again if one with a negative zero is refused.
 
-### A revised model descriptor
+### A revised model
 
 The model revision holds the digest of the whole descriptor file. A second digest,
 `descriptor_contract_digest`, covers the name, state, parameters, integration,
@@ -207,8 +207,16 @@ experiment, the change counts as drift: refused by default, and with
 `--allow-runtime-drift` run and reported as `model.descriptor_sha256`. The outcome
 then names both file digests in `descriptor_revision`, keeps the sealed
 `experiment_identity_sha256`, and adds the present one as
-`installed_experiment_identity_sha256`. Another contract, module or schema digest
-is another model, and no option admits it.
+`installed_experiment_identity_sha256`.
+
+The model revision also holds the digest of the Python file of the model. For 25
+models that file changed after release 4.3.0 only in the function that looks for
+Julia, which no run of the Studio uses. `sc_neurocore.studio.module_revisions` lists
+their former digests. A pack with such a digest counts as drift too, reported as
+`model.module_sha256` with both digests in `module_revision`, and the comparison of
+all samples decides about the verdict. Any other change of the file, and another
+contract or schema digest, is another model, and no option admits it. Replay such a
+pack with the release that wrote it: `environment.package_version` names it.
 
 ### What a replay refuses
 
@@ -217,7 +225,7 @@ is another model, and no option admits it.
 | `schema` | Unsupported pack version, a missing block, a document whose sealed digest does not describe its own specification, an expectation that contradicts itself, an unreadable or oversized file |
 | `request` | The pack carries a request field this contract does not execute |
 | `identity` | The sealed request no longer resolves here, or resolves to a different experiment |
-| `revision` | The model's own revision differs; for a revised descriptor alone only if drift was not admitted |
+| `revision` | The model's own revision differs; for a [revision that computes the same](#a-revised-model) only if drift was not admitted |
 | `runtime` | The sealed environment is not this one, and drift was not admitted |
 
 Nothing runs until every refusal has been ruled out.

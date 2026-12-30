@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6149
+    "test_files": 6150
   },
   "documentation": {
     "public_pages": [
@@ -8607,6 +8607,7 @@
       "tests/test_studio_model_scan_process.py",
       "tests/test_studio_model_simulate_contract.py",
       "tests/test_studio_model_simulate_http_contract.py",
+      "tests/test_studio_module_revisions.py",
       "tests/test_studio_native_clock_replay.py",
       "tests/test_studio_native_clocks.py",
       "tests/test_studio_netlist_reading_refusals.py",

@@ -69007,6 +69007,26 @@ RustStudioBackendError
 
 ---
 
+## Module `studio.module_revisions`
+
+### Function `computes_the_same(module, sealed)`
+Return whether an earlier file of a model computes what the installed file computes.
+
+Parameters
+----------
+module : str
+    Full name of the installed module.
+sealed : object
+    SHA-256 of the earlier file, as a replay pack states it.
+
+Returns
+-------
+bool
+    True for the file of release 4.3.0 of a model that is listed here. The installed file
+    itself is not looked at.
+
+---
+
 ## Module `studio.network`
 
 ### Function `simulate_ei_network(n_exc, n_inh, w_ee, w_ei, w_ie, w_ii, p_conn, ext_rate, duration, dt)`
@@ -78778,11 +78798,14 @@ identity_sha256 : str
     Identity digest that the pack is sealed under.
 runtime_differences : tuple&#91;str, ...&#93;, default=()
     Runtime fields that differ from the sealed environment, and
-    ``model.descriptor_sha256`` for a revised descriptor. Non-empty only
-    when the caller admitted runtime drift explicitly.
+    ``model.descriptor_sha256`` or ``model.module_sha256`` for a revised file
+    of the model. Non-empty only when the caller admitted runtime drift explicitly.
 descriptor_revision : Mapping&#91;str, object&#93; | None, default=None
     The ``sealed`` and the ``installed`` digest of a model descriptor that
     changed although its contract did not.
+module_revision : Mapping&#91;str, object&#93; | None, default=None
+    The ``sealed`` and the ``installed`` digest of a model file that changed
+    although it computes the same.
 sealed_step_limit : object, default=None
     The step limit that a pack up to version 3 holds beside the steps.
 
@@ -78980,7 +79003,7 @@ Returns
 dict&#91;str, Any&#93;
     The comparison outcome with the sealed identity digest, the digests of
     the experiment as it resolves here, any runtime differences, and both
-    digests of a revised model descriptor.
+    digests of a revised model descriptor and of a revised model file.
 
 Raises
 ------

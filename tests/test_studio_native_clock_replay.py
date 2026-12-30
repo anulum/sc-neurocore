@@ -21,8 +21,10 @@ from pathlib import Path
 import pytest
 
 from sc_neurocore.neurons.model_catalogue import descriptor_path
+from sc_neurocore.neurons.models import adex
 from sc_neurocore.studio.experiment_spec import ExperimentRejected
 from sc_neurocore.studio.replay_pack import (
+    ReplayRejected,
     build_replay_pack,
     load_replay_pack,
     replay_pack,
@@ -72,6 +74,25 @@ def test_a_pack_from_before_new_behaviour_tags_names_both_descriptors() -> None:
     } == {
         "descriptor_sha256": (outcome["descriptor_revision"]["sealed"], installed),
     }
+
+
+def test_a_pack_from_before_another_search_for_julia_names_both_files() -> None:
+    """The file of AdEx changed after this pack was sealed, its computation did not."""
+    archived = load_replay_pack(_ARCHIVE / "adex.json")
+    with pytest.raises(ReplayRejected, match="another module file than the sealed one") as refusal:
+        verify_replay_pack(
+            {**archived, "environment": build_replay_pack({"name": "AdExNeuron"})["environment"]}
+        )
+    assert refusal.value.stage == "revision"
+    assert "model.module_sha256" in refusal.value.differences
+
+    outcome = replay_pack(archived, allow_runtime_drift=True)
+
+    installed = hashlib.sha256(Path(str(adex.__file__)).read_bytes()).hexdigest()
+    sealed = archived["experiment"]["model"]["module_sha256"]
+    assert outcome["module_revision"] == {"sealed": sealed, "installed": installed}
+    assert "model.module_sha256" in outcome["runtime_differences"]
+    assert outcome["verdict"] == "match"
 
 
 def test_new_export_counts_the_exact_decimal_boundary() -> None:

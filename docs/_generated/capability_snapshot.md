@@ -19,7 +19,7 @@
 | Model documentation pages | 203 |
 | Rust PyO3 model wrappers | 208 |
 | Optional extras | 33 |
-| Python test files | 6149 |
+| Python test files | 6150 |
 | Public documentation pages | 698 |
 | GitHub Actions workflows | 33 |
 

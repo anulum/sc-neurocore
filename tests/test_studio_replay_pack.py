@@ -833,6 +833,7 @@ class TestRefusalsBeforeExecution:
         pack = build_replay_pack(ADEX)
         outcome = replay_pack(pack)
         assert outcome["descriptor_revision"] is None
+        assert outcome["module_revision"] is None
         assert outcome["runtime_differences"] == []
         assert (
             outcome["installed_experiment_identity_sha256"]

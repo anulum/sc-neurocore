@@ -78,6 +78,7 @@ from sc_neurocore.studio.model_run_contract import (
     CATALOGUE_CURRENT_DEFAULTS,
     DEFAULT_CATALOGUE_CURRENT,
 )
+from sc_neurocore.studio.module_revisions import computes_the_same
 from sc_neurocore.studio.simulation import MAX_STEPS, spike_statistics
 
 REPLAY_PACK_SCHEMA_VERSION = "studio.replay-pack.v4"
@@ -110,8 +111,8 @@ IDENTITY_BLOCKS = (
     "backend",
 )
 
-#: Name of a revised model descriptor among the differences of a replay.
-_DESCRIPTOR_DIGEST = "model.descriptor_sha256"
+#: What a digest in the model block of an experiment stands for, in the reason of a refusal.
+_REVISED = {"descriptor_sha256": "another descriptor", "module_sha256": "another module file"}
 
 RefusalStage = Literal["schema", "request", "identity", "revision", "runtime", "run"]
 Verdict = Literal["match", "match-within-tolerance", "mismatch"]
@@ -161,11 +162,14 @@ class ReplayAdmission:
         Identity digest that the pack is sealed under.
     runtime_differences : tuple[str, ...], default=()
         Runtime fields that differ from the sealed environment, and
-        ``model.descriptor_sha256`` for a revised descriptor. Non-empty only
-        when the caller admitted runtime drift explicitly.
+        ``model.descriptor_sha256`` or ``model.module_sha256`` for a revised file
+        of the model. Non-empty only when the caller admitted runtime drift explicitly.
     descriptor_revision : Mapping[str, object] | None, default=None
         The ``sealed`` and the ``installed`` digest of a model descriptor that
         changed although its contract did not.
+    module_revision : Mapping[str, object] | None, default=None
+        The ``sealed`` and the ``installed`` digest of a model file that changed
+        although it computes the same.
     sealed_step_limit : object, default=None
         The step limit that a pack up to version 3 holds beside the steps.
     """
@@ -174,6 +178,7 @@ class ReplayAdmission:
     identity_sha256: str
     runtime_differences: tuple[str, ...] = ()
     descriptor_revision: Mapping[str, object] | None = None
+    module_revision: Mapping[str, object] | None = None
     sealed_step_limit: object = None
 
     @property
@@ -733,26 +738,32 @@ def _with_step_limit(public: Mapping[str, Any], limit: object) -> Mapping[str, A
     }
 
 
-def _descriptor_revision(
+def _model_revisions(
     sealed: Mapping[str, Any], installed: Mapping[str, Any]
-) -> dict[str, object] | None:
-    """Return both descriptor digests if two experiments differ in nothing else.
+) -> dict[str, dict[str, object]] | None:
+    """Return both digests of each revised file if two experiments differ in nothing else.
 
     The contract digest covers what a run computes with: name, state, parameters,
     integration and dynamics, and the acceptance criteria too. Where it is the
     same, the descriptor changed only elsewhere, for example in its tags.
-    Without a contract digest nothing shows it.
+    Without a contract digest nothing shows it. The file of the model counts only
+    if the earlier one is known to compute the same.
     """
     was = sealed.get("model")
     now = installed.get("model", {})
     if (
-        isinstance(was, Mapping)
-        and now.get("descriptor_contract_digest")
-        and _block_differences(sealed, installed) == ["model"]
-        and _block_differences(was, now) == ["descriptor_sha256"]
+        not isinstance(was, Mapping)
+        or not now.get("descriptor_contract_digest")
+        or _block_differences(sealed, installed) != ["model"]
     ):
-        return {"sealed": was.get("descriptor_sha256"), "installed": now["descriptor_sha256"]}
-    return None
+        return None
+    changed = _block_differences(was, now)
+    revised = {"descriptor_sha256"}
+    if computes_the_same(now["module"], was.get("module_sha256")):
+        revised.add("module_sha256")
+    if not revised.issuperset(changed):
+        return None
+    return {name: {"sealed": was.get(name), "installed": now[name]} for name in changed}
 
 
 def verify_replay_pack(
@@ -826,11 +837,11 @@ def _admission(
     limit = _sealed_step_limit(document)
     public = _with_step_limit(spec.public, limit)
     identity = experiment_identity_sha256(public)
-    revision = None
+    revisions: dict[str, dict[str, object]] = {}
     if identity != document["experiment_identity_sha256"]:
         sealed_identity = experiment_identity(document["experiment"])
-        revision = _descriptor_revision(sealed_identity, experiment_identity(public))
-        if revision is None:
+        found = _model_revisions(sealed_identity, experiment_identity(public))
+        if found is None:
             differences = _block_differences(sealed_identity, experiment_identity(public))
             raise ReplayRejected(
                 stage="identity" if "model" not in differences else "revision",
@@ -840,22 +851,26 @@ def _admission(
                 ),
                 differences=differences,
             )
+        revisions = found
+        revised = tuple(f"model.{name}" for name in revisions)
         if not allow_runtime_drift:
             raise ReplayRejected(
                 stage="revision",
                 reason=(
-                    "the installed descriptor of the model is not the sealed one, although its "
-                    "state, parameters, integration and dynamics are the same; "
+                    f"the installed model has {' and '.join(_REVISED[name] for name in revisions)} "
+                    "than the sealed one, although its state, parameters, integration and "
+                    "dynamics are the same; "
                     "replay with runtime drift admitted if the difference is acceptable"
                 ),
-                differences=[_DESCRIPTOR_DIGEST],
+                differences=revised,
             )
-        runtime_differences = (*runtime_differences, _DESCRIPTOR_DIGEST)
+        runtime_differences = (*runtime_differences, *revised)
     return ReplayAdmission(
         spec=spec,
         identity_sha256=document["experiment_identity_sha256"],
         runtime_differences=runtime_differences,
-        descriptor_revision=revision,
+        descriptor_revision=revisions.get("descriptor_sha256"),
+        module_revision=revisions.get("module_sha256"),
         sealed_step_limit=limit,
     )
 
@@ -1083,7 +1098,7 @@ def replay_pack(
     dict[str, Any]
         The comparison outcome with the sealed identity digest, the digests of
         the experiment as it resolves here, any runtime differences, and both
-        digests of a revised model descriptor.
+        digests of a revised model descriptor and of a revised model file.
 
     Raises
     ------
@@ -1106,6 +1121,7 @@ def replay_pack(
     outcome["installed_experiment_identity_sha256"] = admission.installed_identity_sha256
     outcome["runtime_differences"] = list(admission.runtime_differences)
     outcome["descriptor_revision"] = admission.descriptor_revision
+    outcome["module_revision"] = admission.module_revision
     return outcome
 
 
@@ -1189,8 +1205,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"  - {difference}")
         for difference in outcome["runtime_differences"]:
             print(f"  ~ runtime drift admitted: {difference}")
-        if revision := outcome["descriptor_revision"]:
-            print(f"  ~ descriptor: sealed {revision['sealed']}, here {revision['installed']}")
+        for name in ("descriptor", "module"):
+            if revision := outcome[f"{name}_revision"]:
+                print(f"  ~ {name}: sealed {revision['sealed']}, here {revision['installed']}")
     return 0 if outcome["verdict"] != "mismatch" else 1
 
 

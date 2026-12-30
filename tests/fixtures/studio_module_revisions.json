@@ -1,0 +1,31 @@
+{
+  "release": "v4.3.0",
+  "digest": "SHA-256 of the file without its import statements, the function _ensure_julia_loaded and empty lines",
+  "files": {
+    "adex": "4e154995f850f0daa64dcdc52f61fedcbd204f6996c2ddc67108f16012a0ace6",
+    "cazelles_map": "4be76647dd16cbb2e35f153a9cdf62f11d020f5d82a5b6797e2fd46b7d705fa7",
+    "chialvo_map": "aa62f549dc034f9fd6202d55260451ce081fa223158ea88aa5cb308f0dd87d36",
+    "courage_nekorkin_map": "32acae4593b80e8708a69f39d59b9344bd12b633b30c8af1aeebc4d2c7e2e483",
+    "ermentrout_kopell_map_neuron": "06fe45469f9649f0947d40b472313aae5ebc47e992e68110ceb184a48e64de66",
+    "expif": "d2146567370cc1134aa73c3ef88ab4b9e395c3264f1a769abb267bcdd9633dca",
+    "fitzhugh_nagumo": "543ad9a88481e2892f8dbeccf096028c397771a2067c2caa4172621d2712fe16",
+    "fitzhugh_rinzel": "5005a02ff73b0ccbeba43a25198b56b752cb265b49d063cb7f028286001a91d7",
+    "glif": "7776d8821cf68569fdc2e696e71d24dd9e455e854a8d7f4fe33ca0a424567c72",
+    "hindmarsh_rose": "1282aaa203a4911f6ad89a89d6f582d331871d592382630c0842ede73bbfe9e6",
+    "ibarz_tanaka_map": "246d1797972d3cb00b7a0440ec0669cf079bca7cf6a79633f2de1f05c6256f16",
+    "izhikevich2007": "30aac6c0e1ab5481f5e35e56e1a9dde368d7e6421e79fd752b33a6b484be81df",
+    "medvedev_map": "6aaf024609a806c8ca829da5db966e41c8b4d6c4b0b3f755e367dc29abfde7b8",
+    "mihalas_niebur": "28297d0d053bd34d9249a2398ca8e94d06bb6467cbf0b52d5a17b5bb75003842",
+    "pernarowski": "fa8af6aa6c8a9ce380da47b1939c8168d8796436c4a04fb4b1c9a8f6d3b92b9a",
+    "rulkov_map": "5195957a997f99807f8b58d17880a22f20f280752e2c230dcfe67533d10b8737",
+    "sc_clipped_logistic_bursting_map": "f3c026ef8d3b3d17437ab4e6c0723b8a1a997168f9228c7ac1631ac4bf390c17",
+    "sc_clipped_rational_recovery_map": "7a539d96298e85a715345ca48eaefc54dfa0b3e6bb017a7f792245e7c0230208",
+    "sc_four_state_glif": "d75d1d4cfd52a6b01881f68f3028bf1d18c88f1a88f75a0629d77a3f3ac64cc4",
+    "sc_resetting_wilson_hr": "9d0be4126ec5c4de9f71e9d14aec8c81f4b7fb000bf64213726e7dc16c24f556",
+    "sc_scaled_reset_adaptive_if": "442497038a78762cbdfe00a001a997304a6a075788fb3f3bdf49c0049a42398c",
+    "sc_triangular_mckean": "d8dd206c172ea2d6baec7e15a545bd72635c38a7956a80c96026c24a061b611d",
+    "sc_upward_crossing_rulkov_map": "526a274a68dda80ce23604d21099dcb54c8a9ecca458f86169e424be1479abc6",
+    "terman_wang": "4f478a3fd0ccf8904135a81e75596c4401919ca6a03165c75fd0c1cd20348396",
+    "wilson_hr": "992c200f7669f167392571deeafef29a5ae9aa6570a2a898faff84704c471379"
+  }
+}
