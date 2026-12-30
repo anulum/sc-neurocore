@@ -197,6 +197,8 @@ def _datasets(
         reached.add(link.u)
         if not indexes.have_an_end(link.u):
             raise NirRefusal(f"{member} {_DAMAGED}")
+        if indexes.lie_elsewhere(link.u):
+            raise NirRefusal(f"{member} lies in another file; a graph has to hold its own values")
         identifier = h5py.h5o.open(parent.id, name)
         if isinstance(identifier, h5py.h5g.GroupID):
             group = h5py.Group(identifier)
@@ -211,18 +213,20 @@ def _datasets(
 def _shape(
     dataset: h5py.Dataset, member: str, place: int, indexes: FileIndexes
 ) -> tuple[int, ...] | None:
-    """Return the shape that a dataset states, or refuse one that is not wholly in this file.
+    """Return the shape that a dataset states, or refuse one whose values are not checked here.
 
-    HDF5 reads the fill value as soon as it is asked how the dataset is stored, and opens the
-    sources of a virtual dataset as soon as its shape is asked for.
+    HDF5 reads the fill value as soon as it is asked how the dataset is stored.
     """
     text = _is_text(dataset.dtype)
     if dataset.dtype.hasobject and not text:
         raise NirRefusal(f"{member} holds values of no fixed size; a graph holds numbers and texts")
+    if text and indexes.share_fill_value(place):
+        raise NirRefusal(
+            f"{member} keeps its fill value in a table for the whole file, which is not read here; "
+            "write it without shared messages"
+        )
     if text and not indexes.hold_fill_value(place):
         raise NirRefusal(f"{member} {_WITHOUT_ITS_TEXTS}")
-    if dataset.is_virtual or dataset.external:
-        raise NirRefusal(f"{member} lies in another file; a graph has to hold its own values")
     shape: tuple[int, ...] | None = dataset.shape
     return shape
 
@@ -294,7 +298,8 @@ def _plain_blocks(dataset: h5py.Dataset, shape: tuple[int, ...], raw: BinaryIO) 
     if expected and place is None:
         raise NirRefusal(_about(dataset, "holds texts without a place of their own in the file"))
     raw.seek(place or 0)
-    yield raw.read(expected)
+    # HDF5 1.10 opens a dataset that lies behind the end of the file. No reference is all ones.
+    yield raw.read(expected).ljust(expected, b"\xff")
 
 
 class _Room:

@@ -51421,6 +51421,10 @@ root : int
 - **__init__**(raw, start)
 - **have_an_end**(place)
   - Return whether HDF5 comes to an end in every tree and heap of names of an object.
+- **lie_elsewhere**(place)
+  - Return whether the header of an object says that its values lie in other files.
+- **share_fill_value**(place)
+  - Return whether the fill value of a dataset stands in a table for the whole file.
 - **hold_fill_value**(place)
   - Return whether the file holds the text that fills a dataset where nothing was stored.
 - **hold**(references)

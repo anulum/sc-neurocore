@@ -190,13 +190,16 @@ itself. A file is read if
 
 - every member of the graph is stored in the file itself, under one name:
   external and soft links, external storage, virtual datasets, second names of a
-  member and names that are paths are refused;
+  member and names that are paths are refused. A dataset that lies in other files is
+  recognised by its header, and HDF5 does not open it;
 - the trees by which the oldest layout of HDF5 finds names and stored blocks go
   down by one level with every step, and no name is reached in two ways;
-- the chain of free parts in every heap of names has an end;
+- the chain of free parts in every heap of names has an end and stays within the heap;
 - the file holds every text in the length that the reference to it states, also
   the text that fills the gaps of a dataset, and the parts of every collection
-  that holds them follow one another to its end;
+  that holds them follow one another to its end. The fill value of a dataset of texts
+  has to stand with the dataset: HDF5 can also keep it in a table for the whole file,
+  which `nir.write()` does not do and which is not read here;
 - the path of every member, which holds the names of all graphs around it, has at
   most 4,096 bytes;
 - every value is stored: HDF5 reads zeros where a file only states a value.

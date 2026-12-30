@@ -14,6 +14,7 @@ does not end either.
 
 from __future__ import annotations
 
+import ctypes
 import struct
 from collections.abc import Iterator
 from pathlib import Path
@@ -31,6 +32,7 @@ from tests.nir_layout_support import FIRST, LAYOUTS, Layout, replaced, write_lay
 
 DAMAGED = "in this NIR file has a damaged index$"
 WITHOUT = "in this NIR file refers to a text that the file does not hold in that length$"
+ELSEWHERE = "in this NIR file lies in another file; a graph has to hold its own values$"
 FIRST_LAYOUTS = [name for name, layout in LAYOUTS.items() if layout.oldest == FIRST]
 TEXTS = np.array(["ž" * (number % 41) for number in range(300)], dtype=object)
 ONE, SEVERAL, FILLED = "node/metadata/one", "node/metadata/several", "node/metadata/filled"
@@ -91,6 +93,8 @@ def test_a_chain_of_free_parts_is_followed_to_its_end(tmp_path: Path) -> None:
         (segment + chain[-1], struct.pack("<Q", chain[0])),
         (segment + chain[-1], struct.pack("<Q", chain[-2])),
         (segment + chain[1], struct.pack("<Q", size)),
+        (segment + chain[1] + 8, struct.pack("<Q", size - chain[1] + 1)),
+        (segment + chain[-1] + 8, struct.pack("<q", -chain[-1])),
         (place + 16, struct.pack("<Q", size)),
         (place + 24, struct.pack("<Q", len(content) + 1)),
         (place + 8, struct.pack("<Q", len(content) + 1)),
@@ -101,8 +105,23 @@ def test_a_chain_of_free_parts_is_followed_to_its_end(tmp_path: Path) -> None:
             from_nir(path)
 
 
-def test_the_names_of_other_files_lie_in_a_heap_too(tmp_path: Path) -> None:
-    """HDF5 reads that heap as soon as the dataset is opened, before it can be refused."""
+def test_a_heap_that_the_file_cuts_off_is_refused(tmp_path: Path) -> None:
+    """HDF5 would take as much memory as the heap states before it sees the end of the file."""
+    path, layout = write_graph(tmp_path / "graph.nir"), LAYOUTS["first"]
+    content = path.read_bytes()
+    place, size, free, segment = next(_heaps(content, layout))
+    assert free < size
+    moved = len(content) - size + 8
+    end = content[segment + free : segment + size]
+    path.write_bytes(
+        replaced(content, (place + 24, struct.pack("<Q", moved)), (moved + free, end[:-8]))
+    )
+    with pytest.raises(NirRefusal, match=DAMAGED):
+        from_nir(path)
+
+
+def test_external_storage_is_refused_by_the_header_alone(tmp_path: Path) -> None:
+    """HDF5 would read the heap with the names of the files as soon as it opens the dataset."""
     path, layout = write_graph(tmp_path / "graph.nir"), LAYOUTS["first"]
     before = {place for place, *_ in _heaps(path.read_bytes(), layout)}
     with h5py.File(path, "a") as handle:
@@ -110,8 +129,6 @@ def test_the_names_of_other_files_lie_in_a_heap_too(tmp_path: Path) -> None:
             "node/metadata/other", shape=(2,), dtype="f8", external=[("other.bin", 0, 16)]
         )
     content = path.read_bytes()
-    with pytest.raises(NirRefusal, match="'/node/metadata/other' in this NIR file lies in another"):
-        from_nir(path)
     added = [
         place
         for place, size, _, segment in _heaps(content, layout)
@@ -119,41 +136,32 @@ def test_the_names_of_other_files_lie_in_a_heap_too(tmp_path: Path) -> None:
     ]
     assert len(added) == 1
     # The first name of a heap is empty, so a free part at its start names the start again.
-    path.write_bytes(replaced(content, (added[0] + 16, bytes(8))))
-    with pytest.raises(NirRefusal, match=f"'/node/metadata/other' {DAMAGED}"):
-        from_nir(path)
+    for changed in (content, replaced(content, (added[0] + 16, bytes(8)))):
+        path.write_bytes(changed)
+        with pytest.raises(NirRefusal, match=f"'/node/metadata/other' {ELSEWHERE}"):
+            from_nir(path)
 
 
 @pytest.mark.parametrize("sources", [1, 0])
-def test_the_sources_of_a_virtual_dataset_are_looked_for(tmp_path: Path, sources: int) -> None:
-    """HDF5 reads their list as soon as the dataset is opened, before it can be refused."""
-    path, name = write_graph(tmp_path / "graph.nir"), "node/metadata/virtual"
+@pytest.mark.parametrize("name", LAYOUTS)
+def test_a_virtual_dataset_is_refused_by_the_header_alone(
+    tmp_path: Path, name: str, sources: int
+) -> None:
+    """HDF5 would take memory for as many sources as the list states, however short the list is."""
+    path = write_layout(tmp_path / "graph.nir", LAYOUTS[name])
     layout = h5py.VirtualLayout(shape=(2,), dtype="f4")
     if sources:
-        layout[...] = h5py.VirtualSource("other.h5", "values", shape=(2,))
+        layout[...] = h5py.VirtualSource("the other file.h5", "values", shape=(2,))
     with h5py.File(path, "a") as handle:
-        handle.create_virtual_dataset(name, layout)
-    with pytest.raises(NirRefusal, match=f"'/{name}' in this NIR file lies in another file"):
-        from_nir(path)
-    if not sources:
-        return
-    content, header = path.read_bytes(), _place(path, name)
-    stated = _message(content, header, 0x08)
-    assert content[stated : stated + 2] == b"\x04\x03"
-    collection = struct.unpack_from("<Q", content, stated + 2)[0]
-    size = struct.unpack_from("<Q", content, collection + 8)[0]
-    first = struct.unpack_from("<Q", content, collection + 24)[0]
-    free = collection + 32 + -(-first // 8) * 8
-    for damage in (
-        (stated + 10, struct.pack("<I", 2)),
-        (stated + 2, struct.pack("<Q", len(content))),
-        (collection + 8, struct.pack("<Q", 24)),
-        (collection + 24, struct.pack("<q", -16)),
-        (collection + 24, struct.pack("<Q", size)),
-        (free + 8, bytes(8)),
-    ):
-        path.write_bytes(replaced(content, damage))
-        with pytest.raises(NirRefusal, match=f"'/{name}' {DAMAGED}"):
+        handle.create_virtual_dataset("node/metadata/virtual", layout)
+    content = path.read_bytes()
+    # The list has a version, the number of the sources and then the name of the first file.
+    list_place = content.find(b"\0" + (1).to_bytes(LAYOUTS[name].length_bytes, "little") + b"the ")
+    assert (list_place > 0) == bool(sources)
+    many = (1 << 40).to_bytes(8, "little")[: LAYOUTS[name].length_bytes]
+    for changed in (content, replaced(content, (list_place + 1, many)) if sources else content):
+        path.write_bytes(changed)
+        with pytest.raises(NirRefusal, match=f"'/node/metadata/virtual' {ELSEWHERE}"):
             from_nir(path)
 
 
@@ -237,7 +245,13 @@ def test_a_damaged_collection_is_refused(tmp_path: Path, name: str) -> None:
     def number(value: int) -> bytes:
         return (value % (1 << 8 * layout.length_bytes)).to_bytes(layout.length_bytes, "little")
 
+    # HDF5 takes a rest that is too short for a head as the free part, if there is no other.
+    path.write_bytes(
+        replaced(content, (last, b"\xfe\xff"), (last + 8, number(size - last + collection - 24)))
+    )
+    np.testing.assert_array_equal(from_nir(path).nodes["w"].weight, np.full((2, 2), 0.5))
     for damage in (
+        (last + 8, number(size - last + collection - 8)),
         (collection, b"gcol"),
         (collection + 4, b"\x02"),
         (collection + 8, number(0)),
@@ -320,11 +334,16 @@ def test_a_text_for_gaps_is_understood_in_its_old_forms(tmp_path: Path) -> None:
     path.write_bytes(replaced(content, (new, b"\x01"), (new + 3, b"\0")))
     admit_nir_file(path)
     without = (new + 3, b"\0"), (old - 8, b"\0\0")
+    halves = (
+        (new + 4, struct.pack("<I", 8)),
+        (old, struct.pack("<I", 8) + content[old + 12 : old + 20]),
+    )
     for changes, ends, held in (
         (without, True, True),
+        (((new, b"\x01"), *without, (new + 4, b"\xff" * 4)), True, True),
         (((new + 3, b"\0"), (old + 4, struct.pack("<I", 9))), True, False),
-        (((old - 4, b"\x02"),), True, False),
-        (((new - 4, b"\x02"),), True, False),
+        (((new + 8, struct.pack("<I", 9)),), True, False),
+        (halves, True, False),
         (((new + 4, struct.pack("<I", 1 << 20)),), False, True),
     ):
         path.write_bytes(replaced(content, *changes))
@@ -332,6 +351,44 @@ def test_a_text_for_gaps_is_understood_in_its_old_forms(tmp_path: Path) -> None:
             indexes = FileIndexes(raw, 0)
             assert indexes.have_an_end(header) == ends
             assert indexes.hold_fill_value(header) == held
+            assert not indexes.share_fill_value(header)
+
+
+def test_a_fill_value_in_a_table_for_the_whole_file_is_not_looked_for(tmp_path: Path) -> None:
+    """h5py cannot ask HDF5 for such a table, but another program can."""
+    path = tmp_path / "graph.nir"
+    source, plan = write_graph(tmp_path / "source.nir"), h5py.h5p.create(h5py.h5p.FILE_CREATE)
+    library, fill_values = ctypes.CDLL(h5py.h5p.__file__), 1 << 5
+    number = ctypes.c_int64(plan.id)
+    assert library.H5Pset_shared_mesg_nindexes(number, ctypes.c_uint(1)) >= 0
+    assert (
+        library.H5Pset_shared_mesg_index(
+            number, ctypes.c_uint(0), ctypes.c_uint(fill_values), ctypes.c_uint(1)
+        )
+        >= 0
+    )
+    identifier = h5py.h5f.create(bytes(path), h5py.h5f.ACC_TRUNC, fcpl=plan)
+    with h5py.File(source, "r") as old, h5py.File(identifier) as new:
+        for name in old:
+            old.copy(name, new)
+    with pytest.raises(NirRefusal, match="keeps its fill value in a table for the whole file, "):
+        from_nir(path)
+
+
+def test_texts_behind_the_end_of_the_file_are_refused(tmp_path: Path) -> None:
+    """HDF5 1.10 would read zeros there, and a zero is an empty text; HDF5 2.0 opens no such file."""
+    path = write_graph(tmp_path / "graph.nir")
+    with h5py.File(path, "a") as handle:
+        handle["node/metadata/texts"] = np.array(["one", "two"], dtype=object)
+    content, header = path.read_bytes(), _place(path, "node/metadata/texts")
+    stated = _message(content, header, 0x08)
+    assert content[stated : stated + 2] == b"\x03\x01"
+    for place in (len(content) - 16, len(content) - 32 + 8):
+        path.write_bytes(replaced(content, (stated + 2, struct.pack("<Q", place))))
+        with pytest.raises(
+            ValueError, match=f"'/node/metadata/texts' {WITHOUT}|^Failed to read NIR file"
+        ):
+            from_nir(path)
 
 
 def test_a_block_that_ends_within_a_reference_holds_no_texts(tmp_path: Path) -> None:

@@ -18,8 +18,11 @@ The names of the oldest layout lie in a heap of their own, whose free parts form
 goes along the chain and keeps every part in memory, so a part that names itself takes all the
 memory of the host. Texts of any layout lie in collections, one after the other with their
 lengths. Between two wrong lengths HDF5 goes back and forth without an end, and older releases
-also read behind the collection. The list of the sources of a virtual dataset lies in such a
-collection too. All of them are read here first.
+also read behind the collection. All of them are read here first.
+
+A dataset can also lie in other files. HDF5 reads the list of those files when it opens the
+dataset, and takes memory for as many entries as the list states. :class:`FileIndexes` tells from
+the header alone that there is such a list, so that nobody has to open the dataset.
 
 The newer layouts state the depth of an index once and protect it with a checksum. They are
 left to HDF5.
@@ -38,7 +41,7 @@ _CHUNKED, _VIRTUAL = 2, 3
 #: Messages in the header of an object.
 _OLD_FILL, _FILL, _OTHER_FILES = 0x04, 0x05, 0x07
 _LAYOUT, _CONTINUATION, _SYMBOL_TABLE = 0x08, 0x10, 0x11
-#: Flag of a message that only tells where its content is.
+#: Flag of a message whose content stands in a table for the whole file.
 _SHARED = 0x02
 #: Where the chain of the free parts of a heap ends: no part starts at an odd place.
 _LAST_FREE = 1
@@ -97,7 +100,9 @@ class FileIndexes:
             self._place_bytes, self._length_bytes = block[9], block[10]
             root = 12 + 3 * self._place_bytes
         self.root = _number(block, root, self._place_bytes)
-        self._fill_values: dict[int, bytes | None] = {}
+        self._fill_values: dict[int, list[bytes]] = {}
+        self._sharing: set[int] = set()
+        self._elsewhere: set[int] = set()
         self._collections: dict[int, tuple[Any, Any]] = {}
 
     def have_an_end(self, place: int) -> bool:
@@ -112,9 +117,8 @@ class FileIndexes:
         -------
         bool
             False if a tree does not go down by one level with every step, if a tree of names
-            leads to one node twice, if a free part of a heap lies outside the heap or is named
-            twice, if the list of the sources of a virtual dataset lies in a damaged collection, or
-            if the parts of the header and of the trees that were looked at are longer
+            leads to one node twice, if a free part of a heap reaches beyond the heap or is named
+            twice, or if the parts of the header and of the trees that were looked at are longer
             together than the file.
         """
         try:
@@ -122,16 +126,45 @@ class FileIndexes:
                 if message in (_OLD_FILL, _FILL):
                     self._note_fill_value(place, message, flags, content)
                 elif message == _OTHER_FILES:
-                    self._follow_free_parts(_number(content, 8, self._place_bytes))
+                    self._elsewhere.add(place)
                 elif message == _SYMBOL_TABLE:
                     self._follow_free_parts(_number(content, self._place_bytes, self._place_bytes))
                     self._follow(_NAMES, self._length_bytes, _number(content, 0, self._place_bytes))
                 elif message == _LAYOUT:
-                    self._find_sources(content)
-                    self._follow_chunks(content)
+                    self._follow_chunks(place, content)
         except _DamagedIndex:
             return False
         return True
+
+    def lie_elsewhere(self, place: int) -> bool:
+        """Return whether the header of an object says that its values lie in other files.
+
+        Parameters
+        ----------
+        place : int
+            Place of the header of the object, for which :meth:`have_an_end` was true.
+
+        Returns
+        -------
+        bool
+            True for a virtual dataset, also for one without a source, and for external storage.
+        """
+        return place in self._elsewhere
+
+    def share_fill_value(self, place: int) -> bool:
+        """Return whether the fill value of a dataset stands in a table for the whole file.
+
+        Parameters
+        ----------
+        place : int
+            Place of the header of a dataset, for which :meth:`have_an_end` was true.
+
+        Returns
+        -------
+        bool
+            True if the header only tells where the fill value is. It is not looked for there.
+        """
+        return place in self._sharing
 
     def hold_fill_value(self, place: int) -> bool:
         """Return whether the file holds the text that fills a dataset where nothing was stored.
@@ -141,15 +174,16 @@ class FileIndexes:
         Parameters
         ----------
         place : int
-            Place of the header of a dataset of texts, for which :meth:`have_an_end` was true.
+            Place of the header of a dataset of texts, for which :meth:`have_an_end` was true
+            and :meth:`share_fill_value` was not.
 
         Returns
         -------
         bool
-            True also for a dataset without such a text.
+            True also for a dataset without such a text. A header can state the text twice, for
+            older and for newer releases; then the file has to hold both.
         """
-        value = self._fill_values.get(place, b"")
-        return value is not None and self.hold(value)
+        return all(self.hold(value) for value in self._fill_values.get(place, ()))
 
     def hold(self, references: Any) -> bool:
         """Return whether the file holds the texts that a stored block refers to.
@@ -237,26 +271,23 @@ class FileIndexes:
                 yield kind, flags, content
 
     def _note_fill_value(self, place: int, message: int, flags: int, content: bytes) -> None:
-        """Keep the bytes of a fill value, or nothing if they are not in the header."""
+        """Keep the bytes of a fill value, or note that they are not in the header."""
         if flags & _SHARED:
-            self._fill_values[place] = None
+            self._sharing.add(place)
             return
         at = 0
         if message == _FILL:
-            version = _number(content, 0, 1)
-            if version > 2:
+            if _number(content, 0, 1) > 2:
                 stated, at = _number(content, 1, 1) & 0x20, 2
             else:
-                stated, at = version < 2 or _number(content, 3, 1), 4
+                stated, at = _number(content, 3, 1), 4
             if not stated:
                 return
         size = _number(content, at, 4)
         value = content[at + 4 : at + 4 + size]
         if len(value) < size:
             raise _DamagedIndex
-        before = self._fill_values.get(place, b"")
-        if before is not None:
-            self._fill_values[place] = before + value
+        self._fill_values.setdefault(place, []).append(value)
 
     def _follow_free_parts(self, place: int) -> None:
         """Visit every free part of a heap of names once."""
@@ -266,9 +297,11 @@ class FileIndexes:
             raise _DamagedIndex
         size, free = _number(head, 8, numbers), _number(head, 8 + numbers, numbers)
         segment = self._part(_number(head, 8 + 2 * numbers, self._place_bytes), size)
+        if len(segment) < size:
+            raise _DamagedIndex
         reached: set[int] = set()
         while free != _LAST_FREE:
-            if free in reached:
+            if free in reached or _number(segment, free + numbers, numbers) > size - free:
                 raise _DamagedIndex
             reached.add(free)
             free = _number(segment, free, numbers)
@@ -295,28 +328,23 @@ class FileIndexes:
                 raise _DamagedIndex
             texts[number] = length
             at += room
+        # A rest that is too short for a head is the free part, of which there is only one.
+        if at < size and 0 in texts:
+            raise _DamagedIndex
         texts.pop(0, None)
         known = np.array(sorted(texts), dtype=np.uint16)
         lengths = np.array([texts[number] for number in sorted(texts)], dtype=np.uint64)
         self._collections[place] = known, lengths
         return known, lengths
 
-    def _find_sources(self, content: bytes) -> None:
-        """Look for the list of the sources of a virtual dataset, which HDF5 reads on opening."""
-        if _number(content, 0, 1) < 4 or _number(content, 1, 1) != _VIRTUAL:
-            return
-        place = _number(content, 2, self._place_bytes)
-        if place == (1 << 8 * self._place_bytes) - 1:  # It has no source.
-            return
-        known, _ = self._texts(place)
-        if _number(content, 2 + self._place_bytes, 4) not in known:
-            raise _DamagedIndex
-
-    def _follow_chunks(self, content: bytes) -> None:
-        """Visit the tree of the chunks that a layout names, if it names one."""
+    def _follow_chunks(self, place: int, content: bytes) -> None:
+        """Visit the tree of the chunks that a layout names, or note that it names other files."""
         version = _number(content, 0, 1)
         form, sides, at = (2, 1, 8) if version < 3 else (1, 2, 3)
-        if version > 3 or _number(content, form, 1) != _CHUNKED:
+        kind = _number(content, form, 1)
+        if kind == _VIRTUAL:
+            self._elsewhere.add(place)
+        if version > 3 or kind != _CHUNKED:
             return
         self._follow(
             _CHUNKS, 8 + 8 * _number(content, sides, 1), _number(content, at, self._place_bytes)
