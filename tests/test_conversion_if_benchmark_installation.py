@@ -16,6 +16,7 @@ folder, so the lines of a copy count for the module it was copied from.
 
 from __future__ import annotations
 
+import hashlib
 import shutil
 from pathlib import Path
 
@@ -76,6 +77,24 @@ def test_the_command_refuses_a_package_without_the_script(installation: Path) ->
     assert run_in_installation(installation, _COMMAND) == {
         "refusal": "the complete dense IF comparison resource is absent"
     }
+
+
+def test_source_digests_use_the_same_repository_paths_on_every_host() -> None:
+    """Every key identifies the bytes of a repository file, with forward slashes throughout."""
+    digests = source_digests()
+    assert {
+        "src/sc_neurocore/conversion/if_benchmark_identity.py",
+        "src/sc_neurocore/accel/rust/safety/if_native/src/lib.rs",
+        "src/sc_neurocore/accel/go/conversion/cshared/abi.h",
+        "src/sc_neurocore/accel/mojo/kernels/ann_to_snn.mojo",
+        "src/sc_neurocore/accel/julia/conversion/ann_to_snn.jl",
+        "benchmarks/bench_ann_to_snn_replay.py",
+        "pyproject.toml",
+    } <= digests.keys()
+    for name, digest in digests.items():
+        path = (REPOSITORY / name).resolve()
+        assert name == path.relative_to(REPOSITORY).as_posix()
+        assert digest == hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def test_an_installed_package_names_the_digests_of_its_checkout(installation: Path) -> None:

@@ -22,15 +22,16 @@ def source_digests(resources: Path | None = None) -> dict[str, str]:
 
     Parameters
     ----------
-    resources : Path or None
+    resources : Path | None, default=None
         Directory holding the executing comparison scripts. None resolves the
         installed package's ``conversion/benchmark_resources``, or the owning
         checkout's ``benchmarks`` when the package is a source tree.
 
     Returns
     -------
-    dict of str to str
-        Repository-relative owning source paths and their SHA-256 digests.
+    dict[str, str]
+        Repository-relative paths mapped to the SHA-256 digests of the file bytes.
+        Keys use forward slashes on every platform, including Windows.
 
     Raises
     ------
@@ -65,7 +66,7 @@ def source_digests(resources: Path | None = None) -> dict[str, str]:
         )
     ]
     result = {
-        "src/sc_neurocore/" + str(p.relative_to(package)): hashlib.sha256(
+        "src/sc_neurocore/" + p.relative_to(package).as_posix(): hashlib.sha256(
             p.read_bytes()
         ).hexdigest()
         for p in sources
@@ -87,12 +88,12 @@ def configured_artifacts(
 
     Parameters
     ----------
-    backends : tuple of str
+    backends : tuple[str, ...], default=("rust", "go", "mojo", "julia")
         Configured providers whose actual artifact bytes must be bound.
 
     Returns
     -------
-    dict of str to str
+    dict[str, str]
         Declared native artifact names, Julia executable and locked-project digests.
 
     Raises

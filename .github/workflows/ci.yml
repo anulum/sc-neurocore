@@ -696,6 +696,12 @@ jobs:
             --junitxml="$RUNNER_TEMP/facet-recorder-platform-coverage/junit.xml"
           python tools/coverage_inputs.py --parallel "$COVERAGE_FILE"
           python -m coverage combine --keep "$RUNNER_TEMP/facet-recorder-platform-coverage"
+      - name: Check dense IF benchmark source paths on Windows
+        shell: bash
+        run: |
+          python -m pytest -q -p no:cacheprovider \
+            --basetemp="$RUNNER_TEMP/dense-if-source-paths" \
+            tests/test_conversion_if_benchmark_installation.py::test_source_digests_use_the_same_repository_paths_on_every_host
       - name: Preserve native platform coverage
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:

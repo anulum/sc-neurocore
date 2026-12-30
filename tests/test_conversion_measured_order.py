@@ -110,6 +110,7 @@ print("actual measured admission and public replay passed", flush=True)
         "go-only",
         "bad-json",
         "stale-source",
+        "mixed-separators",
         "stale-library",
         "instrumented",
         "bad-samples",
@@ -144,6 +145,10 @@ def test_measured_public_runtime_selection_and_report_refusal(
         expected, mode = "go", "accept"
     elif variation == "stale-source":
         record["source_sha256"]["pyproject.toml"] = "0" * 64
+    elif variation == "mixed-separators":
+        sources = record["source_sha256"]
+        digest = sources.pop("src/sc_neurocore/conversion/if_benchmark_identity.py")
+        sources[r"src/sc_neurocore/conversion\if_benchmark_identity.py"] = digest
     elif variation == "stale-library":
         record["artifact_sha256"]["SC_NEUROCORE_IF_RUST_LIB"] = "0" * 64
     elif variation == "instrumented":

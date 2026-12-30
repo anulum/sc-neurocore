@@ -26009,15 +26009,16 @@ source checkout or an installed wheel.
 
 Parameters
 ----------
-resources : Path or None
+resources : Path | None, default=None
     Directory holding the executing comparison scripts. None resolves the
     installed package's ``conversion/benchmark_resources``, or the owning
     checkout's ``benchmarks`` when the package is a source tree.
 
 Returns
 -------
-dict of str to str
-    Repository-relative owning source paths and their SHA-256 digests.
+dict&#91;str, str&#93;
+    Repository-relative paths mapped to the SHA-256 digests of the file bytes.
+    Keys use forward slashes on every platform, including Windows.
 
 Raises
 ------
@@ -26029,12 +26030,12 @@ Require explicit installed native inputs and bind their actual bytes without bui
 
 Parameters
 ----------
-backends : tuple of str
+backends : tuple&#91;str, ...&#93;, default=("rust", "go", "mojo", "julia")
     Configured providers whose actual artifact bytes must be bound.
 
 Returns
 -------
-dict of str to str
+dict&#91;str, str&#93;
     Declared native artifact names, Julia executable and locked-project digests.
 
 Raises

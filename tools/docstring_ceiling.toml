@@ -335,7 +335,6 @@
 "src/sc_neurocore/conversion/converted_io.py" = { DOC105 = 2 }
 "src/sc_neurocore/conversion/converted_snn.py" = { DOC105 = 5, DOC203 = 3, DOC301 = 1, DOC501 = 2, DOC503 = 2, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/conversion/if_benchmark_cli.py" = { DOC105 = 1 }
-"src/sc_neurocore/conversion/if_benchmark_identity.py" = { DOC105 = 2, DOC203 = 2 }
 "src/sc_neurocore/conversion/if_benchmark_order.py" = { DOC203 = 1, DOC503 = 1 }
 "src/sc_neurocore/conversion/if_benchmark_record.py" = { DOC105 = 1, DOC203 = 1, DOC503 = 1 }
 "src/sc_neurocore/conversion/if_dispatch.py" = { DOC105 = 3, DOC203 = 2 }

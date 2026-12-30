@@ -117,6 +117,14 @@ positive raw samples. Stale, malformed or incompatible explicit reports raise
 `RuntimeError`; a different CPU retains the static order. The measured native order
 never displaces the NumPy floor. Explicit backend selection bypasses the report.
 This records a local warm public-call ranking, not trained accuracy or energy.
+
+The installed command and the checkout both record repository-relative
+paths with forward slashes, including on Windows. For example, the key
+`src/sc_neurocore/accel/go/conversion/cshared/abi.h` identifies the same
+header in either layout. Each digest covers the original file bytes.
+If an older report mixes separators, rerun the benchmark with the current
+package. Editing the keys would misrepresent the sources used in the run.
+
 Explicit NumPy always uses the reference runtime.
 Explicit native selection requires its corresponding configuration. A configured library that cannot load
 or has incompatible entry points raises `RuntimeError`; native errors propagate
