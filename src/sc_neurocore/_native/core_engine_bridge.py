@@ -21,6 +21,7 @@ import ctypes as _ct
 import pathlib as _pl
 from typing import Any
 
+from sc_neurocore._bit_correlation import correlation_from_counts
 from sc_neurocore._packed_words import as_packed_words
 
 _U32_MASK = 0xFFFF_FFFF
@@ -451,32 +452,11 @@ def _python_cordiv_packed(x: list[int], y: list[int], *, bit_length: int) -> lis
     return words
 
 
-def _scc_from_counts(a_count: int, b_count: int, and_count: int, bit_length: int) -> float:
-    n = float(bit_length)
-    if n == 0.0:
-        return 0.0
-
-    pa = a_count / n
-    pb = b_count / n
-    p_and = and_count / n
-    numerator = p_and - (pa * pb)
-    if abs(numerator) < 1e-12:
-        return 0.0
-
-    if numerator > 0.0:
-        denominator = min(pa, pb) - (pa * pb)
-    else:
-        denominator = (pa * pb) - max(pa + pb - 1.0, 0.0)
-    if abs(denominator) < 1e-12:
-        return 0.0
-    return max(-1.0, min(1.0, numerator / denominator))
-
-
 def _python_scc_packed(a: list[int], b: list[int], *, bit_length: int) -> float:
     a_count = sum(word.bit_count() for word in a)
     b_count = sum(word.bit_count() for word in b)
     and_count = sum((left & right).bit_count() for left, right in zip(a, b, strict=True))
-    return _scc_from_counts(a_count, b_count, and_count, bit_length)
+    return correlation_from_counts(a_count, b_count, and_count, bit_length)
 
 
 def _python_scc_packed_np(a: Any, b: Any, *, bit_length: int) -> float:
@@ -485,4 +465,4 @@ def _python_scc_packed_np(a: Any, b: Any, *, bit_length: int) -> float:
     a_count = int(np.bitwise_count(a).sum())
     b_count = int(np.bitwise_count(b).sum())
     and_count = int(np.bitwise_count(np.bitwise_and(a, b)).sum())
-    return _scc_from_counts(a_count, b_count, and_count, bit_length)
+    return correlation_from_counts(a_count, b_count, and_count, bit_length)

@@ -146,6 +146,27 @@ pub fn probability(words: &[u32], bit_length: u32) -> f32 {
     (popcount_slice(full) + popcount32(partial)) as f32 / bit_length as f32
 }
 
+/// SCC that the counted ones of two streams of `length` bits give (Alaghi & Hayes, 2013).
+///
+/// Both parts of the fraction are taken times the squared length, so they are
+/// whole numbers of at most 64 bits and rare events keep their correlation.
+/// Returns 0.0 when the streams share exactly as many ones as independent ones
+/// would; that includes streams of equal bits.
+fn correlation_from_counts(ones_a: u32, ones_b: u32, ones_in_both: u32, length: u32) -> f32 {
+    let independent = u64::from(ones_a) * u64::from(ones_b);
+    let observed = u64::from(ones_in_both) * u64::from(length);
+    if observed > independent {
+        let most = u64::from(ones_a.min(ones_b)) * u64::from(length);
+        (observed - independent) as f32 / (most - independent) as f32
+    } else if observed < independent {
+        let shared = (u64::from(ones_a) + u64::from(ones_b)).saturating_sub(u64::from(length));
+        let least = shared * u64::from(length);
+        -((independent - observed) as f32 / (independent - least) as f32)
+    } else {
+        0.0
+    }
+}
+
 /// SCC between two packed u32 bitstreams (Alaghi & Hayes, 2013).
 ///
 /// # Panics
@@ -155,33 +176,20 @@ pub fn scc(a: &[u32], b: &[u32], bit_length: u32) -> f32 {
     if bit_length == 0 {
         return 0.0;
     }
-    let n = bit_length as f32;
     let (a, tail_a) = logical_words(a, bit_length);
     let (b, tail_b) = logical_words(b, bit_length);
-    let pa = (popcount_slice(a) + popcount32(tail_a)) as f32 / n;
-    let pb = (popcount_slice(b) + popcount32(tail_b)) as f32 / n;
     let and_count = a
         .iter()
         .zip(b)
         .map(|(&x, &y)| popcount32(x & y))
         .sum::<u32>()
         + popcount32(tail_a & tail_b);
-    let p_and = and_count as f32 / n;
-
-    let num = p_and - (pa * pb);
-    if num.abs() < 1e-7 {
-        return 0.0;
-    }
-    let denom = if num > 0.0 {
-        pa.min(pb) - (pa * pb)
-    } else {
-        (pa * pb) - (pa + pb - 1.0).max(0.0)
-    };
-    if denom.abs() < 1e-7 {
-        0.0
-    } else {
-        (num / denom).clamp(-1.0, 1.0)
-    }
+    correlation_from_counts(
+        popcount_slice(a) + popcount32(tail_a),
+        popcount_slice(b) + popcount32(tail_b),
+        and_count,
+        bit_length,
+    )
 }
 
 #[cfg(test)]
@@ -273,6 +281,27 @@ mod tests {
     #[test]
     fn test_scc_ignores_padding_in_each_word_slice() {
         assert_eq!(scc(&[0x5], &[0xFFFF_FFFA], 4), -1.0);
+    }
+
+    #[test]
+    fn test_scc_keeps_rare_events() {
+        // One event in each stream of 4,096 bits, at different places, is full avoidance.
+        let (mut first, mut second) = ([0u32; 128], [0u32; 128]);
+        first[0] = 1;
+        second[127] = 1 << 31;
+        assert_eq!(scc(&first, &second, 4096), -1.0);
+        assert_eq!(scc(&first, &first, 4096), 1.0);
+        let silent = |words: [u32; 128]| words.map(|word| !word);
+        assert_eq!(scc(&silent(first), &silent(second), 4096), -1.0);
+    }
+
+    #[test]
+    fn test_scc_follows_the_counted_shares() {
+        // 16 and 12 of 32 bits: 8 in common are 1/16 above their product, of 3/16 at most.
+        assert_eq!(scc(&[0x0000_FFFF], &[0x000F_FF00], 32), 1.0 / 3.0);
+        assert_eq!(scc(&[0x0000_FFFF], &[0x00FF_F000], 32), -1.0 / 3.0);
+        assert_eq!(scc(&[0x0000_FFFF], &[0x00FF_00FF], 32), 0.0);
+        assert_eq!(scc(&[0], &[0], 0), 0.0);
     }
 
     #[test]

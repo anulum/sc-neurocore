@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7087
+expected_file_count = 7090
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -4095,6 +4095,10 @@ rationale = "Public multimodal spike-fusion combiner."
 [[file]]
 path = "src/sc_neurocore/fusion/sensor_fusion.py"
 rationale = "Public sensor-fusion adapters, attention weighting, Verilog emitter, and energy estimator."
+
+[[file]]
+path = "src/sc_neurocore/control/sc_runtime.py"
+rationale = "Follows the activity of bitstreams and adapts the runtime to it."
 
 [[file]]
 path = "src/sc_neurocore/world_model/spike_predictor.py"
@@ -11931,6 +11935,10 @@ rationale = "Check packed word operations and incompatible operand lengths."
 [[file]]
 path = "tests/test_edge/test_tinysc_ports_scc.py"
 rationale = "Exercise stochastic correlation over the logical packed prefix."
+
+[[file]]
+path = "tests/test_sc_correlation_estimation.py"
+rationale = "Holds the estimated correlation against the counted shares of two streams."
 
 [[file]]
 path = "tests/test_bridges_aer_router_aer_router_benchmark.py"
@@ -27503,6 +27511,10 @@ rationale = "Stochastic forward pass over packed weight bitstreams."
 [[file]]
 path = "src/sc_neurocore/_packed_words.py"
 rationale = "Refuses packed bitstream words that are no integers."
+
+[[file]]
+path = "src/sc_neurocore/_bit_correlation.py"
+rationale = "Computes the correlation of two bitstreams from their counted ones."
 
 [[file]]
 path = "tests/test_hdc/test_hdc_encoder_determinism_and_levels.py"

@@ -1,5 +1,48 @@
 # SC-NeuroCore API Reference
 
+## Module `_bit_correlation`
+
+### Function `correlation_from_counts(ones_a, ones_b, ones_in_both, length)`
+Return the stochastic cross-correlation that the counted ones of two streams give.
+
+With the shares :math:`p_a`, :math:`p_b` and :math:`p_{ab}` of ones in the
+first stream, in the second and in both at once, the correlation is
+
+.. math::
+    \text{SCC} = \begin{cases}
+        (p_{ab} - p_a p_b) / (\min(p_a, p_b) - p_a p_b) & p_{ab} > p_a p_b \\
+        (p_{ab} - p_a p_b) / (p_a p_b - \max(0,\,p_a + p_b - 1)) & p_{ab} < p_a p_b.
+    \end{cases}
+
+Both parts of the fraction are taken times the squared length, which makes
+them whole numbers. Rare events in long streams differ from independent ones
+by less than any fixed limit on shares, and keep their correlation here.
+
+Parameters
+----------
+ones_a : int
+    Number of ones in the first stream.
+ones_b : int
+    Number of ones in the second stream.
+ones_in_both : int
+    Number of places where both streams have a one.
+length : int
+    Number of places in each stream.
+
+Returns
+-------
+float
+    The correlation in &#91;-1, 1&#93;. It is 0.0 when the streams share exactly as
+    many ones as independent ones would, and so for empty streams and for a
+    stream of equal bits, whose correlation is not defined.
+
+References
+----------
+Alaghi, A. & Hayes, J. P. (2013). Exploiting correlation in stochastic
+circuit design. IEEE 31st International Conference on Computer Design, 39-46.
+
+---
+
 ## Module `_hdf5`
 
 ### Function `hdf5_dataset(parent, name)`
@@ -25541,16 +25584,24 @@ ValueError
 ## Module `control.sc_runtime`
 
 ### Class `DecorrelatorType`
+Random source that keeps the bitstreams independent of each other.
+
 
 ### Class `ECCMode`
+Code that protects a stored bitstream.
+
 
 ### Class `ActivityZone`
+Range of the share of ones in a bitstream.
+
 
 ### Class `RuntimeConfig`
 Current runtime configuration for a bitstream engine.
 
 - **effective_length**()
+  - Length in bits with the check bits of the enabled code.
 - **copy**()
+  - Return a configuration with the same values, to be changed on its own.
 
 ### Class `AdaptationEvent`
 Log entry for a runtime adaptation.
@@ -25566,9 +25617,13 @@ drift detection.
 - **observe**(bitstream, reference)
   - Record one observation.
 - **mean_density**()
+  - Mean share of ones in the window; 0.0 before the first observation.
 - **mean_scc**()
+  - Mean correlation in the window; 0.0 before the first observation.
 - **drift_active**()
+  - Whether the smoothed correlation is further from zero than the threshold.
 - **current_zone**()
+  - Zone of the last observation; ``NORMAL`` before the first one.
 
 ### Class `HammingECC`
 Hamming(7,4) encoder/decoder (Python mirror of Rust ScDoctor ECC).
@@ -25609,9 +25664,11 @@ Rules for runtime bitstream adaptation.
 Summary report from a runtime session.
 
 - **num_adaptations**()
+  - Number of the changes of the configuration.
 - **adaptation_rate**(last_n)
   - Adaptations per observation (optionally over last_n events).
 - **summary**()
+  - Return the counts, the last configuration and the uncorrectable errors as text.
 
 ### Class `SCRuntimeEngine`
 Main runtime adapter: monitors + adapts + applies ECC.
@@ -35417,7 +35474,7 @@ proximity.
 - **decorrelate**(streams, method)
   - Decorrelate a list of bitstream matrices.
 - **measure_scc**(a, b)
-  - Compute stochastic cross-correlation between two bitstreams.
+  - Compute the stochastic cross-correlation between two bitstreams.
 
 ### Class `CrossModalAttention`
 SC-domain cross-modal attention kernel.

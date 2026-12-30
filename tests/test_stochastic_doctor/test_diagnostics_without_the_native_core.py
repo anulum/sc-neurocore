@@ -28,12 +28,15 @@ from sc_neurocore.stochastic_doctor import diagnostics
 doctor = diagnostics.StochasticDoctor()
 layer = np.random.default_rng(5).integers(0, 2, size=(4, 256), dtype=np.uint8)
 layer[1] = layer[0]
+rare = np.zeros((2, 1_280_000), dtype=np.uint8)
+rare[0, 0] = rare[1, 1] = 1
 report = doctor.audit_layer("first", layer)
 print(json.dumps({
     "core": find_spec("sc_neurocore.stochastic_doctor.stochastic_doctor_core") is not None,
     "answers": {
         "same": diagnostics.compute_scc(layer[0], layer[1]),
         "other": diagnostics.compute_scc(layer[2], layer[3]),
+        "rare": diagnostics.compute_scc(*rare),
         "precision": doctor.estimate_precision(np.array([1, 1, 1, 0], dtype=np.uint8)),
         "histogram": doctor.compute_histogram(layer[2], word_size=32).tolist(),
         "report": json.loads(report.to_json()),
@@ -62,7 +65,7 @@ def test_the_diagnostics_are_the_same_without_the_native_core(
     plain = run_in_installation(source, PROGRAM)
     assert plain["core"] is False
     answers = plain["answers"]
-    assert answers["same"] == 1.0
+    assert (answers["same"], answers["rare"]) == (1.0, -1.0)
     assert -1.0 < answers["other"] < 1.0
     assert answers["precision"] == pytest.approx([0.75, 0.75 * 0.25 / 4])
     assert (len(answers["histogram"]), sum(answers["histogram"])) == (33, 8)

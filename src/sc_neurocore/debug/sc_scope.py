@@ -40,6 +40,7 @@ from typing import Any, Deque, Dict, List, Optional
 
 import numpy as np
 
+from sc_neurocore._bit_correlation import correlation_from_counts
 from sc_neurocore._native.array_guards import require_c_contiguous
 
 _sdc: Any  # the optional native extension
@@ -328,22 +329,7 @@ def _compute_scc_python(a: np.ndarray[Any, Any], b: np.ndarray[Any, Any]) -> flo
     ones_a = sum(bin(int(w)).count("1") for w in a)
     ones_b = sum(bin(int(w)).count("1") for w in b)
     ones_ab = sum(bin(int(wa) & int(wb)).count("1") for wa, wb in zip(a, b))
-
-    pa = ones_a / total_bits
-    pb = ones_b / total_bits
-    p_and = ones_ab / total_bits
-
-    numerator = p_and - pa * pb
-    if abs(numerator) < 1e-12:
-        return 0.0
-    if numerator > 0.0:
-        # The AND density obeys p_and <= min(pa, pb), so this denominator is
-        # always >= numerator > 1e-12 — no division-by-zero guard is reachable.
-        denominator = min(pa, pb) - pa * pb
-    else:
-        # Symmetrically p_and >= max(0, pa + pb - 1), so denominator >= |numerator|.
-        denominator = pa * pb - max(0.0, pa + pb - 1.0)
-    return max(-1.0, min(1.0, numerator / denominator))
+    return correlation_from_counts(ones_a, ones_b, ones_ab, total_bits)
 
 
 def compute_scc(a: np.ndarray[Any, Any], b: np.ndarray[Any, Any]) -> float:

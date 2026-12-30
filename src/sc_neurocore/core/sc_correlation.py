@@ -62,6 +62,8 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
+from sc_neurocore._bit_correlation import correlation_from_counts
+
 from .bit_input import as_bit_array
 from .sc_error_bounds import multiply_correlation_bias
 
@@ -104,16 +106,7 @@ def estimate_scc(bits_a: Any, bits_b: Any) -> float:
 
     n = array_a.size
     a, b, c, _d = _overlap_counts(array_a, array_b)
-    ones_a = a + b
-    ones_b = a + c
-    expected = ones_a * ones_b / n
-    if a >= expected:
-        denom = min(ones_a, ones_b) - expected
-    else:
-        denom = expected - max(0, ones_a + ones_b - n)
-    if denom == 0.0:
-        return 0.0
-    return float((a - expected) / denom)
+    return correlation_from_counts(a + b, a + c, a, n)
 
 
 def observed_and_bias(bits_a: Any, bits_b: Any) -> float:

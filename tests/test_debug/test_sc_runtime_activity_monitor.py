@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 import pytest
 from sc_neurocore.control.sc_runtime import (
@@ -79,22 +81,31 @@ class TestActivityMonitor:
         mon.observe(np.ones(100, dtype=np.uint8))
         assert mon.current_zone == ActivityZone.BURST
 
-    def test_scc_zero_streams_hit_numerator_floor(self) -> None:
+    def test_scc_of_silent_streams_is_zero(self) -> None:
         """All-zero streams give an SCC of 0."""
-        # All-zero stream and reference give pa=pb=p_and=0, so the numerator
-        # collapses to the |num|<eps floor and the coefficient is 0.
         mon = ActivityMonitor()
         m = mon.observe(np.zeros(8, dtype=np.uint8), reference=np.zeros(8, dtype=np.uint8))
         assert m["scc"] == 0.0
 
-    def test_compute_scc_degenerate_denominator_returns_zero(self) -> None:
-        """A zero denominator gives an SCC of 0."""
-        # A non-binary input breaks the bitstream invariant p_and<=min(pa,pb):
-        # for [1.5,0.5] (pa=1.0) the denominator min(pa,pb)-pa*pb is exactly 0
-        # while the numerator stays positive, exercising the |denom|<eps floor.
-        mon = ActivityMonitor()
-        degenerate = np.array([1.5, 0.5], dtype=np.float64)
-        assert mon._compute_scc(degenerate, degenerate) == 0.0
+    @pytest.mark.parametrize("stream", [np.array([1.5, 0.5]), np.zeros(0)])
+    def test_a_refused_comparison_leaves_the_monitor_as_it_was(
+        self, stream: np.ndarray[Any, Any]
+    ) -> None:
+        """Values other than 0 and 1 and empty streams are refused before anything is recorded."""
+        mon = ActivityMonitor(drift_threshold=0.05)
+        ones = np.array([1, 0, 1, 0], dtype=np.uint8)
+        mon.observe(ones, reference=ones)
+        before = (mon.mean_density, mon.mean_scc, mon.current_zone, mon.drift_active)
+        assert before[1] == 1.0
+        with pytest.raises(ValueError, match="bits_a"):
+            mon.observe(stream, reference=stream)
+        assert (mon.mean_density, mon.mean_scc, mon.current_zone, mon.drift_active) == before
+
+    def test_scc_keeps_the_correlation_of_rare_events(self) -> None:
+        """One event in each stream of 1,280,000 bits, at different places, gives minus one."""
+        first, second = np.zeros((2, 1_280_000), dtype=np.uint8)
+        first[0] = second[1] = 1
+        assert ActivityMonitor().observe(first, reference=second)["scc"] == -1.0
 
     def test_mean_scc_within_bounds(self) -> None:
         """The mean SCC stays within -1 and 1."""

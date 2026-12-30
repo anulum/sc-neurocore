@@ -52,3 +52,14 @@ class TestSCC:
     def test_correlation_ignores_tail_padding(self) -> None:
         """Opposite bit patterns stay anticorrelated at a partial word boundary."""
         assert scc([0x5], [0xFFFF_FFFA], 4) == -1.0
+
+    @pytest.mark.parametrize("words", [1, 128, 40_000])
+    def test_rare_events_keep_their_correlation(self, words: int) -> None:
+        """One event in each stream tells avoidance from coincidence, however long they are."""
+        first, second = [1, *[0] * (words - 1)], [*[0] * (words - 1), 1 << 31]
+        length = words * 32
+        assert scc(first, second, length) == -1.0
+        assert scc(first, first, length) == 1.0
+        silent_once = [0xFFFF_FFFF ^ word for word in first]
+        assert scc(silent_once, [0xFFFF_FFFF ^ word for word in second], length) == -1.0
+        assert scc(silent_once, silent_once, length) == 1.0

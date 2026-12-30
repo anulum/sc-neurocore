@@ -28,6 +28,7 @@ from typing import Any, Dict, List, Optional
 import numpy as np
 from numpy.typing import ArrayLike
 
+from sc_neurocore._bit_correlation import correlation_from_counts
 from sc_neurocore._native.array_guards import require_c_contiguous
 
 
@@ -162,20 +163,12 @@ def _binary_stream(stream: ArrayLike, name: str) -> np.ndarray[Any, Any]:
 
 def _scc_python(a: np.ndarray[Any, Any], b: np.ndarray[Any, Any]) -> float:
     """Pure Python SCC (fallback when Rust core unavailable)."""
-    pa = float(np.mean(a))
-    pb = float(np.mean(b))
-    p_and = float(np.mean(np.bitwise_and(a, b)))
-    numerator = p_and - (pa * pb)
-    if abs(numerator) < 1e-12:
-        return 0.0
-    if numerator > 0:
-        denominator = min(pa, pb) - (pa * pb)
-    else:
-        denominator = (pa * pb) - max(0.0, pa + pb - 1.0)
-    # A zero denominator only arises at the pa/pb boundaries (0 or 1), which force
-    # p_and == pa*pb and so a zero numerator handled above; the clamp below also
-    # bounds any residual tiny-denominator ratio.
-    return max(-1.0, min(1.0, numerator / denominator))
+    return correlation_from_counts(
+        int(np.count_nonzero(a)),
+        int(np.count_nonzero(b)),
+        int(np.count_nonzero(np.bitwise_and(a, b))),
+        a.size,
+    )
 
 
 def compute_scc(a: ArrayLike, b: ArrayLike) -> float:

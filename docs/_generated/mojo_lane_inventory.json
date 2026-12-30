@@ -688,7 +688,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/edge/bitstream.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "22/26",
+      "verbatim_line_share": "10/26",
       "transcription_candidates": []
     },
     {
@@ -1288,7 +1288,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/stochastic_doctor/diagnostics.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "53/89",
+      "verbatim_line_share": "48/89",
       "transcription_candidates": []
     },
     {
@@ -3847,7 +3847,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/control/sc_runtime.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "145/238",
+      "verbatim_line_share": "142/238",
       "transcription_candidates": []
     },
     {
@@ -3858,7 +3858,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/debug/sc_scope.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "70/154",
+      "verbatim_line_share": "67/154",
       "transcription_candidates": []
     },
     {
@@ -3946,7 +3946,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/fusion/sensor_fusion.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "140/287",
+      "verbatim_line_share": "137/287",
       "transcription_candidates": []
     },
     {

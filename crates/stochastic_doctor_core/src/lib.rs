@@ -96,6 +96,27 @@ pub unsafe extern "C" fn compute_scc_f64(
     scc_bytes(a, b)
 }
 
+/// SCC that the counted ones of two streams of `length` bits give (Alaghi & Hayes, 2013).
+///
+/// Both parts of the fraction are taken times the squared length, so they are
+/// whole numbers and rare events in long streams keep their correlation.
+/// Returns 0.0 when the streams share exactly as many ones as independent ones
+/// would; that includes empty streams and streams of equal bits.
+fn correlation_from_counts(ones_a: u64, ones_b: u64, ones_in_both: u64, length: u64) -> f64 {
+    let independent = u128::from(ones_a) * u128::from(ones_b);
+    let observed = u128::from(ones_in_both) * u128::from(length);
+    if observed > independent {
+        let most = u128::from(ones_a.min(ones_b)) * u128::from(length);
+        (observed - independent) as f64 / (most - independent) as f64
+    } else if observed < independent {
+        let shared = (u128::from(ones_a) + u128::from(ones_b)).saturating_sub(u128::from(length));
+        let least = shared * u128::from(length);
+        -((independent - observed) as f64 / (independent - least) as f64)
+    } else {
+        0.0
+    }
+}
+
 /// Pure Rust SCC on byte streams, normalizing every nonzero byte to one.
 pub fn scc_bytes(a: &[u8], b: &[u8]) -> f64 {
     let len = a.len();
@@ -103,38 +124,18 @@ pub fn scc_bytes(a: &[u8], b: &[u8]) -> f64 {
     if len == 0 {
         return 0.0;
     }
-    let n = len as f64;
-
-    let pa_count = popcount_bytes(a);
-    let pb_count = popcount_bytes(b);
-
     // Boolean conjunction, not bitwise intersection of raw nonbinary bytes.
     let and_count: usize = a
         .iter()
         .zip(b.iter())
         .map(|(&x, &y)| usize::from(x != 0 && y != 0))
         .sum();
-
-    let pa = pa_count as f64 / n;
-    let pb = pb_count as f64 / n;
-    let p_and = and_count as f64 / n;
-
-    let numerator = p_and - (pa * pb);
-    if numerator.abs() < 1e-12 {
-        return 0.0;
-    }
-
-    let denominator = if numerator > 0.0 {
-        pa.min(pb) - (pa * pb)
-    } else {
-        (pa * pb) - (pa + pb - 1.0).max(0.0)
-    };
-
-    if denominator.abs() < 1e-12 {
-        0.0
-    } else {
-        (numerator / denominator).clamp(-1.0, 1.0)
-    }
+    correlation_from_counts(
+        popcount_bytes(a) as u64,
+        popcount_bytes(b) as u64,
+        and_count as u64,
+        len as u64,
+    )
 }
 
 // ---------------------------------------------------------------------------
@@ -154,9 +155,6 @@ pub fn scc_packed(a: &[u64], b: &[u64], bit_length: usize) -> f64 {
     let Some(pb_count) = popcount_packed(b, bit_length) else {
         return f64::NAN;
     };
-    let n = bit_length as f64;
-    let pa = pa_count as f64 / n;
-    let pb = pb_count as f64 / n;
     let full_words = bit_length / 64;
     let mut and_count: u64 = a[..full_words]
         .iter()
@@ -168,24 +166,7 @@ pub fn scc_packed(a: &[u64], b: &[u64], bit_length: usize) -> f64 {
         and_count +=
             ((a[full_words] & b[full_words]) & ((1u64 << remainder) - 1)).count_ones() as u64;
     }
-    let p_and = and_count as f64 / n;
-
-    let numerator = p_and - (pa * pb);
-    if numerator.abs() < 1e-12 {
-        return 0.0;
-    }
-
-    let denominator = if numerator > 0.0 {
-        pa.min(pb) - (pa * pb)
-    } else {
-        (pa * pb) - (pa + pb - 1.0).max(0.0)
-    };
-
-    if denominator.abs() < 1e-12 {
-        0.0
-    } else {
-        (numerator / denominator).clamp(-1.0, 1.0)
-    }
+    correlation_from_counts(pa_count, pb_count, and_count, bit_length as u64)
 }
 
 /// C-FFI: SCC on packed u64 bitstreams.

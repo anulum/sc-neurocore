@@ -33,10 +33,9 @@
       "markers": {
         "app": [],
         "numeric": [
-          "numpy calls",
-          "multiplicative operators"
+          "numpy calls"
         ],
-        "operators": 12,
+        "operators": 5,
         "basis": "a"
       },
       "stubs": [
@@ -2282,7 +2281,7 @@
           "numpy calls",
           "multiplicative operators"
         ],
-        "operators": 15,
+        "operators": 10,
         "basis": "a"
       },
       "stubs": [
@@ -2290,7 +2289,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/sc_runtime.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "145/238",
+          "verbatim_line_share": "142/238",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -2299,7 +2298,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/control/sc_runtime.jl",
           "rule": "header",
-          "verbatim_line_share": "119/363",
+          "verbatim_line_share": "116/363",
           "loaders": [],
           "named_by": [],
           "declared": null
@@ -2590,7 +2589,7 @@
           "numpy calls",
           "multiplicative operators"
         ],
-        "operators": 26,
+        "operators": 19,
         "basis": "a"
       },
       "stubs": [
@@ -2598,7 +2597,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/sc_scope.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "70/154",
+          "verbatim_line_share": "67/154",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -2607,7 +2606,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/debug/sc_scope.jl",
           "rule": "header",
-          "verbatim_line_share": "63/296",
+          "verbatim_line_share": "61/296",
           "loaders": [],
           "named_by": [],
           "declared": null
@@ -2835,7 +2834,7 @@
       "markers": {
         "app": [],
         "numeric": [],
-        "operators": 9,
+        "operators": 2,
         "basis": null
       },
       "stubs": [
@@ -2843,7 +2842,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/bitstream.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "22/26",
+          "verbatim_line_share": "10/26",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -2852,7 +2851,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/edge/bitstream.jl",
           "rule": "header",
-          "verbatim_line_share": "28/65",
+          "verbatim_line_share": "17/65",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -4195,7 +4194,7 @@
           "numpy calls",
           "multiplicative operators"
         ],
-        "operators": 41,
+        "operators": 36,
         "basis": "a"
       },
       "stubs": [
@@ -4203,7 +4202,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/sensor_fusion.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "140/287",
+          "verbatim_line_share": "137/287",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -4212,7 +4211,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/fusion/sensor_fusion.jl",
           "rule": "header",
-          "verbatim_line_share": "132/406",
+          "verbatim_line_share": "129/406",
           "loaders": [],
           "named_by": [],
           "declared": null
@@ -9694,7 +9693,7 @@
         "numeric": [
           "numpy calls"
         ],
-        "operators": 8,
+        "operators": 4,
         "basis": "a"
       },
       "stubs": [
@@ -9702,7 +9701,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/diagnostics.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "53/89",
+          "verbatim_line_share": "48/89",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"

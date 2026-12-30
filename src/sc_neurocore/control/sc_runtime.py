@@ -14,7 +14,7 @@ injects Hamming(7,4) error-correcting codes without retraining.
 
 The adaptation policy mirrors the Rust ``ScDoctor`` from
 ``dynamic_adaptation/src/lib.rs`` while extending it with decorrelator
-switching and comprehensive logging.
+switching and a log of the adaptations.
 """
 
 from __future__ import annotations
@@ -27,8 +27,12 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
+from sc_neurocore.core.sc_correlation import estimate_scc
+
 
 class DecorrelatorType(Enum):
+    """Random source that keeps the bitstreams independent of each other."""
+
     LFSR = "lfsr"
     SOBOL = "sobol"
     HALTON = "halton"
@@ -45,6 +49,8 @@ DECORRELATOR_CASCADE = [
 
 
 class ECCMode(Enum):
+    """Code that protects a stored bitstream."""
+
     NONE = "none"
     PARITY = "parity"
     HAMMING = "hamming_7_4"
@@ -52,6 +58,8 @@ class ECCMode(Enum):
 
 
 class ActivityZone(Enum):
+    """Range of the share of ones in a bitstream."""
+
     IDLE = "idle"  # < 0.01
     LOW = "low"  # 0.01 – 0.05
     NORMAL = "normal"  # 0.05 – 0.5
@@ -85,6 +93,7 @@ class RuntimeConfig:
 
     @property
     def effective_length(self) -> int:
+        """Length in bits with the check bits of the enabled code."""
         if self.ecc_enabled:
             if self.ecc_mode == ECCMode.SECDED:
                 n_chunks = self.bitstream_length // 4
@@ -98,6 +107,7 @@ class RuntimeConfig:
         return self.bitstream_length
 
     def copy(self) -> RuntimeConfig:
+        """Return a configuration with the same values, to be changed on its own."""
         return RuntimeConfig(
             bitstream_length=self.bitstream_length,
             decorrelator=self.decorrelator,
@@ -141,20 +151,35 @@ class ActivityMonitor:
     ) -> Dict[str, Any]:
         """Record one observation.
 
-        Returns dict with current metrics. Mixed value types — numeric
-        fields plus `drift_detected: bool` and `activity_zone: str`, so
-        the annotation is ``dict[str, Any]`` rather than
-        ``dict[str, float]``.
+        Parameters
+        ----------
+        bitstream : np.ndarray[Any, Any]
+            The observed stream of zeros and ones.
+        reference : Optional[np.ndarray[Any, Any]], default=None
+            Stream to compare it with. Without one, or with one of another
+            length, the correlation counts as 0.
+
+        Returns
+        -------
+        Dict[str, Any]
+            The numbers ``density``, ``scc``, ``ema_scc`` and ``mean_density``,
+            whether ``drift_detected``, and the name of the ``activity_zone``.
+
+        Raises
+        ------
+        ValueError
+            If a reference of the same length is given and one of the two is
+            empty or holds a value other than 0 or 1. Nothing is recorded then.
         """
+        scc = 0.0
+        if reference is not None and len(reference) == len(bitstream):
+            scc = estimate_scc(np.ravel(bitstream), np.ravel(reference))
         density = float(np.mean(bitstream))
         self._density_history.append(density)
 
         zone = classify_activity(density)
         self._zone_history.append(zone)
 
-        scc = 0.0
-        if reference is not None and len(reference) == len(bitstream):
-            scc = self._compute_scc(bitstream, reference)
         self._scc_history.append(scc)
         self._ema_scc = self._alpha * scc + (1 - self._alpha) * self._ema_scc
 
@@ -167,34 +192,24 @@ class ActivityMonitor:
             "activity_zone": zone.value,
         }
 
-    def _compute_scc(self, a: np.ndarray[Any, Any], b: np.ndarray[Any, Any]) -> float:
-        a_f = a.astype(np.float64).flatten()
-        b_f = b.astype(np.float64).flatten()
-        pa = float(np.mean(a_f))
-        pb = float(np.mean(b_f))
-        p_and = float(np.mean(a_f * b_f))
-        num = p_and - pa * pb
-        if abs(num) < 1e-12:
-            return 0.0
-        denom = (min(pa, pb) - pa * pb) if num > 0 else (pa * pb - max(0.0, pa + pb - 1.0))
-        if abs(denom) < 1e-12:
-            return 0.0
-        return max(-1.0, min(1.0, num / denom))
-
     @property
     def mean_density(self) -> float:
+        """Mean share of ones in the window; 0.0 before the first observation."""
         return float(np.mean(list(self._density_history))) if self._density_history else 0.0
 
     @property
     def mean_scc(self) -> float:
+        """Mean correlation in the window; 0.0 before the first observation."""
         return float(np.mean(list(self._scc_history))) if self._scc_history else 0.0
 
     @property
     def drift_active(self) -> bool:
+        """Whether the smoothed correlation is further from zero than the threshold."""
         return abs(self._ema_scc) > self.drift_threshold
 
     @property
     def current_zone(self) -> ActivityZone:
+        """Zone of the last observation; ``NORMAL`` before the first one."""
         return self._zone_history[-1] if self._zone_history else ActivityZone.NORMAL
 
 
@@ -442,6 +457,7 @@ class RuntimeReport:
 
     @property
     def num_adaptations(self) -> int:
+        """Number of the changes of the configuration."""
         return len(self.adaptations)
 
     def adaptation_rate(self, last_n: int = 0) -> float:
@@ -454,6 +470,7 @@ class RuntimeReport:
         return len(recent) / max(1, min(last_n, self.total_observations))
 
     def summary(self) -> str:
+        """Return the counts, the last configuration and the uncorrectable errors as text."""
         lines = [
             f"Runtime Report: {self.total_observations} observations, {self.num_adaptations} adaptations",
         ]

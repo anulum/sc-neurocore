@@ -95,9 +95,29 @@ def test_mask_trailing_words_empty_input_is_stable() -> None:
     assert core_engine_bridge._mask_trailing_words([], 64) == []
 
 
-def test_python_scc_packed_degenerate_branches() -> None:
-    """Cover degenerate pure-Python SCC denominator branches."""
-    # A zero bit_length short-circuits to a zero correlation.
-    assert core_engine_bridge._python_scc_packed([], [], bit_length=0) == 0.0
-    # An under-counted bit_length pushes pa>1 so the denominator collapses to 0.
-    assert core_engine_bridge._python_scc_packed([0b11], [0b01], bit_length=1) == 0.0
+@pytest.mark.parametrize("length", [4_096, 999_986, 1_280_000])
+def test_rare_events_keep_their_correlation_in_long_streams(
+    native_bridge: ModuleType, plain_bridge: ModuleType, length: int
+) -> None:
+    """One event in each stream is enough to tell avoidance from coincidence on both paths."""
+    first, second = np.zeros((2, (length + 63) // 64), dtype=np.uint64)
+    first[0], second[-1] = 1, 1
+    for bridge in (native_bridge, plain_bridge):
+        correlation = bridge.sc_scc_packed_np
+        assert correlation(first, second, bit_length=length) == -1.0
+        assert correlation(~first, ~second, bit_length=length) == -1.0
+        assert correlation(first, first, bit_length=length) == 1.0
+        assert bridge.sc_scc_packed(first.tolist(), second.tolist(), bit_length=length) == -1.0
+
+
+def test_random_streams_have_the_same_correlation_on_both_paths(
+    native_bridge: ModuleType, plain_bridge: ModuleType
+) -> None:
+    """Sixty pairs of 200 bits with different shares of ones agree to the last bit."""
+    rng = np.random.default_rng(7)
+    shares = rng.random((60, 2, 1))
+    bits = (rng.random((60, 2, 256)) < shares).astype(np.uint8)
+    words = np.packbits(bits, axis=2, bitorder="little").view("<u8").astype(np.uint64)
+    answers = [plain_bridge.sc_scc_packed_np(a, b, bit_length=200) for a, b in words]
+    assert answers == [native_bridge.sc_scc_packed_np(a, b, bit_length=200) for a, b in words]
+    assert len(set(answers)) > 30 and all(-1.0 <= value <= 1.0 for value in answers)

@@ -33,6 +33,8 @@ from sc_neurocore.debug.sc_scope import compute_scc
 def correlation(a, b):
     return compute_scc(np.array(a, dtype=np.uint32), np.array(b, dtype=np.uint32))
 
+rare = np.zeros((2, 40_000), dtype=np.uint32)
+rare[0, 0] = rare[1, -1] = 1
 random = np.random.default_rng(42).integers(0, 2**32, size=(2, 40, 7), dtype=np.uint32)
 print(json.dumps({
     "package": find_spec("sc_neurocore.stochastic_doctor") is not None,
@@ -48,6 +50,8 @@ print(json.dumps({
         "less a third": correlation([0x0000FFFF], [0x00FFF000]),
         "dense": correlation([0x00FFFFFF], [0xFFFFFF00]),
         "three words": correlation([0x0000FFFF] * 3, [0x000FFF00] * 3),
+        "rare": correlation(*rare),
+        "rarely silent": correlation(*~rare),
         "random": [correlation(a, b) for a, b in zip(*random)],
     },
 }))
@@ -95,6 +99,9 @@ def answers(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
         # Two shares of 24/32 cannot have less than the 16/32 in common that they have.
         ("dense", -1.0),
         ("three words", 1 / 3),
+        # One event in each of two streams of 1,280,000 bits, at different places.
+        ("rare", -1.0),
+        ("rarely silent", -1.0),
     ],
 )
 def test_the_correlation_follows_from_the_counted_ones(

@@ -23,6 +23,8 @@ from typing import Any, Dict, List, Tuple
 
 import numpy as np
 
+from sc_neurocore.core.sc_correlation import estimate_scc
+
 
 class SensorModality(Enum):
     """Enumeration of the supported sensor modalities."""
@@ -128,19 +130,28 @@ class BitstreamDecorrelator:
         return flat.reshape(shape)
 
     def measure_scc(self, a: np.ndarray[Any, Any], b: np.ndarray[Any, Any]) -> float:
-        """Compute stochastic cross-correlation between two bitstreams."""
-        a_flat = a.flatten().astype(np.float64)
-        b_flat = b.flatten().astype(np.float64)
-        pa = float(np.mean(a_flat))
-        pb = float(np.mean(b_flat))
-        p_and = float(np.mean(a_flat * b_flat))
-        num = p_and - (pa * pb)
-        if abs(num) < 1e-12:
-            return 0.0
-        denom = (min(pa, pb) - pa * pb) if num > 0 else (pa * pb - max(0.0, pa + pb - 1.0))
-        if abs(denom) < 1e-12:
-            return 0.0
-        return max(-1.0, min(1.0, num / denom))
+        """Compute the stochastic cross-correlation between two bitstreams.
+
+        Parameters
+        ----------
+        a : np.ndarray[Any, Any]
+            Stream of zeros and ones in any shape.
+        b : np.ndarray[Any, Any]
+            Second stream, with the same number of elements.
+
+        Returns
+        -------
+        float
+            The correlation in [-1, 1]; 0.0 where it is not defined, as for a
+            stream of equal bits.
+
+        Raises
+        ------
+        ValueError
+            If a stream is empty or holds a value other than 0 or 1, or if the
+            streams differ in the number of their elements.
+        """
+        return estimate_scc(np.ravel(a), np.ravel(b))
 
 
 class CrossModalAttention:

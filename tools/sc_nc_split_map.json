@@ -237,6 +237,7 @@
     "license"
   ],
   "modules": {
+    "_bit_correlation": "SC-NC-CORE",
     "_hdf5": "SC-NC-CORE",
     "_host_identity": "SC-NC-CORE",
     "_host_memory": "SC-NC-CORE",

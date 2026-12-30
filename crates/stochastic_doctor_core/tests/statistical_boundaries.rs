@@ -29,6 +29,43 @@ fn packed_correlation_ignores_dirty_padding_and_extra_words() {
 }
 
 #[test]
+fn rare_events_keep_their_correlation_in_long_streams() {
+    // One event in each stream, at different places, is full avoidance.
+    let length = 1_280_000;
+    let (mut first, mut second) = (vec![0u8; length], vec![0u8; length]);
+    first[0] = 1;
+    second[length - 1] = 1;
+    assert_eq!(scc_bytes(&first, &second), -1.0);
+    assert_eq!(scc_bytes(&first, &first), 1.0);
+    let (mut words_a, mut words_b) = (vec![0u64; length / 64], vec![0u64; length / 64]);
+    words_a[0] = 1;
+    words_b[length / 64 - 1] = 1 << 63;
+    assert_eq!(scc_packed(&words_a, &words_b, length), -1.0);
+    assert_eq!(scc_packed(&words_a, &words_a, length), 1.0);
+    let silent = |words: &[u64]| words.iter().map(|word| !word).collect::<Vec<u64>>();
+    assert_eq!(
+        scc_packed(&silent(&words_a), &silent(&words_b), length),
+        -1.0
+    );
+}
+
+#[test]
+fn a_batch_keeps_the_correlation_of_rare_events() {
+    // The first two streams never share their one event, the third repeats the first.
+    let length = 1_280_000;
+    let mut streams = vec![0u8; 3 * length];
+    streams[0] = 1;
+    streams[length + 1] = 1;
+    streams[2 * length] = 1;
+    let mut correlations = [0.0; 9];
+    scc_batch_impl(&streams, 3, length, &mut correlations);
+    assert_eq!(
+        correlations,
+        [1.0, -1.0, 1.0, -1.0, 1.0, -1.0, 1.0, -1.0, 1.0]
+    );
+}
+
+#[test]
 fn packed_capacity_errors_return_nan() {
     assert!(scc_packed(&[0], &[0], 65).is_nan());
     let result = precision_packed(&[0], 65);

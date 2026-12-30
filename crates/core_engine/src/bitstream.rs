@@ -184,6 +184,27 @@ pub fn unpack(bs: &Bitstream) -> Vec<u8> {
     bits
 }
 
+/// SCC that the counted ones of two streams of `length` bits give (Alaghi & Hayes, 2013).
+///
+/// Both parts of the fraction are taken times the squared length, so they are
+/// whole numbers and rare events in long streams keep their correlation.
+/// Returns 0.0 when the streams share exactly as many ones as independent ones
+/// would; that includes empty streams and streams of equal bits.
+fn correlation_from_counts(ones_a: u64, ones_b: u64, ones_in_both: u64, length: u64) -> f64 {
+    let independent = u128::from(ones_a) * u128::from(ones_b);
+    let observed = u128::from(ones_in_both) * u128::from(length);
+    if observed > independent {
+        let most = u128::from(ones_a.min(ones_b)) * u128::from(length);
+        (observed - independent) as f64 / (most - independent) as f64
+    } else if observed < independent {
+        let shared = (u128::from(ones_a) + u128::from(ones_b)).saturating_sub(u128::from(length));
+        let least = shared * u128::from(length);
+        -((independent - observed) as f64 / (independent - least) as f64)
+    } else {
+        0.0
+    }
+}
+
 /// Stochastic Cross-Correlation (SCC) between two bitstreams.
 ///
 /// SCC = (P(A∧B) - P(A)*P(B)) / denominator, where denominator depends
@@ -193,38 +214,13 @@ pub fn unpack(bs: &Bitstream) -> Vec<u8> {
 /// -1.0 for maximally anti-correlated.
 pub fn scc(a: &Bitstream, b: &Bitstream) -> f64 {
     assert_eq!(a.length, b.length, "bitstream length mismatch");
-    let n = a.length as f64;
-    if n == 0.0 {
-        return 0.0;
-    }
-
-    let pa = a.popcount() as f64 / n;
-    let pb = b.popcount() as f64 / n;
-
     let and_count: u64 = a
         .data
         .iter()
         .zip(b.data.iter())
         .map(|(&x, &y)| (x & y).count_ones() as u64)
         .sum();
-    let p_and = and_count as f64 / n;
-
-    let numerator = p_and - (pa * pb);
-    if numerator.abs() < 1e-12 {
-        return 0.0;
-    }
-
-    let denominator = if numerator > 0.0 {
-        pa.min(pb) - (pa * pb)
-    } else {
-        (pa * pb) - (pa + pb - 1.0).max(0.0)
-    };
-
-    if denominator.abs() < 1e-12 {
-        0.0
-    } else {
-        (numerator / denominator).clamp(-1.0, 1.0)
-    }
+    correlation_from_counts(a.popcount(), b.popcount(), and_count, a.length as u64)
 }
 
 /// 16-bit LFSR encoder matching `engine::Lfsr16` semantics.
@@ -394,6 +390,40 @@ mod tests {
             (corr - (-1.0)).abs() < 1e-6,
             "SCC of anticorrelated streams should be -1.0, got {corr}"
         );
+    }
+
+    #[test]
+    fn scc_keeps_rare_events_in_long_streams() {
+        // One event in each stream, at different places, is full avoidance.
+        for words in [2, 20_000, 160_000] {
+            let mut first = vec![0u64; words];
+            let mut second = vec![0u64; words];
+            first[0] = 1;
+            second[words - 1] = 1 << 63;
+            let silent = |data: &[u64]| data.iter().map(|word| !word).collect::<Vec<u64>>();
+            let stream = |data: Vec<u64>| Bitstream::from_words(data, words * 64);
+            let (once, never) = (stream(silent(&first)), stream(silent(&second)));
+            let (first, second) = (stream(first), stream(second));
+            assert_eq!(scc(&first, &second), -1.0);
+            assert_eq!(scc(&once, &never), -1.0);
+            assert_eq!(scc(&first, &first), 1.0);
+        }
+    }
+
+    #[test]
+    fn scc_follows_the_counted_shares() {
+        // 16 and 12 of 32 bits: 8 in common are 1/16 above their product, of 3/16 at most.
+        let shares = |a: u64, b: u64| {
+            scc(
+                &Bitstream::from_words(vec![a], 32),
+                &Bitstream::from_words(vec![b], 32),
+            )
+        };
+        assert_eq!(shares(0x0000_FFFF, 0x000F_FF00), 1.0 / 3.0);
+        assert_eq!(shares(0x0000_FFFF, 0x00FF_F000), -1.0 / 3.0);
+        assert_eq!(shares(0x00FF_FFFF, 0xFFFF_FF00), -1.0);
+        assert_eq!(shares(0x0000_FFFF, 0x00FF_00FF), 0.0);
+        assert_eq!(scc(&Bitstream::zeros(0), &Bitstream::zeros(0)), 0.0);
     }
 
     #[test]

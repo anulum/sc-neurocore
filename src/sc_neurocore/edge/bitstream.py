@@ -18,6 +18,8 @@ from __future__ import annotations
 
 from numbers import Integral
 
+from sc_neurocore._bit_correlation import correlation_from_counts
+
 MASK32 = 0xFFFF_FFFF
 
 
@@ -109,22 +111,5 @@ def scc(a: list[int], b: list[int], bit_length: int) -> float:
         raise ValueError("packed input lengths must match")
     a = _logical_words(a, bit_length)
     b = _logical_words(b, bit_length)
-    if bit_length == 0:
-        return 0.0
-    n = float(bit_length)
-    pa = popcount_slice(a) / n
-    pb = popcount_slice(b) / n
-
     and_count = sum(popcount32(x & y) for x, y in zip(a, b))
-    p_and = and_count / n
-
-    num = p_and - (pa * pb)
-    if abs(num) < 1e-7:
-        return 0.0
-    # The Fréchet bounds max(pa + pb - 1, 0) <= p_and <= min(pa, pb) give denom >= |num|,
-    # and |num| >= 1e-7 here, so the denominator is never zero.
-    if num > 0.0:
-        denom = min(pa, pb) - (pa * pb)
-    else:
-        denom = (pa * pb) - max(pa + pb - 1.0, 0.0)
-    return max(-1.0, min(1.0, num / denom))
+    return correlation_from_counts(popcount_slice(a), popcount_slice(b), and_count, bit_length)

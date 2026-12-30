@@ -330,7 +330,6 @@
 "src/sc_neurocore/compiler/wide_function_units.py" = { DOC101 = 1, DOC103 = 1 }
 "src/sc_neurocore/compiler_service.py" = { D105 = 2, D202 = 9 }
 "src/sc_neurocore/compression/quantization.py" = { DOC105 = 2, DOC203 = 2 }
-"src/sc_neurocore/control/sc_runtime.py" = { D101 = 3, D102 = 8 }
 "src/sc_neurocore/conversion/ann_to_snn.py" = { DOC105 = 2, DOC501 = 2, DOC503 = 2 }
 "src/sc_neurocore/conversion/calibration.py" = { DOC105 = 1, DOC203 = 1 }
 "src/sc_neurocore/conversion/checkpoint_network.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC203 = 1, DOC605 = 1 }

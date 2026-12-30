@@ -117,8 +117,9 @@ $$
 \end{cases}
 $$
 
-:func:`scc` implements the case-split exactly; output is bounded in
-$[-1,\,+1]$.
+:func:`scc` implements the case-split exactly, in whole numbers from the
+counted ones, so events that are rare in a long stream keep their
+correlation; output is bounded in $[-1,\,+1]$.
 
 ### 1.4 LFSR-16 encoder
 

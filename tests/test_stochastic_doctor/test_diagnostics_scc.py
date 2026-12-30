@@ -54,3 +54,11 @@ class TestSCC(unittest.TestCase):
         less = np.array([1, 0, 0, 0, 1, 1, 1, 0], dtype=np.uint8)
         self.assertAlmostEqual(compute_scc(a, more), 0.5, places=12)
         self.assertAlmostEqual(compute_scc(a, less), -0.5, places=12)
+
+    def test_rare_events_keep_their_correlation_in_long_streams(self) -> None:
+        """One event in each stream of 1,280,000 bits tells avoidance from coincidence."""
+        first, second = np.zeros((2, 1_280_000), dtype=np.uint8)
+        first[0] = second[1] = 1
+        self.assertEqual(compute_scc(first, second), -1.0)
+        self.assertEqual(compute_scc(1 - first, 1 - second), -1.0)
+        self.assertEqual(compute_scc(first, first), 1.0)

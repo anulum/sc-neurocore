@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 from sc_neurocore.fusion.sensor_fusion import (
     BitstreamDecorrelator,
 )
@@ -66,19 +67,26 @@ class TestBitstreamDecorrelator:
         result = dec.decorrelate([stream])
         assert result[0].shape == (2, 4)
 
-    def test_scc_independent_streams_hit_numerator_floor(self) -> None:
+    def test_scc_of_silent_streams_is_zero(self) -> None:
         """Two all-zero streams have an SCC of zero."""
-        # Two all-zero streams give pa=pb=p_and=0, so the numerator collapses
-        # to the |num|<eps floor and the coefficient is defined as 0.
         dec = BitstreamDecorrelator()
         zeros = np.zeros(8, dtype=np.float64)
         assert dec.measure_scc(zeros, zeros) == 0.0
 
-    def test_scc_degenerate_denominator_returns_zero(self) -> None:
-        """Values that make the SCC denominator vanish give zero."""
-        # A non-binary stream breaks the bitstream invariant p_and<=min(pa,pb):
-        # for a=[1.5,0.5] (pa=1.0) the denominator min(pa,pb)-pa*pb is exactly 0
-        # while the numerator stays positive, exercising the |denom|<eps floor.
+    def test_scc_refuses_what_is_no_bitstream(self) -> None:
+        """Values other than 0 and 1, empty streams and unequal lengths have no SCC."""
         dec = BitstreamDecorrelator()
-        degenerate = np.array([1.5, 0.5], dtype=np.float64)
-        assert dec.measure_scc(degenerate, degenerate) == 0.0
+        with pytest.raises(ValueError, match="bits_a"):
+            dec.measure_scc(np.array([1.5, 0.5]), np.array([1.0, 0.0]))
+        with pytest.raises(ValueError, match="bits_a"):
+            dec.measure_scc(np.zeros(0), np.zeros(0))
+        with pytest.raises(ValueError, match="equal length"):
+            dec.measure_scc(np.zeros((2, 4)), np.zeros(4))
+
+    def test_scc_keeps_the_correlation_of_rare_events(self) -> None:
+        """One event in each stream of a million bits, at different places, gives minus one."""
+        first, second = np.zeros((2, 8, 160_000), dtype=np.uint8)
+        first[0, 0] = second[7, 5] = 1
+        dec = BitstreamDecorrelator()
+        assert dec.measure_scc(first, second) == -1.0
+        assert dec.measure_scc(first, first) == 1.0

@@ -102,8 +102,10 @@ $$
 \end{cases}
 $$
 
-and $0$ when $|p_{AB} - p_{A} p_{B}| < 10^{-12}$; the result is clamped to
-$[-1, +1]$.
+and $0$ when $p_{AB} = p_{A} p_{B}$, which includes streams of equal bits. The
+result lies in $[-1, +1]$. Both parts of the fraction are computed in whole
+numbers from the three popcounts and $L$, so events that are rare in a long
+stream keep their correlation.
 
 This is Alaghi & Hayes' original SC-correlation measure
 (Alaghi & Hayes, 2013) bounded in $[-1,+1]$: $+1$ = perfectly
