@@ -121,7 +121,7 @@ def test_coba_lif_formal_job_uses_enrolled_q2424_precision() -> None:
     from sc_neurocore.neurons.universal_dsl import UniversalNeuron
 
     rtl = UniversalNeuron.from_schema("coba_lif").to_verilog(
-        module_name="sc_cobalifneuron", data_width=48, fraction=24
+        module_name="sc_cobalifneuron", data_width=48, fraction=24, function_lowering="lut-v1"
     )
     committed = (catalogue / "sc_cobalifneuron.v").read_text(encoding="utf-8")
     assert committed == (rtl if rtl.endswith("\n") else rtl + "\n")
@@ -232,7 +232,7 @@ def test_adex_formal_carrier_retains_source_capacitance_and_curated_properties()
     from sc_neurocore.neurons.universal_dsl import UniversalNeuron
 
     expected = UniversalNeuron.from_schema("adex").to_verilog(
-        module_name="sc_adex", data_width=32, fraction=16
+        module_name="sc_adex", data_width=32, fraction=16, function_lowering="lut-v1"
     )
     assert result.rtl_path.read_text(encoding="utf-8") == expected.rstrip() + "\n"
     harness = result.formal_path.read_text(encoding="utf-8")

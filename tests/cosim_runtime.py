@@ -63,13 +63,20 @@ def verilog_spike_count_method(
     data_width: int,
     fraction: int,
     method: str,
+    *,
+    function_lowering: str = "v2",
 ) -> int:
     """Compile at ``method``/``(data_width, fraction)`` and simulate, returning spikes."""
     neuron = UniversalNeuron.from_schema(model_name, method_override=method)
     eq_neuron = neuron.to_equation_neuron()
     module_name = f"sc_{model_name}_{method}_q{data_width - fraction}_{fraction}"
 
-    verilog = neuron.to_verilog(module_name=module_name, data_width=data_width, fraction=fraction)
+    verilog = neuron.to_verilog(
+        module_name=module_name,
+        data_width=data_width,
+        fraction=fraction,
+        function_lowering=function_lowering,
+    )
     tb = generate_testbench(
         eq_neuron,
         module_name=module_name,

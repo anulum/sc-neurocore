@@ -29,11 +29,12 @@ MODULE = "sc_hodgkin_huxley"
 
 
 def _compiler_rtl() -> str:
-    """Emit the Hodgkin-Huxley schema with the catalogue precision."""
+    """Emit the Hodgkin-Huxley schema with the precision and the tables of the catalogue."""
     rtl = UniversalNeuron.from_schema("hodgkin_huxley").to_verilog(
         module_name=MODULE,
         data_width=32,
         fraction=16,
+        function_lowering="lut-v1",
     )
     return rtl if rtl.endswith("\n") else rtl + "\n"
 

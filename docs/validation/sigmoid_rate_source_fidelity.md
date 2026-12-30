@@ -69,13 +69,14 @@ within `5e-12` over a 256-step sign-changing input. The production equation
 compiler lowers the same schema to a Q32.32 Verilog module. Icarus Verilog
 co-simulation reads the public `r_out` and `spike_out` ports and establishes:
 
-- maximum absolute rate difference `0.014879114367180313`, below `0.016`;
+- maximum absolute rate difference `2.26e-8`, below `2.5e-8`;
 - every emitted rate remains in `[0, 1]`;
 - `spike_out` remains zero on every step, so positive rates are not recast as
   binary events.
 
-The state bound includes the 0.125-argument sigmoid and
-exponential-relative lookup-table quantisation. It is an H1 generated-RTL
+The state bound holds for the default `v2` function units. With the tables of
+`lut-v1`, which sample both functions every 0.125, the difference reaches
+0.0149. It is an H1 generated-RTL
 trajectory result, not bit identity for transcendental functions.
 
 ## Controlled benchmark

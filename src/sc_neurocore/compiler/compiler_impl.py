@@ -54,7 +54,7 @@ def compile_adaptive_precision(
     signed: bool = True,
     overflow: str = "saturate",
     rounding: str = "truncate",
-    function_lowering: str = "lut-v1",
+    function_lowering: str = "v2",
     random_precision: str = "standard",
 ) -> str:
     """Compile an EquationNeuron to dual-datapath adaptive-precision Verilog.

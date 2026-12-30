@@ -42,9 +42,10 @@ class TestTranscendentalCoSimulation:
         assert "'sd-" not in verilog  # no malformed negative literals
         assert _verilog_compiles(model_name, verilog)
 
-    def test_morris_lecar_lowers_cosh_to_a_lut(self) -> None:
-        """Morris-Lecar's cosh is lowered to a LUT, not left as an unsupported call."""
-        verilog = UniversalNeuron.from_schema("morris_lecar").to_verilog(
-            module_name="sc_morris_lecar"
-        )
-        assert "_cosh_lut" in verilog
+    def test_morris_lecar_lowers_cosh_in_both_modes(self) -> None:
+        """Morris-Lecar's cosh becomes a function unit, or a table where tables are chosen."""
+        model = UniversalNeuron.from_schema("morris_lecar")
+        units = model.to_verilog(module_name="sc_morris_lecar")
+        tables = model.to_verilog(module_name="sc_morris_lecar", function_lowering="lut-v1")
+        assert "v2 function unit: cosh" in units and "_cosh_lut" not in units
+        assert "_cosh_lut" in tables

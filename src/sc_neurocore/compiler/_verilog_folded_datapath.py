@@ -30,7 +30,7 @@ def compile_to_datapath(
     overflow: str = "saturate",
     rounding: str = "truncate",
     param_ports: Sequence[str] = (),
-    function_lowering: str = "lut-v1",
+    function_lowering: str = "v2",
     random_precision: str = "standard",
 ) -> str:
     """Compile an EquationNeuron to a **combinational** processing element.
@@ -74,7 +74,7 @@ def compile_to_datapath(
     The PE requires signed arithmetic. Products support ``"truncate"``,
     ``"nearest"`` and ``"bankers"``. Stochastic rounding requires a caller-owned
     LFSR that the PE lacks. The header records the Q format and the selected
-    ``function_lowering``, either ``"lut-v1"`` (default) or ``"v2"``.
+    ``function_lowering``, either ``"v2"`` (default) or ``"lut-v1"``.
     For ``randn()``, ``random_precision`` selects ``"standard"`` (default)
     or ``"exact"``, as for :func:`compile_to_verilog`.
     """

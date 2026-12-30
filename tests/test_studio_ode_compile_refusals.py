@@ -61,9 +61,6 @@ BLANKS: list[tuple[dict[str, Any], str]] = [
 #: One garbled field each, with the whole reason the caller must be given.
 REFUSALS: list[tuple[dict[str, Any], str]] = [
     ({"equations": [" ; "]}, "at least one equation is required"),
-    ({"equations": ["dv/dt = arctan(v)"]}, "Function 'arctan' needs function_lowering='v2'."),
-    ({"threshold": "softplus(v) > 1"}, "Function 'softplus' needs function_lowering='v2'."),
-    ({"reset": "v = atan2(v, v)"}, "Function 'atan2' needs function_lowering='v2'."),
     (
         {"equations": ["dv/dt = v != v"]},
         "Unsupported comparison: compiled comparisons require <, <=, > or >=",
@@ -121,10 +118,6 @@ REFUSALS: list[tuple[dict[str, Any], str]] = [
     (
         {"equations": ["dv/dt = v / 1e-320"]},
         "Division by this literal produces a non-finite reciprocal",
-    ),
-    (
-        {"equations": ["dv/dt = v ** 9"]},
-        "Only integer powers 2-8 and 1/2, 1/3 supported; other powers require v2",
     ),
     (
         {"equations": ["dv/dt = v[0]"]},
@@ -252,6 +245,35 @@ def test_a_refused_equation_compile_answers_422_with_its_reason_and_runs_no_job(
         assert response.status_code == 422, response.text
         assert response.json() == {"detail": reason}
         assert client.get("/api/studio/jobs").json() == before
+
+
+@pytest.mark.parametrize(
+    ("change", "unit"),
+    [
+        ({"equations": ["dv/dt = arctan(v)"]}, "arctan"),
+        ({"threshold": "softplus(v) > 1"}, "softplus"),
+        ({"reset": "v = atan2(v, v)"}, "atan2"),
+        ({"equations": ["dv/dt = v ** 9"]}, "power"),
+    ],
+)
+def test_functions_that_the_tables_lack_compile_by_default(
+    tmp_path: Path, change: dict[str, Any], unit: str
+) -> None:
+    """The editor's request names no lowering, and the default units compute these calls.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Test-owned jobs and audit location.
+    change : dict[str, Any]
+        The field that calls the function.
+    unit : str
+        The function unit in the generated circuit.
+    """
+    with studio_client(tmp_path) as client:
+        response = post_compile(client, {**VALID, **change})
+    assert response.status_code == 200, response.text
+    assert f"v2 function unit: {unit}" in response.json()["verilog"]
 
 
 @pytest.mark.parametrize(("change", "reason"), REFUSALS)

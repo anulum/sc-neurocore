@@ -148,7 +148,7 @@ feedback current, and the refractory pulse. The hand recurrence and schema
 runner agree on every state and event to `1e-13` over the enrolled varied-drive
 sequence.
 
-Generated RTL uses Q16.16 arithmetic plus the compiler's nonlinear LUTs and is
+Generated RTL uses Q16.16 arithmetic plus the compiler's `v2` function units and is
 therefore an explicit fixed-point approximation, not float bit equivalence. At
 `current=5.0` for 5,000 steps, float and RTL both emit 13 events. The first RTL
 event is within three steps of float; before the first event, the measured

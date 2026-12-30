@@ -11,7 +11,7 @@
 The Verilog emitter and the bit-true C/Rust kernel read the same tables
 (:mod:`sc_neurocore.compiler.expr_lut_tables`), so their co-simulation shows that
 the RTL equals the kernel, not that either equals the function. This module states
-the second relation for the current lowering, ``lut-v1``: for one function and one
+the second relation for the fixed tables, ``lut-v1``: for one function and one
 fixed-point format it reads the table exactly as the RTL indexes it
 (:func:`lut_read`) and compares every result with the function the Python model
 evaluates (:mod:`sc_neurocore.neurons.equation_namespace`).

@@ -514,30 +514,24 @@ def precision_compare(
         )
     parsed = _parse_word_format(q_format)
     data_width, fraction = parsed.total_bits, parsed.fraction_bits
-    if data_width < MIN_DATA_WIDTH:
+    if not MIN_DATA_WIDTH <= data_width <= MAX_DATA_WIDTH:
         raise _input_error("q_format", _word_width_reason(q_format, data_width))
     q = Q88(data_width=data_width, fraction=fraction, overflow=overflow, rounding=rounding)
     q_label = parsed.q_label
     neuron = _read_neuron(equations, threshold, reset, params, init, dt, detection)
     from sc_neurocore.compiler.intelligence.bit_true_kernel import kernel_arithmetic_contract
 
-    arithmetic_refusal = "fixed-point arithmetic configuration is unsupported"
-    if data_width > MAX_DATA_WIDTH:
-        arithmetic_refusal = _word_width_reason(q_format, data_width)
-    try:
-        # The draws (rand, randn, poisson, xi) are stated with their key and stream.
-        arithmetic = kernel_arithmetic_contract(
-            data_width=data_width,
-            fraction=fraction,
-            overflow=overflow,
-            rounding=rounding,
-            method=neuron.method,
-            random_draws=(
-                (neuron.random_seed, neuron.random_stream) if neuron.uses_random_draws else None
-            ),
-        )
-    except ValueError as exc:
-        raise _input_error("q_format", arithmetic_refusal) from exc
+    # The draws (rand, randn, poisson, xi) are stated with their key and stream.
+    arithmetic = kernel_arithmetic_contract(
+        data_width=data_width,
+        fraction=fraction,
+        overflow=overflow,
+        rounding=rounding,
+        method=neuron.method,
+        random_draws=(
+            (neuron.random_seed, neuron.random_stream) if neuron.uses_random_draws else None
+        ),
+    )
     # Each raw trace includes one drive sample alongside the scalar states at every step.
     raw_elements = (len(neuron.equations) + 1) * n_steps
     if raw_elements > RAW_ELEMENT_BUDGET:

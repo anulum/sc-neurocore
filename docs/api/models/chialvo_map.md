@@ -161,11 +161,12 @@ The paired `chialvo_map.toml` and `chialvo_map.json` schemas use
 `I=-0.05, 0, 0.01, 0.1, 1.0` over 100 iterations.
 
 Generated Q16.16 RTL preserves the corresponding event counts
-`0/2/3/0/1`. At the stable `I=-0.05, 0.1, 1.0` points, maximum absolute errors
-remain below `0.055` for `x` and `0.093` for `y`. At the oscillatory `I=0` and
-`I=0.01` points the exponential LUT phase-shifts four and six event positions,
-respectively, while retaining the total event counts. Event timing and full
-oscillatory trajectory identity are explicitly outside the claim.
+`0/2/3/0/1`, and with the default `v2` function units every event keeps its step.
+At the stable `I=-0.05, 0.1, 1.0` points, maximum absolute errors remain below
+`1.2e-4` for `x` and `4.5e-4` for `y`. At the oscillatory `I=0` and `I=0.01`
+points the exponential table of `lut-v1` shifts four and six event positions,
+respectively, while retaining the total event counts. Full oscillatory
+trajectory identity is explicitly outside the claim.
 
 The descriptor reaches science S5 and silicon H2 on that bounded evidence.
 The tracked Q8.8 core synthesizes to 117 coarse Yosys cells, including three

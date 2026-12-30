@@ -147,7 +147,7 @@ def test_four_state_reference_at_quantized_crossing() -> None:
 def test_four_state_rk4_registers(tmp_path: Path, stress: bool) -> None:
     """Check all candidates and outputs before and after every clock and reset."""
     rtl = UniversalNeuron.from_schema("sc_four_state_glif").to_verilog(
-        module_name="sc_four_state_glif", data_width=32, fraction=16
+        module_name="sc_four_state_glif", data_width=32, fraction=16, function_lowering="lut-v1"
     )
     shipped = Path(__file__).resolve().parents[1] / "hdl/formal/catalogue/sc_four_state_glif.v"
     assert shipped.read_bytes() == (rtl.rstrip() + "\n").encode()

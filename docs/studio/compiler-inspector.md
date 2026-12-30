@@ -50,7 +50,7 @@ The settings include:
 - Explicit immutable constants selected from the playground parameters.
 - Total scalar bits, fractional bits, signedness, overflow and rounding.
 - Global product pipeline stages or named product pipeline points.
-- The default `lut-v1` function profile and opt-in `v2` profile; normal-draw
+- The default `v2` function profile and the smaller `lut-v1` tables; normal-draw
   precision is selected explicitly.
 - Strict physical units for initial states, parameters, constants, timestep
   and the input drive. Unit declarations preserve the entered display units.

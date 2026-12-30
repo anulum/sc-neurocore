@@ -46,10 +46,12 @@ class TestSimpleKernelC:
         code = generate_bittrue_kernel("sc_lif", {"v": "I - v"})
         assert "int16_t I_t" in code
 
-    def test_transcendental_declares_table(self) -> None:
-        """Check that a ``tanh`` update declares a static C lookup table."""
-        code = generate_bittrue_kernel("sc_th", {"v": "tanh(v)"})
-        assert "static const int16_t _tanh_lut0" in code
+    def test_transcendental_declares_table_only_where_tables_are_chosen(self) -> None:
+        """Check that a ``tanh`` update computes a unit, or reads a static table with lut-v1."""
+        tables = generate_bittrue_kernel("sc_th", {"v": "tanh(v)"}, function_lowering="lut-v1")
+        assert "static const int16_t _tanh_lut0" in tables
+        units = generate_bittrue_kernel("sc_th", {"v": "tanh(v)"})
+        assert "_tanh_lut" not in units and "int64_t" in units
 
     def test_positive_modulo_uses_floor_remainder_helper(self) -> None:
         """Check that C modulo goes through the floor-remainder ``fxmod`` helper."""

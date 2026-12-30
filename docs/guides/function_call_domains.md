@@ -92,7 +92,7 @@ and a measured violation is refused.
 The measurements concern unit error on encoded arguments. They do not include
 input quantisation error, propagation through the model, state reachability,
 timing, synthesis area or board behaviour. The report does not specialise the
-generated datapath or change the `lut-v1` default. Legacy table calls retain
+generated datapath or change the chosen lowering. Legacy table calls retain
 their old grids. Banker product rounding is supported by the RTL; the
 generated bit-true C/Rust neuron kernel retains its existing refusal of that
 rounding policy.

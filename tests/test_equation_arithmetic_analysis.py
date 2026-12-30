@@ -242,7 +242,6 @@ def test_admission_precedes_proof_and_keeps_exact_endpoint_rounding() -> None:
         ("gain * I", "unbound equation name"),
         ("I.real", "unsupported arithmetic expression"),
         ("v == I", "fixed-point comparisons"),
-        ("hypot(I, v)", "requires function_lowering"),
     ],
 )
 def test_non_hardware_expressions_cannot_receive_a_proof(source: str, reason: str) -> None:
@@ -250,6 +249,17 @@ def test_non_hardware_expressions_cannot_receive_a_proof(source: str, reason: st
     model = EquationNeuron({"v": source}, method="map")
     with pytest.raises(ValueError, match=reason):
         analyse_arithmetic(model, _Q)
+
+
+def test_a_call_without_a_table_needs_the_function_units() -> None:
+    """The tables hold no hypot, so only the default units can receive an analysis."""
+    model = EquationNeuron({"v": "hypot(I, v)"}, method="map")
+    with pytest.raises(ValueError, match="requires function_lowering"):
+        analyse_arithmetic(model, _Q, function_lowering="lut-v1")
+    assert (
+        analyse_arithmetic(model, _Q).next_state["v"]
+        == analyse_arithmetic(model, _Q, function_lowering="v2").next_state["v"]
+    )
 
 
 def test_an_edited_model_does_not_reuse_a_previous_arithmetic_decision() -> None:

@@ -34,8 +34,8 @@ class TestEdgeCaseCoverage:
         verilog = compile_to_verilog(neuron)
         assert "_mul" in verilog  # chained multiplications for power 4
 
-    def test_power_9_raises(self) -> None:
-        """An integer power above eight is refused."""
+    def test_power_9_needs_the_function_units(self) -> None:
+        """The tables refuse an integer power above eight; the default power unit has it."""
         import pytest
 
         neuron = EquationNeuron(
@@ -44,7 +44,8 @@ class TestEdgeCaseCoverage:
             dt=0.1,
         )
         with pytest.raises(ValueError, match="Only integer powers"):
-            compile_to_verilog(neuron)
+            compile_to_verilog(neuron, function_lowering="lut-v1")
+        assert "v2 function unit: power" in compile_to_verilog(neuron)
 
     def test_sigmoid_in_equation_builder(self) -> None:
         """Exercise sigmoid function through equation builder step()."""

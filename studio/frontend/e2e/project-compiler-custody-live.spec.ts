@@ -212,7 +212,7 @@ test("catalogue compiler settings retain an unsupported saved choice", { tag: "@
   expect((await generate(page)).request).toMatchObject({ integrator: "rk4", q_format: "Q16.16" });
 });
 
-test("a compiled resonator shows each table error and retires it on an edit", {
+test("a compiled resonator shows the error of each function and retires it on an edit", {
   tag: "@installed-journey:compiler-function-accuracy",
 }, async ({ page, baseURL }) => {
   const origin = new URL(baseURL ?? "").origin;
@@ -243,21 +243,22 @@ test("a compiled resonator shows each table error and retires it on an edit", {
     const { request, rtl, sha256, contract } = await generate(page);
     expect(request).toMatchObject({ model_name: "ResonateAndFireNeuron", params: { omega }, q_format: qFormat });
     circuits.add(sha256);
-    expect(contract).toMatchObject({ q_format: qFormat, function_lowering: "lut-v1" });
+    expect(contract).toMatchObject({ q_format: qFormat, function_lowering: "v2" });
     const calls = contract?.function_calls ?? [];
     expect(calls).toHaveLength(6);
     const sine = calls.filter((call) => call.function === "sin");
     expect(sine.map((call) => call.location)).toEqual(["equation x", "equation y"]);
-    // Both operands fall in the first positive bin, whose sine table entry is zero.
+    // The unit rounds the sine of the one operand to the nearest code.
+    const exact = Math.sin(code / scale) * scale;
     for (const call of sine) {
       expect(call.accuracy?.max_error_at_inputs).toEqual([code / scale]);
-      expect(call.accuracy?.max_error).toBeCloseTo(Math.sin(code / scale), 12);
-      expect(call.accuracy?.max_error_lsb).toBeCloseTo(Math.sin(code / scale) * scale, 8);
+      expect(call.accuracy?.max_error).toBeCloseTo(Math.abs(Math.round(exact) - exact) / scale, 12);
+      expect(call.accuracy?.max_error_lsb).toBeCloseTo(Math.abs(Math.round(exact) - exact), 8);
     }
 
     const summary = report.locator("summary");
-    await expect(summary).toContainText(`${qFormat} · lut-v1`);
-    await expect(summary).toContainText("Error above 1 LSB");
+    await expect(summary).toContainText(`${qFormat} · v2`);
+    await expect(summary).not.toContainText("Error above 1 LSB");
     const simulations: string[] = [];
     const onRequest = (item: Request) => {
       const path = new URL(item.url()).pathname;
@@ -274,7 +275,7 @@ test("a compiled resonator shows each table error and retires it on an edit", {
       await expect(report).not.toHaveAttribute("open", "");
     }
     await summary.click();
-    await expect(report.getByText("--function-lowering v2", { exact: true })).toBeVisible();
+    await expect(report.getByText("--function-lowering v2", { exact: true })).toHaveCount(0);
     const rows = report.getByRole("listitem");
     await expect(rows).toHaveCount(6);
     for (const [i, call] of calls.entries()) {

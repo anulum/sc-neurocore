@@ -170,7 +170,8 @@ def test_public_expression_lowerer_refuses_unsupported_arithmetic(
 ) -> None:
     """Invalid public expressions fail explicitly against a genuine typed graph builder."""
     builder = ScGraphBuilder("invalid_expression")
-    arithmetic = EquationArithmetic(builder, Q88(16, fraction))
+    q = Q88(16, fraction, function_lowering="lut-v1")
+    arithmetic = EquationArithmetic(builder, q)
     bindings = {name: builder.input(name, "i16") for name in ("v", "I")}
     with pytest.raises(ValueError, match=message):
         EquationExpressions(arithmetic, bindings).lower(expression)

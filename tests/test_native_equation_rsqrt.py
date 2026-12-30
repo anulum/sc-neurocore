@@ -116,10 +116,12 @@ def test_native_root_refuses_wrong_call_signatures(expression: str) -> None:
         compile_to_ir(EquationNeuron({"v": expression}, method="map"), function_lowering="v2")
 
 
-def test_native_root_requires_v2_opt_in() -> None:
-    """Legacy source admission never substitutes an unimplemented reciprocal-root table."""
+def test_native_root_needs_the_function_units() -> None:
+    """Source admission never substitutes an unimplemented reciprocal-root table."""
+    model = EquationNeuron({"v": "rsqrt(I)"}, method="map")
     with pytest.raises(ValueError, match="needs function_lowering='v2'"):
-        compile_to_ir(EquationNeuron({"v": "rsqrt(I)"}, method="map"))
+        compile_to_ir(model, function_lowering="lut-v1")
+    assert compile_to_ir(model).graph.verify() is None
 
 
 def test_native_root_replays_dimensional_source() -> None:

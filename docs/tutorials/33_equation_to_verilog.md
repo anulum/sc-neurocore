@@ -50,26 +50,23 @@ header.
 
 ### Choose the function arithmetic
 
-The helper and the CLI default to `lut-v1`. Pass `v2` to use structured
-function units or to compile a function such as `softplus` that requires them.
+The helper and the CLI default to `v2`, which computes functions such as `exp`
+with structured function units. Pass `lut-v1` for fixed tables: the circuit is
+smaller, its errors are larger, and functions such as `softplus` are refused.
 The choice affects the generated hardware. The returned Python model still
-evaluates the original equation.
-
-If Studio's ODE editor reports `Function 'softplus' needs function_lowering='v2'.`,
-choose the Equation IR profile with `function_lowering` set to `v2` or pass
-`--function-lowering v2` on the command line. This choice applies to every
-function in the model, including functions supported in both modes.
+evaluates the original equation. It applies to every function in the model.
+Before version 5.0.0 the default was `lut-v1`.
 
 ```python
 trial, trial_verilog = equation_to_fpga(
-    "dv/dt = exp(I) - v", dt=1.0, module_name="trial", function_lowering="v2"
+    "dv/dt = exp(I) - v", dt=1.0, module_name="trial", function_lowering="lut-v1"
 )
 ```
 
 The equivalent CLI command writes `build/trial.v`.
 
 ```bash
-sc-neurocore compile "dv/dt = exp(I) - v" --module-name trial --function-lowering v2 -o build
+sc-neurocore compile "dv/dt = exp(I) - v" --module-name trial --function-lowering lut-v1 -o build
 ```
 
 The command says how far each function of the circuit is from the exact one, in units
@@ -82,7 +79,10 @@ argument can take, or says how many of them it tried:
   more closely; compare the spikes of both circuits with your model.
 ```
 
-An error of this size can change when a model fires. The
+Without `--function-lowering` the same line reads
+`largest error 0.00195 (0.5 LSB) at -6.23828`.
+
+An error of 13.1 can change when a model fires. The
 [co-simulation guide](../guides/cosimulation_guide.md) has a measured case: in 200
 steps at a drive of 20, `resonate_fire` fires 64 times in Python and with `v2` in
 Q16.16, and once with the tables.
@@ -200,9 +200,9 @@ for data_width, fraction in ((16, 8), (16, 12), (32, 16)):
 ```
 
 ```text
-// Fixed-point: Q8.8 (16-bit signed), function_lowering=lut-v1
-// Fixed-point: Q4.12 (16-bit signed), function_lowering=lut-v1
-// Fixed-point: Q16.16 (32-bit signed), function_lowering=lut-v1
+// Fixed-point: Q8.8 (16-bit signed), function_lowering=v2
+// Fixed-point: Q4.12 (16-bit signed), function_lowering=v2
+// Fixed-point: Q16.16 (32-bit signed), function_lowering=v2
 ```
 
 A non-zero `dt` that quantises to zero is rejected. Increase the fractional
@@ -376,8 +376,8 @@ error follows the function's conditioning, about `(1 + tan² x)·2π·2^-30`: 2.
 at Q16.16 where `|tan x| <= 100`. At 32-bit formats the exponential family is
 limited by the 30-bit internal fraction, a few LSB at the top of the range.
 [The v2 accuracy report](../validation/function_units_v2_accuracy.md) lists every
-unit and format. `lut-v1` remains the default. The `v2` units use 64-bit
-intermediates and coefficient tables, and 128-bit ones in the wide formats.
+unit and format. The `v2` units use 64-bit intermediates and coefficient tables,
+and 128-bit ones in the wide formats.
 
 To confirm the selected mode after compilation, look for the fixed-point
 header before the module declaration. With `--data-width 32 --fraction 12`
@@ -651,27 +651,27 @@ governor, and host load.
 
 | Workload | Median compile time |
 | --- | ---: |
-| Euler registered | 0.836436 ms |
-| Euler folded with parameter port | 0.874971 ms |
-| RK4 registered | 1.958950 ms |
-| Four-substep RK4 registered | 3.577361 ms |
-| Escape-rate registered | 5.923318 ms |
-| Square-root map registered | 0.634265 ms |
-| Negative half-LSB nearest map registered | 0.536245 ms |
-| Quadrant-aware angle map registered | 5.209811 ms |
-| Softplus exponential Euler registered | 24.917728 ms |
-| DPI Neuron Q32.32, Verilog | 14.325104 ms |
-| Medvedev Map Q32.32, Verilog | 10.317484 ms |
-| Morris–Lecar Q32.32, Verilog | 30.403246 ms |
-| Escape Rate Q32.32, Verilog | 10.792632 ms |
-| Escape Rate Q32.32, C | 13.813693 ms |
-| Escape Rate Q32.32, Rust | 12.690498 ms |
-| Poisson Q32.32, Verilog | 3.571073 ms |
-| Poisson Q32.32, C | 4.300368 ms |
-| Poisson Q32.32, Rust | 3.962132 ms |
+| Euler registered | 0.753917 ms |
+| Euler folded with parameter port | 0.806134 ms |
+| RK4 registered | 1.820891 ms |
+| Four-substep RK4 registered | 3.255401 ms |
+| Escape-rate registered | 9.945181 ms |
+| Square-root map registered | 1.408392 ms |
+| Negative half-LSB nearest map registered | 0.520194 ms |
+| Quadrant-aware angle map registered | 4.679933 ms |
+| Softplus exponential Euler registered | 22.435044 ms |
+| DPI Neuron Q32.32, Verilog | 13.470134 ms |
+| Medvedev Map Q32.32, Verilog | 10.092919 ms |
+| Morris–Lecar Q32.32, Verilog | 29.366958 ms |
+| Escape Rate Q32.32, Verilog | 10.174484 ms |
+| Escape Rate Q32.32, C | 13.033627 ms |
+| Escape Rate Q32.32, Rust | 13.181383 ms |
+| Poisson Q32.32, Verilog | 3.278363 ms |
+| Poisson Q32.32, C | 3.896067 ms |
+| Poisson Q32.32, Rust | 3.865805 ms |
 
 The run used an Intel Xeon E5-2640 server with 24 logical CPUs, 251.85 GiB of RAM
-and Python 3.14.10. The compiler ran on one logical CPU of the shared host.
+and Python 3.14.11. The compiler ran on one logical CPU of the shared host.
 The record holds the hardware, the governor, the
 frequency and the load of the host before and after the run.
 These measurements serve as local regression evidence.
@@ -712,7 +712,7 @@ on a spike. Both reset expressions read the integrated state before writeback.
 The default of 1.0 must fit the input word. Use 0.5 for Q1.15.
 
 `--data-width` and `--fraction` set the standard and pipelined formats,
-`--method` the integrator, `--function-lowering lut-v1|v2` the transcendental
+`--method` the integrator, `--function-lowering v2|lut-v1` the transcendental
 lowering, `--rng-seed` and `--random-stream` the key and stream of `rand()`,
 `randn()` and `poisson()`, `--random-precision exact` the exact `randn()`
 unit, and `--spike-value` a graded spike output. `--control-ports` and

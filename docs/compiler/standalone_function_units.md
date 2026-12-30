@@ -64,9 +64,8 @@ power-one-third lowering. Random draws and inline arithmetic constructs such
 as `rand`, `abs`, `clip` and `max` are not standalone catalogue entries and are
 refused.
 
-This API defaults to `function_lowering="v2"`. It does not change the legacy
-default of the existing equation compiler. Specify `"lut-v1"` explicitly to
-generate a legacy unit. Domain restrictions, table endpoints, range reduction,
+This API and the equation compiler default to `function_lowering="v2"`.
+Specify `"lut-v1"` explicitly to generate a legacy unit. Domain restrictions, table endpoints, range reduction,
 rounding and saturation remain those of the selected equation-compiler
 lowering; this wrapper introduces no new numerical approximation or accuracy
 guarantee.

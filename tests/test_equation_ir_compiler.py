@@ -81,7 +81,7 @@ def test_native_equation_source_uses_initial_state_and_preserves_live_state() ->
     assert source["model"]["reset"] == [["w", "v"], ["v", "0"]]
     assert source["model"]["rng_seed"] == (1 << 63) + 7
     assert source["model"]["random_stream"] == (1 << 31) + 9
-    assert source["numeric"]["function_lowering"] == "lut-v1"
+    assert source["numeric"]["function_lowering"] == "v2"
     assert first.graph.source_sha256 == hashlib.sha256(payload.encode()).hexdigest()
     restored = parse_ir(first.graph.to_text())
     assert restored.source_payload == payload

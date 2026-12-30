@@ -139,7 +139,7 @@ def test_unrepresentable_initial_state_is_an_input_error(client: TestClient, rou
         assert "more integer bits" in refused.value.message
 
 
-@pytest.mark.parametrize("denominator", ["sqrt(-1)", "sin(g)", "g * g"])
+@pytest.mark.parametrize("denominator", ["sqrt(-1)", "1 - cos(g)", "g * g"])
 def test_direct_zero_divisor_never_queues_a_job(client: TestClient, denominator: str) -> None:
     """Both direct routes return the precise Q8.8 refusal without creating a job."""
     payload = {"equations": [f"dv/dt = I / ({denominator})"], "params": {"g": 1 / 64}}
@@ -318,15 +318,13 @@ def test_precision_executes_folded_constants_in_a_narrow_word(
     ("expression", "reason"),
     [
         ("2**2", "literal 2"),
-        ("I**9", "require v2"),
-        ("I**I", "require v2"),
         ("I // 2", "literal 2"),
     ],
 )
-def test_precision_checks_power_bases_and_unsupported_operations(
+def test_precision_checks_stored_bases_and_shift_limits(
     client: TestClient, expression: str, reason: str
 ) -> None:
-    """Keep stored bases, unsupported powers and shift limits subject to admission."""
+    """Keep stored bases and shift limits subject to admission."""
     response = client.post(
         "/api/precision",
         json={
@@ -340,3 +338,23 @@ def test_precision_checks_power_bases_and_unsupported_operations(
     assert response.status_code == 422, response.text
     assert response.json()["detail"]["field"] == "equations"
     assert reason in response.json()["detail"]["reason"]
+
+
+@pytest.mark.parametrize(("expression", "power"), [("I**9", 0.5**9), ("I**I", 0.5**0.5)])
+def test_precision_computes_general_powers_with_the_default_units(
+    client: TestClient, expression: str, power: float
+) -> None:
+    """The fixed-point trajectory follows a power that the tables refuse."""
+    response = client.post(
+        "/api/precision",
+        json={
+            "equations": [f"dv/dt = {expression}"],
+            "dt": 0.125,
+            "duration": 0.25,
+            "current": 0.5,
+            "q_format": "Q2.14",
+        },
+    )
+    assert response.status_code == 200, response.text
+    fixed = response.json()["fixed_result"]["states"]["v"]
+    assert fixed == pytest.approx([0.125 * power, 0.25 * power], abs=2 * 2.0**-14)

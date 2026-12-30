@@ -1263,7 +1263,7 @@
             "type": "integer"
           },
           "function_lowering": {
-            "default": "lut-v1",
+            "default": "v2",
             "enum": [
               "lut-v1",
               "v2"

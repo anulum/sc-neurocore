@@ -11,8 +11,8 @@
 :func:`model_guarantee_summary` uses the classes of
 :data:`~sc_neurocore.compiler.guarantee_summary.GUARANTEE_CLASSES`: the
 co-simulation is ``CO-SIMULATED ONLY``; the model's catalogue formal job
-(:func:`formal_guarantee`) is ``FORMAL`` only when its RTL file is
-byte-identical to the emitted RTL, ``PROVEN AT OTHER PARAMETERS`` otherwise,
+(:func:`formal_guarantee`) is ``FORMAL`` only when its RTL file holds the
+emitted circuit byte for byte, ``PROVEN AT OTHER PARAMETERS`` otherwise,
 and ``NONE`` when the model has no job. No formal job is run here. The
 readiness labels (:func:`readiness_labels`) come from the sealed
 ``verified_readiness.json``. The hardware path's guarantee stage consumes this
@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -35,6 +36,7 @@ from sc_neurocore.studio.readiness_seal import SEAL_PATH, sealed_detail
 MODEL_GUARANTEE_SCHEMA_VERSION = "sc-neurocore.studio.model-guarantee-summary.v1"
 
 _FORMAL_COMPARED = (("module", "module"), ("profile", "schema"), ("q_format", "q_format"))
+_HEADER_LOWERING = re.compile(rb"^(// Fixed-point: .*, function_lowering=)(\S+)$", re.MULTILINE)
 
 
 def model_guarantee_summary(
@@ -104,6 +106,12 @@ def model_guarantee_summary(
     }
 
 
+def _header_lowering(rtl: bytes) -> bytes | None:
+    """Return the function lowering that the comment above a compiled module names."""
+    found = _HEADER_LOWERING.search(rtl)
+    return None if found is None else found.group(2)
+
+
 def formal_guarantee(
     model_name: str,
     verilog: str,
@@ -117,7 +125,9 @@ def formal_guarantee(
     covers this RTL only when its RTL file holds exactly the bytes the catalogue
     emitter (``tools/emit_catalogue_formal.py``) writes for this RTL: the
     compiler's text, terminated by one newline when it does not end with one.
-    Both digests are recorded.
+    The comment above the module names the function lowering. For the comparison
+    it takes the job's name: a circuit that depends on the lowering differs in its
+    body, and every other circuit is the same in both. Both digests are recorded.
 
     Parameters
     ----------
@@ -162,6 +172,11 @@ def formal_guarantee(
     job_bytes = job_rtl.read_bytes() if job_rtl.is_file() else None
     rtl_bytes = verilog.encode("utf-8")
     as_written = (verilog if verilog.endswith("\n") else verilog + "\n").encode("utf-8")
+    job_lowering = None if job_bytes is None else _header_lowering(job_bytes)
+    run_lowering = _header_lowering(as_written)
+    renamed = None not in (job_lowering, run_lowering) and job_lowering != run_lowering
+    if renamed:
+        as_written = _HEADER_LOWERING.sub(rb"\g<1>" + job_lowering, as_written, count=1)
     identical = job_bytes == as_written
     proved = {"module": job["module"], "profile": job["profile"], "q_format": job["q_format"]}
     differs = [
@@ -183,7 +198,14 @@ def formal_guarantee(
         }
     if identical:
         reason = "the job's RTL file is byte-identical to the emitted RTL as the emitter writes it"
+        if renamed:
+            reason += (
+                ", apart from the function lowering that its comment names; "
+                "nothing in this circuit depends on it"
+            )
     else:
+        if renamed:
+            differs.append("function_lowering")
         reason = "the job's RTL file differs from the emitted RTL" + (
             f" (differs: {', '.join(differs)})" if differs else ""
         )

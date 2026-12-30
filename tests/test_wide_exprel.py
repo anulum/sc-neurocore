@@ -176,9 +176,11 @@ def test_catalogue_exprel_quotients_replay(
         )
         if width <= 32:
             word = _q_input(current, width, fraction)
-            assert replay == _c_trace(model, module, word, steps, width, fraction, tmp_path)
+            assert replay == _c_trace(
+                model, module, word, steps, width, fraction, tmp_path, function_lowering=lowering
+            )
             assert replay == _legacy_rust_trace(
-                model, module, word, steps, width, fraction, tmp_path
+                model, module, word, steps, width, fraction, tmp_path, function_lowering=lowering
             )
 
 

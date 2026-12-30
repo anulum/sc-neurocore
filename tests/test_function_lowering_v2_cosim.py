@@ -210,13 +210,14 @@ def test_euler_neuron_with_units_in_the_drift() -> None:
     assert rtl == c
 
 
-def test_lut_v1_default_is_unchanged() -> None:
-    """Without ``function_lowering`` the RTL is the lut-v1 RTL, byte for byte."""
+def test_function_units_are_the_default() -> None:
+    """Without ``function_lowering`` the RTL is the v2 RTL, byte for byte."""
     neuron = EquationNeuron(equations={"v": "tanh(I)"}, state={"v": 0.0}, dt=1.0, method="map")
     assert compile_to_verilog(neuron, "m") == compile_to_verilog(
-        neuron, "m", function_lowering="lut-v1"
+        neuron, "m", function_lowering="v2"
     )
-    assert "v2 function unit" in compile_to_verilog(neuron, "m", function_lowering="v2")
+    assert "v2 function unit" in compile_to_verilog(neuron, "m")
+    assert "v2 function unit" not in compile_to_verilog(neuron, "m", function_lowering="lut-v1")
 
 
 def test_unknown_lowering_is_refused() -> None:
@@ -230,7 +231,7 @@ def test_sinh_needs_v2() -> None:
     """``sinh`` has no lut-v1 table and is refused there with the remedy named."""
     neuron = EquationNeuron(equations={"v": "sinh(I)"}, state={"v": 0.0}, dt=1.0, method="map")
     with pytest.raises(ValueError, match="needs function_lowering='v2'"):
-        compile_to_verilog(neuron, "m")
+        compile_to_verilog(neuron, "m", function_lowering="lut-v1")
 
 
 def test_wide_words_are_refused_for_v2() -> None:

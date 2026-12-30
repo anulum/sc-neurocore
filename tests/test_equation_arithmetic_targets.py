@@ -155,7 +155,8 @@ def test_all_drives_across_the_four_generated_targets(mode: str, tmp_path: Path)
 def test_wide_reset_loss_matches_rtl_even_without_an_integer_mirror(tmp_path: Path) -> None:
     """Observe the negative rail where the LUT-mode integer mirror stops at 32 bits."""
     model = EquationNeuron({"v": "1073741824 * 2"}, method="map")
-    contract = hardware_numeric_contract(model, QFormat(32, 32))
+    assert hardware_numeric_contract(model, QFormat(32, 32)).arithmetic is not None
+    contract = hardware_numeric_contract(model, QFormat(32, 32), function_lowering="lut-v1")
     assert contract.arithmetic is None and "128-bit intermediate" in contract.mirror_refusal
     report = contract.arithmetic_analysis
     assert report is not None and report.verdict == "witnessed_loss"

@@ -34,6 +34,7 @@ def _compiler_rtl() -> str:
         module_name=MODULE,
         data_width=32,
         fraction=16,
+        function_lowering="lut-v1",
     )
     return rtl if rtl.endswith("\n") else rtl + "\n"
 

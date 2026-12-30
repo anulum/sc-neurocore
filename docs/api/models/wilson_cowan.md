@@ -121,14 +121,14 @@ for the evidence matrix and reproduction commands.
 
 ## Hardware boundary
 
-The paired schemas generate a Q32.32 RK4 datapath with lookup-table exponential
-terms. A fail-closed Icarus/Verilog co-simulation drives 96 mixed excitatory
+The paired schemas generate a Q32.32 RK4 datapath with the default `v2` function
+units for the exponential terms. A fail-closed Icarus/Verilog co-simulation drives 96 mixed excitatory
 inputs through the public `e_out`, `i_out`, and `spike_out` ports. Both coupled
-rates remain in the declared state envelope and within `0.021` absolute error
+rates remain in the declared state envelope and within `6e-9` absolute error
 of the maintained floating-point trajectory; the event output remains silent.
 
-This is H1 co-simulation evidence only. Lookup-table and fixed-point
-quantisation explain the bounded, non-bit-exact result. No formal equivalence,
+This is H1 co-simulation evidence only. Fixed-point quantisation explains the
+bounded, non-bit-exact result; the tables of `lut-v1` stay within `0.021`. No formal equivalence,
 synthesis, timing, device, PPA, or production-throughput claim is made.
 
 ## Reference

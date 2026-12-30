@@ -209,7 +209,7 @@ class EquationIRProfile(BaseModel):
     rounding: Literal["truncate", "nearest", "bankers"] = "truncate"
     pipeline_stages: Annotated[int, Field(strict=True, ge=0)] = 0
     pipeline_points: list[NonemptyText] = Field(default_factory=list)
-    function_lowering: Literal["lut-v1", "v2"] = "lut-v1"
+    function_lowering: Literal["lut-v1", "v2"] = "v2"
     random_precision: Literal["standard", "exact"] = "standard"
 
     @model_validator(mode="after")

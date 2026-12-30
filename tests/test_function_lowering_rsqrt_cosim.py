@@ -101,14 +101,15 @@ def test_compilers_refuse_wrong_call_signatures(expression: str) -> None:
         compile_to_verilog(EquationNeuron({"v": expression}, method="map"), function_lowering="v2")
 
 
-def test_v2_opt_in_and_public_numeric_contract() -> None:
-    """The unchanged legacy default refuses the new unit and v2 states its positive domain."""
+def test_tables_refuse_rsqrt_and_the_default_states_its_positive_domain() -> None:
+    """The fixed tables hold no reciprocal root; the default unit names the domain it was tried on."""
     model = EquationNeuron({"v": "rsqrt(I)"}, method="map")
     with pytest.raises(ValueError, match="needs function_lowering='v2'"):
-        compile_to_verilog(model)
+        compile_to_verilog(model, function_lowering="lut-v1")
+    assert "v2 function unit: rsqrt" in compile_to_verilog(model)
     for language in ("c", "rust"):
         with pytest.raises(ValueError, match="needs function_lowering='v2'"):
-            emit_c_fixed_expr("rsqrt(I)", {}, {}, Q88(), lang=language)
+            emit_c_fixed_expr("rsqrt(I)", {}, {}, Q88(function_lowering="lut-v1"), lang=language)
     contract = hardware_numeric_contract(model, QFormat(4, 4), function_lowering="v2")
     assert len(contract.function_units) == 1
     unit = contract.function_units[0]

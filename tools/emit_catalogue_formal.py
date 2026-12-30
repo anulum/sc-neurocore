@@ -781,10 +781,12 @@ def _emit_schema(
 
     neuron = UniversalNeuron.from_schema(schema)
     data_width, fraction = PRECISION_BY_SCHEMA.get(schema, DEFAULT_PRECISION)
+    # The recorded jobs prove the circuits with the fixed tables.
     rtl = neuron.to_verilog(
         module_name=MODULE_NAME_BY_SCHEMA.get(schema),
         data_width=data_width,
         fraction=fraction,
+        function_lowering="lut-v1",
     )
     ports = _parse_module_ports(rtl)
     module = ports.name

@@ -95,25 +95,27 @@ class TestCoSimulation:
 @pytest.mark.parametrize(
     ("profile", "fraction", "mode"),
     [
-        ("lif", 8, None),
-        ("lapicque", 8, None),
-        ("sc_lapicque_lif", 8, None),
-        ("quadratic_if", 8, None),
-        ("izhikevich", 16, None),
-        ("resonate_fire", 8, None),
-        ("perfect_integrator", 8, None),
-        ("perfect_integrator", 16, None),
-        ("resonate_fire", 16, None),
+        ("lif", 8, "v2"),
+        ("lapicque", 8, "v2"),
+        ("sc_lapicque_lif", 8, "v2"),
+        ("quadratic_if", 8, "v2"),
+        ("izhikevich", 16, "v2"),
+        ("resonate_fire", 8, "v2"),
+        ("perfect_integrator", 8, "v2"),
+        ("perfect_integrator", 16, "v2"),
         ("resonate_fire", 16, "v2"),
+        ("lapicque", 8, "lut-v1"),
+        ("resonate_fire", 8, "lut-v1"),
+        ("resonate_fire", 16, "lut-v1"),
     ],
 )
-def test_guide_event_vectors(profile: str, fraction: int, mode: str | None, tmp_path: Path) -> None:
+def test_guide_event_vectors(profile: str, fraction: int, mode: str, tmp_path: Path) -> None:
     """Reproduce each published count and event mismatch from independently reset runs."""
     guide = Path(__file__).resolve().parents[1] / "docs/guides/cosimulation_guide.md"
     lines = guide.read_text(encoding="utf-8").splitlines()
     currents = (0, 1, 5, 10, 20, 50)
     assert "| Schema | Format | " + " | ".join(f"I={i}" for i in currents) + " |" in lines
-    label = f"Q{fraction}.{fraction}" + (f" {mode}" if mode else "")
+    label = f"Q{fraction}.{fraction}" + (" lut-v1" if mode == "lut-v1" else "")
     cells = [f"`{profile}`", label]
     for current in currents:
         model = UniversalNeuron.from_schema(profile)
@@ -130,7 +132,7 @@ def test_guide_event_vectors(profile: str, fraction: int, mode: str | None, tmp_
         expected = [model.step(I=current) for _ in range(200)]
         observed = [int(row[0]) for row in rows]
         differences = sum(a != b for a, b in zip(expected, observed, strict=True))
-        if mode == "v2":
+        if (profile, fraction, mode) == ("resonate_fire", 16, "v2"):
             assert observed == expected
         cells.append(f"{sum(expected)}/{sum(observed)}/{differences}")
     assert "| " + " | ".join(cells) + " |" in lines

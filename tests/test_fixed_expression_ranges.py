@@ -159,7 +159,10 @@ def test_a_new_unit_is_not_folded_as_a_legacy_table() -> None:
     assert (domain.minimum, domain.maximum) == (-128, 127) and domain.notes
     with pytest.raises(ValueError, match="v2"):
         compile_to_verilog(
-            EquationNeuron({"v": "arctan(.5)"}, method="map"), data_width=8, fraction=4
+            EquationNeuron({"v": "arctan(.5)"}, method="map"),
+            data_width=8,
+            fraction=4,
+            function_lowering="lut-v1",
         )
 
 

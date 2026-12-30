@@ -475,8 +475,8 @@ def test_cpp_distinguishes_a_boolean_target_limit_from_numeric_operands() -> Non
 
 
 @pytest.mark.parametrize("name", sorted(V2_ONLY_FUNCTIONS))
-def test_v2_only_functions_require_an_explicit_profile(name: str) -> None:
-    """Check the default refusal and explicit opt-in across fixed-point targets.
+def test_the_tables_refuse_functions_that_only_units_have(name: str) -> None:
+    """Check the refusal of the tables and the default units across fixed-point targets.
 
     Parameters
     ----------
@@ -488,12 +488,14 @@ def test_v2_only_functions_require_an_explicit_profile(name: str) -> None:
     reason = f"Function '{name}' needs function_lowering='v2'"
     for emit in (compile_to_verilog, compile_to_datapath, compile_to_ir):
         with pytest.raises(AuthoredRefusal, match=reason):
-            emit(model)
-        assert emit(model, function_lowering="v2")
+            emit(model, function_lowering="lut-v1")
+        assert emit(model)
     for language in ("c", "rust"):
         with pytest.raises(AuthoredRefusal, match=reason):
-            generate_bittrue_kernel_from_neuron(model, language=language)
-        assert generate_bittrue_kernel_from_neuron(model, language=language, function_lowering="v2")
+            generate_bittrue_kernel_from_neuron(
+                model, language=language, function_lowering="lut-v1"
+            )
+        assert generate_bittrue_kernel_from_neuron(model, language=language)
 
 
 @pytest.mark.parametrize("mode", ["lut-v1", "v2"])

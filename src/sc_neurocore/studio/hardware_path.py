@@ -752,7 +752,7 @@ def _guarantee_stage(
     if formal["class"] == "FORMAL":
         job = formal["job"]
         boundary["establishes"].append(
-            f"the RTL is byte-identical to the RTL of catalogue formal job {job['module']}, "
+            f"the circuit is byte-identical to the RTL of catalogue formal job {job['module']}, "
             f"whose {job['claim']} at depth {job['depth']} the inventory records; the job "
             "was not run here"
         )

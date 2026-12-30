@@ -32,7 +32,7 @@ from sc_neurocore_engine.ir import ScGraphBuilder
 def test_native_legacy_domains_execute_endpoint_clamps(function: str, tmp_path: Path) -> None:
     """Persisted native lookup graphs retain negative, zero, interior and upper endpoints."""
     builder = ScGraphBuilder("native_program")
-    arithmetic = EquationArithmetic(builder, Q88(16, 8))
+    arithmetic = EquationArithmetic(builder, Q88(16, 8, function_lowering="lut-v1"))
     expression = EquationExpressions(arithmetic, {"I": builder.input("arg", "i64")})
     result = expression.lower(f"{function}(I)")
     builder.output("result", builder.word_resize(result, "i64"))
@@ -75,7 +75,7 @@ def test_fractional_root_source_survives_public_native_replay(
 def test_native_function_without_a_legacy_table_requires_v2() -> None:
     """The public expression lowerer refuses a v2-only function under the legacy contract."""
     builder = ScGraphBuilder("legacy_function_refusal")
-    arithmetic = EquationArithmetic(builder, Q88(16, 8))
+    arithmetic = EquationArithmetic(builder, Q88(16, 8, function_lowering="lut-v1"))
     source = builder.input("I", "i16")
     with pytest.raises(ValueError, match="needs function_lowering='v2'"):
         EquationExpressions(arithmetic, {"I": source}).lower("sinh(I)")

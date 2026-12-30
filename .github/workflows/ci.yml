@@ -2444,7 +2444,7 @@ jobs:
             tests/test_studio_compiler_sv_emit.py::test_compiled_divisor_refusal_points_to_the_authored_field \
             tests/test_studio_compiler_sv_emit.py::test_precision_reports_the_first_bad_operand_and_keeps_all_reasons \
             tests/test_studio_compiler_sv_emit.py::test_precision_executes_folded_constants_in_a_narrow_word \
-            tests/test_studio_compiler_sv_emit.py::test_precision_checks_power_bases_and_unsupported_operations \
+            tests/test_studio_compiler_sv_emit.py::test_precision_checks_stored_bases_and_shift_limits \
             tests/test_studio_event_detection.py::test_the_compiler_and_the_comparison_follow_the_rule \
             tests/test_studio_event_detection.py::test_crossings_are_refused_beside_a_reset \
             tests/test_studio_event_detection.py::test_an_unknown_rule_and_an_unreadable_reset_are_named \

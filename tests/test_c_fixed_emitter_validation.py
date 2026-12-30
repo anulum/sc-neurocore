@@ -32,9 +32,12 @@ class TestValidation:
             emit_c_fixed_expr("v", {"v": "s->v"}, {}, Q, lang="go")
 
     def test_word_too_wide_raises(self) -> None:
-        """A word whose product needs more than 64 bits is refused."""
+        """The tables refuse a word whose product needs more than 64 bits; the units take it."""
+        tables = Q88(data_width=40, fraction=8, function_lowering="lut-v1")
         with pytest.raises(ValueError, match="2\\*data_width <= 64"):
-            emit_c_fixed_expr("v", {"v": "s->v"}, {}, Q88(data_width=40, fraction=8))
+            emit_c_fixed_expr("v", {"v": "s->v"}, {}, tables)
+        units = Q88(data_width=40, fraction=8)
+        assert emit_c_fixed_expr("v", {"v": "s->v"}, {}, units)[0] == "((__int128)(s->v))"
 
     def test_q16_16_supported(self) -> None:
         """Q16.16 products fit the 64-bit intermediate and are emitted."""

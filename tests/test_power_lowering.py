@@ -202,10 +202,14 @@ def test_direct_fixed_expression_preserves_large_integer_parity(tmp_path: Path) 
 
 
 @pytest.mark.parametrize("expression", ["I**-3", "I**1.5", "I**9", "I**I"])
-def test_legacy_default_keeps_general_power_refusals(expression: str) -> None:
-    """General fixed-point powers require the explicit v2 opt-in on each public surface."""
+def test_the_tables_refuse_general_powers(expression: str) -> None:
+    """General fixed-point powers need the function units on each public surface."""
+    model = EquationNeuron({"v": expression}, method="map")
+    tables = Q88(function_lowering="lut-v1")
     with pytest.raises(AuthoredRefusal, match="Only integer powers"):
-        compile_to_verilog(EquationNeuron({"v": expression}, method="map"))
+        compile_to_verilog(model, function_lowering="lut-v1")
+    assert "v2 function unit: power" in compile_to_verilog(model)
     for language in ("c", "rust"):
         with pytest.raises(AuthoredRefusal, match="Only integer powers"):
-            emit_c_fixed_expr(expression, {}, {}, Q88(), lang=language)
+            emit_c_fixed_expr(expression, {}, {}, tables, lang=language)
+        assert emit_c_fixed_expr(expression, {}, {}, Q88(), lang=language)

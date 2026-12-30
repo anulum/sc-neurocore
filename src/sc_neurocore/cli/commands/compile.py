@@ -86,9 +86,9 @@ def add_compile_commands(
     )
     equation.add_argument(
         "--function-lowering",
-        choices=["lut-v1", "v2"],
-        default="lut-v1",
-        help="Transcendental lowering: fixed tables (lut-v1) or v2 function units",
+        choices=["v2", "lut-v1"],
+        default="v2",
+        help="Transcendental lowering: function units (v2) or smaller fixed tables (lut-v1)",
     )
     equation.add_argument(
         "--random-precision",

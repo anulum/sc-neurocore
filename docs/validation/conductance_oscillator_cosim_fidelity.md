@@ -90,15 +90,17 @@ band: the emitted datapath produces the identical spike count at Q16.16, Q24.24,
 and Q32.32. The limiting factor is the resolution of the hardware transcendental
 look-up tables, not the number of fraction bits.
 
-The emitter (`compiler.verilog_expr_emitter`) lowers `exp`, `exprel`, `tanh`,
-and `cosh` through 256-entry look-up tables sampled over `[-16, 16)` with a step
+With `lut-v1`, the default when this was measured, the emitter
+(`compiler.verilog_expr_emitter`) lowers `exp`, `exprel`, `tanh`, and `cosh`
+through 256-entry look-up tables sampled over `[-16, 16)` with a step
 of `0.125` (`lut_min = -16.0`, `lut_step = 0.125`); `sqrt`, `log`, and the
 cube-root `a`-gate use their own ranges. For the stiff six-state Connor-Stevens
 gating, that `0.125`-resolution sampling — not the datapath precision — sets the
 point at which a marginal crossing is gained or lost. Closing the band would
 require finer transcendental tables, which is a separate emitter axis, not a
-precision knob. This is documented so a future reader does not spend effort
-adding fraction bits that cannot help.
+precision knob: the `v2` function units, the default since 5.0.0, are that axis.
+This is documented so a future reader does not spend effort adding fraction bits
+that cannot help the tables.
 
 ## Finding 4 — integration order matters, not only the macro-step
 

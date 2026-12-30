@@ -78,7 +78,7 @@ it("keeps only the current model's compiler measurements beside its RTL", async 
     expect(get().error).toBeNull();
     expect(get().verilogSrc).toContain("module ");
     const rendered = panel(get().compiledNumericContract);
-    expect(rendered.querySelector("summary")?.textContent).toContain("Q8.8 · lut-v1 · Error above 1 LSB");
+    expect(rendered.querySelector("summary")?.textContent).toBe("Function accuracy · Q8.8 · v2");
     const rows = Array.from(rendered.querySelectorAll("li"));
     expect(rows).toHaveLength(6);
     const sine = rows.filter(row => row.querySelector("code")?.textContent === "sin(omega * dt)");
@@ -86,7 +86,7 @@ it("keeps only the current model's compiler measurements beside its RTL", async 
     expect(sine[0]?.textContent).toContain("equation x, line 1, byte offset 154");
     expect(sine[1]?.textContent).toContain("equation y, line 1, byte offset 95");
     expect(sine[0]?.textContent).toContain("At input (0.1171875)");
-    expect(sine[1]?.textContent).toContain("29.93138258");
+    expect(sine[1]?.textContent).toContain("0.06861741");
     expect(rendered.textContent).toContain("One least significant bit (LSB) is 0.00390625");
 
     get().setModelQFormat("Q16.16");

@@ -61,7 +61,7 @@ def compile_to_ir(
     rounding: str = "truncate",
     pipeline_stages: int = 0,
     pipeline_points: list[str] | None = None,
-    function_lowering: str = "lut-v1",
+    function_lowering: str = "v2",
     random_precision: str = "standard",
     share_program_constants: bool = True,
     bit_select_tables: bool | None = None,
@@ -92,7 +92,7 @@ def compile_to_ir(
     pipeline_points : list of str or None, optional
         Explicit product names, mutually exclusive with global pipelining.
     function_lowering : str, optional
-        Existing lut-v1 default or opt-in structured v2 function programs.
+        Structured v2 function programs (default) or the fixed lut-v1 tables.
     random_precision : str, optional
         Standard or exact normal-draw lowering.
     share_program_constants : bool, optional

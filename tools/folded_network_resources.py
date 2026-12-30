@@ -15,7 +15,8 @@ random numbers, so that a synthesis cannot shorten their tables. It takes Yosys,
 nextpnr-ecp5, and some hours of one processor.
 
 ``--check`` needs no tool. It fits the costs again from that record and compares them with
-``sc_neurocore.energy.fpga_costs``, and it compares the circuits with those that were measured.
+``sc_neurocore.energy.fpga_costs``, and it compares the circuits, without their comments, with
+those that were measured.
 
 The look-up tables grow by a fixed amount for the network, each source column that a multiplier
 serves, each spiking source column and each word of the weights. The amounts are the least-squares
@@ -160,7 +161,9 @@ def circuit(size: Size) -> str:
 
 
 def _digest(size: Size) -> str:
-    return hashlib.sha256(circuit(size).encode()).hexdigest()
+    """Digest the lines that a synthesis reads: a comment also names settings without effect."""
+    code = [line for line in circuit(size).split("\n") if not line.lstrip().startswith("//")]
+    return hashlib.sha256("\n".join(code).encode()).hexdigest()
 
 
 def _networks(record: Mapping[str, Any], family: str) -> dict[Size, Cells]:

@@ -31,7 +31,7 @@ def compile_to_verilog(
     rounding: str = "truncate",
     pipeline_stages: int = 0,
     pipeline_points: list[str] | None = None,
-    function_lowering: str = "lut-v1",
+    function_lowering: str = "v2",
     random_precision: str = "standard",
     control_ports: bool = False,
     param_ports: Sequence[str] = (),
@@ -65,12 +65,13 @@ def compile_to_verilog(
     pipeline_points : list[str] | None, default=None
         Unique intermediate multiply names to register instead of enabling the
         global pipeline.
-    function_lowering : str, default="lut-v1"
-        The header records the mode and Q format. ``"lut-v1"`` (default) reads
-        a fixed table. ``"v2"`` uses range reduction and quadratic tables from
-        :mod:`sc_neurocore.compiler.function_units`. See the measured errors
-        in ``docs/validation/lut_accuracy_v1.md`` and
-        ``docs/validation/function_units_v2_accuracy.md``, respectively.
+    function_lowering : str, default="v2"
+        The header records the mode and Q format. ``"v2"`` (default) uses range
+        reduction and quadratic tables from
+        :mod:`sc_neurocore.compiler.function_units`. ``"lut-v1"`` reads a fixed
+        table: a smaller circuit with larger errors. See the measured errors
+        in ``docs/validation/function_units_v2_accuracy.md`` and
+        ``docs/validation/lut_accuracy_v1.md``, respectively.
     random_precision : str, default="standard"
         ``"standard"`` (default) or ``"exact"`` lowering of ``randn()``
         (:mod:`sc_neurocore.compiler.exact_normal`).

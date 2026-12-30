@@ -143,13 +143,15 @@ def test_discrete_compile_refuses_wrong_arity(expression: str) -> None:
 
 
 @pytest.mark.parametrize("expression", ["round(I)", "heaviside(I,0.25)"])
-def test_discrete_units_require_explicit_v2(expression: str) -> None:
-    """Adding new units does not change the legacy default or silently substitute tables."""
+def test_tables_refuse_the_discrete_units_and_the_default_has_them(expression: str) -> None:
+    """The fixed tables name the lowering that a call needs and substitute nothing."""
     neuron = EquationNeuron({"v": expression}, method="map", dt=1.0)
     with pytest.raises(ValueError, match="needs function_lowering='v2'"):
-        compile_to_verilog(neuron)
+        compile_to_verilog(neuron, function_lowering="lut-v1")
     with pytest.raises(ValueError):
-        compile_to_ir(neuron)
+        compile_to_ir(neuron, function_lowering="lut-v1")
+    assert "function_lowering=v2" in compile_to_verilog(neuron)
+    compile_to_ir(neuron).graph.verify()
 
 
 @pytest.mark.parametrize("expression", ["round(v)/tau", "gain*heaviside(v, zero)"])

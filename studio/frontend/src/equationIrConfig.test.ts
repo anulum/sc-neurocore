@@ -47,7 +47,7 @@ describe("ordered native equation requests", () => {
     expect(second.model.initial_state).toEqual([{ name: "v", value: 7, unit: null }]);
     expect(second).not.toEqual(first);
     expect(first.model.rng_seed).toBe("44257");
-    expect(first.profile).toMatchObject({ data_width: 16, fraction: 8, function_lowering: "lut-v1" });
+    expect(first.profile).toMatchObject({ data_width: 16, fraction: 8, function_lowering: "v2" });
   });
 
   it("preserves coupled Gauss–Seidel and reset declaration order through JSON", () => {

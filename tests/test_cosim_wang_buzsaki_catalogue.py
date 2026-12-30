@@ -30,11 +30,12 @@ MODULE = "sc_wang_buzsaki"
 
 
 def _compiler_rtl() -> str:
-    """Emit the Wang-Buzsáki schema with the committed word geometry."""
+    """Emit the Wang-Buzsáki schema with the word geometry and the tables of the catalogue."""
     rtl = UniversalNeuron.from_schema("wang_buzsaki").to_verilog(
         module_name=MODULE,
         data_width=32,
         fraction=16,
+        function_lowering="lut-v1",
     )
     return rtl if rtl.endswith("\n") else rtl + "\n"
 

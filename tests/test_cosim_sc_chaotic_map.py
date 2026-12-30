@@ -136,7 +136,10 @@ def rtl_path(request: pytest.FixtureRequest, tmp_path: Path) -> Path:
     path = tmp_path / "emitted.v"
     path.write_text(
         UniversalNeuron.from_schema("sc_chaotic_map").to_verilog(
-            module_name="sc_chaotic_map", data_width=32, fraction=24
+            module_name="sc_chaotic_map",
+            data_width=32,
+            fraction=24,
+            function_lowering="lut-v1",
         )
     )
     return path

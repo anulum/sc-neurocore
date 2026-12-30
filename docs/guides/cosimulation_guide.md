@@ -109,8 +109,8 @@ for the three drives. The unscaled input of 50 is rejected.
 Each column below uses a fresh instance of the named schema with default parameters,
 200 steps of constant current and registered Verilog. Each cell gives the Python
 and RTL spike counts followed by the number of steps where the event bits differ.
-The table uses the default function lowering (`lut-v1`) except for the row
-marked `v2`. Reproduce every cell
+The table uses the default function lowering (`v2`) except for the rows
+marked `lut-v1`. Reproduce every cell
 from the repository root with Icarus Verilog installed.
 
 ```bash
@@ -124,15 +124,17 @@ python -m pytest tests/test_cosim_emitters_co_simulation.py -k guide_event_vecto
 | `sc_lapicque_lif` | Q8.8 | 0/0/0 | 0/0/0 | 40/40/0 | 66/66/0 | 100/100/0 | 200/200/0 |
 | `quadratic_if` | Q8.8 | 0/0/0 | 3/3/6 | 9/9/0 | 14/14/28 | 22/22/0 | 40/40/0 |
 | `izhikevich` | Q16.16 | 0/0/0 | 0/0/0 | 3/3/4 | 5/5/8 | 10/10/14 | 25/25/0 |
-| `resonate_fire` | Q8.8 | 0/0/0 | 0/0/0 | 0/0/0 | 6/0/6 | 64/0/64 | 1/0/1 |
+| `resonate_fire` | Q8.8 | 0/0/0 | 0/0/0 | 0/0/0 | 6/1/7 | 64/0/64 | 1/0/1 |
 | `perfect_integrator` | Q8.8 | 0/0/0 | 18/20/36 | 66/100/100 | 100/200/100 | 200/200/0 | 200/200/0 |
 | `perfect_integrator` | Q16.16 | 0/0/0 | 18/20/36 | 66/100/100 | 100/200/100 | 200/200/0 | 200/200/0 |
-| `resonate_fire` | Q16.16 | 0/0/0 | 0/0/0 | 0/0/0 | 6/0/6 | 64/1/65 | 1/1/2 |
-| `resonate_fire` | Q16.16 v2 | 0/0/0 | 0/0/0 | 0/0/0 | 6/6/0 | 64/64/0 | 1/1/0 |
+| `resonate_fire` | Q16.16 | 0/0/0 | 0/0/0 | 0/0/0 | 6/6/0 | 64/64/0 | 1/1/0 |
+| `lapicque` | Q8.8 lut-v1 | 0/0/0 | 0/0/0 | 0/0/0 | 0/0/0 | 1/1/2 | 1/1/2 |
+| `resonate_fire` | Q8.8 lut-v1 | 0/0/0 | 0/0/0 | 0/0/0 | 6/0/6 | 64/0/64 | 1/0/1 |
+| `resonate_fire` | Q16.16 lut-v1 | 0/0/0 | 0/0/0 | 0/0/0 | 6/0/6 | 64/1/65 | 1/1/2 |
 
 For example, Quadratic IF at I=10 produced 14 spikes in both runs, with
 28 differing event bits. No spike occurred at the same step in both runs.
-The two Lapicque rows describe distinct models.
+`lapicque` and `sc_lapicque_lif` are distinct models.
 
 For `perfect_integrator`, the step 0.1 becomes 26/256 in Q8.8 and
 6554/65536 in Q16.16. At I=1, 5 and 10 the slightly larger step can cross
@@ -141,13 +143,15 @@ still gives 20, 100 and 200 spikes at those three currents.
 
 For `resonate_fire`, there are two separate effects. At I=20 and 50 the
 Q8.8 product `omega * I` wraps from 200 and 500 to −56 and −12 before
-division. Even at I=10, where the product fits, `lut-v1` returns zero for
-`sin(omega * dt)` and 0.8828125 for `exp(b * dt)`. The zero removes the
-rotation between the two states. Widening to Q16.16 alone still gives a
-zero sine and spike counts of 0, 1 and 1 at I=10, 20 and 50. With Q16.16
-and `function_lowering="v2"`, the sine is approximately 0.09978 and all
-six event vectors match Python for these 200-step runs. At I=50 the default
-Q16.16 run has the right count but places its one spike at a different step.
+division. At I=10 the product fits, but Q8.8 still gives one spike where
+Python gives six. At Q16.16 the sine is approximately 0.09978 and all six
+event vectors match Python for these 200-step runs.
+
+The tables of `lut-v1` add an error of their own. They return zero for
+`sin(omega * dt)` and 0.8828125 for `exp(b * dt)` in both formats. The zero
+removes the rotation between the two states, and widening to Q16.16 alone gives
+spike counts of 0, 1 and 1 at I=10, 20 and 50. At I=50 this count is right, but
+the one spike comes at a different step.
 
 ### Known limits of the format check
 
@@ -191,8 +195,8 @@ The two stochastic schemas use their default seed, 44257.
 | `pernarowski` | 1 | 64 | 1 | 0 | 0 |
 | `poisson` | 100 | 128 | 10 | 1 | 0 |
 
-Use `function_lowering="v2"` with `data_width=32, fraction=16` to reproduce
-the reference event vectors for these inputs. The GLIF5 row uses the
+The default `v2` with `data_width=32, fraction=16` reproduces the reference
+event vectors for these inputs. The GLIF5 row uses the
 equation compiler. Its dedicated Q32.32 module is checked separately.
 Run `python -m pytest tests/test_cosim_emitters_co_simulation.py -k guide_lowering`
 to reproduce the table. Check state errors and other currents separately.
@@ -318,12 +322,13 @@ attributed to the paper.
 At `I=-0.05/0/0.01/0.1/1.0` over 100 iterations, the hand model and paired
 TOML/JSON schemas agree exactly on every state and event. Q16.16 RTL preserves
 the event counts `0/2/3/0/1`. At the stable `I=-0.05/0.1/1.0` points, maximum
-absolute errors stay below `0.055` for `x` and `0.093` for `y`.
+absolute errors stay below `1.2e-4` for `x` and `4.5e-4` for `y`, and every event
+keeps its step at all five points.
 
-The exponential LUT phase-shifts four event positions at `I=0` and six at
-`I=0.01`, although the total counts remain exact. Event timing and complete
-oscillatory trajectory identity are therefore explicit exclusions rather than
-hidden inside a loose tolerance.
+With `lut-v1`, the exponential table shifts four event positions at `I=0` and six
+at `I=0.01`, although the total counts remain exact. Complete oscillatory
+trajectory identity is an explicit exclusion rather than hidden inside a loose
+tolerance.
 
 The S5/H2 closure adds a tracked Q8.8 formal-catalogue core and a 117-cell
 coarse-synthesis receipt. Its depth-4 SymbiYosys/Z3 job proves exact reset
@@ -376,9 +381,9 @@ absolute RTL error in `u` stays below 0.01034 with `lut-v1`
 and 0.000013 with `v2`. The calibrated scale needs all 13 integer bits,
 including the sign. These bounds apply to this drive and horizon.
 
-The emitted log datapath uses the shared 256-entry positive-domain LUT over
-`[1/256, 8 + 1/256)` at step `1/32`. The S5/H1 promotion therefore emits a
-Q16.16 catalogue core and port-only harness; its depth-4 SymbiYosys/Z3 job
+With `lut-v1`, the emitted log datapath reads the shared 256-entry table of
+positive arguments over `[1/256, 8 + 1/256)` at step `1/32`. The Q16.16 catalogue
+core with its port-only harness keeps this table; its depth-4 SymbiYosys/Z3 job
 proves bounded reset/event safety, while the 100-iteration co-simulation is the
 behavioural evidence.
 
@@ -454,9 +459,8 @@ The hand model and paired TOML/JSON schemas agree exactly on every float64 state
 and event under the varied-drive test. Over 2,000 steps, Q16.16 RTL preserves
 the class-correct spike counts at all enrolled points: zero at `I=-0.5`, 45 at
 `I=0.5`, and 64 at `I=1.0`. Maximum circular phase errors are respectively
-below `0.081`, `0.089`, and `0.025` rad. The cosine LUT shifts some event
-positions, so full fixed-point event vectors and trajectories are not claimed
-exact.
+below `0.0001`, `0.0013`, and `0.025` rad. At `I=1.0`, ten event bits differ,
+so full fixed-point event vectors and trajectories are not claimed exact.
 
 The integer C and Rust generators match Verilog state and event words
 cycle-for-cycle over 240 steps at both current signs. The S5/H1 promotion also emits a Q8.8
@@ -551,7 +555,7 @@ does not increment the literature-model count.
    `tests/test_reference_<model>.py`; do not add new enrolments to the legacy
    aggregate buckets.
 3. **Run those model-specific tests** — if they fail:
-   - Check whether a transcendental LUT changes the class-correct observable
+   - Check whether the function lowering changes the class-correct observable
    - Check if parameters overflow the chosen precision mode
    - Use `python -m sc_neurocore.neurons precision <model>` for diagnostics
 

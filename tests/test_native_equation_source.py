@@ -273,7 +273,7 @@ def test_exp_graph_retains_released_function_choice(mode: str, digest: str) -> N
     )
     assert hashlib.sha256(text.encode()).hexdigest() == expected
     assert recompile_ir(text).graph.to_text() == text
-    if mode == "lut-v1":
+    if mode == "v2":
         assert compile_to_ir(model, "mode_test").graph.to_text() == text
     payload = graph.source_payload
     assert payload is not None
@@ -296,7 +296,7 @@ def test_replay_refuses_changed_signed_literal_graph() -> None:
     old = parse_ir(text)
     assert old.verify() is None
     model = EquationNeuron({"v": "I + -0.5"}, method="map")
-    fresh = compile_to_ir(model, "mode_test").graph
+    fresh = compile_to_ir(model, "mode_test", function_lowering="lut-v1").graph
     assert old.source_payload == fresh.source_payload
     assert text != fresh.to_text()
     with pytest.raises(ValueError, match="does not match native graph"):

@@ -29,6 +29,8 @@ from typing import Any
 import pytest
 
 from sc_neurocore.compiler.guarantee_summary import GUARANTEE_CLASSES
+from sc_neurocore.compiler.verilog_compiler import compile_to_verilog
+from sc_neurocore.neurons.universal_dsl import UniversalNeuron
 from sc_neurocore.studio.hardware_path import (
     DEFAULT_CURRENT,
     DEFAULT_N_STEPS,
@@ -268,6 +270,7 @@ class TestCompletedPaths:
         assert formal["class"] == "FORMAL"
         assert "differs" not in formal
         assert formal["job_rtl_sha256"] == _sha256(FORMAL_INVENTORY.parent / f"{job['module']}.v")
+        assert "apart from the function lowering that its comment names" in formal["reason"]
         assert summary["classes"]["FORMAL"] == 1
         assert any(
             "byte-identical to the RTL of catalogue formal job" in item
@@ -572,7 +575,7 @@ class TestGuarantees:
     """The formal class follows the job's RTL bytes; readiness follows the seal."""
 
     def test_formal_only_for_byte_identical_job_rtl(self, tmp_path: Path) -> None:
-        """The job's own RTL is FORMAL; one changed byte or another module is not."""
+        """The job's own circuit is FORMAL; one changed byte or another module is not."""
         job = _inventory_job("RulkovMapNeuron")
         configuration = resolve_model_compile_configuration(
             {
@@ -586,6 +589,13 @@ class TestGuarantees:
         formal = formal_guarantee("RulkovMapNeuron", verilog, run)
         assert formal["class"] == "FORMAL"
         assert formal["compared_rtl_sha256"] == formal["job_rtl_sha256"]
+        assert "function_lowering=v2" in verilog
+        assert formal["rtl_sha256"] != formal["job_rtl_sha256"]
+
+        same = verilog.replace("function_lowering=v2", "function_lowering=lut-v1", 1)
+        exact = formal_guarantee("RulkovMapNeuron", same, run)
+        assert exact["class"] == "FORMAL" and "apart from" not in exact["reason"]
+        assert formal["compared_rtl_sha256"] == exact["compared_rtl_sha256"]
 
         copy_dir = tmp_path / "catalogue"
         copy_dir.mkdir()
@@ -595,8 +605,10 @@ class TestGuarantees:
         (copy_dir / f"{job['module']}.v").write_bytes(job_rtl.replace(b"module", b"module ", 1))
         changed = formal_guarantee("RulkovMapNeuron", verilog, run, inventory=inventory)
         assert changed["class"] == "PROVEN AT OTHER PARAMETERS"
-        assert changed["differs"] == []
-        assert changed["reason"] == "the job's RTL file differs from the emitted RTL"
+        assert changed["differs"] == ["function_lowering"]
+        assert changed["reason"] == (
+            "the job's RTL file differs from the emitted RTL (differs: function_lowering)"
+        )
 
         (copy_dir / f"{job['module']}.v").unlink()
         missing = formal_guarantee("RulkovMapNeuron", verilog, run, inventory=inventory)
@@ -613,7 +625,24 @@ class TestGuarantees:
             {**run, "module": renamed.module_name},
         )
         assert other["class"] == "PROVEN AT OTHER PARAMETERS"
-        assert other["differs"] == ["module"]
+        assert other["differs"] == ["module", "function_lowering"]
+
+    def test_a_circuit_with_a_function_needs_the_lowering_of_its_job(self) -> None:
+        """Morris-Lecar's job proves the fixed tables; the default function units are not its RTL."""
+        job = _inventory_job("MorrisLecarNeuron")
+        run = {"module": job["module"], "schema": job["profile"], "q_format": job["q_format"]}
+        neuron = UniversalNeuron.from_schema(job["profile"]).to_equation_neuron()
+        classes = {
+            lowering: formal_guarantee(
+                "MorrisLecarNeuron",
+                compile_to_verilog(neuron, job["module"], 32, 16, function_lowering=lowering),
+                run,
+            )
+            for lowering in ("v2", "lut-v1")
+        }
+        assert classes["v2"]["class"] == "PROVEN AT OTHER PARAMETERS"
+        assert classes["v2"]["differs"] == ["function_lowering"]
+        assert classes["lut-v1"]["class"] == "FORMAL"
 
     def test_no_job_and_no_inventory_are_none(self, tmp_path: Path) -> None:
         """A model without a job, or an installation without the inventory, is NONE."""

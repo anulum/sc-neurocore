@@ -395,7 +395,7 @@ encoder masks its result to the word width.
 | `--params` | None | Comma-separated `key=val` pairs |
 | `--init` | None | Initial state `key=val` pairs |
 | `--target` | `ice40` | FPGA target (`ice40`, `ecp5`, `artix7`, `zynq`) |
-| `--function-lowering` | `lut-v1` | Choose legacy tables or `v2` function units for both fixed and adaptive precision. |
+| `--function-lowering` | `v2` | Choose `v2` function units or the smaller, less exact `lut-v1` tables for both fixed and adaptive precision. |
 | `--module-name` | `sc_equation_neuron` | Generated Verilog module name |
 | `--testbench` | off | Generate `tb_MODULE.v` for 200 logical steps. Run `vvp sim +vcd` to write `tb_MODULE.vcd`. |
 | `--testbench-current` | 1.0 | Generate a bench with this finite constant current. It must fit the signed input word, which uses the HP format for adaptive RTL. |
@@ -722,7 +722,7 @@ the classes of §3.5:
 | Aspect | Class |
 | --- | --- |
 | Co-simulation | `CO-SIMULATED ONLY`: bit-exact against the generated bit-true C kernel at this Q format for the recorded stimuli; the report's boundary statement and `not_covered` cases are quoted. |
-| Formal | The model's job in `hdl/formal/catalogue/inventory.json`. `FORMAL` only when the job's RTL file holds exactly the bytes the catalogue emitter writes for this RTL (the compiler's text, terminated by one newline); `PROVEN AT OTHER PARAMETERS` otherwise, with the job's module, profile and format beside this run's module, schema, format, integrator, step and overrides; `NONE` when the model has no job, the inventory is not installed, or the job's RTL file is missing. No job is run. |
+| Formal | The model's job in `hdl/formal/catalogue/inventory.json`. `FORMAL` only when the job's RTL file holds exactly the bytes the catalogue emitter writes for this RTL (the compiler's text, terminated by one newline), where the function lowering named in the comment may differ, because a circuit that depends on it differs in its body; `PROVEN AT OTHER PARAMETERS` otherwise, with the job's module, profile and format beside this run's module, schema, format, integrator, step and overrides; `NONE` when the model has no job, the inventory is not installed, or the job's RTL file is missing. No job is run. |
 
 The summary also carries the model's verified readiness labels from the
 sealed `verified_readiness.json`; an installation without the seal records
@@ -1049,17 +1049,17 @@ operands of `and` or `or`, and list or tuple expressions. A literal used as
 a scalar must be numeric and real. For example, `v > 1j` is rejected because
 replacing the imaginary constant with zero would change the comparison.
 
-For Euler equations, `equation_to_fpga(*equations, function_lowering="v2")`
-returns the Python model and registered Verilog in one call. Its default
-`lut-v1` matches `compile_to_verilog` and the CLI. The
+For Euler equations, `equation_to_fpga(*equations)` returns the Python model
+and registered Verilog in one call. Its default `v2` matches
+`compile_to_verilog` and the CLI; pass `function_lowering="lut-v1"` for the
+smaller circuit with fixed tables, which was the default before 5.0.0. The
 [worked example](../tutorials/33_equation_to_verilog.md#choose-the-function-arithmetic)
 compares output codes for the two modes.
 
-Studio's `POST /api/compile` uses `lut-v1`. If an equation, threshold or reset
-calls a function such as `arctan`, `softplus` or `atan2`, the route returns
-HTTP 422 with the function name before creating a job. To use these functions
-in Studio, send an Equation IR model with `"profile": {"function_lowering": "v2"}`
-to `POST /api/ir/build`, then pass the returned `ir_text` to `POST /api/ir/emit-sv`.
+Studio's `POST /api/compile` uses `v2`, so equations, thresholds and resets may
+call `arctan`, `softplus` or `atan2`. For the fixed tables in Studio, send an
+Equation IR model with `"profile": {"function_lowering": "lut-v1"}` to
+`POST /api/ir/build`, then pass the returned `ir_text` to `POST /api/ir/emit-sv`.
 
 The stable facade exposes two forms:
 
@@ -1885,42 +1885,42 @@ per case plus source/output hashes, affinity, governor, and load context.
 
 | Workload | Median compile time | Output lines |
 | --- | ---: | ---: |
-| Euler registered | 0.836436 ms | 50 |
-| Euler folded with parameter port | 0.874971 ms | 38 |
-| RK4 registered | 1.958950 ms | 92 |
-| Four-substep RK4 registered | 3.577361 ms | 136 |
-| Escape-rate registered | 5.923318 ms | 902 |
-| Square-root map registered | 0.634265 ms | 65 |
-| Negative half-LSB nearest map registered | 0.536245 ms | 45 |
-| Quadrant-aware angle map registered | 5.209811 ms | 1875 |
-| Softplus exponential Euler registered | 24.917728 ms | 11290 |
-| Ties-to-even round map registered | 0.632726 ms | 64 |
-| Heaviside map registered | 0.826077 ms | 62 |
-| Euclidean norm map registered | 1.389837 ms | 210 |
-| Reciprocal square-root map registered | 2.362856 ms | 410 |
-| Constant power map registered | 7.996512 ms | 1692 |
-| Dynamic power map registered | 8.333487 ms | 1698 |
-| Partial initial state with powers, registered | 16.795340 ms | 3356 |
-| Partial initial state with powers, folded | 16.440148 ms | 3342 |
-| Held-state RK4 registered | 2.786050 ms | 100 |
-| DPI Neuron Q32.32, Verilog | 14.325104 ms | 1730 |
-| DPI Neuron Q32.32, C | 16.106687 ms | 1671 |
-| DPI Neuron Q32.32, Rust | 16.624342 ms | 1656 |
-| Medvedev Map Q32.32, Verilog | 10.317484 ms | 918 |
-| Medvedev Map Q32.32, C | 11.790379 ms | 866 |
-| Medvedev Map Q32.32, Rust | 11.697306 ms | 851 |
-| Morris–Lecar Q32.32, Verilog | 30.403246 ms | 5689 |
-| Morris–Lecar Q32.32, C | 37.226947 ms | 5508 |
-| Morris–Lecar Q32.32, Rust | 36.286941 ms | 5493 |
-| Escape Rate Q32.32, Verilog | 10.792632 ms | 1873 |
-| Escape Rate Q32.32, C | 13.813693 ms | 1846 |
-| Escape Rate Q32.32, Rust | 12.690498 ms | 1831 |
-| Poisson Q32.32, Verilog | 3.571073 ms | 512 |
-| Poisson Q32.32, C | 4.300368 ms | 519 |
-| Poisson Q32.32, Rust | 3.962132 ms | 504 |
+| Euler registered | 0.753917 ms | 50 |
+| Euler folded with parameter port | 0.806134 ms | 38 |
+| RK4 registered | 1.820891 ms | 92 |
+| Four-substep RK4 registered | 3.255401 ms | 136 |
+| Escape-rate registered | 9.945181 ms | 1873 |
+| Square-root map registered | 1.408392 ms | 256 |
+| Negative half-LSB nearest map registered | 0.520194 ms | 45 |
+| Quadrant-aware angle map registered | 4.679933 ms | 1875 |
+| Softplus exponential Euler registered | 22.435044 ms | 11290 |
+| Ties-to-even round map registered | 0.575332 ms | 64 |
+| Heaviside map registered | 0.767849 ms | 62 |
+| Euclidean norm map registered | 1.289244 ms | 210 |
+| Reciprocal square-root map registered | 2.108927 ms | 410 |
+| Constant power map registered | 7.547833 ms | 1692 |
+| Dynamic power map registered | 7.697226 ms | 1698 |
+| Partial initial state with powers, registered | 15.448245 ms | 3356 |
+| Partial initial state with powers, folded | 16.101492 ms | 3342 |
+| Held-state RK4 registered | 2.605532 ms | 100 |
+| DPI Neuron Q32.32, Verilog | 13.470134 ms | 1730 |
+| DPI Neuron Q32.32, C | 15.836262 ms | 1671 |
+| DPI Neuron Q32.32, Rust | 15.671526 ms | 1656 |
+| Medvedev Map Q32.32, Verilog | 10.092919 ms | 918 |
+| Medvedev Map Q32.32, C | 11.459764 ms | 866 |
+| Medvedev Map Q32.32, Rust | 11.294614 ms | 851 |
+| Morris–Lecar Q32.32, Verilog | 29.366958 ms | 5689 |
+| Morris–Lecar Q32.32, C | 37.460390 ms | 5508 |
+| Morris–Lecar Q32.32, Rust | 36.208865 ms | 5493 |
+| Escape Rate Q32.32, Verilog | 10.174484 ms | 1873 |
+| Escape Rate Q32.32, C | 13.033627 ms | 1846 |
+| Escape Rate Q32.32, Rust | 13.181383 ms | 1831 |
+| Poisson Q32.32, Verilog | 3.278363 ms | 512 |
+| Poisson Q32.32, C | 3.896067 ms | 519 |
+| Poisson Q32.32, Rust | 3.865805 ms | 504 |
 
 The run used an Intel Xeon E5-2640 server with 24 logical CPUs, 251.85 GiB of RAM
-and Python 3.14.10. The compiler ran on one logical CPU. The records capture the shared host's load before and after the run. These are local regression measurements.
+and Python 3.14.11. The compiler ran on one logical CPU. The records capture the shared host's load before and after the run. These are local regression measurements.
 
 The [native equation IR measurement](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_native_denominator_equation_ir.json)
 records eleven transactions after two warmups for each of 34 workloads.
@@ -2274,7 +2274,7 @@ Symbolic differentiation preserves the `softplus` call and uses `sigmoid(x)`
 for its derivative, keeping exponential Euler stable at large positive states.
 Recognised smooth unary functions require exactly one positional argument;
 extra arguments and keywords are refused instead of being silently discarded.
-`lut-v1` refuses `softplus`; the default lowering remains unchanged.
+`lut-v1` refuses `softplus`; the default `v2` computes it.
 Portable C++ expressions use the same stable identity with the target math
 library. A captureless C++14 lambda evaluates each argument once, preserving
 its type and keeping nested output growth linear. Those floating results differ from fixed-point approximations;
@@ -2370,7 +2370,7 @@ Literal domains through eight word bits and dynamic domains through four
 bits are exhaustive; wider deterministic measurements are samples. See the
 [generated accuracy report](../validation/function_units_v2_accuracy.md).
 
-The legacy default remains `lut-v1`. Existing integer powers 2–8 keep their
+With `lut-v1`, a general power is refused. Existing integer powers 2–8 keep their
 repeated-multiply behaviour, including intermediate word rounding and wrap;
 canonical square/cube roots keep their existing units. These legacy paths do
 not inherit the general power approximation bound. In v2, constants merely

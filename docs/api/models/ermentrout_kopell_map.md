@@ -126,14 +126,16 @@ counts at the enrolled operating points:
 
 | Input `I` | Hand/schema events | RTL events | Maximum circular phase error |
 | ---: | ---: | ---: | ---: |
-| `-0.5` | 0 | 0 | `< 0.081 rad` |
-| `0.5` | 45 | 45 | `< 0.089 rad` |
+| `-0.5` | 0 | 0 | `< 0.0001 rad` |
+| `0.5` | 45 | 45 | `< 0.0013 rad` |
 | `1.0` | 64 | 64 | `< 0.025 rad` |
 
 The generated integer C and Rust kernels match generated Verilog state and event
 words cycle-for-cycle over 240 steps for both negative and positive input cases. This is a
 fixed-point implementation check; it is not a claim that the fixed-point phase
-trajectory equals the float64 trajectory.
+trajectory equals the float64 trajectory. At `I=1.0`, ten of the 2,000 event bits
+differ. The phase errors with the cosine table of `lut-v1` stay below 0.081, 0.089
+and 0.025 rad.
 
 The catalogue job `sc_ermentrout_kopell_map_neuron.sby` passes a depth-4 Yices
 bounded model check over its public reset/spike safety property. That check is
@@ -146,7 +148,7 @@ synthesis/formal object. Neither result is a device timing or PPA claim.
 
 ## Known limits
 
-- The cosine hardware path uses a quantised lookup table. Event timing and full
+- The cosine hardware path computes in fixed point. Event timing and full
   fixed-point trajectories are therefore not claimed exact.
 - H2 records bounded co-simulation plus coarse synthesis. Timing closure, PPA,
   device/board execution, and formal equivalence are not credited.

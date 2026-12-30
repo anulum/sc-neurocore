@@ -47,9 +47,12 @@ _LUT = re.compile(
 )
 
 
-def _rtl(neuron: EquationNeuron, q_format: QFormat) -> str:
+def _rtl(neuron: EquationNeuron, q_format: QFormat, *, function_lowering: str = "v2") -> str:
     return compile_to_verilog(
-        neuron, data_width=q_format.total_bits, fraction=q_format.fraction_bits
+        neuron,
+        data_width=q_format.total_bits,
+        fraction=q_format.fraction_bits,
+        function_lowering=function_lowering,
     )
 
 
@@ -278,9 +281,12 @@ class TestIntegrators:
     def test_exponential_euler_states_its_jacobian_and_exprel_table(self) -> None:
         """Exponential Euler reports its Jacobian literals and the exprel table."""
         neuron = EquationNeuron(equations={"v": "(-v + I) / 10.0"}, method="exp_euler", dt=0.5)
-        contract = hardware_numeric_contract(neuron, Q88)
+        contract = hardware_numeric_contract(neuron, Q88, function_lowering="lut-v1")
         assert ("literal", "jacobian v") in {(q.kind, q.name) for q in contract.quantities}
-        assert _tables(contract) == _rtl_tables(_rtl(neuron, Q88))
+        assert _tables(contract) == _rtl_tables(_rtl(neuron, Q88, function_lowering="lut-v1"))
+        units = hardware_numeric_contract(neuron, Q88)
+        assert units.lookup_tables == ()
+        assert [unit.function for unit in units.function_units] == ["exprel"]
         assert [table.function for table in contract.lookup_tables] == ["exprel"]
 
 
@@ -297,8 +303,8 @@ class TestLookupTables:
             method="map",
             dt=1.0,
         )
-        contract = hardware_numeric_contract(neuron, Q88)
-        assert _tables(contract) == _rtl_tables(_rtl(neuron, Q88))
+        contract = hardware_numeric_contract(neuron, Q88, function_lowering="lut-v1")
+        assert _tables(contract) == _rtl_tables(_rtl(neuron, Q88, function_lowering="lut-v1"))
         by_function = {table.function: table for table in contract.lookup_tables}
         assert (by_function["log"].domain_min, by_function["log"].step) == (1 / 256, 1 / 32)
         assert (by_function["sqrt"].domain_max, by_function["sqrt"].entries) == (8.0, 16)
@@ -323,14 +329,17 @@ class TestLookupTables:
         poisson = EquationNeuron(
             equations={"v": "-v + I"}, detection="poisson", probability_expression="sigmoid(v)"
         )
-        escape_contract = hardware_numeric_contract(escape, Q88)
+        escape_contract = hardware_numeric_contract(escape, Q88, function_lowering="lut-v1")
+        poisson_contract = hardware_numeric_contract(poisson, Q88, function_lowering="lut-v1")
         assert ("literal", "escape rate", 0.5) in {
             (q.kind, q.name, q.value) for q in escape_contract.quantities
         }
         assert [t.function for t in escape_contract.lookup_tables] == ["exp"]
-        assert [t.function for t in hardware_numeric_contract(poisson, Q88).lookup_tables] == [
-            "sigmoid"
+        assert [t.function for t in poisson_contract.lookup_tables] == ["sigmoid"]
+        units = [
+            hardware_numeric_contract(neuron, Q88).function_units for neuron in (escape, poisson)
         ]
+        assert [[unit.function for unit in row] for row in units] == [["exp"], ["sigmoid"]]
 
 
 class TestMirrorAndProjection:
@@ -598,4 +607,4 @@ def test_legacy_divisor_keeps_lowering_diagnostic(expr: str) -> None:
     """A missing unit must still identify the required lowering."""
     model = EquationNeuron({"v": f"I / ({expr})"}, parameters={"g": 1 / 64}, method="map")
     with pytest.raises(ValueError, match="v2"):
-        compile_to_verilog(model)
+        compile_to_verilog(model, function_lowering="lut-v1")

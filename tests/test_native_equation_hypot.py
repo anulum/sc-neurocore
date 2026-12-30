@@ -204,14 +204,14 @@ def test_norm_compilers_refuse_wrong_arity_and_output_arrays(expression: str) ->
         compile_to_ir(model, function_lowering="v2")
 
 
-def test_norm_requires_opt_in_and_reports_its_numeric_contract() -> None:
-    """Adding a function preserves legacy output defaults and exposes its measured accuracy."""
+def test_tables_refuse_the_norm_and_the_default_reports_its_numeric_contract() -> None:
+    """The fixed tables hold no norm; the default unit exposes its measured accuracy."""
     model = EquationNeuron({"v": "hypot(I,1)"}, method="map")
     with pytest.raises(ValueError, match="needs function_lowering='v2'"):
-        compile_to_verilog(model)
+        compile_to_verilog(model, function_lowering="lut-v1")
     with pytest.raises(ValueError):
-        compile_to_ir(model)
-    contract = hardware_numeric_contract(model, QFormat(4, 4), function_lowering="v2")
+        compile_to_ir(model, function_lowering="lut-v1")
+    contract = hardware_numeric_contract(model, QFormat(4, 4))
     assert any(unit.function == "hypot" for unit in contract.function_units)
 
 

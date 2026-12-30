@@ -3069,10 +3069,10 @@
       "@id": "bench_verilog_compiler.json",
       "@type": "File",
       "name": "bench_verilog_compiler.json",
-      "contentSize": "34761",
+      "contentSize": "34805",
       "encodingFormat": "application/json",
-      "sha256": "2df83db6aedaf4d73d33af0f5941aa78b031de16e6dd676f0f8137b785a3a7c7",
-      "dateCreated": "2026-12-29T08:52:01.570886+00:00"
+      "sha256": "ea0e168d5c4bd8639fc4202f2891307818df2007dc05b0d181fa2cc4c217e69c",
+      "dateCreated": "2026-12-30T09:19:27.005289+00:00"
     },
     {
       "@id": "bench_wang_buzsaki.json",
@@ -3332,7 +3332,7 @@
       "name": "folded_network_resources.json",
       "contentSize": "13303",
       "encodingFormat": "application/json",
-      "sha256": "9d2fb983264b962af7f350ec17bdb4809a7d4848a52b85dea36935422f73fc95"
+      "sha256": "a57c65f167f3e541673c1ad4b41a61fd7baacdf9c7ed0572483a0a3343f83ba7"
     },
     {
       "@id": "formal/exceptions.json",
@@ -7985,7 +7985,7 @@
         "@id": "bench_verilog_compiler.json"
       },
       "description": "python benchmarks/bench_verilog_compiler.py --samples 25 --warmup 5 --json benchmarks/results/bench_verilog_compiler.json --other-heavy-jobs-running yes --other-heavy-jobs-note 'Shared compute server. One logical CPU selected by affinity, one thread per numerical library. No exclusive reservation.'",
-      "endTime": "2026-12-29T08:52:01.570886+00:00"
+      "endTime": "2026-12-30T09:19:27.005289+00:00"
     },
     {
       "@id": "#run-bench_wang_buzsaki.json",

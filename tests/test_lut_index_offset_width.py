@@ -34,6 +34,8 @@ from sc_neurocore.compiler.verilog_compiler_config import Q88
 from sc_neurocore.neurons.equation_builder import EquationNeuron
 from tests.bit_true_cosim_support import HAS_COSIM, _c_trace, _q_input, _verilog_trace
 
+# The fixed tables, which are read here entry by entry, are chosen by name.
+TABLES = {"function_lowering": "lut-v1"}
 # Q4.12, Q1.15, Q4.4 and Q1.7 need the wider offset; Q8.8 and Q16.16 do not.
 FORMATS = [(16, 12), (16, 15), (8, 4), (8, 7), (16, 8), (32, 16)]
 FUNCTIONS = {
@@ -93,8 +95,8 @@ class TestSelectedEntry:
             module = f"lut_{fname}_{dw}_{fr}"
             with tempfile.TemporaryDirectory() as d:
                 tmp = Path(d)
-                rtl = _verilog_trace(neuron, module, x, 2, dw, fr, tmp)
-                kernel = _c_trace(neuron, module, _q_input(x, dw, fr), 2, dw, fr, tmp)
+                rtl = _verilog_trace(neuron, module, x, 2, dw, fr, tmp, **TABLES)
+                kernel = _c_trace(neuron, module, _q_input(x, dw, fr), 2, dw, fr, tmp, **TABLES)
             assert int(rtl[-1][1]) == expected, f"RTL {fname}({x}) at Q{dw - fr}.{fr}"
             assert int(kernel[-1][1]) == expected, f"C kernel {fname}({x}) at Q{dw - fr}.{fr}"
 
@@ -103,7 +105,7 @@ class TestSelectedEntry:
         assert _expected_entry("exp", 0.0, 16, 12) == 4096
         neuron = EquationNeuron(equations={"v": "exp(I)"}, state={"v": 0.0}, dt=1.0, method="map")
         with tempfile.TemporaryDirectory() as d:
-            rtl = _verilog_trace(neuron, "lut_exp_zero", 0.0, 2, 16, 12, Path(d))
+            rtl = _verilog_trace(neuron, "lut_exp_zero", 0.0, 2, 16, 12, Path(d), **TABLES)
         assert int(rtl[-1][1]) == round(math.exp(0.0) * 4096)
 
 
@@ -117,8 +119,9 @@ class TestReviewedBoundaries:
         )
         with tempfile.TemporaryDirectory() as d:
             tmp = Path(d)
-            rtl = _verilog_trace(neuron, f"rv_{function}", x, 2, dw, fr, tmp)
-            kernel = _c_trace(neuron, f"rv_{function}", _q_input(x, dw, fr), 2, dw, fr, tmp)
+            module, x_q = f"rv_{function}", _q_input(x, dw, fr)
+            rtl = _verilog_trace(neuron, module, x, 2, dw, fr, tmp, **TABLES)
+            kernel = _c_trace(neuron, module, x_q, 2, dw, fr, tmp, **TABLES)
         return int(rtl[-1][1]), int(kernel[-1][1])
 
     def test_left_shifted_index_reads_the_last_entry(self) -> None:
@@ -154,7 +157,8 @@ def test_q88_lut_wires_are_unchanged() -> None:
     """Where dw+1 bits sufficed, the emitted offset wire keeps its width (byte-identical RTL)."""
     from sc_neurocore.compiler.verilog_expr_emitter import _emit_expr
 
-    _r, inter, *_ = _emit_expr("exp(v)", {"v": "v"}, {}, Q88(data_width=16, fraction=8))
+    q = Q88(data_width=16, fraction=8, function_lowering="lut-v1")
+    _r, inter, *_ = _emit_expr("exp(v)", {"v": "v"}, {}, q)
     assert any("wire signed [16:0] _exp_lut0_raw" in line and "17'sd4096" in line for line in inter)
 
 
@@ -190,7 +194,6 @@ def test_narrow_lut_map_keeps_a_positive_signed_index_bound(dw: int, fr: int, fn
             value = math.log(1 / 256 + index / 32)
         expected = max(-high - 1, min(round(value * scale), high))
         with tempfile.TemporaryDirectory() as directory:
-            rtl = _verilog_trace(
-                neuron, f"narrow_{fname}_{dw}_{fr}", code / scale, 2, dw, fr, Path(directory)
-            )
+            name, tmp = f"narrow_{fname}_{dw}_{fr}", Path(directory)
+            rtl = _verilog_trace(neuron, name, code / scale, 2, dw, fr, tmp, **TABLES)
         assert int(rtl[-1][1]) == expected, f"{fname} input code {code} at Q{dw - fr}.{fr}"

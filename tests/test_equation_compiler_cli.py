@@ -221,7 +221,7 @@ def test_cli_and_python_select_the_same_function_program(
     with patch("sys.argv", args):
         assert main() == 0
     actual = (tmp_path / f"{name}.v").read_text(encoding="utf-8")
-    selected = mode or "lut-v1"
+    selected = mode or "v2"
     model, registered = equation_to_fpga(
         equation, module_name=name, dt=1.0, function_lowering=selected
     )

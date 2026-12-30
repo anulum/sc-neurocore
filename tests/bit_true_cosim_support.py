@@ -190,15 +190,12 @@ def _verilog_trace(
     tmp: Path,
     rounding: str = "truncate",
     *,
-    function_lowering: str | None = None,
+    function_lowering: str = "v2",
 ) -> list[list[str]]:
     """Simulate the selected function implementation from a fresh reset."""
-    if function_lowering is None:
-        source = compile_to_verilog(neuron, module, dw, frac, rounding=rounding)
-    else:
-        source = compile_to_verilog(
-            neuron, module, dw, frac, rounding=rounding, function_lowering=function_lowering
-        )
+    source = compile_to_verilog(
+        neuron, module, dw, frac, rounding=rounding, function_lowering=function_lowering
+    )
     (tmp / f"{module}.v").write_text(source)
     (tmp / "tb.v").write_text(_testbench(neuron, module, current, n_steps, dw, frac))
     subprocess.run(
@@ -220,6 +217,8 @@ def _c_trace(
     tmp: Path,
     rounding: str = "truncate",
     overflow: str = "saturate",
+    *,
+    function_lowering: str = "v2",
 ) -> list[list[str]]:
     """Build the bit-true C kernel and read its state trace for the same input."""
     kernel = generate_bittrue_kernel_from_neuron(
@@ -229,6 +228,7 @@ def _c_trace(
         fraction=frac,
         rounding=rounding,
         overflow=overflow,
+        function_lowering=function_lowering,
     )
     (tmp / f"{module}.c").write_text(kernel + "\n" + _c_main(neuron, module, i_q, n_steps, dw))
     subprocess.run(
@@ -250,6 +250,8 @@ def _rust_trace(
     tmp: Path,
     rounding: str = "truncate",
     overflow: str = "saturate",
+    *,
+    function_lowering: str = "v2",
 ) -> list[list[str]]:
     """Compile the Rust kernel and collect its unscaled state and event words."""
     kernel = generate_bittrue_kernel_from_neuron(
@@ -260,6 +262,7 @@ def _rust_trace(
         rounding=rounding,
         overflow=overflow,
         language="rust",
+        function_lowering=function_lowering,
     )
     src = "#![allow(warnings)]\n" + kernel + "\n" + _rust_main(neuron, module, i_q, n_steps, dw)
     (tmp / f"{module}.rs").write_text(src)

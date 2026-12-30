@@ -91,9 +91,9 @@ def test_generated_rtl_contains_the_full_coupled_dynamics() -> None:
         "P_I_SPIKE",
         "P_KAPPA",
         "P_ALPHA",
-        "_log_lut",
-        "_exp_lut",
-        "_sigmoid_lut",
+        "v2 function unit: log",
+        "v2 function unit: exp",
+        "v2 function unit: sigmoid",
     ):
         assert required in rtl
     assert "gain" not in rtl.lower()
@@ -103,7 +103,7 @@ def test_generated_rtl_contains_the_full_coupled_dynamics() -> None:
 def test_q1616_rtl_preserves_events_and_measured_state_envelope() -> None:
     """Co-simulate the full nonlinear datapath without hiding state divergence.
 
-    Q16.16 division and the compiler's 256-entry nonlinear LUTs intentionally
+    Q16.16 division and the compiler's function units intentionally
     approximate float64. The enrolled envelope therefore checks all three
     states before the first event, spike-count parity over 5,000 steps, the
     measured first-spike timing displacement, and the refractory/AHP pulse.

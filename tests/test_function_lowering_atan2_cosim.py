@@ -187,10 +187,11 @@ def test_all_expression_backends_refuse_unsupported_arity(expression: str) -> No
             EquationNeuron(equations={"v": expression}, state={"v": 0.0}, method="map")
 
 
-def test_old_lowering_refuses_the_new_function() -> None:
-    """Opt-in v2 support does not silently change historical default RTL."""
+def test_the_fixed_tables_refuse_atan2() -> None:
+    """The tables name the lowering the call needs, and the default compiles it."""
     neuron = EquationNeuron(equations={"v": "atan2(I, 1)"}, state={"v": 0.0}, method="map")
     with pytest.raises(ValueError, match="needs function_lowering='v2'"):
-        compile_to_verilog(neuron, "m")
+        compile_to_verilog(neuron, "m", function_lowering="lut-v1")
     with pytest.raises(ValueError, match="needs function_lowering='v2'"):
-        generate_bittrue_kernel_from_neuron(neuron, "m")
+        generate_bittrue_kernel_from_neuron(neuron, "m", function_lowering="lut-v1")
+    assert "v2 function unit: atan2" in compile_to_verilog(neuron, "m")

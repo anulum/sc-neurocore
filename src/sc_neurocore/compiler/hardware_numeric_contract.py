@@ -231,8 +231,8 @@ class HardwareNumericContract:
         Every encoded value, in declaration order, literals once each.
     lookup_tables : tuple[LookupTable, ...]
         The look-up tables the datapath uses (``lut-v1``).
-    function_lowering : str, default='lut-v1'
-        ``"lut-v1"`` or ``"v2"``.
+    function_lowering : str, default='v2'
+        ``"v2"`` or ``"lut-v1"``.
     function_units : tuple[FunctionUnit, ...], default=()
         The function units the datapath instantiates (``v2``).
     random_precision : str, default='standard'
@@ -259,7 +259,7 @@ class HardwareNumericContract:
     mirror_refusal: str
     quantities: tuple[EncodedQuantity, ...]
     lookup_tables: tuple[LookupTable, ...]
-    function_lowering: str = "lut-v1"
+    function_lowering: str = "v2"
     function_units: tuple[FunctionUnit, ...] = ()
     random_precision: str = "standard"
     function_calls: tuple[FunctionCallContract, ...] = ()
@@ -355,7 +355,7 @@ def hardware_numeric_contract(
     *,
     overflow: str = "saturate",
     rounding: str = "truncate",
-    function_lowering: str = "lut-v1",
+    function_lowering: str = "v2",
     random_precision: str = "standard",
 ) -> HardwareNumericContract:
     """Return what ``neuron``'s generated RTL holds at ``q_format``.
@@ -370,9 +370,9 @@ def hardware_numeric_contract(
         The accumulate policy the RTL is compiled with.
     rounding : str, default='truncate'
         The multiply policy the RTL is compiled with.
-    function_lowering : str, default='lut-v1'
-        ``"lut-v1"`` (default; tables reported in ``lookup_tables``) or ``"v2"``
-        (units reported in ``function_units``).
+    function_lowering : str, default='v2'
+        ``"v2"`` (default; units reported in ``function_units``) or ``"lut-v1"``
+        (tables reported in ``lookup_tables``).
     random_precision : str, default='standard'
         ``"standard"`` (default) or ``"exact"`` lowering of ``randn()``; stated in
         ``random_precision`` and the arithmetic's ``randomness``.

@@ -152,18 +152,17 @@ def test_schemas_match_the_hand_exact_relaxation() -> None:
 
 
 def test_q3232_rtl_preserves_rate_trajectory_and_event_silence() -> None:
-    """Bound the generated LUT datapath without treating positive rates as spikes.
+    """Bound the generated datapath without treating positive rates as spikes.
 
-    The sigmoid and exponential-relative hardware tables use 0.125 argument
-    spacing. Across this 256-step, sign-changing drive, the measured maximum
-    Q32.32 rate error is 0.01488. The declared 0.016 envelope covers lookup
-    quantisation without claiming bit identity for transcendental functions.
+    The function units round to one Q32.32 step. Across this 256-step,
+    sign-changing drive, the measured maximum rate error is 2.26e-8, and the
+    declared envelope 2.5e-8 claims no bit identity for transcendental functions.
     """
     hand = SigmoidRateNeuron()
     expected = [hand.step(drive) for drive in _DRIVES]
     actual = _q3232_rtl_trace(_DRIVES)
     rates = [rate for rate, _event in actual]
     events = [event for _rate, event in actual]
-    assert max(abs(got - want) for got, want in zip(rates, expected, strict=True)) < 0.016
+    assert max(abs(got - want) for got, want in zip(rates, expected, strict=True)) < 2.5e-8
     assert all(0.0 <= rate <= 1.0 for rate in rates)
     assert events == [0] * len(_DRIVES)

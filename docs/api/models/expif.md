@@ -138,6 +138,13 @@ Focused evidence anchors:
 - `hdl/formal/catalogue/sc_exponential_if.sby` — bounded reset/event safety;
 - `hdl/reports/yosys_expif_q3232_2026-08-30.json` — generic synthesis receipt.
 
+This lane reads the exponential from the tables of `lut-v1`. The default `v2` units
+return its true value, up to 1.6e11 before the cut-off, and a Q32.32 word does not
+hold the product. Compile the profile at Q42.22 with `v2`: at `I=0, 5, 10, 20, 50`
+and `100`, every event of 1,000 steps then falls in the step of the float model.
+With the tables at Q32.32 the counts agree, but the two events at `I=20` come
+9 and 18 steps late.
+
 The tracked compatibility core synthesizes to 484,938 coarse cells in Yosys
 0.33. This is an executable H2 compile receipt, not a timing, PPA, or target
 device estimate.

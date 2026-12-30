@@ -15223,7 +15223,7 @@ step per visit and the sequencer has no sub-step loop.
 The PE requires signed arithmetic. Products support ``"truncate"``,
 ``"nearest"`` and ``"bankers"``. Stochastic rounding requires a caller-owned
 LFSR that the PE lacks. The header records the Q format and the selected
-``function_lowering``, either ``"lut-v1"`` (default) or ``"v2"``.
+``function_lowering``, either ``"v2"`` (default) or ``"lut-v1"``.
 For ``randn()``, ``random_precision`` selects ``"standard"`` (default)
 or ``"exact"``, as for :func:`compile_to_verilog`.
 
@@ -15260,12 +15260,13 @@ pipeline_stages : int, default=0
 pipeline_points : list&#91;str&#93; | None, default=None
     Unique intermediate multiply names to register instead of enabling the
     global pipeline.
-function_lowering : str, default="lut-v1"
-    The header records the mode and Q format. ``"lut-v1"`` (default) reads
-    a fixed table. ``"v2"`` uses range reduction and quadratic tables from
-    :mod:`sc_neurocore.compiler.function_units`. See the measured errors
-    in ``docs/validation/lut_accuracy_v1.md`` and
-    ``docs/validation/function_units_v2_accuracy.md``, respectively.
+function_lowering : str, default="v2"
+    The header records the mode and Q format. ``"v2"`` (default) uses range
+    reduction and quadratic tables from
+    :mod:`sc_neurocore.compiler.function_units`. ``"lut-v1"`` reads a fixed
+    table: a smaller circuit with larger errors. See the measured errors
+    in ``docs/validation/function_units_v2_accuracy.md`` and
+    ``docs/validation/lut_accuracy_v1.md``, respectively.
 random_precision : str, default="standard"
     ``"standard"`` (default) or ``"exact"`` lowering of ``randn()``
     (:mod:`sc_neurocore.compiler.exact_normal`).
@@ -15422,8 +15423,8 @@ overflow : str, default="saturate"
     Writeback policy of the selected datapath.
 rounding : str, default="truncate"
     Product rounding before word narrowing.
-function_lowering : str, default="lut-v1"
-    Use the same lookup tables or structured function units as the circuit.
+function_lowering : str, default="v2"
+    Use the same function units or lookup tables as the circuit.
 random_precision : str, default="standard"
     Precision of the random units. Their input history is outside the proof.
 
@@ -16255,7 +16256,7 @@ pipeline_stages : int, optional
 pipeline_points : list of str or None, optional
     Explicit product names, mutually exclusive with global pipelining.
 function_lowering : str, optional
-    Existing lut-v1 default or opt-in structured v2 function programs.
+    Structured v2 function programs (default) or the fixed lut-v1 tables.
 random_precision : str, optional
     Standard or exact normal-draw lowering.
 share_program_constants : bool, optional
@@ -17281,8 +17282,8 @@ units : str, optional
 input_unit : quantity, optional
     Unit of the external input in strict mode.
 function_lowering : str, optional
-    Use "lut-v1" (default) for legacy tables or "v2" for structured
-    function units. Python evaluation is unchanged.
+    Use "v2" (default) for structured function units or "lut-v1" for the
+    smaller, less exact fixed tables. Python evaluation is unchanged.
 detection : str, optional
     When the condition counts as a spike. "level" (default) counts every
     step on which it holds; "crossing" counts only a step on which it
@@ -18607,8 +18608,8 @@ quantities : tuple&#91;EncodedQuantity, ...&#93;
     Every encoded value, in declaration order, literals once each.
 lookup_tables : tuple&#91;LookupTable, ...&#93;
     The look-up tables the datapath uses (``lut-v1``).
-function_lowering : str, default='lut-v1'
-    ``"lut-v1"`` or ``"v2"``.
+function_lowering : str, default='v2'
+    ``"v2"`` or ``"lut-v1"``.
 function_units : tuple&#91;FunctionUnit, ...&#93;, default=()
     The function units the datapath instantiates (``v2``).
 random_precision : str, default='standard'
@@ -18651,9 +18652,9 @@ overflow : str, default='saturate'
     The accumulate policy the RTL is compiled with.
 rounding : str, default='truncate'
     The multiply policy the RTL is compiled with.
-function_lowering : str, default='lut-v1'
-    ``"lut-v1"`` (default; tables reported in ``lookup_tables``) or ``"v2"``
-    (units reported in ``function_units``).
+function_lowering : str, default='v2'
+    ``"v2"`` (default; units reported in ``function_units``) or ``"lut-v1"``
+    (tables reported in ``lookup_tables``).
 random_precision : str, default='standard'
     ``"standard"`` (default) or ``"exact"`` lowering of ``randn()``; stated in
     ``random_precision`` and the arithmetic's ``randomness``.
@@ -18958,7 +18959,7 @@ method : str
     (``next = commit(f)``), ``"rk4"`` (four wrapped stages),
     ``"exp_euler"`` or ``"gauss_seidel"``; ``state_update`` states each.
 function_lowering : str
-    ``"lut-v1"`` (look-up tables) or ``"v2"`` (integer function units): the
+    ``"v2"`` (integer function units) or ``"lut-v1"`` (look-up tables): the
     lowering whose transcendentals are described.
 random_precision : str
     ``"standard"`` or ``"exact"``: the ``randn()`` lowering described.
@@ -18977,7 +18978,7 @@ ValueError
     For a geometry, mode or method the kernel does not mirror, with the
     same message the generator would raise.
 
-### Function `generate_bittrue_kernel(module_name, equations, *, data_width, fraction, language)`
+### Function `generate_bittrue_kernel(module_name, equations, *, data_width, fraction, language, function_lowering)`
 Generate a bit-true fixed-point kernel from a ``{var: derivative}`` mapping.
 
 Each state variable advances by one unit-``dt`` explicit-Euler step using the
@@ -19000,6 +19001,8 @@ fraction : int
     Fractional bits (default 8).
 language : str
     ``"c"`` (default) or ``"rust"``.
+function_lowering : str
+    ``"v2"`` (default) or ``"lut-v1"``; must match the RTL it mirrors.
 
 Returns
 -------
@@ -19041,7 +19044,7 @@ rounding : str
 language : str
     ``"c"`` (default) or ``"rust"``.
 function_lowering : str
-    ``"lut-v1"`` (default) or ``"v2"``; must match the RTL it mirrors.
+    ``"v2"`` (default) or ``"lut-v1"``; must match the RTL it mirrors.
 random_precision : str
     ``"standard"`` (default) or ``"exact"`` ``randn()``; must match the RTL.
 
@@ -24993,9 +24996,10 @@ rounding : str
     equation-to-Verilog paths reject ``"stochastic"`` because they do not
     own a rounding LFSR.
 function_lowering : str
-    How transcendental functions are lowered: ``"lut-v1"`` (default; one
-    sample of a fixed table) or ``"v2"`` (range reduction and quadratic
-    tables, :mod:`sc_neurocore.compiler.function_units`).
+    How transcendental functions are lowered: ``"v2"`` (default; range
+    reduction and quadratic tables,
+    :mod:`sc_neurocore.compiler.function_units`) or ``"lut-v1"`` (one sample
+    of a fixed table).
 random_precision : str
     How ``randn()`` is lowered: ``"standard"`` (default; 30-bit internals,
     within 0.5 LSB + ``2**-24``) or ``"exact"`` (60-bit internals, within
@@ -68415,7 +68419,9 @@ The job is never run here: the inventory states what it checks. A job
 covers this RTL only when its RTL file holds exactly the bytes the catalogue
 emitter (``tools/emit_catalogue_formal.py``) writes for this RTL: the
 compiler's text, terminated by one newline when it does not end with one.
-Both digests are recorded.
+The comment above the module names the function lowering. For the comparison
+it takes the job's name: a circuit that depends on the lowering differs in its
+body, and every other circuit is the same in both. Both digests are recorded.
 
 Parameters
 ----------

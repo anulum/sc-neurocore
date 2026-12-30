@@ -292,7 +292,11 @@ def test_compile_equation_system_matches_fpga_api(tmp_path: Path, separator: str
     ("source", "options", "reason"),
     [
         (" ; ; ", (), "at least one"),
-        ("dv/dt = I**9", ("--method", "map"), "other powers require v2"),
+        (
+            "dv/dt = I**9",
+            ("--method", "map", "--function-lowering", "lut-v1"),
+            "other powers require v2",
+        ),
         ("dv/dt=I; du/dt=v", ("--params", "=1"), "params"),
         ("dv/dt=I; du/dt=v", ("--init", "v=bad"), "number"),
         ("dv/dt=I; du/dt=v", ("--init", "u=nan"), "finite"),

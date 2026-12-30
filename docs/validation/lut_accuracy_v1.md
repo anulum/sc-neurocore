@@ -25,8 +25,9 @@ Python model evaluates (positive, non-negative, non-negative).
 
 `lut-v1` reads the sample point at or below the argument, with no interpolation and
 no range reduction, so the error grows with the function's slope and does not shrink
-with more fraction bits. These figures state the current lowering; they are not a
-target.
+with more fraction bits. These figures state what the tables return; they are not a
+target. The compiler's default is `v2`, whose errors stand in the
+[report of its function units](function_units_v2_accuracy.md).
 
 | Function | Table domain | Q4.4 | Q1.7 | Q8.8 | Q4.12 | Q1.15 | Q9.9 | Q12.12 | Q16.16 | Q8.24 |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

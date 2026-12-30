@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from pathlib import Path
 import hashlib
+import shutil
 import subprocess
 import tempfile
 
@@ -20,6 +21,7 @@ import numpy as np
 
 from sc_neurocore.neurons.models.expif import ExpIFNeuron
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
+from tests.bit_true_drive_support import kernel_words
 from tests.cosim_support import HAS_IVERILOG, _python_spike_count, verilog_spike_count_method
 from tools.host_limits import time_limit
 
@@ -30,7 +32,9 @@ def _q3232_complete_trace(n_steps: int, current: float) -> tuple[np.ndarray, np.
     """Run generated compatibility RTL and return every event and voltage row."""
     schema = UniversalNeuron.from_schema("exp_if", method_override="rk4")
     module_name = "sc_expif_complete_q32_32"
-    verilog = schema.to_verilog(module_name=module_name, data_width=64, fraction=32)
+    verilog = schema.to_verilog(
+        module_name=module_name, data_width=64, fraction=32, function_lowering="lut-v1"
+    )
     current_q = round(current * (1 << 32))
     testbench = f"""
 `timescale 1ns/1ps
@@ -116,7 +120,7 @@ def test_expif_schema_formats_match_the_hand_rk4_sequence() -> None:
     ids=[f"I={current:g}" for current, _expected in _Q3232_GOLDENS],
 )
 def test_expif_q3232_spike_parity(current: float, expected_spikes: int) -> None:
-    """Match hand, schema, and emitted Q32.32 events over 1,000 RK4 steps.
+    """Match hand, schema, and emitted Q32.32 table events over 1,000 RK4 steps.
 
     Q16.16 cannot represent the steep pre-cutoff exponential product without
     losing the event train. Q32.32 retains enough integer and fractional range;
@@ -126,8 +130,36 @@ def test_expif_q3232_spike_parity(current: float, expected_spikes: int) -> None:
     hand = ExpIFNeuron()
     hand_spikes = sum(hand.step(current) for _ in range(n_steps))
     schema_spikes = _python_spike_count("exp_if", n_steps, current)
-    verilog_spikes = verilog_spike_count_method("exp_if", n_steps, current, 64, 32, "rk4")
+    verilog_spikes = verilog_spike_count_method(
+        "exp_if", n_steps, current, 64, 32, "rk4", function_lowering="lut-v1"
+    )
     assert hand_spikes == schema_spikes == verilog_spikes == expected_spikes
+
+
+@pytest.mark.skipif(
+    shutil.which("gcc") is None or shutil.which("rustc") is None, reason="Requires GCC and Rust"
+)
+@pytest.mark.parametrize(
+    ("current", "expected_spikes"),
+    _Q3232_GOLDENS,
+    ids=[f"I={current:g}" for current, _expected in _Q3232_GOLDENS],
+)
+def test_expif_function_units_keep_every_event_at_q4222(
+    current: float, expected_spikes: int, tmp_path: Path
+) -> None:
+    """The default units put each event in the step of the hand model.
+
+    Before the cut-off the exponential passes 1.6e11. A Q32.32 word does not hold it,
+    so its product wraps and the event is lost. The tables end at 8e6 and hide that.
+    Q42.22 has the integer bits.
+    """
+    hand = ExpIFNeuron()
+    events = [hand.step(current) for _ in range(1_000)]
+    model = UniversalNeuron.from_schema("exp_if", method_override="rk4").to_equation_neuron()
+    drives = [round(current * (1 << 22))] * len(events)
+    words = kernel_words(model, drives, 64, 22, "v2", tmp_path)
+    assert [row[0] for row in words] == events
+    assert sum(events) == expected_spikes
 
 
 @pytest.mark.skipif(not HAS_IVERILOG, reason="Icarus Verilog not available")

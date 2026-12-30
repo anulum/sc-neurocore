@@ -193,8 +193,10 @@ def test_seeded_full_period_registered_and_folded_streams_match_python(
     np.testing.assert_array_equal(folded_events, python_events)
     probability = -math.expm1(-_RATE_HZ * _DT_MS / 1000.0)
     expected_spikes = math.floor(probability * _LFSR_PERIOD)
+    # The circuit multiplies by the encoded 1/1000, and the unit takes that product.
+    hazard_q = round(_RATE_HZ * _DT_MS * round((1 << _FRACTION) / 1000.0))
     expected_probability_q = (1 << _FRACTION) - round(
-        math.exp(-_RATE_HZ * _DT_MS / 1000.0) * (1 << _FRACTION)
+        math.exp(-hazard_q / (1 << _FRACTION)) * (1 << _FRACTION)
     )
     for spike_count, final_rng, threshold, probability_q in (
         registered_state,

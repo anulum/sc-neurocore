@@ -48,7 +48,7 @@ class _FixedValue:
         data_width: int,
         fraction: int,
         rounding: str,
-        function_lowering: str = "lut-v1",
+        function_lowering: str = "v2",
     ) -> None:
         self._values = values
         self._bound = bound

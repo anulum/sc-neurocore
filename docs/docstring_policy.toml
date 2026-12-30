@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7103
+expected_file_count = 7104
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -1024,6 +1024,10 @@ rationale = "Hosted gates that do not hide one another"
 [[file]]
 path = "tests/test_cordiv_engine_bindings.py"
 rationale = "Engine bindings of the stochastic division and of the stream length, against the Python function."
+
+[[file]]
+path = "tests/test_cosim_dpi_neuron.py"
+rationale = "Compare the published DPI equations with the schemas and with generated Q16.16 hardware."
 
 [[file]]
 path = "tests/test_cosim_izhikevich.py"

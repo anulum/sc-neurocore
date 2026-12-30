@@ -98,9 +98,9 @@ and 69, and maximum state error stays below `7e-8`. Yosys coarse synthesis
 reports 11,511 cells. A depth-20 SymbiYosys/Z3 job proves reset hygiene,
 permanent excitation latch, and absence of repeated events after latching.
 
-When generating RTL from the equation schema, select
-`function_lowering="v2"` at Q32.32 to reproduce those event indices.
-The default `lut-v1` grid approximates `exp(-0.01)` with `exp(-0.125)`
+RTL generated from the equation schema at Q32.32 reproduces those event
+indices with the default `v2` function units.
+The `lut-v1` grid approximates `exp(-0.01)` with `exp(-0.125)`
 and emits earlier at indices 19 and 5 for voltages 12 and 22. Both
 lowerings leave the latch clear at 5.5 and 11 over 1,000 samples.
 See the [native replay checks](../../guides/function_call_domains.md#replaying-catalogue-models).

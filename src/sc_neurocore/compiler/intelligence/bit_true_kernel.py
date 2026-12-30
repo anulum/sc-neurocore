@@ -94,7 +94,7 @@ def kernel_arithmetic_contract(
     overflow: str = "saturate",
     rounding: str = "truncate",
     method: str = "euler",
-    function_lowering: str = "lut-v1",
+    function_lowering: str = "v2",
     random_draws: tuple[int, int] | None = None,
     random_precision: str = "standard",
 ) -> dict[str, object]:
@@ -122,7 +122,7 @@ def kernel_arithmetic_contract(
         (``next = commit(f)``), ``"rk4"`` (four wrapped stages),
         ``"exp_euler"`` or ``"gauss_seidel"``; ``state_update`` states each.
     function_lowering : str
-        ``"lut-v1"`` (look-up tables) or ``"v2"`` (integer function units): the
+        ``"v2"`` (integer function units) or ``"lut-v1"`` (look-up tables): the
         lowering whose transcendentals are described.
     random_precision : str
         ``"standard"`` or ``"exact"``: the ``randn()`` lowering described.
@@ -678,6 +678,7 @@ def generate_bittrue_kernel(
     data_width: int = 16,
     fraction: int = 8,
     language: str = "c",
+    function_lowering: str = "v2",
 ) -> str:
     """Generate a bit-true fixed-point kernel from a ``{var: derivative}`` mapping.
 
@@ -701,6 +702,8 @@ def generate_bittrue_kernel(
         Fractional bits (default 8).
     language : str
         ``"c"`` (default) or ``"rust"``.
+    function_lowering : str
+        ``"v2"`` (default) or ``"lut-v1"``; must match the RTL it mirrors.
 
     Returns
     -------
@@ -720,7 +723,7 @@ def generate_bittrue_kernel(
             "generate_bittrue_kernel has no step counter for rand(), randn() or poisson(); "
             "use generate_bittrue_kernel_from_neuron"
         )
-    q = Q88(data_width=data_width, fraction=fraction)
+    q = Q88(data_width=data_width, fraction=fraction, function_lowering=function_lowering)
     _validate_modes(q)
 
     safe = {v: _kernel_state(v, language) for v in equations}
@@ -872,7 +875,7 @@ def generate_bittrue_kernel_from_neuron(
     overflow: str = "saturate",
     rounding: str = "truncate",
     language: str = "c",
-    function_lowering: str = "lut-v1",
+    function_lowering: str = "v2",
     random_precision: str = "standard",
 ) -> str:
     """Generate a whole-neuron kernel bit-identical to the compiled Verilog.
@@ -909,7 +912,7 @@ def generate_bittrue_kernel_from_neuron(
     language : str
         ``"c"`` (default) or ``"rust"``.
     function_lowering : str
-        ``"lut-v1"`` (default) or ``"v2"``; must match the RTL it mirrors.
+        ``"v2"`` (default) or ``"lut-v1"``; must match the RTL it mirrors.
     random_precision : str
         ``"standard"`` (default) or ``"exact"`` ``randn()``; must match the RTL.
 

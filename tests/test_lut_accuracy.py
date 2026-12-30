@@ -126,7 +126,9 @@ class TestLutReadIsTheRtl:
             code = _q_input(x, dw, fr)
             expected = int(lut_read(function, np.array([code]), dw, fr)[0])
             with tempfile.TemporaryDirectory() as d:
-                rtl = _verilog_trace(neuron, f"acc_{function}", x, 2, dw, fr, Path(d))
+                rtl = _verilog_trace(
+                    neuron, f"acc_{function}", x, 2, dw, fr, Path(d), function_lowering="lut-v1"
+                )
             assert int(rtl[-1][1]) == expected, f"{function}({x}) at Q{dw - fr}.{fr}"
 
 
@@ -210,7 +212,9 @@ class TestContract:
     def test_table_carries_accuracy_at_the_contract_format(self) -> None:
         """A neuron using ``tanh`` at Q4.12 reports the Q4.12 measurement."""
         neuron = EquationNeuron(equations={"v": "tanh(v) + I"}, method="map", dt=1.0)
-        contract = hardware_numeric_contract(neuron, QFormat.from_string("Q4.12"))
+        contract = hardware_numeric_contract(
+            neuron, QFormat.from_string("Q4.12"), function_lowering="lut-v1"
+        )
         (table,) = contract.lookup_tables
         assert table.accuracy == measure("tanh", 16, 12)
         assert table.to_public_dict()["accuracy"] == measure("tanh", 16, 12).to_public_dict()

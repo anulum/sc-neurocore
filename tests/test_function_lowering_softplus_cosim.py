@@ -170,10 +170,10 @@ def test_numeric_binding_cannot_become_a_function() -> None:
             generate_bittrue_kernel_from_neuron(neuron, "m", language=lang, function_lowering="v2")
 
 
-def test_output_arrays_are_refused_and_old_lowering_is_preserved() -> None:
-    """No array-write argument or implicit change to lut-v1 is admitted."""
+def test_output_arrays_and_the_fixed_tables_are_refused() -> None:
+    """No array-write argument is admitted, and the tables do not hand the call to a unit."""
     with pytest.raises(ValueError, match="output argument"):
         EquationNeuron({"v": "softplus(I, [0.0])"}, state={"v": 0.0})
     neuron = EquationNeuron({"v": "softplus(I)"}, state={"v": 0.0}, method="map", dt=1.0)
     with pytest.raises(ValueError, match="needs function_lowering='v2'"):
-        compile_to_verilog(neuron, "m")
+        compile_to_verilog(neuron, "m", function_lowering="lut-v1")

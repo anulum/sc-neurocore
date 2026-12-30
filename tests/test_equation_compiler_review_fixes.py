@@ -366,8 +366,8 @@ def test_contract_describes_the_lowering_and_the_draws() -> None:
     """The arithmetic matches what is emitted."""
     q88 = QFormat.from_string("Q8.8")
     sine = EquationNeuron(equations={"v": "sin(I)"}, method="map", dt=1.0)
-    v2 = hardware_numeric_contract(sine, q88, function_lowering="v2").arithmetic
-    v1 = hardware_numeric_contract(sine, q88).arithmetic
+    v2 = hardware_numeric_contract(sine, q88).arithmetic
+    v1 = hardware_numeric_contract(sine, q88, function_lowering="lut-v1").arithmetic
     assert v2 is not None and v1 is not None
     assert str(v2["transcendentals"]).startswith("v2 function units")
     assert str(v1["transcendentals"]).startswith("look-up tables")

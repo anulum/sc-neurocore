@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 27,
-    "outdated": 152,
+    "current": 28,
+    "outdated": 151,
     "reviewed": 1,
     "unbound": 177
   },
@@ -494,6 +494,7 @@
             "hdl/formal/catalogue/sc_dpineuron.v",
             "src/sc_neurocore/accel/dpi_neuron.py",
             "tests/cosim_reference_dpi_neuron.py",
+            "tests/test_cosim_dpi_neuron.py",
             "tests/test_dpi_neuron_backend_loading.py",
             "tests/test_dpi_neuron_backends_auto_dispatch.py",
             "tests/test_dpi_neuron_backends_backend_parity.py",
@@ -515,6 +516,7 @@
             "hdl/formal/catalogue/sc_dpineuron.v",
             "src/sc_neurocore/accel/dpi_neuron.py",
             "tests/cosim_reference_dpi_neuron.py",
+            "tests/test_cosim_dpi_neuron.py",
             "tests/test_dpi_neuron_backend_loading.py",
             "tests/test_dpi_neuron_backends_auto_dispatch.py",
             "tests/test_dpi_neuron_backends_backend_parity.py",
@@ -532,6 +534,7 @@
             "benchmarks/bench_model_dpi_neuron.py",
             "src/sc_neurocore/accel/dpi_neuron.py",
             "tests/cosim_reference_dpi_neuron.py",
+            "tests/test_cosim_dpi_neuron.py",
             "tests/test_dpi_neuron_backend_loading.py",
             "tests/test_dpi_neuron_backends_auto_dispatch.py",
             "tests/test_dpi_neuron_backends_backend_parity.py",
@@ -2670,13 +2673,20 @@
     },
     {
       "changed": [
+        "src/sc_neurocore/compiler/_fixed_divisor.py",
+        "src/sc_neurocore/compiler/_verilog_folded_datapath.py",
+        "src/sc_neurocore/compiler/_verilog_registered_module.py",
+        "src/sc_neurocore/compiler/compiler_impl.py",
+        "src/sc_neurocore/compiler/equation_ir_compiler.py",
         "src/sc_neurocore/compiler/fixed_expression_ranges.py",
+        "src/sc_neurocore/compiler/fpga_wrapper.py",
         "src/sc_neurocore/compiler/function_call_accuracy.py",
         "src/sc_neurocore/compiler/function_unit_hardware.py",
         "src/sc_neurocore/compiler/function_unit_programs.py",
         "src/sc_neurocore/compiler/function_units.py",
         "src/sc_neurocore/compiler/hardware_numeric_contract.py",
         "src/sc_neurocore/compiler/lut_accuracy.py",
+        "src/sc_neurocore/compiler/verilog_compiler_config.py",
         "src/sc_neurocore/compiler/wide_function_accuracy.py",
         "src/sc_neurocore/compiler/wide_function_units.py"
       ],
@@ -2785,16 +2795,7 @@
       "name": "bench_sc_stochastic_rate_adaptation.json"
     },
     {
-      "changed": [
-        "src/sc_neurocore/compiler/fixed_expression_ranges.py",
-        "src/sc_neurocore/compiler/function_call_accuracy.py",
-        "src/sc_neurocore/compiler/function_unit_programs.py",
-        "src/sc_neurocore/compiler/function_units.py",
-        "src/sc_neurocore/compiler/hardware_numeric_contract.py",
-        "src/sc_neurocore/compiler/intelligence/bit_true_kernel.py",
-        "src/sc_neurocore/compiler/wide_function_units.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "bench_verilog_compiler.json"
     },
     {
@@ -4323,9 +4324,15 @@
     {
       "changed": [
         "Cargo.lock",
+        "src/sc_neurocore/compiler/_fixed_divisor.py",
+        "src/sc_neurocore/compiler/_verilog_folded_datapath.py",
+        "src/sc_neurocore/compiler/_verilog_registered_module.py",
         "src/sc_neurocore/compiler/arithmetic_analysis/__init__.py",
         "src/sc_neurocore/compiler/arithmetic_analysis/api.py",
+        "src/sc_neurocore/compiler/compiler_impl.py",
+        "src/sc_neurocore/compiler/equation_ir_compiler.py",
         "src/sc_neurocore/compiler/fixed_expression_ranges.py",
+        "src/sc_neurocore/compiler/fpga_wrapper.py",
         "src/sc_neurocore/compiler/function_call_accuracy.py",
         "src/sc_neurocore/compiler/function_unit_hardware.py",
         "src/sc_neurocore/compiler/function_unit_programs.py",
@@ -4341,6 +4348,7 @@
         "src/sc_neurocore/compiler/intelligence/supply_chain_risk.py",
         "src/sc_neurocore/compiler/intelligence/target_recommender.py",
         "src/sc_neurocore/compiler/lut_accuracy.py",
+        "src/sc_neurocore/compiler/verilog_compiler_config.py",
         "src/sc_neurocore/compiler/wide_function_accuracy.py",
         "src/sc_neurocore/compiler/wide_function_units.py"
       ],
@@ -4481,9 +4489,15 @@
     {
       "changed": [
         "Cargo.lock",
+        "src/sc_neurocore/compiler/_fixed_divisor.py",
+        "src/sc_neurocore/compiler/_verilog_folded_datapath.py",
+        "src/sc_neurocore/compiler/_verilog_registered_module.py",
         "src/sc_neurocore/compiler/arithmetic_analysis/__init__.py",
         "src/sc_neurocore/compiler/arithmetic_analysis/api.py",
+        "src/sc_neurocore/compiler/compiler_impl.py",
+        "src/sc_neurocore/compiler/equation_ir_compiler.py",
         "src/sc_neurocore/compiler/fixed_expression_ranges.py",
+        "src/sc_neurocore/compiler/fpga_wrapper.py",
         "src/sc_neurocore/compiler/function_call_accuracy.py",
         "src/sc_neurocore/compiler/function_unit_hardware.py",
         "src/sc_neurocore/compiler/function_unit_programs.py",
@@ -4499,6 +4513,7 @@
         "src/sc_neurocore/compiler/intelligence/supply_chain_risk.py",
         "src/sc_neurocore/compiler/intelligence/target_recommender.py",
         "src/sc_neurocore/compiler/lut_accuracy.py",
+        "src/sc_neurocore/compiler/verilog_compiler_config.py",
         "src/sc_neurocore/compiler/wide_function_accuracy.py",
         "src/sc_neurocore/compiler/wide_function_units.py"
       ],

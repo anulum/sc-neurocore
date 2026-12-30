@@ -145,7 +145,7 @@ def test_report_keeps_live_values_and_wire_spans(
     assert report["witness"]["gain"] == "768"
     assert report["param_ports"] == ["gain"]
     assert report["rounding"] == "truncate" and report["overflow"] == "saturate"
-    assert report["function_lowering"] == "lut-v1"
+    assert report["function_lowering"] == "v2"
     assert report["rounded_operands"] == []
     (product,) = report["witnessed_losses"]
     assert product["operation"] == "product" and product["column"] == 0

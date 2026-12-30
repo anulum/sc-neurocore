@@ -237,7 +237,8 @@ def test_kernel_arithmetic_contract_states_the_operation_semantics() -> None:
     with pytest.raises(ValueError, match="method"):
         kernel_arithmetic_contract(method="leapfrog")
     with pytest.raises(ValueError, match="2\\*data_width <= 64"):
-        kernel_arithmetic_contract(data_width=64, fraction=32)
+        kernel_arithmetic_contract(data_width=64, fraction=32, function_lowering="lut-v1")
+    assert kernel_arithmetic_contract(data_width=64, fraction=32)["q_format"] == "Q32.32"
     assert c_word_type(16) == "int16_t" and c_word_type(24) == "int32_t"
 
 

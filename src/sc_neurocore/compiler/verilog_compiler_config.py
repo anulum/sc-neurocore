@@ -15,7 +15,7 @@ from fractions import Fraction
 import math
 
 
-# Transcendental lowerings: "lut-v1" (fixed tables, the default) and "v2" (function units).
+# Transcendental lowerings: "lut-v1" (fixed tables) and "v2" (function units, the default).
 FUNCTION_LOWERINGS = ("lut-v1", "v2")
 RANDOM_PRECISIONS = ("standard", "exact")
 
@@ -67,9 +67,10 @@ class Q88:
         equation-to-Verilog paths reject ``"stochastic"`` because they do not
         own a rounding LFSR.
     function_lowering : str
-        How transcendental functions are lowered: ``"lut-v1"`` (default; one
-        sample of a fixed table) or ``"v2"`` (range reduction and quadratic
-        tables, :mod:`sc_neurocore.compiler.function_units`).
+        How transcendental functions are lowered: ``"v2"`` (default; range
+        reduction and quadratic tables,
+        :mod:`sc_neurocore.compiler.function_units`) or ``"lut-v1"`` (one sample
+        of a fixed table).
     random_precision : str
         How ``randn()`` is lowered: ``"standard"`` (default; 30-bit internals,
         within 0.5 LSB + ``2**-24``) or ``"exact"`` (60-bit internals, within
@@ -82,7 +83,7 @@ class Q88:
     signed: bool = True
     overflow: str = "saturate"  # saturate | wrap | trap
     rounding: str = "truncate"  # truncate | nearest | bankers | stochastic
-    function_lowering: str = "lut-v1"  # lut-v1 | v2
+    function_lowering: str = "v2"  # v2 | lut-v1
     random_precision: str = "standard"  # standard | exact (randn only)
 
     def __post_init__(self) -> None:

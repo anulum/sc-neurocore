@@ -124,7 +124,7 @@ comments; and RTL comments for fixed-point format, latency, reset, and outputs.
   maintained sources and loaded native binaries, and is local regression
   evidence only.
 - RTL generated from the equation schema keeps the step of all seven events with
-  `function_lowering="v2"` at Q16.16. The coarse exponential table of the default `lut-v1`
+  the default `v2` function units at Q16.16. The coarse exponential table of `lut-v1`
   gives the same seven events one to four steps early, at 31, 74, 105, 142, 177, 208 and 245.
 - Q8.8 is refused: its range of ±128 cannot hold the factor of 1000 that relates pA to nA.
 - Hand Q16.16 RTL matches its integer oracle at the enrolled trace, preserves

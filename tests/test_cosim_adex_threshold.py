@@ -75,7 +75,7 @@ def test_float_boundary_and_quantization_shift() -> None:
 def test_emitted_and_shipped_threshold_trace(tmp_path: Path) -> None:
     """Check candidates, registered states, reset and event on each side of equality."""
     rtl = UniversalNeuron.from_schema("adex").to_verilog(
-        module_name="sc_adex", data_width=32, fraction=16
+        module_name="sc_adex", data_width=32, fraction=16, function_lowering="lut-v1"
     )
     shipped = Path(__file__).resolve().parents[1] / "hdl/formal/catalogue/sc_adex.v"
     assert shipped.read_bytes() == (rtl.rstrip() + "\n").encode()

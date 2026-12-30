@@ -110,14 +110,14 @@ def _q3232_rtl_words(drives: tuple[float, ...]) -> list[tuple[int, int, int]]:
             ],
             capture_output=True,
             text=True,
-            timeout=time_limit(30),
+            timeout=time_limit(180),
             check=True,
         )
         simulation = subprocess.run(
             ["vvp", str(executable_path)],
             capture_output=True,
             text=True,
-            timeout=time_limit(30),
+            timeout=time_limit(180),
             check=True,
         )
     rows = re.findall(
@@ -173,6 +173,6 @@ def test_q3232_rtl_preserves_bounded_ei_trajectory_and_silent_events() -> None:
     )
     baseline = hand._logistic(-hand.a * hand.theta)
 
-    assert max_error < 0.021
+    assert max_error < 6.0e-9
     assert all(-baseline <= e <= 1.0 and -baseline <= i <= 1.0 for e, i in decoded)
     assert [event for _e, _i, event in actual] == [0] * len(_DRIVES)

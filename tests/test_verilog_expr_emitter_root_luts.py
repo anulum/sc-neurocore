@@ -15,11 +15,13 @@ from .verilog_expr_emitter_support import (
     _STATE_VARS,
 )
 
+_TABLES = Q88(function_lowering="lut-v1")
+
 
 def test_fractional_power_expressions_emit_root_luts() -> None:
     """Fractional powers lower to bounded root lookup tables."""
-    sqrt_result, sqrt_intermediates, *_ = _emit_expr("v ** 0.5", _STATE_VARS, {}, Q88())
-    cbrt_result, cbrt_intermediates, *_ = _emit_expr("v ** (1.0 / 3.0)", _STATE_VARS, {}, Q88())
+    sqrt_result, sqrt_intermediates, *_ = _emit_expr("v ** 0.5", _STATE_VARS, {}, _TABLES)
+    cbrt_result, cbrt_intermediates, *_ = _emit_expr("v ** (1.0 / 3.0)", _STATE_VARS, {}, _TABLES)
 
     assert sqrt_result.startswith("_sqrt_lut")
     assert any("_sqrt_lut" in line for line in sqrt_intermediates)
@@ -32,7 +34,7 @@ def test_sqrt_lowering_uses_the_shared_non_negative_half_unit_grid(
     expression: str,
 ) -> None:
     """Function and power syntax index the same table at zero, one-half, and one."""
-    _result, intermediates, *_ = _emit_expr(expression, _STATE_VARS, {}, Q88())
+    _result, intermediates, *_ = _emit_expr(expression, _STATE_VARS, {}, _TABLES)
     joined = "\n".join(intermediates)
 
     assert "16 entries over [0.0, 8.0), step 0.5" in joined
@@ -44,8 +46,8 @@ def test_sqrt_lowering_uses_the_shared_non_negative_half_unit_grid(
 
 def test_cosh_and_exprel_calls_emit_dedicated_luts() -> None:
     """Hyperbolic and exponential-relative calls use their own LUT contracts."""
-    cosh_result, cosh_intermediates, *_ = _emit_expr("cosh(v)", _STATE_VARS, {}, Q88())
-    exprel_result, exprel_intermediates, *_ = _emit_expr("exprel(v)", _STATE_VARS, {}, Q88())
+    cosh_result, cosh_intermediates, *_ = _emit_expr("cosh(v)", _STATE_VARS, {}, _TABLES)
+    exprel_result, exprel_intermediates, *_ = _emit_expr("exprel(v)", _STATE_VARS, {}, _TABLES)
 
     assert cosh_result.startswith("_cosh_lut")
     assert any("_cosh_lut" in line for line in cosh_intermediates)

@@ -47,9 +47,11 @@ def _reference(drives: list[int]) -> list[list[int]]:
 
 
 def _emit() -> str:
-    """Bind the count-neutral compatibility schema to its historical module interface."""
+    """Bind the compatibility schema to the module interface and tables of the catalogue."""
     neuron = UniversalNeuron.from_schema(_SCHEMA)
-    return neuron.to_verilog(module_name="sc_lapicque", data_width=16, fraction=8)
+    return neuron.to_verilog(
+        module_name="sc_lapicque", data_width=16, fraction=8, function_lowering="lut-v1"
+    )
 
 
 def _simulate(source: str, drives: list[int], root: Path) -> list[list[int]]:

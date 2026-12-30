@@ -92,19 +92,19 @@ def test_fpga_function_program_matches_registered_compiler(mode: str) -> None:
     model, rtl = equation_to_fpga(equation, module_name="decay", dt=1.0, function_lowering=mode)
     assert rtl == compile_to_verilog(model, "decay", function_lowering=mode)
     _, default = equation_to_fpga(equation, module_name="decay", dt=1.0)
-    assert (default == rtl) == (mode == "lut-v1")
+    assert (default == rtl) == (mode == "v2")
     assert model.step(I=0.0) == 0
     assert model.get_state()["v"] == 1.0
 
 
 def test_fpga_function_program_rejects_implicit_fallback() -> None:
-    """A structured-only expression requires an explicit opt-in and a valid mode."""
+    """The tables do not hand an expression to the function units, and a mode must be known."""
     equation = "dv/dt = softplus(I) - v"
     with pytest.raises(ValueError, match="function_lowering='v2'"):
-        equation_to_fpga(equation)
+        equation_to_fpga(equation, function_lowering="lut-v1")
     with pytest.raises(ValueError, match="function_lowering"):
         equation_to_fpga(equation, function_lowering="unrecognised")
-    _, rtl = equation_to_fpga(equation, function_lowering="v2")
+    _, rtl = equation_to_fpga(equation)
     assert "v2 function unit: softplus" in rtl
 
 

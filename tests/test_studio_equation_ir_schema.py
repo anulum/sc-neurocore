@@ -45,7 +45,7 @@ class EquationIRRequestTests(unittest.TestCase):
         self.assertIs(type(request.model.initial_state[0].value), int)
         self.assertEqual(request.profile.data_width, 16)
         self.assertEqual(request.profile.fraction, 8)
-        self.assertEqual(request.profile.function_lowering, "lut-v1")
+        self.assertEqual(request.profile.function_lowering, "v2")
         round_trip = EquationIRRequest.model_validate_json(request.model_dump_json())
         self.assertEqual(round_trip, request)
 

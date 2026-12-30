@@ -350,8 +350,12 @@ def test_live_parameter_must_have_a_representable_default() -> None:
     ]
 
 
-@pytest.mark.parametrize("expression", ["gain * gain", "sin(gain)"])
-def test_cli_live_divisor_uses_the_port_word(tmp_path: Path, expression: str) -> None:
+@pytest.mark.parametrize(
+    ("expression", "sentinel"), [("gain * gain", "0.0078125"), ("sin(gain)", "0")]
+)
+def test_cli_live_divisor_uses_the_port_word(
+    tmp_path: Path, expression: str, sentinel: str
+) -> None:
     """A fixed zero denominator may be replaced by a live input in a wrapper."""
     args = [
         "compile",
@@ -366,7 +370,7 @@ def test_cli_live_divisor_uses_the_port_word(tmp_path: Path, expression: str) ->
         "--module-name",
         "neuron",
         "--params",
-        "gain=0.0078125",
+        f"gain={sentinel}",
         "-o",
         str(tmp_path),
     ]

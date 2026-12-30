@@ -91,7 +91,7 @@ export function defaultEquationIrConfiguration(): EquationIrConfiguration {
     profile: {
       module_name: "sc_equation_neuron", data_width: "16", fraction: "8", signed: true,
       overflow: "saturate", rounding: "truncate", pipeline_stages: "0", pipeline_points: "",
-      function_lowering: "lut-v1", random_precision: "standard",
+      function_lowering: "v2", random_precision: "standard",
     },
     model: {
       method: "euler", detection: "level", substeps: "1", rate_expression: "",

@@ -149,8 +149,8 @@ def _max_circular_error(expected: list[TraceRow], observed: list[TraceRow]) -> f
 @pytest.mark.parametrize(
     ("current", "expected_events", "phase_tolerance"),
     (
-        (-0.5, 0, 0.081),
-        (0.5, 45, 0.089),
+        (-0.5, 0, 0.0001),
+        (0.5, 45, 0.0013),
         (1.0, 64, 0.025),
     ),
     ids=("negative-drive", "intermediate-drive", "unit-drive"),

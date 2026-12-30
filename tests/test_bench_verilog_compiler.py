@@ -26,40 +26,41 @@ ROOT = Path(__file__).resolve().parents[1]
 ARTIFACT = ROOT / "benchmarks/results/bench_verilog_compiler.json"
 REFERENCE = ROOT / "docs/api/compiler.md"
 TUTORIAL = ROOT / "docs/tutorials/33_equation_to_verilog.md"
+#: Every recorded case, with the label of its row in the compiler reference.
 EXPECTED_CASES = {
-    "initial_state_map_registered",
-    "initial_state_map_folded",
-    "held_state_rk4_registered",
-    "power_literal_map_registered",
-    "power_dynamic_map_registered",
-    "rsqrt_map_registered",
-    "hypot_map_registered",
-    "euler_registered",
-    "round_map_registered",
-    "heaviside_map_registered",
-    "rk4_registered",
-    "substep_rk4_registered",
-    "escape_rate_registered",
-    "euler_folded_parameter_port",
-    "sqrt_map_registered",
-    "nearest_half_map_registered",
-    "atan2_map_registered",
-    "softplus_exp_euler_registered",
-    "wide_dpi_neuron_registered",
-    "wide_dpi_neuron_c",
-    "wide_dpi_neuron_rust",
-    "wide_medvedev_map_registered",
-    "wide_medvedev_map_c",
-    "wide_medvedev_map_rust",
-    "wide_morris_lecar_registered",
-    "wide_morris_lecar_c",
-    "wide_morris_lecar_rust",
-    "wide_escape_rate_registered",
-    "wide_escape_rate_c",
-    "wide_escape_rate_rust",
-    "wide_poisson_registered",
-    "wide_poisson_c",
-    "wide_poisson_rust",
+    "initial_state_map_registered": "Partial initial state with powers, registered",
+    "initial_state_map_folded": "Partial initial state with powers, folded",
+    "held_state_rk4_registered": "Held-state RK4 registered",
+    "power_literal_map_registered": "Constant power map registered",
+    "power_dynamic_map_registered": "Dynamic power map registered",
+    "rsqrt_map_registered": "Reciprocal square-root map registered",
+    "hypot_map_registered": "Euclidean norm map registered",
+    "euler_registered": "Euler registered",
+    "round_map_registered": "Ties-to-even round map registered",
+    "heaviside_map_registered": "Heaviside map registered",
+    "rk4_registered": "RK4 registered",
+    "substep_rk4_registered": "Four-substep RK4 registered",
+    "escape_rate_registered": "Escape-rate registered",
+    "euler_folded_parameter_port": "Euler folded with parameter port",
+    "sqrt_map_registered": "Square-root map registered",
+    "nearest_half_map_registered": "Negative half-LSB nearest map registered",
+    "atan2_map_registered": "Quadrant-aware angle map registered",
+    "softplus_exp_euler_registered": "Softplus exponential Euler registered",
+    "wide_dpi_neuron_registered": "DPI Neuron Q32.32, Verilog",
+    "wide_dpi_neuron_c": "DPI Neuron Q32.32, C",
+    "wide_dpi_neuron_rust": "DPI Neuron Q32.32, Rust",
+    "wide_medvedev_map_registered": "Medvedev Map Q32.32, Verilog",
+    "wide_medvedev_map_c": "Medvedev Map Q32.32, C",
+    "wide_medvedev_map_rust": "Medvedev Map Q32.32, Rust",
+    "wide_morris_lecar_registered": "Morris–Lecar Q32.32, Verilog",
+    "wide_morris_lecar_c": "Morris–Lecar Q32.32, C",
+    "wide_morris_lecar_rust": "Morris–Lecar Q32.32, Rust",
+    "wide_escape_rate_registered": "Escape Rate Q32.32, Verilog",
+    "wide_escape_rate_c": "Escape Rate Q32.32, C",
+    "wide_escape_rate_rust": "Escape Rate Q32.32, Rust",
+    "wide_poisson_registered": "Poisson Q32.32, Verilog",
+    "wide_poisson_c": "Poisson Q32.32, C",
+    "wide_poisson_rust": "Poisson Q32.32, Rust",
 }
 
 
@@ -141,7 +142,7 @@ def test_committed_cases_have_complete_deterministic_samples() -> None:
     workload = _mapping(payload["workload"])
     samples = cast(int, workload["samples_per_case"])
 
-    assert set(cases) == EXPECTED_CASES
+    assert set(cases) == set(EXPECTED_CASES)
     for raw_row in cases.values():
         row = _mapping(raw_row)
         assert len(cast(list[int], row["samples_ns"])) == samples
@@ -202,23 +203,22 @@ def test_reduced_cli_executes_real_compiler_paths(tmp_path: Path) -> None:
     assert isinstance(memory, int) and memory > 0
     assert context["production_rerun_requirement"]
     assert completed.returncode == 0
-    assert set(_mapping(payload["cases"])) == EXPECTED_CASES
+    assert set(_mapping(payload["cases"])) == set(EXPECTED_CASES)
     assert _mapping(payload["workload"])["samples_per_case"] == 2
     assert set(_mapping(payload["source_sha256"])) == set(benchmark.SOURCE_PATHS)
 
 
 def test_the_compiler_reference_quotes_every_recorded_median() -> None:
-    """Each reference row is one recorded case, found by its output lines, with its median."""
-    cases = {
-        cast(int, _mapping(row)["output_lines"]): _mapping(row)
-        for row in _mapping(_payload()["cases"]).values()
-    }
+    """Each reference row names one recorded case and gives its median and its output lines."""
+    cases = _mapping(_payload()["cases"])
+    recorded = {}
+    for name, label in EXPECTED_CASES.items():
+        case = _mapping(cases[name])
+        recorded[label] = (f"{cast(float, case['median_ms']):.6f}", case["output_lines"])
     rows = _timing_rows(REFERENCE, "### 7.1 Loaded-host compiler timings")
 
-    assert len(cases) == len(EXPECTED_CASES)
-    assert sorted(cast(int, lines) for _, _, lines in rows) == sorted(cases)
-    for label, median, lines in rows:
-        assert median == f"{cast(float, cases[cast(int, lines)]['median_ms']):.6f}", label
+    assert len(rows) == len(EXPECTED_CASES)
+    assert {label: (median, lines) for label, median, lines in rows} == recorded
 
 
 def test_the_tutorial_quotes_the_reference_medians() -> None:

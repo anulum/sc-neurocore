@@ -36,12 +36,16 @@ def _signed_literal(value: int) -> str:
     return f"32'sd{value}"
 
 
-def _rtl_q1616_trace(n_steps: int, current: float) -> list[TraceRow]:
+def _rtl_q1616_trace(
+    n_steps: int, current: float, *, function_lowering: str = "v2"
+) -> list[TraceRow]:
     """Return the generated RTL event and two-state trace."""
     assert HAS_IVERILOG, "iverilog is required for Chialvo co-simulation"
     neuron = UniversalNeuron.from_schema("chialvo_map")
     module_name = "sc_chialvo_map_q1616_trace"
-    verilog = neuron.to_verilog(module_name=module_name, data_width=32, fraction=16)
+    verilog = neuron.to_verilog(
+        module_name=module_name, data_width=32, fraction=16, function_lowering=function_lowering
+    )
     current_q = Q88(data_width=32, fraction=16).encode(current)
     testbench = "\n".join(
         [
@@ -149,16 +153,16 @@ def test_q1616_event_class_and_stable_trajectory_envelope() -> None:
             abs(expected[2] - observed[2])
             for expected, observed in zip(hand_trace, rtl_trace, strict=True)
         )
-        assert x_error < 0.055
-        assert y_error < 0.093
+        assert x_error < 1.2e-4
+        assert y_error < 4.5e-4
 
 
-def test_q1616_oscillatory_event_timing_is_declared_boundary() -> None:
-    """LUT quantisation may phase-shift events without changing their count."""
-    expected_mismatches = {0.0: 4, 0.01: 6}
-    for current, expected_count in expected_mismatches.items():
+def test_q1616_oscillatory_event_timing_depends_on_the_function_lowering() -> None:
+    """The function units keep every event step; the fixed tables shift some of them."""
+    expected_mismatches = {(0.0, "lut-v1"): 4, (0.01, "lut-v1"): 6, (0.0, "v2"): 0, (0.01, "v2"): 0}
+    for (current, lowering), expected_count in expected_mismatches.items():
         hand_trace = _hand_schema_trace(current, 100)
-        rtl_trace = _rtl_q1616_trace(100, current)
+        rtl_trace = _rtl_q1616_trace(100, current, function_lowering=lowering)
         mismatches = sum(
             expected[0] != observed[0]
             for expected, observed in zip(hand_trace, rtl_trace, strict=True)

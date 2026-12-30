@@ -169,7 +169,7 @@ def analyse_arithmetic(
     pipelined: bool = False,
     overflow: str = "saturate",
     rounding: str = "truncate",
-    function_lowering: str = "lut-v1",
+    function_lowering: str = "v2",
     random_precision: str = "standard",
 ) -> ArithmeticAnalysis:
     """Check one enabled transition of an equation neuron for signed overflow.
@@ -196,8 +196,8 @@ def analyse_arithmetic(
         Writeback policy of the selected datapath.
     rounding : str, default="truncate"
         Product rounding before word narrowing.
-    function_lowering : str, default="lut-v1"
-        Use the same lookup tables or structured function units as the circuit.
+    function_lowering : str, default="v2"
+        Use the same function units or lookup tables as the circuit.
     random_precision : str, default="standard"
         Precision of the random units. Their input history is outside the proof.
 

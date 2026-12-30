@@ -108,8 +108,11 @@ trajectory as a new initial condition.
 Trap checks disappear under `SYNTHESIS`. They provide simulation diagnostics,
 not synthesized overflow protection.
 
-The default `function_lowering="lut-v1"` is retained; `"v2"` selects the existing
-structured function programs. `random_precision` selects `"standard"` or
+The default `function_lowering="v2"` uses the structured function programs;
+`"lut-v1"` reads the fixed tables. A division is accepted when its divisor
+provably never encodes zero. A table has 256 values and a unit as many as the
+word has codes, so a divisor such as `1 + exp(I) ** 2` can be accepted with the
+table and refused with the unit. `random_precision` selects `"standard"` or
 `"exact"` normal-draw lowering. Random expressions preserve the model's 64-bit
 seed, 32-bit stream, call-site numbering and timestep counter.
 

@@ -22,62 +22,76 @@ from sc_neurocore.neurons.equation_builder import (
 from tests.bit_true_cosim_support import _verilog_trace
 
 
+def _compile_both(neuron: EquationNeuron, module_name: str) -> tuple[str, str]:
+    """Return the module with the default function units and the one with the tables."""
+    return (
+        compile_to_verilog(neuron, module_name=module_name),
+        compile_to_verilog(neuron, module_name=module_name, function_lowering="lut-v1"),
+    )
+
+
 class TestTranscendentalFunctions:
-    """Compiling transcendental functions to lookup tables."""
+    """Compiling transcendental functions to function units, or to tables where they are chosen."""
 
     def test_exp_compiles(self) -> None:
-        """The exp function compiles to a lookup table."""
+        """The exp function compiles to a unit or a table."""
         neuron = EquationNeuron(
             equations={"v": "exp(-v / tau) + I"},
             parameters={"tau": 10.0},
             state={"v": 0.0},
             dt=0.1,
         )
-        verilog = compile_to_verilog(neuron, module_name="exp_neuron")
+        verilog, tables = _compile_both(neuron, "exp_neuron")
         assert "module exp_neuron" in verilog
-        assert "_exp_lut" in verilog
-        assert "case" in verilog
+        assert "// v2 function unit: exp" in verilog and "_exp_lut" not in verilog
+        assert "_exp_lut" in tables
+        assert "case" in tables
 
     def test_tanh_compiles(self) -> None:
-        """The tanh function compiles to a lookup table."""
+        """The tanh function compiles to a unit or a table."""
         neuron = EquationNeuron(
             equations={"v": "tanh(I) - v"},
             state={"v": 0.0},
             dt=0.1,
         )
-        verilog = compile_to_verilog(neuron, module_name="tanh_neuron")
-        assert "_tanh_lut" in verilog
+        verilog, tables = _compile_both(neuron, "tanh_neuron")
+        assert "// v2 function unit: tanh" in verilog and "_tanh_lut" not in verilog
+        assert "_tanh_lut" in tables
 
     def test_sigmoid_compiles(self) -> None:
-        """The sigmoid function compiles to a lookup table."""
+        """The sigmoid function compiles to a unit or a table."""
         neuron = EquationNeuron(
             equations={"v": "sigmoid(v) * I"},
             state={"v": 0.0},
             dt=0.1,
         )
-        verilog = compile_to_verilog(neuron, module_name="sig_neuron")
-        assert "_sigmoid_lut" in verilog
+        verilog, tables = _compile_both(neuron, "sig_neuron")
+        assert "// v2 function unit: sigmoid" in verilog and "_sigmoid_lut" not in verilog
+        assert "_sigmoid_lut" in tables
 
     def test_sqrt_compiles(self) -> None:
-        """The sqrt function compiles to a lookup table."""
+        """The sqrt function compiles to a unit or a table."""
         neuron = EquationNeuron(
             equations={"v": "sqrt(abs(I))"},
             state={"v": 0.0},
             dt=1.0,
         )
-        verilog = compile_to_verilog(neuron, module_name="sqrt_neuron")
-        assert "_sqrt_lut" in verilog
+        verilog, tables = _compile_both(neuron, "sqrt_neuron")
+        assert "// v2 function unit: sqrt" in verilog and "_sqrt_lut" not in verilog
+        assert "_sqrt_lut" in tables
 
     def test_sin_cos_compile(self) -> None:
-        """The sin and cos functions compile to lookup tables."""
+        """The sin and cos functions compile to units or tables."""
         neuron = EquationNeuron(
             equations={"v": "sin(v) + cos(I)"},
             state={"v": 0.0},
             dt=0.1,
         )
-        verilog = compile_to_verilog(neuron, module_name="trig_neuron")
-        assert "_sin_lut" in verilog
-        assert "_cos_lut" in verilog
+        verilog, tables = _compile_both(neuron, "trig_neuron")
+        assert "// v2 function unit: sin" in verilog and "_sin_lut" not in verilog
+        assert "_sin_lut" in tables
+        assert "// v2 function unit: cos" in verilog and "_cos_lut" not in verilog
+        assert "_cos_lut" in tables
 
     def test_abs_compiles(self) -> None:
         """The abs function compiles to a conditional."""
@@ -97,20 +111,22 @@ class TestTranscendentalFunctions:
             state={"v": -65.0},
             dt=0.01,
         )
-        verilog = compile_to_verilog(neuron, module_name="hh_gating")
+        verilog, tables = _compile_both(neuron, "hh_gating")
         assert "module hh_gating" in verilog
-        assert "_exp_lut" in verilog
+        assert "// v2 function unit: exp" in verilog and "_exp_lut" not in verilog
+        assert "_exp_lut" in tables
         assert "endmodule" in verilog
 
     def test_log_compiles(self) -> None:
-        """The log function compiles to a lookup table."""
+        """The log function compiles to a unit or a table."""
         neuron = EquationNeuron(
             equations={"v": "log(abs(v) + 0.01)"},
             state={"v": 1.0},
             dt=0.1,
         )
-        verilog = compile_to_verilog(neuron, module_name="log_neuron")
-        assert "_log_lut" in verilog
+        verilog, tables = _compile_both(neuron, "log_neuron")
+        assert "// v2 function unit: log" in verilog and "_log_lut" not in verilog
+        assert "_log_lut" in tables
 
     def test_clip_three_args(self) -> None:
         """The clip function compiles to a conditional."""
@@ -143,14 +159,15 @@ class TestTranscendentalFunctions:
         assert "?" in verilog
 
     def test_sigmoid_alias_expit(self) -> None:
-        """The expit alias compiles to the sigmoid table."""
+        """The expit alias compiles to the sigmoid unit or table."""
         neuron = EquationNeuron(
             equations={"v": "sigmoid(v)"},
             state={"v": 0.0},
             dt=0.1,
         )
-        verilog = compile_to_verilog(neuron, module_name="expit_neuron")
-        assert "_sigmoid_lut" in verilog
+        verilog, tables = _compile_both(neuron, "expit_neuron")
+        assert "// v2 function unit: sigmoid" in verilog and "_sigmoid_lut" not in verilog
+        assert "_sigmoid_lut" in tables
 
     def test_nested_transcendentals(self) -> None:
         """exp(tanh(v)) — nested function calls."""
@@ -159,9 +176,11 @@ class TestTranscendentalFunctions:
             state={"v": 0.0},
             dt=0.1,
         )
-        verilog = compile_to_verilog(neuron, module_name="nested_neuron")
-        assert "_exp_lut" in verilog
-        assert "_tanh_lut" in verilog
+        verilog, tables = _compile_both(neuron, "nested_neuron")
+        assert "// v2 function unit: exp" in verilog and "_exp_lut" not in verilog
+        assert "_exp_lut" in tables
+        assert "// v2 function unit: tanh" in verilog and "_tanh_lut" not in verilog
+        assert "_tanh_lut" in tables
 
     def test_all_lut_entries_are_integers(self) -> None:
         """Each LUT helper returns integer entries of its expected length.
@@ -232,15 +251,15 @@ class TestTranscendentalFunctions:
             rows = _verilog_trace(neuron, "sat_check", current, 1, 16, 8, tmp_path)
             assert rows == [["0", str(expected)]]
 
-    def test_unsupported_function_raises(self) -> None:
-        """An unsupported function is rejected."""
+    def test_sinh_needs_the_function_units(self) -> None:
+        """The hyperbolic sine has a unit; the tables refuse it by name."""
         import pytest
 
-        # cosh/exprel/cbrt are now supported LUT calls; sinh has no Verilog lowering.
         neuron = EquationNeuron(
             equations={"v": "sinh(v)"},
             state={"v": 0.0},
             dt=1.0,
         )
         with pytest.raises(ValueError, match="sinh"):
-            compile_to_verilog(neuron)
+            compile_to_verilog(neuron, function_lowering="lut-v1")
+        assert "// v2 function unit: sinh" in compile_to_verilog(neuron)

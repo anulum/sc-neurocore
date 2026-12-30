@@ -99,11 +99,11 @@ compiler emits a Q32.32 Verilog module from the same schema. Icarus Verilog
 co-simulation reads the module's public `r_out` and `spike_out` ports over that
 trajectory: every rate remains in `[0, 1]`, every event output remains zero, and
 the measured maximum absolute rate difference from the hand model is
-`0.014879114367180313`, below the declared `0.016` envelope.
+`2.26e-8`, below the declared `2.5e-8` envelope.
 
-The bound reflects the 0.125-argument spacing of the sigmoid and
-exponential-relative lookup tables. This is generated-RTL co-simulation
-evidence only. It does not claim bit identity for transcendental functions,
+The bound holds for the default `v2` function units. The tables of `lut-v1`,
+which sample the sigmoid and the relative exponential every 0.125, differ by up
+to 0.0149. This is generated-RTL co-simulation evidence only. It does not claim bit identity for transcendental functions,
 formal equivalence, synthesis, timing closure, device execution, or PPA.
 
 ## Local benchmark evidence
