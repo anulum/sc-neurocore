@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7154
+expected_file_count = 7157
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -15019,6 +15019,18 @@ rationale = "Exercise SC-NeuroCore: adc to spike kernel windows."
 [[file]]
 path = "tests/test_adex_backends_auto_dispatch.py"
 rationale = "Exercise SC-NeuroCore: adex backends auto dispatch."
+
+[[file]]
+path = "tests/chialvo_map_backends_support.py"
+rationale = "Batches, tolerances and lane loaders of the Chialvo map for the tests of its backends."
+
+[[file]]
+path = "tests/expif_backends_support.py"
+rationale = "Batches, tolerances and lane loaders of the ExpIF neuron for the tests of its backends."
+
+[[file]]
+path = "tests/adex_backends_support.py"
+rationale = "Batches, tolerances and lane loaders of the AdEx neuron for the tests of its backends."
 
 [[file]]
 path = "tests/test_adex_backends_batch_atomicity.py"

@@ -6,38 +6,24 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Support for former test_chialvo_map_backends.py
 
+"""Batches, tolerances and lane loaders of the Chialvo map for the tests of its backends."""
+
 from __future__ import annotations
 
-"""Parity and dispatch contracts for ``ChialvoMapNeuron.simulate``.
-
-The recurrence contains ``exp`` and is chaotic in part of its parameter space.
-Independent libm implementations therefore need not reproduce a long trace
-bit-for-bit. The contract is source-equation one-step agreement, identical
-maintained event counts at the enrolled operating set, and an explicitly
-measured trajectory envelope. Mojo's optimised arithmetic has the widest bound."""
-
 import ctypes
-
 import importlib
-
 import importlib.util
-
 import os
-
 from collections.abc import Callable
 
 import numpy as np
-
 import numpy.typing as npt
-
 import pytest
 
 from sc_neurocore.neurons.models import chialvo_map
-
 from sc_neurocore.neurons.models.chialvo_map import ChialvoMapNeuron
 
 Availability = Callable[[], bool]
-
 RunResult = tuple[
     npt.NDArray[np.float64],
     npt.NDArray[np.float64],
@@ -72,6 +58,8 @@ _OPERATING_CURRENTS = (-0.05, 0.0, 0.01, 0.05, 0.1, 1.0)
 
 def _require(backend: str, available: Availability) -> None:
     if not available():
+        required = f"SC_NEUROCORE_REQUIRE_{backend.upper()}".replace("RUST", "ENGINE")
+        assert os.environ.get(required) != "1", f"the {backend} lane is not built"
         pytest.skip(f"{backend} Chialvo backend is not built in this environment")
 
 

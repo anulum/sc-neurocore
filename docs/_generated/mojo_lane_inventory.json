@@ -6,7 +6,7 @@
     "translated_stub": 305,
     "implementation_fn": 33,
     "implementation_def": 137,
-    "built_by_builder": 70,
+    "built_by_builder": 72,
     "implementation_fn_built_by_builder": 0,
     "translated_stub_declared_mirror": 305,
     "transcription_rule_header_source_of_truth": 0,
@@ -16,7 +16,7 @@
     "transcription_rule_ambiguous": 3,
     "transcription_rule_none": 0,
     "library_literals": 111,
-    "library_literals_attributed_to_mojo": 70,
+    "library_literals_attributed_to_mojo": 72,
     "models": 177,
     "models_selector": 23,
     "models_fixed_order": 10,
@@ -4946,8 +4946,10 @@
       "path": "src/sc_neurocore/accel/mojo/neurons/cazelles_map.mojo",
       "class": "implementation_def",
       "declared": null,
-      "built_by_builder": false,
-      "loaders": [],
+      "built_by_builder": true,
+      "loaders": [
+        "src/sc_neurocore/neurons/models/cazelles_map.py"
+      ],
       "transcribed_module": null,
       "transcription_rule": "not_a_transcript",
       "verbatim_line_share": null,
@@ -5048,8 +5050,10 @@
       "path": "src/sc_neurocore/accel/mojo/neurons/ibarz_tanaka_map.mojo",
       "class": "implementation_def",
       "declared": null,
-      "built_by_builder": false,
-      "loaders": [],
+      "built_by_builder": true,
+      "loaders": [
+        "src/sc_neurocore/neurons/models/ibarz_tanaka_map.py"
+      ],
       "transcribed_module": null,
       "transcription_rule": "not_a_transcript",
       "verbatim_line_share": null,
@@ -5868,7 +5872,7 @@
     {
       "python": "src/sc_neurocore/neurons/models/cazelles_map.py",
       "library": "libcazelles.so",
-      "builder_mojo_source": null
+      "builder_mojo_source": "src/sc_neurocore/accel/mojo/neurons/cazelles_map.mojo"
     },
     {
       "python": "src/sc_neurocore/neurons/models/chialvo_map.py",
@@ -5923,7 +5927,7 @@
     {
       "python": "src/sc_neurocore/neurons/models/ibarz_tanaka_map.py",
       "library": "libibarz.so",
-      "builder_mojo_source": null
+      "builder_mojo_source": "src/sc_neurocore/accel/mojo/neurons/ibarz_tanaka_map.mojo"
     },
     {
       "python": "src/sc_neurocore/neurons/models/izhikevich2007.py",

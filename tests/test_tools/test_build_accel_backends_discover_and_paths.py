@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import re
 import sys
 
 import pytest
@@ -215,6 +216,96 @@ def test_every_backend_that_ci_requires_is_discovered(language: str) -> None:
     # The Mojo source of one map has the ending that its requirement leaves out.
     assert required - names <= {"ermentrout_kopell_map"}
     assert required - {name.removesuffix("_neuron") for name in names} <= names
+
+
+@pytest.mark.parametrize("language", ("go", "mojo"))
+def test_a_library_is_paired_with_the_source_named_like_its_loader(
+    tmp_path: Path, language: str
+) -> None:
+    """The libraries of the maps have shorter names than their sources, and no recipe names both."""
+    accel = tmp_path / "accel"
+    folder = accel / language / "neurons" / "tent_map"
+    folder.mkdir(parents=True)
+    (folder / f"tent_map.{language}").touch()
+    models = tmp_path / "neurons" / "models"
+    models.mkdir(parents=True)
+    (models / "tent_map.py").write_text(
+        "import os\n_ACCEL_ROOT = os.path.dirname(__file__)\n"
+        f'path = os.path.join(_ACCEL_ROOT, "{language}", "neurons", "tent_map", "libtent.so")\n',
+        encoding="utf-8",
+    )
+    (target,) = MOD.discover_targets(language, accel_root=accel)
+    assert (target.source, target.output) == (
+        folder / f"tent_map.{language}",
+        folder / "libtent.so",
+    )
+
+
+def test_every_library_that_a_neuron_model_opens_is_built() -> None:
+    """A lane whose library nobody builds is skipped by its tests, on every host and without a word."""
+    models = Path(MOD.__file__).resolve().parents[1] / "src/sc_neurocore/neurons/models"
+    opened = {
+        name
+        for module in models.glob("*.py")
+        for name in re.findall(r'"(lib\w+\.so)"', module.read_text(encoding="utf-8"))
+    }
+    assert {"libadex.so", "libchialvo.so", "libibarz.so", "libmedvedev.so"} <= opened
+    built = {
+        language: {target.output.name for target in MOD.discover_targets(language)}
+        for language in ("go", "mojo")
+    }
+    assert opened - built["mojo"] == set()
+    # These two models have no Go lane.
+    assert opened - built["go"] == {"libconnor_stevens.so", "libhodgkin_huxley.so"}
+
+
+#: Sources with exported functions that the builder leaves out, below ``accel``, and the test that compiles each of them.
+COMPILED_BY_A_TEST = {
+    "go/conversion/cshared": "tests/test_accel_go_if_abi.py",
+    "go/conversion/qcfscshared": "tests/test_conversion_qcfs_native.py",
+    "go/fault_injection": "tests/fault_injection_support.py",
+    "go/services/loaders/cshared": "tests/test_accel_go_shd_abi.py",
+    "mojo/fault_injection/fault": "tests/fault_injection_support.py",
+    "mojo/kernels/ann_to_snn_native": "tests/test_accel_mojo_if_abi.py",
+    "mojo/kernels/dvs_scalar": "tests/test_accel_mojo_dvs_scalar.py",
+    "mojo/kernels/nmnist": "tests/test_accel_event_recordings.py",
+    "mojo/kernels/photonic_emitter": "tests/test_optics/test_photonic_crosstalk_backends.py",
+    "mojo/kernels/qcfs": "tests/test_conversion_qcfs_native.py",
+}
+#: Exported kernels that no module opens and nobody compiles.
+OPENED_BY_NOBODY = {
+    "mojo/kernels/dvs_input",
+    "mojo/kernels/l13_source",
+    "mojo/kernels/l6_plan",
+    "mojo/kernels/l9_mem",
+}
+
+
+def test_every_source_with_exported_functions_is_compiled_by_somebody() -> None:
+    """A new library is found by the builder, named in the workflow, or entered here with the test that builds it."""
+    root = Path(MOD.__file__).resolve().parents[1]
+    accel = root / "src/sc_neurocore/accel"
+    built = {
+        target.source for target in (*MOD.discover_targets("go"), *MOD.discover_targets("mojo"))
+    }
+    built_folders = {source.parent for source in built if source.suffix == ".go"}
+    exported = {
+        str(source.parent.relative_to(accel))
+        for source in (accel / "go").rglob("*.go")
+        if "\n//export " in source.read_text(encoding="utf-8")
+        and source.parent not in built_folders
+    } | {
+        str(source.relative_to(accel).with_suffix(""))
+        for source in (accel / "mojo").rglob("*.mojo")
+        if ".pixi" not in source.parts
+        and "@export" in source.read_text(encoding="utf-8")
+        and source not in built
+    }
+    step = ci_job_text("test").partition("Build accelerator backends (Go + Mojo)")[2]
+    in_workflow = {name for name in exported if re.search(rf"\b{Path(name).name}\b", step)}
+    for name, test in COMPILED_BY_A_TEST.items():
+        assert Path(name).name in (root / test).read_text(encoding="utf-8"), test
+    assert exported - in_workflow == set(COMPILED_BY_A_TEST) | OPENED_BY_NOBODY
 
 
 def test_iter_files_prunes_vendored_dirs(tmp_path: Path) -> None:

@@ -6,42 +6,23 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Support for former test_adex_backends.py
 
+"""Batches, tolerances and lane loaders of the AdEx neuron for the tests of its backends."""
+
 from __future__ import annotations
 
-"""End-to-end parity and rejection contracts for every AdEx acceleration lane."""
-
 import ctypes
-
-
 import importlib
-
-
 import math
-
-
 import os
-
-
 from collections.abc import Callable
-
-
 from typing import Literal, cast
 
-
 import numpy as np
-
-
 import numpy.typing as npt
-
-
 import pytest
 
-
 import sc_neurocore.neurons.models.adex as adex
-
-
 from sc_neurocore.neurons.models.adex import AdExNeuron
-
 
 _TRACE_ATOL = 5.0e-12
 
@@ -98,6 +79,8 @@ def _require_adex_backend(name: str) -> None:
     if name not in loaders:
         raise ValueError(f"unsupported AdEx backend name: {name!r}")
     if not loaders[name]():
+        required = f"SC_NEUROCORE_REQUIRE_{name.upper()}".replace("RUST", "ENGINE")
+        assert os.environ.get(required) != "1", f"the {name} lane is not built"
         pytest.skip(f"{name} AdEx backend is not built in this environment")
 
 

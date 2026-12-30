@@ -302,14 +302,16 @@ def discover_targets(
     for output in sorted(_loader_output_paths(language, py_files, accel_root)):
         # Prefer the recipe pairing (needed for renamed outputs such as
         # libhr.so <- hindmarsh_rose.go); fall back to the lib<stem>.so naming
-        # convention used by the primary neurons that carry no explicit recipe.
+        # convention used by the primary neurons that carry no explicit recipe,
+        # then to a source that has the name of the module with the loader
+        # (libchialvo.so <- chialvo_map.go, opened by chialvo_map.py).
         candidates = []
         recipe_name = source_for_output.get(output.name)
         if recipe_name is not None:
             candidates.append(recipe_name)
         candidates.append(_conventional_source_name(output.name, suffix))
-        source = next(
-            (output.parent / c for c in candidates if (output.parent / c).is_file()), None
+        source = _beside(output, candidates) or _beside(
+            output, (module + suffix for module in _loader_modules(output.name, py_files))
         )
         if source is None:
             continue
@@ -323,6 +325,16 @@ def discover_targets(
             )
         )
     return targets
+
+
+def _beside(output: Path, names: Iterable[str]) -> Path | None:
+    """Return the first of the named sources that lies beside a library, or ``None``."""
+    return next((path for name in names if (path := output.parent / name).is_file()), None)
+
+
+def _loader_modules(output_name: str, py_files: Iterable[Path]) -> list[str]:
+    """Return the names of the modules that name a library, as a source of that name may build it."""
+    return [path.stem for path in py_files if output_name in _read_text([path])]
 
 
 def _conventional_source_name(output_name: str, suffix: str) -> str:

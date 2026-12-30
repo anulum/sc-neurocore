@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 40,
-    "outdated": 140,
+    "current": 36,
+    "outdated": 144,
     "reviewed": 0,
     "unbound": 177
   },
@@ -13,8 +13,8 @@
   "catalogue_models": 185,
   "cited_records": 89,
   "record_currency_totals": {
-    "current": 14,
-    "outdated": 74,
+    "current": 10,
+    "outdated": 78,
     "reviewed": 0,
     "unbound": 1
   },
@@ -46,7 +46,10 @@
       "records": [
         {
           "attribution": "bound_script",
-          "currency": "current",
+          "changed": [
+            "tools/build_accel_backends.py"
+          ],
+          "currency": "outdated",
           "name": "bench_adaptive_threshold_if.json",
           "script": "bench_model_adaptive_threshold_if.py"
         }
@@ -85,7 +88,10 @@
       "records": [
         {
           "attribution": "bound_script",
-          "currency": "current",
+          "changed": [
+            "tools/build_accel_backends.py"
+          ],
+          "currency": "outdated",
           "name": "bench_alpha.json",
           "script": "bench_model_alpha.py"
         }
@@ -629,7 +635,10 @@
       "records": [
         {
           "attribution": "bound_script",
-          "currency": "current",
+          "changed": [
+            "tools/build_accel_backends.py"
+          ],
+          "currency": "outdated",
           "name": "bench_ermentrout_kopell_pop.json",
           "script": "bench_ermentrout_kopell_pop.py"
         }
@@ -1647,7 +1656,10 @@
       "records": [
         {
           "attribution": "bound_script",
-          "currency": "current",
+          "changed": [
+            "tools/build_accel_backends.py"
+          ],
+          "currency": "outdated",
           "name": "bench_resonate_and_fire.json",
           "script": "bench_model_resonate_and_fire.py"
         }
