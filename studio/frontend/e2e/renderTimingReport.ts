@@ -214,7 +214,7 @@ export function parseArtefact(value: unknown): RenderTimingArtefact {
     isolation,
   };
   if (!Array.isArray(value.measures)) throw new RenderTimingError("the artefact's measures are not a list");
-  const measures = value.measures.map((item: unknown, index: number): MeasureSummary => {
+  const measures = value.measures.map((item: unknown, index): MeasureSummary => {
     if (!isObject(item)) throw new RenderTimingError(`measure ${String(index)} is not an object`);
     if (!Array.isArray(item.samplesMs)) throw new RenderTimingError(`measure ${String(index)} has no list of samples`);
     if (typeof item.name !== "string" || typeof item.workload !== "string") {

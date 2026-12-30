@@ -229,7 +229,7 @@ export async function parseGraphJobResult(bytes: Uint8Array<ArrayBuffer>, job: G
   const captured = bytes.slice();
   if (captured.length === 0 || captured.length > GRAPH_RESULT_MAX_BYTES || captured.length !== receipt.result_size_bytes
     || await sha256Hex(captured) !== receipt.result_sha256) throw new Error("Graph result bytes do not match their receipt.");
-  const value: unknown = parseStudioJson(new TextDecoder("utf-8", { fatal: true }).decode(captured));
+  const value = parseStudioJson(new TextDecoder("utf-8", { fatal: true }).decode(captured));
   if (!complete(value) || value.spec.graph_sha256 !== graphSha || receipt.graph_sha256 !== graphSha
     || value.n_steps !== receipt.n_steps || value.n_total !== receipt.n_total || value.n_spikes !== receipt.n_spikes) {
     throw new Error("Graph result does not match its scientific contract.");

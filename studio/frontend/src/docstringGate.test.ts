@@ -145,7 +145,7 @@ function ruleSeverity(config: unknown, ruleId: string): string {
   if (typeof rules !== "object" || rules === null || !(ruleId in rules)) {
     return "absent";
   }
-  const entry: unknown = (rules as Record<string, unknown>)[ruleId];
+  const entry = (rules as Record<string, unknown>)[ruleId];
   const severity: unknown = Array.isArray(entry) ? entry[0] : entry;
   if (severity === 2 || severity === "error") return "error";
   if (severity === 1 || severity === "warn") return "warn";

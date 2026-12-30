@@ -173,10 +173,8 @@ export function analysisJobPhaseLabel(phase: AnalysisJobPhase): string {
       return "state not read";
     case "malformed":
       return "invalid";
-    default: {
-      const _exhaustive: never = phase;
-      return _exhaustive;
-    }
+    default:
+      return String(phase satisfies never);
   }
 }
 

@@ -14,7 +14,7 @@
  * question is handed to it.
  */
 
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn } from "node:child_process";
 import { cp, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -50,7 +50,7 @@ async function serviceWithoutPages(): Promise<{ origin: string; carry: (page: st
     recursive: true, filter: (source) => basename(source) !== "__pycache__",
   });
   const port = await freePort(), origin = `http://127.0.0.1:${String(port)}`;
-  const service: ChildProcess = spawn("python", ["-m", "uvicorn", "sc_neurocore.studio.app:create_app", "--factory",
+  const service = spawn("python", ["-m", "uvicorn", "sc_neurocore.studio.app:create_app", "--factory",
     "--host", "127.0.0.1", "--port", String(port), "--log-level", "warning"], {
     cwd: root, stdio: "ignore",
     env: {

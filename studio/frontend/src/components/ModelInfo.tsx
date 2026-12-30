@@ -33,7 +33,7 @@ export default function ModelInfo() {
     const timer = window.setTimeout(() => { setLinkStatus(null); }, LINK_STATUS_MS);
     return () => { window.clearTimeout(timer); };
   }, [linkStatus]);
-  const badge = perfectBadge(modelDetail?.readiness ?? undefined);
+  const badge = perfectBadge(modelDetail?.readiness);
 
   const citation = modelDetail ? formatCitation(modelDetail.provenance, modelDetail.name) : "";
 

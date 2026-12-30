@@ -136,7 +136,7 @@ export function filterAndGroupModels<T extends { name: string; category: string 
     filters: ModelGroupFilters,
 ): Record<string, T[]> {
     const { matched, patternFilter, behaviors } = filters;
-    const groups: Record<string, T[]> = Object.create(null) as Record<string, T[]>;
+    const groups = Object.create(null) as Record<string, T[]>;
     for (const m of models) {
         if (matched !== null && !matched.has(m.name)) continue;
         if (patternFilter && behaviors[m.name]?.pattern !== patternFilter) continue;

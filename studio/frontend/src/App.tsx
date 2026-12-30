@@ -68,7 +68,7 @@ import OperatorWorkbenchPanel from "./components/OperatorWorkbenchPanel";
 import StudioReadinessPanel from "./components/StudioReadinessPanel";
 import { buildProjectEvidenceModel } from "./projectEvidence";
 import { computeGuidedFlowState } from "./guidedFlowState";
-import type { GuidedFlowCapabilityMap, GuidedFlowInputs, GuidedFlowStepKey } from "./guidedFlowState";
+import type { GuidedFlowCapabilityMap, GuidedFlowStepKey } from "./guidedFlowState";
 import { buildGuidedRunController } from "./guidedRunController";
 import { studioStageAttemptFailure, studioStageExperimentKey, studioStageFailureIsStale } from "./stores/studioStageFailure";
 import { buildOperatorWorkbenchState } from "./operatorWorkbenchState";
@@ -159,7 +159,7 @@ export default function App() {
     applyPatch: (patch) => { applyStudioPanelAnalysisPatch(patch, useStudioStore.getState, useStudioStore.setState); } });
 
   const synthesisComplete = studioSynthesisComplete(s);
-  const guidedFlowInputs: GuidedFlowInputs = studioGuidedFlowInputs(s, {
+  const guidedFlowInputs = studioGuidedFlowInputs(s, {
     evidenceExportSatisfied: evidenceSession.exportSatisfiesGuided,
     trainingSkipped: guidedTrainingSkipped,
   });

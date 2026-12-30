@@ -7,5 +7,5 @@ ORCID: 0009-0009-3560-0851
 Contact: www.anulum.li | protoscience@anulum.li
 SC-NeuroCore — changelog fragment
 -->
-The Studio page takes zustand 5.1.1, and its tools move to their newest releases: vite 8.4.6, vitest 5.1.2, Playwright
-1.66.1, eslint 10.17.0, typescript-eslint 8.77.0 and seven others.
+The Studio page takes zustand 5.1.1 and the code editor Monaco 0.58.0, and its tools move to their newest releases: vite
+8.4.6, vitest 5.1.2, Playwright 1.66.1, eslint 10.17.0, typescript-eslint 8.79.0 and seven others.

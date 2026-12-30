@@ -93,7 +93,7 @@ export function requestHostFederation(
      * @param event - A window message, including its browser-assigned source and origin.
      */
     function receive(event: MessageEvent<unknown>): void {
-      const data: unknown = event.data;
+      const data = event.data;
       if (event.source !== parent || event.origin !== targetOrigin || !isRecord(data)
         || data.type !== "scpn:bridge:response" || data.id !== id) return;
       cleanup();

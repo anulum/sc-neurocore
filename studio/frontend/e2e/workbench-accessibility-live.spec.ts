@@ -103,7 +103,7 @@ test("the first-run tour keeps keys inside until Escape, then a keyboard export 
   );
   await page.goto("./");
   const response = await simulated;
-  const expected: unknown = parseStudioJson(await response.text());
+  const expected = parseStudioJson(await response.text());
   const tour = page.getByRole("dialog", { name: "Welcome to SC-NeuroCore Studio", exact: true });
   await expect(tour).toBeVisible();
   const skip = tour.getByRole("button", { name: "Skip tour", exact: true });
@@ -131,7 +131,7 @@ test("the first-run tour keeps keys inside until Escape, then a keyboard export 
   const file = await downloaded;
   expect(await file.failure()).toBeNull();
   const path = await file.path();
-  const actual: unknown = parseStudioJson(readFileSync(path, "utf8"));
+  const actual = parseStudioJson(readFileSync(path, "utf8"));
   if (expected === null || typeof expected !== "object" || Array.isArray(expected)) throw new Error("Simulation returned no result object");
   expect(actual).toMatchObject(expected as Record<string, unknown>);
   await page.reload();
