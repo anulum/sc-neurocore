@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6146
+    "test_files": 6148
   },
   "documentation": {
     "public_pages": [
@@ -3736,6 +3736,7 @@
       "tests/nir_fpga_pipeline_support.py",
       "tests/nir_import_support.py",
       "tests/nir_index_support.py",
+      "tests/nir_layout_support.py",
       "tests/nir_mapping_support.py",
       "tests/numpy_interop_support.py",
       "tests/operator_abstraction_support.py",
@@ -7180,6 +7181,7 @@
       "tests/test_nir_bridge/test_execution_metadata.py",
       "tests/test_nir_bridge/test_export.py",
       "tests/test_nir_bridge/test_file_admission.py",
+      "tests/test_nir_bridge/test_file_heaps.py",
       "tests/test_nir_bridge/test_file_indexes.py",
       "tests/test_nir_bridge/test_file_io.py",
       "tests/test_nir_bridge/test_file_readers.py",

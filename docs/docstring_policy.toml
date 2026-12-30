@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7123
+expected_file_count = 7125
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -916,6 +916,10 @@ path = "tests/module_reload.py"
 rationale = "Keep class identities when a test reloads a module"
 
 [[file]]
+path = "tests/nir_layout_support.py"
+rationale = "Writes one NIR graph in every layout of HDF5 for the tests of the file checks."
+
+[[file]]
 path = "tests/phi_estimation_support.py"
 rationale = "Backend flags and correlated channels shared by the Phi tests."
 
@@ -1132,6 +1136,10 @@ rationale = "Refusals of stochastic thresholds, equation neurons and the descrip
 [[file]]
 path = "tests/test_neurons_package.py"
 rationale = "The lazy neuron package: one load for each name, and an unknown name."
+
+[[file]]
+path = "tests/test_nir_bridge/test_file_heaps.py"
+rationale = "Holds the check of names and texts to whole and damaged files of every layout."
 
 [[file]]
 path = "tests/test_phi_estimation_absent_backends.py"

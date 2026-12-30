@@ -51386,21 +51386,22 @@ Raises
 NirRefusal
     If a member is a link, lies in another file, is reached twice, has a path for a
     name or a path of more than 4,096 bytes, has an index without an end, is not stored
-    in full or in a form that cannot be checked, or if the values are larger than the limit.
+    in full or in a form that cannot be checked, refers to a text that the file does not
+    hold, or if the values are larger than the limit.
 
 Notes
 -----
-HDF5 itself finds the members and the chunks. The trees by which its oldest layout does so
-are followed to their end first, see :mod:`sc_neurocore.nir_bridge.file_indexes`. Damage in
-any other part of the structure can still end the process inside HDF5; read a file from a
-stranger in a process of its own.
+HDF5 itself finds the members, the chunks and the texts. The trees by which its oldest layout
+does so and the heaps of names and texts are followed to their end first, see
+:mod:`sc_neurocore.nir_bridge.file_indexes`. Damage in any other part of the structure can
+still end the process inside HDF5; read a file from a stranger in a process of its own.
 
 ---
 
 ## Module `nir_bridge.file_indexes`
 
 ### Class `FileIndexes`
-The trees by which HDF5 finds the names and the chunks in one file.
+The trees by which HDF5 finds the names and the chunks in one file, and its heaps.
 
 Places are counted as in the file, from its superblock.
 
@@ -51418,7 +51419,11 @@ root : int
 
 - **__init__**(raw, start)
 - **have_an_end**(place)
-  - Return whether HDF5 comes to an end in every tree of an object.
+  - Return whether HDF5 comes to an end in every tree and heap of names of an object.
+- **hold_fill_value**(place)
+  - Return whether the file holds the text that fills a dataset where nothing was stored.
+- **hold**(references)
+  - Return whether the file holds the texts that a stored block refers to.
 
 ---
 

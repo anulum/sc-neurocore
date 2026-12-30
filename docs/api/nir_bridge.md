@@ -193,6 +193,10 @@ itself. A file is read if
   member and names that are paths are refused;
 - the trees by which the oldest layout of HDF5 finds names and stored blocks go
   down by one level with every step, and no name is reached in two ways;
+- the chain of free parts in every heap of names has an end;
+- the file holds every text in the length that the reference to it states, also
+  the text that fills the gaps of a dataset, and the parts of every collection
+  that holds them follow one another to its end;
 - the path of every member, which holds the names of all graphs around it, has at
   most 4,096 bytes;
 - every value is stored: HDF5 reads zeros where a file only states a value.
@@ -208,10 +212,10 @@ the reason. For a file that h5py cannot open, such as one that is not HDF5, it p
 on the `OSError` of h5py; `from_nir()` raises a `ValueError` then.
 
 HDF5 itself opens the file and finds its members and blocks. Damage in any other
-part of the structure, such as the heaps and the indexes of the newer layouts, can
-therefore still end the process that opens the file, and the check cannot prevent
-that. Open a file that you do not trust in a process of its own, as the Studio
-does for every upload.
+part of the structure, such as the indexes of the newer layouts, can therefore
+still end the process that opens the file, and the check cannot prevent that. Open
+a file that you do not trust in a process of its own, as the Studio does for every
+upload.
 
 ### Recurrent Edge Handling
 

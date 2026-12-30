@@ -56,6 +56,7 @@ _LONGEST_PATH_BYTES = 4096
 _TEXT_LENGTH_AND_PLACE_BYTES = 8
 _CHECKSUM_BYTES = 4
 _DAMAGED = "has a damaged index"
+_WITHOUT_ITS_TEXTS = "refers to a text that the file does not hold in that length"
 
 #: Filters whose result is measured here before HDF5 undoes them.
 _NUMBER_FILTERS = frozenset(
@@ -114,14 +115,15 @@ def admit_nir_file(
     NirRefusal
         If a member is a link, lies in another file, is reached twice, has a path for a
         name or a path of more than 4,096 bytes, has an index without an end, is not stored
-        in full or in a form that cannot be checked, or if the values are larger than the limit.
+        in full or in a form that cannot be checked, refers to a text that the file does not
+        hold, or if the values are larger than the limit.
 
     Notes
     -----
-    HDF5 itself finds the members and the chunks. The trees by which its oldest layout does so
-    are followed to their end first, see :mod:`sc_neurocore.nir_bridge.file_indexes`. Damage in
-    any other part of the structure can still end the process inside HDF5; read a file from a
-    stranger in a process of its own.
+    HDF5 itself finds the members, the chunks and the texts. The trees by which its oldest layout
+    does so and the heaps of names and texts are followed to their end first, see
+    :mod:`sc_neurocore.nir_bridge.file_indexes`. Damage in any other part of the structure can
+    still end the process inside HDF5; read a file from a stranger in a process of its own.
     """
     limit = min(host_memory_share(), sys.maxsize if max_bytes is None else max_bytes)
     with h5py.File(str(path), "r") as handle, Path(path).open("rb") as raw:
@@ -139,6 +141,8 @@ def admit_nir_file(
                 else _Chunks(dataset, shape, chunks, room).contents()
             ):
                 if _is_text(dataset.dtype):
+                    if not indexes.hold(block):
+                        raise NirRefusal(_about(dataset, _WITHOUT_ITS_TEXTS))
                     references = np.frombuffer(block, np.uint8).reshape(-1, _item_bytes(dataset))
                     needed += int(references[:, :4].copy().view("<u4").sum())
                     if needed > limit:
@@ -199,14 +203,28 @@ def _datasets(
             pending.extend((group, child) for child in _member_names(group))
         elif isinstance(identifier, h5py.h5d.DatasetID):
             dataset = h5py.Dataset(identifier)
-            # HDF5 opens the sources of a virtual dataset as soon as its shape is asked for.
-            if dataset.is_virtual or dataset.external:
-                raise NirRefusal(
-                    _about(dataset, "lies in another file; a graph has to hold its own values")
-                )
-            shape: tuple[int, ...] | None = dataset.shape
+            shape = _shape(dataset, member, link.u, indexes)
             if shape is not None:
                 yield dataset, shape
+
+
+def _shape(
+    dataset: h5py.Dataset, member: str, place: int, indexes: FileIndexes
+) -> tuple[int, ...] | None:
+    """Return the shape that a dataset states, or refuse one that is not wholly in this file.
+
+    HDF5 reads the fill value as soon as it is asked how the dataset is stored, and opens the
+    sources of a virtual dataset as soon as its shape is asked for.
+    """
+    text = _is_text(dataset.dtype)
+    if dataset.dtype.hasobject and not text:
+        raise NirRefusal(f"{member} holds values of no fixed size; a graph holds numbers and texts")
+    if text and not indexes.hold_fill_value(place):
+        raise NirRefusal(f"{member} {_WITHOUT_ITS_TEXTS}")
+    if dataset.is_virtual or dataset.external:
+        raise NirRefusal(f"{member} lies in another file; a graph has to hold its own values")
+    shape: tuple[int, ...] | None = dataset.shape
+    return shape
 
 
 def _member_names(group: h5py.Group) -> list[bytes]:
@@ -258,10 +276,6 @@ def _item_bytes(dataset: h5py.Dataset) -> int:
 def _stated_bytes(dataset: h5py.Dataset, shape: tuple[int, ...]) -> int:
     """Return the memory that reading a dataset takes, by what the file states about it."""
     text = _is_text(dataset.dtype)
-    if dataset.dtype.hasobject and not text:
-        raise NirRefusal(
-            _about(dataset, "holds values of no fixed size; a graph holds numbers and texts")
-        )
     each = _BYTES_PER_TEXT if text else max(_item_bytes(dataset), _BYTES_PER_NUMBER)
     chunks: tuple[int, ...] | None = dataset.chunks
     if chunks is None:

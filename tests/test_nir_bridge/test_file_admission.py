@@ -54,7 +54,7 @@ REFUSED = [
     (files.oversized_chunk, TOO_LARGE),
     (files.wide_items, TOO_LARGE),
     (files.repeated_text, TOO_LARGE),
-    (files.overlong_text, TOO_LARGE),
+    (files.overlong_text, "'/node/metadata/texts' in this NIR file refers to a text that the"),
     (files.unwritten_values, "'/node/nodes/w/weight' in this NIR file is not stored in full"),
     (files.missing_chunk, "'/node/nodes/w/weight' in this NIR file is not stored in full"),
     (files.short_chunk, "'/node/nodes/w/weight' in this NIR file has a stored block"),

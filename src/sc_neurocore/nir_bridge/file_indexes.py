@@ -6,13 +6,20 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — whether the indexes of a NIR file have an end
 
-"""Follow the indexes of an HDF5 file to their end before HDF5 does.
+"""Follow the indexes and the heaps of an HDF5 file to their end before HDF5 does.
 
 In its oldest layout, which h5py writes unless it is told otherwise, HDF5 finds the members
 of a group and the chunks of a dataset through trees. A node of a tree states its level and
 names the nodes one level below. HDF5 goes down until it meets level zero, and not every
 release compares the levels on its way. :class:`FileIndexes` therefore reads the trees from
 the file itself, each node once.
+
+The names of the oldest layout lie in a heap of their own, whose free parts form a chain. HDF5
+goes along the chain and keeps every part in memory, so a part that names itself takes all the
+memory of the host. Texts of any layout lie in collections, one after the other with their
+lengths. Between two wrong lengths HDF5 goes back and forth without an end, and older releases
+also read behind the collection. The list of the sources of a virtual dataset lies in such a
+collection too. All of them are read here first.
 
 The newer layouts state the depth of an index once and protect it with a checksum. They are
 left to HDF5.
@@ -22,18 +29,32 @@ from __future__ import annotations
 
 import os
 from collections.abc import Iterator
-from typing import BinaryIO
+from typing import Any, BinaryIO
+
+import numpy as np
 
 _NAMES, _CHUNKS = 0, 1
-_CHUNKED = 2
+_CHUNKED, _VIRTUAL = 2, 3
 #: Messages in the header of an object.
+_OLD_FILL, _FILL, _OTHER_FILES = 0x04, 0x05, 0x07
 _LAYOUT, _CONTINUATION, _SYMBOL_TABLE = 0x08, 0x10, 0x11
+#: Flag of a message that only tells where its content is.
+_SHARED = 0x02
+#: Where the chain of the free parts of a heap ends: no part starts at an odd place.
+_LAST_FREE = 1
+#: HDF5 makes no shorter collection, and reads as much before it knows the length.
+_SHORTEST_COLLECTION_BYTES = 4096
 #: Room for the longest superblock and for the longest start of an object header.
 _SUPERBLOCK_BYTES, _PREFIX_BYTES = 256, 34
 
 
 class _DamagedIndex(ValueError):
-    """An index names a place where no part of it can be."""
+    """An index or a heap names a place where no part of it can be."""
+
+
+def _aligned(size: int) -> int:
+    """Return the room that HDF5 takes for a part of a collection."""
+    return -(-size // 8) * 8
 
 
 def _number(content: bytes, place: int, width: int) -> int:
@@ -44,7 +65,7 @@ def _number(content: bytes, place: int, width: int) -> int:
 
 
 class FileIndexes:
-    """The trees by which HDF5 finds the names and the chunks in one file.
+    """The trees by which HDF5 finds the names and the chunks in one file, and its heaps.
 
     Places are counted as in the file, from its superblock.
 
@@ -76,9 +97,11 @@ class FileIndexes:
             self._place_bytes, self._length_bytes = block[9], block[10]
             root = 12 + 3 * self._place_bytes
         self.root = _number(block, root, self._place_bytes)
+        self._fill_values: dict[int, bytes | None] = {}
+        self._collections: dict[int, tuple[Any, Any]] = {}
 
     def have_an_end(self, place: int) -> bool:
-        """Return whether HDF5 comes to an end in every tree of an object.
+        """Return whether HDF5 comes to an end in every tree and heap of names of an object.
 
         Parameters
         ----------
@@ -89,12 +112,85 @@ class FileIndexes:
         -------
         bool
             False if a tree does not go down by one level with every step, if a tree of names
-            leads to one node twice, or if the parts of the header and of the trees that were
-            looked at are longer together than the file.
+            leads to one node twice, if a free part of a heap lies outside the heap or is named
+            twice, if the list of the sources of a virtual dataset lies in a damaged collection, or
+            if the parts of the header and of the trees that were looked at are longer
+            together than the file.
         """
         try:
-            for kind, key_bytes, root in self._trees(place):
-                self._follow(kind, key_bytes, root)
+            for message, flags, content in self._messages(place):
+                if message in (_OLD_FILL, _FILL):
+                    self._note_fill_value(place, message, flags, content)
+                elif message == _OTHER_FILES:
+                    self._follow_free_parts(_number(content, 8, self._place_bytes))
+                elif message == _SYMBOL_TABLE:
+                    self._follow_free_parts(_number(content, self._place_bytes, self._place_bytes))
+                    self._follow(_NAMES, self._length_bytes, _number(content, 0, self._place_bytes))
+                elif message == _LAYOUT:
+                    self._find_sources(content)
+                    self._follow_chunks(content)
+        except _DamagedIndex:
+            return False
+        return True
+
+    def hold_fill_value(self, place: int) -> bool:
+        """Return whether the file holds the text that fills a dataset where nothing was stored.
+
+        HDF5 reads that text as soon as it is asked how the dataset is stored.
+
+        Parameters
+        ----------
+        place : int
+            Place of the header of a dataset of texts, for which :meth:`have_an_end` was true.
+
+        Returns
+        -------
+        bool
+            True also for a dataset without such a text.
+        """
+        value = self._fill_values.get(place, b"")
+        return value is not None and self.hold(value)
+
+    def hold(self, references: Any) -> bool:
+        """Return whether the file holds the texts that a stored block refers to.
+
+        Parameters
+        ----------
+        references : Any
+            Bytes of the block. For each text it has the length, the place of a collection and
+            the number of the text in that collection.
+
+        Returns
+        -------
+        bool
+            False if a reference is cut off, if a collection is damaged, or if a collection does
+            not have the text in the stated length.
+        """
+        width = self._place_bytes
+        each = 4 + width + 4
+        content = np.frombuffer(references, np.uint8)
+        if len(content) % each or not len(content):
+            return not len(content)
+        rows = content.reshape(-1, each)
+        lengths = rows[:, :4].copy().view("<u4").ravel()
+        numbers = rows[:, 4 + width :].copy().view("<u4").ravel()
+        places, group = np.unique(rows[:, 4 : 4 + width], axis=0, return_inverse=True)
+        order = np.argsort(group.ravel(), kind="stable")
+        ends = np.cumsum(np.bincount(group.ravel(), minlength=len(places)))
+        try:
+            for place, chosen in zip(places, np.split(order, ends[:-1]), strict=True):
+                stated, wanted = lengths[chosen], numbers[chosen]
+                where = int.from_bytes(place.tobytes(), "little")
+                if where == 0:  # An empty text may have no place.
+                    if stated.any():
+                        return False
+                    continue
+                known, sizes = self._texts(where)
+                at = np.searchsorted(known, wanted)
+                if (at == len(known)).any() or (known[at] != wanted).any():
+                    return False
+                if (sizes[at] != stated).any():
+                    return False
         except _DamagedIndex:
             return False
         return True
@@ -112,8 +208,8 @@ class FileIndexes:
         self._left -= size
         return self._read(place, size)
 
-    def _messages(self, place: int) -> Iterator[tuple[int, bytes]]:
-        """Yield the kind and the content of every message in the header of an object."""
+    def _messages(self, place: int) -> Iterator[tuple[int, int, bytes]]:
+        """Yield kind, flags and content of every message in the header of an object."""
         start = self._read(place, _PREFIX_BYTES)
         if start.startswith(b"OHDR"):
             flags = _number(start, 5, 1)
@@ -130,6 +226,7 @@ class FileIndexes:
             block, at = self._part(block_place, size), 0
             while size - at >= head_bytes:
                 kind = _number(block, at, kind_bytes)
+                flags = _number(block, at + kind_bytes + 2, 1)
                 at, length = at + head_bytes, _number(block, at + kind_bytes, 2)
                 content = block[at : at + length]
                 at += length
@@ -137,27 +234,98 @@ class FileIndexes:
                     next_place = _number(content, 0, self._place_bytes)
                     next_size = _number(content, self._place_bytes, self._length_bytes)
                     blocks.append((next_place + edge, next_size - 2 * edge))
-                yield kind, content
+                yield kind, flags, content
 
-    def _trees(self, place: int) -> Iterator[tuple[int, int, int]]:
-        """Yield the kind, the length of a key and the root of every tree of an object."""
-        for message, content in self._messages(place):
-            if message == _SYMBOL_TABLE:
-                kind, key_bytes, at = _NAMES, self._length_bytes, 0
-            elif message == _LAYOUT:
-                version = _number(content, 0, 1)
-                form, sides, at = (2, 1, 8) if version < 3 else (1, 2, 3)
-                if version > 3 or _number(content, form, 1) != _CHUNKED:
-                    continue
-                kind, key_bytes = _CHUNKS, 8 + 8 * _number(content, sides, 1)
+    def _note_fill_value(self, place: int, message: int, flags: int, content: bytes) -> None:
+        """Keep the bytes of a fill value, or nothing if they are not in the header."""
+        if flags & _SHARED:
+            self._fill_values[place] = None
+            return
+        at = 0
+        if message == _FILL:
+            version = _number(content, 0, 1)
+            if version > 2:
+                stated, at = _number(content, 1, 1) & 0x20, 2
             else:
-                continue
-            root = _number(content, at, self._place_bytes)
-            if root != (1 << 8 * self._place_bytes) - 1:  # No value was ever stored.
-                yield kind, key_bytes, root
+                stated, at = version < 2 or _number(content, 3, 1), 4
+            if not stated:
+                return
+        size = _number(content, at, 4)
+        value = content[at + 4 : at + 4 + size]
+        if len(value) < size:
+            raise _DamagedIndex
+        before = self._fill_values.get(place, b"")
+        if before is not None:
+            self._fill_values[place] = before + value
+
+    def _follow_free_parts(self, place: int) -> None:
+        """Visit every free part of a heap of names once."""
+        numbers = self._length_bytes
+        head = self._read(place, 8 + 2 * numbers + self._place_bytes)
+        if not head.startswith(b"HEAP"):
+            raise _DamagedIndex
+        size, free = _number(head, 8, numbers), _number(head, 8 + numbers, numbers)
+        segment = self._part(_number(head, 8 + 2 * numbers, self._place_bytes), size)
+        reached: set[int] = set()
+        while free != _LAST_FREE:
+            if free in reached:
+                raise _DamagedIndex
+            reached.add(free)
+            free = _number(segment, free, numbers)
+
+    def _texts(self, place: int) -> tuple[Any, Any]:
+        """Return the numbers of the texts in a collection, in order, and their lengths."""
+        if place in self._collections:
+            return self._collections[place]
+        head = self._read(place, 8 + self._length_bytes)
+        size = _number(head, 8, self._length_bytes)
+        if head[:5] != b"GCOL\x01" or size < _SHORTEST_COLLECTION_BYTES:
+            raise _DamagedIndex
+        block = self._part(place, size)
+        if len(block) < size:
+            raise _DamagedIndex
+        head_bytes = _aligned(8 + self._length_bytes)
+        at, texts = head_bytes, dict[int, int]()
+        while size - at >= head_bytes:
+            number = _number(block, at, 2)
+            length = _number(block, at + 8, self._length_bytes)
+            # The part without a number is free, and its length includes its own head.
+            room = head_bytes + _aligned(length) if number else length
+            if number in texts or not head_bytes <= room <= size - at:
+                raise _DamagedIndex
+            texts[number] = length
+            at += room
+        texts.pop(0, None)
+        known = np.array(sorted(texts), dtype=np.uint16)
+        lengths = np.array([texts[number] for number in sorted(texts)], dtype=np.uint64)
+        self._collections[place] = known, lengths
+        return known, lengths
+
+    def _find_sources(self, content: bytes) -> None:
+        """Look for the list of the sources of a virtual dataset, which HDF5 reads on opening."""
+        if _number(content, 0, 1) < 4 or _number(content, 1, 1) != _VIRTUAL:
+            return
+        place = _number(content, 2, self._place_bytes)
+        if place == (1 << 8 * self._place_bytes) - 1:  # It has no source.
+            return
+        known, _ = self._texts(place)
+        if _number(content, 2 + self._place_bytes, 4) not in known:
+            raise _DamagedIndex
+
+    def _follow_chunks(self, content: bytes) -> None:
+        """Visit the tree of the chunks that a layout names, if it names one."""
+        version = _number(content, 0, 1)
+        form, sides, at = (2, 1, 8) if version < 3 else (1, 2, 3)
+        if version > 3 or _number(content, form, 1) != _CHUNKED:
+            return
+        self._follow(
+            _CHUNKS, 8 + 8 * _number(content, sides, 1), _number(content, at, self._place_bytes)
+        )
 
     def _follow(self, kind: int, key_bytes: int, root: int) -> None:
         """Visit every node of a tree once."""
+        if root == (1 << 8 * self._place_bytes) - 1:  # No value was ever stored.
+            return
         levels: dict[int, int] = {}
         pending: list[tuple[int, int | None]] = [(root, None)]
         while pending:
