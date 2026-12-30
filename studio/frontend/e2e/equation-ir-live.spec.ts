@@ -80,6 +80,12 @@ test("authored native compiler inputs survive graph replay, RTL export and proje
   await page.getByLabel("Compiler random stream", { exact: true }).fill("4294967295");
   const first = await build(page);
   expect(first.output_widths).toContainEqual({ name: "v_out", width: 32 });
+  expect(first).toMatchObject({ n_inputs: 1, n_outputs: 2, clocks_per_timestep: 1, pipeline_registers: 0 });
+  const facts = page.locator('[aria-label="Native graph validation"]');
+  await expect(facts.getByText(`${String(first.n_ops)} operations · 1 input · 2 outputs`, { exact: true })).toBeVisible();
+  await expect(facts.getByText("1 clock per timestep", { exact: true })).toBeVisible();
+  await expect(facts.getByText("0 product registers", { exact: true })).toBeVisible();
+  await expect(facts.getByText("Output widths: v_out: 32 bits, spike_out: 1 bit", { exact: true })).toBeVisible();
   await expect(page.getByText("Source replay not run", { exact: true })).toBeVisible();
   for (const [label, route] of [["Check graph structure", "verify"], ["Replay source", "replay"], ["Emit SV", "emit-sv"]] as const) {
     const completed = page.waitForResponse(operation(route));

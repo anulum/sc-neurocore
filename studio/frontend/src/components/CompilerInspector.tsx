@@ -7,6 +7,7 @@
 // SC-NeuroCore — Native compiler source, cadence and validation inspector
 
 import type { CSSProperties } from "react";
+import { countText } from "../countText";
 import { useStudioStore } from "../stores/studio";
 import { downloadBrowserArtefact } from "../browserArtefactDownload";
 import EquationIrOptions from "./EquationIrOptions";
@@ -60,11 +61,11 @@ export default function CompilerInspector() {
       <span>{irResult.valid ? "Graph structure valid" : "Graph structure invalid"}</span>
       <span>{irResult.source_replay === "passed" ? "Source replay passed"
         : irResult.source_replay === "unavailable" ? "Source replay unavailable" : "Source replay not run"}</span>
-      <span>{irResult.n_ops} operations · {irResult.n_inputs} inputs · {irResult.n_outputs} outputs</span>
-      {irResult.clocks_per_timestep !== null && <span>{irResult.clocks_per_timestep} clocks per timestep</span>}
-      {irResult.pipeline_registers !== null && <span>{irResult.pipeline_registers} product registers</span>}
+      <span>{countText(irResult.n_ops, "operation")} · {countText(irResult.n_inputs, "input")} · {countText(irResult.n_outputs, "output")}</span>
+      {irResult.clocks_per_timestep !== null && <span>{countText(irResult.clocks_per_timestep, "clock")} per timestep</span>}
+      {irResult.pipeline_registers !== null && <span>{countText(irResult.pipeline_registers, "product register")}</span>}
       {irResult.output_widths !== null && <span>Output widths: {irResult.output_widths.map(
-        (port) => `${port.name}: ${port.width} bits`,
+        (port) => `${port.name}: ${countText(port.width, "bit")}`,
       ).join(", ")}</span>}
       {irResult.source_sha256 !== null && <span title={irResult.source_sha256}>source {irResult.source_sha256.slice(0, 12)}</span>}
       {irResult.source_graph_sha256 !== null && <span title={irResult.source_graph_sha256}>graph {irResult.source_graph_sha256.slice(0, 12)}</span>}
