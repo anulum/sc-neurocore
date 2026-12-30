@@ -227,11 +227,26 @@ except ImportError:
     _HAS_NUPACK = False
 ```
 
-This ensures the module works without NUPACK installed. The fallback uses
+This ensures the module works without NUPACK installed. NUPACK 4 is
+distributed by Caltech under a non-commercial academic licence rather than
+standard PyPI and does not ship Python 3.14 wheels, so hosts without an
+eligible local installation run the fallback automatically. The fallback uses
 the internal nearest-neighbour thermodynamic model plus deterministic
 Watson-Crick secondary-structure dynamic programming and Boltzmann-style
 base-pair probability estimates, so validation still detects likely
 intramolecular hairpins instead of assuming all strands are unstructured.
+On hosts without NUPACK 4, the repository test suite runs the built-in
+fallback and `CrossHybridizationChecker` directly; it does not run an
+installed NUPACK integration, and the optional `nupack` dispatch path is
+exercised only through an owner-authorised child-process stand-in test.
+Test-evidence scope prior to the stand-in wording repair was checked in an
+internal test-evidence-only review (not a design review). The
+cross-hybridisation validation repair, stand-in test repair, and falsifiable
+design assessment against the cited primary sources were authored and checked
+by the author of the change under the owner's decision of 30 December 2026
+(recorded outside the public tree); because the assessment was performed by the
+author, it is not an independent review, and no independent external biological
+or molecular design review has been performed.
 
 The base wheel intentionally excludes the source-only `sc_neurocore.optics`
 tree. `sc_neurocore.bridges` therefore publishes photonic co-design exports
@@ -674,15 +689,38 @@ decoded, corrections = ec.decode(encoded)
 
 Detects **unwanted cross-hybridization** between circuit strands by
 computing pairwise longest-common-substring alignments between each
-strand and the complement of every other strand.
+strand and the reverse complement of every other strand.
 
 ```python
 checker = CrossHybridizationChecker(max_complementary_run=8)
 flags = checker.check(design)
-for flag in flags:
+non_interacting = checker.check(design, exclude_same_gate=True)
+for flag in non_interacting:
     print(f"{flag['strand_a']} ↔ {flag['strand_b']}: "
           f"{flag['complementary_run']} bp ({flag['severity']})")
 ```
+
+Pass `exclude_same_gate=True` to skip strand pairs that belong to the same
+`DNAGate` and are designed to hybridise with each other (such as a gate's
+translator duplex, fuel, and threshold strands). The default
+(`exclude_same_gate=False`) checks all strand pairs. Only standard `A`/`C`/`G`/`T`
+Watson-Crick reverse-complement pairs contribute to run length; non-`ACGT`
+symbols never match.
+
+**Scope and thermodynamic limits:** `max_complementary_run=8` is a purely
+sequence-length heuristic for antiparallel exact Watson-Crick runs, not a
+thermodynamic ΔG° or equilibrium complex-concentration bound. Under
+SantaLucia (1998) Table 2 (1 M NaCl, 37 °C, 250 nM), an unflagged 7-nt GC-rich
+run (`GCGCGCG`, ΔG°₃₇ = −11.27 kcal/mol, Tm = 42.3 °C) is more stable than a
+flagged 8-nt AT-rich run (`ATATATAT`, ΔG°₃₇ = −2.77 kcal/mol, Tm = −2.0 °C) and
+exceeds Zhang & Winfree (2009) 6-nt toehold stability. The checker also inspects
+distinct strand pairs (`i < j`) only, so self-complementary homodimers,
+mismatches, and bulges are outside its scope. On current `BitstreamToDNA`
+outputs, `exclude_same_gate=True` avoids false positives because
+`StrandDisplacementCompiler` assigns independent per-gate domains (`g{gid}_*`);
+if future compilers link upstream gate outputs directly to downstream gate input
+domains (as in Qian & Winfree 2011 seesaw cascades), an explicit
+intended-interaction graph will be needed instead of same-gate exclusion alone.
 
 **Severity levels:**
 
@@ -690,6 +728,26 @@ for flag in flags:
 |-----------|----------|
 | ≥ 8 bp | Medium |
 | ≥ 12 bp | High |
+
+### 10.2 Design Validation Report (`NUPACKInterface.validate_design`)
+
+`NUPACKInterface.validate_design(design)` (also called by
+`BitstreamToDNA.validate(design)`) returns a report with four fields:
+
+- `valid`: `False` if any signal strand has unwanted secondary structure
+  (`ΔG < −2.0 kcal/mol`), if `design.validate()` produces warnings, or if
+  `cross_hybridization` is non-empty.
+- `strand_results`: per-strand MFE energy, dot-bracket structure, GC content,
+  maximum homopolymer run, and `has_unwanted_structure`.
+- `cross_hybridization`: non-interacting strand pairs flagged by
+  `CrossHybridizationChecker().check(design, exclude_same_gate=True)`
+  (pairs across top-level strands, across different gates, or between a
+  top-level strand and a gate strand; intended intra-gate pairs are excluded).
+- `warnings`: GC-content and homopolymer warnings from `design.validate()`.
+
+The Rust safety mirror `src/sc_neurocore/accel/rust/safety/dna_mapper.rs`
+returns design-rule and self-structure warnings from `validate_design` and
+does not emit a `cross_hybridization` list.
 
 ---
 
@@ -1023,11 +1081,12 @@ strands).
 | Limitation | Impact | Planned Fix |
 |-----------|--------|-------------|
 | No temperature-dependent rate constants in kinetics | Simulations are temperature-invariant | Arrhenius scaling (v1.1) |
-| No salt concentration correction for Tm | Tm estimates assume 1M NaCl | SantaLucia salt correction (v1.1) |
+| Salt, symmetry, and initiation approximations in `DNAStrand.melting_temperature` | Uses Schildkraut–Lifson `16.6 log₁₀([Na+])` instead of SantaLucia (1998) `0.368(N−1) ln[Na+]`, omits self-complementary symmetry correction, and double-counts G·C terminal initiation (`+0.1/−2.8` on top of `_NN_INIT_DH/DS`), shifting short GC-ended duplex `Tm` low by `4–10 °C` relative to SantaLucia (1998) Table 2 | Align initiation/salt/symmetry to SantaLucia (1998) / (2004) |
+| Length-only cross-hybridisation heuristic | `CrossHybridizationChecker` flags exact antiparallel runs `≥ 8 bp` between distinct strands; misses stable 6–7 nt GC-rich runs, homodimers (`i == j`), mismatches, and bulges, and assumes per-gate domain independence when `exclude_same_gate=True` | Thermodynamic ΔG° + intended-interaction graph |
 | No mismatched base-pair model | Perfect-match only | Wobble pair penalties (v1.2) |
 | No enzyme kinetics (Michaelis-Menten) | Enzymatic gates use simplified kinetics | Km/kcat parameters (v1.2) |
 | No feedback loops | Can't compile recurrent SC networks | Cycle detection (v2.0) |
-| No NUPACK without manual installation | Fallback uses internal NN + Watson-Crick hairpin estimates | Docker image with NUPACK for full ensemble thermodynamics |
+| No NUPACK without manual installation | Fallback uses simplified Watson-Crick pair energies (`_fallback_pair_energy` currently adds the hairpin loop penalty to every nested pair `(i, j)`, so `≥ 6 bp` stems under-fold relative to full nearest-neighbour MFE); optional `nupack` dispatch is checked only via an owner-authorised child-process stand-in test, not an installed NUPACK 4 run | Eligible local NUPACK 4 run and stacked-helix DP repair |
 | Euler integrator (O(dt)) | Low accuracy for stiff systems | RK4/scipy.integrate (v1.1) |
 
 ---

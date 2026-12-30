@@ -11623,8 +11623,8 @@ max_complementary_run : int
     two non-interacting strands (default 8).
 
 - **__init__**(max_complementary_run)
-- **check**(design)
-  - Check all strand pairs for cross-hybridization.
+- **check**(design, \*, exclude_same_gate)
+  - Check strand pairs for cross-hybridisation.
 
 ### Class `TopologicalAnalyzer`
 Analyze circuit topology: depth, fan-out, feedback detection.

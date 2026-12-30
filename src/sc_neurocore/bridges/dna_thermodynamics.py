@@ -16,6 +16,7 @@ from typing import Any, Dict, Tuple, cast
 
 import numpy as np
 
+from .dna_analysis import CrossHybridizationChecker
 from .dna_types import (
     _DEFAULT_TEMPERATURE_C,
     _HAIRPIN_LOOP_INIT_DG,
@@ -238,22 +239,33 @@ class NUPACKInterface:
 
         Checks for:
         - Unwanted secondary structures (ΔG < −2 kcal/mol)
-        - Cross-hybridization between non-interacting strands
+        - Cross-hybridisation between non-interacting strands (excluding
+          strand pairs belonging to the same gate)
         - GC content and homopolymer constraints
+
+        Parameters
+        ----------
+        design : DNACircuitDesign
+            Circuit design to validate.
 
         Returns
         -------
-        dict
-            Validation report with per-strand results.
+        Dict[str, Any]
+            Validation report with per-strand results, flagged non-interacting
+            cross-hybridisation pairs, warnings, and overall validity.
         """
         all_strands = design.input_strands + design.output_strands + design.fuel_strands
         for g in design.gates:
             all_strands.extend(g.strands)
 
+        cross_hybridization = CrossHybridizationChecker().check(
+            design,
+            exclude_same_gate=True,
+        )
         report: Dict[str, Any] = {
             "valid": True,
             "strand_results": {},
-            "cross_hybridization": [],
+            "cross_hybridization": cross_hybridization,
             "warnings": design.validate(),
         }
 
@@ -270,7 +282,7 @@ class NUPACKInterface:
             if has_structure:
                 report["valid"] = False
 
-        if report["warnings"]:
+        if report["cross_hybridization"] or report["warnings"]:
             report["valid"] = False
 
         return report

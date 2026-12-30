@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Any, Dict
 
-from .dna_types import DNACircuitDesign
+from .dna_types import DNACircuitDesign, DNAStrand
 
 
 class CrossHybridizationChecker:
@@ -31,25 +31,55 @@ class CrossHybridizationChecker:
     def __init__(self, max_complementary_run: int = 8) -> None:
         self._max_run = max_complementary_run
 
-    def check(self, design: DNACircuitDesign) -> list[Dict[str, Any]]:
-        """Check all strand pairs for cross-hybridization.
+    def check(
+        self,
+        design: DNACircuitDesign,
+        *,
+        exclude_same_gate: bool = False,
+    ) -> list[Dict[str, Any]]:
+        """Check strand pairs for cross-hybridisation.
 
-        Returns a list of flagged pairs with the offending run length.
+        Parameters
+        ----------
+        design : DNACircuitDesign
+            Circuit design whose strands are inspected pairwise.
+        exclude_same_gate : bool, default=False
+            When ``True``, skip pairs of strands belonging to the same
+            :class:`DNAGate`, which are intended to hybridise with one another.
+
+        Returns
+        -------
+        list[Dict[str, Any]]
+            Flagged pairs with strand names, offending complementary run
+            length, and severity level.
         """
-        all_strands = design.input_strands + design.output_strands + design.fuel_strands
-        for g in design.gates:
-            all_strands.extend(g.strands)
+        tagged_strands: list[tuple[int | None, DNAStrand]] = [
+            (None, strand)
+            for strand in (
+                *design.input_strands,
+                *design.output_strands,
+                *design.fuel_strands,
+            )
+        ]
+        for gate_index, gate in enumerate(design.gates):
+            for strand in gate.strands:
+                tagged_strands.append((gate_index, strand))
 
         flags: list[Dict[str, Any]] = []
-        comp_table = str.maketrans("ACGT", "TGCA")
+        wc_complement = {"A": "T", "T": "A", "C": "G", "G": "C"}
 
-        for i in range(len(all_strands)):
-            for j in range(i + 1, len(all_strands)):
-                sa = all_strands[i]
-                sb = all_strands[j]
-                comp_b = sb.sequence.translate(comp_table)[::-1]
+        for i in range(len(tagged_strands)):
+            group_a, sa = tagged_strands[i]
+            seq_a = sa.sequence.upper()
+            for j in range(i + 1, len(tagged_strands)):
+                group_b, sb = tagged_strands[j]
+                if exclude_same_gate and group_a is not None and group_a == group_b:
+                    continue
+                comp_b = "".join(
+                    wc_complement.get(base, "\0") for base in reversed(sb.sequence.upper())
+                )
 
-                max_run = self._longest_common_substring(sa.sequence, comp_b)
+                max_run = self._longest_common_substring(seq_a, comp_b)
                 if max_run >= self._max_run:
                     flags.append(
                         {
