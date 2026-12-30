@@ -4,6 +4,9 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — The offline hub notebook and its exported index
+
+"""Run the notebook and inspect the model index and generated hub bundle."""
 
 from __future__ import annotations
 
@@ -17,10 +20,13 @@ NOTEBOOK = REPO / "notebooks/39_self_hosted_hub_evidence.ipynb"
 
 
 def _load_notebook() -> dict[str, Any]:
-    return json.loads(NOTEBOOK.read_text(encoding="utf-8"))
+    """Read the notebook cells and metadata."""
+    notebook: dict[str, Any] = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
+    return notebook
 
 
 def test_self_hosted_hub_notebook_declares_boundary_and_has_no_saved_outputs() -> None:
+    """Document the limits of the demonstration and ship no saved output."""
     notebook = _load_notebook()
     sources = ["".join(cell.get("source", [])) for cell in notebook["cells"]]
     text = "\n".join(sources)
@@ -39,6 +45,7 @@ def test_self_hosted_hub_notebook_declares_boundary_and_has_no_saved_outputs() -
 
 
 def test_self_hosted_hub_notebook_code_executes() -> None:
+    """Run every cell in order and check the manifest and its storage settings."""
     notebook = _load_notebook()
     namespace: dict[str, Any] = {"__name__": "__notebook_test__"}
 
@@ -50,6 +57,8 @@ def test_self_hosted_hub_notebook_code_executes() -> None:
 
     manifest = namespace["manifest_evidence"]
     assert manifest["schema_version"] == "sc-neurocore.self-hosted-hub-evidence.v1"
+    assert manifest["model_zoo_summary"]["network_count"] == 10
+    assert manifest["model_zoo_summary"]["pretrained"] == []
     assert manifest["model_zoo_summary"]["plugins"] == [
         "AdEx",
         "Hodgkin-Huxley",

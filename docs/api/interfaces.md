@@ -1,7 +1,7 @@
 # Interfaces
 
-External I/O bridges: brain-computer interface protocols, CCW audio bridge,
-dynamic vision sensor input, and real-world actuator output.
+Use a source checkout for the brain-computer interfaces, CCW audio bridge
+and dynamic vision sensor input. The standard wheel omits this research package.
 
 ## BCI
 
@@ -59,6 +59,27 @@ timestamp, polarity, and bitstream-length boundaries. The Python benchmark in
 `benchmarks/benchmark_advanced_modules.py` uses monotonic precomputed DVS event
 batches so the measured path respects the same layer-clock contract.
 
-## Real World
+## Supply a Signal
 
-::: sc_neurocore.interfaces.real_world
+In a source checkout, pass one row per channel to `BCIEncoder.encode`.
+The encoder averages the samples within each row before rate coding. It
+returns one row per time step and one column per channel.
+
+```python
+import numpy as np
+
+from sc_neurocore.interfaces import BCIEncoder
+
+window = np.array([[0.0, 0.0], [0.2, 0.8], [1.0, 1.0]])
+spikes = BCIEncoder(n_channels=3).encode(window, T=64)
+assert spikes.shape == (64, 3)
+assert spikes[:, 0].sum() == 0
+assert spikes[:, 2].sum() == 64
+```
+
+An application using Lab Streaming Layer must open and read its own inlet.
+Check channel order, sample count and timestamps at acquisition. Transpose
+a sample-major window before encoding it. Applications using ROS 2 must
+publish commands through their own node. The offline example
+`python -m sc_neurocore.experiments.agent_synergy_demo` computes channel
+means from a known ramp and sends no commands.

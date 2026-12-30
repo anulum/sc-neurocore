@@ -21,13 +21,16 @@ PAGES = (
     "guides/getting-started.md",
     "guides/USER_MANUAL.md",
     "api/energy_accounting.md",
+    "api/hub.md",
+    "api/interfaces.md",
+    "api/model_zoo.md",
+    "api/models.md",
     "api/qat.md",
     "api/quantum.md",
     "api/snn_optimizer.md",
     "api/models/dendrify.md",
     "api/models/destexhe_thalamic.md",
     "api/models/tsodyks_markram.md",
-    "model_cards/model_zoo_initial_weights.md",
     "tutorials/35_model_zoo.md",
     "tutorials/66_snn_optimizer.md",
     "tutorials/72_energy_accounting.md",
@@ -57,7 +60,7 @@ def test_an_example_prints_what_the_page_states(
         pytest.importorskip("matplotlib", reason="the example draws a plot").use("Agg")
     with contextlib.chdir(tmp_path):
         exec(compile(source, "example", "exec"), {"__name__": "__main__"})
-    assert capsys.readouterr().out == stated
+    assert capsys.readouterr().out == (stated if stated is not None else "")
 
 
 @pytest.mark.parametrize("name", PAGES)

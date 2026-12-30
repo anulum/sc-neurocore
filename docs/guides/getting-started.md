@@ -169,16 +169,17 @@ print(sum(neuron.step(source.step()) for _ in range(100)), "spikes")
 
 ### 5. Run a Network from the Model Zoo
 
-The zoo holds 10 networks and fixed initial weights for three of them (`mnist`, `shd` and `dvs_gesture`). None is trained:
+The ten [model zoo builders](../api/model_zoo.md) create untrained networks.
+Run a balanced network, then inspect the three layers of a digit classifier.
 
 ```python
-from sc_neurocore.model_zoo import brunel_balanced_network, load_pretrained
+from sc_neurocore.model_zoo import brunel_balanced_network, mnist_classifier
 
 network = brunel_balanced_network()
 network.run(0.1)  # seconds
 print([(population.label, population.n) for population in network.populations])
 
-classifier = load_pretrained("mnist")
+classifier = mnist_classifier()
 print("MNIST classifier:", [population.n for population in classifier.populations])
 ```
 
@@ -186,6 +187,10 @@ print("MNIST classifier:", [population.n for population in classifier.population
 [('exc', 800), ('inh', 200)]
 MNIST classifier: [784, 128, 10]
 ```
+
+[Tutorial 35](../tutorials/35_model_zoo.md) shows how to reproduce the initial
+connections. For inference on MNIST, follow the instructions for the
+[trained convolutional network](../model_cards/mnist_conv.md) in a source checkout.
 
 ### 6. Build Your Own Network
 

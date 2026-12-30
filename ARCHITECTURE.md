@@ -77,7 +77,7 @@ sc-neurocore/
 │   ├── math/               SC arithmetic (add, mul, div, CORDIV)
 │   ├── solvers/            ODE solvers (RK4, Euler)
 │   ├── graphs/             Petri nets, graph algorithms
-│   ├── model_zoo/          Ready network configurations + initial weights
+│   ├── model_zoo/          Ten untrained network configurations
 │   ├── pipeline/           Training/evaluation pipelines
 │   ├── datasets/           Dataset loaders (MNIST, SHD, DVS)
 │   ├── bio/                Biological circuits (gap junctions, tripartite, cortical column)

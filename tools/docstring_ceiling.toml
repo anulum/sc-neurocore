@@ -440,7 +440,6 @@
 "src/sc_neurocore/interfaces/bci_hil_manifest.py" = { D202 = 5 }
 "src/sc_neurocore/interfaces/ccw_bridge.py" = { D401 = 1, D406 = 7, D407 = 7 }
 "src/sc_neurocore/interfaces/dvs_input.py" = { DOC105 = 2, DOC109 = 2, DOC110 = 2, DOC203 = 2, DOC601 = 1, DOC603 = 1 }
-"src/sc_neurocore/interfaces/real_world.py" = { D100 = 1, D205 = 3, D401 = 1 }
 "src/sc_neurocore/interfaces/zenith_bci_loop.py" = { DOC605 = 2 }
 "src/sc_neurocore/ir/scnir_compatibility.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC501 = 1, DOC503 = 1 }
 "src/sc_neurocore/ir/scnir_handoff_audit.py" = { DOC105 = 2 }

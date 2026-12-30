@@ -19,8 +19,9 @@ of the source, and no network is trained.
 from sc_neurocore.model_zoo import brunel_balanced_network
 
 net = brunel_balanced_network(n_exc=800, n_inh=200)
-net.run(1.0)  # one second
-print(net.spike_monitors[0].count)
+net.run(0.1, backend="python")  # 100 ms
+counts = {m.population.label: m.count for m in net.spike_monitors}
+assert counts["exc"] > 0 and counts["inh"] > 0
 ```
 
 **One step is 1 ms.** Run the networks with the default `dt=0.001`. The neuron models have steps of different lengths,
@@ -245,67 +246,28 @@ All orientations get the same input, so no population prefers one. Give them dif
 
 ---
 
-## Loading the Fixed Initial Weights
+## Build a Classifier Network
 
-**Module:** `sc_neurocore.model_zoo.pretrained`
-**Function:** `load_pretrained(name: str) → Network`
+Each call constructs the projections in memory. The defaults give a sparse
+network driven by Poisson input. Its output shows how the network responds
+to that input. Measuring classification accuracy requires labelled examples
+and trained weights.
 
-Despite its name, the function loads no trained weights. The `.npz` files in
-`sc_neurocore/model_zoo/weights/` hold random initial weights, drawn once; no
-data set was used, and the networks do not classify anything. The architecture is built via the
-corresponding builder function, then the Projection CSR data is overwritten
-with dense-to-sparse converted weight matrices.
+| Network | Call | Connections |
+|---|---|---|
+| Digits | `mnist_classifier()` | 784 → 128 → 10 |
+| Spoken digits | `shd_speech_classifier()` | 700 → 256 → 20 with a recurrent middle layer |
+| Gestures | `dvs_gesture_classifier()` | 256 → 256 → 11 |
 
-### Available weight files
+Call the builder again to reproduce its initial connections. Each call
+owns its weight arrays. The earlier dense matrices and the builders'
+sparse projections yield different currents, so rerun comparisons that
+used the dense matrices.
 
-| Name | Builder | Weight file | Projections loaded |
-|------|---------|-------------|-------------------|
-| `"mnist"` | `mnist_classifier()` | `mnist_784_128_10.npz` | W0 (784→128), W1 (128→10) |
-| `"shd"` | `shd_speech_classifier()` | `shd_700_256_20.npz` | W0 (700→256), W_rec (256→256), W1 (256→20) |
-| `"dvs_gesture"` | `dvs_gesture_classifier()` | `dvs_256_256_11.npz` | W0 (256→256), W1 (256→11) |
-
-**Weight format:** Dense numpy arrays stored in `.npz`, shape `(fan_in, fan_out)`.
-Converted to CSR via `scipy.sparse.csr_matrix` for efficient sparse-matrix
-vector multiplication during projection propagation.
-
-The archives are loaded with NumPy's pickle support disabled. The
-loader rejects missing or unexpected archive members, non-2-D arrays,
-shape mismatches, complex or object arrays, and non-finite values before
-overwriting projection weights.
-
-The Python loader also validates model-zoo wiring before archive data is
-applied: the built network must expose exactly the expected number of
-projections, and each projection's source/target population sizes must match
-the registered archive matrix shape. These checks fail closed before any CSR
-arrays are overwritten, so a stale builder or registry entry cannot partially
-mutate a network.
-
-The generated Julia and Mojo mirror files under `src/sc_neurocore/accel/` are
-not dispatched weight loaders. The supported runtime boundary for the
-archives is this Python API, backed by the committed `.npz` files
-and the contract tests documented here.
-
-**Distribution:** Each matrix is uniform within ±0.5 · √(6 / (inputs + outputs)),
-half the limit of Glorot and Bengio (2010).
-
-```python
-from sc_neurocore.model_zoo.pretrained import load_pretrained
-
-net = load_pretrained("mnist")
-net.run(0.1)
-print(net.spike_monitors[0].count)
-```
-
-About half of the weights are negative and their currents nearly cancel. The function therefore sets faster inputs than the
-builders do, 500 Hz for `"mnist"` and `"shd"` and 800 Hz for `"dvs_gesture"`, so that the output fires.
-
-**Error handling:**
-
-- Unknown name → `ValueError` with list of available models
-- Missing weight file → `FileNotFoundError`
-- Registry/schema or projection-layout mismatch → `ValueError` before weight mutation
-
----
+[Tutorial 35](../tutorials/35_model_zoo.md) compares the connections of
+two fresh networks. For inference on images, use the separate
+[trained convolutional network](../model_cards/mnist_conv.md) from a
+source checkout.
 
 ## Legacy Plugin API
 

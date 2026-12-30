@@ -87,32 +87,43 @@ print(hidden.count > 0)
 True
 ```
 
-## 4. The Shipped Weights Are Random, Not Trained
+## 4. Reproduce the Starting Connections
 
-`load_pretrained` builds one of the three classifiers and sets its weights from a file. Its name promises more than the
-files hold: they are initial weights, drawn once from a uniform distribution within half the limit of Glorot and
-Bengio, `0.5 * sqrt(6 / (inputs + outputs))`. No data set was used, and the networks do not classify anything.
+Call the same builder twice. Its seeds determine which neurons connect and the
+weights of those connections. Each projection stores a row of outgoing
+connections for each source neuron. Compare the row boundaries, target
+indices and weights, since equal weights alone could hide different wiring.
 
 ```python
 import numpy as np
 
-from sc_neurocore.model_zoo import load_pretrained
+from sc_neurocore.model_zoo import dvs_gesture_classifier, mnist_classifier, shd_speech_classifier
 
-network = load_pretrained("mnist")
-for projection in network.projections:
-    limit = 0.5 * np.sqrt(6 / (projection.source.n + projection.target.n))
-    print(projection.source.n, projection.target.n, bool(np.abs(projection.data).max() <= limit))
+for build in (mnist_classifier, shd_speech_classifier, dvs_gesture_classifier):
+    first, second = build(), build()
+    for a, b in zip(first.projections, second.projections, strict=True):
+        np.testing.assert_array_equal(a.indptr, b.indptr)
+        np.testing.assert_array_equal(a.indices, b.indices)
+        np.testing.assert_array_equal(a.data, b.data)
+        assert not np.shares_memory(a.data, b.data)
+    print(build.__name__, len(first.projections))
 ```
 
 ```text
-784 128 True
-128 10 True
+mnist_classifier 2
+shd_speech_classifier 3
+dvs_gesture_classifier 2
 ```
 
-They serve as a fixed starting point, for example for a test that needs the same dense weights on every machine. The
-repository does hold a network trained on MNIST, the convolutional `weights/conv_spiking_net_mnist.safetensors` with 98.91 % on
-the test set. It is not in the installed package; `examples/12_load_pretrained_model.py` in a source checkout loads it.
-The [model cards](../model_cards/index.md) describe every weight file of the repository.
+The third connection in the speech network is needed because the middle
+layer also feeds back into itself. These builders initialise sparse
+connections. A run that used the dense initial weights from earlier
+releases will have a different starting point.
+
+For digit recognition, use the [MNIST model card](../model_cards/mnist_conv.md).
+It gives the digest of the trained convolutional network and the command
+to run it from a source checkout. The wheel contains the network builders.
+The trained checkpoints stay in the source repository.
 
 ## 5. Which Backend
 

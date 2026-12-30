@@ -4,9 +4,9 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — sc_neurocore.interfaces -- Tier: research (experimental
+# SC-NeuroCore — Brain and event sensor interfaces
 
-"""sc_neurocore.interfaces -- Tier: research (experimental / research)."""
+"""Encode samples, decode spikes and run closed-loop research experiments."""
 
 __tier__ = "research"
 
@@ -27,7 +27,6 @@ from .bci_hil_manifest import (
     get_bci_hil_profile,
 )
 from .dvs_input import DVSInputLayer
-from .real_world import LSLBridge, ROS2Node
 from .zenith_bci_loop import ZenithBCILoop, ZenithBCILoopConfig, ZenithBCILoopResult
 
 __all__ = [
@@ -45,8 +44,6 @@ __all__ = [
     "create_bci_hil_template",
     "get_bci_hil_profile",
     "DVSInputLayer",
-    "LSLBridge",
-    "ROS2Node",
     "ZenithBCILoop",
     "ZenithBCILoopConfig",
     "ZenithBCILoopResult",

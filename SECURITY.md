@@ -229,7 +229,7 @@ integration, audit reports) are welcome.
 
 The repository has Python property-based fuzz coverage for high-risk
 structured inputs, including
-bitstream/IR parsing, NIR import, model-zoo `.npz` inputs, chip-spec JSON,
+bitstream/IR parsing, NIR import, chip-spec JSON,
 optimiser evidence JSON, SCPN datastream JSON, Studio graph JSON,
 equation-to-MLIR lowering, HDL-source lowering, and transfer-checkpoint inputs.
 

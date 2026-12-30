@@ -4,22 +4,12 @@
 # Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - Support for former test_model_zoo.py
+# SC-NeuroCore — Shared imports and measurements for the network builders
+
+"""Run the ten model zoo networks and count neurons and recorded spikes."""
 
 from __future__ import annotations
 
-"""Full pipeline test for sc_neurocore.model_zoo.
-
-10 pre-configured network architectures + 3 pretrained weight loaders.
-Each config is tested for:
-  1. Construction — factory returns a Network with correct topology
-  2. Topology — population counts, projection wiring, monitor counts
-  3. Dynamics — network produces spikes under Poisson drive
-  4. Analytical — neuron model types match published references
-  5. Scaling — parameter sweeps verify config scales correctly
-  6. Performance — network throughput (neuron-steps/s)
-  7. Pipeline — spike_count, firing_rate, ISI from monitor data
-FULL PIPELINE WIRED + PERFORMANCE."""
 import time
 import numpy as np
 import pytest
@@ -35,7 +25,6 @@ from sc_neurocore.model_zoo import (
     auditory_processing,
     visual_cortex_v1,
 )
-from sc_neurocore.model_zoo.pretrained import load_pretrained
 from sc_neurocore.network.network import Network
 from sc_neurocore.neurons import StochasticLIFNeuron
 from sc_neurocore.neurons.models import (
@@ -50,14 +39,17 @@ from sc_neurocore.analysis.spike_stats.basic import spike_count, firing_rate, is
 
 
 def _total_spikes(net: Network) -> int:
+    """Count events across all spike monitors."""
     return sum(m.count for m in net.spike_monitors)
 
 
 def _total_neurons(net: Network) -> int:
+    """Count all neurons in the network."""
     return sum(p.n for p in net.populations)
 
 
 def _run_and_count(net: Network, duration: float = 0.1) -> int:
+    """Advance the Python simulation and count the recorded events."""
     net.run(duration, dt=0.001, backend="python")
     return _total_spikes(net)
 
@@ -89,7 +81,6 @@ __all__ = [
     "working_memory_circuit",
     "auditory_processing",
     "visual_cortex_v1",
-    "load_pretrained",
     "Network",
     "StochasticLIFNeuron",
     "CompteWMNeuron",

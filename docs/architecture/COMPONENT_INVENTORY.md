@@ -122,7 +122,7 @@ that are planned but not yet implemented in this repository.
     - Per-synapse delays, spike-gating, weight sparsity exploitation
     - 6 topology generators, 14 visualisation plots
 - **`model_zoo/`**
-    - 10 ready network configurations, 3 sets of initial weights in the shapes of the MNIST, SHD and DVS networks
+    - [Ten untrained network configurations](../api/model_zoo.md) with reproducible connections
 - **`conversion/`**
     - `convert()`: ANN-to-SNN conversion (PyTorch → rate-coded SNN)
     - `QCFSActivation`: conversion-aware training activation
@@ -195,7 +195,7 @@ that are planned but not yet implemented in this repository.
     - `PlanetarySensorGrid`: Global telemetry aggregation.
     - `SymbiosisProtocol`: Human-AI thought exchange protocol.
     - `InterstellarDTN`: Long-range delay-tolerant networking.
-    - `LSLBridge` and `ROS2Node`: neither is connected; the first returns random samples, the second sends nothing.
+    - [Signal input](../api/interfaces.md#supply-a-signal) through `BCIEncoder` in a source checkout
 - **`viz/`**
     - `WebVisualizer`: HTML5/Canvas network topology renderer.
     - `NeuroArtGenerator`: Generative AI for internal state expression.

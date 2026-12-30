@@ -318,7 +318,6 @@ sc_neurocore = [
     "accel/rust/safety/qcfs_native/src/*.rs",
     "accel/rust/safety/qcfs_native/Cargo.toml",
     "accel/rust/safety/qcfs_native/Cargo.lock",
-    "model_zoo/weights/*.npz",
     "formal/proofs/*.lean",
     "hardware/*.v",
     "hdl/primitives/*.v",

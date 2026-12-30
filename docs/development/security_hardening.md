@@ -14,7 +14,6 @@ Python fuzz coverage exists for the current high-risk structured input surface:
 |---|---|
 | Bitstream and IR parsing | `tests/test_fuzz_bitstream_ir.py` |
 | NIR import | `tests/test_fuzz_nir_import_inputs.py` |
-| Model-zoo `.npz` input handling | `tests/test_fuzz_model_zoo_npz_inputs.py` |
 | Chip-spec JSON | `tests/test_fuzz_chip_spec_json_inputs.py` |
 | Optimiser evidence JSON | `tests/test_fuzz_optimizer_evidence_json_inputs.py` |
 | SCPN datastream JSON | `tests/test_fuzz_scpn_datastream_json_inputs.py` |

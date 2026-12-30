@@ -1,23 +1,23 @@
 {
   "generator": "tools/accel_stub_triage.py",
   "counts": {
-    "originals": 337,
-    "compute": 328,
-    "compute_stubs": 591,
+    "originals": 334,
+    "compute": 325,
+    "compute_stubs": 585,
     "application": 0,
     "application_stubs": 0,
     "unclear": 9,
     "unclear_stubs": 16,
     "decided_by_reading": 20,
     "ambiguous_stubs_resolved": 3,
-    "stubs_mojo": 308,
-    "stubs_julia": 280,
-    "stubs_julia_parseable_unloaded": 19,
+    "stubs_mojo": 305,
+    "stubs_julia": 278,
+    "stubs_julia_parseable_unloaded": 18,
     "unmapped_mojo": 0,
     "unmapped_julia": 134
   },
   "variant_a_only": {
-    "compute": 263,
+    "compute": 260,
     "application": 1,
     "unclear": 73,
     "application_modules": [
@@ -3288,41 +3288,6 @@
       "used": false
     },
     {
-      "module": "src/sc_neurocore/experiments/agent_synergy_demo.py",
-      "class": "compute",
-      "decided_by": "rule",
-      "reason": null,
-      "markers": {
-        "app": [],
-        "numeric": [
-          "numpy calls"
-        ],
-        "operators": 0,
-        "basis": "a"
-      },
-      "stubs": [
-        {
-          "lane": "mojo",
-          "path": "src/sc_neurocore/accel/mojo/kernels/agent_synergy_demo.mojo",
-          "rule": "header_stem",
-          "verbatim_line_share": "0/30",
-          "loaders": [],
-          "named_by": [],
-          "declared": "mirror"
-        },
-        {
-          "lane": "julia",
-          "path": "src/sc_neurocore/accel/julia/experiments/agent_synergy_demo.jl",
-          "rule": "header",
-          "verbatim_line_share": "0/25",
-          "loaders": [],
-          "named_by": [],
-          "declared": null
-        }
-      ],
-      "used": false
-    },
-    {
       "module": "src/sc_neurocore/experiments/bitstream_drive.py",
       "class": "compute",
       "decided_by": "rule",
@@ -4697,41 +4662,6 @@
       "used": false
     },
     {
-      "module": "src/sc_neurocore/interfaces/real_world.py",
-      "class": "compute",
-      "decided_by": "rule",
-      "reason": null,
-      "markers": {
-        "app": [],
-        "numeric": [
-          "numpy calls"
-        ],
-        "operators": 0,
-        "basis": "a"
-      },
-      "stubs": [
-        {
-          "lane": "mojo",
-          "path": "src/sc_neurocore/accel/mojo/kernels/real_world.mojo",
-          "rule": "header_stem",
-          "verbatim_line_share": "2/4",
-          "loaders": [],
-          "named_by": [],
-          "declared": "mirror"
-        },
-        {
-          "lane": "julia_parseable_unloaded",
-          "path": "src/sc_neurocore/accel/julia/interfaces/real_world.jl",
-          "rule": "header",
-          "verbatim_line_share": "2/17",
-          "loaders": [],
-          "named_by": [],
-          "declared": null
-        }
-      ],
-      "used": false
-    },
-    {
       "module": "src/sc_neurocore/layers/attention.py",
       "class": "compute",
       "decided_by": "rule",
@@ -5532,42 +5462,6 @@
           "path": "src/sc_neurocore/accel/julia/model_zoo/model_zoo.jl",
           "rule": "header",
           "verbatim_line_share": "209/398",
-          "loaders": [],
-          "named_by": [],
-          "declared": "mirror"
-        }
-      ],
-      "used": false
-    },
-    {
-      "module": "src/sc_neurocore/model_zoo/pretrained.py",
-      "class": "compute",
-      "decided_by": "rule",
-      "reason": null,
-      "markers": {
-        "app": [],
-        "numeric": [
-          "numpy calls",
-          "scipy calls"
-        ],
-        "operators": 1,
-        "basis": "a"
-      },
-      "stubs": [
-        {
-          "lane": "mojo",
-          "path": "src/sc_neurocore/accel/mojo/kernels/pretrained.mojo",
-          "rule": "header_stem",
-          "verbatim_line_share": "7/28",
-          "loaders": [],
-          "named_by": [],
-          "declared": "mirror"
-        },
-        {
-          "lane": "julia",
-          "path": "src/sc_neurocore/accel/julia/model_zoo/pretrained.jl",
-          "rule": "header",
-          "verbatim_line_share": "3/25",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -11455,7 +11349,6 @@
     "src/sc_neurocore/energy/estimator.py",
     "src/sc_neurocore/event_driven/simulator.py",
     "src/sc_neurocore/experiments/advanced_demo.py",
-    "src/sc_neurocore/experiments/agent_synergy_demo.py",
     "src/sc_neurocore/experiments/bitstream_drive.py",
     "src/sc_neurocore/experiments/deep_research_demo.py",
     "src/sc_neurocore/experiments/demo_adaptive_audio.py",
@@ -11486,7 +11379,6 @@
     "src/sc_neurocore/integrations/lava_bridge.py",
     "src/sc_neurocore/interfaces/bci.py",
     "src/sc_neurocore/interfaces/ccw_bridge.py",
-    "src/sc_neurocore/interfaces/real_world.py",
     "src/sc_neurocore/layers/attention.py",
     "src/sc_neurocore/layers/circuit_primitives.py",
     "src/sc_neurocore/layers/fusion.py",
@@ -11508,7 +11400,6 @@
     "src/sc_neurocore/memristor/memristor_mapper.py",
     "src/sc_neurocore/meta_plasticity/meta_plasticity.py",
     "src/sc_neurocore/model_zoo/model_zoo.py",
-    "src/sc_neurocore/model_zoo/pretrained.py",
     "src/sc_neurocore/models/zoo.py",
     "src/sc_neurocore/nas/darts_sc_nas.py",
     "src/sc_neurocore/nas/sc_nas_engine.py",

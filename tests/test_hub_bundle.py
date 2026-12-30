@@ -42,8 +42,8 @@ class _HubBundleOptions(TypedDict, total=False):
     identity_file: str
 
 
-def test_model_zoo_index_lists_plugins_networks_and_weights() -> None:
-    """Include the declared plugins, network builders and pretrained weight entries."""
+def test_model_zoo_index_lists_plugins_and_builders_without_weight_files() -> None:
+    """Keep the version-one index readable without advertising any weight files."""
     index = build_model_zoo_index()
 
     assert index["schema_version"] == "sc-neurocore.model-zoo-index.v1"
@@ -53,16 +53,21 @@ def test_model_zoo_index_lists_plugins_networks_and_weights() -> None:
         "Izhikevich",
         "LIF",
     ]
-    assert {entry["name"] for entry in index["network_configs"]} >= {
+    configs = index["network_configs"]
+    assert len(configs) == 10
+    assert {entry["name"] for entry in configs} == {
+        "auditory_processing",
+        "brunel_balanced_network",
+        "central_pattern_generator",
+        "cortical_column",
+        "decision_making_circuit",
+        "dvs_gesture_classifier",
         "mnist_classifier",
         "shd_speech_classifier",
-        "brunel_balanced_network",
+        "visual_cortex_v1",
+        "working_memory_circuit",
     }
-    assert [entry["name"] for entry in index["pretrained"]] == [
-        "dvs_gesture",
-        "mnist",
-        "shd",
-    ]
+    assert index["pretrained"] == []
 
 
 def test_hub_manifest_is_offline_first_and_points_to_local_storage() -> None:
@@ -160,6 +165,8 @@ def test_benchmark_plan_is_opt_in() -> None:
         ({"bind_host": "bad host"}, "must not contain whitespace"),
         ({"studio_port": 0}, "studio_port must be in the range"),
         ({"image": ""}, "image must not be empty"),
+        ({"image": "hub local"}, "image must not contain whitespace"),
+        ({"image": "hub\x7f"}, "image must not contain whitespace or control characters"),
         ({"cache_dir": "/tmp/cache"}, "cache_dir must be"),
         ({"models_dir": "../models"}, "models_dir must be"),
         ({"bind_host": "127.0.0.1:8001"}, "bind_host must be"),
@@ -230,6 +237,7 @@ def test_write_hub_bundle_creates_compose_manifests_and_directories(tmp_path: Pa
     assert manifest["artefacts"]["model_zoo_index"] == "model_zoo_index.json"
     index = json.loads(paths["model_zoo_index"].read_text(encoding="utf-8"))
     assert index == manifest["model_zoo"]
+    assert index["pretrained"] == []
     assert paths["readme"].read_text(encoding="utf-8").endswith("\n")
 
 

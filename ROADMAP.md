@@ -157,7 +157,7 @@ New in this release:
   3 backends (Python, Rust NetworkRunner, MPI)
 - **Rust NetworkRunner**: 111-model fused loop (was 80), Rayon parallel, 100K+ neurons
 - **MPI distributed simulation** via mpi4py; a network of a billion neurons is the goal and has not been run yet
-- **Model zoo**: 10 configurations + 3 sets of initial weights (MNIST, SHD, DVS shapes; not trained)
+- **Model zoo**: [Ten untrained network configurations](docs/api/model_zoo.md)
 - **12 visualisation plots**, **13 advanced plasticity rules**, **6 topology generators**
 - **125 analysis functions** across 23 modules
 - **conda-forge recipe draft** prepared for staged-recipes submission; not yet
@@ -470,9 +470,13 @@ FMEA + traceability matrix in `docs/safety/`.
 
 Population-Projection-Network with Python, Rust, MPI backends. Moved to v3.12.
 
-### Pre-trained model zoo
+### Trained Networks
 
-10 configurations + 3 sets of initial weights came with v3.12. Weights trained on the three data sets are still missing.
+The ten builders initialise their own connections. The digit, speech and gesture
+networks still need trained checkpoints and evaluation on their respective data
+sets. The [convolutional MNIST network](docs/model_cards/mnist_conv.md) and the
+[spoken digit delay networks](docs/model_cards/shd_delays.md) use different
+architectures.
 
 ### ~~conda-forge recipe draft~~ ✓
 

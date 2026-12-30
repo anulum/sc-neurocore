@@ -17,7 +17,6 @@ weight file that the repository tracks has one; a test compares each path and SH
 |---|---:|---|---|
 | [Convolutional networks for MNIST](mnist_conv.md) | 2 | yes, on MNIST | no |
 | [Delay networks for spoken digits](shd_delays.md) | 6 | yes, on Spiking Heidelberg Digits | no |
-| [Initial weights of the model zoo](model_zoo_initial_weights.md) | 3 | no, random | yes |
 
 The recorded networks under `tests/fixtures/nir_interop/` come from other projects and only test the import. Their origin
 and licence stand beside them.

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7113
+expected_file_count = 7116
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -1689,10 +1689,6 @@ path = "tests/test_precision_envelope_guard_hdl.py"
 rationale = "Module-specific tests for the precision envelope guard RTL contract."
 
 [[file]]
-path = "tests/test_pretrained.py"
-rationale = "Check what the loader of pretrained models returns for each published name."
-
-[[file]]
 path = "tests/test_protocol_members_are_abstract.py"
 rationale = "Check that a class cannot inherit an empty protocol member as if it did something."
 
@@ -3215,10 +3211,6 @@ rationale = "Public neuron package lazy facade that exposes core models and opti
 [[file]]
 path = "src/sc_neurocore/neurons/equation_builder.py"
 rationale = "Public arbitrary-equation neuron builder with a closed expression grammar, strict-unit validation, and compiler-facing factory contracts."
-
-[[file]]
-path = "src/sc_neurocore/model_zoo/pretrained.py"
-rationale = "Public pretrained model-zoo loader with audited archive validation and fail-closed projection wiring checks."
 
 [[file]]
 path = "src/sc_neurocore/model_zoo/model_zoo.py"
@@ -20109,10 +20101,6 @@ path = "tests/test_model_zoo_dvs_gesture_classifier.py"
 rationale = "Exercise SC-NeuroCore: model zoo dvs gesture classifier."
 
 [[file]]
-path = "tests/test_model_zoo_load_pretrained.py"
-rationale = "Exercise SC-NeuroCore: model zoo load pretrained."
-
-[[file]]
 path = "tests/test_model_zoo_mnist_classifier.py"
 rationale = "Exercise SC-NeuroCore: model zoo mnist classifier."
 
@@ -28511,3 +28499,27 @@ rationale = "Use the local text index to choose a learning directive from labell
 [[file]]
 path = "src/sc_neurocore/quantum_cognition/dashboard.py"
 rationale = "Draw spike counts, energy and the recent directives of a learning brain in a terminal."
+
+[[file]]
+path = "src/sc_neurocore/interfaces/__init__.py"
+rationale = "Expose the working encoders and closed-loop interfaces in a source checkout."
+
+[[file]]
+path = "src/sc_neurocore/model_zoo/__init__.py"
+rationale = "Publish the ten network builders and explain how to run a network."
+
+[[file]]
+path = "tests/model_zoo_support.py"
+rationale = "Share the network builders and spike measurements across their public tests."
+
+[[file]]
+path = "tests/test_model_zoo_classifier_connections.py"
+rationale = "Check that the three classifier builders reproduce their sparse connections."
+
+[[file]]
+path = "tests/test_notebooks/test_self_hosted_hub_notebook.py"
+rationale = "Run the hub notebook and verify the network index it writes."
+
+[[file]]
+path = "tests/test_withdrawn_interfaces.py"
+rationale = "Check the import behaviour and package data after the simulated adapters and weight loader leave."

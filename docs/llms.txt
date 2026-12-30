@@ -237,7 +237,7 @@
 - [Graphs](https://anulum.github.io/sc-neurocore/api/graphs/): Graph neural network layer for features on the nodes of a graph.
 - [HDC](https://anulum.github.io/sc-neurocore/api/hdc/): High-dimensional binary vector algebra for symbolic reasoning in spiking networks.
 - [HDC Semantic Contract](https://anulum.github.io/sc-neurocore/api/hdc_contract/): Reference-locked semantics for the sc_neurocore.hdc package.
-- [Interfaces](https://anulum.github.io/sc-neurocore/api/interfaces/): External I/O bridges: brain-computer interface protocols, CCW audio bridge, dynamic vision sensor input, and real-world actuator output.
+- [Interfaces](https://anulum.github.io/sc-neurocore/api/interfaces/): Use a source checkout for the brain-computer interfaces, CCW audio bridge and dynamic vision sensor input.
 - [Learning](https://anulum.github.io/sc-neurocore/api/learning/): Training paradigms beyond single-node STDP: BPTT, truncated BPTT, eligibility traces, reward-modulated learning, meta-learning, homeostatic scaling, short-term plasticity, structural plasticity…
 - [Math](https://anulum.github.io/sc-neurocore/api/math/): Mathematical foundations: category theory, topological observables, and differential geometry on coupling graphs.
 - [Models](https://anulum.github.io/sc-neurocore/api/models/): Pre-built network architectures and model registry.
@@ -285,7 +285,6 @@
 - [Overview](https://anulum.github.io/sc-neurocore/model_cards/): A model card says what a weight file is, how it was made, what was measured and what it must not be used for.
 - [Convolutional Networks for MNIST](https://anulum.github.io/sc-neurocore/model_cards/mnist_conv/): Two trained states of one small convolutional spiking network that recognises handwritten digits.
 - [Delay Networks for Spoken Digits](https://anulum.github.io/sc-neurocore/model_cards/shd_delays/): Six states of a small spiking network with learned delays that recognises spoken digits.
-- [Initial Weights of the Model Zoo](https://anulum.github.io/sc-neurocore/model_cards/model_zoo_initial_weights/): Three files of random initial weights.
 - [Module Reference](https://anulum.github.io/sc-neurocore/MODULE_INTEGRATION/): This page lists the larger modules of the library, where their source and tests are, and the classes to start with.
 - [FMEA](https://anulum.github.io/sc-neurocore/safety/FMEA_SNN_COMPILER/): Failure Mode and Effects Analysis for the SC-NeuroCore IR compiler targeting safety-adjacent neuromorphic deployments.
 - [Traceability](https://anulum.github.io/sc-neurocore/safety/TRACEABILITY_MATRIX/): Maps SC-NeuroCore requirements to tests and formal verification properties.

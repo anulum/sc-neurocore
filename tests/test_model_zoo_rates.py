@@ -27,7 +27,6 @@ from sc_neurocore.model_zoo import (
     cortical_column,
     decision_making_circuit,
     dvs_gesture_classifier,
-    load_pretrained,
     mnist_classifier,
     shd_speech_classifier,
     visual_cortex_v1,
@@ -83,10 +82,12 @@ def test_every_population_fires_and_none_all_the_time(build: Callable[[], Networ
     assert {label: rate for label, rate in measured.items() if not 2.0 < rate < 150.0} == {}
 
 
-@pytest.mark.parametrize("name", ["mnist", "shd", "dvs_gesture"])
-def test_the_shipped_weights_reach_the_output(name: str) -> None:
-    """With the random weights of the files every layer fires too."""
-    assert min(rates(load_pretrained(name)).values()) > 0.0
+@pytest.mark.parametrize("build", [mnist_classifier, shd_speech_classifier, dvs_gesture_classifier])
+def test_the_classifiers_are_silent_without_input(build: Callable[..., Network]) -> None:
+    """Turning off the Poisson drive silences even the recurrent speech network."""
+    measured = rates(build(input_rate_hz=0.0))
+    assert len(measured) == 3
+    assert max(measured.values()) == 0.0
 
 
 @pytest.mark.parametrize(

@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Model Zoo: pre-configured network-level SNN architectures
 
-"""Pre-configured network-level SNN architectures.
+"""Build an untrained spiking network with its own initial connections.
 
 Load and run a model in three lines::
 
@@ -29,7 +29,6 @@ from .configs import (
     auditory_processing,
     visual_cortex_v1,
 )
-from .pretrained import load_pretrained
 
 __all__ = [
     "mnist_classifier",
@@ -42,5 +41,4 @@ __all__ = [
     "working_memory_circuit",
     "auditory_processing",
     "visual_cortex_v1",
-    "load_pretrained",
 ]

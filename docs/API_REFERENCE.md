@@ -32128,7 +32128,12 @@ list&#91;AdaptiveResult&#93;
 ## Module `experiments.agent_synergy_demo`
 
 ### Function `run_agent_demo(steps)`
-Run the control loop and print each command.
+Encode eight samples per step and print the two channel means.
+
+The input starts at 0, 1, ..., 7 and rotates right by one channel per
+step. The encoder scales it to probabilities. A probability p gives
+a rotation of πp and a mean output of cos²(πp/2) before sampling.
+The two random number generators have fixed seeds for repeatable runs.
 
 Parameters
 ----------
@@ -37051,7 +37056,13 @@ Configuration for a local self-hosted hub bundle.
   - Validate storage paths and the authenticated container listener contract.
 
 ### Function `build_model_zoo_index()`
-Build a deterministic model-zoo index for hub manifests.
+Describe the plugins and network builders included in the package.
+
+Returns
+-------
+dict&#91;str, Any&#93;
+    Version-one model index. The ``pretrained`` list is empty because the
+    package includes no trained checkpoints for these networks.
 
 ### Function `build_benchmark_plan(config)`
 Build the benchmark-runner plan included in the hub bundle.
@@ -37892,27 +37903,6 @@ decay_tau:
   - Integrate a timestamp-ordered batch of DVS events.
 - **generate_bitstream_frame**(length)
   - Generate a stochastic bitstream cube from the current DVS surface.
-
----
-
-## Module `interfaces.real_world`
-
-### Class `LSLBridge`
-Lab Streaming Layer (LSL) Bridge.
-Connects EEG/Physiological streams to sc-neurocore.
-(Mock implementation for standalone use).
-
-- **__init__**(stream_name)
-- **receive_chunk**(max_samples)
-  - Simulates receiving a chunk of samples.
-
-### Class `ROS2Node`
-ROS 2 Interface Node.
-Publishes motor commands from sc-neurocore to robots.
-
-- **__init__**(node_name)
-- **publish_cmd_vel**(linear_x, angular_z)
-  - Simulate publishing a velocity command to /cmd_vel; returns success.
 
 ---
 
@@ -40335,38 +40325,6 @@ scales : Mapping&#91;str, float&#93;, default=field(default_factory=dict)
   - Return the value here for one unit of ``name`` in the plugin.
 - **neuron**(dt)
   - Build the neuron that the equation compiler accepts.
-
----
-
-## Module `model_zoo.pretrained`
-
-### Function `load_pretrained(name)`
-Build a classifier of the model zoo and set its weights from the shipped file.
-
-The weights are random initial weights, the same in every call. They are not
-trained, so the network does not classify anything. About half of them are
-negative and their currents nearly cancel, so the inputs fire at 500 Hz, for
-the gestures at 800 Hz, and not at the rate of the builder.
-
-Parameters
-----------
-name : str
-    ``"mnist"``, ``"shd"`` or ``"dvs_gesture"``.
-
-Returns
--------
-Network
-    A freshly built network whose projection CSR arrays were replaced by
-    validated arrays from the matching ``.npz`` archive.
-
-Raises
-------
-ValueError
-    If the name is unknown, the registry/schema wiring is inconsistent, the
-    built network projection layout does not match the archive schema, or
-    any archive member is malformed.
-FileNotFoundError
-    If the expected pretrained archive is missing.
 
 ---
 

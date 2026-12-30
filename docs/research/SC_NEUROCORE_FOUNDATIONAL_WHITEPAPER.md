@@ -58,7 +58,8 @@ We implement higher-order functions including:
 
 The agent interacts with reality through:
 
-- **LSL/ROS2 Bridges:** Real-time sensor-motor loops for physiological data and robotic actuation.
+- [Signal encoding](../api/interfaces.md#supply-a-signal) takes arrays supplied by the application.
+  The application handles sensor acquisition and any physical actuation.
 - **Genetic Regulatory Networks (GRN):** Slow-dynamic variables (proteins) modulating fast neural parameters (thresholds).
 - **DNA Storage:** Archival of synaptic weights into nucleotide sequences (A, C, T, G).
 

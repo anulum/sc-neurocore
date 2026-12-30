@@ -30,7 +30,6 @@ from sc_neurocore.model_zoo import (
     working_memory_circuit,
 )
 from sc_neurocore.model_zoo.model_zoo import PluginRegistry
-from sc_neurocore.model_zoo.pretrained import _REGISTRY as _PRETRAINED_REGISTRY
 from sc_neurocore.studio.platform.settings import (
     STUDIO_SHUTDOWN_GRACE_SECONDS,
     StudioRuntimeSettings,
@@ -117,7 +116,14 @@ class HubBundleConfig:
 
 
 def build_model_zoo_index() -> dict[str, Any]:
-    """Build a deterministic model-zoo index for hub manifests."""
+    """Describe the plugins and network builders included in the package.
+
+    Returns
+    -------
+    dict[str, Any]
+        Version-one model index. The ``pretrained`` list is empty because the
+        package includes no trained checkpoints for these networks.
+    """
     registry = PluginRegistry.with_builtins()
     plugin_entries = []
     for name in registry.list_plugins():
@@ -146,20 +152,11 @@ def build_model_zoo_index() -> dict[str, Any]:
         for builder in _NETWORK_BUILDERS
     ]
 
-    pretrained_entries = [
-        {
-            "name": name,
-            "kind": "pretrained_weights",
-            "weight_file": weight_file,
-        }
-        for name, (_, weight_file) in sorted(_PRETRAINED_REGISTRY.items())
-    ]
-
     return {
         "schema_version": "sc-neurocore.model-zoo-index.v1",
         "plugins": plugin_entries,
         "network_configs": network_entries,
-        "pretrained": pretrained_entries,
+        "pretrained": [],
     }
 
 
