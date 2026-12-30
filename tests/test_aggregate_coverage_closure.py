@@ -4,27 +4,21 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Aggregate coverage edge contracts
+# SC-NeuroCore — Guidance selected by the caller
 
-"""Close genuine public and foreign-boundary branches in the aggregate gate."""
+"""Check the optional guidance module through the public brain."""
 
 from __future__ import annotations
 
-import importlib
-import sys
-from types import ModuleType
+from pathlib import Path
 
-import pytest
+from tests.gotm_brain_support import observe, reference_texts
 
 
-def test_gotm_brain_import_detects_local_llm_adapter(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The optional GOTM adapter advertises availability when both symbols exist."""
-    module = importlib.import_module("sc_neurocore.quantum_cognition.gotm_brain")
-    fake = ModuleType("llm")
-    fake.Endpoint = object
-    fake.chat = lambda *_args, **_kwargs: "ok"
-    monkeypatch.setitem(sys.modules, "llm", fake)
-    reloaded = importlib.reload(module)
-    assert reloaded.HAS_LLM is True
-    monkeypatch.undo()
-    importlib.reload(reloaded)
+def test_gotm_brain_import_detects_local_llm_adapter(tmp_path: Path) -> None:
+    """An importable module offers guidance only to a brain with an endpoint."""
+    report = observe(reference_texts(tmp_path), "How do I factor a polynomial?")
+    assert report["available"] is True
+    assert report["active"] is True
+    assert report["directives"] == ["FOCUS"]
+    assert report["unconfigured"] == "STABILIZE"

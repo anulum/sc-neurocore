@@ -14,6 +14,7 @@ value the file has.
 
 from __future__ import annotations
 
+import errno
 import json
 import os
 import stat
@@ -34,11 +35,15 @@ _SAVE_UNDER_A_LIMIT = (
     "import resource, sys\n"
     "from sc_neurocore.quantum_cognition.gotm_brain import GOTMBrain\n"
     "brain = GOTMBrain(n_neurons=8)\n"
-    "resource.setrlimit(resource.RLIMIT_FSIZE, (512, 512))\n"
+    "limits = resource.getrlimit(resource.RLIMIT_FSIZE)\n"
+    "resource.setrlimit(resource.RLIMIT_FSIZE, (512, limits[1]))\n"
     "try:\n"
     "    brain.save_state(sys.argv[1])\n"
     "except OSError as refusal:\n"
     "    print(refusal.errno)\n"
+    "finally:\n"
+    # The child still has to write its coverage data at exit.
+    "    resource.setrlimit(resource.RLIMIT_FSIZE, limits)\n"
 )
 
 
@@ -70,7 +75,7 @@ def test_a_write_that_ends_early_leaves_the_state_before_it(tmp_path: Path) -> N
         timeout=time_limit(60),
     )
 
-    assert written.stdout.strip().isdigit(), written.stdout
+    assert written.stdout.strip() == str(errno.EFBIG), written.stdout
     assert state_file.read_bytes() == before
     assert [path.name for path in tmp_path.iterdir()] == ["state.json"]
 

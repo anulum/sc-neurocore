@@ -4,128 +4,213 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Tests of the quantum cognition dashboard
+# SC-NeuroCore — Quantum cognition terminal dashboard tests
 
+"""The terminal dashboard draws the state of a real brain.
 
-"""Module-specific tests for the quantum cognition terminal dashboard."""
+The spikes, the energy levels and the entanglement map come from learning steps of the brain. The
+width of the terminal comes from ``COLUMNS``, as in a shell.
+"""
 
 from __future__ import annotations
 
-import shutil
-from dataclasses import dataclass
-from os import terminal_size
-from typing import TYPE_CHECKING, Any, cast
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
 
 import numpy as np
 import pytest
 
-from sc_neurocore.quantum_cognition import dashboard
+from sc_neurocore.quantum_cognition.content_indexer import ContentChunk
 from sc_neurocore.quantum_cognition.dashboard import TerminalDashboard
+from sc_neurocore.quantum_cognition.gotm_brain import GOTMBrain
+from tools.host_limits import time_limit
 
-if TYPE_CHECKING:
-    from sc_neurocore.quantum_cognition.gotm_brain import GOTMBrain
-
-
-@dataclass
-class FakeNeuron:
-    """Minimal neuron telemetry record consumed by the dashboard renderer."""
-
-    atp_level: float
+# Select Graphic Rendition codes of a terminal.
+RESET, DIM = "\033[0m", "\033[2m"
+RED, GREEN, YELLOW, MAGENTA, CYAN = (f"\033[{code}m" for code in (31, 32, 33, 35, 36))
+CLEAR = "\033[2J\033[H"
 
 
-class FakePool:
-    """Minimal spin-pool telemetry record consumed by the dashboard renderer."""
+def _learn(brain: GOTMBrain, *active: int) -> None:
+    """Let the brain learn one chunk that drives exactly the named neurons over their threshold.
 
-    def __init__(self, entanglement_map: list[float]) -> None:
-        """Store a deterministic entanglement map for dashboard rendering."""
-        self.entanglement_map = np.asarray(entanglement_map, dtype=np.float64)
-
-
-class FakeBrain:
-    """Small dashboard-compatible brain fixture exercising the public draw path."""
-
-    def __init__(self, history: list[dict[str, Any]] | None = None) -> None:
-        """Initialise deterministic dashboard telemetry."""
-        self.pool = FakePool([0.0, 0.0, 0.0, 0.0])
-        self.neurons = [
-            FakeNeuron(0.2),
-            FakeNeuron(0.5),
-            FakeNeuron(0.8),
-            FakeNeuron(1.0),
-            FakeNeuron(0.1),
-        ]
-        self._history = [] if history is None else history
-
-    def get_learning_state(self) -> dict[str, Any]:
-        """Return the state dictionary read by the dashboard header."""
-        return {
-            "n_neurons": len(self.neurons),
-            "total_steps": len(self._history),
-            "total_spikes": sum(int(item.get("n_spikes", 0)) for item in self._history),
-            "bridge_backend": "emulated",
-            "has_llm": False,
-            "total_metabolic_failures": 2,
-            "avg_entanglement": 0.0,
-            "avg_atp": 0.52,
-        }
-
-    def get_history(self) -> list[dict[str, Any]]:
-        """Return spike and directive history entries for raster rendering."""
-        return self._history
+    Parameters
+    ----------
+    brain : GOTMBrain
+        The brain that learns.
+    *active : int
+        Indices of the neurons that spike in this step.
+    """
+    vector = np.zeros(brain.n_neurons)
+    vector[list(active)] = 100.0
+    step = brain.learn_step(ContentChunk("demo", "a.md", 0, "text", "markdown", 1.0), vector)
+    assert step.n_spikes == len(active)
 
 
-def test_dashboard_draw_covers_terminal_fallback_and_history_bands(
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
+def _frame(
+    brain: GOTMBrain, capsys: pytest.CaptureFixture[str], view: TerminalDashboard | None = None
+) -> str:
+    """Return what the dashboard prints for the brain.
+
+    Parameters
+    ----------
+    brain : GOTMBrain
+        The brain to draw.
+    capsys : pytest.CaptureFixture[str]
+        Holds the printed frame.
+    view : TerminalDashboard | None
+        The dashboard, or None for one that leaves the screen as it is.
+
+    Returns
+    -------
+    str
+        The frame with its colour codes.
+    """
+    capsys.readouterr()
+    (view or TerminalDashboard(clear_screen=False)).draw(brain)
+    return capsys.readouterr().out
+
+
+def test_the_raster_grades_the_spikes_of_the_last_steps(capsys: pytest.CaptureFixture[str]) -> None:
+    """No spike is a dim dot, up to 3 are green, up to 8 yellow and more red."""
+    brain = GOTMBrain(n_neurons=12)
+    for count in (1, 0, 3, 8, 9):
+        _learn(brain, *range(count))
+    frame = _frame(brain, capsys, TerminalDashboard(max_raster_steps=4))
+    assert f"{DIM}·{RESET}{GREEN}│{RESET}{YELLOW}║{RESET}{RED}█{RESET}\n" in frame
+    assert "(last 4 steps)" in frame
+    assert "Neurons: 12  │  Steps: 5  │  Spikes: 21  │  Backend: emulated" in frame
+    assert "LLM: ✗" in frame
+    assert "Directive History" in frame
+    assert frame.startswith(CLEAR)
+    assert repr(TerminalDashboard(max_raster_steps=4)) == "TerminalDashboard(max_raster=4)"
+
+
+def test_the_energy_bars_grade_what_the_spikes_left(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Draw uses fallback terminal size and renders all spike-raster bands."""
+    """A rested neuron has a full green bar, one after 9 spikes a yellow and after 19 a red one."""
+    monkeypatch.setenv("COLUMNS", "9")
+    brain = GOTMBrain(n_neurons=3)
+    for step in range(19):
+        _learn(brain, *((0, 1) if step < 9 else (0,)))
+    spent, tired, rested = (neuron.atp_level for neuron in brain.neurons)
+    assert spent < 0.3 < tired < 0.7 < rested == 1.0
+    frame = _frame(brain, capsys)
+    assert f"  {RED}░░{RESET} {YELLOW}█░{RESET} {GREEN}██{RESET} \n" in frame
+    assert "more)" not in frame
+    assert not frame.startswith(CLEAR)
 
-    def fail_terminal_size(_fallback: tuple[int, int]) -> terminal_size:
-        """Raise the terminal-size error handled by the renderer."""
-        raise ValueError("terminal size unavailable")
 
-    history = [
-        {"n_spikes": 0, "directive": "FOCUS"},
-        {"n_spikes": 2, "directive": "EXPLORE"},
-        {"n_spikes": 5, "directive": "STABILIZE"},
-        {"n_spikes": 9, "directive": "UNKNOWN"},
-    ]
-    monkeypatch.setattr(shutil, "get_terminal_size", fail_terminal_size)
+def test_zero_energy_keeps_the_same_scale_as_a_rested_neuron(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Even when a spike spends all the ATP, both bars occupy two cells."""
+    monkeypatch.setenv("COLUMNS", "6")
+    brain = GOTMBrain(n_neurons=2)
+    brain.neurons[0].atp_consumption = 1.0
+    _learn(brain, 0)
+    assert [neuron.atp_level for neuron in brain.neurons] == [0.0, 1.0]
+    assert f"  {RED}░░{RESET} {GREEN}██{RESET} \n" in _frame(brain, capsys)
 
-    TerminalDashboard(max_raster_steps=4, clear_screen=True).draw(
-        cast("GOTMBrain", FakeBrain(history))
+
+def test_a_narrow_terminal_hides_neurons_and_says_how_many(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Three columns hold one bar. The frame counts the remaining neurons."""
+    brain = GOTMBrain(n_neurons=12)
+    monkeypatch.setenv("COLUMNS", "9")
+    assert f"  {DIM}(+9 more){RESET}" in _frame(brain, capsys)
+    monkeypatch.setenv("COLUMNS", "36")
+    assert "more)" not in _frame(brain, capsys)
+
+
+def test_the_map_is_drawn_relative_to_its_largest_site(capsys: pytest.CaptureFixture[str]) -> None:
+    """A measured site fills a red block and a map of zeros is flat and dim."""
+    brain = GOTMBrain(n_neurons=4)
+    brain.pool.update_rate = 1.0
+    brain.pool.apply_measurement(0)
+    frame = _frame(brain, capsys)
+    assert "Entanglement Map\033[0m  (avg=0.250000)\n  \033[38;5;196m█\033[0m" in frame
+    brain.pool.apply_measurement(0, intensity=0.0)
+    assert f"(avg=0.000000)\n  {f'{DIM}▁{RESET}' * 4}\n" in _frame(brain, capsys)
+
+
+def test_a_brain_that_has_not_learnt_has_no_raster(capsys: pytest.CaptureFixture[str]) -> None:
+    """Without a step there is neither a raster nor a list of directives."""
+    frame = _frame(GOTMBrain(n_neurons=2), capsys)
+    assert "GOTM Quantum Cognition Brain" in frame
+    assert "Spike Raster" not in frame
+    assert "Directive History" not in frame
+
+
+def test_the_directives_of_a_saved_brain_keep_their_colours(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The three directives have a colour each and any other is dim."""
+    brain = GOTMBrain(n_neurons=2)
+    for _ in range(4):
+        _learn(brain)
+    saved = tmp_path / "brain.json"
+    brain.save_state(str(saved))
+    # A saved history can include labels from an earlier version of the caller.
+    state = json.loads(saved.read_text(encoding="utf-8"))
+    for step, directive in zip(
+        state["history"], ("FOCUS", "EXPLORE", "STABILIZE", "REST"), strict=True
+    ):
+        step["directive"] = directive
+    saved.write_text(json.dumps(state), encoding="utf-8")
+    brain.load_state(str(saved))
+    assert f"  {CYAN}F{RESET} {MAGENTA}E{RESET} {GREEN}S{RESET} {DIM}R{RESET} \n" in _frame(
+        brain, capsys
     )
 
-    output = capsys.readouterr().out
-    assert "GOTM Quantum Cognition Brain" in output
-    assert "Spike Raster" in output
-    assert "Directive History" in output
-    assert dashboard._CLEAR_SCREEN in output
-    assert dashboard._RED in output
-    assert dashboard._YELLOW in output
-    assert dashboard._GREEN in output
-    assert dashboard._DIM in output
 
-
-def test_dashboard_draw_reports_hidden_neuron_count(
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    """Draw reports hidden neuron counts when the terminal is narrow."""
-    monkeypatch.setattr(shutil, "get_terminal_size", lambda _fallback: terminal_size((9, 24)))
-
-    TerminalDashboard(clear_screen=False).draw(cast("GOTMBrain", FakeBrain()))
-
-    output = capsys.readouterr().out
-    assert "(+2 more)" in output
-    assert dashboard._CLEAR_SCREEN not in output
-
-
-def test_bar_handles_non_positive_scale() -> None:
-    """Bar renderer returns an empty-scale bar for non-positive maxima."""
-    assert dashboard._bar(1.0, 0.0, width=4) == "░░░░"
-
-
-def test_dashboard_repr_reports_raster_window() -> None:
-    """The dashboard repr includes the configured raster window."""
+def test_the_dashboard_names_its_raster_window() -> None:
+    """The representation holds the number of steps in the raster."""
     assert repr(TerminalDashboard(max_raster_steps=7)) == "TerminalDashboard(max_raster=7)"
+
+
+@pytest.mark.parametrize("columns", [None, "0", "invalid"])
+def test_a_frame_on_a_pipe_uses_the_default_width(tmp_path: Path, columns: str | None) -> None:
+    """With stdout on a pipe and no dimensions a frame has room for 26 bars."""
+    env = os.environ.copy()
+    for key in ("COLUMNS", "LINES", "SC_NEUROCORE_GOTM_ROOT"):
+        env.pop(key, None)
+    if columns is not None:
+        env["COLUMNS"] = columns
+    root = Path(__file__).resolve().parents[2]
+    env["PYTHONPATH"] = os.pathsep.join(map(str, [root / "src", root]))
+    env["PYTHONIOENCODING"] = "utf-8"
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-P",
+            "-c",
+            "from sc_neurocore.quantum_cognition import GOTMBrain\n"
+            "from sc_neurocore.quantum_cognition.dashboard import TerminalDashboard\n"
+            "TerminalDashboard(clear_screen=False).draw(GOTMBrain(n_neurons=30))",
+        ],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        encoding="utf-8",
+        check=True,
+        timeout=time_limit(300),
+    )
+    assert result.stdout.count(f"{GREEN}██{RESET} ") == 26
+    assert f"{DIM}(+4 more){RESET}" in result.stdout
+    assert CLEAR not in result.stdout
+
+
+def test_only_the_most_recent_ten_directives_are_shown(capsys: pytest.CaptureFixture[str]) -> None:
+    """The raster can span more steps than the line of directives."""
+    brain = GOTMBrain(n_neurons=2)
+    for _ in range(12):
+        _learn(brain)
+    frame = _frame(brain, capsys, TerminalDashboard(max_raster_steps=12))
+    assert "(last 12 steps)" in frame
+    assert frame.count(f"{GREEN}S{RESET} ") == 10

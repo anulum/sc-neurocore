@@ -4,98 +4,23 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Focused quantum cognition and waveform codec coverage
+# SC-NeuroCore — Spin dynamics and waveform compression
 
-"""Close terminal, quantum validation, MPS, and optional codec branches."""
+"""Check the observables of the spin models and the contents of a waveform packet."""
 
 from __future__ import annotations
 
-import sys
-from types import ModuleType, SimpleNamespace
+import struct
+from importlib.util import find_spec
 
 import numpy as np
 import pytest
 
-from sc_neurocore.quantum_cognition import dashboard, gotm_brain
 from sc_neurocore.quantum_cognition.kane_mapper import KaneSiliconMapper
 from sc_neurocore.quantum_cognition.radical_pair import RadicalPairModel, RadicalPairParams
 from sc_neurocore.quantum_cognition.spin_pool import SpinCouplingTensor, SpinPoolMPS
 from sc_neurocore.spike_codec.waveform_codec import WaveformCodec
-
-
-def test_dashboard_helpers_cover_zero_and_colour_bands() -> None:
-    """Terminal bars handle zero maxima and low, medium, and high bands."""
-    assert "▁" in dashboard._heat_char(1.0, 0.0)
-    assert dashboard._bar(1.0, 0.0, width=3) == "░░░"
-    assert dashboard._YELLOW in dashboard._bar(0.5, 1.0)
-    assert dashboard._RED in dashboard._bar(0.1, 1.0)
-    assert dashboard._GREEN in dashboard._bar(0.9, 1.0)
-
-
-def test_dashboard_draw_handles_terminal_failure_and_all_raster_bands(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """A fallback-sized frame renders overflow, raster, and directive states."""
-
-    def terminal_failure(_fallback: tuple[int, int]) -> tuple[int, int]:
-        raise OSError("terminal unavailable")
-
-    monkeypatch.setattr(
-        dashboard,
-        "shutil",
-        SimpleNamespace(get_terminal_size=terminal_failure),
-    )
-    neurons = [SimpleNamespace(atp_level=0.5) for _ in range(30)]
-    history = [
-        {"n_spikes": 0, "directive": "FOCUS"},
-        {"n_spikes": 1, "directive": "EXPLORE"},
-        {"n_spikes": 4, "directive": "STABILIZE"},
-        {"n_spikes": 9, "directive": "UNKNOWN"},
-    ]
-    brain = SimpleNamespace(
-        pool=SimpleNamespace(entanglement_map=np.array([0.0, 1.0])),
-        neurons=neurons,
-        get_learning_state=lambda: {
-            "n_neurons": len(neurons),
-            "total_steps": 4,
-            "total_spikes": 14,
-            "bridge_backend": "numpy",
-            "has_llm": False,
-            "total_metabolic_failures": 0,
-            "avg_entanglement": 0.5,
-            "avg_atp": 0.5,
-        },
-        get_history=lambda: history,
-    )
-    view = dashboard.TerminalDashboard(max_raster_steps=4, clear_screen=True)
-
-    view.draw(brain)
-    rendered = capsys.readouterr().out
-
-    assert "(+4 more)" in rendered
-    assert "Spike Raster" in rendered
-    assert "Directive History" in rendered
-    assert repr(view) == "TerminalDashboard(max_raster=4)"
-
-
-def test_local_llm_guidance_accepts_valid_directive_and_fails_closed(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Local LLM responses are normalized, allowlisted, and exception-safe."""
-    brain = object.__new__(gotm_brain.GOTMBrain)
-    brain._llm_endpoint = object()
-    monkeypatch.setattr(gotm_brain, "HAS_LLM", True)
-    monkeypatch.setattr(gotm_brain, "_llm_chat", lambda _prompt, **_kwargs: "focus.")
-    assert brain.get_llm_guidance("context") == "FOCUS"
-
-    monkeypatch.setattr(gotm_brain, "_llm_chat", lambda _prompt, **_kwargs: "unsupported")
-    assert brain.get_llm_guidance("context") == "STABILIZE"
-
-    def fail_chat(_prompt: str, **_kwargs: object) -> str:
-        raise RuntimeError("local endpoint failed")
-
-    monkeypatch.setattr(gotm_brain, "_llm_chat", fail_chat)
-    assert brain.get_llm_guidance("context") == "STABILIZE"
+from sc_neurocore.spike_codec.waveform_compression import ZSTD_MAGIC, inflate, section_method
 
 
 def test_kane_mapper_repr_exposes_physical_layout() -> None:
@@ -123,16 +48,17 @@ def test_radical_pair_constructor_and_tensor_validation_boundaries() -> None:
 
     malformed = RadicalPairModel(RadicalPairParams(hyperfine_tensors_1=[np.zeros((2, 2))]))
     with pytest.raises(ValueError, match=r"shape \(3, 3\)"):
-        malformed._validated_tensors()
+        malformed.singlet_yield()
 
-    rho, projector = RadicalPairModel._singlet_density_with_nuclear_bath(0)
-    assert np.array_equal(rho, projector)
+    # With zero hyperfine coupling the electrons stay in the initial singlet.
+    uncoupled = RadicalPairModel(RadicalPairParams(hyperfine_a=0.0))
+    assert uncoupled.singlet_yield() == pytest.approx(1.0)
 
     oversized = RadicalPairModel(
         RadicalPairParams(hyperfine_tensors_1=[np.eye(3) for _ in range(9)])
     )
     with pytest.raises(ValueError, match="up to 8 nuclei"):
-        oversized._hamiltonian(0.0)
+        oversized.singlet_yield()
 
 
 def test_radical_pair_recombination_state_and_repr_boundaries() -> None:
@@ -164,58 +90,58 @@ def test_spin_pool_rejects_zero_norm_and_invalid_exact_couplings() -> None:
     with pytest.raises(ValueError, match=r"shape \(3, 3\)"):
         pool.evolve_exact([SpinCouplingTensor(0, 1, np.zeros((2, 2)))], 0.1)
     with pytest.raises(IndexError, match="Two-site RDM"):
-        pool._compute_rdm_two_site(1)
+        SpinPoolMPS(n_sites=1).get_local_atp_efficiency(0)
 
 
-def test_spin_pool_heisenberg_handles_identity_and_reversed_sites(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Heisenberg routing skips identity pairs and normalizes reversed sites."""
+def test_spin_pool_heisenberg_handles_identity_and_reversed_sites() -> None:
+    """A self coupling adds only a phase. Exchanging the two sites leaves the gate unchanged."""
+    initial = np.array([0.0, 1.0, 0.0, 0.0], dtype=np.complex128)
     pool = SpinPoolMPS(n_sites=2)
-    called: list[tuple[int, int, float]] = []
-    monkeypatch.setattr(
-        pool,
-        "_apply_tebd_gate",
-        lambda i, j, coupling: called.append((i, j, coupling)),
-    )
+    pool.set_statevector(initial)
+    pool.evolve_exact([SpinCouplingTensor(0, 0, np.eye(3))], 0.25)
+    np.testing.assert_allclose(np.abs(pool.to_statevector()) ** 2, initial.real, atol=1e-14)
 
-    pool._apply_heisenberg_between(0, 0, 1.0)
-    pool._apply_heisenberg_between(1, 0, 2.0)
-
-    assert called == [(0, 1, 2.0)]
-
-
-class _ZstdCompressor:
-    """Minimal zstandard compressor double preserving a visible payload."""
-
-    def __init__(self, *, level: int) -> None:
-        self.level = level
-
-    def compress(self, data: bytes) -> bytes:
-        return b"zstd" + data
+    # At 1 MHz a quarter of a microsecond splits the probability equally.
+    pool.set_statevector(initial)
+    pool.evolve_exact([SpinCouplingTensor(0, 1, np.eye(3))], 0.25)
+    forward = pool.to_statevector()
+    np.testing.assert_allclose(np.abs(forward) ** 2, [0.0, 0.5, 0.5, 0.0], atol=1e-14)
+    pool.set_statevector(initial)
+    pool.evolve_exact([SpinCouplingTensor(1, 0, np.eye(3))], 0.25)
+    np.testing.assert_allclose(pool.to_statevector(), forward, atol=1e-14)
 
 
-def test_waveform_codec_uses_optional_zstd_and_wavelet_paths(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Installed optional compressors and wavelets execute their maintained path."""
-    zstandard = ModuleType("zstandard")
-    zstandard.ZstdCompressor = _ZstdCompressor  # type: ignore[attr-defined]
-    pywt = ModuleType("pywt")
-    pywt.wavedec = lambda data, _wavelet, axis: [data, data * 0.0]  # type: ignore[attr-defined]
-    pywt.threshold = lambda data, _threshold, mode: data  # type: ignore[attr-defined]
-    pywt.waverec = lambda coeffs, _wavelet, axis: coeffs[0]  # type: ignore[attr-defined]
-    monkeypatch.setitem(sys.modules, "zstandard", zstandard)
-    monkeypatch.setitem(sys.modules, "pywt", pywt)
-    codec = WaveformCodec(snippet_samples=2)
+def test_waveform_codec_uses_optional_zstd_and_wavelet_paths() -> None:
+    """Read both compressed frames and check the recovered pulses and quiet interval."""
+    # Every block of 16 samples has a constant offset. Averaging keeps it,
+    # whereas thresholding the wavelet details suppresses the alternation.
+    noise = np.repeat(np.tile([0.5, -0.5], 32), 16)
+    samples = np.column_stack((noise, -noise)).astype(np.float32)
+    samples[64, 0], samples[960, 1] = -96, -80
+    codec = WaveformCodec(backend="python", mode="full", snippet_samples=16)
+    packet, info = codec.compress(samples)
+    assert (info.n_spikes_detected, info.n_templates) == (2, 1)
 
-    snippet = codec._compress_snippets(
-        [np.array([1.0, -1.0])],
-        [0],
-        [1.0],
-        [np.array([0.25, -0.25])],
-    )
-    background = codec._compress_background(np.arange(32, dtype=np.float64).reshape(16, 2))
+    # WFC2 ends in a length-prefixed background and a four-byte checksum.
+    background = packet[-4 - info.background_bytes : -4]
+    end = len(packet) - 8 - info.background_bytes
+    snippets = packet[end - info.snippet_bytes : end]
+    # One 16-byte template, two one-byte identifiers and two scale factors.
+    residual_frame = snippets[struct.calcsize("!Hf16sI2B2ffI") :]
+    assert struct.unpack_from("!II", background) == (64, 2)
+    background_frame = background[struct.calcsize("!IIf2f") :]
+    for frame in (residual_frame, background_frame):
+        assert frame.startswith(ZSTD_MAGIC) == (section_method() != "zlib")
+    assert len(inflate(residual_frame, expected=16)) == 16
+    assert len(inflate(background_frame, expected=128)) == 128
 
-    assert b"zstd" in snippet
-    assert b"zstd" in background
+    decoded = WaveformCodec.decompress(packet, backend="python")
+    assert decoded.spike_raster is not None
+    assert np.argwhere(decoded.spike_raster).tolist() == [[64, 0], [960, 1]]
+    assert decoded.waveform is not None
+    np.testing.assert_allclose(decoded.waveform[[64, 960], [0, 1]], [-96, -80], atol=1.0)
+    middle = decoded.waveform[400:624]
+    if find_spec("pywt") is not None:
+        assert np.max(np.abs(middle)) < 0.05
+    else:
+        np.testing.assert_allclose(middle, samples[400:624], atol=0.1)

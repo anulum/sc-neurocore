@@ -1,39 +1,33 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestGOTMBrainLLM from former test_gotm_brain_inline.py
+# SC-NeuroCore — Guidance without an endpoint
 
-"""Focused suite: TestGOTMBrainLLM from former test_gotm_brain_inline.py."""
+"""Learn and process content without a configured model."""
 
 from __future__ import annotations
 
-
 import numpy as np
-from sc_neurocore.quantum_cognition.gotm_brain import (
-    GOTMBrain,
-    HAS_LLM,
-)
+
+from sc_neurocore.quantum_cognition.gotm_brain import GOTMBrain
 
 
 class TestGOTMBrainLLM:
-    """Directive selection of GOTMBrain when no language model is available."""
+    """Default guidance and threshold crossings in an emulated brain."""
 
     def test_fallback_directive(self) -> None:
-        """Without LLM, should return STABILIZE."""
+        """An unconfigured brain stabilises regardless of installed modules."""
         brain = GOTMBrain(n_neurons=4)
-        # If no LLM is available, fallback is STABILIZE
-        if not HAS_LLM:
-            d = brain.get_llm_guidance("test context")
-            assert d == "STABILIZE"
+        assert brain.get_learning_state()["has_llm"] is False
+        assert brain.get_llm_guidance("a proof by induction") == "STABILIZE"
 
     def test_process_content(self) -> None:
-        """process_content should return list of spike indices."""
+        """The driven cells at both ends of a vector fire in index order."""
         brain = GOTMBrain(n_neurons=8, seed=42)
-        vec = np.ones(8) * 0.5
-        spikes = brain.process_content(vec, "FOCUS")
-        assert isinstance(spikes, list)
-        for s in spikes:
-            assert 0 <= s < 8
+        vector = np.full(8, 0.5)
+        vector[[0, 7]] = 10.0
+        assert brain.process_content(vector, "FOCUS") == [0, 7]
+        assert brain.get_learning_state()["total_spikes"] == 2

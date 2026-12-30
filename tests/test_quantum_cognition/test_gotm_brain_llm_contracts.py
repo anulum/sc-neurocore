@@ -4,114 +4,86 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Tests of guidance from a local language model and its fallback
+# SC-NeuroCore — Directives from a local corpus
 
-
-"""Local-LLM contract tests for the GOTM brain learning directive path."""
+"""Choose directives from novel texts and reject unusable guidance."""
 
 from __future__ import annotations
 
-import importlib
-import sys
-import types
-from collections.abc import Callable
-from typing import Generator, Protocol, cast
+import json
+from pathlib import Path
 
 import pytest
 
-import sc_neurocore.quantum_cognition.gotm_brain as canonical_gotm
-
-_GOTM_MODULE = "sc_neurocore.quantum_cognition.gotm_brain"
-
-
-class _GotmBrainModule(Protocol):
-    """Typed view of the dynamically reloaded GOTM brain module."""
-
-    HAS_LLM: bool
-    GOTMBrain: type[canonical_gotm.GOTMBrain]
-    _LLMEndpoint: type[object] | None
+from examples.quantum_guidance.llm import Endpoint, chat
+from tests.gotm_brain_support import observe, reference_texts
 
 
-class _MutableLLMModule(Protocol):
-    """Typed view of the fake local llm module used for re-import tests."""
-
-    Endpoint: type[object]
-    chat: Callable[..., str]
-
-
-def _fake_llm_module(chat: Callable[..., str]) -> types.ModuleType:
-    """Build a local llm module matching the production import contract."""
-    module = types.ModuleType("llm")
-
-    class Endpoint:
-        """Minimal endpoint object accepted by GOTMBrain."""
-
-    mutable_module = cast(_MutableLLMModule, module)
-    mutable_module.Endpoint = Endpoint
-    mutable_module.chat = chat
-    return module
+def test_gotm_brain_import_detects_local_llm(tmp_path: Path) -> None:
+    """The same endpoint gives different directives despite case and punctuation."""
+    model = reference_texts(tmp_path)
+    algebra = "A proof by factorisation of polynomials"
+    network = "How are neurons coupled?"
+    endpoint = Endpoint(str(model))
+    assert chat(algebra, endpoint=endpoint) == "focus."
+    assert chat(network, endpoint=endpoint) == "Explore,"
+    report = observe(model, algebra, network, "resting energy")
+    assert report["directives"] == ["FOCUS", "EXPLORE", "STABILIZE"]
 
 
-def _reload_gotm_with_llm(
-    monkeypatch: pytest.MonkeyPatch,
-    llm_module: types.ModuleType,
-) -> _GotmBrainModule:
-    """Reload gotm_brain against a supplied local llm module."""
-    monkeypatch.setitem(sys.modules, "llm", llm_module)
-    sys.modules.pop(_GOTM_MODULE, None)
-    module = importlib.import_module(_GOTM_MODULE)
-    return cast(_GotmBrainModule, module)
+def test_gotm_brain_invalid_llm_directive_falls_back(tmp_path: Path) -> None:
+    """A match outside the vocabulary and a query with no match both stabilise."""
+    model = reference_texts(tmp_path)
+    endpoint = Endpoint(str(model))
+    assert chat("topology", endpoint=endpoint) == "ponder"
+    assert chat("acoustics", endpoint=endpoint) == ""
+    report = observe(model, "topology", "acoustics")
+    assert report["directives"] == ["STABILIZE", "STABILIZE"]
+    assert report["model_error"] is False
 
 
-@pytest.fixture(autouse=True)
-def _restore_gotm_module() -> Generator[None, None, None]:
-    """Restore the canonical module after dynamic import contract tests."""
-    try:
-        yield
-    finally:
-        sys.modules[_GOTM_MODULE] = canonical_gotm
+def test_gotm_brain_llm_exception_falls_back(tmp_path: Path) -> None:
+    """An unreadable corpus still leaves the brain able to select a directive."""
+    model = tmp_path / "missing.json"
+    with pytest.raises(FileNotFoundError):
+        chat("polynomial", endpoint=Endpoint(str(model)))
+    report = observe(model, "polynomial")
+    assert report["active"] is True
+    assert report["model_error"] is True
+    assert report["directives"] == ["STABILIZE"]
 
 
-def test_gotm_brain_import_detects_local_llm(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Importing with a local llm module enables the LLM directive path."""
-
-    def chat(_prompt: str, **_kwargs: object) -> str:
-        """Return a valid directive with punctuation."""
-        return "focus."
-
-    gotm = _reload_gotm_with_llm(monkeypatch, _fake_llm_module(chat))
-
-    assert gotm.HAS_LLM is True
-    assert gotm._LLMEndpoint is not None
-    brain = gotm.GOTMBrain(n_neurons=4, bridge_backend="emulated", llm_endpoint=gotm._LLMEndpoint())
-    assert brain.get_llm_guidance("structured algebra context") == "FOCUS"
+def test_the_brain_submits_only_the_first_500_characters(tmp_path: Path) -> None:
+    """The last complete keyword inside the limit counts and a later one does not."""
+    model = reference_texts(tmp_path)
+    report = observe(model, " " * 493 + "algebra", " " * 500 + "algebra")
+    assert report["directives"] == ["FOCUS", "STABILIZE"]
 
 
-def test_gotm_brain_invalid_llm_directive_falls_back(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Unknown local LLM replies fall back to the stable directive."""
-
-    def chat(_prompt: str, **_kwargs: object) -> str:
-        """Return a syntactically valid but unsupported directive."""
-        return "ponder"
-
-    gotm = _reload_gotm_with_llm(monkeypatch, _fake_llm_module(chat))
-    assert gotm._LLMEndpoint is not None
-
-    brain = gotm.GOTMBrain(n_neurons=4, bridge_backend="emulated", llm_endpoint=gotm._LLMEndpoint())
-    assert brain.get_llm_guidance("topology context") == "STABILIZE"
+def test_the_corpus_needs_a_unique_match_and_a_reply_budget(tmp_path: Path) -> None:
+    """Ties, reversed file order and a zero budget cannot select a winner."""
+    path = tmp_path / "classes.json"
+    for first, second in (("focus", "explore"), ("explore", "focus")):
+        path.write_text(json.dumps({first: "prism", second: "sphere"}), encoding="utf-8")
+        endpoint = Endpoint(str(path))
+        assert chat("prism sphere", endpoint=endpoint) == ""
+        assert chat("prism", endpoint=endpoint, max_tokens=0) == ""
+        assert chat("prism", endpoint=endpoint, max_tokens=1) == first
 
 
-def test_gotm_brain_llm_exception_falls_back(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Local LLM runtime errors fall back to the stable directive."""
-
-    def chat(_prompt: str, **_kwargs: object) -> str:
-        """Raise the same kind of local endpoint error production catches."""
-        raise RuntimeError("local llm offline")
-
-    gotm = _reload_gotm_with_llm(monkeypatch, _fake_llm_module(chat))
-    assert gotm._LLMEndpoint is not None
-
-    brain = gotm.GOTMBrain(n_neurons=4, bridge_backend="emulated", llm_endpoint=gotm._LLMEndpoint())
-    assert brain.get_llm_guidance("offline context") == "STABILIZE"
+@pytest.mark.parametrize(
+    "corpus",
+    [
+        [],
+        {"a": "sphere"},
+        {"a": "prism", " ": "sphere"},
+        {"a": "prism", "b": 2},
+        {"a": "", "b": "sphere"},
+    ],
+)
+def test_invalid_reference_texts_are_rejected(tmp_path: Path, corpus: object) -> None:
+    """Reject missing contrasts, empty labels and entries without text."""
+    model = tmp_path / "classes.json"
+    model.write_text(json.dumps(corpus), encoding="utf-8")
+    with pytest.raises(ValueError, match="passage"):
+        chat("sphere", endpoint=Endpoint(str(model)))

@@ -3,6 +3,8 @@
 <!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
 <!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
 <!-- ORCID: 0009-0009-3560-0851 -->
+<!-- Contact: www.anulum.li | protoscience@anulum.li -->
+<!-- SC-NeuroCore — Quantum cognition API reference -->
 
 # Quantum Cognition API Reference
 
@@ -489,8 +491,8 @@ quantum_cognition/              bridge/snn_adapter.py        adapters/neurocore_
 │  ├─ index_gotm_repo()
 │  └─ embed_chunks()
 └─ gotm_brain.py                (composes all above)
-   ├─ GOTMBrain
-   └─ LearningStep              ←── agentic-shared/llm.py (local LLM)
+   ├─ GOTMBrain                 ←── optional llm module on the caller's path
+   └─ LearningStep
 ```
 
 No cross-repo code changes were required — the existing bridges already support the data contracts used by quantum_cognition.
@@ -637,6 +639,7 @@ GOTMBrain(
     n_neurons: int = 32,
     bridge_backend: str = "emulated",
     seed: int | None = 42,
+    llm_endpoint: Any = None,
 )
 ```
 
@@ -671,6 +674,62 @@ The loop:
 | FOCUS | 0.8 | 0.2 | Deep engagement with content |
 | EXPLORE | 0.4 | 0.05 | Broad, shallow scanning |
 | STABILIZE | 0.6 | 0.1 | Consolidation (default fallback) |
+
+#### Choose guidance on the caller's path
+
+The Python brain looks for a module named `llm` on the interpreter's existing
+search path. Set the path before importing the brain. Naming a collection
+with `SC_NEUROCORE_GOTM_ROOT` does not load code from it. The command
+`python -m sc_neurocore.quantum_cognition learn` creates `Endpoint(model=...)`
+only when given `--model`. In Python pass the endpoint as `llm_endpoint`.
+
+For a local exercise, use the source checkout's
+`examples/quantum_guidance/llm.py`. It compares the prompt with labelled
+passages on the CPU and needs no model server. Start a fresh interpreter
+from the checkout with `PYTHONPATH=examples/quantum_guidance:src` on Unix
+or `$env:PYTHONPATH = "examples/quantum_guidance;src"` in PowerShell.
+Run the following in that interpreter.
+
+```python
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from llm import Endpoint
+from sc_neurocore.quantum_cognition import GOTMBrain
+
+with TemporaryDirectory() as folder:
+    model = Path(folder) / "passages.json"
+    passages = {
+        "focus": "A polynomial proof uses unique factorisation.",
+        "explore": "Neurons exchange signals in a spin pool.",
+        "stabilize": "Resting energy returns to equilibrium.",
+    }
+    model.write_text(json.dumps(passages), encoding="utf-8")
+    brain = GOTMBrain(n_neurons=4, llm_endpoint=Endpoint(model=str(model)))
+    assert brain.get_llm_guidance("A proof by factorisation") == "FOCUS"
+    assert brain.get_llm_guidance("Signals between neurons") == "EXPLORE"
+    assert brain.get_llm_guidance("Acoustics") == "STABILIZE"
+```
+
+For a command-line run, keep the UTF-8 JSON file outside the directory to
+learn from and pass its path to `--model`. Use at least two labels with
+non-empty texts. The example reads the file once per endpoint. It embeds
+the prompt and passages together with `embed_tfidf` and compares the
+normalised vectors by dot product. A unique positive match gives the first
+word of its label. A tie or no overlap gives an empty reply. The example
+uses the indexer's English tokenisation and a small vocabulary. Common
+words in the prompt can change the ranking. Use distinct subject terms.
+
+A caller can supply a different `llm` module with `Endpoint` and
+`chat(prompt, *, endpoint, system, temperature, max_tokens)`. The brain
+includes up to 500 characters of the supplied context in its prompt.
+`learn_step` supplies the chunk summary, which spans at most 200 characters.
+The brain uppercases the first word of the reply and trims `.,:;` from
+its edges. Missing endpoints, unrecognised words, empty replies and
+adapter errors all give `STABILIZE`. Only adapter errors produce a warning.
+The saved history records the chosen directive and target coherence. The
+dashboard shows up to ten directives from the visible part of the spike raster.
 
 ### 8B.4 State Inspection
 

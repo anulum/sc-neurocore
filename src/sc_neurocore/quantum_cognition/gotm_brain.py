@@ -185,7 +185,6 @@ class GOTMBrain:
         self._rng = np.random.default_rng(seed)
         self._history: list[LearningStep] = []
         self._total_steps = 0
-        # LLM endpoint for fleet routing (agentic-shared Endpoint object)
         self._llm_endpoint = llm_endpoint
 
     def get_llm_guidance(self, context_summary: str) -> str:
@@ -200,8 +199,8 @@ class GOTMBrain:
         -------
         str
             One of ``"FOCUS"``, ``"EXPLORE"``, or ``"STABILIZE"``.
-            Falls back to ``"STABILIZE"`` if no local LLM endpoint was
-            explicitly configured.
+            Missing endpoints, empty or unknown replies and request errors
+            all give ``"STABILIZE"``. Only errors produce a warning.
         """
         if self._llm_endpoint is None or not HAS_LLM or _llm_chat is None:
             logger.debug("LLM disabled or unavailable, using fallback directive: STABILIZE")
@@ -223,7 +222,10 @@ class GOTMBrain:
             }
             kwargs["endpoint"] = self._llm_endpoint
             response = _llm_chat(prompt, **kwargs)
-            directive: str = response.strip().split()[0].upper().strip(".,:;")
+            words = response.split(maxsplit=1)
+            if not words:
+                return "STABILIZE"
+            directive: str = words[0].upper().strip(".,:;")
             if directive in _DIRECTIVE_COHERENCE:
                 return directive
         except Exception as exc:

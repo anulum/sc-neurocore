@@ -6,18 +6,11 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Terminal dashboard for quantum cognition
 
-"""ANSI terminal dashboard for real-time quantum cognition monitoring.
+"""Draw energy, entanglement and recent steps of the learning brain.
 
-Renders a compact, colour-coded view of the GOTM Brain state directly
-in the terminal.  Uses only stdlib (``os.get_terminal_size``, ANSI
-escape codes) — no ``curses`` dependency.
-
-Components:
-    - Entanglement heatmap (1D bar per site, colour gradient)
-    - ATP levels bar chart
-    - Spike raster (last N steps)
-    - LLM directive history
-    - Learning curve summary
+Each energy bar takes two cells and a space. When the terminal width is
+unknown, shutil.get_terminal_size supplies 80 columns. The last ten
+directives in the visible spike raster form the final line of history.
 """
 
 from __future__ import annotations
@@ -70,7 +63,9 @@ def _heat_char(value: float, max_val: float) -> str:
 
 def _bar(value: float, max_val: float, width: int = 20) -> str:
     """Render a simple bar with fill fraction."""
-    if max_val <= 0:
+    # Named invariant (owner rule 2026-12-21)
+    # Every energy bar in draw has a scale of one, even at zero ATP.
+    if max_val <= 0:  # pragma: no cover - named invariant
         return "░" * width
     frac = min(value / max_val, 1.0)
     filled = int(frac * width)
@@ -121,7 +116,10 @@ class TerminalDashboard:
         """
         try:
             cols, rows = shutil.get_terminal_size((80, 24))
-        except (ValueError, OSError):
+        # Named invariant (owner rule 2026-12-21)
+        # The standard library returns the supplied dimensions when it cannot
+        # query the terminal. It also handles a closed output stream.
+        except (ValueError, OSError):  # pragma: no cover - named invariant
             cols, rows = 80, 24
 
         lines: list[str] = []

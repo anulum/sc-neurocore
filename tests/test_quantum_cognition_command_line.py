@@ -32,23 +32,11 @@ import pytest
 
 from sc_neurocore.quantum_cognition import GOTMBrain
 from sc_neurocore.quantum_cognition import __main__ as command_line
+from tests.gotm_brain_support import ADAPTER, reference_texts
 from tools.host_limits import time_limit
 
 _ROOT = Path(__file__).resolve().parents[1]
 _ROOT_VARIABLE = command_line.GOTM_ROOT_ENV_VAR
-_LLM = (
-    '"""Local language-model adapter written by the command-line tests."""\n'
-    "\n\n"
-    "class Endpoint:\n"
-    '    """Endpoint that keeps the requested model name."""\n'
-    "\n"
-    "    def __init__(self, model=None):\n"
-    "        self.model = model\n"
-    "\n\n"
-    "def chat(prompt, **kwargs):\n"
-    '    """Return one directive for any prompt."""\n'
-    '    return "focus."\n'
-)
 
 
 @pytest.fixture
@@ -350,20 +338,35 @@ def test_records_are_written_only_where_a_folder_is_known(pages: Path, tmp_path:
 
 def test_a_model_is_used_where_its_adapter_can_be_imported(pages: Path, tmp_path: Path) -> None:
     """With the adapter the model chooses the directive, without it the option has no effect."""
-    adapter = tmp_path / "adapter"
-    adapter.mkdir()
-    (adapter / "llm.py").write_text(_LLM, encoding="utf-8")
-    options = ["--n-neurons", 4, "--max-chunks", 1, "--model", "local-model"]
-    path = os.pathsep.join([str(_ROOT / "src"), str(_ROOT), str(adapter)])
-
-    ended = _run(tmp_path / "with", "learn", pages, *options, PYTHONPATH=path)
-    assert "LLM available: True" in ended.stdout, ended.stderr
+    model = reference_texts(tmp_path)
+    options = ["--n-neurons", 4, "--max-chunks", 1, "--model", model]
+    path = os.pathsep.join(map(str, [ADAPTER, _ROOT / "src", _ROOT]))
+    records = tmp_path / "records"
+    ended = _run(tmp_path / "with", "learn", pages, *options, "--snn-dir", records, PYTHONPATH=path)
+    assert ended.returncode == 0, ended.stderr
+    assert "LLM available: True" in ended.stdout
     history = _state(tmp_path / "with" / "gotm_brain_state.json")["history"]
-    assert [step["directive"] for step in history] == ["FOCUS"]
+    assert [(step["directive"], step["target_coherence"]) for step in history] == [("EXPLORE", 0.4)]
+    (record,) = records.glob("*.json")
+    assert _state(record)["content"].startswith("QC step 0: EXPLORE - ")
+
+    # Change only the label of the example about neurons and learn the same page.
+    texts = _state(model)
+    texts["focus."] = texts.pop("Explore,")
+    model.write_text(json.dumps(texts), encoding="utf-8")
+    ended = _run(tmp_path / "relabelled", "learn", pages, *options, PYTHONPATH=path)
+    assert ended.returncode == 0, ended.stderr
+    history = _state(tmp_path / "relabelled" / "gotm_brain_state.json")["history"]
+    assert [(step["directive"], step["target_coherence"]) for step in history] == [("FOCUS", 0.8)]
 
     ended = _run(tmp_path / "without", "learn", pages, *options)
-    assert "LLM available: False" in ended.stdout, ended.stderr
+    assert ended.returncode == 0, ended.stderr
+    assert "LLM available: False" in ended.stdout
     assert "agentic-shared not available, --model ignored" in ended.stderr
+    history = _state(tmp_path / "without" / "gotm_brain_state.json")["history"]
+    assert [(step["directive"], step["target_coherence"]) for step in history] == [
+        ("STABILIZE", 0.6)
+    ]
 
 
 def _daemon_until(
