@@ -6,12 +6,14 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Branch tests for photonic emitter helpers
 
+"""The photonic compiler, its conversions and its solvers on small inputs."""
+
 from __future__ import annotations
 
 import math
 from pathlib import Path
+import subprocess
 import sys
-from typing import Callable
 
 import numpy as np
 import pytest
@@ -21,7 +23,6 @@ from sc_neurocore.optics.photonic_emitter import (
     CompilationResult,
     CrosstalkModel,
     FDTD2DSolver,
-    MeepAdapter,
     OpticalModulation,
     PhotonicCompiler,
     PhotonicTarget,
@@ -30,6 +31,7 @@ from sc_neurocore.optics.photonic_emitter import (
 
 
 def test_photonic_target_classmethods_cover_variants() -> None:
+    """Each ready-made target has its own modulator and modulation."""
     assert PhotonicTarget.lightmatter().modulation is OpticalModulation.PHASE
     assert PhotonicTarget.silicon_photonics().modulator_type == "Microring"
     assert PhotonicTarget.two_d_waveguide().modulation is OpticalModulation.HYBRID
@@ -46,6 +48,7 @@ def test_photonic_target_classmethods_cover_variants() -> None:
 def test_bitstream_to_optical_variants(
     target: PhotonicTarget, expected_phase: list[float], expected_amp: list[float]
 ) -> None:
+    """A bit becomes the phase and the amplitude that the target's modulation asks for."""
     converter = BitstreamToOptical(target)
     bits = np.array([1, 0], dtype=np.uint8)
     pulses = converter.convert(bits)
@@ -56,6 +59,7 @@ def test_bitstream_to_optical_variants(
 
 
 def test_optical_power_profile_applies_loss() -> None:
+    """The insertion loss of the target lowers the power of every bit."""
     target = PhotonicTarget.lightmatter()
     converter = BitstreamToOptical(target)
     profile = converter.optical_power_profile(np.array([1, 1], dtype=np.uint8), input_power_mw=2.0)
@@ -64,12 +68,14 @@ def test_optical_power_profile_applies_loss() -> None:
 
 
 def test_photonic_compiler_empty_bitstream_rejected() -> None:
+    """There is no circuit for no bits."""
     compiler = PhotonicCompiler(PhotonicTarget.lightmatter())
     with pytest.raises(ValueError, match="cannot be empty"):
         compiler.compile_bitstream(np.array([], dtype=np.uint8))
 
 
 def test_photonic_compiler_microring_netlist_and_fdtd() -> None:
+    """A target with rings gets rings, and the solver runs when it is asked to."""
     compiler = PhotonicCompiler(PhotonicTarget.silicon_photonics())
     result = compiler.compile_bitstream(
         np.array([1, 0, 1], dtype=np.uint8), run_fdtd=True, fdtd_steps=5
@@ -80,19 +86,8 @@ def test_photonic_compiler_microring_netlist_and_fdtd() -> None:
     assert result.fdtd_energy >= 0.0
 
 
-def test_meep_adapter_build_and_unavailable_run_fails_closed(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    target = PhotonicTarget.lightmatter()
-    geometry = MeepAdapter.build_waveguide_geometry(target, waveguide_width_um=0.6, length_um=12.0)
-    assert geometry["cell_size"][0] == 12.0
-    assert geometry["sources"][0]["type"] == "ContinuousSource"
-    monkeypatch.setitem(sys.modules, "meep", None)
-    with pytest.raises(ImportError, match="Meep is not installed"):
-        MeepAdapter.run_simulation(geometry, run_time=12.5)
-
-
 def test_coupled_waveguide_analyzer_paths() -> None:
+    """One registered pair decides the isolation; without a pair it is infinite."""
     analyzer = CrosstalkModel()
     assert analyzer.worst_case_isolation() == float("inf")
 
@@ -109,8 +104,7 @@ def test_coupled_waveguide_analyzer_paths() -> None:
 
 
 def test_photonic_compiler_mzi_netlist_branch() -> None:
-    """An MZI-typed target drives the MZI netlist branch (phase + amplitude
-    directives), distinct from the microring coupling/detuning lines."""
+    """A target with interferometers gets their phase and amplitude, and no rings."""
     compiler = PhotonicCompiler(PhotonicTarget.lightmatter())  # modulator_type == "MZI"
     result = compiler.compile_bitstream(np.array([1, 0, 1], dtype=np.uint8))
     assert "ADD MZI mod_0" in result.netlist
@@ -121,8 +115,7 @@ def test_photonic_compiler_mzi_netlist_branch() -> None:
 
 
 def test_generate_modulator_verilog_sources_parameterise_bit_width() -> None:
-    """Both modulator SystemVerilog generators emit a module with the
-    requested bus width threaded into the BW parameter."""
+    """Both generators write the asked bus width into the module's parameter."""
     compiler = PhotonicCompiler(PhotonicTarget.lightmatter())
 
     mzi_src = compiler.generate_mzi_verilog(bit_width=12)
@@ -135,8 +128,7 @@ def test_generate_modulator_verilog_sources_parameterise_bit_width() -> None:
 
 
 def test_fdtd2d_field_at_point_reads_ez_grid() -> None:
-    """``field_at_point`` returns the scalar Ez value at a grid cell; an
-    injected Gaussian source raises the central cell above the zero floor."""
+    """The field is zero at first and has the amplitude of a source at its centre."""
     solver = FDTD2DSolver(nx=24, ny=16)
     assert solver.field_at_point(6, 8) == 0.0
 
@@ -146,16 +138,8 @@ def test_fdtd2d_field_at_point_reads_ez_grid() -> None:
     assert centre == pytest.approx(1.0)
 
 
-def test_analyze_bank_single_waveguide_has_no_pairs(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A bank of one waveguide forms zero adjacent and zero next-nearest
-    pairs, so the pure-Python fallback collapses to the empty-bank defaults.
-
-    The flag is forced off so the fallback runs regardless of whether the
-    native crosstalk backend is built in this environment (the Rust path has
-    its own return and would otherwise shadow the ``total == 0`` branch)."""
-    monkeypatch.setattr("sc_neurocore.optics.photonic_emitter._HAS_RUST_PH", False)
+def test_analyze_bank_single_waveguide_has_no_pairs() -> None:
+    """One waveguide has no neighbour, whichever backend counts."""
     analyzer = CrosstalkModel()
     report = analyzer.analyze_bank(waveguides=1, gap_nm=200.0, coupling_length_um=50.0)
     assert report["num_pairs"] == 0
@@ -167,42 +151,27 @@ def test_analyze_bank_single_waveguide_has_no_pairs(
     assert report["crosstalk_safe"] is True
 
 
-def test_to_gdsii_activates_generic_pdk_when_none_active(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """When ``get_active_pdk`` reports no active PDK, ``to_gdsii`` activates
-    the generic PDK on demand rather than failing the export."""
-    gf = pytest.importorskip(
+def test_to_gdsii_activates_generic_pdk_when_none_active(tmp_path: Path) -> None:
+    """A process that has chosen no design kit gets the generic one, and its layout."""
+    pytest.importorskip(
         "gdsfactory",
         reason="gdsfactory is an optional dep (install via `pip install sc-neurocore[optics]`)",
     )
+    layout = tmp_path / "no_kit.gds"
+    program = f"""
+import gdsfactory as gf
 
-    real_get_active_pdk: Callable[[], object] = gf.get_active_pdk
-    monkeypatch.setattr(gf, "gpdk", object())
-    calls = {"n": 0}
+try:
+    gf.get_active_pdk()
+except ValueError:
+    print("no kit")
+from sc_neurocore.optics import CompilationResult
 
-    def _raise_first_then_real() -> object:
-        # The export's own probe (first call) must hit the no-PDK branch; any
-        # later resolution (e.g. gf.components.mzi defaults) sees the PDK the
-        # fallback just activated.
-        calls["n"] += 1
-        if calls["n"] == 1:
-            raise ValueError("no active PDK")
-        return real_get_active_pdk()
-
-    monkeypatch.setattr(gf, "get_active_pdk", _raise_first_then_real)
-
-    result = CompilationResult(
-        target="pdk_fallback_probe",
-        num_modulators=2,
-        optical_power_mean_mw=1.0,
-        phase_coverage_rad=1.0,
-        netlist="",
-    )
-    out_path = tmp_path / "pdk_fallback.gds"
-    info = result.to_gdsii(str(out_path))
-
-    assert calls["n"] >= 1
-    assert out_path.exists()
-    assert out_path.stat().st_size > 0
-    assert info["n_modulators"] == 2
+print(CompilationResult("no_kit", 2, 1.0, 1.0, "").to_gdsii({str(layout)!r})["n_modulators"])
+print(gf.get_active_pdk().name)
+"""
+    run = subprocess.run([sys.executable, "-P", "-c", program], capture_output=True, text=True)
+    assert run.returncode == 0, run.stderr
+    lines = run.stdout.splitlines()
+    assert lines[-2:] == ["2", "generic"], lines
+    assert layout.stat().st_size > 0

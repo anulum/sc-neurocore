@@ -26,6 +26,7 @@ HARDENED_READONLY_WORKFLOWS = (
     "docs.yml",
     "hdc-reference.yml",
     "hdl-toolchain.yml",
+    "meep-reference.yml",
     "mlir-circt.yml",
     "pre-commit.yml",
     "publish.yml",

@@ -220,6 +220,29 @@ def test_the_union_counts_what_only_an_installed_lean_reaches() -> None:
     assert '"$platform/.coverage.lean-proofs"' in gate["run"]
 
 
+def test_the_union_counts_what_only_an_installed_meep_reaches() -> None:
+    """The adapter runs against the locked Meep, in a job of its own, and its statements count."""
+    workflow = yaml.safe_load((_ROOT / ".github/workflows/meep-reference.yml").read_text())
+    (job,) = workflow["jobs"].values()
+    record = next(step for step in job["steps"] if "coverage run" in step.get("run", ""))
+    assert "pixi run --locked --manifest-path tools/meep/pixi.toml" in record["run"]
+    assert "tests/test_optics/test_photonic_meep_simulation.py" in record["run"]
+    upload = job["steps"][-1]
+    assert upload["with"]["name"] == "meep-coverage"
+    assert upload["with"]["include-hidden-files"] is True
+    assert upload["with"]["if-no-files-found"] == "error"
+    assert record["env"]["COVERAGE_FILE"] == upload["with"]["path"] + ".coverage.meep"
+    union = ci_job("coverage-union")
+    assert ci_job("test-meep-reference")["uses"] == "./.github/workflows/meep-reference.yml"
+    assert "test-meep-reference" in union["needs"]
+    download = next(
+        step for step in union["steps"] if step.get("with", {}).get("name") == "meep-coverage"
+    )
+    gate = next(step for step in union["steps"] if step.get("name") == "Coverage union gate")
+    assert download["with"]["path"] == gate["env"]["SCN_EXTRA_COVERAGE_DIR"]
+    assert '"$platform/.coverage.meep"' in gate["run"]
+
+
 def test_the_union_counts_the_statements_of_the_native_window() -> None:
     """The leg that opens real windows hands over its statements, and the union fails without them.
 
@@ -509,6 +532,7 @@ def test_sharded_coverage_is_gated_once_on_the_complete_union() -> None:
         "STORAGE_IDENTITY_RESULT": "${{ needs.storage-identity-acceptance.result }}",
         "NIR_INTEROPERABILITY_RESULT": "${{ needs.test-nir-interoperability.result }}",
         "OPTIONAL_EXTRAS_RESULT": "${{ needs.test-optional-extras.result }}",
+        "MEEP_RESULT": "${{ needs.test-meep-reference.result }}",
         "DESKTOP_BUNDLE_RESULT": "${{ needs.studio-desktop-runtime.result }}",
         "FRONTEND_COVERAGE_RESULT": "${{ needs.frontend-coverage-ratchet.result }}",
         "LEAN_PROOFS_RESULT": "${{ needs.lean-proofs.result }}",
@@ -519,7 +543,7 @@ def test_sharded_coverage_is_gated_once_on_the_complete_union() -> None:
         '&& test "$RECORDER_RESULT" = success && test "$GPU_REFUSAL_RESULT" = success '
         '&& test "$STORAGE_IDENTITY_RESULT" = success '
         '&& test "$NIR_INTEROPERABILITY_RESULT" = success '
-        '&& test "$OPTIONAL_EXTRAS_RESULT" = success '
+        '&& test "$OPTIONAL_EXTRAS_RESULT" = success && test "$MEEP_RESULT" = success '
         '&& test "$DESKTOP_BUNDLE_RESULT" = success '
         '&& test "$FRONTEND_COVERAGE_RESULT" = success '
         '&& test "$LEAN_PROOFS_RESULT" = success'
@@ -1262,6 +1286,7 @@ def test_every_recorder_importing_test_feeds_the_linux_recorder_data() -> None:
         "STORAGE_IDENTITY_RESULT",
         "NIR_INTEROPERABILITY_RESULT",
         "OPTIONAL_EXTRAS_RESULT",
+        "MEEP_RESULT",
         "DESKTOP_BUNDLE_RESULT",
         "FRONTEND_COVERAGE_RESULT",
         "LEAN_PROOFS_RESULT",
@@ -1295,6 +1320,7 @@ def test_evidence_result_controls_the_actual_primary_union_shell(
         STORAGE_IDENTITY_RESULT="success",
         NIR_INTEROPERABILITY_RESULT="success",
         OPTIONAL_EXTRAS_RESULT="success",
+        MEEP_RESULT="success",
         DESKTOP_BUNDLE_RESULT="success",
         FRONTEND_COVERAGE_RESULT="success",
         LEAN_PROOFS_RESULT="success",

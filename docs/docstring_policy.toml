@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7200
+expected_file_count = 7203
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -1148,6 +1148,22 @@ rationale = "The lazy neuron package: one load for each name, and an unknown nam
 [[file]]
 path = "tests/test_nir_bridge/test_file_heaps.py"
 rationale = "Holds the check of names and texts to whole and damaged files of every layout."
+
+[[file]]
+path = "tests/test_optics/test_photonic_contract_validation.py"
+rationale = "Holds the refusals of malformed photonic inputs."
+
+[[file]]
+path = "tests/test_optics/test_photonic_emitter_branches.py"
+rationale = "Holds the photonic compiler, its conversions and solvers to small known results."
+
+[[file]]
+path = "tests/test_optics/test_photonic_meep_requests.py"
+rationale = "Holds the form and the refusals of a request to Meep, without Meep."
+
+[[file]]
+path = "tests/test_optics/test_photonic_meep_simulation.py"
+rationale = "Compares the Meep adapter with known optical answers."
 
 [[file]]
 path = "tests/test_phi_estimation_absent_backends.py"
@@ -13371,10 +13387,6 @@ rationale = "Exercise the optics suite: fdtd fdtd2 d solver berenger pml."
 [[file]]
 path = "tests/test_optics/test_fdtd_fdtd_solver1_d.py"
 rationale = "Exercise the optics suite: fdtd fdtd solver1 d."
-
-[[file]]
-path = "tests/test_optics/test_fdtd_meep_adapter_contract.py"
-rationale = "Exercise the optics suite: fdtd meep adapter contract."
 
 [[file]]
 path = "tests/test_export/test_compiler_export_mlir_export.py"

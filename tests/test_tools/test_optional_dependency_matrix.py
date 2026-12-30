@@ -45,6 +45,16 @@ EXPECTED_ROWS = (
         ),
     ),
     DependencyRow(
+        import_name="meep",
+        distribution="pymeep==1.36.0",
+        declared_extra=None,
+        test_paths=(
+            "tests/test_optics/test_photonic_meep_simulation.py",
+            "tests/test_optics/test_photonic_meep_requests.py",
+            ".github/workflows/meep-reference.yml",
+        ),
+    ),
+    DependencyRow(
         import_name="neal",
         distribution="dwave-neal",
         declared_extra="annealing",

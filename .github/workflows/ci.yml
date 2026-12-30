@@ -3839,6 +3839,7 @@ jobs:
       - storage-identity-acceptance
       - test-nir-interoperability
       - test-optional-extras
+      - test-meep-reference
       - studio-desktop-runtime
       - frontend-coverage-ratchet
       - lean-proofs
@@ -3861,6 +3862,7 @@ jobs:
           STORAGE_IDENTITY_RESULT: ${{ needs.storage-identity-acceptance.result }}
           NIR_INTEROPERABILITY_RESULT: ${{ needs.test-nir-interoperability.result }}
           OPTIONAL_EXTRAS_RESULT: ${{ needs.test-optional-extras.result }}
+          MEEP_RESULT: ${{ needs.test-meep-reference.result }}
           DESKTOP_BUNDLE_RESULT: ${{ needs.studio-desktop-runtime.result }}
           FRONTEND_COVERAGE_RESULT: ${{ needs.frontend-coverage-ratchet.result }}
           LEAN_PROOFS_RESULT: ${{ needs.lean-proofs.result }}
@@ -3871,7 +3873,7 @@ jobs:
           && test "$RECORDER_RESULT" = success && test "$GPU_REFUSAL_RESULT" = success
           && test "$STORAGE_IDENTITY_RESULT" = success
           && test "$NIR_INTEROPERABILITY_RESULT" = success
-          && test "$OPTIONAL_EXTRAS_RESULT" = success
+          && test "$OPTIONAL_EXTRAS_RESULT" = success && test "$MEEP_RESULT" = success
           && test "$DESKTOP_BUNDLE_RESULT" = success
           && test "$FRONTEND_COVERAGE_RESULT" = success
           && test "$LEAN_PROOFS_RESULT" = success
@@ -3971,6 +3973,13 @@ jobs:
           merge-multiple: true
           path: ${{ runner.temp }}/shd-platform-coverage
 
+      - name: Retrieve the coverage of the Meep adapter
+        if: ${{ !cancelled() }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: meep-coverage
+          path: ${{ runner.temp }}/shd-platform-coverage
+
       - name: Retrieve the native window's coverage
         if: ${{ !cancelled() }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -3999,7 +4008,7 @@ jobs:
           python tools/coverage_inputs.py --each "$platform/.coverage.windows" "$platform/.coverage.studio-bundle" \
             --parallel "$platform/.coverage.gpu-software-adapter" "$platform/.coverage.storage-identity" \
             "$platform/.coverage.nir-snntorch" "$platform/.coverage.nir-sinabs" "$platform/.coverage.studio-window" \
-            "$platform/.coverage.lean-proofs"
+            "$platform/.coverage.lean-proofs" "$platform/.coverage.meep"
           bash tools/run_full_cov.sh --combine-from="$RUNNER_TEMP/coverage-shards" \
             --expect-shards="$SCN_CI_SHARD_COUNT" --html --cov-fail-under=100
           python tools/studio_coverage_scope.py
@@ -4630,6 +4639,9 @@ jobs:
   test-hdc-reference:
     uses: ./.github/workflows/hdc-reference.yml
 
+  test-meep-reference:
+    uses: ./.github/workflows/meep-reference.yml
+
   spdx-guard:
     runs-on: ubuntu-24.04
     steps:
@@ -4842,6 +4854,7 @@ jobs:
       - coverage-union
       - test-nir-interoperability
       - test-hdc-reference
+      - test-meep-reference
       - spdx-guard
       - rust-documentation
       - studio-desktop-runtime
@@ -4952,6 +4965,7 @@ jobs:
       - test-optional-extras
       - test-nir-interoperability
       - test-hdc-reference
+      - test-meep-reference
       - spdx-guard
       - studio-desktop-runtime
       - storage-identity-acceptance

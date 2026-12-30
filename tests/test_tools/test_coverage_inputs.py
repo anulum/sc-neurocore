@@ -179,6 +179,7 @@ _PLATFORM_TRACES = (
     "studio-bundle",
     "gpu-software-adapter.1",
     "lean-proofs.1",
+    "meep.1",
     "storage-identity.1",
     "nir-snntorch.1",
     "nir-sinabs.1",

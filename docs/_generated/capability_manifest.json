@@ -980,7 +980,7 @@
     ]
   },
   "counts": {
-    "github_workflows": 33,
+    "github_workflows": 34,
     "model_documentation_pages": 203,
     "optional_extras": 33,
     "public_api_exports": 45,
@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6159
+    "test_files": 6160
   },
   "documentation": {
     "public_pages": [
@@ -3383,6 +3383,7 @@
       ".github/workflows/fuzz.yml",
       ".github/workflows/hdc-reference.yml",
       ".github/workflows/hdl-toolchain.yml",
+      ".github/workflows/meep-reference.yml",
       ".github/workflows/mlir-circt.yml",
       ".github/workflows/nir-canary.yml",
       ".github/workflows/pre-commit.yml",
@@ -7319,7 +7320,6 @@
       "tests/test_optics/test_crosstalk_waveguide_pair_physics.py",
       "tests/test_optics/test_fdtd_fdtd2_d_solver_berenger_pml.py",
       "tests/test_optics/test_fdtd_fdtd_solver1_d.py",
-      "tests/test_optics/test_fdtd_meep_adapter_contract.py",
       "tests/test_optics/test_gdsii_empty_layout_guard.py",
       "tests/test_optics/test_gdsii_gds_file_roundtrip.py",
       "tests/test_optics/test_gdsii_layout_arithmetic.py",
@@ -7329,6 +7329,8 @@
       "tests/test_optics/test_photonic_emitter_architecture.py",
       "tests/test_optics/test_photonic_emitter_branches.py",
       "tests/test_optics/test_photonic_layer.py",
+      "tests/test_optics/test_photonic_meep_requests.py",
+      "tests/test_optics/test_photonic_meep_simulation.py",
       "tests/test_optics.py",
       "tests/test_optics_optimizer_coverage_closure.py",
       "tests/test_optimizer/observation_loader_support.py",

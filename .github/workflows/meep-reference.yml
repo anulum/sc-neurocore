@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — The Meep adapter against the real Meep
+
+name: Meep reference
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reference:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Harden the runner (audit egress)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Meep has no package on PyPI, so this job alone takes its Python from conda-forge.
+      - uses: prefix-dev/setup-pixi@d1af373bdf6d2a003fc7eb787cdc422fc85ab0aa # v0.11.4
+        with:
+          pixi-version: v0.87.0
+          manifest-path: tools/meep/pixi.toml
+          locked: true
+          cache: false
+          configuration: |
+            detached-environments = "${{ runner.temp }}/sc-neurocore-pixi"
+
+      # Without Meep the tests would be skipped, and the job would prove nothing.
+      - name: Check reference identity
+        run: >-
+          pixi run --locked --manifest-path tools/meep/pixi.toml
+          python -c "import meep; assert meep.__version__ == '1.36.0', meep.__version__"
+
+      # Only here do the statements run that need Meep, so the coverage union counts them from here.
+      - name: Compare the adapter with known optical answers
+        env:
+          COVERAGE_FILE: ${{ runner.temp }}/meep-coverage/.coverage.meep
+          OMP_NUM_THREADS: "1"
+          PYTHONPATH: src:.
+          SC_NEUROCORE_SOURCE_ROOT: ${{ github.workspace }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/meep-coverage"
+          pixi run --locked --manifest-path tools/meep/pixi.toml \
+            python -m coverage run -m pytest -q -rs -p no:cacheprovider \
+            tests/test_optics/test_photonic_meep_simulation.py \
+            tests/test_optics/test_photonic_meep_requests.py
+
+      - name: Preserve the statements that need Meep
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: meep-coverage
+          path: ${{ runner.temp }}/meep-coverage/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7

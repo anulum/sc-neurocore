@@ -53639,9 +53639,9 @@ Build and execute Meep waveguide simulations when Meep is installed.
 - **is_available**()
   - Return whether the optional Meep dependency is importable.
 - **build_waveguide_geometry**(target, waveguide_width_um, length_um, substrate_index)
-  - Build a serialisable Meep waveguide-geometry description.
+  - Describe a straight waveguide for :meth:`run_simulation`.
 - **run_simulation**(geometry, run_time)
-  - Execute a real Meep simulation and return its transmission record.
+  - Measure with Meep how much light passes a waveguide and how much comes back.
 
 ---
 

@@ -313,13 +313,13 @@ file. None of the stages is mandatory: most users stop at
 | ``CompilationResult.to_gdsii``            | Real GDSII file via gdsfactory + KLayout; PDK auto-activation; header + netlist labels |
 | ``FDTDSolver`` (1D)                       | Yee leap-frog + multiplicative absorbing boundary; configurable boundary_cells       |
 | ``FDTD2DSolver`` (2D)                     | Split-field Berenger PML; cubic sigma ramp; matched impedance σ* = σ·(μ₀/ε₀)        |
-| ``MeepAdapter``                           | Optional bridge to `pymeep`; unavailable runtimes raise ``ImportError`` and never fabricate simulation results |
+| ``MeepAdapter``                           | Measures with Meep which share of a pulse passes a waveguide and which comes back (§6.8); raises ``ImportError`` without Meep |
 | ``CrosstalkModel.analyze_bank``           | Uniform parallel-bank crosstalk; adjacent + next-nearest pairs                      |
 | ``CrosstalkModel.analyze_pairs``          | One evaluation per supplied pair, parallel in the Rust engine                       |
 | ``WaveguidePair``                         | Coupled-mode properties as lazy Python properties                                   |
 | Rust acceleration                         | ``py_ph_route_waveguides``, ``py_ph_cascade_mzi``, ``py_ph_analyze_power_budget``, ``py_ph_analyze_crosstalk_bank``, ``py_ph_analyze_crosstalk_pairs`` |
 | Native crosstalk parity                   | Engine Rust and standalone Rust/Go/Julia/Mojo execute source-bound parity contracts against Python |
-| Focused verification                      | 102 tests; exact 100% coverage over 702 statements and 214 branches in the facade and seven responsibility modules |
+| Focused verification                      | `tests/test_optics`; the part that needs the real Meep runs in the environment of `tools/meep` |
 
 ---
 
@@ -609,6 +609,62 @@ Engine comparisons use relative tolerance ``1e-9`` and absolute tolerance
 ``1e-12``. Section 7 gives the tighter tolerances for the first pair of
 a fixed benchmark workload in the standalone implementations.
 
+### 6.8 `MeepAdapter`
+
+`MeepAdapter.build_waveguide_geometry(target, waveguide_width_um=0.5, length_um=10.0,
+substrate_index=1.45)` describes a straight waveguide as plain values. The waveguide crosses the
+whole cell. A pulse starts in it, half a micrometre in front of the absorber behind it. A
+micrometre of the surrounding material and an absorber of one micrometre lie on either side.
+
+`MeepAdapter.run_simulation(geometry, run_time=50.0)` runs Meep twice: first along the same block
+without an end, then along the block of the request. Fluxes at the wavelength of the source are
+compared, and the light of the first run is taken off the second one before the reflected part is
+measured.
+
+| Key | Meaning |
+|---|---|
+| `transmission` | Light at the far monitor, as a share of the light there without an end of the block |
+| `reflection` | Light that comes back to the monitor behind the source, as a share of the light that passes it |
+| `field_decay` | Largest intensity at the far monitor in the last period of the light, as a share of the largest one in the run. Unless it is close to zero, the pulse has not passed yet: use a longer `run_time` |
+| `run_time`, `wavelength_nm` | Repeat the request |
+| `mock` | Always `False` |
+
+What is missing from the sum of `transmission` and `reflection` left the waveguide sideways.
+
+```python
+from sc_neurocore.optics import MeepAdapter, PhotonicTarget
+
+request = MeepAdapter.build_waveguide_geometry(PhotonicTarget.lightmatter())
+whole = MeepAdapter.run_simulation(request)
+
+# Let the waveguide end one micrometre behind the middle of the cell.
+request["geometry"][0]["size"][0] = 6.0
+request["geometry"][0]["center"][0] = -2.0
+ended = MeepAdapter.run_simulation(request)
+
+for record in (whole, ended):
+    print(f"passes {record['transmission']:.3f}, comes back {abs(record['reflection']):.3f}")
+```
+
+With Meep 1.36.0 this prints, after Meep's own messages:
+
+```text
+passes 1.000, comes back 0.000
+passes 0.393, comes back 0.266
+```
+
+A plane wave would reflect 17 % at the same step from 3.48 to 1.45. The narrow waveguide reflects
+more, and a third of the light spreads into the cladding. The tests hold the adapter to the
+plane-wave value where it applies, at the end of a guide of three micrometres.
+
+The request may shorten the block, move the source between the absorbers, give the cell a third
+side, or change the indices. One pulse and one block are supported; other sources and shapes are
+refused by name. Meep has no package on PyPI. `tools/meep/pixi.toml` pins an environment with it:
+
+```bash
+pixi run --locked --manifest-path tools/meep/pixi.toml test
+```
+
 ---
 
 ## 7. Performance benchmarks
@@ -718,6 +774,9 @@ the Python timings and field simulation. It omits the comparison ratios.
 - **``MeepAdapter.run_simulation`` requires pymeep.** An unavailable Meep
   runtime raises ``ImportError``. The adapter does not return synthetic field,
   flux, or energy data as a substitute for a simulation.
+- **``MeepAdapter`` measures light polarised across the plane of the cell**, at
+  the one wavelength of the source, with refractive indices that do not depend
+  on it and absorb nothing.
 - **The 2D FDTD solver is pure NumPy.** Grids larger than ~1 M cells
   run slowly. A Rust port is a future work item (see §7.3 for current
   throughput numbers).
@@ -738,15 +797,15 @@ the Python timings and field simulation. It omits the comparison ratios.
 
 - Stable facade: `src/sc_neurocore/optics/photonic_emitter.py` (64 lines).
 - Responsibility modules:
-  `src/sc_neurocore/optics/_photonic_{types,conversion,fdtd,compiler,meep,crosstalk,emitter}.py`
-  (106, 117, 297, 281, 218, 321, and 83 lines respectively). Their dependency
-  graph and per-module ceilings are executable architecture contracts.
+  `src/sc_neurocore/optics/_photonic_{types,conversion,fdtd,compiler,meep,crosstalk,emitter}.py`.
+  Their dependency graph is an executable architecture contract.
 - Layer module: `src/sc_neurocore/optics/photonic_layer.py`.
 - The tests in `tests/test_optics/` compare the bank with individual pairs,
   check one-step differences in the refractive indices, and exercise the
   standalone Rust, Go, Julia and Mojo implementations. The direct binding
   tests in `tests/test_photonic_engine_binding_runtime.py` also check
-  validation under memory pressure.
+  validation under memory pressure. `test_photonic_meep_simulation.py` runs only
+  where Meep is installed.
 - The Rust engine exposes the model in `engine/src/photonic.rs` and
   implements the geometric calculation in `engine/src/photonic/coupling.rs`.
 - Benchmark: `benchmarks/bench_photonic_crosstalk.py`, with native-build helpers
