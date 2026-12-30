@@ -49,12 +49,12 @@ def _profiles() -> dict[str, object]:
     return tomllib.loads(PROFILES.read_text(encoding="utf-8"))
 
 
-def _module_path(source: Path) -> str:
+def _module_path(source: Path, sources: Path) -> str:
     """Return the Rust module path of an engine source file by its place, without the crate name.
 
     The crate root ``lib.rs`` has the empty path.
     """
-    parts = list(source.relative_to(ENGINE_SOURCES).with_suffix("").parts)
+    parts = list(source.relative_to(sources).with_suffix("").parts)
     if parts[-1] == "mod" or parts == ["lib"]:
         parts.pop()
     return "::".join(parts)
@@ -65,7 +65,7 @@ def _join(*paths: str) -> str:
     return "::".join(path for path in paths if path)
 
 
-def _path_modules() -> dict[Path, str]:
+def _path_modules(sources: Path) -> dict[Path, str]:
     """Map each file a ``#[path = "..."] mod <name>;`` declaration includes to its module path.
 
     The path is relative to the declaring file's folder, as Rust resolves it for a module declared outside any inline
@@ -74,7 +74,7 @@ def _path_modules() -> dict[Path, str]:
     units moved some files' tests to ``<name>_tests.rs`` this way, and the bindings include model files this way.
     """
     declarations = {}
-    for source in sorted(ENGINE_SOURCES.rglob("*.rs")):
+    for source in sorted(sources.rglob("*.rs")):
         for declaration in _PATH_MODULE.finditer(source.read_text(encoding="utf-8")):
             target = (source.parent / declaration["file"]).resolve()
             declarations[target] = (source, declaration["module"])
@@ -82,14 +82,14 @@ def _path_modules() -> dict[Path, str]:
     def resolve(source: Path) -> str:
         declared = declarations.get(source.resolve())
         if declared is None:
-            return _module_path(source)
+            return _module_path(source, sources)
         parent, module = declared
         return _join(resolve(parent), module)
 
     return {target: resolve(target) for target in declarations}
 
 
-def _budgeted_tests() -> list[tuple[str, str, str, str]]:
+def _budgeted_tests(root: Path = REPO_ROOT) -> list[tuple[str, str, str, str]]:
     """Find every budgeted test as (source, key, enclosing function, attributes above that function).
 
     A budget sits in a file that is itself a module called ``tests`` (declared ``mod tests;``, with or without
@@ -97,10 +97,11 @@ def _budgeted_tests() -> list[tuple[str, str, str, str]]:
     ``module_path!()`` gives it, and the test's name.
     """
     found = []
-    included = _path_modules()
-    for source in sorted(ENGINE_SOURCES.rglob("*.rs")):
+    sources = root / ENGINE_SOURCES.relative_to(REPO_ROOT)
+    included = _path_modules(sources)
+    for source in sorted(sources.rglob("*.rs")):
         text = source.read_text(encoding="utf-8")
-        module = included.get(source.resolve(), _module_path(source))
+        module = included.get(source.resolve(), _module_path(source, sources))
         tests_file = module.rsplit("::", 1)[-1] == "tests"
         tests_module = text.find("mod tests {")
         for call in _CALL.finditer(text):
@@ -117,7 +118,7 @@ def _budgeted_tests() -> list[tuple[str, str, str, str]]:
             previous_end = text.rfind("}", 0, line_start)
             attributes = text[previous_end + 1 : line_start]
             key = f"{tests_path}::{call['name']}"
-            found.append((str(source.relative_to(REPO_ROOT)), key, enclosing["name"], attributes))
+            found.append((str(source.relative_to(root)), key, enclosing["name"], attributes))
     return found
 
 
@@ -228,8 +229,8 @@ def test_no_literal_millisecond_deadlines_remain() -> None:
     assert not found, found
 
 
-def _write_engine(root: Path, files: dict[str, str]) -> Path:
-    """Write a small engine source tree under ``root`` and return its ``engine/src`` folder.
+def _write_engine(root: Path, files: dict[str, str]) -> None:
+    """Write a small engine source tree under ``root``.
 
     Parameters
     ----------
@@ -243,21 +244,20 @@ def _write_engine(root: Path, files: dict[str, str]) -> Path:
         path = sources / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
-    return sources
 
 
 _BUDGET = 'host_budget::assert_within(module_path!(), "{name}", || {{}});'
 
 
 def test_a_budget_in_a_path_included_tests_file_is_keyed_by_its_parent_module(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
     """A ``#[path = "<name>_tests.rs"] mod tests;`` file holds its parent's tests; its budgets are keyed as such.
 
     ``module_path!()`` in such a file is ``<parent>::tests``, so the profile key is the parent module's path plus
     ``tests``, not a path built from the included file's name.
     """
-    sources = _write_engine(
+    _write_engine(
         tmp_path,
         {
             "neurons/population/brunel.rs": (
@@ -275,11 +275,9 @@ def test_a_budget_in_a_path_included_tests_file_is_keyed_by_its_parent_module(
             ),
         },
     )
-    monkeypatch.setitem(globals(), "ENGINE_SOURCES", sources)
-    monkeypatch.setitem(globals(), "REPO_ROOT", tmp_path)
     found = {
         key: (source, function, "#[test]" in attributes)
-        for source, key, function, attributes in _budgeted_tests()
+        for source, key, function, attributes in _budgeted_tests(tmp_path)
     }
     assert found == {
         "neurons::motor::alpha::tests::alpha_performance": (
@@ -306,9 +304,7 @@ def test_a_budget_in_a_path_included_tests_file_is_keyed_by_its_parent_module(
     ],
     ids=["inline, outside mod tests", "path-included, a module other than tests"],
 )
-def test_a_budget_outside_a_tests_module_is_refused(
-    files: dict[str, str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_budget_outside_a_tests_module_is_refused(files: dict[str, str], tmp_path: Path) -> None:
     """A budget belongs to a test, so one outside ``mod tests``, inline or included by ``#[path]``, is refused.
 
     Parameters
@@ -316,15 +312,12 @@ def test_a_budget_outside_a_tests_module_is_refused(
     files : dict[str, str]
         Source text by path relative to ``engine/src``.
     """
-    monkeypatch.setitem(globals(), "ENGINE_SOURCES", _write_engine(tmp_path, files))
-    monkeypatch.setitem(globals(), "REPO_ROOT", tmp_path)
+    _write_engine(tmp_path, files)
     with pytest.raises(AssertionError, match="a budget outside `mod tests`"):
-        _budgeted_tests()
+        _budgeted_tests(tmp_path)
 
 
-def _budget_keys(
-    files: dict[str, str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> dict[str, str]:
+def _budget_keys(files: dict[str, str], tmp_path: Path) -> dict[str, str]:
     """Return each budget's key with its source file, for a small engine tree.
 
     Parameters
@@ -333,12 +326,9 @@ def _budget_keys(
         Source text by path relative to ``engine/src``.
     tmp_path : Path
         The folder that stands for the repository root.
-    monkeypatch : pytest.MonkeyPatch
-        Points the guard at that tree for the calling test.
     """
-    monkeypatch.setitem(globals(), "ENGINE_SOURCES", _write_engine(tmp_path, files))
-    monkeypatch.setitem(globals(), "REPO_ROOT", tmp_path)
-    return {key: source for source, key, _function, _attributes in _budgeted_tests()}
+    _write_engine(tmp_path, files)
+    return {key: source for source, key, _function, _attributes in _budgeted_tests(tmp_path)}
 
 
 def _inline_tests(name: str) -> str:
@@ -360,7 +350,7 @@ def _inline_tests(name: str) -> str:
 
 @pytest.mark.parametrize("visibility", ["", "pub ", "pub(crate) ", "pub(in crate::neurons) "])
 def test_a_path_included_module_keys_its_own_inline_tests_below_it(
-    visibility: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    visibility: str, tmp_path: Path
 ) -> None:
     """A ``#[path]`` file included as a module other than ``tests`` keys its inline tests below that module.
 
@@ -378,14 +368,11 @@ def test_a_path_included_module_keys_its_own_inline_tests_below_it(
             "neurons/x_helpers.rs": "pub fn g() {}\n\n" + _inline_tests("f"),
         },
         tmp_path,
-        monkeypatch,
     )
     assert keys == {"neurons::x::helpers::tests::f": "engine/src/neurons/x_helpers.rs"}
 
 
-def test_a_module_path_follows_path_declarations_back_to_the_crate_root(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_module_path_follows_path_declarations_back_to_the_crate_root(tmp_path: Path) -> None:
     """A file included by ``#[path]`` from a file that is itself included so takes its declarer's module path.
 
     The engine has such chains: ``pyo3_neurons.rs`` includes ``bindings/biophysical/mod.rs``, which includes
@@ -399,7 +386,6 @@ def test_a_module_path_follows_path_declarations_back_to_the_crate_root(
             "bindings/inner_impl.rs": _inline_tests("inner"),
         },
         tmp_path,
-        monkeypatch,
     )
     assert keys == {
         "tests::root": "engine/src/lib.rs",
@@ -407,9 +393,7 @@ def test_a_module_path_follows_path_declarations_back_to_the_crate_root(
     }
 
 
-def test_a_tests_file_declared_without_path_is_keyed_by_its_place(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_tests_file_declared_without_path_is_keyed_by_its_place(tmp_path: Path) -> None:
     """``mod tests;`` in ``neuron/adex.rs`` loads ``neuron/adex/tests.rs``, whose module path ends in ``tests``.
 
     The AdEx timing test lives in such a file and must resolve to its runtime key.
@@ -424,6 +408,5 @@ def test_a_tests_file_declared_without_path_is_keyed_by_its_place(
             ),
         },
         tmp_path,
-        monkeypatch,
     )
     assert keys == {"neuron::adex::tests::adex_performance": "engine/src/neuron/adex/tests.rs"}

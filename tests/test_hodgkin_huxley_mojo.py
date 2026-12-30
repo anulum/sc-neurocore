@@ -11,14 +11,15 @@
 from __future__ import annotations
 
 import math
-import os
-import ctypes
+from pathlib import Path
 
 import numpy as np
 import pytest
+from numpy.random import mtrand
 
 from sc_neurocore.neurons.models import hodgkin_huxley as hodgkin
 from sc_neurocore.neurons.models.hodgkin_huxley import HodgkinHuxleyNeuron
+from tests.studio_linked_installation import linked_installation, run_in_installation
 
 _MOJO_AVAILABLE = hodgkin._ensure_mojo_loaded()
 _ENROLLED_TRACE_ATOL = 2.0e-9
@@ -185,39 +186,37 @@ def test_requested_mojo_backend_rejects_non_baseline_integrator() -> None:
     assert (neuron.v, neuron.m, neuron.h, neuron.n) == before
 
 
-def test_requested_mojo_backend_fails_closed_when_library_is_absent(
-    monkeypatch: pytest.MonkeyPatch,
+_REQUEST = """
+import json
+from sc_neurocore.neurons.models.hodgkin_huxley import HodgkinHuxleyNeuron
+
+neuron = HodgkinHuxleyNeuron()
+before = dict(vars(neuron))
+try:
+    neuron.simulate(1, 0.0, backend="mojo")
+except RuntimeError as refusal:
+    print(json.dumps({"refusal": str(refusal), "unchanged": vars(neuron) == before}))
+"""
+
+
+@pytest.mark.parametrize(
+    "content",
+    [None, b"\x7fELF", Path(str(mtrand.__file__)).read_bytes()],
+    ids=["no library", "a cut-off library", "a library without the function"],
+)
+def test_a_host_without_the_kernel_names_the_build_command(
+    tmp_path: Path, content: bytes | None
 ) -> None:
-    """Report an actionable build command instead of falling back to Python."""
-    monkeypatch.setattr(hodgkin, "_mojo_lib", None)
-    monkeypatch.setattr(hodgkin, "_HAS_MOJO", False)
-    monkeypatch.setattr(os.path, "isfile", lambda _path: False)
-
-    with pytest.raises(RuntimeError, match="libhodgkin_huxley.so is not built"):
-        HodgkinHuxleyNeuron().simulate(1, 0.0, backend="mojo")
-
-
-@pytest.mark.parametrize("failure", ["load", "symbol"])
-def test_mojo_loader_rejects_invalid_library_boundaries(
-    failure: str,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Keep an unloadable library or missing ABI symbol unavailable."""
-    monkeypatch.setattr(hodgkin, "_mojo_lib", None)
-    monkeypatch.setattr(hodgkin, "_HAS_MOJO", False)
-    monkeypatch.setattr(os.path, "isfile", lambda _path: True)
-    if failure == "load":
-
-        def reject_load(_path: str) -> object:
-            raise OSError("invalid shared library")
-
-        monkeypatch.setattr(ctypes, "CDLL", reject_load)
-    else:
-        monkeypatch.setattr(ctypes, "CDLL", lambda _path: object())
-
-    assert hodgkin._ensure_mojo_loaded() is False
-    assert hodgkin._mojo_lib is None
-    assert hodgkin._HAS_MOJO is False
+    """The model looks for the library from its own place, and Python does not stand in for it."""
+    library = "accel/mojo/kernels/libhodgkin_huxley.so"
+    source = linked_installation(
+        tmp_path, real_files=["neurons/models/hodgkin_huxley.py"], withheld=[library]
+    )
+    if content is not None:
+        (source / "sc_neurocore" / library).write_bytes(content)
+    answer = run_in_installation(source, _REQUEST)
+    assert "libhodgkin_huxley.so is not built; run mojo build" in answer["refusal"]
+    assert answer["unchanged"] is True
 
 
 def test_unknown_backend_is_rejected() -> None:

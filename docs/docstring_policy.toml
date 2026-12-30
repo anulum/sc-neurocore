@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7171
+expected_file_count = 7172
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -15047,6 +15047,10 @@ rationale = "Takes a lane of three neuron models away on a real host and sees wh
 [[file]]
 path = "tests/test_model_batch_refusals.py"
 rationale = "Drives neuron models out of their range on every lane and expects the error of the Python reference."
+
+[[file]]
+path = "tests/test_hodgkin_huxley_mojo.py"
+rationale = "Compares the Mojo kernel with the Python model and takes its library away on a real host."
 
 [[file]]
 path = "tests/model_loader_host.py"

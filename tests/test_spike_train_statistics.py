@@ -20,8 +20,11 @@ from __future__ import annotations
 import ast
 import itertools
 import math
+import os
 from pathlib import Path
-from types import SimpleNamespace
+import re
+import subprocess
+import sys
 from typing import Any
 
 import numpy as np
@@ -32,6 +35,7 @@ from sc_neurocore import analysis
 from sc_neurocore.analysis.spike_stats import basic as analysis_basic
 from sc_neurocore.analysis.spike_stats import spectral as analysis_spectral
 from sc_neurocore.analysis.spike_stats import variability as analysis_variability
+from tools.host_limits import time_limit
 
 _CORE_DIR = Path(core.__file__).resolve().parent
 
@@ -198,38 +202,35 @@ def test_permutation_entropy_edge_cases() -> None:
             core.permutation_entropy(np.zeros(10), order=order, delay=delay)
 
 
-def test_analysis_permutation_entropy_uses_the_core_without_the_rust_helper(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """With the helper switched off the analysis name returns the core result."""
-    monkeypatch.setattr(analysis_variability, "_HAS_RUST", False)
+def test_analysis_permutation_entropy_uses_the_core_without_the_rust_helper() -> None:
+    """A process that is told to leave the helper alone returns the core result."""
+    program = (
+        "import numpy as np\n"
+        "from sc_neurocore.analysis.spike_stats import variability\n"
+        "train = (np.random.default_rng(3).random(300) < 0.4).astype(np.int8)\n"
+        "print(variability._ssc is None, repr(variability.permutation_entropy(train, 4, 2)))\n"
+    )
+    child = subprocess.run(
+        [sys.executable, "-c", program],
+        env={**os.environ, "SC_NEUROCORE_NO_RUST": "1"},
+        capture_output=True,
+        text=True,
+        timeout=time_limit(300),
+        check=True,
+    )
     train = (np.random.default_rng(3).random(300) < 0.4).astype(np.int8)
-    assert analysis_variability.permutation_entropy(train, 4, 2) == core.permutation_entropy(
-        train, 4, 2
-    )
+    assert child.stdout.split() == ["True", repr(core.permutation_entropy(train, 4, 2))]
 
 
-def test_analysis_permutation_entropy_sends_only_valid_requests_to_the_helper(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Short trains and invalid parameters reach the core, never the helper."""
-    calls: list[tuple[int, int]] = []
-
-    def helper(values: np.ndarray[Any, Any], order: int, delay: int) -> float:
-        calls.append((order, delay))
-        return 0.25
-
-    monkeypatch.setattr(analysis_variability, "_HAS_RUST", True)
-    monkeypatch.setattr(
-        analysis_variability, "_ssc", SimpleNamespace(py_permutation_entropy=helper)
-    )
-    assert analysis_variability.permutation_entropy(np.zeros(9), 3, 1) == 0.25
+def test_analysis_permutation_entropy_answers_invalid_requests_as_the_core_does() -> None:
+    """A train that is too short has no entropy, and an order or a delay below one is refused."""
+    assert analysis_variability.permutation_entropy(np.zeros(9), 3, 1) == 0.0
     assert math.isnan(analysis_variability.permutation_entropy(np.zeros(5), 3, 2))
-    with pytest.raises(ValueError):
-        analysis_variability.permutation_entropy(np.zeros(9), 0, 1)
-    with pytest.raises(ValueError):
-        analysis_variability.permutation_entropy(np.zeros(9), 3, 0)
-    assert calls == [(3, 1)]
+    for order, delay in ((0, 1), (3, 0)):
+        with pytest.raises(ValueError) as refused:
+            core.permutation_entropy(np.zeros(9), order, delay)
+        with pytest.raises(ValueError, match=f"^{re.escape(str(refused.value))}$"):
+            analysis_variability.permutation_entropy(np.zeros(9), order, delay)
 
 
 @pytest.mark.skipif(

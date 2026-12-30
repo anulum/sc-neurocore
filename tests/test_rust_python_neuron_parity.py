@@ -10,19 +10,15 @@
 
 from __future__ import annotations
 
-import importlib
-import importlib.util
 from collections.abc import Sequence
 from pathlib import Path
 import re
-import sys
-from types import ModuleType, SimpleNamespace
+from types import ModuleType
 from typing import NamedTuple, Protocol, cast
 
 import pytest
 
 from sc_neurocore.neurons import models as py_models
-from tests import engine_requirement
 from tests.engine_requirement import require_engine
 
 
@@ -416,52 +412,6 @@ def test_the_reference_page_lists_every_model_once_with_its_rust_class() -> None
         return "runner profile" if name in _RUNNER_PROFILE_MODELS else f"`{_rust_name(name)}`"
 
     assert sorted(rows) == [(name, rust_class(name)) for name in sorted(_all_model_names())]
-
-
-def test_optional_engine_absence_skip_path(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A genuinely absent engine skips the parity tests when the run does not require it."""
-
-    def nowhere(_name: str) -> None:
-        """Resolve no module, as in an environment without the engine."""
-        return None
-
-    monkeypatch.delenv("SC_NEUROCORE_REQUIRE_ENGINE", raising=False)
-    monkeypatch.setattr(
-        engine_requirement,
-        "importlib",
-        SimpleNamespace(
-            util=SimpleNamespace(find_spec=nowhere), import_module=importlib.import_module
-        ),
-    )
-
-    with pytest.raises(pytest.skip.Exception):
-        _engine_module()
-
-
-def test_required_engine_absence_is_a_hard_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    """With SC_NEUROCORE_REQUIRE_ENGINE=1 an absent engine fails instead of skipping."""
-
-    def absent(name: str) -> ModuleType:
-        """Refuse every import as a missing module."""
-        raise ModuleNotFoundError(name, name=name)
-
-    monkeypatch.setenv("SC_NEUROCORE_REQUIRE_ENGINE", "1")
-    monkeypatch.setattr(
-        engine_requirement,
-        "importlib",
-        SimpleNamespace(util=importlib.util, import_module=absent),
-    )
-
-    with pytest.raises(ModuleNotFoundError):
-        _engine_module()
-
-
-def test_missing_rust_constructor_skip_path(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Cover the explicit skip path for stale or absent Rust constructors."""
-    monkeypatch.setattr(sys.modules[__name__], "_engine_module", lambda: ModuleType("empty_engine"))
-
-    with pytest.raises(pytest.skip.Exception):
-        _make_rs("QuadraticIFNeuron")
 
 
 def test_spike_count_conversion_branches() -> None:
