@@ -194,7 +194,9 @@ PYTHONPATH=src:bridge taskset -c <cpu> python \
   full-parameter transport, and all-runtime parity.
 - `tests/test_adex_backends_batch_atomicity.py` and
   `tests/test_adex_backends_c_abi_and_loaders.py` — real native ABI failure
-  atomicity, packet rejection, and loader failures.
+  atomicity.
+- `tests/test_model_native_loaders.py` — hosts that lack a lane, damaged
+  libraries, the automatic choice, and results that contradict themselves.
 - `tests/test_adex_engine_binding.py` — direct production PyO3 complete-state
   binding and checked rejection.
 - `tests/test_bench_adex.py` — benchmark schema, fail-closed behaviour, source

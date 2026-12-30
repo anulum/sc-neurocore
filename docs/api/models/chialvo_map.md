@@ -192,7 +192,7 @@ at zero-based index 32, state digest `ccd95d80…52ff4`, and event digest
 
 ```bash
 python -m pytest tests/test_model_chialvo_map_chialvo_network.py tests/test_model_chialvo_map_chialvo_isolation.py tests/test_model_chialvo_map_chialvo_analysis.py -p no:cov -q
-python -m pytest tests/test_chialvo_map_backends_backend_parity.py tests/test_chialvo_map_backends_rejects_and_reset.py tests/test_chialvo_map_backends_fail_closed_loaders.py tests/test_chialvo_map_backends_auto_dispatch.py -p no:cov -q
+python -m pytest tests/test_chialvo_map_backends_backend_parity.py tests/test_chialvo_map_backends_rejects_and_reset.py tests/test_model_native_loaders.py -p no:cov -q
 python -m pytest tests/test_cosim_chialvo_map.py -p no:cov -q
 python -m pytest tests/test_reference_chialvo_map.py -p no:cov -q
 cargo test --manifest-path engine/Cargo.toml --lib chialvo_map

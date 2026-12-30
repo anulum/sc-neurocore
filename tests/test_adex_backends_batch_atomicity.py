@@ -52,24 +52,3 @@ def test_complete_c_abi_leaves_all_buffers_untouched_on_late_failure(backend: st
     np.testing.assert_array_equal(v_trace, np.full(3, -991.0, dtype=np.float64))
     np.testing.assert_array_equal(w_trace, np.full(3, -992.0, dtype=np.float64))
     np.testing.assert_array_equal(events, np.full(2, 193, dtype=np.uint8))
-
-
-@pytest.mark.parametrize(
-    "packet",
-    (
-        (np.zeros(2), np.zeros(1), np.zeros(2), (0.0, 0.0)),
-        (np.zeros(2), np.zeros(2), np.array([0, 2]), (0.0, 0.0)),
-        (np.zeros(2), np.zeros(2), np.zeros(2), (1.0, 0.0)),
-    ),
-)
-def test_public_packet_validation_rejects_malformed_output_without_mutation(
-    packet: tuple[object, object, object, tuple[float, float]],
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Never commit state from malformed native output packets."""
-    neuron = AdExNeuron()
-    before = (neuron.v, neuron.w)
-    monkeypatch.setattr(neuron, "_simulate_python_complete", lambda _steps, _current: packet)
-    with pytest.raises(FloatingPointError, match="AdEx backend"):
-        neuron.simulate_complete(2, 0.0, backend="python")
-    assert (neuron.v, neuron.w) == before

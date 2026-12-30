@@ -15,6 +15,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
+from sc_neurocore.accel.backend_selection import TABLE_RESOURCE, UNRECORDED, current_cpu
 from tests.bare_host import BareHost
 
 _REPORT = """
@@ -207,10 +208,34 @@ def other_source(
         source.symlink_to(original)
 
 
+def write_order(host: BareHost, kernel: str, order: Sequence[str]) -> None:
+    """Give a host a table that orders the lanes of a kernel for the processor of this run.
+
+    Parameters
+    ----------
+    host : BareHost
+        The host. Its table is a link to the one of the checkout until then.
+    kernel : str
+        Name of the kernel in the table.
+    order : Sequence[str]
+        The lanes, fastest first.
+    """
+    table = host.source / "sc_neurocore/accel" / TABLE_RESOURCE
+    table.unlink()
+    entry = {
+        "kernel": kernel,
+        "cpu_model": current_cpu(),
+        "isa_level": UNRECORDED,
+        "order": list(order),
+    }
+    table.write_text(json.dumps({"entries": [entry]}), encoding="utf-8")
+
+
 __all__ = [
     "batch_report",
     "lane_report",
     "library_folder",
     "other_source",
     "without_library_afterwards",
+    "write_order",
 ]

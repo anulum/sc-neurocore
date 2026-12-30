@@ -27,11 +27,10 @@ from typing import Any
 import pytest
 
 from sc_neurocore import accel
-from sc_neurocore.accel.backend_selection import TABLE_RESOURCE, UNRECORDED, current_cpu
 from sc_neurocore.accel.mojo.native_library import refusal_for_host
 from sc_neurocore.accel.native_kernel import open_native_kernel
 from tests.bare_host import BareHost, bare_host
-from tests.model_lane_reports import other_source, without_library_afterwards
+from tests.model_lane_reports import other_source, without_library_afterwards, write_order
 
 #: A passage of a kernel's source, and what stands there instead.
 Passage = tuple[str, str]
@@ -589,19 +588,6 @@ def library_function(
     return open_native_kernel(library, symbol, argtypes, build=f"{lane} build").require()
 
 
-def _write_order(host: BareHost, kernel: str, order: Sequence[str]) -> None:
-    """Give a host a table that orders the lanes of a kernel for the processor of this run."""
-    table = host.source / "sc_neurocore/accel" / TABLE_RESOURCE
-    table.unlink()
-    entry = {
-        "kernel": kernel,
-        "cpu_model": current_cpu(),
-        "isa_level": UNRECORDED,
-        "order": list(order),
-    }
-    table.write_text(json.dumps({"entries": [entry]}), encoding="utf-8")
-
-
 class DispatcherHosts:
     """The hosts of a test module. Each of them is laid out once and each library is built once.
 
@@ -643,7 +629,7 @@ class DispatcherHosts:
             )
             batch = BATCHES[model]
             if batch.measured_as:
-                _write_order(host, batch.measured_as, batch.order)
+                write_order(host, batch.measured_as, batch.order)
             self._hosts[key] = host
         return self._hosts[key]
 

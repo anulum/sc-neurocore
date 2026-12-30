@@ -679,6 +679,7 @@
             "src/sc_neurocore/neurons/model_schemas/exp_if.json",
             "src/sc_neurocore/neurons/model_schemas/exp_if.toml",
             "src/sc_neurocore/neurons/models/expif.py",
+            "tests/test_expif_backends_batch_atomicity.py",
             "tests/test_model_expif_source_contract.py"
           ],
           "currency": "outdated",

@@ -6,14 +6,13 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Focused free-test suite (c_abi_and_loaders) from former test_adex_backends.py
 
-"""Tests of the AdEx C ABI and its library loaders."""
+"""Tests of the AdEx C ABI on the built libraries."""
 
 from __future__ import annotations
 
 import ctypes
 import math
 import numpy as np
-import os
 import pytest
 import sc_neurocore.neurons.models.adex as adex
 from sc_neurocore.neurons.models.adex import (
@@ -56,48 +55,3 @@ def test_c_abi_rejection_does_not_commit_instance_state(backend: str) -> None:
     with pytest.raises(FloatingPointError, match="kernel rejected"):
         neuron.simulate(1, 1.0e308, backend=backend)
     assert (neuron.v, neuron.w) == before
-
-
-@pytest.mark.parametrize("backend", ("julia", "go", "mojo"))
-def test_requested_backend_reports_unavailable(
-    backend: str,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Return an actionable failure instead of silently falling back to Python."""
-    monkeypatch.setattr(adex, f"_ensure_{backend}_loaded", lambda: False)
-    with pytest.raises(RuntimeError, match=backend.title()):
-        AdExNeuron().simulate(1, 0.0, backend=backend)
-
-
-def test_requested_rust_backend_reports_unavailable(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Keep explicit Rust requests fail-closed when the engine wheel is absent."""
-    monkeypatch.setattr(adex, "_HAS_RUST", False)
-    monkeypatch.setattr(adex, "_EngineAdExCls", None)
-    monkeypatch.setattr(adex, "_EngineAdExSimulateFn", None)
-    with pytest.raises(RuntimeError, match="Rust AdEx backend"):
-        AdExNeuron().simulate(1, 0.0, backend="rust")
-
-
-@pytest.mark.parametrize("backend", ("go", "mojo"))
-@pytest.mark.parametrize("failure", ("missing", "load", "symbol"))
-def test_c_backend_loader_rejects_invalid_library_boundaries(
-    backend: str,
-    failure: str,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Keep absent, unloadable or symbol-incomplete libraries unavailable."""
-    monkeypatch.setattr(adex, f"_{backend}_lib", None)
-    monkeypatch.setattr(adex, f"_HAS_{backend.upper()}", False)
-    monkeypatch.setattr(os.path, "isfile", lambda _path: failure != "missing")
-    if failure == "load":
-
-        def reject_load(_path: str) -> object:
-            raise OSError("invalid shared library")
-
-        monkeypatch.setattr(ctypes, "CDLL", reject_load)
-    elif failure == "symbol":
-        monkeypatch.setattr(ctypes, "CDLL", lambda _path: object())
-
-    assert getattr(adex, f"_ensure_{backend}_loaded")() is False
-    assert getattr(adex, f"_{backend}_lib") is None
-    assert getattr(adex, f"_HAS_{backend.upper()}") is False

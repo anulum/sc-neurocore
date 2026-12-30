@@ -6,14 +6,13 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Focused free-test suite (c_abi_and_loaders) from former test_expif_backends.py
 
-"""Tests of the ExpIF C ABI and its library loaders."""
+"""Tests of the ExpIF C ABI on the built libraries."""
 
 from __future__ import annotations
 
 import ctypes
 import math
 import numpy as np
-import os
 import pytest
 import sc_neurocore.neurons.models.expif as expif
 from sc_neurocore.neurons.models.expif import (
@@ -99,49 +98,3 @@ def test_complete_c_abi_rejects_a_false_source_profile_without_output(backend: s
     np.testing.assert_array_equal(voltage, np.full(2, -999.0, dtype=np.float64))
     np.testing.assert_array_equal(refractory, np.full(2, -999.0, dtype=np.float64))
     np.testing.assert_array_equal(events, np.full(1, 255, dtype=np.uint8))
-
-
-@pytest.mark.parametrize("backend", ("julia", "go", "mojo"))
-def test_requested_backend_reports_unavailable(
-    backend: str,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Return an actionable failure instead of silently falling back to Python."""
-    monkeypatch.setattr(expif, f"_ensure_{backend}_loaded", lambda: False)
-    with pytest.raises(RuntimeError, match=backend.title()):
-        ExpIFNeuron().simulate(1, 0.0, backend=backend)
-
-
-def test_requested_rust_backend_reports_unavailable(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Keep explicit Rust requests fail-closed when the engine wheel is absent."""
-    monkeypatch.setattr(expif, "_HAS_RUST", False)
-    monkeypatch.setattr(expif, "_EngineExpIFSimulateFn", None)
-    with pytest.raises(RuntimeError, match="Rust ExpIF backend"):
-        ExpIFNeuron().simulate(1, 0.0, backend="rust")
-
-
-@pytest.mark.parametrize("backend", ("go", "mojo"))
-@pytest.mark.parametrize("failure", ("missing", "load", "symbol"))
-def test_c_backend_loader_rejects_invalid_library_boundaries(
-    backend: str,
-    failure: str,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Keep absent, unloadable, or symbol-incomplete libraries unavailable."""
-    monkeypatch.setattr(expif, f"_{backend}_lib", None)
-    monkeypatch.setattr(expif, f"_HAS_{backend.upper()}", False)
-    monkeypatch.setattr(os.path, "isfile", lambda _path: failure != "missing")
-    if failure == "load":
-
-        def reject_load(_path: str) -> object:
-            raise OSError("invalid shared library")
-
-        monkeypatch.setattr(ctypes, "CDLL", reject_load)
-    elif failure == "symbol":
-        monkeypatch.setattr(ctypes, "CDLL", lambda _path: object())
-
-    assert getattr(expif, f"_ensure_{backend}_loaded")() is False
-    assert getattr(expif, f"_{backend}_lib") is None
-    assert getattr(expif, f"_HAS_{backend.upper()}") is False

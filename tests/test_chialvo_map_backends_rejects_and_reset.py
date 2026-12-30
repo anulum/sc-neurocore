@@ -79,6 +79,16 @@ def test_complete_c_abi_failure_leaves_output_buffers_untouched(backend: str) ->
     np.testing.assert_array_equal(y_output, np.full(3, -23.0))
 
 
+@pytest.mark.parametrize("backend", ("go", "mojo"))
+def test_a_batch_that_a_compiled_kernel_refuses_changes_no_state(backend: str) -> None:
+    """The model turns the status of the kernel into its own error."""
+    _require(backend, _go_available if backend == "go" else _mojo_available)
+    neuron = ChialvoMapNeuron(x=1.0e308)
+    with pytest.raises(FloatingPointError, match="compiled backend rejected the candidate state"):
+        neuron.simulate(2, backend=backend)
+    assert (neuron.x, neuron.y) == (1.0e308, 0.0)
+
+
 def test_reset_preserves_configuration() -> None:
     """A reset clears the state and keeps the configuration."""
     neuron = ChialvoMapNeuron(a=0.8, b=0.4, c=0.2, k=0.03, x_threshold=0.75)
