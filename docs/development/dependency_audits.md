@@ -125,6 +125,33 @@ This profile includes the framework and shared-fixture dependency used by the
 installed batch-encoding contracts. It remains part of the blocking Python
 lock audit, including every marker branch.
 
+Two compatibility tests use released Rust engines on Linux x86-64.
+
+- With `sc-neurocore-engine` 4.3.0, Rust can read a new full waveform
+  packet. Its writer lacks channel feedback. Automatic selection must
+  retain the signal kernels and use the Python writer. An explicit request
+  for the Rust writer must fail.
+- With 3.16.0 the Amari field has fixed parameters. Automatic selection
+  must choose another backend. An explicit request for this Rust field
+  must fail.
+
+Keep the two versions pinned to these behaviours. Regenerate the locks
+from the repository root with
+
+```bash
+for profile in waveform-reader amari-field; do
+  uv pip compile --python-version 3.14 --only-binary :all: --no-deps --generate-hashes \
+    --output-file "requirements/ci-$profile.txt" "requirements/ci-$profile.in"
+done
+```
+
+On CPython 3.14, run `bash .github/scripts/test-previous-engines.sh`
+after the coverage shard has produced `.coverage`. Set `RUNNER_TEMP` or
+`TMPDIR` to a scratch directory. The shard supplies NumPy. The script
+installs each engine in a separate directory and tests the Amari field in
+a child interpreter. Both tests must run and confirm which engine they
+loaded before their measurements join the shard.
+
 The Linux wheel test runs Phase Orchestrator in a separate CPython 3.13
 environment. Regenerate its reader lock from the repository root with the
 same development constraints as the installed wheel profile.

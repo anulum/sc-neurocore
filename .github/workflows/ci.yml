@@ -1881,6 +1881,11 @@ jobs:
               --shard-plan="$RUNNER_TEMP/pytest-plan/plan.json" --lane="${{ matrix.python-minor }}"
           fi
 
+      - name: Waveform packets and Amari fields with earlier Rust engines
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 5 }}
+        shell: bash
+        run: bash .github/scripts/test-previous-engines.sh
+
       - name: Studio population graph exact coverage
         if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 7 }}
         shell: bash

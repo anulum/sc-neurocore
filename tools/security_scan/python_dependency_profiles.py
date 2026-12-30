@@ -23,6 +23,7 @@ REQUIRED_PROFILES = tuple(
     f"requirements/{name}.txt"
     for name in (
         "build",
+        "ci-amari-field",
         "ci-annealing",
         "ci-dev",
         "ci-jax",
@@ -35,6 +36,7 @@ REQUIRED_PROFILES = tuple(
         "ci-quantum-cognition",
         "ci-studio-mnist",
         "ci-torch-cpu",
+        "ci-waveform-reader",
         "cibuildwheel",
         "diffoscope",
         "docs",

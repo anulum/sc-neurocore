@@ -8,7 +8,10 @@
 
 """Check complete waveform packets against known signals and an earlier recording."""
 
+from importlib import import_module
 from importlib.util import find_spec
+import os
+from pathlib import Path
 
 from hypothesis import given
 from hypothesis import strategies as st
@@ -46,6 +49,11 @@ def _round_trip(values: NDArray[np.float32], bits: int) -> NDArray[np.float32]:
 
 def test_full_writer_selection_and_previous_readers() -> None:
     """Exercise the probed writer and every installed reader on a clipped correction."""
+    if reader_dir := os.environ.get("SC_NEUROCORE_WAVEFORM_READER_ROOT"):
+        extension = import_module("sc_neurocore_engine.sc_neurocore_engine")
+        assert extension.__file__ is not None
+        assert Path(extension.__file__).resolve().is_relative_to(Path(reader_dir).resolve())
+        assert _FULL.decoder_only_backends == ("rust",)
     writer = WaveformCodec(backend="auto", quantize_bits=2)
     values = np.array([[0, 0, 0, 0], [0.5, 1.5, 1.5, 1.0]], dtype=np.float32)
     packet, _ = writer.compress(values)
