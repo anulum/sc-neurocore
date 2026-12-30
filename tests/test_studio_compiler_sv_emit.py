@@ -319,12 +319,13 @@ def test_precision_executes_folded_constants_in_a_narrow_word(
     [
         ("2**2", "literal 2"),
         ("I // 2", "literal 2"),
+        ("I**True", "power exponent must be a real numeric literal"),
     ],
 )
 def test_precision_checks_stored_bases_and_shift_limits(
     client: TestClient, expression: str, reason: str
 ) -> None:
-    """Keep stored bases and shift limits subject to admission."""
+    """Keep stored bases, shift limits and the type of an exponent subject to admission."""
     response = client.post(
         "/api/precision",
         json={
