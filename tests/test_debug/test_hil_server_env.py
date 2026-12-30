@@ -26,6 +26,7 @@ from pathlib import Path
 import pytest
 
 from sc_neurocore.debug import hil_server
+from tools.host_limits import time_limit
 
 
 def _reserve_loopback_port(host: str = "127.0.0.1") -> int:
@@ -294,7 +295,7 @@ def test_hil_daemon_build_step_receives_only_the_toolchain_allowlist(tmp_path: P
         env=child_env,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=time_limit(60),
         check=False,
     )
 

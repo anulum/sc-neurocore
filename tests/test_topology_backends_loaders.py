@@ -15,6 +15,8 @@ from pathlib import Path
 import subprocess
 import sys
 
+from tools.host_limits import time_limit
+
 
 def test_parity_module_collects_without_a_julia_runtime() -> None:
     """Collecting the backend parity tests never needs an initialised bridge.
@@ -40,7 +42,7 @@ def test_parity_module_collects_without_a_julia_runtime() -> None:
         env=env,
         capture_output=True,
         text=True,
-        timeout=300,
+        timeout=time_limit(300),
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr

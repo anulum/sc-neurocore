@@ -32,6 +32,7 @@ from tests.engine_gate_inventory import EXPECTED_BINDINGS, GUARDED_BINDING_FILES
 from tests.engine_gate_provenance import engine_call, module_gate
 from tests.engine_requirement import ENGINE_EXTENSION_MODULE, require_engine
 from tools.ci_workflow_inventory import ci_workflow_envs
+from tools.host_limits import time_limit
 
 _ROOT = Path(__file__).resolve().parents[1]
 
@@ -249,7 +250,7 @@ def _ask_gate(
         env=env,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=time_limit(60),
     )
 
 
@@ -510,7 +511,7 @@ def _subprocess_collect(
         env=env,
         capture_output=True,
         text=True,
-        timeout=180,
+        timeout=time_limit(180),
     )
 
 

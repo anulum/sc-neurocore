@@ -7,6 +7,7 @@
 // SC-NeuroCore — Git-backed frontend coverage baseline
 
 import { execFileSync } from "node:child_process";
+import { availableParallelism, loadavg } from "node:os";
 
 import { CLASSIFIED_LEDGER_SCHEMA, LedgerInputError, readLedger, type FileCoverage, type Ledger } from "./coverage-ledger.ts";
 import { productionCoveragePath } from "./coverage-scope.ts";
@@ -35,13 +36,18 @@ export interface ChangedLines {
 /**
  * Read Git metadata or source without consulting worktree files or shell aliases.
  *
+ * A Git command that hangs ends after 30 seconds, longer on a loaded host. This module is run from a copy of the
+ * accepted revision, so it takes the load from Node and not from a module of this repository.
+ *
  * @param root - Git checkout directory.
  * @param args - A fixed Git command and its arguments.
  * @returns The Git output, including any NUL separators.
  */
 export function git(root: string, ...args: string[]): string {
+  const [load = 0] = loadavg();
+  const timeout = Math.ceil(30_000 * Math.max(1, load / availableParallelism()));
   return execFileSync("git", args, {
-    cwd: root, encoding: "utf8", timeout: 30_000, maxBuffer: 16 * 1024 * 1024,
+    cwd: root, encoding: "utf8", timeout, maxBuffer: 16 * 1024 * 1024,
     stdio: ["ignore", "pipe", "pipe"],
   });
 }
