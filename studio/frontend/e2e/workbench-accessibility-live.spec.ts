@@ -35,6 +35,18 @@ async function openWorkbench(page: Page): Promise<void> {
 }
 
 /**
+ * Show the numbers of the view as a table, whichever view the page shows at this moment.
+ *
+ * The button is one for all views and keeps its state. While an analysis is under way its table is not there yet, so a
+ * table that is not visible does not say that the button is off.
+ */
+async function showDataTable(page: Page): Promise<void> {
+  const button = page.getByRole("button", { name: "Data table", exact: true });
+  if ((await button.getAttribute("aria-pressed")) !== "true") await button.click();
+  await expect(button).toHaveAttribute("aria-pressed", "true");
+}
+
+/**
  * Name the texts of the cards, the readiness checks and the administration that are not shown whole.
  *
  * Labels ended in an ellipsis with no other way to read them, words broke in the middle, and the status of a card ran out
@@ -469,9 +481,7 @@ test("a saved sensitivity experiment replays the measured reference and perturba
     throw new Error("The spiking reference did not produce measured perturbations");
   }
   const table = page.getByRole("table", { name: /^Rate elasticity per parameter/ });
-  if (!(await table.isVisible())) {
-    await page.getByRole("button", { name: "Data table", exact: true }).click();
-  }
+  await showDataTable(page);
   const row = table.getByRole("row").filter({ has: page.getByRole("rowheader", { name: "f_max", exact: true }) });
   await expect(row.getByRole("cell").nth(1)).toHaveText(String(Number(entry.rate_minus.toPrecision(4))));
   await expect(row.getByRole("cell").nth(2)).toHaveText(String(Number(entry.rate_plus.toPrecision(4))));
@@ -508,9 +518,7 @@ test("characterisation records one replay seed in its workbench table and SVG", 
   const svg = page.getByRole("group", { name: "Import and export" }).getByRole("button", { name: "SVG", exact: true });
   const downloadMeasurements = async () => {
     await characterize.click();
-    const dataTable = page.getByRole("button", { name: "Data table", exact: true });
-    await expect(dataTable).toBeEnabled();
-    if (!(await table.isVisible())) await dataTable.click();
+    await showDataTable(page);
     const seedRow = table.getByRole("row").filter({ has: page.getByRole("rowheader", { name: "Replay seed", exact: true }) });
     await expect(seedRow).toBeVisible();
     const pending = page.waitForEvent("download");
@@ -701,7 +709,7 @@ test("a saved bifurcation sweep replays the measured extrema from its fresh tria
   const first = replay.attractors[0];
   if (first === undefined || first.length === 0) throw new Error("The sweep did not measure its first point");
   const table = page.getByRole("table", { name: /^Extrema of .* at each value of scale/ });
-  if (!(await table.isVisible())) await page.getByRole("button", { name: "Data table", exact: true }).click();
+  await showDataTable(page);
   const row = table.getByRole("row").nth(1);
   await expect(row.getByRole("cell").nth(2)).toHaveText(String(Number(Math.min(...first).toPrecision(4))));
   await expect(row.getByRole("cell").nth(3)).toHaveText(String(Number(Math.max(...first).toPrecision(4))));
