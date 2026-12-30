@@ -28,6 +28,7 @@ import type {
   StudioEvidenceBundleResponse,
 } from "../src/api/client";
 import { hostTime } from "../src/hostTime";
+import { editAndAwaitRun } from "./automaticRun";
 
 /** The installed acceptance replays with the same interpreter that serves the wheel. */
 const REPLAY_PYTHON = process.env.SC_NEUROCORE_STUDIO_INSTALLED_PYTHON ?? "python";
@@ -255,7 +256,7 @@ test("guided hardware recovery binds a real co-simulation retry to its routed RT
   expect(await failed.text()).toContain("input word would wrap");
   await expect(next).toContainText("Retry: Run RTL co-sim");
 
-  await page.getByTestId("slider-I").fill("10");
+  await editAndAwaitRun(page, () => page.getByTestId("slider-I").fill("10"), { current: 10 });
   await runNext("Run f-I analysis");
   const parityResponse = page.waitForResponse((reply) => new URL(reply.url()).pathname === "/api/models/cosim"
     && reply.request().method() === "POST");

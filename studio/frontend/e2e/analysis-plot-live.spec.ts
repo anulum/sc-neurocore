@@ -9,6 +9,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { NetworkResult, PrecisionResponse } from "../src/api/types";
 import { hostTime } from "../src/hostTime";
+import { editAndAwaitRun } from "./automaticRun";
 
 /**
  * Check the raster and rate curve of each population separately.
@@ -96,7 +97,7 @@ test.describe("the network plot on a high-density display", () => {
     await expect(page.getByRole("button", { name: "Inspect trace", exact: true })).toBeVisible();
     await page.getByRole("tab", { name: "E-I network", exact: true }).click();
     const step = page.getByRole("slider", { name: "dt (ms)", exact: true });
-    await step.fill("0.1");
+    await editAndAwaitRun(page, () => step.fill("0.1"), { dt: 0.1 });
     await expect(step).toHaveValue("0.1");
     const [response] = await Promise.all([
       page.waitForResponse(reply => reply.url().endsWith("/api/network/ei") && reply.request().method() === "POST"),

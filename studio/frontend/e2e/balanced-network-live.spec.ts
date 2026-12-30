@@ -8,17 +8,22 @@
 
 import { expect, test } from "@playwright/test";
 import type { NetworkResult } from "../src/api/types";
+import { editAndAwaitRun } from "./automaticRun";
 
 test("the balanced network uses the timestep and duration selected in Studio", async ({ page }) => {
   await page.addInitScript(() => { localStorage.setItem("sc-studio-onboarding-dismissed", "true"); });
   await page.goto("./");
+  // The first catalogue model brings a time step of its own with its first run.
+  await expect(page.getByRole("button", { name: "Inspect trace", exact: true })).toBeVisible();
   await page.getByRole("tab", { name: "E-I network", exact: true }).click();
   const timestep = page.getByRole("slider", { name: "dt (ms)", exact: true });
   const duration = page.getByRole("slider", { name: "T (ms)", exact: true });
-  await timestep.fill("0.14");
-  await expect(timestep).toHaveValue("0.14");
-  await duration.fill("70");
-  await expect(duration).toHaveValue("70");
+  await editAndAwaitRun(page, async () => {
+    await timestep.fill("0.14");
+    await expect(timestep).toHaveValue("0.14");
+    await duration.fill("70");
+    await expect(duration).toHaveValue("70");
+  }, { dt: 0.14, duration: 70 });
 
   const submitted = page.waitForResponse((response) => (
     new URL(response.url()).pathname === "/api/network/ei" && response.request().method() === "POST"

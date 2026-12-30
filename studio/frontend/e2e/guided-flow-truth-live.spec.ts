@@ -18,6 +18,7 @@
  */
 
 import { expect, test, type Page, type Route } from "@playwright/test";
+import { editAndAwaitRun } from "./automaticRun";
 
 /** The two catalogue models the cases switch between. */
 const FIRST_MODEL = "PerfectIntegratorNeuron";
@@ -176,8 +177,9 @@ test("an analysis that the evidence cart holds already is refused in words, also
   await selectModel(page, FIRST_MODEL);
   const runNext = page.getByRole("button", { name: "Run next guided step" }), cart = page.getByTestId("evidence-cart-strip");
   const duration = page.getByTestId("slider-T (ms)"), first = await duration.inputValue();
-  for (const [wanted, held] of [[first, 1], ["300", 2], [first, 2]] as const) {
-    await duration.fill(wanted);
+  for (const [index, [wanted, held]] of ([[first, 1], ["300", 2], [first, 2]] as const).entries()) {
+    // The page opened with the first length, so only the later ones start a run.
+    if (index > 0) await editAndAwaitRun(page, () => duration.fill(wanted), { duration: Number(wanted) });
     await expect(guidedStep(page, "simulate")).toHaveAttribute("data-status", "completed");
     await expect(runNext).toContainText("Run f-I analysis");
     await runNext.click();
