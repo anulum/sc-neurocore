@@ -40,6 +40,7 @@ def _copy_engine_inventory(destination: Path) -> None:
         "tools/ci_workflow_inventory.py",
         "tools/docstring_policy_git.py",
         "tools/docstring_policy_scope.py",
+        "tools/host_limits.py",
     }
     for relative in copied:
         target = destination / relative
