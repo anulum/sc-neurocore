@@ -2592,9 +2592,9 @@ checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 
 [[package]]
 name = "z3"
-version = "0.25.1"
+version = "0.25.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ede7383c1d90b654ec09b15eb797b84fba67e35cde051daebd5d803a65c07ad0"
+checksum = "4d0e9c3e7e5a45b3b8a990847d1c8e4dbc820d23d374abc427533bd83c3f2fcf"
 dependencies = [
  "log",
  "z3-sys",
