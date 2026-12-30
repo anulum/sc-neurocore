@@ -552,7 +552,7 @@ their parameter values.
 
 ### 7.2 Multi-language kernel comparison
 
-The five implementations use the same input dimension. On 2026-12-29
+The five implementations use the same input dimension. On 2026-12-30
 `benchmarks/bench_evo_substrate_multilang.py` interleaved 30 samples per
 backend after two warmups. Each sample ran 100 000 calls over vectors of
 19 double-precision values. The figures below give the median cost per
@@ -561,9 +561,9 @@ population diversity, which this table does not time separately.
 
 | Kernel (ns/call, dim=19) |    Rust |  Julia |    Go |   Mojo |   Python |
 | ------------------------ | ------: | -----: | ----: | -----: | -------: |
-| `genomic_distance`       |   706.4 |   37.2 |  65.8 |  189.0 | 10 284.4 |
-| `crossover_uniform`      | 1 589.8 | 1 099.1 | 141.2 |  568.6 |  3 102.8 |
-| `point_mutation`         | 1 447.9 |   63.3 | 135.9 |  498.3 | 11 846.9 |
+| `genomic_distance`       |   555.2 |   32.3 |  60.3 |   61.6 |  7 425.2 |
+| `crossover_uniform`      | 1 141.2 |   732.9 | 108.4 |  416.6 |  2 452.7 |
+| `point_mutation`         | 1 106.6 |   48.0 | 106.0 |  397.1 |  8 192.9 |
 
 The Rust timings include the Python call through PyO3. Julia, Go and
 Mojo run in separate processes and report kernel time. Python calls
