@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestModesAndValidation from former test_bit_true_kernel.py
+# SC-NeuroCore — Arithmetic contract and refusals of the bit-true kernels
 
-"""Focused suite: TestModesAndValidation from former test_bit_true_kernel.py."""
+"""The arithmetic contract names its functions, and a kernel refuses what it cannot reproduce."""
 
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ def test_wide_arithmetic_contract_names_the_available_integer_units() -> None:
     """The receipt lists every wide function and excludes narrow-only implementations."""
     contract = kernel_arithmetic_contract(data_width=64, fraction=32, function_lowering="v2")
     assert contract["transcendentals"] == (
-        "v2 functions (cbrt, cos, cosh, exp, exprel, log, sigmoid, sin, tanh): "
+        "v2 functions (cbrt, cos, cosh, exp, exprel, log, sigmoid, sin, sqrt, tanh): "
         "shared 128-bit integer programs with rounded, saturated signed output codes"
     )
 

@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - Support for former test_c_fixed_emitter.py
+# SC-NeuroCore — Expressions of the bit-exact C and Rust kernels for the tests
 
 """Shared imports and the ``_c`` helper of the bit-exact C/Rust expression emitter tests.
 
@@ -25,6 +25,7 @@ from sc_neurocore.compiler.c_fixed_emitter import (
 from sc_neurocore.compiler.verilog_compiler_config import Q88
 
 Q = Q88(data_width=16, fraction=8)
+TABLES = Q88(data_width=16, fraction=8, function_lowering="lut-v1")
 
 
 def _c(
@@ -35,10 +36,21 @@ def _c(
     lang: str = "c",
     input_ref: str = "I_t",
     lut_start: int = 0,
+    q: Q88 = Q,
 ) -> tuple[str, list[str], dict[str, list[int]], list[str], int, bool]:
+    """Emit one expression, in Q8.8 with the default function units unless stated."""
     return emit_c_fixed_expr(
-        expr, state or {}, params or {}, Q, lang=lang, input_ref=input_ref, lut_start=lut_start
+        expr, state or {}, params or {}, q, lang=lang, input_ref=input_ref, lut_start=lut_start
     )
 
 
-__all__ = ["pytest", "_CFixedExprEmitter", "emit_c_fixed_expr", "signed_q", "Q88", "Q", "_c"]
+__all__ = [
+    "pytest",
+    "_CFixedExprEmitter",
+    "emit_c_fixed_expr",
+    "signed_q",
+    "Q88",
+    "Q",
+    "TABLES",
+    "_c",
+]

@@ -47,11 +47,15 @@ class TestQ1616Precision:
         fixed-point trajectory drifts from float64 and the drift is look-up-table- and
         fixed-point-resolution-limited, not a tolerance knob — three-way exact over this
         bounded window and accumulating beyond it, an honest per-model hardware-fidelity band.
+        The circuit therefore names the lowering with tables. ``tests/test_wide_exprel.py`` runs
+        this model with function units.
         """
         current, macro_steps, substeps = 10.0, 20, 50
         hand_spikes = _wang_buzsaki_hand_spike_count(macro_steps, current)
         py_spikes = _python_spike_count("wang_buzsaki", macro_steps, current)
-        vlog_spikes = _verilog_spike_count_q1616("wang_buzsaki", macro_steps * substeps, current)
+        vlog_spikes = _verilog_spike_count_q1616(
+            "wang_buzsaki", macro_steps * substeps, current, function_lowering="lut-v1"
+        )
         assert 1 < py_spikes < macro_steps  # a partial macro-step train, not saturated
         assert hand_spikes == py_spikes, (
             f"Wang-Buzsaki hand/schema macro-step mismatch: hand={hand_spikes}, schema={py_spikes}"

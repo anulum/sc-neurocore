@@ -22,10 +22,14 @@ from sc_neurocore.neurons.equation_builder import EquationNeuron
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
 from tools.host_limits import time_limit
 
+#: Seconds after which a simulation counts as hung. Icarus needs up to fourteen times longer
+#: for a circuit with function units than for one with tables.
+_HUNG_AFTER = 900.0
+
 
 @dataclass(frozen=True)
 class SpikeSimulation:
-    """Keep each generated neuron with its stimulus and simulation time allowance.
+    """Keep each generated neuron with its stimulus.
 
     Attributes
     ----------
@@ -33,13 +37,10 @@ class SpikeSimulation:
         Verilog implementation of the neuron.
     testbench : str
         Verilog stimulus and spike counter for this implementation.
-    simulation_seconds : float
-        Reference run time on a free processor before accounting for host load.
     """
 
     rtl: str
     testbench: str
-    simulation_seconds: float
 
     @classmethod
     def build(
@@ -51,6 +52,7 @@ class SpikeSimulation:
         current: float,
         data_width: int,
         fraction: int,
+        function_lowering: str = "v2",
     ) -> SpikeSimulation:
         """Generate the circuit and stimulus with the same precision and port names.
 
@@ -68,6 +70,8 @@ class SpikeSimulation:
             Total number of bits in a signed value.
         fraction : int
             Number of fractional bits.
+        function_lowering : str, default='v2'
+            How the circuit computes its functions, ``v2`` or ``lut-v1``.
 
         Returns
         -------
@@ -77,15 +81,20 @@ class SpikeSimulation:
         if isinstance(neuron, UniversalNeuron):
             equations = neuron.to_equation_neuron()
             rtl = neuron.to_verilog(
-                module_name=module_name, data_width=data_width, fraction=fraction
+                module_name=module_name,
+                data_width=data_width,
+                fraction=fraction,
+                function_lowering=function_lowering,
             )
-            seconds = 30.0
         else:
             equations = neuron
             rtl = compile_to_verilog(
-                equations, module_name=module_name, data_width=data_width, fraction=fraction
+                equations,
+                module_name=module_name,
+                data_width=data_width,
+                fraction=fraction,
+                function_lowering=function_lowering,
             )
-            seconds = 60.0
         bench = generate_testbench(
             equations,
             module_name=module_name,
@@ -94,7 +103,7 @@ class SpikeSimulation:
             data_width=data_width,
             fraction=fraction,
         )
-        return cls(rtl, bench, seconds)
+        return cls(rtl, bench)
 
     def run(self) -> int:
         """Compile the generated pair and read a spike count from a successful run.
@@ -126,7 +135,7 @@ class SpikeSimulation:
                 ["vvp", str(image)],
                 capture_output=True,
                 text=True,
-                timeout=time_limit(self.simulation_seconds),
+                timeout=time_limit(_HUNG_AFTER),
             )
             # VVP reports $fatal on stdout, even after printing a valid count.
             if result.returncode:
@@ -149,7 +158,9 @@ def _verilog_spike_count_q412(model_name: str, n_steps: int, current: float) -> 
     ).run()
 
 
-def _verilog_spike_count_q1616(model_name: str, n_steps: int, current: float) -> int:
+def _verilog_spike_count_q1616(
+    model_name: str, n_steps: int, current: float, function_lowering: str = "v2"
+) -> int:
     """Run the schema neuron and its stimulus in Q16.16."""
     return SpikeSimulation.build(
         UniversalNeuron.from_schema(model_name),
@@ -158,6 +169,7 @@ def _verilog_spike_count_q1616(model_name: str, n_steps: int, current: float) ->
         current=current,
         data_width=32,
         fraction=16,
+        function_lowering=function_lowering,
     ).run()
 
 

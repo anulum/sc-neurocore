@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestQ1616Precision from former test_cosim_morris_lecar.py
+# SC-NeuroCore — Morris-Lecar co-simulation in Q16.16
 
-"""Focused suite: TestQ1616Precision from former test_cosim_morris_lecar.py."""
+"""Morris-Lecar schema, hand-written model and Q16.16 circuit count the same spikes."""
 
 from __future__ import annotations
 
@@ -37,12 +37,12 @@ class TestQ1616Precision:
         sustained depolarising regime (``I=100``, 3000 steps) the hand model, the schema
         runner and the emitted Q16.16 RTL all report the same seven upward crossings.
 
-        The sigmoidal gating lowers to 256-entry cosh/tanh LUTs, so — unlike the
+        The sigmoidal gating lowers to units for cosh and tanh, so — unlike the
         polynomial FitzHugh-Nagumo / piecewise-linear McKean oscillators — this is an
         exact **spike-count** parity, not bit-identical state: the hand model (``math``
         transcendentals via ``RK4Solver``) and the schema runner (``numpy``
         transcendentals) diverge at the float level, yet the crossing count is robust to
-        that drift across the whole ``I in [90, 110]`` band and the Q16.16 LUT datapath
+        that drift across the whole ``I in [90, 110]`` band and the Q16.16 datapath
         reproduces it exactly. (``I=120`` is a knife-edge where a marginal crossing
         splits between the paths; the enrolled point sits safely inside the robust band.)
         """

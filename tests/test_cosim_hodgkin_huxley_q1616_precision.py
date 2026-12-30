@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestQ1616Precision from former test_cosim_hodgkin_huxley.py
+# SC-NeuroCore — Hodgkin-Huxley co-simulation in Q16.16
 
-"""Focused suite: TestQ1616Precision from former test_cosim_hodgkin_huxley.py."""
+"""Hodgkin-Huxley schema, hand-written model and Q16.16 circuit count the same spikes."""
 
 from __future__ import annotations
 
@@ -45,12 +45,15 @@ class TestQ1616Precision:
         three-way over a bounded window and accumulates beyond it — an honest per-model
         hardware-fidelity band, not a tolerance knob. The macro-step lowering itself is bit-exact
         (proven on the polynomial FitzHugh-Nagumo sub-step cosim); the residual is genuine
-        conductance-LUT quantisation.
+        conductance-LUT quantisation. The circuit therefore names the lowering with tables.
+        ``tests/test_wide_exprel.py`` runs this model with function units.
         """
         current, macro_steps, substeps = 15.0, 20, 100
         hand_spikes = _hodgkin_huxley_hand_spike_count(macro_steps, current)
         py_spikes = _python_spike_count("hodgkin_huxley", macro_steps, current)
-        vlog_spikes = _verilog_spike_count_q1616("hodgkin_huxley", macro_steps * substeps, current)
+        vlog_spikes = _verilog_spike_count_q1616(
+            "hodgkin_huxley", macro_steps * substeps, current, function_lowering="lut-v1"
+        )
         assert 1 < py_spikes < macro_steps  # a partial macro-step train, not saturated
         assert hand_spikes == py_spikes, (
             f"Hodgkin-Huxley hand/schema macro-step mismatch: hand={hand_spikes}, schema={py_spikes}"

@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestCalls from former test_c_fixed_emitter.py
+# SC-NeuroCore — Function calls in the expressions of the C and Rust kernels
 
 """Exercise fixed-point call lowering, lookup tables and arity checks."""
 
@@ -14,13 +14,9 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from sc_neurocore.compiler.c_fixed_emitter import (
-    signed_q,
-)
-from tests.c_fixed_emitter_support import (
-    _c,
-    Q,
-)
+
+from sc_neurocore.compiler.c_fixed_emitter import signed_q
+from tests.c_fixed_emitter_support import TABLES, Q, _c
 from tools.host_limits import time_limit
 
 
@@ -30,16 +26,20 @@ class TestCalls:
     @pytest.mark.parametrize(
         "fn", ["exp", "log", "sqrt", "tanh", "cosh", "exprel", "sigmoid", "sin", "cos"]
     )
-    def test_transcendental_emits_table(self, fn: str) -> None:
-        """Each transcendental emits one table with its argument and index statements."""
+    def test_a_transcendental_becomes_a_unit_or_one_table(self, fn: str) -> None:
+        """A unit has coefficients at most; the first lowering looks its argument up."""
         _e, stmts, tables, *_ = _c(f"{fn}(v)", state={"v": "s->v"})
+        assert not any("_lut" in t for t in tables)
+        assert any("_arg" in s for s in stmts) and not any("_idx" in s for s in stmts)
+        _e, stmts, tables, *_ = _c(f"{fn}(v)", state={"v": "s->v"}, q=TABLES)
         assert len(tables) == 1
         assert any("_arg" in s for s in stmts) and any("_idx" in s for s in stmts)
 
     def test_expit_aliases_sigmoid(self) -> None:
-        """``expit`` reads the sigmoid table."""
-        _e, _s, tables, *_ = _c("expit(v)", state={"v": "s->v"})
-        assert any("sigmoid" in t for t in tables)
+        """``expit`` has the unit of the sigmoid and reads its table."""
+        assert _c("expit(v)", state={"v": "s->v"}) == _c("sigmoid(v)", state={"v": "s->v"})
+        _e, _s, tables, *_ = _c("expit(v)", state={"v": "s->v"}, q=TABLES)
+        assert ["sigmoid" in t for t in tables] == [True]
 
     def test_abs(self) -> None:
         """``abs`` becomes a sign select."""

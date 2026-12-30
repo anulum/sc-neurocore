@@ -1,21 +1,17 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestRustLang from former test_c_fixed_emitter.py
+# SC-NeuroCore — Rust syntax of the bit-exact kernels
 
-"""Focused suite: TestRustLang from former test_c_fixed_emitter.py."""
+"""The emitter writes casts, conditions and table lookups as Rust wants them."""
 
 from __future__ import annotations
 
-from sc_neurocore.compiler.c_fixed_emitter import (
-    emit_c_fixed_expr,
-)
-from tests.c_fixed_emitter_support import (
-    Q,
-)
+from sc_neurocore.compiler.c_fixed_emitter import emit_c_fixed_expr
+from tests.c_fixed_emitter_support import TABLES, Q
 
 
 class TestRustLang:
@@ -33,6 +29,6 @@ class TestRustLang:
 
     def test_rust_lut_index_cast(self) -> None:
         """Table indices are i64 locals cast to usize at the lookup."""
-        _e, stmts, *_ = emit_c_fixed_expr("exp(v)", {"v": "self.v"}, {}, Q, lang="rust")
+        lookup, stmts, *_ = emit_c_fixed_expr("exp(v)", {"v": "self.v"}, {}, TABLES, lang="rust")
         assert any("let " in s and ": i64" in s for s in stmts)
-        assert "as usize" in _e
+        assert "as usize" in lookup

@@ -45,11 +45,15 @@ class TestQ1616Precision:
         and accumulates beyond it — an honest per-model hardware-fidelity band, not a tolerance
         knob. The macro-step lowering itself is bit-exact (proven on the polynomial
         FitzHugh-Nagumo sub-step cosim); the residual is genuine conductance-LUT quantisation.
+        The circuit therefore names the lowering with tables. ``tests/test_wide_exprel.py`` and
+        ``tests/test_wide_function_units.py`` run this model with function units.
         """
         current, macro_steps, substeps = 100.0, 20, 100
         hand_spikes = _connor_stevens_hand_spike_count(macro_steps, current)
         py_spikes = _python_spike_count("connor_stevens", macro_steps, current)
-        vlog_spikes = _verilog_spike_count_q1616("connor_stevens", macro_steps * substeps, current)
+        vlog_spikes = _verilog_spike_count_q1616(
+            "connor_stevens", macro_steps * substeps, current, function_lowering="lut-v1"
+        )
         assert 1 < py_spikes < macro_steps  # a partial macro-step train, not saturated
         assert hand_spikes == py_spikes, (
             f"Connor-Stevens hand/schema macro-step mismatch: hand={hand_spikes}, schema={py_spikes}"
