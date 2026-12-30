@@ -4,22 +4,6 @@
       "cpu_model": "11th Gen Intel(R) Core(TM) i5-11600K @ 3.90GHz",
       "currency": "current",
       "isa_level": "unrecorded",
-      "kernel": "adaptive_threshold_if_exact_relaxation_batch",
-      "order": [
-        "mojo",
-        "rust",
-        "go",
-        "julia",
-        "python"
-      ],
-      "record": "bench_adaptive_threshold_if.json",
-      "record_sha256": "39a6e0b49232362e82d1e5b9cf1de689798814d6df6e4ca3ecd07d92a5cd65df",
-      "source_digests": {}
-    },
-    {
-      "cpu_model": "11th Gen Intel(R) Core(TM) i5-11600K @ 3.90GHz",
-      "currency": "current",
-      "isa_level": "unrecorded",
       "kernel": "adex_baseline_euler_simulate",
       "order": [
         "rust",
@@ -61,38 +45,6 @@
       "cpu_model": "11th Gen Intel(R) Core(TM) i5-11600K @ 3.90GHz",
       "currency": "current",
       "isa_level": "unrecorded",
-      "kernel": "alpha_exact_flow_batch",
-      "order": [
-        "mojo",
-        "rust",
-        "julia",
-        "go",
-        "python"
-      ],
-      "record": "bench_alpha.json",
-      "record_sha256": "75f8bec47e34d92ba131b490e93b5aa5da0042c6323e1783735b6c5428bff0f0",
-      "source_digests": {}
-    },
-    {
-      "cpu_model": "11th Gen Intel(R) Core(TM) i5-11600K @ 3.90GHz",
-      "currency": "current",
-      "isa_level": "unrecorded",
-      "kernel": "ermentrout_kopell_pop_euler_batch",
-      "order": [
-        "rust",
-        "mojo",
-        "go",
-        "julia",
-        "python"
-      ],
-      "record": "bench_ermentrout_kopell_pop.json",
-      "record_sha256": "51a0a037473416a1ba9d02992c32d067d2a5329e55aec622c60124c4eb579a87",
-      "source_digests": {}
-    },
-    {
-      "cpu_model": "11th Gen Intel(R) Core(TM) i5-11600K @ 3.90GHz",
-      "currency": "current",
-      "isa_level": "unrecorded",
       "kernel": "jansen_rit_euler_batch",
       "order": [
         "rust",
@@ -103,22 +55,6 @@
       ],
       "record": "bench_jansen_rit.json",
       "record_sha256": "6cd12996e9065897b9dcc1bf5fbaef8d39196970f784621fb745d6dd9c6f2473",
-      "source_digests": {}
-    },
-    {
-      "cpu_model": "11th Gen Intel(R) Core(TM) i5-11600K @ 3.90GHz",
-      "currency": "current",
-      "isa_level": "unrecorded",
-      "kernel": "resonate_and_fire_exact_flow_batch",
-      "order": [
-        "mojo",
-        "julia",
-        "go",
-        "rust",
-        "python"
-      ],
-      "record": "bench_resonate_and_fire.json",
-      "record_sha256": "5b8c7af12c776b67556d0fc7f60cc0adf0371d9b78774d236a4a0bdb42b4f002",
       "source_digests": {}
     },
     {
@@ -160,12 +96,20 @@
       "record": "bench_adaptive_precision_rows.json"
     },
     {
+      "reason": "outdated",
+      "record": "bench_adaptive_threshold_if.json"
+    },
+    {
       "reason": "unbound",
       "record": "bench_adc_to_spike_kernel.json"
     },
     {
       "reason": "shape",
       "record": "bench_aihara_map.json"
+    },
+    {
+      "reason": "outdated",
+      "record": "bench_alpha.json"
     },
     {
       "reason": "shape",
@@ -270,6 +214,10 @@
     {
       "reason": "shape",
       "record": "bench_ermentrout_kopell_map.json"
+    },
+    {
+      "reason": "outdated",
+      "record": "bench_ermentrout_kopell_pop.json"
     },
     {
       "reason": "shape",
@@ -450,6 +398,10 @@
     {
       "reason": "shape",
       "record": "bench_qa_rust_vs_python.json"
+    },
+    {
+      "reason": "outdated",
+      "record": "bench_resonate_and_fire.json"
     },
     {
       "reason": "shape",
