@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7111
+expected_file_count = 7113
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -920,6 +920,10 @@ path = "tests/phi_estimation_support.py"
 rationale = "Backend flags and correlated channels shared by the Phi tests."
 
 [[file]]
+path = "tests/process_end_watch.py"
+rationale = "Names what holds a test process after its last test; every line runs in its own test."
+
+[[file]]
 path = "tests/spike_stats_dimensionality_support.py"
 rationale = "Backend flags, trains and the parity check shared by the tests of three reductions."
 
@@ -1128,6 +1132,10 @@ rationale = "The Phi estimators as exports of the analysis package."
 [[file]]
 path = "tests/test_predictive_spike_codec_python_route.py"
 rationale = "The predictive codec computed in Python, chosen through its public backend."
+
+[[file]]
+path = "tests/test_process_end_watch.py"
+rationale = "Holds the watch to real processes that end, or are held by a thread or an exit function."
 
 [[file]]
 path = "tests/test_qec_surface.py"

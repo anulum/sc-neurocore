@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6145
+    "test_files": 6147
   },
   "documentation": {
     "public_pages": [
@@ -3750,6 +3750,7 @@
       "tests/pipeline_stages_support.py",
       "tests/population_kernels.py",
       "tests/privacy_governance_support.py",
+      "tests/process_end_watch.py",
       "tests/public_api_support.py",
       "tests/qc_e2e_support.py",
       "tests/quadratic_if_backends_support.py",
@@ -7479,6 +7480,7 @@
       "tests/test_privacy_membership_audit.py",
       "tests/test_privacy_privacy_accountant.py",
       "tests/test_privacy_spike_level_dp.py",
+      "tests/test_process_end_watch.py",
       "tests/test_profile_role_join.py",
       "tests/test_profiler_platform_compare.py",
       "tests/test_profiler_platform_format_table.py",
