@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7102
+expected_file_count = 7103
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -24233,8 +24233,12 @@ path = "src/sc_neurocore/formal/lean_bridge.py"
 rationale = "Describe how the formal proof engine checks the bundled Lean file and its reviewed inventories."
 
 [[file]]
-path = "tests/test_optional_adapter_contracts.py"
-rationale = "Describe the control paths of the optional HIL daemon and formal proof engine that run without external services."
+path = "tests/test_formal_proof_inventory.py"
+rationale = "Show which declarations of a proof file the proof engine finds without Lean."
+
+[[file]]
+path = "formal/lean/tests/test_proof_engine.py"
+rationale = "Show on a real Lean what the proof engine takes for a proof and what it refuses."
 
 [[file]]
 path = "tests/test_tools/test_dependency_declarations.py"

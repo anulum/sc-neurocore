@@ -265,7 +265,8 @@ concentric rings. From inside out:
 **Inputs** — the ``safety_bounds.lean`` source file (tracked in git).
 
 **Outputs** — ``True`` / ``False`` from :meth:`check_proofs`; ``True``
-means Lean elaborated the file without errors.
+means that Lean proves each of the twenty-three reviewed theorems from its
+own standard axioms alone.
 
 **Dispatch policy** — :class:`FormalProofEngine` is a *release gate*,
 not a runtime path. Intended usage: run it in CI (``docs.yml`` or a
@@ -284,7 +285,7 @@ the theorems (not on every unit test).
 | No axioms                              | The file declares none; ``formal/lean/`` records the axioms each theorem rests on |
 | Lean ↔ monitor check map               | Six Lean statements each have a runtime check in ``safety_monitor.sv`` (§2); the precision check is simplified |
 | Graceful `lean` absence                | ``is_available()`` returns False if ``lean`` not on ``PATH``              |
-| Clear failure reporting                | ``check_proofs`` prints the first error line + returns False              |
+| Clear failure reporting                | ``check_proofs`` prints the reason, with Lean's own message and line, + returns False |
 | No Mathlib dependency                  | Project compiles against Lean 4 pure core — zero extra setup              |
 
 ---
@@ -339,23 +340,29 @@ class FormalProofEngine:
     def axiom_inventory_matches(self) -> bool
     def theorem_inventory_matches(self) -> bool
     def proof_inventory_matches(self) -> bool
-    def check_proofs(self) -> bool
+    def check_proofs(self, timeout: float = 300.0) -> bool
 ```
 
 | Method                    | Semantic                                                                          |
 | ------------------------- | --------------------------------------------------------------------------------- |
 | ``__init__()``            | Resolves ``lean`` on PATH, resolves the bundled proof file path.                  |
 | ``is_available() -> bool``| True iff ``lean`` is callable **and** ``safety_bounds.lean`` is present in the package. |
-| ``list_axioms() -> list[str]`` | Returns explicit top-level Lean axiom declaration names from the proof file; an empty list means no explicit axiom debt. |
-| ``list_theorems() -> list[str]`` | Returns explicit top-level Lean theorem declaration names from the proof file. |
+| ``list_axioms() -> list[str]`` | Returns the names of the axioms that the proof file declares outside comments, also of private, indented or attributed ones; an empty list means no explicit axiom debt. |
+| ``list_theorems() -> list[str]`` | Returns the names of the theorems that the proof file declares, found the same way, in their order. |
 | ``axiom_inventory_matches() -> bool`` | True iff the proof file contains exactly the reviewed axiom allowlist, which is empty. |
 | ``theorem_inventory_matches() -> bool`` | True iff the proof file contains exactly the reviewed theorem inventory. |
 | ``proof_inventory_matches() -> bool`` | True iff both theorem and axiom inventories match the reviewed release inventory. |
-| ``check_proofs() -> bool``| Runs ``lean`` with a 300 s timeout; returns True iff Lean elaborates without an ``error`` line and the proof inventory matches the reviewed allowlists. |
+| ``check_proofs(timeout=300.0) -> bool``| Compares the inventories, runs ``lean`` on the file and asks it with ``#print axioms`` what each reviewed theorem rests on. Returns True iff the inventories match, Lean reports no error, and every theorem rests only on ``propext``, ``Classical.choice``, ``Quot.sound`` and the reviewed axioms. |
 
-Error-handling semantics: ``check_proofs`` catches ``CalledProcessError``
-and ``TimeoutExpired``, prints the captured diagnostic, and returns
-``False``. A missing Lean binary produces ``False`` with a dedicated log
+Error-handling semantics: ``check_proofs`` prints the reason of every
+refusal and returns ``False``. It does so for an error that Lean reports,
+for a Lean that ends otherwise, does not start or takes longer than
+``timeout`` seconds, and for a theorem that is not proved. Lean itself only
+warns of a proof left out with ``sorry`` and takes any declared axiom, so
+the check asks for the axioms behind each theorem: ``sorry`` shows there as
+``sorryAx``, and ``native_decide`` as an axiom of its own. An answer counts
+only on the line of its question, so a file cannot print one. A missing Lean
+binary produces ``False`` with a dedicated log
 line — ``is_available`` should be called first to distinguish "Lean
 missing" from "proofs broken". A new or reordered axiom also returns
 ``False`` even if Lean elaborates the file, because release proof debt
@@ -426,7 +433,8 @@ theorem scc_bounded (n d : Int) :
 | --------------------------------------- | --------------------------------------------------------- |
 | ``lean`` not on ``PATH``                | ``is_available()`` returns False, clear diagnostic        |
 | ``safety_bounds.lean`` missing          | ``is_available()`` returns False                          |
-| Lean elaboration error                  | ``check_proofs()`` returns False + prints Lean stderr     |
+| Lean elaboration error                  | ``check_proofs()`` returns False + prints Lean's message   |
+| Proof left out (``sorry``)              | ``check_proofs()`` returns False + names ``sorryAx``       |
 | Lean version mismatch (tactic unknown)  | Lean prints ``unknown tactic``; engine reports False       |
 | Lean process hangs                      | ``check_proofs()`` times out after 300 s and returns False |
 | Axiom inventory drift                   | ``check_proofs()`` returns False even if Lean elaborates   |
@@ -485,8 +493,8 @@ print('proofs OK:', e.check_proofs())
 #   proofs OK: True
 ```
 
-A non-zero Lean exit code or any ``error`` line in the output
-forces ``check_proofs()`` to return ``False`` — the engine does
+A non-zero Lean exit code, an error that Lean reports, or a theorem
+without a proof from Lean's standard axioms forces ``check_proofs()`` to return ``False`` — the engine does
 not try to distinguish "syntax error in Lean" from "proof failure";
 both are release-blockers.
 
@@ -644,10 +652,9 @@ Lean spec directly:
 
 ## Reference
 
-- Python bridge: ``src/sc_neurocore/formal/lean_bridge.py`` (~45
-  lines) + ``src/sc_neurocore/formal/__init__.py`` exports.
+- Python bridge: ``src/sc_neurocore/formal/lean_bridge.py`` + ``src/sc_neurocore/formal/__init__.py`` exports.
 - Lean 4 proofs: ``src/sc_neurocore/formal/proofs/safety_bounds.lean``
-  (~220 lines — 21 proof-bearing theorem declarations + 2 axioms).
+  (23 theorem declarations, no axiom).
 - Hardware monitor: ``src/sc_neurocore/hdl_gen/safety/safety_monitor.sv``.
 - ASIC flow: ``src/sc_neurocore/hdl_gen/openroad_flow/run_asic_flow.sh``.
 

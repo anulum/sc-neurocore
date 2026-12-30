@@ -35235,23 +35235,23 @@ Replay a spike trace against a bounded consecutive-inactivity contract.
 ## Module `formal.lean_bridge`
 
 ### Class `FormalProofEngine`
-Invokes Lean 4 `safety_bounds.lean` to formally verify mathematical parameters dynamically.
+Checks the proofs of the bundled ``safety_bounds.lean`` with Lean 4.
 
 - **__init__**()
 - **is_available**()
   - Return whether ``lean`` is on ``PATH`` and the bundled proof file exists.
 - **list_axioms**()
-  - Return explicit Lean axiom names declared in the bundled proof file.
+  - Return the names of the axioms that the proof file declares, also of private ones.
 - **list_theorems**()
-  - Return explicit top-level Lean theorem names declared in the proof file.
+  - Return the names of the theorems that the proof file declares, in their order.
 - **axiom_inventory_matches**()
   - Return True only when the proof file contains the reviewed axiom set.
 - **theorem_inventory_matches**()
   - Return True only when the proof file contains the reviewed theorem set.
 - **proof_inventory_matches**()
   - Return True only when reviewed theorem and axiom inventories match.
-- **check_proofs**()
-  - Invoke native Lean elaboration for the bundled proof boundary.
+- **check_proofs**(timeout)
+  - Say whether Lean proves every reviewed theorem from its standard axioms alone.
 
 ---
 

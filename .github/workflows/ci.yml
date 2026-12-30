@@ -3828,6 +3828,7 @@ jobs:
       - test-optional-extras
       - studio-desktop-runtime
       - frontend-coverage-ratchet
+      - lean-proofs
     # A skipped job would report success to branch protection, so this job
     # runs after failed legs too and requires every test shard to pass.
     if: ${{ !cancelled() }}
@@ -3849,6 +3850,7 @@ jobs:
           OPTIONAL_EXTRAS_RESULT: ${{ needs.test-optional-extras.result }}
           DESKTOP_BUNDLE_RESULT: ${{ needs.studio-desktop-runtime.result }}
           FRONTEND_COVERAGE_RESULT: ${{ needs.frontend-coverage-ratchet.result }}
+          LEAN_PROOFS_RESULT: ${{ needs.lean-proofs.result }}
         shell: bash
         run: >-
           test "$TEST_RESULT" = success && test "$SHARD_PLAN_RESULT" = success
@@ -3859,6 +3861,7 @@ jobs:
           && test "$OPTIONAL_EXTRAS_RESULT" = success
           && test "$DESKTOP_BUNDLE_RESULT" = success
           && test "$FRONTEND_COVERAGE_RESULT" = success
+          && test "$LEAN_PROOFS_RESULT" = success
 
       - name: Require successful native Go Windows refusal
         env:
@@ -3932,6 +3935,13 @@ jobs:
           name: storage-identity-coverage
           path: ${{ runner.temp }}/shd-platform-coverage
 
+      - name: Retrieve the coverage of the proof check
+        if: ${{ !cancelled() }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: lean-proofs-coverage
+          path: ${{ runner.temp }}/shd-platform-coverage
+
       - name: Retrieve the coverage of both NIR interoperability profiles
         if: ${{ !cancelled() }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -3975,7 +3985,8 @@ jobs:
           platform="$SCN_EXTRA_COVERAGE_DIR"
           python tools/coverage_inputs.py --each "$platform/.coverage.windows" "$platform/.coverage.studio-bundle" \
             --parallel "$platform/.coverage.gpu-software-adapter" "$platform/.coverage.storage-identity" \
-            "$platform/.coverage.nir-snntorch" "$platform/.coverage.nir-sinabs" "$platform/.coverage.studio-window"
+            "$platform/.coverage.nir-snntorch" "$platform/.coverage.nir-sinabs" "$platform/.coverage.studio-window" \
+            "$platform/.coverage.lean-proofs"
           bash tools/run_full_cov.sh --combine-from="$RUNNER_TEMP/coverage-shards" \
             --expect-shards="$SCN_CI_SHARD_COUNT" --html --cov-fail-under=100
           python tools/studio_coverage_scope.py
@@ -4706,6 +4717,33 @@ jobs:
           lint: false
           leanchecker: true
           use-github-cache: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14.11"
+          cache: pip
+      - name: Install the locked test environment
+        run: |
+          python -m pip install --require-hashes --only-binary :all: -r requirements/ci-dev.txt
+      # The proof check that users call is asked here, on the Lean of the proofs: the test
+      # shards have none. Its statements enter the coverage union.
+      - name: Ask the proof check of the package
+        env:
+          PYTHONPATH: src
+          COVERAGE_FILE: ${{ runner.temp }}/lean-proofs-coverage/.coverage.lean-proofs
+        run: |
+          mkdir -p "$RUNNER_TEMP/lean-proofs-coverage"
+          # Outside formal/lean no file names the toolchain to elan.
+          ELAN_TOOLCHAIN="$(cat formal/lean/lean-toolchain)"
+          export ELAN_TOOLCHAIN
+          python -m coverage run -m pytest -q -p no:cacheprovider formal/lean/tests
+      - name: Preserve the coverage of the proof check
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: lean-proofs-coverage
+          path: ${{ runner.temp }}/lean-proofs-coverage/
+          include-hidden-files: true
+          if-no-files-found: error
 
   # deptry holds the package's imports and pyproject.toml's dependencies to each other, in an
   # environment that holds only the hash-locked deptry, so nothing installed by chance decides the

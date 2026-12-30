@@ -40,6 +40,9 @@ The same build compiles `src/sc_neurocore/formal/proofs/safety_bounds.lean`, the
 [`FormalProofEngine`](../api/formal.md) checks at run time where Lean is installed. Its 23
 theorems are described on that page, among them the SC precision bound
 `4·k·(N−k) ≤ N²` and the OR-addition envelope, both proved in core Lean.
+The engine asks Lean by itself on which axioms each of the 23 theorems rests. The job tests that
+check on the same Lean, with files whose proof is left out, rests on a foreign axiom or does not
+elaborate (`formal/lean/tests/test_proof_engine.py`).
 
 ## Axiom record
 

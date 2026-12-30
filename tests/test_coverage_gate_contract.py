@@ -32,6 +32,7 @@ from tools.ci_workflow_inventory import (
     ci_jobs,
     ci_workflow_files,
 )
+from tools.host_limits import time_limit
 
 
 _ROOT = Path(__file__).resolve().parents[1]
@@ -191,6 +192,34 @@ def test_the_union_counts_what_only_a_second_identity_reaches() -> None:
     assert download["with"]["path"] == gate["env"]["SCN_EXTRA_COVERAGE_DIR"]
 
 
+def test_the_union_counts_what_only_an_installed_lean_reaches() -> None:
+    """The proof job asks the package's check on its own Lean and hands over the statements."""
+    job = ci_job("lean-proofs")
+    record = next(
+        step for step in job["steps"] if step.get("name") == "Ask the proof check of the package"
+    )
+    assert (
+        "python -m coverage run -m pytest -q -p no:cacheprovider formal/lean/tests"
+        in (record["run"])
+    )
+    assert 'ELAN_TOOLCHAIN="$(cat formal/lean/lean-toolchain)"' in record["run"]
+    upload = job["steps"][-1]
+    assert upload["with"]["name"] == "lean-proofs-coverage"
+    assert upload["with"]["include-hidden-files"] is True
+    assert upload["with"]["if-no-files-found"] == "error"
+    assert record["env"]["COVERAGE_FILE"] == upload["with"]["path"] + ".coverage.lean-proofs"
+    union = ci_job("coverage-union")
+    assert "lean-proofs" in union["needs"]
+    download = next(
+        step
+        for step in union["steps"]
+        if step.get("with", {}).get("name") == "lean-proofs-coverage"
+    )
+    gate = next(step for step in union["steps"] if step.get("name") == "Coverage union gate")
+    assert download["with"]["path"] == gate["env"]["SCN_EXTRA_COVERAGE_DIR"]
+    assert '"$platform/.coverage.lean-proofs"' in gate["run"]
+
+
 def test_the_union_counts_the_statements_of_the_native_window() -> None:
     """The leg that opens real windows hands over its statements, and the union fails without them.
 
@@ -241,7 +270,7 @@ def test_every_test_of_the_desktop_bundle_runs_in_one_shard(tmp_path: Path) -> N
         },
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=time_limit(60),
     )
     assert planned.returncode == 0, planned.stderr
     plan = json.loads((tmp_path / "studio-bundle/plan/plan.json").read_text(encoding="utf-8"))
@@ -482,6 +511,7 @@ def test_sharded_coverage_is_gated_once_on_the_complete_union() -> None:
         "OPTIONAL_EXTRAS_RESULT": "${{ needs.test-optional-extras.result }}",
         "DESKTOP_BUNDLE_RESULT": "${{ needs.studio-desktop-runtime.result }}",
         "FRONTEND_COVERAGE_RESULT": "${{ needs.frontend-coverage-ratchet.result }}",
+        "LEAN_PROOFS_RESULT": "${{ needs.lean-proofs.result }}",
     }
     assert readiness["run"] == (
         'test "$TEST_RESULT" = success && test "$SHARD_PLAN_RESULT" = success '
@@ -491,7 +521,8 @@ def test_sharded_coverage_is_gated_once_on_the_complete_union() -> None:
         '&& test "$NIR_INTEROPERABILITY_RESULT" = success '
         '&& test "$OPTIONAL_EXTRAS_RESULT" = success '
         '&& test "$DESKTOP_BUNDLE_RESULT" = success '
-        '&& test "$FRONTEND_COVERAGE_RESULT" = success'
+        '&& test "$FRONTEND_COVERAGE_RESULT" = success '
+        '&& test "$LEAN_PROOFS_RESULT" = success'
     )
     compatibility = ci_job("compatibility-union")
     assert compatibility["name"] == "test (3.15)"
@@ -1233,6 +1264,7 @@ def test_every_recorder_importing_test_feeds_the_linux_recorder_data() -> None:
         "OPTIONAL_EXTRAS_RESULT",
         "DESKTOP_BUNDLE_RESULT",
         "FRONTEND_COVERAGE_RESULT",
+        "LEAN_PROOFS_RESULT",
         "SHARD_PLAN_RESULT",
     ],
 )
@@ -1265,6 +1297,7 @@ def test_evidence_result_controls_the_actual_primary_union_shell(
         OPTIONAL_EXTRAS_RESULT="success",
         DESKTOP_BUNDLE_RESULT="success",
         FRONTEND_COVERAGE_RESULT="success",
+        LEAN_PROOFS_RESULT="success",
     )
     if result is None:
         del environment[variable]
@@ -1275,7 +1308,7 @@ def test_evidence_result_controls_the_actual_primary_union_shell(
         env=environment,
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=time_limit(10),
         check=False,
     )
     assert (completed.returncode == 0) == (result == "success")
