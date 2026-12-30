@@ -351,7 +351,7 @@ Studio sends the router a netlist with filenames and line ranges in its
 library. Studio keeps both locations and drops their directory prefixes.
 The netlist digest in the terminal report covers the bytes passed to the
 router. Re-export the netlist and its report together when comparing
-artifacts across versions.
+artefacts across versions.
 
 ---
 
