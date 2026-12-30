@@ -14,7 +14,6 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
-import shlex
 import shutil
 import sys
 from pathlib import Path
@@ -36,6 +35,7 @@ DEFERRED_HEAVY_SCANNERS: set[str] = set()
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Return the parser of the command line."""
     parser = argparse.ArgumentParser(
         description="Build an offline Python code scanner execution plan."
     )
@@ -70,16 +70,13 @@ def _load_manifest() -> dict[str, Any]:
     return cast(dict[str, Any], module.build_scanner_manifest())
 
 
-def _extract_executable(command: str) -> str:
-    try:
-        parts = shlex.split(command)
-    except ValueError:
-        parts = command.split()
-    return parts[0] if parts else ""
+def _program(name: str) -> str | None:
+    """Return the path of a scanner's program, or ``None`` where this host has none.
 
-
-def _is_tool_available(name: str) -> str | None:
-    return shutil.which(name)
+    The runners look on ``PATH`` and beside the running interpreter, so the plan does so too.
+    """
+    beside = Path(sys.executable).parent / name
+    return shutil.which(name) or (str(beside) if beside.is_file() else None)
 
 
 def _input_exists(path: Path) -> bool:
@@ -124,8 +121,7 @@ def _build_entry(
     repo_root: Path,
 ) -> dict[str, Any]:
     name = str(scanner.get("name", ""))
-    command = str(scanner.get("command", ""))
-    executable = _extract_executable(command)
+    executable = str(scanner["program"])
 
     missing_required_inputs = _missing_required_inputs(scanner, repo_root)
     if missing_required_inputs:
@@ -144,7 +140,7 @@ def _build_entry(
             "missing_required_inputs": [],
         }
 
-    if executable and _is_tool_available(executable):
+    if _program(executable):
         return {
             "name": name,
             "run_class": "available",
@@ -165,24 +161,35 @@ def build_scanner_plan(
     repo_root: Path,
     manifest_payload: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
+    """Say for each scanner of Python code whether it can run here.
+
+    Parameters
+    ----------
+    repo_root : Path
+        Tree whose inputs are looked for.
+    manifest_payload : dict[str, Any] | None, default=None
+        The scanner manifest; without it the one of this checkout is read.
+
+    Returns
+    -------
+    dict[str, Any]
+        The scanners by name. ``run_class`` says ``available`` when the program that does the scan
+        is on ``PATH`` or beside this interpreter, ``missing_tool`` when it is not,
+        ``missing_required_input`` when the tree lacks an input. No scanner is started.
+
+    Raises
+    ------
+    ValueError
+        If the manifest does not name a scanner of the plan.
+    """
     manifest = manifest_payload if manifest_payload is not None else _load_manifest()
     manifest_by_name = _manifest_entry_by_name(manifest)
+    unknown = sorted(set(TARGET_SCANNERS) - manifest_by_name.keys())
+    if unknown:
+        raise ValueError(f"The scanner manifest does not name {', '.join(unknown)}")
 
     scanners = sorted(
-        [
-            _build_entry(
-                manifest_by_name.get(
-                    name,
-                    {
-                        "name": name,
-                        "command": name,
-                        "inputs": [],
-                    },
-                ),
-                repo_root=repo_root,
-            )
-            for name in TARGET_SCANNERS
-        ],
+        [_build_entry(manifest_by_name[name], repo_root=repo_root) for name in TARGET_SCANNERS],
         key=lambda entry: entry["name"],
     )
 
@@ -202,6 +209,18 @@ def _has_missing_required_inputs(plan: dict[str, Any]) -> bool:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Print or write the plan of this checkout on this host.
+
+    Parameters
+    ----------
+    argv : list[str] | None, default=None
+        Arguments without the program name; ``None`` reads the command line.
+
+    Returns
+    -------
+    int
+        One when an input is missing and ``--fail-on-missing-required-inputs`` is given, else zero.
+    """
     parser = build_parser()
     args = parser.parse_args(argv)
 

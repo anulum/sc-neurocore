@@ -42,9 +42,14 @@ class ScannerInput:
 
 @dataclass(frozen=True)
 class ScannerManifestEntry:
-    """One scanner: ecosystem, cadence, blocking policy, command, inputs, owner, noise and pin."""
+    """One scanner: ecosystem, cadence, blocking policy, command, inputs, owner, noise and pin.
+
+    ``program`` is the executable that does the scan. The command often starts another one, such as
+    ``python`` for a runner of this repository or ``cargo`` for its subcommands.
+    """
 
     name: str
+    program: str
     ecosystem: str
     cadence: str
     blocking_policy: str
@@ -64,6 +69,7 @@ def _input(path: str, purpose: str, *, required: bool = True) -> ScannerInput:
 _MANDATORY_SCANNERS = (
     ScannerManifestEntry(
         name="pip-audit",
+        program="pip-audit",
         ecosystem="python",
         cadence="on-push",
         blocking_policy="blocking",
@@ -91,6 +97,7 @@ _MANDATORY_SCANNERS = (
     ),
     ScannerManifestEntry(
         name="osv-scanner",
+        program="osv-scanner",
         ecosystem="multi",
         cadence="on-push",
         blocking_policy="blocking",
@@ -116,6 +123,7 @@ _MANDATORY_SCANNERS = (
     ),
     ScannerManifestEntry(
         name="cargo-audit",
+        program="cargo-audit",
         ecosystem="rust",
         cadence="on-push",
         blocking_policy="blocking",
@@ -134,6 +142,7 @@ _MANDATORY_SCANNERS = (
     ),
     ScannerManifestEntry(
         name="cargo-deny",
+        program="cargo-deny",
         ecosystem="rust",
         cadence="on-push",
         blocking_policy="blocking",
@@ -155,6 +164,7 @@ _MANDATORY_SCANNERS = (
     ),
     ScannerManifestEntry(
         name="gitleaks",
+        program="gitleaks",
         ecosystem="code",
         cadence="on-push",
         blocking_policy="allowed_to_fail",
@@ -178,6 +188,7 @@ _MANDATORY_SCANNERS = (
     ),
     ScannerManifestEntry(
         name="semgrep",
+        program="semgrep",
         ecosystem="code",
         cadence="on-push",
         blocking_policy="blocking",
@@ -201,6 +212,7 @@ _MANDATORY_SCANNERS = (
     ),
     ScannerManifestEntry(
         name="trivy fs",
+        program="trivy",
         ecosystem="containers",
         cadence="on-push",
         blocking_policy="blocking",
@@ -222,6 +234,7 @@ _MANDATORY_SCANNERS = (
     ),
     ScannerManifestEntry(
         name="syft-cyclonedx",
+        program="syft",
         ecosystem="supply-chain",
         cadence="on-push",
         blocking_policy="blocking",
@@ -240,6 +253,7 @@ _MANDATORY_SCANNERS = (
     ),
     ScannerManifestEntry(
         name="reuse",
+        program="reuse",
         ecosystem="docs",
         cadence="on-push",
         blocking_policy="blocking",
@@ -256,6 +270,7 @@ _MANDATORY_SCANNERS = (
     ),
     ScannerManifestEntry(
         name="actionlint",
+        program="actionlint",
         ecosystem="github",
         cadence="on-push",
         blocking_policy="blocking",
@@ -268,6 +283,7 @@ _MANDATORY_SCANNERS = (
     ),
     ScannerManifestEntry(
         name="pyright",
+        program="pyright",
         ecosystem="python",
         cadence="on-push",
         blocking_policy="blocking",
@@ -287,6 +303,7 @@ _MANDATORY_SCANNERS = (
     ),
     ScannerManifestEntry(
         name="mypy",
+        program="mypy",
         ecosystem="python",
         cadence="on-push",
         blocking_policy="blocking",
@@ -307,6 +324,7 @@ _MANDATORY_SCANNERS = (
     ),
     ScannerManifestEntry(
         name="bandit",
+        program="bandit",
         ecosystem="python",
         cadence="on-push",
         blocking_policy="blocking",
@@ -323,6 +341,7 @@ _MANDATORY_SCANNERS = (
     ),
     ScannerManifestEntry(
         name="ruff",
+        program="ruff",
         ecosystem="python",
         cadence="on-push",
         blocking_policy="blocking",
@@ -341,6 +360,7 @@ _MANDATORY_SCANNERS = (
     ),
     ScannerManifestEntry(
         name="benchmark-regression",
+        program="python",
         ecosystem="python",
         cadence="nightly",
         blocking_policy="blocking",
@@ -367,6 +387,7 @@ _MANDATORY_SCANNERS = (
     ),
     ScannerManifestEntry(
         name="cargo-fuzz-nightly",
+        program="cargo-fuzz",
         ecosystem="rust",
         cadence="nightly",
         blocking_policy="allowed_to_fail",
@@ -428,6 +449,7 @@ def validate_scanner_manifest(payload: dict[str, Any]) -> dict[str, Any]:
 
     required_fields = {
         "name",
+        "program",
         "ecosystem",
         "cadence",
         "blocking_policy",

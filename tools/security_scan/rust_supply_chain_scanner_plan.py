@@ -14,10 +14,8 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
-import shlex
 import shutil
 import sys
-from collections.abc import Callable
 from pathlib import Path
 from typing import Any, cast
 
@@ -38,6 +36,7 @@ HEAVY_SCANNERS = frozenset({"trivy fs", "cargo-fuzz-nightly"})
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Return the parser of the command line."""
     parser = argparse.ArgumentParser(
         description="Build an offline Rust supply-chain scanner execution plan."
     )
@@ -77,16 +76,13 @@ def _load_manifest() -> dict[str, Any]:
     return cast(dict[str, Any], module.build_scanner_manifest())
 
 
-def _extract_executable(command: str) -> str:
-    try:
-        parts = shlex.split(command)
-    except ValueError:
-        parts = command.split()
-    return parts[0] if parts else ""
+def _program(name: str) -> str | None:
+    """Return the path of a scanner's program, or ``None`` where this host has none.
 
-
-def _has_executable(name: str) -> str | None:
-    return shutil.which(name)
+    The runners look on ``PATH`` and beside the running interpreter, so the plan does so too.
+    """
+    beside = Path(sys.executable).parent / name
+    return shutil.which(name) or (str(beside) if beside.is_file() else None)
 
 
 def _required_inputs(scanner: dict[str, Any]) -> list[dict[str, Any]]:
@@ -119,11 +115,9 @@ def _build_entry(
     *,
     include_heavy: bool,
     repo_root: Path,
-    has_executable: Callable[[str], str | None],
 ) -> dict[str, Any]:
     name = str(scanner.get("name", ""))
-    command = str(scanner.get("command", ""))
-    executable = _extract_executable(command)
+    executable = str(scanner["program"])
 
     if name in HEAVY_SCANNERS and not include_heavy:
         return {
@@ -142,7 +136,7 @@ def _build_entry(
             "missing_required_inputs": missing_required_inputs,
         }
 
-    if executable and has_executable(executable):
+    if _program(executable):
         return {
             "name": name,
             "run_class": "available",
@@ -174,16 +168,40 @@ def build_rust_supply_chain_plan(
     *,
     repo_root: Path,
     include_heavy: bool,
-    has_executable: Callable[[str], str | None] = _has_executable,
 ) -> dict[str, Any]:
+    """Say for each scanner of Rust code and of the supply chain whether it can run here.
+
+    Parameters
+    ----------
+    manifest_payload : dict[str, Any]
+        The scanner manifest.
+    repo_root : Path
+        Tree whose inputs are looked for.
+    include_heavy : bool
+        Whether the heavy scanners are looked for too; otherwise they are ``deferred_heavy``.
+
+    Returns
+    -------
+    dict[str, Any]
+        The scanners by name. ``run_class`` says ``available`` when the program that does the scan
+        is on ``PATH`` or beside this interpreter, ``missing_tool`` when it is not,
+        ``missing_required_input`` when the tree lacks an input. No scanner is started.
+
+    Raises
+    ------
+    ValueError
+        If the manifest does not name a scanner of the plan.
+    """
     scanner_lookup = _manifest_entry_by_name(manifest_payload)
+    unknown = sorted(set(TARGET_SCANNERS) - scanner_lookup.keys())
+    if unknown:
+        raise ValueError(f"The scanner manifest does not name {', '.join(unknown)}")
     scanners = sorted(
         [
             _build_entry(
-                scanner_lookup.get(name, {"name": name, "command": name}),
+                scanner_lookup[name],
                 include_heavy=include_heavy,
                 repo_root=repo_root,
-                has_executable=has_executable,
             )
             for name in TARGET_SCANNERS
         ],
@@ -206,6 +224,18 @@ def _has_missing_required_inputs(plan: dict[str, Any]) -> bool:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Print or write the plan of this checkout on this host.
+
+    Parameters
+    ----------
+    argv : list[str] | None, default=None
+        Arguments without the program name; ``None`` reads the command line.
+
+    Returns
+    -------
+    int
+        One when an input is missing and ``--fail-on-missing-required-inputs`` is given, else zero.
+    """
     parser = build_parser()
     args = parser.parse_args(argv)
 
@@ -214,7 +244,6 @@ def main(argv: list[str] | None = None) -> int:
         manifest,
         repo_root=_project_root(),
         include_heavy=args.include_heavy,
-        has_executable=_has_executable,
     )
 
     payload = json.dumps(plan, sort_keys=True, indent=2)

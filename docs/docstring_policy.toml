@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7108
+expected_file_count = 7111
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -8835,6 +8835,18 @@ rationale = "The release workflow keeps trusted publishing, idempotent uploads a
 [[file]]
 path = "tools/security_scanner_manifest.py"
 rationale = "The deterministic manifest of every security scanner, its pinned version, inputs, owner and blocking policy."
+
+[[file]]
+path = "tests/test_tools/test_security_scanner_plans.py"
+rationale = "Shows on laid-out hosts which security scanners the two plans call available."
+
+[[file]]
+path = "tools/security_scan/rust_supply_chain_scanner_plan.py"
+rationale = "Describe how the plan of the Rust and supply-chain scanners tells which of them can run."
+
+[[file]]
+path = "tools/security_scan/python_code_scanner_plan.py"
+rationale = "Describe how the plan of the Python scanners tells which of them can run."
 
 [[file]]
 path = "tools/security_scan/run_typing_scanners.py"
