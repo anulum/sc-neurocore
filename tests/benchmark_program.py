@@ -478,8 +478,9 @@ def benchmark_host(root: Path, kernel: str, *, without: Iterable[str] = ()) -> B
     )
     host.program.parent.mkdir()
     shutil.copyfile(REPOSITORY / "benchmarks" / host.program.name, host.program)
+    # Some shared modules look for the libraries from their own place. A link would lead them into the checkout.
     for shared in (REPOSITORY / "benchmarks").glob("_*.py"):
-        (host.program.parent / shared.name).symlink_to(shared)
+        shutil.copyfile(shared, host.program.parent / shared.name)
     for lane, relative in libraries.items():
         built = REPOSITORY / "src/sc_neurocore" / relative
         if lane not in lacking and built.is_file():

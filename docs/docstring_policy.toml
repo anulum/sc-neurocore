@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7150
+expected_file_count = 7152
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -26951,6 +26951,14 @@ rationale = "Holds a batch benchmark's report against the public model and again
 [[file]]
 path = "tests/benchmark_program_full_sets.py"
 rationale = "Holds the reports of the programs that need all five lanes against the public model."
+
+[[file]]
+path = "tests/test_benchmark_evidence_provenance.py"
+rationale = "Holds the stored records to named compilers and release builds, and asks a pinned compiler before the search path."
+
+[[file]]
+path = "tests/benchmark_program_five_lanes.py"
+rationale = "Starts a benchmark program that needs five lanes, or sees it name the lanes that the host lacks."
 
 [[file]]
 path = "tests/benchmark_program_draws.py"

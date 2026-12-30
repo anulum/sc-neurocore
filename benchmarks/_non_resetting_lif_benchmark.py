@@ -189,11 +189,12 @@ MOJO_MANIFEST = REPOSITORY / "src" / "sc_neurocore" / "accel" / "mojo" / "pixi.t
 def _mojo_command() -> list[str]:
     """Return the argv that asks the *pinned* Mojo for its version.
 
-    Falls back to a ``.venv`` shim and then to ``PATH`` so a host without pixi
-    still records something, but the pin is preferred because it is what the
-    build and hosted CI use.
+    The pin is preferred because it is what the build and hosted CI use. It is
+    asked only where its environment is installed: elsewhere ``pixi`` would
+    begin to download it, and without a network its warning would stand in the
+    record as a version. A ``.venv`` shim and then ``PATH`` answer there.
     """
-    if MOJO_MANIFEST.exists() and shutil.which("pixi"):
+    if (MOJO_MANIFEST.parent / ".pixi").is_dir() and shutil.which("pixi"):
         return ["pixi", "run", "--manifest-path", str(MOJO_MANIFEST), "mojo", "--version"]
     return _toolchain_command("mojo", "--version")
 
@@ -212,7 +213,7 @@ def _version(command: list[str], *, cwd: Path | None = None) -> str:
     """
     try:
         completed = subprocess.run(
-            command, capture_output=True, text=True, timeout=30, check=False, cwd=cwd
+            command, capture_output=True, text=True, timeout=300, check=False, cwd=cwd
         )
     except OSError:
         return "unavailable"

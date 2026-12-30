@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6152
+    "test_files": 6153
   },
   "documentation": {
     "public_pages": [
@@ -3429,6 +3429,7 @@
       "tests/benchmark_program.py",
       "tests/benchmark_program_batches.py",
       "tests/benchmark_program_draws.py",
+      "tests/benchmark_program_five_lanes.py",
       "tests/benchmark_program_full_sets.py",
       "tests/benchmark_program_rate_reports.py",
       "tests/benchmark_program_reports.py",

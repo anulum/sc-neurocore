@@ -25,21 +25,15 @@ from __future__ import annotations
 import re
 import tomllib
 from pathlib import Path
-from types import ModuleType
 
-import pytest
-
-
-from benchmarks import bench_brunel_wang, bench_compte_wm
-from benchmarks import _non_resetting_lif_benchmark as shared
+from tests.benchmark_program import benchmark_host, compiler_works
+from tests.benchmark_program_five_lanes import measure_five_lanes
+from tests.benchmark_program_reports import tool_version
 from tools.ci_workflow_inventory import ci_job_text, ci_jobs_text
 
 REPOSITORY = Path(__file__).resolve().parents[1]
 GO_MOD = REPOSITORY / "src" / "sc_neurocore" / "accel" / "go" / "go.mod"
 PIXI_MANIFEST = REPOSITORY / "src" / "sc_neurocore" / "accel" / "mojo" / "pixi.toml"
-
-#: Every module carrying a toolchain probe this unit corrected.
-PROBES = (shared, bench_compte_wm, bench_brunel_wang)
 
 
 def _declared_go_version() -> str:
@@ -49,33 +43,13 @@ def _declared_go_version() -> str:
     return match.group(1)
 
 
-def _pinned_mojo_version() -> str:
-    """Return the Mojo version the pixi manifest pins."""
-    manifest = tomllib.loads(PIXI_MANIFEST.read_text(encoding="utf-8"))
+def _pinned_mojo_version(text: str) -> str:
+    """Return the Mojo version that a pixi manifest pins."""
+    manifest = tomllib.loads(text)
     for section in manifest.values():
         if isinstance(section, dict) and "mojo" in section:
             return str(section["mojo"]).lstrip("=")
     raise AssertionError("pixi manifest declares no mojo dependency")
-
-
-class TestTheProbesPointAtTheDeclaredToolchain:
-    """Each probe names the toolchain the repository declares."""
-
-    @pytest.mark.parametrize("module", PROBES, ids=lambda m: m.__name__)
-    def test_the_go_probe_asks_inside_the_accelerator_module(self, module: ModuleType) -> None:
-        """At the repository root the answer is the installed Go, not the build's."""
-        go_module = module.GO_MODULE
-        assert go_module == GO_MOD.parent
-        assert (go_module / "go.mod").is_file()
-
-    @pytest.mark.parametrize("module", PROBES, ids=lambda m: m.__name__)
-    def test_the_mojo_probe_prefers_the_pinned_manifest(self, module: ModuleType) -> None:
-        """`mojo` on PATH is whatever is installed; the pin is what builds."""
-        command = module._mojo_command()
-        if "pixi" in command[0]:
-            assert str(PIXI_MANIFEST) in command
-        else:
-            assert command[0].endswith("mojo")
 
 
 class TestTheDeclaredToolchainMatchesHostedCI:
@@ -90,22 +64,23 @@ class TestTheDeclaredToolchainMatchesHostedCI:
         """CI exposes mojo through this manifest; the probe must use the same."""
         workflow = ci_job_text("test")
         assert "src/sc_neurocore/accel/mojo/pixi.toml" in workflow
-        assert _pinned_mojo_version()
+        assert _pinned_mojo_version(PIXI_MANIFEST.read_text(encoding="utf-8"))
 
 
-class TestTheProbesAnswerWithTheDeclaredVersions:
-    """On a host with the tools, each probe reports the declared version."""
+def test_a_record_names_the_compilers_that_built_its_libraries(tmp_path: Path) -> None:
+    """The Go release is read out of the measured library. It is the one that the accelerator module requires.
 
-    def test_go_reports_the_version_the_module_requires(self) -> None:
-        """The measurement this unit exists for: root said 1.24.0, module says 1.26.7."""
-        reported = shared._version(shared._toolchain_command("go", "version"), cwd=shared.GO_MODULE)
-        if reported == "unavailable":
-            pytest.skip("no Go toolchain on this host")
-        assert _declared_go_version() in reported
-
-    def test_mojo_reports_the_pinned_version(self) -> None:
-        """PATH carried a prerelease; the pin is what the lane was built with."""
-        reported = shared._version(shared._mojo_command())
-        if reported == "unavailable":
-            pytest.skip("no Mojo toolchain on this host")
-        assert _pinned_mojo_version() in reported
+    The pinned Mojo is not installed below this repository. The record then holds the answer of the installed one, and
+    ``pixi`` is not asked: it would begin to download the environment, and its first line would stand for the version.
+    """
+    host = benchmark_host(tmp_path, "mat")
+    if compiler_works("go"):
+        host.build_library("go")
+    run = measure_five_lanes(host, "--steps", "64", "--repeats", "1")
+    if run is None:
+        return
+    versions = run.written()["tool_versions"]
+    assert versions["go"] == f"go{_declared_go_version()}"
+    assert versions["go_cli"].split()[2] == versions["go"]
+    assert versions["mojo"] == tool_version(host, "mojo")
+    assert not (host.repository / "src/sc_neurocore/accel/mojo/.pixi").exists()

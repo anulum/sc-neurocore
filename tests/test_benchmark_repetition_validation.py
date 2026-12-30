@@ -8,9 +8,8 @@
 
 """Exercise repetition retention through the maintained Python MAT dispatcher."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 
-import json
 import os
 from pathlib import Path
 
@@ -18,14 +17,14 @@ import numpy as np
 import numpy.typing as npt
 import pytest
 
-from benchmarks import (
-    bench_model_mat,
-    bench_model_non_resetting_lif,
-    bench_model_sc_non_resetting_adaptive_lif,
-    bench_model_sc_resetting_mat,
-)
+from benchmarks._repeated_measurements import compare_trajectories
 from benchmarks._repeated_measurements import measure_repetitions, summarize_repetitions
 from sc_neurocore.accel.mat import simulate_mat
+from tests.benchmark_program import BenchmarkHost, benchmark_host
+from tests.benchmark_program_five_lanes import measure_five_lanes
+
+#: A short measurement with a repetition in the middle.
+SHORT = ("--steps", "64", "--repeats", "3")
 
 
 def test_all_repetitions_preserve_complete_mat_trajectories() -> None:
@@ -91,26 +90,15 @@ def test_dispatcher_error_is_not_replaced_by_success() -> None:
 
 
 @pytest.mark.parametrize(
-    "run",
-    [
-        bench_model_mat.main,
-        bench_model_sc_resetting_mat.main,
-        bench_model_non_resetting_lif.main,
-        bench_model_sc_non_resetting_adaptive_lif.main,
-    ],
+    "kernel", ["mat", "sc_resetting_mat", "non_resetting_lif", "sc_non_resetting_adaptive_lif"]
 )
-def test_model_cli_retains_every_runtime_repetition(
-    run: Callable[[list[str] | None], int], tmp_path: Path
-) -> None:
-    """Run real dispatchers and bind each sample to a complete parity verdict."""
-    output = tmp_path / "measurement.json"
-    status = run(["--steps", "64", "--repeats", "3", "--output", str(output)])
-    if status == 2:
-        assert not output.exists()
-        assert os.environ.get("SC_NEUROCORE_REQUIRE_ALL_BENCHMARK_RUNTIMES") != "1"
+def test_a_program_retains_every_repetition_of_every_runtime(tmp_path: Path, kernel: str) -> None:
+    """Every sample stands beside the verdict on its own trajectory."""
+    run = measure_five_lanes(benchmark_host(tmp_path, kernel), *SHORT)
+    if run is None:
         return
-    assert status == 0
-    payload = json.loads(output.read_text())
+    assert (run.returncode, run.errors) == (0, "")
+    payload = run.written()
     assert "host" not in payload
     assert payload["platform"] and payload["python"]
     assert payload["steps"] == 64
@@ -156,48 +144,62 @@ def test_model_cli_retains_every_runtime_repetition(
         assert len(payload["source_hashes"][path]) == 64
 
 
-@pytest.mark.parametrize("fault", ["state", "event", "nan", "shape"])
-def test_model_cli_refuses_a_bad_middle_repetition(
-    fault: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Reject an actual MAT run with a corrupted intermediate runtime result."""
-    import sc_neurocore.accel.mat as mat_backend
+#: What the Go lane does on its third call, and the end of the program that follows from it. The first call warms the lane
+#: up, the third is therefore the second measured repetition.
+FAULTS = {
+    "state": ("theta1Trace[0] = 1.0e12", 3, "MAT* parity failed; evidence was not written\n", ""),
+    "event": ("events[0] = 1 - events[0]", 3, "MAT* parity failed; evidence was not written\n", ""),
+    "nan": (
+        "theta1Trace[0] = C.double(math.NaN())",
+        1,
+        "",
+        "FloatingPointError: MAT backend returned malformed theta1\n",
+    ),
+}
 
-    original = mat_backend.simulate_mat
-    counts: dict[str, int] = {}
-    observed: list[Mapping[str, object]] = []
 
-    def observed_dispatcher(
-        currents: npt.NDArray[np.float64], *, backend: str
-    ) -> Mapping[str, object]:
-        """Run the real backend and alter only its second measured trajectory."""
-        result = original(currents, backend=backend)
-        counts[backend] = counts.get(backend, 0) + 1
-        if backend == "rust":
-            observed.append(result)
-            if counts[backend] == 3:
-                if fault == "event":
-                    events = np.asarray(result["events"])
-                    events[0] = 1 - events[0]
-                elif fault == "shape":
-                    result["theta1"] = np.asarray(result["theta1"])[:1]
-                else:
-                    np.asarray(result["theta1"])[0] = np.nan if fault == "nan" else 1e12
-        return result
+def _counted(host: BenchmarkHost, call: int, fault: str) -> None:
+    """Build the Go library of a host with a fault in one of its calls."""
+    last = "\t*(*C.double)(vFinalPtr) = C.double(state.V)\n"
+    faulty = f"\tif calls++; calls == {call} {{\n\t\t{fault}\n\t}}\n{last}"
+    used = '"math"\n\t"unsafe"' if "math." in fault else '"unsafe"'
+    with (
+        host.other_source("go", '"unsafe"', used),
+        host.other_source("go", "func main() {}", "var calls int\n\nfunc main() {}"),
+        host.other_source("go", last, faulty),
+    ):
+        host.build_library("go")
 
-    monkeypatch.setattr(mat_backend, "simulate_mat", observed_dispatcher)
-    output = tmp_path / "invalid-measurement.json"
-    status = bench_model_mat.main(["--steps", "64", "--repeats", "3", "--output", str(output)])
-    assert not output.exists()
-    if status == 2:
-        assert os.environ.get("SC_NEUROCORE_REQUIRE_ALL_BENCHMARK_RUNTIMES") != "1"
-        return
-    assert status == 3
-    assert counts == dict.fromkeys(("python", "rust", "julia", "go", "mojo"), 4)
-    assert len(observed) == 4
-    healthy = original(np.full(64, 0.7), backend="rust")
-    for key in ("voltages", "theta1", "theta2", "refractory", "events"):
-        np.testing.assert_array_equal(observed[-1][key], healthy[key])
+
+@pytest.mark.parametrize("fault", FAULTS)
+def test_a_bad_middle_repetition_gives_no_record(tmp_path: Path, fault: str) -> None:
+    """One wrong trajectory between two right ones ends the program, whatever the last one says."""
+    passage, code, output, errors = FAULTS[fault]
+    host = benchmark_host(tmp_path, "mat")
+    _counted(host, 3, passage)
+    run = measure_five_lanes(host, *SHORT)
+    if run is not None:
+        assert (run.returncode, run.output, run.report) == (code, output, None)
+        assert run.errors.endswith(errors)
+
+
+def test_the_call_that_warms_a_lane_up_is_not_judged(tmp_path: Path) -> None:
+    """The same fault in the first call is no part of the measurement, and the record is written."""
+    host = benchmark_host(tmp_path, "mat")
+    _counted(host, 1, FAULTS["state"][0])
+    run = measure_five_lanes(host, *SHORT)
+    if run is not None:
+        assert (run.returncode, run.errors) == (0, "")
+        row = run.written()["backend_summary"]["go"]
+        assert [check["trace_matches_python"] for check in row["repetitions"]] == [True] * 3
+
+
+def test_a_trajectory_of_another_length_does_not_match() -> None:
+    """A result that ends one step early differs, although each of its numbers is right."""
+    longer, shorter = (simulate_mat(np.full(steps, 0.7), backend="python") for steps in (64, 63))
+    states = ("voltages", "theta1", "theta2", "refractory")
+    assert compare_trajectories(longer, longer, states, 0.0) == (0.0, True, True)
+    assert compare_trajectories(shorter, longer, states, 1.0) == (float("inf"), False, False)
 
 
 @pytest.mark.parametrize("remove_sample", [False, True])

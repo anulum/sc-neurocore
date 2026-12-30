@@ -30,10 +30,16 @@ simpler older record is not retrofitted with a claim it never made.
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
+import shutil
 from typing import Any
 
 import pytest
+
+from tests.benchmark_program import benchmark_host
+from tests.benchmark_program_five_lanes import measure_five_lanes
+from tests.benchmark_program_reports import tool_version
 
 RESULTS = Path(__file__).resolve().parents[1] / "benchmarks" / "results"
 
@@ -92,6 +98,8 @@ def test_the_corpus_has_records_to_check() -> None:
 
 
 class TestNoRecordQuotesAnUnoptimisedBinary:
+    """The engine that a record binds has the size of a release build."""
+
     def test_every_bound_rust_extension_is_a_release_build(self) -> None:
         """The defect: a lane comparison measured against a debug build."""
         oversized = {
@@ -109,6 +117,8 @@ class TestNoRecordQuotesAnUnoptimisedBinary:
 
 
 class TestEveryRecordNamesWhatProducedIt:
+    """A record that has a block for its compilers names each of them."""
+
     def test_no_toolchain_block_leaves_a_compiler_unrecorded(self) -> None:
         """A rerun that cannot find a compiler must fail loudly, not quietly."""
         unrecorded: dict[str, list[str]] = {}
@@ -134,34 +144,31 @@ class TestEveryRecordNamesWhatProducedIt:
         assert len(carriers) >= 25
 
 
-class TestTheRunnerResolvesAPinnedToolchain:
-    @pytest.mark.parametrize(
-        "module_name",
-        ["benchmarks._non_resetting_lif_benchmark", "benchmarks.bench_compte_wm"],
-    )
-    def test_a_present_shim_is_preferred_over_the_path(
-        self, module_name: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A project that pins a toolchain pins it in the venv; use that one."""
-        import importlib
+@pytest.mark.parametrize("shim", [True, False], ids=["with a shim", "without a shim"])
+def test_a_tool_beside_the_interpreter_is_asked_before_the_search_path(
+    tmp_path: Path, shim: bool
+) -> None:
+    """A project that pins a toolchain pins it in the ``.venv``. The only compiler on the ``PATH`` is a cut-off file.
 
-        module = importlib.import_module(module_name)
-        shim = tmp_path / ".venv" / "bin" / "rustc"
-        shim.parent.mkdir(parents=True)
-        shim.write_text("", encoding="utf-8")
-        monkeypatch.setattr(module, "REPOSITORY", tmp_path)
-        assert module._toolchain_command("rustc", "--version") == [str(shim), "--version"]
-
-    @pytest.mark.parametrize(
-        "module_name",
-        ["benchmarks._non_resetting_lif_benchmark", "benchmarks.bench_compte_wm"],
-    )
-    def test_an_absent_shim_falls_back_to_the_path(
-        self, module_name: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """This is the half that was missing: no shim must not mean no answer."""
-        import importlib
-
-        module = importlib.import_module(module_name)
-        monkeypatch.setattr(module, "REPOSITORY", tmp_path)
-        assert module._toolchain_command("rustc", "--version") == ["rustc", "--version"]
+    Without a shim the record says that the compiler gave no answer.
+    """
+    host = benchmark_host(tmp_path, "non_resetting_lif")
+    commands, local = tmp_path / "commands", host.repository / ".venv/bin"
+    commands.mkdir()
+    (commands / "rustc").write_bytes(b"\x7fELF")
+    (commands / "rustc").chmod(0o755)
+    installed = shutil.which("rustc")
+    if shim and installed is not None:
+        local.mkdir(parents=True)
+        (local / "rustc").symlink_to(installed)
+    others = [
+        folder
+        for folder in os.environ["PATH"].split(os.pathsep)
+        if not (Path(folder) / "rustc").exists()
+    ]
+    search = os.pathsep.join([str(commands), *others])
+    options = ("--steps", "64", "--repeats", "1")
+    run = measure_five_lanes(host, *options, environment={"PATH": search})
+    if run is not None:
+        expected = tool_version(host, "rust") if shim else "unavailable"
+        assert run.written()["tool_versions"]["rustc"] == expected
