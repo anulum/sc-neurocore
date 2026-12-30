@@ -612,11 +612,9 @@ relative_files = true
 # variable and reads every rule in its unset form.
 omit = [
     # --- Requires external hardware/services ---
-    # safety_cert/_vivado_runner.py only finds, starts and waits on Vivado, which hosted runners lack;
-    # every refusal and measurement of the Vivado route is measured on recorded real runs. Pinned omit
-    # (owner, 2026-12-01): tests/test_vivado_ci_contract.py holds it to this one path and to the module
-    # bytes measured with real Vivado on the build host (tests/fixtures/vivado_runner_ml350_coverage.json).
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/safety_cert/_vivado_runner.py",
+    # The Vivado batch runner is measured with Icarus and recorded Vivado logs.
+    # tests/test_vivado_ci_contract.py also binds the real Vivado run to the source
+    # digest in tests/fixtures/vivado_runner_ml350_coverage.json.
     # interfaces/ccw_bridge.py is a pure-stdlib+numpy data-transformation bridge,
     # now covered (tests/test_ccw_bridge.py, 100%); no longer omitted.
     # PyTorch training: these modules still have lines this gate does not reach; the others are measured.

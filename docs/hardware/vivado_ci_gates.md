@@ -10,9 +10,10 @@ SC-NeuroCore — Vivado CI gate contract
 
 # Vivado CI Gates
 
-The default local and GitHub-hosted test lanes do not require Vivado. Vivado
-tests are opt-in because they need a vendor installation, target-device support,
-and enough disk and memory for synthesis or implementation runs.
+The default local and GitHub-hosted test lanes do not require Vivado.
+The three UltraScale+ synthesis tests below are opt-in. They need a vendor
+installation, target-device support and enough disk and memory for synthesis
+or implementation runs.
 
 ## Runner contract
 
@@ -38,13 +39,28 @@ MIF_VIVADO_CI=1 PYTHONPATH=src:. python -m pytest \
   -q
 ```
 
-| Test file | Gate | What it proves |
-| --- | --- | --- |
-| `tests/test_ultrascale_plus_flow.py` | `NEU-C.1` | Generates a ZU3EG Vivado Tcl project from a manifest and runs the UltraScale+ batch flow. |
-| `tests/test_adc_to_spike_quantiser_synth.py` | `NEU-C.5` | Elaborates the ADC-to-spike quantiser RTL through Vivado. |
-| `tests/test_dcls_synth_zu3eg.py` | `NEU-C.6` | Synthesises the DCLS layer core out of context for the ZU3EG target. |
+| Test file | What it proves |
+| --- | --- |
+| `tests/test_ultrascale_plus_flow.py` | Generates a ZU3EG Vivado Tcl project from a manifest and runs the UltraScale+ batch flow. |
+| `tests/test_adc_to_spike_quantiser_synth.py` | Elaborates the ADC-to-spike quantiser RTL through Vivado. |
+| `tests/test_dcls_synth_zu3eg.py` | Synthesises the DCLS layer core out of context for the ZU3EG target. |
 
 These tests are synthesis-flow gates. They do not by themselves establish board
 timing closure, routed power, or hardware energy numbers. Publish those claims
 only with committed Vivado reports and the exact runner, device, constraint, and
 workload context.
+
+## Zynq resource checks
+
+`tests/test_vivado_route_evidence.py` and `tests/test_vivado_diagnostics.py`
+use a Vivado 2025.2 recording of a Zynq-7000 synthesis run with the top module
+`no_such_top`. The recording starts at the first error and runs through the
+end of the log. The last 600 bytes alone omit the missing module. The tests
+check that the report names it first, keeps the failed design command and
+leaves the verdict undetermined.
+
+The route tests also exercise the installed executable when `vivado` is on
+`PATH`, independently of `MIF_VIVADO_CI`. Hosted Linux runs Icarus Verilog
+on the recorded RTL to exercise the batch process, including launch failures
+and timeouts. Every module in `safety_cert` participates in hosted coverage.
+The process runner also has a separate measurement on a host with Vivado.

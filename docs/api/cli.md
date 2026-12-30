@@ -613,6 +613,13 @@ that runs the tools, since there is no host-independent default. `--output`
 writes the JSON report. Use `evidence-packet export` to retain the raw Vivado
 reports and their inputs.
 
+If Vivado exits with a nonzero status, the failed check's `detail` includes
+that status and up to 600 bytes of output. For a synthesis failure,
+`synthesis.reason` carries the same message. The first distinct `ERROR:` lines take
+priority, followed by the failed design command and the final lines that fit.
+For example, a missing top module appears before the synthesis summary.
+If Vivado prints no `ERROR:` line, the report keeps the last 600 bytes.
+
 Deploy a NIR graph:
 
 ```bash

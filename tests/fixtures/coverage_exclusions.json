@@ -1677,7 +1677,6 @@
   "raise ValueError\\(f\"Unknown"
  ],
  "omit": [
-  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/safety_cert/_vivado_runner.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/adaptive_threshold_if.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/adaptive_threshold_moe.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/adex.py",

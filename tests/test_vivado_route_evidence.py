@@ -36,6 +36,7 @@ from typing import Any
 
 import pytest
 
+from sc_neurocore.safety_cert._vivado_diagnostics import vivado_log_excerpt
 from sc_neurocore.safety_cert._vivado_route_evidence import (
     _REPORTS,
     _TCL,
@@ -248,11 +249,18 @@ def test_failed_synthesis_keeps_vivado_s_own_diagnosis(tmp_path: Path) -> None:
     """
     record, inputs, reports = _case("zynq7_unknown_top")
     assert record["exit_status"] == 1 and reports == {}
-    tail = (FIXTURES / "zynq7_unknown_top" / "vivado_log_tail.txt").read_bytes()
-    failure = f"Vivado exited 1: {tail.decode('utf-8').strip()}"
+    log = FIXTURES / "zynq7_unknown_top" / "vivado_log_tail.txt"
+    assert b"no_such_top" not in log.read_bytes()[-600:]
+    failure = f"Vivado exited {record['exit_status']}: {vivado_log_excerpt(log)}"
     result = _record(ZYNQ7, inputs, (failure, reports), tmp_path)
     assert result["synthesis"]["status"] == "failed"
-    assert result["synthesis"]["reason"] == failure and "synth_design failed" in failure
+    assert result["synthesis"]["reason"] == failure
+    assert result["checks"][0]["detail"] == failure
+    assert failure.startswith(
+        "Vivado exited 1: ERROR: [Synth 8-439] module 'no_such_top' not found"
+    )
+    assert "synth_design failed" in failure
+    assert result["verdict"] == UNDETERMINED
     assert _checks(result) == {"synthesis": UNDETERMINED} and "toolchain" not in result
     assert sorted(path.name for path in tmp_path.iterdir()) == ["route.tcl", "target.sv"]
 
@@ -549,7 +557,8 @@ def test_the_runner_reports_vivado_s_real_exit_or_its_absence() -> None:
         return
     assert run is not None
     failure, reports = run
-    assert failure is not None and failure.startswith("Vivado exited 1: ")
+    assert failure is not None and failure.startswith("Vivado exited 1: ERROR:")
+    assert record["top"] in failure.splitlines()[0]
     assert "synth_design failed" in failure and reports == {}
 
 
@@ -695,7 +704,7 @@ def test_the_runner_reports_a_command_that_cannot_start(
 
 
 def test_the_runner_returns_a_real_process_exit_and_its_output_tail() -> None:
-    """Read the Vivado build and keep the final 600 output bytes on a failed batch."""
+    """Keep the final 600 bytes when a real batch exits without an ERROR line."""
     script = b'puts "build=[version -short]"\nexit 0\n'
     run = run_vivado({"route.tcl": script}, (), ("vivado.log",), time_limit(120))
     if shutil.which("vivado") is None:
@@ -712,6 +721,7 @@ def test_the_runner_returns_a_real_process_exit_and_its_output_tail() -> None:
     failure, reports = run
     log = reports["vivado.log"]
     assert len(log) > 600
+    assert failure is not None
     assert failure == f"Vivado exited 3: {log[-600:].decode('utf-8', errors='replace').strip()}"
     assert "x" * 100 + "tail" in failure
 

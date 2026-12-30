@@ -1,19 +1,21 @@
 {
-  "decision": "owner 2026-12-01: pinned omit from the hosted coverage gate, mpi_runner precedent",
+  "decision": "The runner participates in hosted coverage. Its independent measurement with Vivado is retained.",
   "measurement": {
-    "coverage": "Coverage.py 7.17.3, branch, repository configuration with the Vivado runner included",
-    "covered_branches": 6,
-    "executable_lines": 42,
+    "coverage": "Coverage.py 7.18.1, branch, repository configuration, combined runs with Vivado absent and installed",
+    "covered_branches": 10,
+    "executable_lines": 48,
     "host": "build-host",
     "missing_arcs": [],
     "missing_lines": [],
+    "recorded_utc": "2026-12-30T08:18:27Z",
     "tests": [
+      "tests/test_vivado_diagnostics.py",
       "tests/test_vivado_route_evidence.py",
       "tests/test_vivado_route_replay.py"
     ],
     "tool": "vivado v2025.2 (64-bit)"
   },
   "module": "src/sc_neurocore/safety_cert/_vivado_runner.py",
-  "module_sha256": "514faa4c99645f5572690ade9ce02761ceda6b1532a8b81e716c493dee07ade7",
-  "reason": "The runner only finds, starts and waits on Vivado; hosted runners have no Vivado, so it cannot run in the hosted coverage union. Every other line of the Vivado route is measured there on recorded real runs."
+  "module_sha256": "798379caf01dfca19d54e3b736a2ddfd5ddebfd8fdd57401602f33e75700b50f",
+  "reason": "Icarus Verilog exercises the shared process handling on hosted Linux. The separate Vivado run checks the actual Tcl invocation, synthesis diagnostics and transferred Zynq routes."
 }

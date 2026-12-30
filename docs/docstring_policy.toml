@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7100
+expected_file_count = 7102
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -10433,8 +10433,16 @@ path = "src/sc_neurocore/safety_cert/_vivado_route_evidence.py"
 rationale = "Document the exact Vivado inputs, measured Zynq resources and internal setup timing."
 
 [[file]]
+path = "src/sc_neurocore/safety_cert/_vivado_diagnostics.py"
+rationale = "Explain how a failed Vivado run keeps its first errors and final output."
+
+[[file]]
 path = "src/sc_neurocore/safety_cert/_vivado_runner.py"
 rationale = "Run one Vivado batch job in scratch and return its exit diagnosis and reports."
+
+[[file]]
+path = "tests/test_vivado_diagnostics.py"
+rationale = "Check failure messages against the recorded Zynq synthesis log and byte limits."
 
 [[file]]
 path = "tests/test_vivado_route_evidence.py"
@@ -10446,7 +10454,7 @@ rationale = "Pin the inline coverage pragmas and the exclude_lines list of the p
 
 [[file]]
 path = "tests/test_vivado_ci_contract.py"
-rationale = "Hold the coverage omit of the Vivado runner to one path and to its real-Vivado measurement."
+rationale = "Keep the Vivado runner in hosted coverage and verify its independent measurement with Vivado."
 
 [[file]]
 path = "tests/test_evidence_toolchain_division.py"

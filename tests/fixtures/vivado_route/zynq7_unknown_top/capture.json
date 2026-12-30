@@ -19,10 +19,10 @@
  ],
  "exit_status": 1,
  "timed_out": false,
- "wall_seconds": 47.6,
+ "wall_seconds": 35.4,
  "vivado_version": "vivado v2025.2 (64-bit)\nTool Version Limit: 2025.11\nSW Build 6299465 on Fri Nov 14 12:34:56 MST 2025\nIP Build 6300035 on Fri Nov 14 10:48:45 MST 2025\nSharedData Build 6298862 on Thu Nov 13 04:50:51 MST 2025\nCopyright 1986-2022 Xilinx, Inc. All Rights Reserved.\nCopyright 2022-2025 Advanced Micro Devices, Inc. All Rights Reserved.",
  "host": "Linux x86_64 build host",
- "recorded_utc": "2026-12-29T00:58:46Z",
+ "recorded_utc": "2026-12-30T07:48:17Z",
  "files": {
   "route.tcl": {
    "sha256": "72550dfbe2a231d14139562ad447ecbad150cadb7b7164955d11d7efd800b29b",
@@ -43,15 +43,15 @@
    "normalised": "SPDX header prepended"
   },
   "vivado_log_tail.txt": {
-   "sha256": "2586a975625bc9927ad9418bfc751d8e4dd5f5c5b1322bf204aa3051437a1bb9",
-   "bytes": 600,
-   "source": "last 600 bytes of vivado.log"
+   "sha256": "bbe2fe01ef3b9c196066302b660490fbdf11013dc94da5b778ef8c506f0ad4e3",
+   "bytes": 1066,
+   "source": "from the first ERROR: line to the end of vivado.log"
   }
  },
  "retained_outside_the_repository": {
   "vivado.log": {
-   "sha256": "fe0d2c5fbc898373cd41e4c6c811248a9a7b7b070f21b316359db220ac2b7a33",
-   "bytes": 2711
+   "sha256": "b35504cbbd0847fdf1543fc75171c6145dad5f48f42d72ed58c9826449cf769f",
+   "bytes": 2905
   }
  },
  "recorded_by": "SC-NeuroCore's Vivado runner with the emitted target RTL and the route script"

@@ -56722,6 +56722,25 @@ The measurement harness verifies a common serial trigger and score readout for b
 
 ---
 
+## Module `safety_cert._vivado_diagnostics`
+
+### Function `vivado_log_excerpt(log)`
+Extract up to 600 bytes of diagnostic text from a failed Vivado run.
+
+Parameters
+----------
+log : Path
+    Combined standard output and error of the batch process.
+
+Returns
+-------
+str
+    The first distinct error lines, the failing design command and as many
+    final complete lines as fit. Without an error line, keep the original
+    600-byte tail. Invalid UTF-8 is replaced after selecting the bytes.
+
+---
+
 ## Module `safety_cert._vivado_replay`
 
 ### Function `vivado_replay_problem(report, recipe, raw_reports, manifest, graph)`
@@ -56801,6 +56820,36 @@ Packet exports may opt into an invocation record for a complete capture.
 
 ## Module `safety_cert._vivado_runner`
 
+### Function `run_hdl_batch(executable, inputs, arguments, reports, timeout_seconds)`
+Run an HDL tool in a fresh directory and collect its reports even on failure.
+
+The child uses the same directory for temporary files. Any intermediates
+left behind on timeout are removed with the working directory.
+
+Parameters
+----------
+executable : str | None
+    Path returned by the caller's tool lookup, or None if unavailable.
+inputs : Mapping&#91;str, bytes&#93;
+    File names and exact bytes to supply to the tool.
+arguments : Sequence&#91;str&#93;
+    Tool arguments after the executable, passed without a shell.
+reports : Sequence&#91;str&#93;
+    Files to retrieve. Include ``<executable name>.log`` for the combined output.
+timeout_seconds : float
+    Wall-clock budget for the process group.
+
+Returns
+-------
+tuple&#91;str | None, dict&#91;str, bytes&#93;&#93; | None
+    None if unavailable. Otherwise the failure diagnosis (None on success)
+    and every requested report that exists.
+
+Raises
+------
+ValueError
+    An input or report name is not a single file name.
+
 ### Function `vivado_arguments(arguments)`
 Return the exact batch invocation arguments for the retained Tcl script.
 
@@ -56809,20 +56858,21 @@ Run Vivado in batch mode on the given inputs in a scratch directory.
 
 Parameters
 ----------
-inputs : mapping of str to bytes
-    Files written into the scratch directory before the run, by name.
-arguments : sequence of str
+inputs : Mapping&#91;str, bytes&#93;
+    Files written into the scratch directory, keyed by a single file name.
+arguments : Sequence&#91;str&#93;
     Arguments passed to the Tcl script after ``-tclargs``.
-reports : sequence of str
-    Report names the script may write; each one present after the run is returned.
+reports : Sequence&#91;str&#93;
+    Single file names the script may write. Each present report is returned.
 timeout_seconds : float
     Wall-clock limit of the run; the process group is stopped when it passes.
 
 Returns
 -------
-tuple of (str or None, dict of str to bytes) or None
-    None when Vivado is not on the PATH; otherwise the failure diagnosis (None for exit
-    status 0) and the bytes of every report the run wrote.
+tuple&#91;str | None, dict&#91;str, bytes&#93;&#93; | None
+    None when Vivado is absent from PATH. Otherwise the failure diagnosis
+    (None for exit status 0) and the bytes of every report the run wrote.
+    A non-zero exit includes up to 600 bytes of output, with errors first.
 
 ---
 

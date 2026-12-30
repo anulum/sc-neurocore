@@ -1,7 +1,13 @@
-gs, 0 Critical Warnings and 2 Errors encountered.
+ERROR: [Synth 8-439] module 'no_such_top' not found
+---------------------------------------------------------------------------------
+Finished Synthesize : Time (s): cpu = 00:00:14 ; elapsed = 00:00:15 . Memory (MB): peak = 2125.812 ; gain = 540.016 ; free physical = 20629 ; free virtual = 203351
+---------------------------------------------------------------------------------
+synthesize failed
+INFO: [Common 17-83] Releasing license: Synthesis
+5 Infos, 0 Warnings, 0 Critical Warnings and 2 Errors encountered.
 synth_design failed
-synth_design: Time (s): cpu = 00:00:25 ; elapsed = 00:00:26 . Memory (MB): peak = 2125.848 ; gain = 534.992 ; free physical = 3727 ; free virtual = 170881
-INFO: [Common 17-2834] synth_design peak Physical Memory [PSS] (MB): overall = 1766.205; main = 1416.247; forked = 349.958
-INFO: [Common 17-2834] synth_design peak Virtual Memory [VSS] (MB): overall = 3112.395; main = 2125.844; forked = 986.566
+synth_design: Time (s): cpu = 00:00:18 ; elapsed = 00:00:19 . Memory (MB): peak = 2125.820 ; gain = 540.023 ; free physical = 20511 ; free virtual = 203234
+INFO: [Common 17-2834] synth_design peak Physical Memory [PSS] (MB): overall = 1768.995; main = 1416.265; forked = 352.730
+INFO: [Common 17-2834] synth_design peak Virtual Memory [VSS] (MB): overall = 3112.387; main = 2125.816; forked = 986.586
 ERROR: [Common 17-69] Command failed: Vivado Synthesis failed
-INFO: [Common 17-206] Exiting Vivado at Tue Dec 29 01:58:46 2026...
+INFO: [Common 17-206] Exiting Vivado at Wed Dec 30 08:48:17 2026...

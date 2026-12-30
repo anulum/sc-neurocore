@@ -680,7 +680,6 @@
 "src/sc_neurocore/safety_cert/_graph_rtl_check.py" = { DOC105 = 1, DOC203 = 1, DOC503 = 1 }
 "src/sc_neurocore/safety_cert/_power_trace.py" = { DOC203 = 1, DOC501 = 1, DOC503 = 1 }
 "src/sc_neurocore/safety_cert/_vivado_route_evidence.py" = { DOC105 = 3, DOC203 = 3, DOC501 = 1, DOC503 = 1 }
-"src/sc_neurocore/safety_cert/_vivado_runner.py" = { DOC105 = 2, DOC203 = 2 }
 "src/sc_neurocore/safety_cert/dense_cosim.py" = { DOC101 = 5, DOC103 = 5, DOC105 = 4, DOC201 = 3, DOC203 = 12, DOC601 = 1, DOC603 = 1, DOC605 = 2 }
 "src/sc_neurocore/safety_cert/evidence.py" = { DOC301 = 1 }
 "src/sc_neurocore/safety_cert/evidence_packet.py" = { DOC105 = 3, DOC203 = 2, DOC503 = 1, DOC605 = 2 }

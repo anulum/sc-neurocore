@@ -180,12 +180,12 @@ def test_the_committed_validation_document_states_the_current_scope() -> None:
     assert completed.returncode == 0, completed.stderr
     document = (ROOT / "VALIDATION.md").read_text(encoding="utf-8")
     block = document.split(BEGIN, 1)[1].split(END, 1)[0]
-    for pattern in (
-        "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/hindmarsh_rose.py",
-        "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/safety_cert/_vivado_runner.py",
-    ):
-        assert f"| `{pattern}` |" in block
+    retained_pattern = (
+        "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/hindmarsh_rose.py"
+    )
+    assert f"| `{retained_pattern}` |" in block
     for stale in (
+        "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/safety_cert/_vivado_runner.py",
         "drivers/",
         "ccw_bridge",
         "sleep/",

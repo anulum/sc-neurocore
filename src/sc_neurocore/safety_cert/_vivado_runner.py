@@ -6,11 +6,10 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Vivado process runner for Zynq route evidence
 
-"""Run one Vivado batch job in scratch on a POSIX host and return its exit diagnosis and reports.
+"""Run a Vivado batch job on a POSIX host and collect the requested evidence.
 
-Vivado runs as its own session, so a time limit stops the whole process group it starts. Only finding,
-starting and waiting on a real Vivado needs Vivado; the process handling itself is exercised with real
-processes, and every report the run writes is judged by
+The batch runner gives each HDL tool its own directory and process group.
+The Vivado adapter supplies its Tcl arguments. Report interpretation belongs to
 :mod:`sc_neurocore.safety_cert._vivado_route_evidence`.
 """
 
@@ -25,30 +24,40 @@ from collections.abc import Mapping, Sequence
 from contextlib import suppress
 from pathlib import Path
 
+from sc_neurocore.safety_cert._vivado_diagnostics import vivado_log_excerpt
+
 
 def _execute(command: list[str], root: Path, timeout: float) -> str | None:
     """Run one command in ``root`` on a POSIX host and stop its whole process group on timeout.
 
     Parameters
     ----------
-    command : list of str
-        Executable and arguments; the output of both streams goes to ``root / "vivado.log"``.
+    command : list[str]
+        Executable and arguments. Both streams go to the tool's log.
     root : Path
         Scratch working directory of the run.
     timeout : float
-        Wall-clock limit; when it passes, the command's process group receives SIGKILL.
+        Wall-clock limit after which the command's process group receives SIGKILL.
 
     Returns
     -------
-    str or None
-        None for exit status 0; otherwise why the command could not start, that it ran out of
-        time, or its exit status with the last 600 bytes of its output.
+    str | None
+        None for exit status 0. A failure identifies a launch error, a timeout
+        or the exit status with the first errors and final output from the tool.
     """
-    log = root / "vivado.log"
+    name = Path(command[0]).name
+    log = root / f"{name}.log"
+    # A process stopped by SIGKILL cannot remove its intermediate files.
+    environment = dict(os.environ, TMPDIR=str(root), TEMP=str(root), TMP=str(root))
     with log.open("wb") as output:
         try:
             process = subprocess.Popen(
-                command, cwd=root, stdout=output, stderr=subprocess.STDOUT, start_new_session=True
+                command,
+                cwd=root,
+                env=environment,
+                stdout=output,
+                stderr=subprocess.STDOUT,
+                start_new_session=True,
             )
         except OSError as error:
             return str(error)
@@ -59,12 +68,61 @@ def _execute(command: list[str], root: Path, timeout: float) -> str | None:
                 with suppress(ProcessLookupError):
                     os.killpg(process.pid, signal.SIGKILL)
                 process.wait()
-                return f"Vivado exceeded {timeout} seconds"
+                return f"{name.capitalize()} exceeded {timeout} seconds"
     if code == 0:
         return None
-    with log.open("rb") as log_file:
-        log_file.seek(max(0, log.stat().st_size - 600))
-        return f"Vivado exited {code}: {log_file.read().decode('utf-8', errors='replace').strip()}"
+    return f"{name.capitalize()} exited {code}: {vivado_log_excerpt(log)}"
+
+
+def run_hdl_batch(
+    executable: str | None,
+    inputs: Mapping[str, bytes],
+    arguments: Sequence[str],
+    reports: Sequence[str],
+    timeout_seconds: float,
+) -> tuple[str | None, dict[str, bytes]] | None:
+    """Run an HDL tool in a fresh directory and collect its reports even on failure.
+
+    The child uses the same directory for temporary files. Any intermediates
+    left behind on timeout are removed with the working directory.
+
+    Parameters
+    ----------
+    executable : str | None
+        Path returned by the caller's tool lookup, or None if unavailable.
+    inputs : Mapping[str, bytes]
+        File names and exact bytes to supply to the tool.
+    arguments : Sequence[str]
+        Tool arguments after the executable, passed without a shell.
+    reports : Sequence[str]
+        Files to retrieve. Include ``<executable name>.log`` for the combined output.
+    timeout_seconds : float
+        Wall-clock budget for the process group.
+
+    Returns
+    -------
+    tuple[str | None, dict[str, bytes]] | None
+        None if unavailable. Otherwise the failure diagnosis (None on success)
+        and every requested report that exists.
+
+    Raises
+    ------
+    ValueError
+        An input or report name is not a single file name.
+    """
+    if executable is None:
+        return None
+    tool = Path(executable).absolute()
+    for name in (*inputs, *reports):
+        if not name or Path(name).name != name or name == "..":
+            raise ValueError(f"Expected a single file name, got {name!r}")
+    with tempfile.TemporaryDirectory(prefix=f"scn-{tool.name}-route-") as scratch:
+        root = Path(scratch)
+        for name, content in inputs.items():
+            (root / name).write_bytes(content)
+        failure = _execute([str(tool), *arguments], root, timeout_seconds)
+        written = {name: (root / name).read_bytes() for name in reports if (root / name).is_file()}
+    return failure, written
 
 
 def vivado_arguments(arguments: Sequence[str]) -> list[str]:
@@ -91,28 +149,22 @@ def run_vivado(
 
     Parameters
     ----------
-    inputs : mapping of str to bytes
-        Files written into the scratch directory before the run, by name.
-    arguments : sequence of str
+    inputs : Mapping[str, bytes]
+        Files written into the scratch directory, keyed by a single file name.
+    arguments : Sequence[str]
         Arguments passed to the Tcl script after ``-tclargs``.
-    reports : sequence of str
-        Report names the script may write; each one present after the run is returned.
+    reports : Sequence[str]
+        Single file names the script may write. Each present report is returned.
     timeout_seconds : float
         Wall-clock limit of the run; the process group is stopped when it passes.
 
     Returns
     -------
-    tuple of (str or None, dict of str to bytes) or None
-        None when Vivado is not on the PATH; otherwise the failure diagnosis (None for exit
-        status 0) and the bytes of every report the run wrote.
+    tuple[str | None, dict[str, bytes]] | None
+        None when Vivado is absent from PATH. Otherwise the failure diagnosis
+        (None for exit status 0) and the bytes of every report the run wrote.
+        A non-zero exit includes up to 600 bytes of output, with errors first.
     """
-    tool = shutil.which("vivado")
-    if tool is None:
-        return None
-    with tempfile.TemporaryDirectory(prefix="scn-vivado-route-") as scratch:
-        root = Path(scratch)
-        for name, content in inputs.items():
-            (root / name).write_bytes(content)
-        failure = _execute([tool, *vivado_arguments(arguments)], root, timeout_seconds)
-        written = {name: (root / name).read_bytes() for name in reports if (root / name).is_file()}
-    return failure, written
+    return run_hdl_batch(
+        shutil.which("vivado"), inputs, vivado_arguments(arguments), reports, timeout_seconds
+    )
