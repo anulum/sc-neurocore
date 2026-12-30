@@ -11232,7 +11232,7 @@ Compute energy statistics and spectral gaps for an Ising model.
 - **__init__**(\*, backend, random_sample_count, seed)
   - Configure deterministic large-model sampling and backend choice.
 - **analyze**(model, samples)
-  - Analyze exhaustive, supplied, or deterministic random samples.
+  - Analyse exhaustive, supplied, or deterministic random samples.
 
 ### Class `EmbeddingAnalyzer`
 Estimate logical-to-physical embedding requirements.

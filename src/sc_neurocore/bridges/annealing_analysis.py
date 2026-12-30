@@ -81,7 +81,7 @@ class EnergyLandscape:
         model: IsingModel,
         samples: Sequence[Mapping[int, int]] | None = None,
     ) -> dict[str, Any]:
-        """Analyze exhaustive, supplied, or deterministic random samples.
+        """Analyse exhaustive, supplied, or deterministic random samples.
 
         Energies that differ by no more than the rounding of their sums belong to one level.
 
