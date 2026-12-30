@@ -9,11 +9,11 @@
 
 from __future__ import annotations
 
-import _ctypes
 import shutil
 from typing import Any
 
 import pytest
+from numpy.random import mtrand
 
 from sc_neurocore.accel.mojo.native_library import refusal_for_host
 from tests.bare_host import BareHost, bare_host
@@ -110,7 +110,7 @@ def test_a_file_that_does_not_fit_is_an_absent_lane(host: BareHost) -> None:
     with without_library_afterwards(host, "mojo") as library:
         library.write_bytes(b"not a shared library")
         damaged = host.run(_REPORT)
-        shutil.copy2(_ctypes.__file__, library)
+        shutil.copy2(str(mtrand.__file__), library)
         foreign = host.run(_REPORT)
     unloadable = "cannot be loaded on this host"
     unknown = unloadable if _refused_unread() else "was built from other sources"

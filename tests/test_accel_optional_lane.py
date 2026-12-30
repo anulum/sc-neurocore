@@ -13,13 +13,13 @@ dispatcher makes of its lanes is tested in ``test_dispatcher_lanes.py``.
 
 from __future__ import annotations
 
-import _ctypes
 import ctypes
 import shutil
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from numpy.random import mtrand
 
 from sc_neurocore.accel.native_kernel import open_native_kernel
 from sc_neurocore.accel.optional_lane import OptionalLane
@@ -31,7 +31,7 @@ def _opener(library: Path, opened: list[Path]) -> Callable[[], Callable[..., int
     def open_kernel() -> Callable[..., int]:
         opened.append(library)
         return open_native_kernel(
-            library, "PyInit__ctypes", [], build="make", restype=ctypes.c_void_p
+            library, "PyInit_mtrand", [], build="make", restype=ctypes.c_void_p
         ).require()
 
     return open_kernel
@@ -39,7 +39,7 @@ def _opener(library: Path, opened: list[Path]) -> Callable[[], Callable[..., int
 
 def test_a_library_is_opened_once_and_not_before_its_first_use(tmp_path: Path) -> None:
     """The kernel stays open when the file is gone."""
-    library = Path(shutil.copy2(_ctypes.__file__, tmp_path / "libkernel.so"))
+    library = Path(shutil.copy2(str(mtrand.__file__), tmp_path / "libkernel.so"))
     opened: list[Path] = []
     lane = OptionalLane("Go kernel library", _opener(library, opened))
     assert lane.opened is None
@@ -63,7 +63,7 @@ def test_a_library_that_is_built_later_is_found(tmp_path: Path) -> None:
         f"Go kernel library is unavailable. libkernel.so is not built. Run: cd {tmp_path} && make"
     )
     assert isinstance(refusal.value.__cause__, ImportError)
-    shutil.copy2(_ctypes.__file__, library)
+    shutil.copy2(str(mtrand.__file__), library)
     assert lane.load() is True
 
 

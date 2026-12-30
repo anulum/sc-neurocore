@@ -9,7 +9,6 @@
 
 from __future__ import annotations
 
-import _ctypes
 import shutil
 from contextlib import AbstractContextManager, nullcontext
 from itertools import pairwise
@@ -17,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from numpy.random import mtrand
 
 from sc_neurocore.accel.mojo.native_library import refusal_for_host
 from tests.bare_host import COMPILED_LANES, BareHost
@@ -108,7 +108,7 @@ def test_a_library_that_does_not_fit_is_an_absent_lane(
     with without_library_afterwards(host, lane) as library:
         library.write_bytes(b"not a shared library")
         damaged = dispatcher_report(host, "auto", "python", lane, calls=calls)
-        shutil.copy2(_ctypes.__file__, library)
+        shutil.copy2(str(mtrand.__file__), library)
         foreign = dispatcher_report(host, "auto", "python", lane, calls=calls)
     refused_unread = lane == "mojo" and refusal_for_host() is not None
     other = "cannot be loaded on this host" if refused_unread else "was built from other sources"

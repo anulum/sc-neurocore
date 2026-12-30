@@ -14,13 +14,13 @@ Julia bridge, a file in the place of a library, or a library built from a change
 
 from __future__ import annotations
 
-import _ctypes
 import math
 from pathlib import Path
 from types import ModuleType
 from typing import Any
 
 import pytest
+from numpy.random import mtrand
 
 from sc_neurocore.accel import sigmoid_rate, threshold_linear_rate
 from tests.engine_requirement import require_engine
@@ -190,7 +190,7 @@ def test_a_file_that_is_not_the_kernel_is_an_absent_backend(bare: RateUnitHost, 
     kind : str
         What lies in the place of the libraries.
     """
-    content = Path(_ctypes.__file__) if kind == "another library" else b"not a shared library"
+    content = Path(str(mtrand.__file__)) if kind == "another library" else b"not a shared library"
     with bare.libraries(content):
         _assert_absent(bare.report("auto", "python", "go", "mojo"), "go", "mojo")
 

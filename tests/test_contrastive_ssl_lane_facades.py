@@ -9,7 +9,6 @@
 
 from __future__ import annotations
 
-import _ctypes
 import ctypes
 import json
 import shutil
@@ -19,6 +18,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from numpy.random import mtrand
 
 from sc_neurocore.accel import contrastive_ssl as dispatch
 from sc_neurocore.accel.backend_selection import TABLE_RESOURCE, UNRECORDED, current_cpu
@@ -115,7 +115,7 @@ def test_a_library_that_does_not_fit_is_an_absent_lane(host: BareHost) -> None:
     with without_library_afterwards(host, "mojo") as library:
         library.write_bytes(b"not a shared library")
         damaged = _report(host)
-        shutil.copy2(_ctypes.__file__, library)
+        shutil.copy2(str(mtrand.__file__), library)
         foreign = _report(host)
     refused_unread = refusal_for_host() is not None
     other = "cannot be loaded on this host" if refused_unread else "was built from other sources"
