@@ -6,17 +6,20 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — required documentation scope guard
 
-"""Refuse docstring scope shrinkage and unenrolled changed Python source files."""
+"""Check the policy cohort and public documentation of changed Python files."""
 
 from __future__ import annotations
 
 import argparse
+import ast
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 import os
 from pathlib import Path
+import subprocess
 import sys
 
+from tools.docstring_declarations import missing_docstrings
 from tools.docstring_policy_git import (
     POLICY_PATH,
     baseline_commit,
@@ -25,7 +28,13 @@ from tools.docstring_policy_git import (
     explicit_baseline_commit,
     git_bytes,
 )
-from tools.docstring_policy_scope import PolicyError, compare_policies, parse_policy
+from tools.docstring_policy_scope import (
+    DocstringPolicy,
+    PolicyError,
+    compare_policies,
+    parse_policy,
+)
+from tools.host_limits import time_limit
 
 
 @dataclass(frozen=True)
@@ -40,30 +49,94 @@ class ScopeCheck:
     violations: tuple[str, ...]
 
 
+def _numpy_findings(root: Path, path: str, source: bytes) -> list[str]:
+    """Apply the full policy test's Ruff rules to the very bytes parsed from the index."""
+    command = [
+        sys.executable,
+        "-m",
+        "ruff",
+        "check",
+        "--isolated",
+        "--ignore-noqa",
+        "--no-cache",
+        "--config",
+        'lint.pydocstyle.convention = "numpy"',
+        "--select",
+        "D,E902",
+        "--quiet",
+        "--output-format",
+        "concise",
+        "--stdin-filename",
+        path,
+        "-",
+    ]
+    try:
+        result = subprocess.run(
+            command, cwd=root, input=source, capture_output=True, timeout=time_limit(600)
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise PolicyError(f"Could not run Ruff on {path}: {exc}") from exc
+    if result.returncode == 0:
+        return []
+    if result.returncode == 1 and result.stdout.strip():
+        return result.stdout.decode("utf-8", errors="replace").splitlines()
+    reason = result.stderr.decode("utf-8", errors="replace").strip()
+    raise PolicyError(f"Could not check {path} with Ruff: {reason}")
+
+
+def _declaration_violations(
+    root: Path, candidate: DocstringPolicy, baseline: DocstringPolicy, changed: set[str]
+) -> list[str]:
+    """Read the index so an unstaged correction cannot hide an invalid commit."""
+    violations: list[str] = []
+    for path, rule in candidate.files.items():
+        if (
+            path not in changed
+            and baseline.files.get(path) == rule
+            and candidate.minimum_chars == baseline.minimum_chars
+        ):
+            continue
+        try:
+            source = git_bytes(root, "show", f":{path}")
+            tree = ast.parse(source.decode("utf-8"), filename=path)
+        except (UnicodeDecodeError, SyntaxError) as exc:
+            raise PolicyError(f"Cannot parse policy source {path}: {exc}") from exc
+        missing = missing_docstrings(tree, rule, candidate.minimum_chars)
+        if missing:
+            violations.extend(f"{path}: {name}" for name in missing)
+        else:
+            violations.extend(_numpy_findings(root, path, source))
+    return violations
+
+
 def check_scope(
     root: Path, environment: Mapping[str, str] | None = None, since: str | None = None
 ) -> ScopeCheck:
-    """Compare working-tree rules to trusted Git history and changed source paths.
+    """Check the candidate policy and the declarations to which its rules now apply.
+
+    A new or amended rule also checks the enrolled file when only the policy
+    changed. Raising the minimum length therefore checks the whole cohort.
 
     Parameters
     ----------
     root : Path
         Exact repository root containing the candidate policy.
-    environment : mapping of str to str, optional
-        CI event environment; the actual process environment is used by default.
-    since : str, optional
+    environment : Mapping[str, str] | None, default=None
+        CI event environment. The default reads the process environment.
+    since : str | None, default=None
         Explicit local baseline revision, such as the base of a push, so that
         every Python file changed since it must be enrolled. Refused in CI.
 
     Returns
     -------
     ScopeCheck
-        Provenance and scope violations; native documentation checks are separate.
+        Provenance, scope, declaration and NumPy docstring violations.
 
     Raises
     ------
     PolicyError
-        If a required policy, Git query or CI provenance input is unavailable.
+        If the policy, Python source, Git history or CI inputs cannot be read,
+        or Ruff cannot complete its check.
     """
     root = root.resolve()
     actual = os.environ if environment is None else environment
@@ -84,6 +157,8 @@ def check_scope(
         source = root / relative
         if not source.is_file() or not source.resolve().is_relative_to(root):
             violations.append(f"Policy source is unavailable inside the repository: {relative}")
+    if not violations:
+        violations.extend(_declaration_violations(root, candidate, baseline, changed))
     return ScopeCheck(
         commit,
         baseline.sha256,
@@ -99,8 +174,8 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     Parameters
     ----------
-    argv : sequence of str, optional
-        CLI arguments; process arguments are used when omitted.
+    argv : Sequence[str] | None, default=None
+        Command arguments. The default reads the process arguments.
 
     Returns
     -------

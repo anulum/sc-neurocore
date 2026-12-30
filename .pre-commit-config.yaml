@@ -109,6 +109,12 @@ repos:
         language: system
         pass_filenames: false
         always_run: true
+      - id: engine-gate-inventory
+        name: engine requirements of binding tests
+        entry: python -m tests.engine_gate_inventory
+        language: system
+        pass_filenames: false
+        always_run: true
       - id: capability-manifest-drift
         name: capability manifest drift
         entry: python tools/capability_manifest.py --check

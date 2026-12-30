@@ -19,7 +19,7 @@ import sys
 
 import pytest
 
-from tests.test_engine_requirement_gate import _GUARDED_BINDING_FILES
+from tests.engine_gate_inventory import GUARDED_BINDING_FILES
 from tools.host_limits import time_limit
 
 _ROOT = Path(__file__).resolve().parents[1]
@@ -31,12 +31,15 @@ def _copy_engine_inventory(destination: Path) -> None:
     The copy holds what the gate module imports at collection, including
     ``tools/ci_workflow_inventory.py``, through which it reads the CI jobs.
     """
-    copied = set(_GUARDED_BINDING_FILES) | {
+    copied = set(GUARDED_BINDING_FILES) | {
+        "tests/engine_gate_inventory.py",
         "tests/test_engine_requirement_gate.py",
         "tests/engine_requirement.py",
         "tests/engine_gate_provenance.py",
         "tests/__init__.py",
         "tools/ci_workflow_inventory.py",
+        "tools/docstring_policy_git.py",
+        "tools/docstring_policy_scope.py",
     }
     for relative in copied:
         target = destination / relative
@@ -310,7 +313,7 @@ def test_real_repository_sweeps_accept_explicit_pytest_gate_inventory_change(
             1,
         )
     )
-    inventory = tmp_path / "tests/test_engine_requirement_gate.py"
+    inventory = tmp_path / "tests/engine_gate_inventory.py"
     inventory.write_text(
         inventory.read_text().replace('    "tests/test_bitstream_averager.py",\n', "", 1)
     )

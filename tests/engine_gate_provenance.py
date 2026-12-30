@@ -224,3 +224,62 @@ def gate_has_trusted_binding(tree: ast.Module, index: int, path: Path) -> bool:
         isinstance(argument, ast.Name)
         and bindings.get(argument.id) == "tests.engine_requirement.ENGINE_EXTENSION_MODULE"
     )
+
+
+def engine_call(node: ast.Call) -> str | None:
+    """Classify direct engine requirements and pytest's optional engine imports.
+
+    Parameters
+    ----------
+    node : ast.Call
+        Call expression before import binding checks.
+
+    Returns
+    -------
+    str | None
+        The gate name, or None for a call unrelated to the engine.
+    """
+    func = node.func
+    if (isinstance(func, ast.Name) and func.id == "require_engine") or (
+        isinstance(func, ast.Attribute) and func.attr == "require_engine"
+    ):
+        return "require_engine"
+    if (
+        isinstance(func, ast.Attribute)
+        and func.attr == "importorskip"
+        and node.args
+        and isinstance(node.args[0], ast.Constant)
+        and isinstance(node.args[0].value, str)
+        and node.args[0].value.split(".", 1)[0] == "sc_neurocore_engine"
+    ):
+        return "importorskip"
+    return None
+
+
+def module_gate(tree: ast.Module, index: int, path: Path | None) -> str | None:
+    """Identify an unconditional gate at module scope and verify its binding.
+
+    Parameters
+    ----------
+    tree : ast.Module
+        Parsed test module.
+    index : int
+        Position of the top-level statement in the module body.
+    path : Path | None
+        Source file for checking import provenance. None requests syntax alone.
+
+    Returns
+    -------
+    str | None
+        The gate name for a direct expression or assignment. Calls inside a
+        conditional, a function body or part of another expression do not qualify.
+    """
+    statement = tree.body[index]
+    if not isinstance(statement, (ast.Expr, ast.Assign, ast.AnnAssign)):
+        return None
+    if not isinstance(statement.value, ast.Call):
+        return None
+    kind = engine_call(statement.value)
+    if kind and path is not None and not gate_has_trusted_binding(tree, index, path):
+        return None
+    return kind

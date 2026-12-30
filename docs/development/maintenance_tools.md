@@ -191,16 +191,24 @@ through two committed gates:
   public Python files listed in `docs/docstring_policy.toml`.
 
 The required `python -m tools.docstring_policy_guard` command preserves the
-original Git policy cohort and documentation floor. Every added or modified
-tracked Python file and every nonignored untracked Python file must be enrolled,
-including tests, tooling and source roots outside the main package. Removing a
+original Git policy cohort and documentation floor. Every Python file added or
+modified in the Git index must be enrolled, including tests, tools and source
+roots outside the main package. Untracked files enter the check when staged. Removing a
 file while lowering its declared count, reducing the minimum length or adding
 missing-symbol allowances fails the guard. An enrolled file's row may leave the
 policy only in the commit that deletes the file from the index; a file deleted
 only in the working tree still counts as present, and a rename is a deletion of
 the old path and an addition of the new one, which must be enrolled. Policy
-sources must exist inside the repository. Scope acceptance is separate from
-native documentation acceptance.
+sources must exist inside the repository.
+
+The guard reads the staged source for each changed file. It checks the module,
+public classes, their direct public methods and public functions, including
+asynchronous definitions. Overload signatures share the implementation's
+docstring. The guard reports a file and declaration when the docstring is
+missing or too short after trimming. Adding or changing a policy entry also
+checks the source it names. Raising the minimum checks every enrolled file.
+The guard then sends those same staged bytes to Ruff for the NumPy rules
+below. An edit left unstaged cannot repair the staged source.
 
 Locally the baseline is committed `HEAD`, or the commit named by `--since REV`
 or by the `SC_NEUROCORE_POLICY_BASELINE` variable. The variable reaches every
@@ -235,6 +243,22 @@ python -m tools.docstring_policy_guard
 PYTHONPATH=src:. python -m pytest tests/test_public_docstring_policy.py -q
 PYTHONPATH=src:. python -m pytest tests/test_tools/test_strict_typing_docstring_policy.py -q
 ```
+
+### Engine requirements of binding tests
+
+The `engine-gate-inventory` hook compares tracked Python test modules under
+`tests/` with `GUARDED_BINDING_FILES` in `tests/engine_gate_inventory.py`.
+Run `python -m tests.engine_gate_inventory` at the repository root to check
+the index. The command parses test sources without importing the engine or
+running pytest. It also runs on commits that only delete files.
+
+An unconditional call to the maintained `require_engine` at module level
+counts, either on its own or as the value of an assignment. Calls inside a
+function or a conditional do not count. Check the listed differences before
+editing the inventory. Restore an accidentally removed gate. For an intended
+change, update the paths and `EXPECTED_BINDINGS` together. The tests in
+`tests/test_engine_requirement_gate.py` also check that the gate runs before
+any import that needs it.
 
 ### Go documentation measurement
 

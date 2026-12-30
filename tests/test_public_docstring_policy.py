@@ -14,6 +14,9 @@ import ast
 from pathlib import Path
 import subprocess
 import sys
+
+from tools.docstring_declarations import missing_docstrings, public_definitions
+from tools.docstring_policy_scope import FilePolicy
 from tools.host_limits import time_limit
 
 if sys.version_info >= (3, 11):
@@ -24,38 +27,6 @@ else:
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DOCSTRING_POLICY = REPO_ROOT / "docs" / "docstring_policy.toml"
-_DocumentedNode = ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef
-
-
-def _is_overload_stub(node: _DocumentedNode) -> bool:
-    """Say whether a function is a ``typing.overload`` signature, documented by its implementation."""
-    return any(
-        (isinstance(d, ast.Name) and d.id == "overload")
-        or (isinstance(d, ast.Attribute) and d.attr == "overload")
-        for d in node.decorator_list
-    )
-
-
-def _public_definitions(tree: ast.Module) -> list[tuple[str, _DocumentedNode]]:
-    """Collect top-level public declarations and direct public class methods.
-
-    ``typing.overload`` signatures are skipped: the implementation that follows
-    them carries the docstring.
-    """
-    definitions: list[tuple[str, _DocumentedNode]] = []
-
-    for node in tree.body:
-        if isinstance(node, ast.ClassDef) and not node.name.startswith("_"):
-            definitions.append((node.name, node))
-            for item in node.body:
-                if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                    if not item.name.startswith("_") and not _is_overload_stub(item):
-                        definitions.append((f"{node.name}.{item.name}", item))
-        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            if not node.name.startswith("_") and not _is_overload_stub(node):
-                definitions.append((node.name, node))
-
-    return definitions
 
 
 def test_overload_signatures_are_documented_by_their_implementation() -> None:
@@ -71,9 +42,9 @@ def test_overload_signatures_are_documented_by_their_implementation() -> None:
         "    def f(self, x):\n"
         "        return x\n"
     )
-    names = [name for name, _ in _public_definitions(tree)]
+    names = [name for name, _ in public_definitions(tree)]
     assert names == ["G", "G.f"]
-    (implementation,) = [node for name, node in _public_definitions(tree) if name == "G.f"]
+    (implementation,) = [node for name, node in public_definitions(tree) if name == "G.f"]
     assert ast.get_docstring(implementation) is None
 
 
@@ -94,19 +65,12 @@ def test_scoped_public_python_files_have_maintained_docstrings() -> None:
         path = REPO_ROOT / entry["path"]
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
 
-        module_doc = ast.get_docstring(tree)
-        if entry.get("require_module_docstring", True) and (
-            module_doc is None or len(module_doc.strip()) < min_chars
-        ):
-            violations.append(f"{entry['path']}: module docstring")
-
-        allowed_missing = set(entry.get("allow_missing", []))
-        for name, node in _public_definitions(tree):
-            if name in allowed_missing:
-                continue
-            doc = ast.get_docstring(node)
-            if doc is None or len(doc.strip()) < min_chars:
-                violations.append(f"{entry['path']}: {name}")
+        rule = FilePolicy(
+            entry.get("require_module_docstring", True), frozenset(entry.get("allow_missing", []))
+        )
+        violations.extend(
+            f"{entry['path']}: {name}" for name in missing_docstrings(tree, rule, min_chars)
+        )
 
     assert violations == []
 

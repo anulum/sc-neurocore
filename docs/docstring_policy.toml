@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7092
+expected_file_count = 7095
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -5746,7 +5746,15 @@ rationale = "Native Git documentation scope, threshold and CI provenance contrac
 
 [[file]]
 path = "tools/docstring_policy_guard.py"
-rationale = "Native Git documentation scope, threshold and CI provenance contracts."
+rationale = "Check the Git baseline, policy scope and documentation of staged Python declarations."
+
+[[file]]
+path = "tools/docstring_declarations.py"
+rationale = "The commit hook and the full policy test use the same public declarations and length rules."
+
+[[file]]
+path = "tests/test_tools/test_commit_checks.py"
+rationale = "Real Git changes that expose missing declarations or a stale list of engine tests."
 
 [[file]]
 path = "tests/docstring_policy_guard_support.py"
@@ -6416,7 +6424,11 @@ rationale = "Engine import gate and the resolver of the installed engine files t
 
 [[file]]
 path = "tests/test_engine_requirement_gate.py"
-rationale = "Engine import gate behaviour, gate dominance sweep and the pinned inventory of gated binding tests."
+rationale = "Engine import behaviour, import order and the independent sweep of binding tests."
+
+[[file]]
+path = "tests/engine_gate_inventory.py"
+rationale = "Compare the reviewed binding tests with the engine requirements in the Git index."
 
 [[file]]
 path = "tests/test_coverage_gate_contract.py"

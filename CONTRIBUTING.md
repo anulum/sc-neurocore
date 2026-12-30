@@ -89,7 +89,7 @@ and the push base are both read against the merge base of `HEAD` with the branch
 | **spdx-guard** | SPDX license headers on all source files |
 | **frontend** | For a change under `studio/frontend/`, check the accepted coverage floors against Git history, run lint and TypeScript, then run Vitest over related tests. Missing Node, npm or npx fails the gate. |
 | **pytest** | The whole suite with the coverage floor, only with `--full-suite` (`make preflight-full`); the current test count is in the generated [capability snapshot](docs/_generated/capability_snapshot.md) |
-| **docstring-scope-range** | Every Python file changed since the push base is enrolled in the docstring policy, as the hosted push check requires |
+| **docstring-scope-range** | Every Python file changed since the push base has a policy entry and documents its public declarations to the required minimum length |
 | **pre-commit-range** | The pre-commit hooks over the files changed since the push base, or over all files when a hook configuration changed; the hooks that compare with a baseline, such as the Go and Rust documentation ratchets, compare with the push base. Both range gates refuse a checkout with uncommitted or untracked changes, because the hooks read the working tree and a push sends only commits |
 
 ```bash
@@ -138,6 +138,13 @@ them. Compatibility aliases must point to the canonical documented identity
 and must not create duplicate scientific provenance.
 
 ### Testing
+
+Before committing Python changes, stage the source and its entry in `docs/docstring_policy.toml`.
+The `docstring-policy-scope` hook reports missing or short docstrings by file and public name,
+then checks the staged documentation against Ruff's NumPy rules.
+If a test starts or stops calling `require_engine()` at module level, update the list and count in
+`tests/engine_gate_inventory.py` in the same commit. Keep the list in step with file moves and deletions.
+Run `pre-commit run engine-gate-inventory` to check the staged tests without loading the engine.
 
 - All new Rust code must include tests in `engine/tests/` or inline `#[cfg(test)]` modules.
 - All new Python APIs must have pytest coverage in `tests/`.
