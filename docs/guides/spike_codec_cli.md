@@ -766,30 +766,51 @@ python -I -B examples/spike_log_recording.py "$DELIVERY" "$PLAN" replay.sc-codec
   --verify-report replay.json --decoder python --logical-payload events.bin > verified.json
 ```
 
-After successful verification, open the result in an environment with the
-Spike Log Python package installed. Pass the entire original unit inventory,
-including units that did not fire.
+Use the two files from the same successful verification. The example reads
+at most 16 MiB plus one byte to detect an oversized payload. With the
+standard library alone it shows the first raw record. For a full decode,
+run the same block in the environment where you installed Spike Log.
+SC-NeuroCore and Spike Log can use different Python versions. Only
+`verified.json` and `events.bin` are needed for this step.
 
 ```python
 import hashlib
 import json
+import struct
+from importlib.util import find_spec
 from pathlib import Path
 
-from spike_log import decode_logical_records
-
 verified = json.loads(Path("verified.json").read_bytes())
+if verified["verified"] is not True:
+    raise ValueError("Check the recording before reading its events")
 report = verified["report"]
-payload = Path("events.bin").read_bytes()
-assert hashlib.sha256(payload).hexdigest() == verified["logical_payload_sha256"]
-events = decode_logical_records(
-    payload,
-    event_count=report["selected_events"],
-    unit_ids=tuple(report["unit_ids"]),
-    max_events=1 << 20,
-    max_payload_bytes=16 << 20,
-    max_units=65535,
-)
-print(events[0].tick, events[0].unit_id)
+count = report["selected_events"]
+limit = 16 << 20
+if type(count) is not int or not 1 <= count <= limit // 16:
+    raise ValueError("Expected between 1 and 1048576 timed events")
+with Path("events.bin").open("rb") as stream:
+    payload = stream.read(16 * count + 1)
+if len(payload) != 16 * count:
+    raise ValueError("Expected one complete record per event")
+if hashlib.sha256(payload).hexdigest() != verified["logical_payload_sha256"]:
+    raise ValueError("The payload differs from the verified recording")
+
+if find_spec("spike_log") is None:
+    tick, unit = struct.unpack_from("<qQ", payload)
+    print("First raw record", tick, unit)
+else:
+    from spike_log import decode_logical_records
+
+    events = decode_logical_records(
+        payload,
+        event_count=count,
+        unit_ids=tuple(report["unit_ids"]),  # Include the units that did not fire.
+        max_events=1 << 20,
+        max_payload_bytes=limit,
+        max_units=65535,
+    )
+    print("Spike Log decoded", len(events), "events")
+    print(events[0].tick, events[0].unit_id)
 ```
 
 Each 16-byte record holds a little-endian signed 64-bit absolute tick

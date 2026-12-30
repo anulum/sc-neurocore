@@ -117,6 +117,7 @@ GUIDES = (
     "FOR_RESEARCH_LABS.md",
     "alternative_paths.md",
     "async_aer_hdl.md",
+    "bci_codec.md",
     "carbon_sustainability.md",
     "compiler_intelligence.md",
     "dvs_pipeline.md",
@@ -133,6 +134,7 @@ GUIDES = (
     "research_platforms.md",
     "riscv_integration.md",
     "side_channel_encoding.md",
+    "spike_codec_cli.md",
     "static_analysis_guide.md",
     "stochastic_source_emitters.md",
     "studio.md",
@@ -155,7 +157,7 @@ def run_page(page: Path, folder: Path) -> subprocess.CompletedProcess[str]:
     page : Path
         The tutorial or guide.
     folder : Path
-        Empty folder in which the examples run.
+        Working directory with any files the reader supplies.
 
     Returns
     -------
@@ -197,8 +199,17 @@ def test_a_page_runs_from_top_to_bottom(name: str, tmp_path: Path) -> None:
         if f'"{program}"' in text and shutil.which(program) is None:
             pytest.skip(f"the page starts {program}")
     assert len(EXAMPLE.findall(text)) == len(
-        re.findall(r"^\s*(?:`{3,}|~{3,})\s*(?:python|py)\b", text, re.M | re.I)
+        re.findall(r"^[ \t]*(?:`{3,}|~{3,})[ \t]*(?:python|py)\b", text, re.M | re.I)
     )
+    if name == "guides/bci_codec.md":
+        from tests.codec_guide_inputs import write_electrode_recording
+
+        write_electrode_recording(tmp_path)
+    elif name == "guides/spike_codec_cli.md":
+        from tests.codec_guide_inputs import write_verified_events, write_waveform_outputs
+
+        write_verified_events(tmp_path)
+        write_waveform_outputs(tmp_path)
     ended = run_page(DOCUMENTS / name, tmp_path)
     assert ended.returncode == 0, ended.stdout + ended.stderr
 

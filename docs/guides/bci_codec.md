@@ -177,29 +177,44 @@ usable. Invalid coded content stops decoding until `reset()`. Call
 `reset()` on both endpoints at a shared stream boundary. For a lost
 packet, discard the old sequence and agree on a new boundary.
 
-An engine wheel built with the Cargo `gpu` feature also accepts
-`backend="gpu"` on the waveform encoder. It needs exactly one group per
+Build the Python engine wheel with its default Cargo features and `gpu`
+to use `backend="gpu"` on the waveform encoder. It needs exactly one group per
 channel and a positive `gpu_max_samples`. Windows may contain fewer rows
 than that capacity, including the final short window. The GPU produces the
 same bytes as the CPU encoder for those groups. Decode on Rust CPU or with
 the Python reference.
 
+On a CPU alone, the 64 channels can share one group to save memory. Each
+group needs its own tables of ADC levels. When the engine provides the GPU
+encoder, the example uses 64 groups on both devices, compares each packet
+byte for byte and decodes the GPU packet. Opening the encoder checks that
+the host has a suitable adapter.
+
 ```python
 import numpy as np
-from sc_neurocore.spike_codec import LosslessStreamDecoder, LosslessStreamEncoder
+from sc_neurocore.spike_codec import LosslessStreamDecoder, LosslessStreamEncoder, probe_codec
 
 gpu_windows = [
     np.arange(rows * 64, dtype=np.int16).reshape(rows, 64)
     for rows in (173, 20, 3)
 ]
-encoder = LosslessStreamEncoder(
-    64, adc_bits=16, groups=64, backend="gpu", gpu_max_samples=173
-)
-decoder = LosslessStreamDecoder(64, adc_bits=16, groups=64, backend="rust")
-adapter_name, graphics_api = encoder.device
+use_gpu = "gpu" in probe_codec("lossless_stream").encoder_only_backends
+groups = 64 if use_gpu else 1
+cpu_encoder = LosslessStreamEncoder(64, adc_bits=16, groups=groups)
+stream_encoder = cpu_encoder
+if use_gpu:
+    stream_encoder = LosslessStreamEncoder(
+        64, adc_bits=16, groups=groups, backend="gpu", gpu_max_samples=173
+    )
+    adapter_name, graphics_api = stream_encoder.device
+    print(adapter_name, graphics_api)
+
+stream_decoder = LosslessStreamDecoder(64, adc_bits=16, groups=groups)
 for window in gpu_windows:  # At most 173 rows by 64 channels per packet.
-    packet = encoder.encode(window)
-    assert (decoder.decode(packet, len(window)) == window).all()
+    packet = stream_encoder.encode(window)
+    if use_gpu and packet != cpu_encoder.encode(window):
+        raise ValueError("The GPU and CPU packets differ")
+    np.testing.assert_array_equal(stream_decoder.decode(packet, len(window)), window, strict=True)
 ```
 
 For Rust callers, `codecs::waveform_stream_gpu::GpuStreamEncoder` accepts

@@ -18,8 +18,38 @@ import pytest
 
 from sc_neurocore.bci_studio.bci_studio import SpikeCodec
 from sc_neurocore.cli import main
+from tests.codec_guide_inputs import write_verified_events
+from tests.test_docs_tutorials_in_order import run_page
 
 GUIDE = Path(__file__).resolve().parents[1] / "docs/guides/spike_codec_cli.md"
+
+
+@pytest.mark.parametrize(
+    ("reorder", "reason"),
+    [
+        (False, "Expected one complete record per event"),
+        (True, "The payload differs from the verified recording"),
+    ],
+)
+def test_guide_refuses_changed_events(tmp_path: Path, reorder: bool, reason: str) -> None:
+    """Reject both a short file and a swap of two simultaneous events before the preview.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Directory for the verified recording and its extracted events.
+    reorder : bool
+        Exchange the first two 16-byte records or truncate the last one.
+    reason : str
+        Diagnostic for the failed check.
+    """
+    write_verified_events(tmp_path)
+    payload = tmp_path / "events.bin"
+    data = payload.read_bytes()
+    payload.write_bytes(data[16:32] + data[:16] + data[32:] if reorder else data[:-1])
+    ended = run_page(GUIDE, tmp_path)
+    assert ended.returncode == 1
+    assert ended.stderr.rstrip().endswith(f"ValueError: {reason}")
 
 
 def test_recording_guide_keeps_inputs_and_earlier_outputs(

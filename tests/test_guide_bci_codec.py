@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — BCI and spike codec documentation examples
 
-"""Exercise the CPU examples in the BCI guide and spike codec API reference."""
+"""Exercise the BCI guide and spike codec API reference on the installed backends."""
 
 from pathlib import Path
 import re
@@ -16,7 +16,9 @@ import wave
 import numpy as np
 import pytest
 
+from sc_neurocore.spike_codec import LosslessStreamDecoder, probe_codec
 from sc_neurocore.spike_codec.waveform_stream import detect_adc_bits
+from tests.codec_guide_inputs import write_electrode_recording
 
 DOCS = Path(__file__).resolve().parents[1] / "docs"
 
@@ -28,25 +30,35 @@ def _examples(page: str) -> list[str]:
 
 
 def test_bci_recording_examples(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Encode a quiet start, a wider signal, a PCM recording and a short raster frame."""
-    monkeypatch.chdir(tmp_path)
-    samples = np.zeros((2423, 2), dtype="<i2")
-    samples[111, 0] = -12000  # Inside the default 2,000-sample warm-up.
-    samples[2207, 1] = -16000
-    samples[2405, 0] = -12000  # Inside the final 23-row packet.
-    with wave.open("recording.wav", "wb") as recording:
-        recording.setparams((2, 2, 20000, 0, "NONE", ""))
-        recording.writeframes(samples.tobytes())
+    """Encode a quiet start, a wider signal, a PCM recording and a short raster frame.
 
-    blocks = _examples("guides/bci_codec.md")
-    cpu = [block for block in blocks if 'backend="gpu"' not in block]
-    assert len(blocks) - len(cpu) == 1
+    Parameters
+    ----------
+    tmp_path : Path
+        Directory for the electrode recording and the examples in reading order.
+    monkeypatch : pytest.MonkeyPatch
+        Run the examples beside their input files and restore the working directory.
+    """
+    monkeypatch.chdir(tmp_path)
+    write_electrode_recording(tmp_path)
     script = tmp_path / "recording.py"
-    script.write_text("\n".join(cpu), encoding="utf-8")
+    script.write_text("\n".join(_examples("guides/bci_codec.md")), encoding="utf-8")
     session = runpy.run_path(str(script))
 
     windows = session["windows"]
     assert detect_adc_bits(windows[0]) < detect_adc_bits(np.concatenate(windows))
+    available = probe_codec("lossless_stream")
+    cpu = "rust" if "rust" in available.backend_choices else "python"
+    assert session["stream_decoder"].backend == cpu
+    expected = "gpu" if "gpu" in available.encoder_only_backends else cpu
+    encoder = session["stream_encoder"]
+    assert encoder.backend == expected
+    encoder.reset()
+    decoder = LosslessStreamDecoder(64, adc_bits=16, groups=64 if expected == "gpu" else 1)
+    tail_window = session["gpu_windows"][-1]
+    np.testing.assert_array_equal(
+        decoder.decode(encoder.encode(tail_window), len(tail_window)), tail_window, strict=True
+    )
     np.testing.assert_array_equal(session["decoded"].waveform, session["raw_int16"])
     assert session["suggested"] == "predictive"
     assert session["recommended"].predictor == "ema"
