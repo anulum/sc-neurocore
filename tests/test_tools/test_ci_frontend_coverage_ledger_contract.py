@@ -122,7 +122,7 @@ def test_the_package_script_tests_the_checker_then_measures_then_checks() -> Non
 
 
 def test_vitest_writes_the_summary_the_checker_reads() -> None:
-    """The base Vitest configuration measures the source with v8 into the folder the script reads."""
+    """Check the V8 report location and the serial runner for worker-backed job tests."""
     config = (FRONTEND / "vitest.config.ts").read_text(encoding="utf-8")
     for fragment in (
         'provider: "v8"',
@@ -140,6 +140,7 @@ def test_vitest_writes_the_summary_the_checker_reads() -> None:
     native = (FRONTEND / "vitest.candidates.config.ts").read_text(encoding="utf-8")
     for case in (
         "src/candidateCatalogue.test.ts",
+        "src/candidateJobs.test.ts",
         "src/components/CandidateCatalogueStart.test.tsx",
         "src/components/CandidatePanel.test.tsx",
         "e2e/candidate-jobs-live.test.tsx",
@@ -149,6 +150,12 @@ def test_vitest_writes_the_summary_the_checker_reads() -> None:
         "src/components/GraphJobsPanel.test.tsx",
     ):
         assert f'"{case}"' in native
+    # The job parser starts real supervised workers. The serial project must run
+    # it once even when the ordinary browser tests have no Python environment.
+    cases = native.partition("export const nativeCandidateTests = [")[2].partition("];")[0]
+    reader = '"src/candidateJobs.test.ts"'
+    assert reader in config
+    assert cases.count(reader) == native.count(reader) == 1
     scope = (FRONTEND / "scripts" / "coverage-scope.ts").read_text(encoding="utf-8")
     for fragment in (
         'const executableSource = "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}";',

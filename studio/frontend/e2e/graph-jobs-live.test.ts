@@ -7,12 +7,17 @@
 // SC-NeuroCore — Graph client through real HTTP and supervised workers
 // @vitest-environment happy-dom
 
+import { createHash } from "node:crypto";
 import { Window } from "happy-dom";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 import { cancelGraphJob, downloadGraphJobArtifact, getGraphJob, listGraphJobs, prepareGraphJob, submitGraphJob } from "../src/api/graphJobsApi";
 import { setStudioAuthToken } from "../src/api/http";
 import type { NetworkGraph } from "../src/api/types";
-import { graphJobActive, type GraphJob } from "../src/graphJobs";
+import { graphJobActive, parseGraphJob, type GraphJob } from "../src/graphJobs";
+import { graphWorkspaceId, loadGraphJobRecovery, prepareGraphJobRecovery, storeGraphJobRecovery } from "../src/graphJobRecovery";
+import { parseGraphJobResult } from "../src/graphJobResult";
+import { readGraphJobSavedInput } from "../src/graphJobSavedInput";
+import corpus from "../src/test-data/graphJobContract.json";
 import { startCandidateTestServer, type CandidateTestServer } from "../src/candidateTestServer";
 import { hostTime } from "../src/hostTime";
 
@@ -99,6 +104,52 @@ it("prepares without allocation, submits exact captured bytes and recovers the s
     .rejects.toThrow("This submission was already used for another network. Start the run again.");
   expect(await listGraphJobs("local")).toHaveLength(before.length + 1);
   await expect(listGraphJobs("another-actor")).rejects.toThrow("Invalid graph job record or actor");
+});
+
+it("replays the recorded network from retained input through validation, history and worker output", async () => {
+  const workspace = graphWorkspaceId();
+  // The Python submission contains 20.0 where a new browser request sends
+  // 20. These produce the same network but distinct retained request bytes.
+  expect(JSON.parse(corpus.request_text)).toStrictEqual(corpus.request);
+  expect(createHash("sha256").update(corpus.request_text).digest("hex")).toBe(corpus.validation.request_sha256);
+  const response = await fetch("/api/graph/jobs/validate", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: corpus.request_text,
+  });
+  expect(response.status).toBe(200);
+  const validation: unknown = await response.json();
+  expect(validation).toStrictEqual(corpus.validation);
+  const submission = { requestJson: corpus.request_text, retryKey: "graph-contract-replay", validation };
+  storeGraphJobRecovery(workspace, {
+    schema_version: "studio.graph.job-recovery.v1", owner: "local", selectedJobId: null, submission,
+  });
+  const saved = loadGraphJobRecovery(workspace, "local")?.submission;
+  if (!saved) throw new Error("The graph submission was lost.");
+  const restored = await prepareGraphJobRecovery(saved);
+  expect(restored.request.json).toBe(corpus.request_text);
+  const fresh = await prepareGraphJob(readGraphJobSavedInput(corpus.request));
+  expect(fresh.request.inputKey).toBe(restored.request.inputKey);
+  expect(fresh.identity.graph_sha256).toBe(restored.identity.graph_sha256);
+  expect(fresh.identity.request_seal_sha256).toBe(restored.identity.request_seal_sha256);
+  expect(fresh.identity.request_sha256).not.toBe(restored.identity.request_sha256);
+  expect(fresh.identity.submission_sha256).not.toBe(restored.identity.submission_sha256);
+  const receipt = await submitGraphJob(restored, "local", saved.retryKey);
+  const completed = await settled(receipt.job.job_id);
+  expect(completed.status).toBe("completed");
+  expect(completed.admission).toStrictEqual(corpus.completed.admission);
+  const entry = (await listGraphJobs("local")).find((job) => job.job_id === completed.job_id);
+  expect(entry).toMatchObject({ admission: completed.admission, status: "completed", result: null });
+
+  const retry = await submitGraphJob(restored, "local", saved.retryKey);
+  expect(retry.job.job_id).toBe(completed.job_id);
+  await expect(submitGraphJob(fresh, "local", saved.retryKey))
+    .rejects.toThrow("This submission was already used for another network. Start the run again.");
+
+  const recordedJob = await parseGraphJob(corpus.completed, "alice");
+  const recorded = await parseGraphJobResult(new TextEncoder().encode(corpus.artifact_text), recordedJob);
+  const { result } = await downloadGraphJobArtifact(completed);
+  // Interpreter and package versions can change between captures. Compare
+  // the full scientific payload independently of that runtime fingerprint.
+  expect(result).toStrictEqual({ ...recorded, execution: { ...recorded.execution, runtime: result.execution.runtime } });
 });
 
 it("stops malformed, changed-input, aborted and switched-account submissions before allocation", async () => {

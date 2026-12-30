@@ -32,6 +32,7 @@ export default defineConfig({
       ...configDefaults.exclude,
       "e2e/**",
       "src/candidateCatalogue.test.ts",
+      "src/candidateJobs.test.ts",
       "src/components/CandidateCatalogueStart.test.tsx",
       "src/components/CandidatePanel.test.tsx",
       "src/components/GraphJobsPanel.test.tsx",

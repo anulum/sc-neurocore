@@ -176,9 +176,26 @@ authored reason and a `null` `final_state`. Its reference tests fail, and the re
 candidate and digest so the author can repair that proposal. Corrupt canonical
 resources and internal engine faults fail the job; synchronous diff faults remain server errors.
 
-The reference tests are the author's proposals. Running them shows that the
-candidate does what its author says; it is not an independent check against
-the cited source.
+A reference test compares measured values with the author's proposed
+bounds. Give each quantity a `min`, a `max` or both. The endpoints count.
+For a spike-count check alone, omit `final_state`. If present, it must
+name at least one variable and its bounds. A null value is a validation
+error, reported before Studio starts the job.
+
+Studio checks that each reported quantity appears once with the proposed
+bounds and that the measurements support the verdict. The review must
+include state variable names and finite initial values. A completed run
+must report the value of every state variable the test checks, even when
+that value falls outside the bounds. If the run diverged or the test named
+a quantity outside the model state, the comparison fails and its observation
+is `null`. The panel shows **not measured** for this quantity and reports
+the step if the run diverged. It marks a value **outside bounds** only
+when a measurement exists and misses the specified limits.
+
+For a simulation, Studio checks spike order and range, trace lengths
+and state names. It compares the last sample with the final state only
+when the sampling interval includes the last step. If a stored result contradicts the job or its
+measurements, **Candidate jobs** reports the problem.
 
 ## The review packet
 
@@ -190,6 +207,14 @@ them, and what the packet does not establish:
 - catalogue promotion;
 - independent validation against the cited source;
 - any fixed-point, RTL or co-simulation evidence.
+
+A new packet sets `reference_tests_passed` to `true` only if the author
+supplied at least one test and every test passed. With an empty
+`reference_tests` list you can still export a packet for review. Studio
+shows **No reference tests were supplied.** Older packets may contain
+`true` for an empty list. Studio shows the same message when you reopen
+one and preserves the original bytes on export. When reading a packet in
+another tool, check the list before interpreting the flag.
 
 The packet is bound under one `packet_sha256`, and the candidate under its own
 `candidate_sha256`.
@@ -207,12 +232,15 @@ name, canonical candidate digest, exact ordered request digest, and projected
 model steps (the simulation length or the sum of every reference-test length).
 The original numerical profile, seed and magnitude conventions are preserved.
 
-**Candidate jobs** lists the current actor's latest jobs; **Refresh candidate
-jobs** recovers history after reconnecting or reopening the browser. Select a
-stored job to recover its result. Editing or importing a different draft does
-not rename the selected job or change its input identity. **Export review
-packet** downloads that selected review's stored bytes under its original
-candidate name. The request, candidate and result are also downloadable as
+**Candidate jobs** lists your latest jobs. Choose **Refresh candidate
+jobs** after reconnecting or reopening the browser. Select a stored job to
+recover its result. When Studio sees that the job has finished, it updates the
+row in the list. A delayed list response cannot mark that job as running
+again.
+
+Editing or importing a different draft keeps the selected job's original name
+and input identity. **Export review packet** downloads that selected review's
+stored bytes under its original candidate name. The request, candidate and result are also downloadable as
 `request.json`, `candidate.json` and `result.json` once declared by the job.
 
 **Cancel candidate job** requests a supervisor stop. `cancelling` means the

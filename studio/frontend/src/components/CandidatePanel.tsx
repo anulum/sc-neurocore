@@ -298,14 +298,19 @@ export default function CandidatePanel() {
         {packet !== null && (
           <div>
             <p style={{ margin: 0 }}>
-              Reference tests {packet.reference_tests_passed ? "passed" : "failed"}. Packet
-              {" "}{packet.packet_sha256.slice(0, 16)}…
+              {packet.reference_tests.length === 0
+                ? "No reference tests were supplied."
+                : packet.reference_tests_passed ? "Reference tests passed." : "Reference tests failed."}
+              {" "}Packet {packet.packet_sha256.slice(0, 16)}…
             </p>
             <ul style={{ margin: 0, paddingLeft: 16 }}>
               {packet.reference_tests.map((test) => (
                 <li key={test.name}>
                   {test.name}: {test.passed ? "passed" : "failed"}
-                  {test.checks.map((check) => ` · ${check.quantity} ${String(check.observed)}${check.held ? "" : " (outside bounds)"}`).join("")}
+                  {test.diverged_at_step !== null && ` · diverged at step ${test.diverged_at_step}`}
+                  {test.checks.map((check) => check.observed === null
+                    ? ` · ${check.quantity} not measured`
+                    : ` · ${check.quantity} ${check.observed}${check.held ? "" : " (outside bounds)"}`).join("")}
                 </li>
               ))}
             </ul>

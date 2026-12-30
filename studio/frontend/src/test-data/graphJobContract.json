@@ -199,6 +199,7 @@
     ],
     "seed": 42
   },
+  "request_text": "{\"dt\":0.1,\"duration\":20.0,\"populations\":[{\"count\":2,\"drive\":{\"current\":2.0,\"kind\":\"constant\"},\"id\":\"e\",\"label\":\"e\",\"model\":\"SCLapicqueLIFNeuron\",\"neuron_type\":\"excitatory\",\"params\":{\"tau\":10.0},\"position\":{\"x\":0.0,\"y\":20.0},\"type\":\"population\"},{\"count\":1,\"drive\":{\"kind\":\"poisson\",\"rate_hz\":100.0,\"seed\":9,\"weight\":1.0},\"id\":\"i\",\"label\":\"i\",\"model\":\"SCLapicqueLIFNeuron\",\"neuron_type\":\"inhibitory\",\"params\":{\"tau\":15.0},\"position\":{\"x\":100.0,\"y\":20.0},\"type\":\"population\"},{\"count\":1,\"drive\":{\"kind\":\"none\"},\"id\":\"disconnected\",\"label\":\"disconnected\",\"model\":\"SCLapicqueLIFNeuron\",\"neuron_type\":\"excitatory\",\"params\":{},\"position\":{\"x\":200.0,\"y\":20.0},\"type\":\"population\"}],\"projections\":[{\"delay\":0.2,\"id\":\"ei\",\"probability\":0.5,\"rule\":\"random\",\"seed\":123,\"source\":\"e\",\"target\":\"i\",\"weight\":10.0},{\"delay\":0.0,\"id\":\"ie\",\"rule\":\"all_to_all\",\"source\":\"i\",\"target\":\"e\",\"weight\":-8.0}],\"seed\":42}",
   "schema_version": "studio.graph.http-contract-fixture.v1",
   "validation": {
     "execution_mode": "async_job",

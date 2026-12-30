@@ -166,8 +166,8 @@ export async function parseGraphJob(value: unknown, owner: string, expectedId?: 
     request_sha256: raw.request_sha256, projected_neuron_steps: raw.projected_neuron_steps,
   };
   const result = base.value.result === null ? null : resultReceipt(base.value.result, admission);
-  if (base.value.status !== "completed" && result !== null
-    || !summary && base.value.status === "completed" && result === null) {
+  const requiresReceipt = !summary && base.value.status === "completed";
+  if ((result !== null) !== requiresReceipt) {
     throw new Error("Graph job state does not permit this result.");
   }
   const declared = base.value.artifacts.filter((artifact) => artifact.relative_path === "graph/result.json");

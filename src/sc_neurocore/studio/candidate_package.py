@@ -127,8 +127,8 @@ def candidate_sha256(document: Mapping[str, Any]) -> str:
 
     Parameters
     ----------
-    document:
-        Candidate fields and attribution; the mapping is not modified.
+    document : Mapping[str, Any]
+        Candidate fields and attribution. Encoding leaves the mapping unchanged.
 
     Returns
     -------
@@ -225,19 +225,19 @@ def validate_candidate(
 
     Parameters
     ----------
-    document:
-        The parsed candidate package.
-    catalogue:
-        Registered catalogue model names; taken from the registry when
-        omitted. A candidate may not take a catalogue model's name, and its
-        parent must be one.
+    document : object
+        The parsed candidate package. A reference test may bound the spike
+        count, one or more state variables, or both. Omit unused fields.
+    catalogue : frozenset[str] | None, default=None
+        Registered model names. By default the registry supplies these.
+        The parent must be registered and the new name must be available.
 
     Returns
     -------
     CandidateValidation
-        The problems, each with a JSON pointer, and the document digest when
-        it is an object. Unit consistency is checked across all expression
-        branches without stepping, drawing noise or changing magnitudes.
+        Diagnostics with JSON pointers and a digest when the object can be
+        encoded as finite JSON. Validation checks units across all expression
+        branches without stepping the model or drawing noise.
     """
     check = _Checker()
     if not isinstance(document, Mapping):
@@ -465,6 +465,17 @@ def _check_reference_tests(check: _Checker, tests: object) -> None:
 
 
 def _check_expectation(check: _Checker, expect: object, base: tuple[str, int]) -> None:
+    """Locate missing or invalid bounds in a proposed reference test.
+
+    Parameters
+    ----------
+    check : _Checker
+        Diagnostic collector for this candidate.
+    expect : object
+        Untrusted expectations, including explicitly null fields.
+    base : tuple[str, int]
+        Reference test list and index used in diagnostic pointers.
+    """
     location = _pointer(*base, "expect")
     if not isinstance(expect, Mapping) or not expect:
         check.fail(location, "expect must state spike_count and/or final_state bounds")
@@ -473,8 +484,8 @@ def _check_expectation(check: _Checker, expect: object, base: tuple[str, int]) -
         check.fail(_pointer(*base, "expect", key), "unknown expectation")
     if "spike_count" in expect:
         _check_bounds(check, expect["spike_count"], _pointer(*base, "expect", "spike_count"))
-    final_state = expect.get("final_state")
-    if final_state is not None:
+    if "final_state" in expect:
+        final_state = expect["final_state"]
         if not isinstance(final_state, Mapping) or not final_state:
             check.fail(_pointer(*base, "expect", "final_state"), "final_state must bound variables")
         else:

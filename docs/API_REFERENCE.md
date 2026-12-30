@@ -65396,8 +65396,8 @@ Return the digest of the candidate's finite canonical JSON form.
 
 Parameters
 ----------
-document:
-    Candidate fields and attribution; the mapping is not modified.
+document : Mapping&#91;str, Any&#93;
+    Candidate fields and attribution. Encoding leaves the mapping unchanged.
 
 Returns
 -------
@@ -65414,19 +65414,19 @@ Validate a candidate document and locate every problem.
 
 Parameters
 ----------
-document:
-    The parsed candidate package.
-catalogue:
-    Registered catalogue model names; taken from the registry when
-    omitted. A candidate may not take a catalogue model's name, and its
-    parent must be one.
+document : object
+    The parsed candidate package. A reference test may bound the spike
+    count, one or more state variables, or both. Omit unused fields.
+catalogue : frozenset&#91;str&#93; | None, default=None
+    Registered model names. By default the registry supplies these.
+    The parent must be registered and the new name must be available.
 
 Returns
 -------
 CandidateValidation
-    The problems, each with a JSON pointer, and the document digest when
-    it is an object. Unit consistency is checked across all expression
-    branches without stepping, drawing noise or changing magnitudes.
+    Diagnostics with JSON pointers and a digest when the object can be
+    encoded as finite JSON. Validation checks units across all expression
+    branches without stepping the model or drawing noise.
 
 ---
 
@@ -65442,7 +65442,12 @@ The candidate is not valid, so it is not run.
 - **__init__**(validation)
 
 ### Function `require_valid_candidate(document)`
-Refuse a candidate that is not valid.
+Check the package before starting a simulation or reference test.
+
+Parameters
+----------
+document : Mapping&#91;str, Any&#93;
+    Candidate package, including its proposed reference tests.
 
 Raises
 ------
@@ -65452,17 +65457,49 @@ CandidateRejected
 ### Function `simulate_candidate(document, *, current, steps)`
 Simulate a valid candidate under a constant current.
 
+Parameters
+----------
+document : Mapping&#91;str, Any&#93;
+    Candidate package with the model, integration profile and units.
+current : float
+    Constant drive in the candidate's declared current unit.
+steps : int
+    Number of integration steps, from one through ``MAX_CANDIDATE_STEPS``.
+
+Returns
+-------
+dict&#91;str, Any&#93;
+    The input digest, realised profile, zero-based spike steps and state
+    traces sampled after step zero and every ``sample_every`` steps.
+    The final state includes any steps after the last sample. On divergence
+    it is ``None`` and the result names the first step that did not finish.
+
 Raises
 ------
 CandidateRejected
-    When the candidate is not valid; the exception carries the validation.
-ValueError
-    When ``steps`` is outside 1 .. ``MAX_CANDIDATE_STEPS``.
+    If validation fails. The exception carries the diagnostics.
+CandidateRunRefused
+    If the requested length falls outside the allowed range.
 
 ### Function `run_reference_tests(document)`
 Run every reference test a valid candidate proposes.
 
-Each result states what was observed and, per expectation, whether it held.
+Parameters
+----------
+document : Mapping&#91;str, Any&#93;
+    Candidate package with a list of proposed tests in execution order.
+
+Returns
+-------
+list&#91;dict&#91;str, Any&#93;&#93;
+    One result per proposal, or an empty list if none were supplied.
+    Each check records its observation and inclusive bounds. A divergent
+    run fails even if the spike count so far meets its bounds.
+
+Raises
+------
+CandidateRejected
+    If the candidate or any of its proposed tests fails validation.
 
 ### Function `review_packet(document)`
 Assemble the review packet of a valid candidate.
@@ -65470,6 +65507,22 @@ Assemble the review packet of a valid candidate.
 The packet carries the candidate unchanged, its validation, its diff
 against the parent, the reference-test results, the environment that
 produced them and what the packet does not establish, all under one digest.
+
+Parameters
+----------
+document : Mapping&#91;str, Any&#93;
+    Candidate package with the author's proposed reference tests.
+
+Returns
+-------
+dict&#91;str, Any&#93;
+    A digest-bound review. A passing verdict requires at least one test
+    and every test must pass. An empty list still yields a review.
+
+Raises
+------
+CandidateRejected
+    If the submitted package fails validation.
 
 ---
 

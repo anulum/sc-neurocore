@@ -3003,7 +3003,11 @@ jobs:
             tests/test_studio_candidate_jobs.py \
             tests/test_studio_candidate_jobs_recovery.py \
             tests/test_studio_candidate_jobs_isolated.py \
+            tests/test_studio_candidate_package.py \
+            tests/test_studio_candidate_package_refusals.py \
             tests/test_studio_candidate_run.py \
+            tests/test_studio_candidate_run_refusals.py \
+            tests/test_studio_candidate_units.py::test_stochastic_threshold_expressions_are_checked \
             tests/test_studio_candidate_api_refusals.py \
             tests/test_studio_candidate_diff_refusals.py \
             tests/test_studio_full_job_queue.py \

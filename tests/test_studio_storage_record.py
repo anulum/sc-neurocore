@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — storage record wire contracts
 
-"""Verify exact read requests before authority dispatch exists."""
+"""Check storage record requests and responses against a live job ledger."""
 
 import json
 import os
@@ -17,17 +17,20 @@ import threading
 import time
 from collections.abc import Iterator
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import pytest
 
 from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
 from sc_neurocore.studio.platform.jobs_snapshot import decode_job_snapshot
+from sc_neurocore.studio.platform.policy_audit import JsonlAuditSink
 from sc_neurocore.studio.platform.policy_gateway import PolicyGateway
-from sc_neurocore.studio.platform.policy_models import AuditEvent, AuditSinkError, InMemoryAuditSink
+from sc_neurocore.studio.platform.policy_models import AuditSink, AuditSinkError, InMemoryAuditSink
 from sc_neurocore.studio.platform.storage_peer import read_verified_frame, write_verified_frame
 from sc_neurocore.studio.platform.storage_record import serve_record_read
 from sc_neurocore.studio.platform.storage_record_protocol import decode_record_request
 from sc_neurocore.studio.training_contract import resolve_training_config
+from tests.studio_storage_launcher_support import short_root
 from tools.host_limits import time_limit
 
 
@@ -136,12 +139,29 @@ def ledger(tmp_path: Path) -> Iterator[StudioJobLedger]:
 
 
 def _exchange(
-    ledger: StudioJobLedger, payload: dict[str, object], sink: InMemoryAuditSink
+    ledger: StudioJobLedger, payload: dict[str, object], sink: AuditSink
 ) -> tuple[bytes | None, list[Exception]]:
+    """Send one request over a socket pair to the storage service.
+
+    Parameters
+    ----------
+    ledger : StudioJobLedger
+        Open ledger for the job named by the caller.
+    payload : dict[str, object]
+        Request to send as a JSON frame.
+    sink : AuditSink
+        Destination for the policy decision.
+
+    Returns
+    -------
+    tuple[bytes | None, list[Exception]]
+        Reply bytes or end of stream, with any failures from the service thread.
+    """
     left, right = socket.socketpair()
     errors: list[Exception] = []
 
     def serve() -> None:
+        """Run the reader on its own connection and preserve its failure for the caller."""
         try:
             serve_record_read(
                 left,
@@ -287,30 +307,47 @@ def test_invalid_server_configuration_refuses_before_wire(ledger: StudioJobLedge
         assert right.recv(1) == b""
 
 
-def test_exited_api_peer_cannot_reach_policy_or_ledger(
-    ledger: StudioJobLedger, tmp_path: Path
-) -> None:
-    """The service refuses a dead connected peer before record dispatch."""
-    endpoint = tmp_path / "record.sock"
+def test_exited_api_peer_cannot_reach_policy_or_ledger(ledger: StudioJobLedger) -> None:
+    """The service refuses a dead connected peer before record dispatch.
+
+    Parameters
+    ----------
+    ledger : StudioJobLedger
+        An open job ledger whose record and transition history must stay unchanged.
+    """
+    # Keep the job database in its test directory. Only the socket needs a
+    # short path, even when the work tree and pytest roots have long names.
+    root = short_root(
+        base_name="/scr" + "0" * 8,
+        longest_suffix="/record.sock",
+        purpose="the record reader's socket",
+    )
     sink = InMemoryAuditSink()
-    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as listener:
+    with (
+        TemporaryDirectory(prefix="scr", dir=root) as directory,
+        socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as listener,
+    ):
+        endpoint = Path(directory) / "record.sock"
         listener.bind(str(endpoint))
         listener.listen(1)
-        child = subprocess.Popen(
+        listener.settimeout(time_limit(300))
+        # A completed connect waits in the listen queue. Reap its caller
+        # before taking that connection so no sleep decides the peer's state.
+        child = subprocess.run(
             [
                 sys.executable,
                 "-c",
                 "import socket,sys\nwith socket.socket(socket.AF_UNIX) as s: s.connect(sys.argv[1])",
                 str(endpoint),
             ],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            capture_output=True,
             text=True,
+            timeout=time_limit(300),
+            check=False,
         )
-        try:
-            channel, _ = listener.accept()
-            _, stderr = child.communicate(timeout=time_limit(300))
-            assert child.returncode == 0, stderr
+        assert child.returncode == 0, child.stderr
+        channel, _ = listener.accept()
+        with channel:
             with pytest.raises(PermissionError):
                 serve_record_read(
                     channel,
@@ -323,23 +360,43 @@ def test_exited_api_peer_cannot_reach_policy_or_ledger(
                 )
             assert channel.fileno() == -1
             assert sink.events == ()
-        finally:
-            if child.poll() is None:
-                child.kill()
-            child.communicate(timeout=time_limit(300))
 
 
-def test_audit_failure_sends_no_record(ledger: StudioJobLedger) -> None:
-    """A failed policy audit cannot yield an otherwise authorized record."""
+def test_audit_failure_sends_no_record(ledger: StudioJobLedger, tmp_path: Path) -> None:
+    """Withhold a record until the persistent sink can log the request.
 
-    class UnavailableSink(InMemoryAuditSink):
-        def record(self, event: AuditEvent) -> None:
-            raise AuditSinkError("fixture audit unavailable")
-
-    response, errors = _exchange(ledger, _request(), UnavailableSink())
+    Parameters
+    ----------
+    ledger : StudioJobLedger
+        The record visible to the requesting administrator.
+    tmp_path : Path
+        Private location for the audit log and the file blocking its parent.
+    """
+    parent = tmp_path / "record-audit"
+    parent.write_bytes(b"existing file")
+    log = parent / "events.jsonl"
+    sink = JsonlAuditSink(log)
+    response, errors = _exchange(ledger, _request(), sink)
     assert response is None
     assert len(errors) == 1
     assert isinstance(errors[0], AuditSinkError)
+    assert parent.read_bytes() == b"existing file"
+    assert sink.status().last_error == "AuditParentIsNotDirectory"
+
+    parent.rename(tmp_path / "preserved-file")
+    retried, errors = _exchange(ledger, _request(), sink)
+    assert errors == []
+    assert retried is not None
+    envelope = json.loads(retried)
+    assert envelope["status"] == "ok"
+    assert decode_job_snapshot(envelope["record"]) == ledger.record("sj_0000000000000001")
+    row = json.loads(log.read_bytes())
+    assert row["decision"] == "allow"
+    assert row["request_id"] == envelope["request_id"] == "trace"
+    status = sink.status()
+    assert status.healthy and status.integrity_verified
+    assert status.retained_event_count == 1
+    assert status.latest_event_hash == row["event_hash"]
 
 
 @pytest.mark.parametrize(

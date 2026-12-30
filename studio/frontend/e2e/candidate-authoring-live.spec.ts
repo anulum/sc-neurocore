@@ -217,4 +217,103 @@ test("a candidate is imported, edited, checked, reviewed, exported and kept with
   await page.getByRole("button", { name: new RegExp(`^Open project ${name}`) }).click();
   await loaded;
   await expect(page.getByLabel("Candidate package (JSON)", { exact: true })).toHaveValue(edited);
+
+  await test.step("show the invalid bound before starting a review", async () => {
+    const document = JSON.parse(edited) as { reference_tests: { expect: { final_state: unknown } }[] };
+    const first = document.reference_tests[0];
+    if (!first) throw new Error("The saved draft lacks the expected voltage test.");
+    first.expect.final_state = null;
+    await draft.fill(JSON.stringify(document));
+    const refused = page.waitForResponse(
+      (response) => new URL(response.url()).pathname === "/api/candidates/review-packet",
+    );
+    await page.getByRole("button", { name: "Run reference tests", exact: true }).click();
+    expect((await refused).status()).toBe(422);
+    await expect(page.getByRole("list", { name: "Candidate problems" })).toContainText(
+      "/reference_tests/0/expect/final_state final_state must bound variables",
+    );
+  });
+
+  await test.step("tell a missed voltage limit from an absent state after reopening", async () => {
+    const document = JSON.parse(edited) as { model: { dynamics: { v: string } }; reference_tests: unknown[] };
+    document.model.dynamics.v = "(v - v) / tau";
+    document.reference_tests = [{
+      name: "fixed voltage", current: 0, steps: 4,
+      expect: { spike_count: { max: 0 }, final_state: { v: { max: -66 }, v_rest: { max: -66 } } },
+    }];
+    await draft.fill(JSON.stringify(document));
+    const submission = page.waitForResponse(
+      (response) => new URL(response.url()).pathname === "/api/candidates/review-packet",
+    );
+    await page.getByRole("button", { name: "Run reference tests", exact: true }).click();
+    const submitted = await submission;
+    expect(submitted.status()).toBe(202);
+    const { job_id: jobId } = await submitted.json() as { job_id: string };
+    expect(jobId).toMatch(/^sj_[0-9a-f]{16}$/);
+    const summary = "fixed voltage: failed · spike_count 0 · final_state.v -65 (outside bounds) · final_state.v_rest not measured";
+    await expect(outcome).toContainText(summary);
+    await openCandidate(page);
+    await expect(draft).toHaveValue("");
+    await page.getByRole("list", { name: "Stored candidate jobs" })
+      .getByRole("button").filter({ hasText: jobId }).click();
+    await expect(page.getByRole("status", { name: "Selected candidate job" })).toContainText(jobId);
+    await expect(outcome).toContainText("Reference tests failed.");
+    await expect(outcome).toContainText(summary);
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Export review packet", exact: true }).click();
+    const report: unknown = JSON.parse(await downloadedText(await download));
+    expect(report).toMatchObject({
+      candidate: document, reference_tests_passed: false,
+      reference_tests: [{
+        name: "fixed voltage", passed: false, diverged_at_step: null,
+        checks: [
+          { quantity: "spike_count", observed: 0, held: true, bounds: { max: 0 } },
+          { quantity: "final_state.v", observed: -65, held: false, bounds: { max: -66 } },
+          { quantity: "final_state.v_rest", observed: null, held: false, bounds: { max: -66 } },
+        ],
+      }],
+    });
+    await expect(draft).toHaveValue("");
+  });
+
+  await test.step("reopen the empty review and export its original bytes", async () => {
+    const document = JSON.parse(edited) as { reference_tests: unknown[] };
+    document.reference_tests = [];
+    await draft.fill(JSON.stringify(document));
+    const submitted = page.waitForResponse(
+      (response) => new URL(response.url()).pathname === "/api/candidates/review-packet",
+    );
+    await page.getByRole("button", { name: "Run reference tests", exact: true }).click();
+    const response = await submitted;
+    expect(response.status()).toBe(202);
+    const { job_id: jobId } = await response.json() as { job_id: string };
+    expect(jobId).toMatch(/^sj_[0-9a-f]{16}$/);
+    const selected = page.getByRole("status", { name: "Selected candidate job" });
+    const message = "No reference tests were supplied.";
+    await expect(selected).toContainText(jobId);
+    await expect(outcome).toContainText(message);
+    await expect(outcome).not.toContainText(/Reference tests (passed|failed)/);
+    const exportPacket = page.getByRole("button", { name: "Export review packet", exact: true });
+    const first = page.waitForEvent("download");
+    await exportPacket.click();
+    const bytes = await downloadedText(await first);
+    const report: unknown = JSON.parse(bytes);
+    expect(report).toMatchObject({ candidate: document, reference_tests: [], reference_tests_passed: false });
+
+    await openCandidate(page);
+    await expect(draft).toHaveValue("");
+    const observation = page.waitForResponse(
+      (reply) => new URL(reply.url()).pathname === `/api/candidates/jobs/${jobId}`,
+    );
+    await page.getByRole("list", { name: "Stored candidate jobs" })
+      .getByRole("button").filter({ hasText: jobId }).click();
+    expect((await observation).status()).toBe(200);
+    await expect(selected).toContainText(jobId);
+    await expect(outcome).toContainText(message);
+    await expect(outcome).not.toContainText(/Reference tests (passed|failed)/);
+    const second = page.waitForEvent("download");
+    await exportPacket.click();
+    expect(await downloadedText(await second)).toBe(bytes);
+    await expect(draft).toHaveValue("");
+  });
 });

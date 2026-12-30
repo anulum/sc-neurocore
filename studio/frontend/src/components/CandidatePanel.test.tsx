@@ -49,6 +49,10 @@ beforeEach(async () => {
   document.body.append(container);
   root = createRoot(container);
   await act(async () => { root.render(<CandidatePanel />); });
+  // Mount starts the initial history read. Let it settle before typing or submitting.
+  await act(async () => { await (window as unknown as Window).happyDOM.waitUntilComplete(); });
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+  expect(stored()).toEqual((await listCandidateJobs()).map((job) => job.job_id));
 });
 
 afterEach(async () => {
@@ -230,11 +234,14 @@ describe("CandidatePanel", () => {
 
   it("asks for the number of an emptied field and starts nothing at zero", async () => {
     await fill("#candidate-draft", JSON.stringify(candidateFixture()));
+    const initial = stored();
     const before = (await listCandidateJobs()).length;
     for (const [field, usual] of [["#candidate-current", "0"], ["#candidate-steps", "1000"]] as const) {
       await fill(field, "");
       await press("Simulate");
       expect(status(), field).toContain("Enter a number for the current and for the steps.");
+      expect((await listCandidateJobs()).map((job) => job.job_id), field).toEqual(initial);
+      expect(stored(), field).toEqual(initial);
       await fill(field, usual);
     }
     expect(await listCandidateJobs()).toHaveLength(before);
@@ -242,7 +249,13 @@ describe("CandidatePanel", () => {
     await press("Simulate");
     await until(() => status().includes("spikes in 7 steps"));
     expect(status()).toContain("at 0 pA");
-    expect(await listCandidateJobs()).toHaveLength(before + 1);
+    await until(() => stored().length === before + 1);
+    const completed = await listCandidateJobs();
+    expect(completed).toHaveLength(before + 1);
+    expect(completed.slice(1).map((job) => job.job_id)).toEqual(initial);
+    expect(completed[0]?.admission.projected_steps).toBe(7);
+    expect(completed[0]?.status).toBe("completed");
+    expect(stored()).toEqual(completed.map((job) => job.job_id));
   });
 
   it("shows the result of the stored job that is chosen, also while another one works and after it ended", async () => {
@@ -293,6 +306,46 @@ describe("CandidatePanel", () => {
     await until(() => status() !== "");
     expect(status()).toBe(result);
     expect(container.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it("distinguishes an unmeasured parameter from a measured voltage outside its bound", async () => {
+    const document = candidateFixture();
+    document.model.dynamics.v = "(v - v) / tau";
+    const reference_tests = [{
+      name: "fixed voltage", current: 0, steps: 4,
+      expect: { spike_count: { max: 0 }, final_state: { v: { max: -66 }, v_rest: { max: -66 } } },
+    }];
+    await fill("#candidate-draft", JSON.stringify({ ...document, reference_tests }));
+    await press("Run reference tests");
+    await until(() => status().includes("Reference tests failed."));
+    expect(status()).toContain("fixed voltage: failed · spike_count 0 · final_state.v -65 (outside bounds)");
+    expect(status()).toContain("final_state.v_rest not measured");
+    expect(status()).not.toContain("not measured (outside bounds)");
+  });
+
+  it("reports the step of divergence instead of claiming a final voltage", async () => {
+    const document = candidateFixture();
+    document.model.dynamics.v = "exp(1000) * v / tau";
+    const reference_tests = [{
+      name: "overflow", current: 0, steps: 2, expect: { final_state: { v: { max: -66 } } },
+    }];
+    await fill("#candidate-draft", JSON.stringify({ ...document, reference_tests }));
+    await press("Run reference tests");
+    await until(() => status().includes("Reference tests failed."));
+    expect(status()).toContain("overflow: failed · diverged at step 0 · final_state.v not measured");
+    expect(status()).not.toContain("outside bounds");
+  });
+
+  it("distinguishes a review without reference tests from a passing review", async () => {
+    const document = candidateFixture();
+    document.reference_tests = [];
+    await fill("#candidate-draft", JSON.stringify(document));
+    await press("Run reference tests");
+    await until(() => status().includes("Packet "));
+    expect(status()).toContain("No reference tests were supplied.");
+    expect(status()).not.toContain("Reference tests passed.");
+    expect(status()).not.toContain("Reference tests failed.");
+    expect(button("Export review packet").disabled).toBe(false);
   });
 
   it("reports located refusals and preserves passing, failing and diverged reference results", async () => {

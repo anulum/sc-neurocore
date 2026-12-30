@@ -13,6 +13,7 @@ import { supplementalCoverageSources } from "./scripts/coverage-scope.ts";
 /** Cases of the candidate workbench against a real service, shared by the focused and frontend ledger checks. */
 export const nativeCandidateTests = [
   "src/candidateCatalogue.test.ts",
+  "src/candidateJobs.test.ts",
   "src/components/CandidateCatalogueStart.test.tsx",
   "src/components/CandidatePanel.test.tsx",
   "e2e/candidate-jobs-live.test.tsx",
@@ -32,7 +33,8 @@ export default defineConfig({
   ...base,
   test: {
     ...base.test,
-    include: ["src/candidateJobs.test.ts", "src/candidateWorkbench.test.ts",
+    setupFiles: ["./scripts/candidate-test-titles.ts"],
+    include: ["src/candidateWorkbench.test.ts",
       "src/components/CandidateJobHistory.test.tsx", ...nativeCandidateTests, ...nativeGraphTests,
       "src/graphJobs.test.ts", "src/graphJobRequest.test.ts", "src/graphJobResult.test.ts",
       "src/graphJobResultTransport.test.ts", "src/graphJobSavedInput.test.ts", "src/graphJobRecovery.test.ts",

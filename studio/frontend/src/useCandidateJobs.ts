@@ -28,6 +28,7 @@ export function useCandidateJobs() {
   const [refreshToken, setRefreshToken] = useState(0);
   const mounted = useRef(false);
   const selection = useRef(0);
+  const pendingHistory = useRef<Map<string, CandidateJob> | null>(null);
 
   const refresh = useCallback((): void => { setRefreshToken((value) => value + 1); }, []);
 
@@ -37,14 +38,33 @@ export function useCandidateJobs() {
   }, []);
 
   useEffect(() => {
-    let disposed = false;
+    // A list snapshot may already be in flight when a detail request sees completion.
+    const finished = new Map<string, CandidateJob>();
+    pendingHistory.current = finished;
     void listCandidateJobs().then((jobs) => {
-      if (!disposed) { setHistory(jobs); setHistoryError(null); }
+      if (pendingHistory.current !== finished) return;
+      const rows = jobs.map((row) => {
+        const newer = finished.get(row.job_id);
+        return newer && candidateJobActive(row) ? bindCandidateJobObservation(row, newer) : row;
+      });
+      pendingHistory.current = null;
+      setHistory(rows);
+      setHistoryError(null);
     }).catch((failure: unknown) => {
-      if (!disposed) setHistoryError(`Could not load candidate history: ${failureText(failure)}`);
+      if (pendingHistory.current !== finished) return;
+      pendingHistory.current = null;
+      setHistoryError(`Could not load candidate history: ${failureText(failure)}`);
     });
-    return () => { disposed = true; };
+    return () => { pendingHistory.current = null; };
   }, [refreshToken]);
+
+  const observe = useCallback((job: CandidateJob): void => {
+    setSelected(job);
+    const summary = { ...job, result: null };
+    if (!candidateJobActive(job)) pendingHistory.current?.set(job.job_id, summary);
+    setHistory((jobs) => jobs.map((row) =>
+      row.job_id === job.job_id && candidateJobActive(row) ? summary : row));
+  }, []);
 
   const select = useCallback(async (jobId: string): Promise<void> => {
     const expected = selected?.job_id === jobId ? selected : history.find((job) => job.job_id === jobId);
@@ -54,11 +74,11 @@ export function useCandidateJobs() {
     try {
       const observed = await getCandidateJob(jobId);
       const job = expected === undefined ? observed : bindCandidateJobObservation(expected, observed);
-      if (mounted.current && generation === selection.current) setSelected(job);
+      if (mounted.current && generation === selection.current) observe(job);
     } catch (failure) {
       if (mounted.current && generation === selection.current) setObservationError(`Could not observe candidate job: ${failureText(failure)}`);
     }
-  }, [history, selected]);
+  }, [history, selected, observe]);
 
   useEffect(() => {
     if (selected === null || !candidateJobActive(selected)) return;
@@ -68,8 +88,7 @@ export function useCandidateJobs() {
       void getCandidateJob(selected.job_id).then((observed) => {
         const job = bindCandidateJobObservation(selected, observed);
         if (!disposed && generation === selection.current) {
-          setSelected(job);
-          setHistory((jobs) => jobs.map((item) => item.job_id === job.job_id ? { ...job, result: null } : item));
+          observe(job);
           setObservationError(null);
         }
       }).catch((failure: unknown) => {
@@ -77,7 +96,7 @@ export function useCandidateJobs() {
       });
     }, 400);
     return () => { disposed = true; window.clearTimeout(timer); };
-  }, [selected, refreshToken]);
+  }, [selected, refreshToken, observe]);
 
   const accept = useCallback((receipt: CandidateJobReceipt): void => {
     selection.current += 1;
@@ -92,12 +111,12 @@ export function useCandidateJobs() {
     try {
       const job = bindCandidateJobObservation(selected, await cancelCandidateJob(selected.job_id));
       if (mounted.current && generation === selection.current) {
-        setSelected(job); setObservationError(null); refresh();
+        observe(job); setObservationError(null); refresh();
       }
     } catch (failure) {
       if (mounted.current && generation === selection.current) setObservationError(`Could not request cancellation: ${failureText(failure)}`);
     }
-  }, [selected, refresh]);
+  }, [selected, refresh, observe]);
 
   return { history, selected, error: observationError ?? historyError, refresh, select, accept, cancel };
 }

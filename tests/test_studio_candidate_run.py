@@ -14,6 +14,7 @@ Studio application, so a refused candidate is checked as the editor receives it.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from typing import Any
 
 import pytest
@@ -160,11 +161,18 @@ class TestRoutes:
 
     @pytest.fixture(scope="class")
     @classmethod
-    def client(cls) -> TestClient:
-        """Provide the actual Studio API for candidate authoring and review requests."""
-        return TestClient(
+    def client(cls) -> Iterator[TestClient]:
+        """Close the Studio service and its job manager after the route cases.
+
+        Yields
+        ------
+        TestClient
+            A local session that can admit and retrieve supervised calculations.
+        """
+        with TestClient(
             create_app(), base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"}
-        )
+        ) as client:
+            yield client
 
     def test_validation_reports_located_diagnostics_with_200(self, client: TestClient) -> None:
         """Return located candidate diagnostics from the validation endpoint."""
@@ -190,6 +198,58 @@ class TestRoutes:
         assert {"location": "/authors", "message": "authors must list at least one entry"} in (
             detail["validation"]["diagnostics"]
         )
+
+    def test_a_review_with_no_proposals_makes_no_passing_claim(self, client: TestClient) -> None:
+        """Export an empty review without presenting it as evidence of success.
+
+        Parameters
+        ----------
+        client : TestClient
+            Studio API with a process worker and its stored job artifacts.
+        """
+        document = adex_candidate()
+        document["reference_tests"] = []
+        receipt = client.post("/api/candidates/review-packet", json={"candidate": document})
+        assert receipt.status_code == 202
+        assert receipt.json()["projected_steps"] == 0
+        route = receipt.json()["status_route"]
+        job = finish_candidate_job(client, route)
+        assert job["status"] == "completed"
+        packet = job["result"]
+        assert packet["candidate"] == document
+        assert packet["reference_tests"] == []
+        assert packet["reference_tests_passed"] is False
+        body = {key: value for key, value in packet.items() if key != "packet_sha256"}
+        assert packet["packet_sha256"] == candidate_sha256(body)
+        exported = client.get(f"{route}/artifacts/result.json")
+        assert exported.status_code == 200
+        assert exported.json() == packet
+
+    def test_null_state_bounds_are_refused_before_allocation(self, client: TestClient) -> None:
+        """Refuse an explicit null before a review can appear in history.
+
+        Parameters
+        ----------
+        client : TestClient
+            Studio API sharing the ledger across validation, review and history.
+        """
+        document = adex_candidate()
+        document["reference_tests"][0]["expect"]["final_state"] = None
+        response = client.post("/api/candidates/validate", json={"candidate": document})
+        assert response.status_code == 200
+        assert response.json()["valid"] is False
+        diagnostics = response.json()["diagnostics"]
+        assert diagnostics == [
+            {
+                "location": "/reference_tests/0/expect/final_state",
+                "message": "final_state must bound variables",
+            }
+        ]
+        before = client.get("/api/candidates/jobs").json()["jobs"]
+        refused = client.post("/api/candidates/review-packet", json={"candidate": document})
+        assert refused.status_code == 422
+        assert refused.json()["detail"]["validation"]["diagnostics"] == diagnostics
+        assert client.get("/api/candidates/jobs").json()["jobs"] == before
 
     def test_a_valid_candidate_is_diffed_simulated_and_reviewed(self, client: TestClient) -> None:
         """Carry a valid candidate through diff, simulation and review HTTP routes."""

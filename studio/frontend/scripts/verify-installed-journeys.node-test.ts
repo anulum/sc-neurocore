@@ -40,6 +40,7 @@ const identities = [
   "frequency-signed-phase", "frequency-clock", "heatmap-coordinate",
   "compiler-settings-reopen", "compiler-unsupported-choice", "compiler-function-accuracy",
   "notebook-cited-export",
+  "graph-history-export",
   "network-tutorial-export", "trace-reduction", "csv-overlay",
   "trace-omission-recovery", "keyboard-help-focus", "nir-runtime-profiles",
   "characterisation-stream", "characterisation-delivery", "characterisation-fallback", "characterisation-integral",

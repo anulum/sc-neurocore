@@ -26,16 +26,26 @@ function fixture(): Record<string, unknown> {
 }
 
 describe("server-resolved graph validation", () => {
-  it("binds a recovered real job to its retained preparation and refuses another scientific submission", async () => {
+  it("binds a recovered real job to its retained preparation", async () => {
     const sample = fixture();
     const job = await parseGraphJob(sample.completed, "alice");
     const prepared = await parseGraphJobValidation(sample.validation, sample.request);
     expect(bindGraphJobPreparation(job, prepared)).toBe(job);
-    for (const field of ["graph_sha256", "request_sha256", "submission_sha256", "projected_neuron_steps"] as const) {
-      const changed = { ...prepared, [field]: field === "projected_neuron_steps" ? prepared.projected_neuron_steps + 1 : "0".repeat(64) };
-      expect(() => bindGraphJobPreparation(job, changed)).toThrow("changed the retained submission");
-    }
   });
+
+  it.each(["graph_sha256", "request_sha256", "submission_sha256", "projected_neuron_steps"] as const)(
+    "refuses a recovered job prepared with a different %s", async (field) => {
+      const sample = fixture();
+      const job = await parseGraphJob(sample.completed, "alice");
+      const prepared = await parseGraphJobValidation(sample.validation, sample.request);
+      const changed = { ...prepared, [field]: field === "projected_neuron_steps" ? prepared.projected_neuron_steps + 1 : "0".repeat(64) };
+      expect(changed).not.toStrictEqual(prepared);
+      const before = structuredClone({ job, changed });
+      expect(() => bindGraphJobPreparation(job, changed)).toThrow("Recovered graph job changed the retained submission.");
+      expect({ job, changed }).toStrictEqual(before);
+    },
+  );
+
   it("independently verifies the real Python request seal and mode-bound submission digest", async () => {
     const sample = fixture();
     const checked = await parseGraphJobValidation(sample.validation, sample.request);
@@ -47,22 +57,42 @@ describe("server-resolved graph validation", () => {
   });
 
   it.each([
-    ["schema_version", "unknown"], ["execution_mode", "synchronous"],
-    ["graph_sha256", "bad"], ["request_sha256", null], ["request_seal_sha256", "bad"],
-    ["submission_sha256", "bad"], ["n_steps", 0], ["n_neurons", 0],
-    ["projected_neuron_steps", -1], ["projected_neuron_steps", 1], ["n_steps", Infinity],
-    ["n_neurons", "4"],
-  ])("refuses malformed or inconsistent preview field %s", async (field, value) => {
+    { path: "schema_version", condition: "an unknown version", value: "unknown" },
+    { path: "execution_mode", condition: "a synchronous run", value: "synchronous" },
+    { path: "graph_sha256", condition: "a malformed digest", value: "bad" },
+    { path: "request_sha256", condition: "null in place of a digest", value: null },
+    { path: "request_seal_sha256", condition: "a malformed digest", value: "bad" },
+    { path: "submission_sha256", condition: "a malformed digest", value: "bad" },
+    { path: "n_steps", condition: "zero steps", value: 0 },
+    { path: "n_neurons", condition: "zero neurons", value: 0 },
+    { path: "projected_neuron_steps", condition: "negative work", value: -1 },
+    { path: "projected_neuron_steps", condition: "a count unequal to steps times neurons", value: 1 },
+    { path: "n_steps", condition: "positive infinity", value: Infinity },
+    { path: "n_neurons", condition: "a count written as text", value: "4" },
+  ])("refuses a preview $path with $condition", async ({ path, value }) => {
     const sample = fixture();
-    await expect(parseGraphJobValidation({ ...object(sample.validation), [field]: value }, sample.request)).rejects.toThrow("Invalid asynchronous graph validation");
+    const expected = await parseGraphJobValidation(sample.validation, sample.request);
+    expect(expected.projected_neuron_steps).toBe(800);
+    const invalid = { ...object(sample.validation), [path]: value };
+    expect(invalid).not.toStrictEqual(sample.validation);
+    const before = structuredClone({ invalid, request: sample.request });
+    await expect(parseGraphJobValidation(invalid, sample.request)).rejects.toThrow("Invalid asynchronous graph validation.");
+    expect({ invalid, request: sample.request }).toStrictEqual(before);
   });
 
-  it("refuses a different exact request and a correctly shaped but wrong submission hash", async () => {
-    const sample = fixture();
-    await expect(parseGraphJobValidation(sample.validation, { ...object(sample.request), seed: 43 })).rejects.toThrow("does not match");
-    await expect(parseGraphJobValidation({ ...object(sample.validation), submission_sha256: "0".repeat(64) }, sample.request)).rejects.toThrow("does not match");
-    await expect(parseGraphJobValidation(null, sample.request)).rejects.toThrow("Invalid asynchronous");
-  });
+  it.each(["a changed seed", "a different submission digest", "a missing preview"] as const)(
+    "refuses validation with %s", async (condition) => {
+      const { validation, request } = fixture();
+      const checked = condition === "a missing preview" ? null : condition === "a different submission digest"
+        ? { ...object(validation), submission_sha256: "0".repeat(64) } : validation;
+      const submitted = condition === "a changed seed" ? { ...object(request), seed: 43 } : request;
+      expect([checked, submitted]).not.toStrictEqual([validation, request]);
+      const before = structuredClone({ checked, submitted });
+      const reason = checked === null ? "Invalid asynchronous graph validation." : "Graph validation does not match the submitted request.";
+      await expect(parseGraphJobValidation(checked, submitted)).rejects.toThrow(reason);
+      expect({ checked, submitted }).toStrictEqual(before);
+    },
+  );
 });
 
 describe("actor-owned graph records", () => {
@@ -80,29 +110,51 @@ describe("actor-owned graph records", () => {
   });
 
   it.each([
-    ["job_id", "not-a-job"], ["owner", "bob"], ["kind", "compiler"],
-    ["execution_model", "thread"], ["workspace", ""], ["workspace", null],
-    ["experiment_sha256", "bad"],
-  ])("refuses foreign or malformed record field %s", async (field, value) => {
-    const sample = fixture();
-    await expect(parseGraphJob({ ...object(sample.completed), [field]: value }, "alice")).rejects.toThrow("Invalid graph job record or actor");
+    { path: "job_id", condition: "an invalid identifier", value: "not-a-job" },
+    { path: "owner", condition: "another account", value: "bob" },
+    { path: "kind", condition: "a compilation task", value: "compiler" },
+    { path: "execution_model", condition: "a thread instead of a process", value: "thread" },
+    { path: "workspace", condition: "empty text", value: "" },
+    { path: "workspace", condition: "null metadata", value: null },
+    { path: "experiment_sha256", condition: "a malformed digest", value: "bad" },
+  ])("refuses a job record $path with $condition", async ({ path, value }) => {
+    const record = object(fixture().completed);
+    expect((await parseGraphJob(record, "alice")).status).toBe("completed");
+    const invalid = { ...record, [path]: value };
+    expect(invalid).not.toStrictEqual(record);
+    const before = structuredClone(invalid);
+    await expect(parseGraphJob(invalid, "alice")).rejects.toThrow("Invalid graph job record or actor.");
+    expect(invalid).toStrictEqual(before);
   });
 
-  it("binds the selected ID, actual actor and complete submission digest", async () => {
-    const sample = fixture();
-    const record = object(sample.completed);
-    await expect(parseGraphJob(null, "alice")).rejects.toThrow("Invalid graph job record");
-    await expect(parseGraphJob(record, "")).rejects.toThrow("Invalid graph job record");
-    await expect(parseGraphJob(record, "alice", "sj_0000000000000000")).rejects.toThrow("Invalid graph job record");
-    await expect(parseGraphJob({ ...record, experiment_sha256: "0".repeat(64) }, "alice")).rejects.toThrow("digest is inconsistent");
-  });
+  it.each(["a null document", "an empty actor", "another selected ID", "an inconsistent digest"] as const)(
+    "refuses a graph record with %s", async (condition) => {
+      const record = object(fixture().completed);
+      const raw = condition === "a null document" ? null : condition === "an inconsistent digest"
+        ? { ...record, experiment_sha256: "0".repeat(64) } : record;
+      const owner = condition === "an empty actor" ? "" : "alice";
+      const selected = condition === "another selected ID" ? "sj_0000000000000000" : undefined;
+      const reason = condition === "an inconsistent digest" ? "Graph job submission digest is inconsistent." : "Invalid graph job record or actor.";
+      const before = structuredClone(raw);
+      await expect(parseGraphJob(raw, owner, selected)).rejects.toThrow(reason);
+      expect(raw).toStrictEqual(before);
+    },
+  );
 
   it.each([
-    ["graph_operation", "fit"], ["graph_sha256", "bad"], ["request_sha256", "bad"],
-    ["projected_neuron_steps", 0], ["projected_neuron_steps", NaN],
-  ])("refuses graph input identity field %s", async (field, value) => {
+    { path: "graph_operation", condition: "an unsupported operation", value: "fit" },
+    { path: "graph_sha256", condition: "a malformed digest", value: "bad" },
+    { path: "request_sha256", condition: "a malformed digest", value: "bad" },
+    { path: "projected_neuron_steps", condition: "zero work", value: 0 },
+    { path: "projected_neuron_steps", condition: "NaN", value: NaN },
+  ])("refuses admission $path with $condition", async ({ path, value }) => {
     const record = object(fixture().completed);
-    await expect(parseGraphJob({ ...record, admission: { ...object(record.admission), [field]: value } }, "alice")).rejects.toThrow("Invalid graph job input identity");
+    expect((await parseGraphJob(record, "alice")).status).toBe("completed");
+    const invalid = { ...record, admission: { ...object(record.admission), [path]: value } };
+    expect(invalid).not.toStrictEqual(record);
+    const before = structuredClone(invalid);
+    await expect(parseGraphJob(invalid, "alice")).rejects.toThrow("Invalid graph job input identity.");
+    expect(invalid).toStrictEqual(before);
   });
 
   it("does not repair absent admission metadata", async () => {
@@ -111,19 +163,38 @@ describe("actor-owned graph records", () => {
   });
 
   it.each([
-    ["schema_version", "unknown"], ["graph_sha256", "0".repeat(64)],
-    ["result_artifact", "../other.json"], ["result_sha256", "bad"], ["result_size_bytes", 0],
-    ["n_steps", 0], ["n_total", 0], ["n_spikes", -1], ["n_steps", 201],
-  ])("refuses compact result field %s", async (field, value) => {
+    { path: "schema_version", condition: "an unknown version", value: "unknown" },
+    { path: "graph_sha256", condition: "a different graph", value: "0".repeat(64) },
+    { path: "result_artifact", condition: "a different relative path", value: "../other.json" },
+    { path: "result_sha256", condition: "a malformed digest", value: "bad" },
+    { path: "result_size_bytes", condition: "zero bytes", value: 0 },
+    { path: "n_steps", condition: "zero steps", value: 0 },
+    { path: "n_total", condition: "zero neurons", value: 0 },
+    { path: "n_spikes", condition: "a negative count", value: -1 },
+    { path: "n_steps", condition: "a count inconsistent with projected work", value: 201 },
+  ])("refuses a result receipt $path with $condition", async ({ path, value }) => {
     const record = object(fixture().completed);
-    await expect(parseGraphJob({ ...record, result: { ...object(record.result), [field]: value } }, "alice")).rejects.toThrow("Invalid graph result receipt");
+    expect((await parseGraphJob(record, "alice")).status).toBe("completed");
+    const invalid = { ...record, result: { ...object(record.result), [path]: value } };
+    expect(invalid).not.toStrictEqual(record);
+    const before = structuredClone(invalid);
+    await expect(parseGraphJob(invalid, "alice")).rejects.toThrow("Invalid graph result receipt.");
+    expect(invalid).toStrictEqual(before);
   });
 
-  it("distinguishes an intentionally omitted history result from an invalid terminal result", async () => {
-    const record = object(fixture().completed);
-    await expect(parseGraphJob({ ...record, result: null }, "alice")).rejects.toThrow("state does not permit");
-    await expect(parseGraphJob({ ...record, status: "failed" }, "alice")).rejects.toThrow("state does not permit");
-    await expect(parseGraphJob({ ...record, result: null }, "alice", undefined, true)).resolves.toHaveProperty("result", null);
+  it("requires the completed receipt for a detail but omits it in history", async () => {
+    const record = { ...object(fixture().completed), result: null };
+    const before = structuredClone(record);
+    await expect(parseGraphJob(record, "alice")).rejects.toThrow("Graph job state does not permit this result.");
+    await expect(parseGraphJob(record, "alice", undefined, true)).resolves.toHaveProperty("result", null);
+    expect(record).toStrictEqual(before);
+  });
+
+  it("refuses a failed graph job carrying a completed receipt", async () => {
+    const record = { ...object(fixture().completed), status: "failed" };
+    const before = structuredClone(record);
+    await expect(parseGraphJob(record, "alice")).rejects.toThrow("Graph job state does not permit this result.");
+    expect(record).toStrictEqual(before);
   });
 
   it.each(["absent", "duplicate", "sha", "size"])("refuses an artifact declaration that is %s", async (fault) => {
@@ -132,7 +203,11 @@ describe("actor-owned graph records", () => {
     const item = object(artifact);
     const artifacts = fault === "absent" ? [] : fault === "duplicate" ? [item, item]
       : [{ ...item, ...(fault === "sha" ? { sha256: "0".repeat(64) } : { size_bytes: 1 }) }];
-    await expect(parseGraphJob({ ...record, artifacts }, "alice")).rejects.toThrow("declared artefact");
+    const invalid = { ...record, artifacts };
+    expect(invalid).not.toStrictEqual(record);
+    const before = structuredClone(invalid);
+    await expect(parseGraphJob(invalid, "alice")).rejects.toThrow("Graph result receipt does not match its declared artefact.");
+    expect(invalid).toStrictEqual(before);
   });
 });
 
@@ -140,42 +215,115 @@ describe("acknowledgement, observation and history custody", () => {
   it.each(["job_id", "status_route", "graph_sha256", "request_sha256", "projected_neuron_steps"])("rejects a changed acknowledgement %s", async (field) => {
     const sample = fixture();
     const expected = await parseGraphJobValidation(sample.validation, sample.request);
-    await expect(parseGraphJobReceipt({ ...object(sample.admission), [field]: "other" }, "alice", expected)).rejects.toThrow("changed the prepared input");
+    const invalid = { ...object(sample.admission), [field]: "other" };
+    expect(invalid).not.toStrictEqual(sample.admission);
+    const before = structuredClone({ invalid, expected });
+    await expect(parseGraphJobReceipt(invalid, "alice", expected)).rejects.toThrow("Graph acknowledgement changed the prepared input identity.");
+    expect({ invalid, expected }).toStrictEqual(before);
   });
 
-  it("refuses unsupported acknowledgement versions and a different prepared calculation", async () => {
-    const sample = fixture();
-    const expected = await parseGraphJobValidation(sample.validation, sample.request);
-    await expect(parseGraphJobReceipt(null, "alice", expected)).rejects.toThrow("Invalid graph job acknowledgement");
-    await expect(parseGraphJobReceipt({ ...object(sample.admission), execution_mode: "sync" }, "alice", expected)).rejects.toThrow("Invalid graph job acknowledgement");
-    await expect(parseGraphJobReceipt(sample.admission, "alice", { ...expected, submission_sha256: "0".repeat(64) })).rejects.toThrow("changed the prepared input");
-  });
+  it.each(["a null acknowledgement", "a synchronous mode", "another prepared calculation"] as const)(
+    "refuses admission with %s", async (condition) => {
+      const sample = fixture();
+      const expected = await parseGraphJobValidation(sample.validation, sample.request);
+      const invalid = condition === "a null acknowledgement" ? null : condition === "a synchronous mode"
+        ? { ...object(sample.admission), execution_mode: "sync" } : sample.admission;
+      const prepared = condition === "another prepared calculation" ? { ...expected, submission_sha256: "0".repeat(64) } : expected;
+      const before = structuredClone({ invalid, prepared });
+      const reason = prepared === expected ? "Invalid graph job acknowledgement." : "Graph acknowledgement changed the prepared input identity.";
+      await expect(parseGraphJobReceipt(invalid, "alice", prepared)).rejects.toThrow(reason);
+      expect({ invalid, prepared }).toStrictEqual(before);
+    },
+  );
 
-  it("rejects immutable custody changes between individually readable observations", async () => {
+  it.each([
+    { field: "job_id", value: "sj_0000000000000000" }, { field: "owner", value: "bob" },
+    { field: "workspace", value: "other" }, { field: "created_at_utc", value: "other" },
+    { field: "request_id", value: "other" }, { field: "experiment_sha256", value: "0".repeat(64) },
+  ])("refuses a changed $field during graph observation", async ({ field, value }) => {
     const job = await parseGraphJob(fixture().completed, "alice");
-    for (const observed of [
-      { ...job, job_id: "sj_0000000000000000" }, { ...job, owner: "bob" }, { ...job, workspace: "other" },
-      { ...job, created_at_utc: "other" }, { ...job, request_id: "other" }, { ...job, experiment_sha256: "0".repeat(64) },
-      { ...job, admission: { ...job.admission, graph_sha256: "0".repeat(64) } },
-      { ...job, admission: { ...job.admission, request_sha256: "0".repeat(64) } },
-      { ...job, admission: { ...job.admission, projected_neuron_steps: 801 } },
-    ]) expect(() => bindGraphJobObservation(job, observed)).toThrow("changed the selected calculation");
-    expect(graphJobActive({ ...job, status: "pending" })).toBe(true);
-    expect(graphJobActive({ ...job, status: "running" })).toBe(true);
-    expect(graphJobActive({ ...job, status: "cancelling" })).toBe(true);
-    expect(graphJobActive(job)).toBe(false);
+    const observed = { ...job, [field]: value };
+    expect(observed).not.toStrictEqual(job);
+    const before = structuredClone({ job, observed });
+    expect(() => bindGraphJobObservation(job, observed)).toThrow("Graph observation changed the selected calculation.");
+    expect({ job, observed }).toStrictEqual(before);
   });
 
-  it("refuses unsupported, oversized, duplicate and other-actor history", async () => {
+  it.each(["graph_sha256", "request_sha256", "projected_neuron_steps"] as const)(
+    "refuses a changed admission.%s during graph observation", async (field) => {
+      const job = await parseGraphJob(fixture().completed, "alice");
+      const changed = field === "projected_neuron_steps" ? 801 : "0".repeat(64);
+      const observed = { ...job, admission: { ...job.admission, [field]: changed } };
+      expect(observed).not.toStrictEqual(job);
+      const before = structuredClone({ job, observed });
+      expect(() => bindGraphJobObservation(job, observed)).toThrow("Graph observation changed the selected calculation.");
+      expect({ job, observed }).toStrictEqual(before);
+    },
+  );
+
+  it("identifies pending, running and cancelling jobs as eligible for polling", async () => {
+    const sample = fixture();
+    const admitted = object(object(sample.admission).job);
+    for (const status of ["pending", "running", "cancelling"] as const) {
+      const job = await parseGraphJob({ ...admitted, status }, "alice");
+      expect(job.status).toBe(status);
+      expect(job.result).toBeNull();
+      expect(graphJobActive(job)).toBe(true);
+    }
+    expect(graphJobActive(await parseGraphJob(sample.completed, "alice"))).toBe(false);
+  });
+
+  it.each(["null", "an unsupported version", "jobs as text", "101 jobs"] as const)(
+    "refuses graph history with %s", async (condition) => {
+      const history = object(fixture().history);
+      if (!Array.isArray(history.jobs) || history.jobs.length !== 1) throw new Error("Missing history row");
+      const jobs: unknown[] = history.jobs;
+      const invalid = {
+        "null": null,
+        "an unsupported version": { ...history, schema_version: "other" },
+        "jobs as text": { ...history, jobs: "bad" },
+        "101 jobs": { ...history, jobs: Array.from({ length: 101 }, () => jobs[0]) },
+      }[condition];
+      const before = structuredClone(invalid);
+      await expect(parseGraphJobHistory(invalid, "alice")).rejects.toThrow("Invalid graph job history.");
+      expect(invalid).toStrictEqual(before);
+    },
+  );
+
+  it("refuses a history with the same graph job twice", async () => {
+    const history = object(fixture().history);
+    if (!Array.isArray(history.jobs) || history.jobs.length !== 1) throw new Error("Missing history row");
+    const jobs: unknown[] = history.jobs;
+    const repeated = { ...history, jobs: jobs.concat(jobs) };
+    const before = structuredClone(repeated);
+    await expect(parseGraphJobHistory(repeated, "alice")).rejects.toThrow("Graph history repeats a job.");
+    expect(repeated).toStrictEqual(before);
+  });
+
+  it("refuses a graph history belonging to a different actor", async () => {
+    const history = object(fixture().history);
+    const before = structuredClone(history);
+    await expect(parseGraphJobHistory(history, "bob")).rejects.toThrow("Invalid graph job record or actor.");
+    expect(history).toStrictEqual(before);
+  });
+
+  it("accepts an empty graph history", async () => {
+    const history = object(fixture().history);
+    await expect(parseGraphJobHistory({ ...history, jobs: [] }, "alice")).resolves.toEqual([]);
+  });
+
+  it("refuses a detail receipt in a result-free graph history", async () => {
     const sample = fixture();
     const history = object(sample.history);
-    const jobs: unknown[] = Array.isArray(history.jobs) ? history.jobs : [];
-    await expect(parseGraphJobHistory(null, "alice")).rejects.toThrow("Invalid graph job history");
-    await expect(parseGraphJobHistory({ ...history, schema_version: "other" }, "alice")).rejects.toThrow("Invalid graph job history");
-    await expect(parseGraphJobHistory({ ...history, jobs: "bad" }, "alice")).rejects.toThrow("Invalid graph job history");
-    await expect(parseGraphJobHistory({ ...history, jobs: Array.from({ length: 101 }, () => jobs[0]) }, "alice")).rejects.toThrow("Invalid graph job history");
-    await expect(parseGraphJobHistory({ ...history, jobs: [jobs[0], jobs[0]] }, "alice")).rejects.toThrow("repeats a job");
-    await expect(parseGraphJobHistory(history, "bob")).rejects.toThrow("Invalid graph job record or actor");
-    await expect(parseGraphJobHistory({ ...history, jobs: [] }, "alice")).resolves.toEqual([]);
+    const details = await parseGraphJob(sample.completed, "alice");
+    expect(details.result?.result_size_bytes).toBe(9866);
+    const rows = await parseGraphJobHistory(history, "alice");
+    expect(rows.map(({ job_id, result }) => ({ job_id, result }))).toStrictEqual([
+      { job_id: details.job_id, result: null },
+    ]);
+    const mixed = { ...history, jobs: [sample.completed] };
+    const before = structuredClone(mixed);
+    await expect(parseGraphJobHistory(mixed, "alice")).rejects.toThrow("Graph job state does not permit this result.");
+    expect(mixed).toStrictEqual(before);
   });
 });

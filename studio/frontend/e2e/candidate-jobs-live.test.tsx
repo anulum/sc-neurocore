@@ -16,8 +16,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { cancelCandidateJob, candidateReviewPacket, getCandidateJob, listCandidateJobs, simulateCandidate } from "../src/api/candidatesApi";
-import { candidateJobActive } from "../src/candidateJobs";
-import { startCandidateTestServer, type CandidateTestServer } from "../src/candidateTestServer";
+import { candidateJobActive, parseCandidateJob, parseCandidateJobHistory } from "../src/candidateJobs";
+import { jobReaches, startCandidateTestServer, type CandidateTestServer } from "../src/candidateTestServer";
 import { useCandidateJobs } from "../src/useCandidateJobs";
 import { hostTime } from "../src/hostTime";
 
@@ -44,13 +44,14 @@ function current(): ReturnType<typeof useCandidateJobs> {
 interface ResponseGate {
   origin: string;
   held: () => boolean;
+  payload: () => unknown;
   release: (disconnect?: boolean) => void;
   stop: () => Promise<void>;
 }
 
 /** Forward real HTTP unchanged, delaying or disconnecting one actual response. */
 async function responseGate(method: string, path: string): Promise<ResponseGate> {
-  let pending: { send: () => void; disconnect: () => void } | null = null;
+  let pending: { bytes: Buffer; send: () => void; disconnect: () => void } | null = null;
   let intercepted = false;
   const proxy = createServer((incoming, outgoing) => {
     // Forward only a path on the backend's own origin; an absolute or scheme-relative target is refused.
@@ -70,13 +71,14 @@ async function responseGate(method: string, path: string): Promise<ResponseGate>
       const chunks: Buffer[] = [];
       response.on("data", (chunk: Buffer) => { chunks.push(chunk); });
       response.once("end", () => {
+        const bytes = Buffer.concat(chunks);
         const send = () => {
           outgoing.writeHead(response.statusCode ?? 502, response.headers);
-          outgoing.end(Buffer.concat(chunks));
+          outgoing.end(bytes);
         };
         if (!intercepted && incoming.method === method && target.pathname === path) {
           intercepted = true;
-          pending = { send, disconnect: () => { outgoing.destroy(); } };
+          pending = { bytes, send, disconnect: () => { outgoing.destroy(); } };
         } else send();
       });
     });
@@ -90,6 +92,10 @@ async function responseGate(method: string, path: string): Promise<ResponseGate>
   return {
     origin: `http://127.0.0.1:${String(address.port)}`,
     held: () => pending !== null,
+    payload: () => {
+      if (pending === null) throw new Error("No actual response is held.");
+      return JSON.parse(pending.bytes.toString("utf8")) as unknown;
+    },
     release: (disconnect = false) => {
       if (pending === null) throw new Error("No actual response is held.");
       if (disconnect) pending.disconnect(); else pending.send();
@@ -123,7 +129,10 @@ beforeEach(async () => {
   dom.happyDOM.settings.fetch.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
   container = document.createElement("div"); document.body.append(container);
   root = createRoot(container);
-  await act(async () => { root.render(<Observer />); await dom.happyDOM.waitUntilComplete(); });
+  await act(async () => { root.render(<Observer />); });
+  // Rendering starts the history effect. Drain its real HTTP request after that commit.
+  await act(async () => { await dom.happyDOM.waitUntilComplete(); });
+  expect(current().error).toBeNull();
 });
 afterEach(async () => {
   dom.happyDOM.setURL(server.origin);
@@ -177,6 +186,49 @@ describe("real candidate lifecycle", () => {
     expect(current().error).toMatch(/^Could not observe candidate job: (?!\w*(?:Error|Exception): )\S/);
   });
 
+  it("keeps a completed observation when a running history snapshot arrives last", async () => {
+    const gate = await responseGate("GET", "/api/candidates/jobs");
+    try {
+      const receipt = await simulateCandidate(candidate, 800, 5000);
+      const id = receipt.job.job_id;
+      dom.happyDOM.setURL(gate.origin);
+      await act(async () => { current().accept(receipt); });
+      await until(gate.held);
+      const snapshot = parseCandidateJobHistory(gate.payload());
+      const admitted = snapshot.find((item) => item.job_id === id);
+      if (!admitted) throw new Error("The submitted job was missing from the server history.");
+      expect(candidateJobActive(admitted)).toBe(true);
+
+      await until(() => current().selected?.status === "completed");
+      const completed = current().selected;
+      expect(completed?.result).toHaveProperty("steps", 5000);
+      await act(async () => { gate.release(); await dom.happyDOM.waitUntilComplete(); });
+      await until(() => current().history.some((item) => item.job_id === id));
+      expect(current().history.map((item) => item.job_id)).toEqual(snapshot.map((item) => item.job_id));
+      expect(current().history.find((item) => item.job_id === id)).toStrictEqual({ ...completed, result: null });
+      expect(current().selected).toStrictEqual(completed);
+      expect(current().error).toBeNull();
+    } finally { dom.happyDOM.setURL(server.origin); await gate.stop(); }
+  });
+
+  it("updates the stored row on opening a job that finished while unselected", async () => {
+    const receipt = await simulateCandidate(candidate, 800, 5000);
+    const id = receipt.job.job_id;
+    await act(async () => { current().refresh(); });
+    await until(() => current().history.some((item) => item.job_id === id));
+    const initial = current().history.find((item) => item.job_id === id);
+    if (!initial) throw new Error("The new calculation was not listed.");
+    expect(candidateJobActive(initial)).toBe(true);
+    expect(current().selected).toBeNull();
+    await jobReaches(() => getCandidateJob(id), "completed");
+    await act(async () => { await current().select(id); });
+    const opened = current().selected;
+    expect(opened?.status).toBe("completed");
+    expect(opened?.result).toHaveProperty("steps", 5000);
+    expect(current().history.filter((item) => item.job_id === id)).toStrictEqual([{ ...opened, result: null }]);
+    expect(current().error).toBeNull();
+  });
+
   it("cancels through the actual supervisor and keeps the cancelled state", async () => {
     const receipt = await simulateCandidate(candidate, 800, 100_000);
     await act(async () => { current().accept(receipt); await current().select(receipt.job.job_id); });
@@ -222,17 +274,47 @@ describe("real candidate lifecycle", () => {
     } finally { dom.happyDOM.setURL(server.origin); await gate.stop(); }
   });
 
-  it("ignores a disconnected history response after a newer refresh succeeds", async () => {
-    const before = await listCandidateJobs();
-    const gate = await responseGate("GET", "/api/candidates/jobs");
+  for (const [title, disconnect] of [
+    ["ignores a disconnected history response after a newer refresh succeeds", true],
+    ["ignores an older history response missing the latest submission after a newer refresh succeeds", false],
+  ] as const) {
+    it(title, async () => {
+      const before = await listCandidateJobs();
+      const gate = await responseGate("GET", "/api/candidates/jobs");
+      try {
+        dom.happyDOM.setURL(gate.origin);
+        await act(async () => { current().refresh(); });
+        await until(gate.held);
+        expect(parseCandidateJobHistory(gate.payload())).toStrictEqual(before);
+        const added = await simulateCandidate(candidate, 800, 20);
+        await act(async () => { current().refresh(); });
+        await until(() => current().history.some((job) => job.job_id === added.job.job_id));
+        await act(async () => { gate.release(disconnect); await dom.happyDOM.waitUntilComplete(); });
+        expect(current().error).toBeNull();
+        expect(current().history.map((job) => job.job_id)).toEqual((await listCandidateJobs()).map((job) => job.job_id));
+      } finally { dom.happyDOM.setURL(server.origin); await gate.stop(); }
+    });
+  }
+
+  it("keeps a finished history row when an older selection response arrives", async () => {
+    const receipt = await simulateCandidate(candidate, 800, 5000);
+    const id = receipt.job.job_id;
+    const gate = await responseGate("GET", receipt.status_route);
+    let pending = Promise.resolve();
     try {
       dom.happyDOM.setURL(gate.origin);
-      await act(async () => { current().refresh(); });
+      await act(async () => { pending = current().select(id); });
       await until(gate.held);
+      expect(candidateJobActive(parseCandidateJob(gate.payload(), id))).toBe(true);
+      await jobReaches(() => getCandidateJob(id), "completed");
+      const finished = await getCandidateJob(id);
       await act(async () => { current().refresh(); });
-      await act(async () => { gate.release(true); await dom.happyDOM.waitUntilComplete(); });
+      await until(() => current().history.some((item) => item.job_id === id && item.status === "completed"));
+      await act(async () => { gate.release(); await pending; });
+      expect(current().history.find((item) => item.job_id === id)).toStrictEqual({ ...finished, result: null });
+      await until(() => current().selected?.status === "completed");
+      expect(current().selected).toStrictEqual(finished);
       expect(current().error).toBeNull();
-      expect(current().history.map((job) => job.job_id)).toEqual(before.map((job) => job.job_id));
     } finally { dom.happyDOM.setURL(server.origin); await gate.stop(); }
   });
 

@@ -73,7 +73,12 @@ def _digest(payload: Mapping[str, Any]) -> str:
 
 
 def require_valid_candidate(document: Mapping[str, Any]) -> None:
-    """Refuse a candidate that is not valid.
+    """Check the package before starting a simulation or reference test.
+
+    Parameters
+    ----------
+    document : Mapping[str, Any]
+        Candidate package, including its proposed reference tests.
 
     Raises
     ------
@@ -144,12 +149,29 @@ def simulate_candidate(
 ) -> dict[str, Any]:
     """Simulate a valid candidate under a constant current.
 
+    Parameters
+    ----------
+    document : Mapping[str, Any]
+        Candidate package with the model, integration profile and units.
+    current : float
+        Constant drive in the candidate's declared current unit.
+    steps : int
+        Number of integration steps, from one through ``MAX_CANDIDATE_STEPS``.
+
+    Returns
+    -------
+    dict[str, Any]
+        The input digest, realised profile, zero-based spike steps and state
+        traces sampled after step zero and every ``sample_every`` steps.
+        The final state includes any steps after the last sample. On divergence
+        it is ``None`` and the result names the first step that did not finish.
+
     Raises
     ------
     CandidateRejected
-        When the candidate is not valid; the exception carries the validation.
-    ValueError
-        When ``steps`` is outside 1 .. ``MAX_CANDIDATE_STEPS``.
+        If validation fails. The exception carries the diagnostics.
+    CandidateRunRefused
+        If the requested length falls outside the allowed range.
     """
     if not 1 <= steps <= MAX_CANDIDATE_STEPS:
         raise CandidateRunRefused(f"steps must be from 1 to {MAX_CANDIDATE_STEPS}")
@@ -170,7 +192,22 @@ def _within(bounds: Mapping[str, Any], value: float) -> bool:
 def run_reference_tests(document: Mapping[str, Any]) -> list[dict[str, Any]]:
     """Run every reference test a valid candidate proposes.
 
-    Each result states what was observed and, per expectation, whether it held.
+    Parameters
+    ----------
+    document : Mapping[str, Any]
+        Candidate package with a list of proposed tests in execution order.
+
+    Returns
+    -------
+    list[dict[str, Any]]
+        One result per proposal, or an empty list if none were supplied.
+        Each check records its observation and inclusive bounds. A divergent
+        run fails even if the spike count so far meets its bounds.
+
+    Raises
+    ------
+    CandidateRejected
+        If the candidate or any of its proposed tests fails validation.
     """
     require_valid_candidate(document)
     results: list[dict[str, Any]] = []
@@ -221,6 +258,22 @@ def review_packet(document: Mapping[str, Any]) -> dict[str, Any]:
     The packet carries the candidate unchanged, its validation, its diff
     against the parent, the reference-test results, the environment that
     produced them and what the packet does not establish, all under one digest.
+
+    Parameters
+    ----------
+    document : Mapping[str, Any]
+        Candidate package with the author's proposed reference tests.
+
+    Returns
+    -------
+    dict[str, Any]
+        A digest-bound review. A passing verdict requires at least one test
+        and every test must pass. An empty list still yields a review.
+
+    Raises
+    ------
+    CandidateRejected
+        If the submitted package fails validation.
     """
     from sc_neurocore._version import VERSION as __version__
 
@@ -235,7 +288,7 @@ def review_packet(document: Mapping[str, Any]) -> dict[str, Any]:
         "validation": validation.to_public_dict(),
         "diff": diff_candidate(document),
         "reference_tests": tests,
-        "reference_tests_passed": all(test["passed"] for test in tests),
+        "reference_tests_passed": bool(tests) and all(test["passed"] for test in tests),
         "environment": {
             "sc_neurocore": __version__,
             "python": platform.python_version(),

@@ -1156,7 +1156,7 @@ with that reason.
 | POST | `/api/candidates/validate` | Locate every problem with a candidate model package ([Candidate Models](../studio/candidate-models.md)) |
 | POST | `/api/candidates/diff` | Diff a candidate against its parent, mathematically and semantically |
 | POST | `/api/candidates/simulate` | Admit a bounded candidate process job (HTTP 202); follow its status route |
-| POST | `/api/candidates/review-packet` | Admit a reference-review process job (HTTP 202); recover its packet from the completed result |
+| POST | `/api/candidates/review-packet` | Start a review job (HTTP 202). The completed [packet](../studio/candidate-models.md#the-review-packet) reports a pass only if at least one test ran and all passed |
 | GET | `/api/candidates/jobs` | Current actor's newest candidate jobs, without result arrays |
 | GET | `/api/candidates/jobs/{job_id}` | Actual candidate job state and retained result |
 | POST | `/api/candidates/jobs/{job_id}/cancel` | Request supervisor cancellation |
@@ -1179,7 +1179,7 @@ with that reason.
 | POST | `/api/graph/simulate` | Run a graph through the public `Network` runtime |
 | POST | `/api/graph/jobs/validate` | Resolve asynchronous identity and work without allocating a job |
 | POST | `/api/graph/jobs` | Submit or recover a captured graph under its original retry key |
-| GET | `/api/graph/jobs` | List the requesting actor's newest graph summaries |
+| GET | `/api/graph/jobs` | List the requesting actor's newest graph summaries with `result: null`. Read an individual job for its receipt |
 | GET | `/api/graph/jobs/{job_id}` | Observe one actor-owned graph record and complete-result receipt |
 | POST | `/api/graph/jobs/{job_id}/cancel` | Request cancellation through the process supervisor |
 | GET | `/api/graph/jobs/{job_id}/result` | Download the complete verified original result bytes |
