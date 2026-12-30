@@ -129,13 +129,15 @@ def test_shared_shd_result_preserves_values_and_can_be_released_and_reused(
     subprocess.run(
         [
             sys.executable,
-            str(Path(__file__).resolve()),
+            "-m",
+            "tests.test_accel_go_shd_abi",
             str(shd_library),
             str(recording_file),
             "read",
         ],
         check=True,
         capture_output=True,
+        cwd=Path(__file__).resolve().parents[1],
         timeout=time_limit(600),
     )
 
@@ -148,13 +150,15 @@ def test_shared_shd_refusal_does_not_allocate_or_publish_partial_output(
     subprocess.run(
         [
             sys.executable,
-            str(Path(__file__).resolve()),
+            "-m",
+            "tests.test_accel_go_shd_abi",
             str(shd_library),
             str(recording_file),
             case,
         ],
         check=True,
         capture_output=True,
+        cwd=Path(__file__).resolve().parents[1],
         timeout=time_limit(600),
     )
 

@@ -148,13 +148,15 @@ def test_rust_c_abi_result_ownership_and_refusal(
     subprocess.run(
         [
             sys.executable,
-            str(Path(__file__).with_name("test_accel_go_shd_abi.py")),
+            "-m",
+            "tests.test_accel_go_shd_abi",
             str(rust_shd_library),
             str(recording_file),
             case,
         ],
         check=True,
         capture_output=True,
+        cwd=Path(__file__).resolve().parents[1],
         timeout=time_limit(600),
     )
 
