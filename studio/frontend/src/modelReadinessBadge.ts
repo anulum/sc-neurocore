@@ -67,12 +67,12 @@ export function verifiedTiers(readiness: ModelReadiness | undefined): string | n
  * Say where the verified tiers come from, for the tooltip beside them.
  *
  * @param readiness - The model's readiness, or `undefined` before it loads.
- * @returns The sentence, or `null` when there is nothing verified to explain.
+ * @returns The sentence, or `undefined` when there is nothing verified to explain, so that a title can take it.
  */
-export function verifiedTiersSource(readiness: ModelReadiness | undefined): string | null {
+export function verifiedTiersSource(readiness: ModelReadiness | undefined): string | undefined {
   const verified = readiness?.verified;
   if (verified === undefined) {
-    return null;
+    return undefined;
   }
   if (verified.source === "receipts") {
     return "Tiers bound to fresh facet receipts for the profile Studio compiles";

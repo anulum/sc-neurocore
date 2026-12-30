@@ -100,6 +100,6 @@ describe("where the verified tiers come from", () => {
   });
 
   it("has nothing to explain before readiness loads", () => {
-    expect(verifiedTiersSource(undefined)).toBeNull();
+    expect(verifiedTiersSource(undefined)).toBeUndefined();
   });
 });

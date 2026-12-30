@@ -413,9 +413,7 @@
     },
     "src/components/ModelInfo.tsx": {
       "statements": 100,
-      "branches": 98.03,
-      "reason": "One guard that nothing reaches: the source of verified tiers is asked for only where there are verified tiers.",
-      "todo": "Keep the guard and the case of the verified badge that states why nothing reaches it."
+      "branches": 100
     },
     "src/components/MultiModelPicker.tsx": {
       "statements": 100,

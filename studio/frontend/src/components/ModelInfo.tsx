@@ -92,7 +92,7 @@ export default function ModelInfo() {
           {verifiedTiers(modelDetail.readiness) && (
             <span
               data-testid="verified-tiers"
-              title={verifiedTiersSource(modelDetail.readiness) ?? undefined}
+              title={verifiedTiersSource(modelDetail.readiness)}
               style={{ fontSize: "var(--fs-meta)", color: "var(--text-secondary)" }}
             >
               {verifiedTiers(modelDetail.readiness)}
