@@ -24,7 +24,14 @@ from sc_neurocore.accel.mojo.native_library import refusal_for_host
 from tests.bare_host import COMPILED_LANES, BareHost
 from tests.julia_requirement import require_julia
 from tests.model_lane_reports import other_source, write_order
-from tests.model_loader_host import MODELS, build_go, library_of, model_host, report_of
+from tests.model_loader_host import (
+    MODELS,
+    build_go,
+    library_of,
+    model_host,
+    report_of,
+    taken,
+)
 
 NATIVE = ("rust", "julia", *COMPILED_LANES)
 
@@ -45,7 +52,7 @@ def empty(bare: BareHost) -> Any:
 
 def _expect_refused(answer: dict[str, Any], lane: str) -> None:
     """Check that a lane that was asked for by name is refused by its name and left the state alone."""
-    assert answer["error"].startswith(f"RuntimeError: {lane.title()} ")
+    assert answer["error"].lower().startswith(f"runtimeerror: {lane} ")
     assert "unavailable" in answer["error"] or "is not built; run " in answer["error"]
     assert answer["unchanged"] is True
 
@@ -80,7 +87,7 @@ def test_the_automatic_choice_takes_the_library_that_is_there(empty: BareHost) -
     model = MODELS[empty.kernel]
     halved = build_go(empty, model.halved["go"])
     alone = report_of(empty)
-    assert alone["auto"] == alone["go"]
+    assert alone["auto"] == alone[taken(empty.kernel, ["go"])]
     assert alone["go"]["trace"] != pytest.approx(alone["python"]["trace"], abs=1.0e-3)
     halved.rename(library_of(empty, "mojo"))
     second = report_of(empty)
@@ -88,11 +95,12 @@ def test_the_automatic_choice_takes_the_library_that_is_there(empty: BareHost) -
     if refusal_for_host() is not None:
         assert second["auto"] == second["python"]
         return
-    assert second["auto"] == second["mojo"] == alone["go"]
+    assert second["mojo"] == alone["go"]
+    assert second["auto"] == second[taken(empty.kernel, ["mojo"])]
     build_go(empty)
     both = report_of(empty)
     assert both["go"]["trace"] == pytest.approx(both["python"]["trace"], abs=1.0e-9)
-    assert both["auto"] == both[min(COMPILED_LANES, key=model.order.index)]
+    assert both["auto"] == both[taken(empty.kernel, COMPILED_LANES)]
 
 
 @pytest.mark.parametrize(
@@ -105,14 +113,26 @@ def test_a_result_that_contradicts_itself_changes_no_state(
     host = model_host(tmp_path_factory.mktemp("faulty"), name)
     build_go(host, changed)
     report = report_of(host)
-    assert (
-        report["go"]
-        == report["auto"]
-        == {
-            "error": f"FloatingPointError: {MODELS[name].faults[changed]}",
-            "unchanged": True,
-        }
-    )
+    assert report["go"] == {
+        "error": f"FloatingPointError: {MODELS[name].faults[changed]}",
+        "unchanged": True,
+    }
+    assert report["auto"] == report[taken(name, ["go"])]
+
+
+@pytest.mark.parametrize(
+    ("name", "changed"),
+    [(name, changed) for name in MODELS for changed in MODELS[name].julia_faults],
+)
+def test_a_trace_of_another_length_changes_no_state(
+    tmp_path_factory: pytest.TempPathFactory, name: str, changed: tuple[str, str]
+) -> None:
+    """Only Julia and the engine choose the length themselves."""
+    require_julia()
+    host = model_host(tmp_path_factory.mktemp("short"), name, lanes=["julia"])
+    with other_source(host, "julia", *changed):
+        report = report_of(host)
+    assert report["julia"] == {"error": MODELS[name].julia_faults[changed], "unchanged": True}
 
 
 @pytest.mark.parametrize("name", MODELS)
@@ -127,7 +147,7 @@ def test_the_engine_is_taken_where_the_order_names_it(
     assert alone["rust"]["trace"] == pytest.approx(alone["python"]["trace"], abs=1.0e-9)
     build_go(host, model.halved["go"])
     report = report_of(host)
-    assert report["auto"] == report[min(("rust", "go"), key=model.order.index)]
+    assert report["auto"] == report[taken(name, ["rust", "go"])]
 
 
 @pytest.mark.parametrize("name", MODELS)
@@ -142,9 +162,9 @@ def test_julia_is_taken_where_the_order_names_it(
         alone = report_of(host)
         build_go(host)
         report = report_of(host)
-    assert alone["auto"] == alone["julia"]
+    assert alone["auto"] == alone[taken(name, ["julia"])]
     assert alone["julia"]["trace"] != pytest.approx(alone["python"]["trace"], abs=1.0e-3)
-    assert report["auto"] == report[min(("julia", "go"), key=model.order.index)]
+    assert report["auto"] == report[taken(name, ["julia", "go"])]
 
 
 @pytest.mark.parametrize("name", [name for name in MODELS if MODELS[name].measured_as])
@@ -155,11 +175,11 @@ def test_a_measured_order_comes_before_the_static_one(
     host = model_host(tmp_path_factory.mktemp("measured"), name, lanes=["rust"])
     model = MODELS[name]
     build_go(host, model.halved["go"])
-    for order, taken in (
+    for order, chosen in (
         (["go", "rust"], "go"),
         (["rust", "go"], "rust"),
         (["unknown", "go"], "go"),
     ):
         write_order(host, model.measured_as, order)
         report = report_of(host)
-        assert report["auto"] == report[taken]
+        assert report["auto"] == report[chosen]

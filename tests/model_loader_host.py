@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import json
 import shlex
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -44,11 +44,13 @@ class LoaderModel:
     current : float
         Input current of the batch.
     order : tuple[str, ...]
-        The lanes in the order in which the automatic choice tries them.
+        The lanes that the automatic choice tries, in this order. After them it takes Python.
     halved : Mapping[str, Passage]
         For ``go`` and ``julia`` a change after which the kernel runs the batch with half of the current.
     faults : Mapping[Passage, str]
         Changes of the Go kernel after which it returns a result that contradicts itself, and what the model says.
+    julia_faults : Mapping[Passage, str]
+        The same for the Julia source, with the type of the error before what the model says.
     library : str, default=""
         Name of both libraries where it is not that of the model.
     mojo_folder : str, default="mojo/kernels"
@@ -63,6 +65,7 @@ class LoaderModel:
     order: tuple[str, ...]
     halved: Mapping[str, Passage]
     faults: Mapping[Passage, str] = field(default_factory=dict)
+    julia_faults: Mapping[Passage, str] = field(default_factory=dict)
     library: str = ""
     mojo_folder: str = "mojo/kernels"
     measured_as: str = ""
@@ -70,6 +73,8 @@ class LoaderModel:
 
 _ADEX_COPY = "\tcopy(wOutput, wTrace)\n\tif n > 0"
 _EXPIF_COPY = "\tcopy(eventDestination, events)\n"
+_HALF_IN_JULIA = ("    v = v0\n", "    v = v0\n    current /= 2\n")
+_ONE_STEP_LESS = ("return (trace = trace,", "return (trace = trace[2:end],")
 
 #: The models by the name of their module.
 MODELS = {
@@ -152,6 +157,92 @@ MODELS = {
         mojo_folder="mojo/neurons",
         measured_as="chialvo_map_simulate",
     ),
+    "ibarz_tanaka_map": LoaderModel(
+        neuron="IbarzTanakaMapNeuron",
+        settings={},
+        current=0.2,
+        order=("rust", "mojo", "julia", "go"),
+        halved={
+            "go": ("cur := float64(current)", "cur := float64(current) / 2"),
+            "julia": _HALF_IN_JULIA,
+        },
+        faults={
+            ("trace[step] = v\n", "trace[step] = math.NaN()\n"): (
+                "Ibarz-Tanaka backend returned non-finite state"
+            ),
+            ("return C.longlong(events)", "return C.longlong(events + 1000)"): (
+                "Ibarz-Tanaka backend reported a failed batch"
+            ),
+        },
+        julia_faults={
+            _ONE_STEP_LESS: (
+                "RuntimeError: Ibarz-Tanaka backend returned trace shape (199,); expected (200,)"
+            )
+        },
+        library="libibarz.so",
+        mojo_folder="mojo/neurons",
+        measured_as="ibarz_tanaka_map_simulate",
+    ),
+    "medvedev_map": LoaderModel(
+        neuron="MedvedevMapNeuron",
+        settings={},
+        current=2.0,
+        order=("rust", "mojo", "julia", "go"),
+        halved={
+            "go": ("cur := float64(current)", "cur := float64(current) / 2"),
+            "julia": ("    u = u0\n", "    u = u0\n    current /= 2\n"),
+        },
+        library="libmedvedev.so",
+        mojo_folder="mojo/neurons",
+        measured_as="medvedev_map_simulate",
+    ),
+    "mihalas_niebur": LoaderModel(
+        neuron="MihalasNieburNeuron",
+        settings={},
+        current=0.01,
+        order=("rust",),
+        halved={
+            "go": ("drive := float64(current)", "drive := float64(current) / 2"),
+            "julia": _HALF_IN_JULIA,
+        },
+        faults={
+            ("trace[index] = v\n", "trace[index] = math.NaN()\n"): (
+                "Mihalas-Niebur backend returned a non-finite result"
+            ),
+            ("return C.longlong(events)", "return C.longlong(events + 1000)"): (
+                "Mihalas-Niebur backend returned an invalid event count"
+            ),
+        },
+        julia_faults={
+            _ONE_STEP_LESS: (
+                "FloatingPointError: Mihalas-Niebur backend returned an invalid trace length"
+            )
+        },
+        library="libmihalasniebur.so",
+        mojo_folder="mojo/neurons",
+    ),
+    "sc_scaled_reset_adaptive_if": LoaderModel(
+        neuron="SCScaledResetAdaptiveIFNeuron",
+        settings={},
+        current=2.0,
+        order=("rust",),
+        halved={
+            "go": ("cur := float64(current)", "cur := float64(current) / 2"),
+            "julia": _HALF_IN_JULIA,
+        },
+        faults={
+            ("trace[t] = v\n", "trace[t] = math.NaN()\n"): (
+                "retained backend returned a non-finite result"
+            ),
+            ("return C.longlong(spikes)", "return C.longlong(spikes + 1000)"): (
+                "retained backend returned an invalid event count"
+            ),
+        },
+        julia_faults={
+            _ONE_STEP_LESS: "FloatingPointError: retained backend returned an invalid trace length"
+        },
+        mojo_folder="mojo/neurons",
+    ),
 }
 
 #: Steps of every batch.
@@ -176,6 +267,25 @@ for backend in ("auto", "python", "rust", "julia", "go", "mojo"):
         report[backend] = {"trace": trace.tolist(), "spikes": int(spikes), "state": vars(unit)}
 print(json.dumps(report))
 """
+
+
+def taken(model: str, lanes: Iterable[str]) -> str:
+    """Return the backend that the automatic choice of a model takes.
+
+    Parameters
+    ----------
+    model : str
+        One of :data:`MODELS`.
+    lanes : Iterable[str]
+        The lanes that the host has.
+
+    Returns
+    -------
+    str
+        The first of them in the order of the model, or ``"python"``.
+    """
+    present = set(lanes)
+    return next((lane for lane in MODELS[model].order if lane in present), "python")
 
 
 def model_host(root: Path, model: str, *, lanes: Sequence[str] = ()) -> BareHost:
@@ -299,4 +409,5 @@ __all__ = [
     "library_of",
     "model_host",
     "report_of",
+    "taken",
 ]

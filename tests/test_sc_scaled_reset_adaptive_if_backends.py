@@ -10,9 +10,7 @@
 
 from __future__ import annotations
 
-import ctypes
 import math
-import os
 from collections.abc import Callable, Mapping
 from typing import Any
 
@@ -134,120 +132,6 @@ def test_public_dispatch_rejects_invalid_backend_current_and_steps() -> None:
     for steps in invalid_steps:
         with pytest.raises(ValueError, match="n_steps"):
             neuron.simulate(steps, 2.0)
-
-
-@pytest.mark.parametrize(
-    ("trace", "events", "state", "message"),
-    (
-        (np.array([], dtype=np.float64), 0, (0.0, 1.0, 0.0, 0.0), "trace length"),
-        (np.array([math.inf]), 0, (0.0, 1.0, 0.0, 0.0), "non-finite"),
-        (np.array([0.0]), -1, (0.0, 1.0, 0.0, 0.0), "event count"),
-    ),
-)
-def test_backend_result_validation_is_failure_atomic(
-    monkeypatch: pytest.MonkeyPatch,
-    trace: np.ndarray[Any, np.dtype[np.float64]],
-    events: int,
-    state: tuple[float, float, float, float],
-    message: str,
-) -> None:
-    """A malformed answer of a backend is refused, and the neuron keeps its state."""
-    neuron = SCScaledResetAdaptiveIFNeuron(v=0.2)
-    before = (neuron.v, neuron.theta, neuron.i1, neuron.i2)
-    monkeypatch.setattr(neuron, "_simulate_python", lambda *_: (trace, events, state))
-
-    with pytest.raises(FloatingPointError, match=message):
-        neuron.simulate(1, 2.0, backend="python")
-
-    assert (neuron.v, neuron.theta, neuron.i1, neuron.i2) == before
-
-
-def test_public_rust_batch_dispatch_contract(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The answer of the Rust batch becomes the trace, the events and the state of the neuron."""
-    reference = SCScaledResetAdaptiveIFNeuron()
-    expected_trace, expected_events = reference.simulate(3, 2.0, backend="python")
-    expected_state = (reference.v, reference.theta, reference.i1, reference.i2)
-    monkeypatch.setattr(sc_scaled_reset_adaptive_if, "_HAS_RUST", True)
-    monkeypatch.setattr(
-        sc_scaled_reset_adaptive_if,
-        "_rust_simulate",
-        lambda *_: (expected_trace.tolist(), expected_events, *expected_state),
-    )
-
-    neuron = SCScaledResetAdaptiveIFNeuron()
-    trace, events = neuron.simulate(3, 2.0, backend="rust")
-
-    np.testing.assert_array_equal(trace, expected_trace)
-    assert events == expected_events
-    assert (neuron.v, neuron.theta, neuron.i1, neuron.i2) == expected_state
-
-
-@pytest.mark.parametrize(
-    ("backend", "availability_name"),
-    (
-        ("julia", "_ensure_julia_loaded"),
-        ("go", "_ensure_go_loaded"),
-        ("mojo", "_ensure_mojo_loaded"),
-    ),
-)
-def test_explicit_optional_backend_reports_unavailability(
-    monkeypatch: pytest.MonkeyPatch,
-    backend: str,
-    availability_name: str,
-) -> None:
-    """A backend asked for by name is not replaced when its loader finds none."""
-    monkeypatch.setattr(sc_scaled_reset_adaptive_if, availability_name, lambda: False)
-
-    with pytest.raises(RuntimeError, match=backend.capitalize()):
-        SCScaledResetAdaptiveIFNeuron().simulate(1, 2.0, backend=backend)
-
-
-def test_explicit_rust_backend_reports_unavailability(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Rust asked for by name is not replaced when the engine is absent."""
-    monkeypatch.setattr(sc_scaled_reset_adaptive_if, "_HAS_RUST", False)
-
-    with pytest.raises(RuntimeError, match="Rust"):
-        SCScaledResetAdaptiveIFNeuron().simulate(1, 2.0, backend="rust")
-
-
-@pytest.mark.parametrize(
-    ("backend", "cache_name"),
-    (("go", "_go_lib"), ("mojo", "_mojo_lib")),
-)
-def test_public_dispatch_reports_missing_optional_library(
-    monkeypatch: pytest.MonkeyPatch,
-    backend: str,
-    cache_name: str,
-) -> None:
-    """A library that is not there leaves the Go or Mojo lane refused by name."""
-    monkeypatch.setattr(sc_scaled_reset_adaptive_if, cache_name, None)
-    monkeypatch.setattr(os.path, "isfile", lambda _: False)
-
-    with pytest.raises(RuntimeError, match=backend.capitalize()):
-        SCScaledResetAdaptiveIFNeuron().simulate(1, 2.0, backend=backend)
-
-
-@pytest.mark.parametrize(("backend", "cache_name"), (("go", "_go_lib"), ("mojo", "_mojo_lib")))
-@pytest.mark.parametrize("failure", ("load", "symbol"))
-def test_public_dispatch_reports_invalid_native_library(
-    monkeypatch: pytest.MonkeyPatch,
-    backend: str,
-    cache_name: str,
-    failure: str,
-) -> None:
-    """So does a library that does not open or lacks the function."""
-    monkeypatch.setattr(sc_scaled_reset_adaptive_if, cache_name, None)
-    monkeypatch.setattr(os.path, "isfile", lambda _: True)
-
-    def load_library(_: str) -> object:
-        if failure == "load":
-            raise OSError("invalid shared object")
-        return object()
-
-    monkeypatch.setattr(ctypes, "CDLL", load_library)
-
-    with pytest.raises(RuntimeError, match=backend.capitalize()):
-        SCScaledResetAdaptiveIFNeuron().simulate(1, 2.0, backend=backend)
 
 
 @pytest.mark.parametrize("backend,available", (("go", _go), ("mojo", _mojo)))

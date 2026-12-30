@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6154
+    "test_files": 6155
   },
   "documentation": {
     "public_pages": [
@@ -6235,6 +6235,7 @@
       "tests/test_model_balanced_resonate_and_fire_brf_project_wiring.py",
       "tests/test_model_balanced_resonate_and_fire_brf_response.py",
       "tests/test_model_balanced_resonate_and_fire_brf_stability_and_reset.py",
+      "tests/test_model_batch_refusals.py",
       "tests/test_model_benda_herz_source_fidelity.py",
       "tests/test_model_bertram_phantom_bertram_analytical.py",
       "tests/test_model_bertram_phantom_bertram_dual_timescale.py",

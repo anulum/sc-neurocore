@@ -63,39 +63,16 @@ def test_auto_executes_a_maintained_lane() -> None:
     assert neuron.r == 3.0
 
 
-@pytest.mark.parametrize("backend", _COMPILED_BACKENDS)
-def test_requested_backend_reports_unavailable(
-    backend: str,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A lane that is not there is named in the refusal, and the rate stays."""
-    if backend == "rust":
-        monkeypatch.setattr(backends, "_HAS_RUST", False)
-        monkeypatch.setattr(backends, "_engine_simulate", None)
-    else:
-        monkeypatch.setattr(backends, f"ensure_{backend}_loaded", lambda: False)
-    neuron = ThresholdLinearRateNeuron(**_CONFIG)
-    with pytest.raises(RuntimeError, match=backend.title()):
-        neuron.simulate(1, 3.0, backend=backend)
-    assert neuron.r == 0.25
-
-
-class _RejectingCAbi:
-    def threshold_linear_rate_simulate_c(self, *_args: object) -> int:
-        """Refuse every request, as a kernel does with a contract it cannot take."""
-        return -1
-
-
-def test_public_c_runners_name_rejected_contracts(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The refusal of a kernel reaches the caller with the name of its language."""
-    rejecting = _RejectingCAbi()
-    monkeypatch.setattr(backends, "_go_lib", rejecting)
-    monkeypatch.setattr(backends, "_mojo_lib", rejecting)
-    args = (0.25, 1.5, 2.0, 1, 3.0)
-    with pytest.raises(FloatingPointError, match="Go ThresholdLinearRate kernel rejected"):
-        backends.simulate_go(*args)
-    with pytest.raises(FloatingPointError, match="Mojo ThresholdLinearRate kernel rejected"):
-        backends.simulate_mojo(*args)
+@pytest.mark.parametrize("backend", ("go", "mojo"))
+def test_a_rejected_contract_names_the_language_of_the_kernel(backend: str) -> None:
+    """The kernel itself refuses a negative number of steps."""
+    assert {"go": backends.ensure_go_loaded, "mojo": backends.ensure_mojo_loaded}[backend]()
+    runner = {"go": backends.simulate_go, "mojo": backends.simulate_mojo}[backend]
+    with pytest.raises(
+        FloatingPointError,
+        match=f"{backend.title()} ThresholdLinearRate kernel rejected the contract",
+    ):
+        runner(0.25, 1.5, 2.0, -1, 3.0)
 
 
 @pytest.mark.parametrize("backend", ("go", "mojo"))
