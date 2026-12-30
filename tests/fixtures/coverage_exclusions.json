@@ -8,7 +8,9 @@
   "Owner ruling 2026-12-16 04:18:50Z, 'Pinned pragma (Recommended)': the recording upload write-progress guard keeps a fourth licensed pragma under its named invariant; no real test can reach it on a local filesystem",
   "Owner ruling 2026-12-18 11:25:36Z, 'Licencia na 5 riadkov (Recommended)': the Python 3.14 switch moves the Studio desktop runtime path from python3.12 to python3.14 on five lines of three omitted desktop modules, which no lane measures on push",
   "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
-  "Owner rule 2026-12-21 16:56:21Z, for every repository: a guard that no real input reaches is never deleted; it keeps a coverage pragma, a test that proves why no input reaches it, a documented exception with its reason and an entry on the coverage-debt page"
+  "Owner rule 2026-12-21 16:56:21Z, for every repository: a guard that no real input reaches is never deleted; it keeps a coverage pragma, a test that proves why no input reaches it, a documented exception with its reason and an entry on the coverage-debt page",
+  "Owner ruling 2026-12-30 08:38:13Z: three guards that no input reaches leave the measurement, two of the native bridge and one of the replication engine; each keeps a pragma, a test of its reason and an entry on the coverage-debt page",
+  "Owner ruling 2026-12-30 08:38:13Z: the start of Julia in 25 neuron models is repaired, so that an automatic choice goes on when Julia does not start; the lines this adds to files left out of the measurement are licensed for that purpose alone"
  ],
  "licensed": [
   {
