@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import ctypes as _ct
 import pathlib as _pl
+from operator import index as _index
 from typing import Any
 
 from sc_neurocore._bit_correlation import correlation_from_counts
@@ -171,12 +172,13 @@ def sc_popcount64(a: int) -> int:
 
 def sc_popcount_packed(data: list[int]) -> int:
     """Popcount of packed u64 array (from Python list)."""
-    if not data:
+    words = [_index(word) & _U64_MASK for word in data]
+    n = len(words)
+    if n == 0:
         return 0
     if not _HAS_CORE_ENGINE:
-        return sum((w & _U64_MASK).bit_count() for w in data)
-    n = len(data)
-    arr = (_ct.c_uint64 * n)(*data)
+        return sum(word.bit_count() for word in words)
+    arr = (_ct.c_uint64 * n)(*words)
     return int(_get_lib().sc_popcount_packed(arr, _ct.c_size_t(n)))
 
 
@@ -380,10 +382,10 @@ def _logical_bit_length(word_count: int, bit_length: int | None) -> int:
 
 
 def _mask_trailing_words(words: list[int], bit_length: int) -> list[int]:
-    if not words:
+    if len(words) == 0:
         return []
     required_words = (bit_length + 63) // 64
-    masked = [int(word) & _U64_MASK for word in words[:required_words]]
+    masked = [_index(word) & _U64_MASK for word in words[:required_words]]
     trailing = bit_length % 64
     if trailing:
         masked[-1] &= (1 << trailing) - 1

@@ -90,6 +90,34 @@ def test_empty_streams_have_no_correlation(
         assert bridge.sc_popcount_packed([]) == 0
 
 
+@pytest.mark.parametrize("words", [[0], [5], [0, 0], [1, 2], [0, ONES, ALTERNATING]])
+def test_the_functions_for_lists_take_an_array_of_the_same_words(
+    native_bridge: ModuleType, plain_bridge: ModuleType, words: list[int]
+) -> None:
+    """An array gives what the list gives, also where its only word is zero."""
+    array = np.array(words, dtype=np.uint64)
+    other = [COMPLEMENT] * len(words)
+    for bridge in (native_bridge, plain_bridge):
+        assert bridge.sc_popcount_packed(array) == bridge.sc_popcount_packed(words)
+        assert bridge.sc_scc_packed(array, other) == bridge.sc_scc_packed(words, other)
+        assert bridge.sc_cordiv_packed(array, other) == bridge.sc_cordiv_packed(words, other)
+        assert bridge.sc_cordiv_packed(other, array) == bridge.sc_cordiv_packed(other, words)
+
+
+def test_the_functions_for_lists_refuse_words_that_are_no_integers(
+    native_bridge: ModuleType, plain_bridge: ModuleType
+) -> None:
+    """A real number is refused on both paths, as its conversion would give it other bits."""
+    for bridge in (native_bridge, plain_bridge):
+        for call in (
+            lambda words: bridge.sc_popcount_packed(words),
+            lambda words: bridge.sc_scc_packed([1], words),
+            lambda words: bridge.sc_cordiv_packed(words, [1]),
+        ):
+            with pytest.raises(TypeError, match="integer"):
+                call([1.5])
+
+
 def test_mask_trailing_words_empty_input_is_stable() -> None:
     """Return an empty mask result for empty packed-word inputs."""
     assert core_engine_bridge._mask_trailing_words([], 64) == []

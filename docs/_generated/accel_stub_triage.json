@@ -43,7 +43,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/core_engine_bridge.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "11/21",
+          "verbatim_line_share": "9/21",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -52,7 +52,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/_native/core_engine_bridge.jl",
           "rule": "header",
-          "verbatim_line_share": "6/58",
+          "verbatim_line_share": "5/58",
           "loaders": [],
           "named_by": [],
           "declared": null
