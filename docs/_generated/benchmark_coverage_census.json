@@ -1,11 +1,11 @@
 {
   "all_record_currency_totals": {
-    "current": 36,
+    "current": 41,
     "outdated": 144,
     "reviewed": 0,
-    "unbound": 177
+    "unbound": 176
   },
-  "all_records": 357,
+  "all_records": 361,
   "attribution_totals": {
     "bound_script": 63,
     "class_name": 26
@@ -2535,6 +2535,7 @@
     {
       "changed": [
         "src/sc_neurocore/compiler/_fixed_divisor.py",
+        "src/sc_neurocore/compiler/_sby_runner.py",
         "src/sc_neurocore/compiler/_verilog_folded_datapath.py",
         "src/sc_neurocore/compiler/_verilog_registered_module.py",
         "src/sc_neurocore/compiler/compiler_impl.py",
@@ -2547,6 +2548,7 @@
         "src/sc_neurocore/compiler/function_units.py",
         "src/sc_neurocore/compiler/hardware_numeric_contract.py",
         "src/sc_neurocore/compiler/lut_accuracy.py",
+        "src/sc_neurocore/compiler/pipeline.py",
         "src/sc_neurocore/compiler/verilog_compiler_config.py",
         "src/sc_neurocore/compiler/wide_function_accuracy.py",
         "src/sc_neurocore/compiler/wide_function_units.py"
@@ -2561,6 +2563,10 @@
       ],
       "currency": "outdated",
       "name": "bench_glif_simulate.json"
+    },
+    {
+      "currency": "current",
+      "name": "bench_hdl_gen.json"
     },
     {
       "currency": "current",
@@ -4186,6 +4192,7 @@
       "changed": [
         "Cargo.lock",
         "src/sc_neurocore/compiler/_fixed_divisor.py",
+        "src/sc_neurocore/compiler/_sby_runner.py",
         "src/sc_neurocore/compiler/_verilog_folded_datapath.py",
         "src/sc_neurocore/compiler/_verilog_registered_module.py",
         "src/sc_neurocore/compiler/arithmetic_analysis/__init__.py",
@@ -4201,6 +4208,7 @@
         "src/sc_neurocore/compiler/hardware_numeric_contract.py",
         "src/sc_neurocore/compiler/intelligence/aging_reliability.py",
         "src/sc_neurocore/compiler/intelligence/bit_true_kernel.py",
+        "src/sc_neurocore/compiler/intelligence/bitstream_flow.py",
         "src/sc_neurocore/compiler/intelligence/dispatch_planner.py",
         "src/sc_neurocore/compiler/intelligence/drift_compensation.py",
         "src/sc_neurocore/compiler/intelligence/equivalence_sketch.py",
@@ -4209,6 +4217,7 @@
         "src/sc_neurocore/compiler/intelligence/supply_chain_risk.py",
         "src/sc_neurocore/compiler/intelligence/target_recommender.py",
         "src/sc_neurocore/compiler/lut_accuracy.py",
+        "src/sc_neurocore/compiler/pipeline.py",
         "src/sc_neurocore/compiler/verilog_compiler_config.py",
         "src/sc_neurocore/compiler/wide_function_accuracy.py",
         "src/sc_neurocore/compiler/wide_function_units.py"
@@ -4351,6 +4360,7 @@
       "changed": [
         "Cargo.lock",
         "src/sc_neurocore/compiler/_fixed_divisor.py",
+        "src/sc_neurocore/compiler/_sby_runner.py",
         "src/sc_neurocore/compiler/_verilog_folded_datapath.py",
         "src/sc_neurocore/compiler/_verilog_registered_module.py",
         "src/sc_neurocore/compiler/arithmetic_analysis/__init__.py",
@@ -4366,6 +4376,7 @@
         "src/sc_neurocore/compiler/hardware_numeric_contract.py",
         "src/sc_neurocore/compiler/intelligence/aging_reliability.py",
         "src/sc_neurocore/compiler/intelligence/bit_true_kernel.py",
+        "src/sc_neurocore/compiler/intelligence/bitstream_flow.py",
         "src/sc_neurocore/compiler/intelligence/dispatch_planner.py",
         "src/sc_neurocore/compiler/intelligence/drift_compensation.py",
         "src/sc_neurocore/compiler/intelligence/equivalence_sketch.py",
@@ -4374,6 +4385,7 @@
         "src/sc_neurocore/compiler/intelligence/supply_chain_risk.py",
         "src/sc_neurocore/compiler/intelligence/target_recommender.py",
         "src/sc_neurocore/compiler/lut_accuracy.py",
+        "src/sc_neurocore/compiler/pipeline.py",
         "src/sc_neurocore/compiler/verilog_compiler_config.py",
         "src/sc_neurocore/compiler/wide_function_accuracy.py",
         "src/sc_neurocore/compiler/wide_function_units.py"
@@ -4513,6 +4525,18 @@
       ],
       "currency": "outdated",
       "name": "local_python_2026-12-10_wide_function_equation_ir.json"
+    },
+    {
+      "currency": "current",
+      "name": "local_python_2026-12-30_adc_to_spike_quantiser.json"
+    },
+    {
+      "currency": "current",
+      "name": "local_python_2026-12-30_aer_priority_queue.json"
+    },
+    {
+      "currency": "current",
+      "name": "local_python_2026-12-30_dcls_q88.json"
     },
     {
       "changed": [
@@ -4705,6 +4729,10 @@
       ],
       "currency": "outdated",
       "name": "local_rust_2026-11-20_ultrascale_plus_target.json"
+    },
+    {
+      "currency": "current",
+      "name": "local_rust_2026-12-30_dcls_q88.json"
     },
     {
       "currency": "current",

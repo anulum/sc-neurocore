@@ -18,10 +18,6 @@ path = "benchmarks/results/fpga_power_observations.json"
 reason = "The command in the cross-framework guide writes this file, and the optimiser page reads it."
 
 [[name]]
-path = "benchmarks/results/local_python_2026-06-04_dcls_cosim.json"
-reason = "The command on the page writes this file."
-
-[[name]]
 path = "benchmarks/results/local_python_quantum_annealing.json"
 reason = "The command on the page writes this file."
 

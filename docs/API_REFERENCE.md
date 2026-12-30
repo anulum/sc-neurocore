@@ -15149,6 +15149,8 @@ SbyRun
 
 Raises
 ------
+OSError
+    The job directory or the SymbiYosys executable is inaccessible.
 RuntimeError
     If the ``sby`` process exceeds ``timeout_s``.
 
@@ -23292,7 +23294,7 @@ work_dir : str, default='.tmp/compiler'
 timeout : float, default=DEFAULT_TOOL_TIMEOUT_SECONDS
     Positive finite subprocess timeout in seconds applied to each EDA
     tool invocation.
-tool_search_path : str or None, default=None
+tool_search_path : str | None, default=None
     Optional ``PATH``-formatted directory list used when resolving external
     EDA binaries via ``shutil.which``; defaults to the process ``PATH``.
 
@@ -23302,7 +23304,6 @@ SCCompilerError
     If ``timeout`` is not a finite positive number.
 
 - **__init__**(work_dir, \*, timeout, tool_search_path)
-  - Initialise the pipeline work directory and validate the tool timeout.
 - **compile_mlir_to_verilog**(mlir_content, output_name)
   - Lower ``hw``/``comb`` dialect MLIR to Verilog with ``circt-opt``.
 - **run_synthesis**(v_path, target_fpga)
@@ -36256,6 +36257,48 @@ ValueError
     The name is not in the primitive catalogue.
 FileNotFoundError
     The primitive is missing from this installation.
+
+---
+
+## Module `hdl.yosys`
+
+### Function `run_yosys(command, *, timeout, cwd, capture_output, check, preexec_fn)`
+Run a Yosys command with its own scratch directory and terminal width.
+
+Parameters
+----------
+command : Sequence&#91;str&#93;
+    Resolved Yosys or SymbiYosys executable and its arguments.
+timeout : float | None
+    Time in seconds to wait for output, or None for no limit. On POSIX,
+    allow SymbiYosys up to three more seconds to shut down its jobs.
+cwd : str | Path | None, default=None
+    Directory for the design and its outputs. Defaults to the current directory.
+capture_output : bool, default=True
+    Capture both streams as UTF-8 with replacement for invalid bytes. When
+    false, let the tool write directly to the caller's streams.
+check : bool, default=False
+    Raise an exception if Yosys exits with a nonzero status.
+preexec_fn : Callable&#91;&#91;&#93;, object&#93; | None, default=None
+    Optional function to apply process limits before execution on POSIX.
+
+Returns
+-------
+subprocess.CompletedProcess&#91;str&#93;
+    Exit status and the two streams when captured.
+
+Raises
+------
+OSError
+    The executable, working directory or temporary directory is inaccessible.
+subprocess.CalledProcessError
+    The command failed and checking was requested.
+subprocess.TimeoutExpired
+    The allotted time ran out. Stop the mapper as well as Yosys before
+    discarding their temporary files.
+BaseException
+    Re-raise interruptions and other errors during communication after
+    stopping the tool group.
 
 ---
 
@@ -80098,6 +80141,41 @@ Returns
 dict&#91;str, int&#93; or None
     Resource amounts, empty for a cell that takes none, None for a cell
     whose cost the Studio does not know.
+
+---
+
+## Module `studio.synthesis_netlist`
+
+### Function `read_resources(json_path, target, *, require_design, portable_path)`
+Count a synthesised design's resources from Yosys JSON output.
+
+Only the design's own modules are read: Yosys also writes the family's
+cell library (blackbox and whitebox modules holding timing cells), which
+counted towards "cells" and "wires".
+
+Parameters
+----------
+json_path : str
+    The netlist Yosys wrote.
+target : str
+    Target identifier, selecting the family's cell table.
+require_design : bool, default=False
+    Reject empty and library-only results from a synthesis run.
+portable_path : Path | None, default=None
+    When set, write the validated design with portable source locations
+    to this new file. Keep the original output untouched.
+
+Returns
+-------
+tuple&#91;dict&#91;str, int&#93;, dict&#91;str, int&#93;&#93;
+    The counted resources, and the cells whose cost is unknown by type.
+
+Raises
+------
+OSError
+    Reading the input or creating the requested output failed.
+ValueError
+    A level of the netlist is malformed, or a required design is missing.
 
 ---
 

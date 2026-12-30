@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7158
+expected_file_count = 7169
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -28691,3 +28691,47 @@ rationale = "Determine which fixed-point formats Studio offers for each model an
 [[file]]
 path = "tests/test_studio_catalogue_function_choice.py"
 rationale = "Compare the catalogue model selected in Studio with its Verilog, C reference and recorded configuration."
+
+[[file]]
+path = "benchmarks/_hdl_synthesis.py"
+rationale = "Measure Yosys design totals and SymbiYosys results for the RTL benchmarks."
+
+[[file]]
+path = "benchmarks/bench_aer_priority_queue.py"
+rationale = "Time the AER queue and check ordering under backpressure."
+
+[[file]]
+path = "benchmarks/bench_dcls_q88_rtl.py"
+rationale = "Compare the Q8.8 delay layer with its fixed-point reference and bounded proof."
+
+[[file]]
+path = "benchmarks/bench_hdl_gen.py"
+rationale = "Measure Verilog and SPICE generation and synthesise the safety monitor."
+
+[[file]]
+path = "src/sc_neurocore/hdl/yosys.py"
+rationale = "Run synthesis with a private working area and stop the mapper on timeout."
+
+[[file]]
+path = "src/sc_neurocore/studio/synthesis_netlist.py"
+rationale = "Count design resources and preserve portable source locations for the router."
+
+[[file]]
+path = "tests/test_cosim_mat.py"
+rationale = "Compare MAT arithmetic in simulation and synthesise the circuit."
+
+[[file]]
+path = "tests/test_cosim_non_resetting_lif.py"
+rationale = "Check the non-resetting LIF circuit against Q32.32 arithmetic."
+
+[[file]]
+path = "tests/test_cosim_sc_non_resetting_adaptive_lif.py"
+rationale = "Verify arithmetic and synthesis for the non-resetting adaptive LIF circuit."
+
+[[file]]
+path = "tests/test_cosim_sc_resetting_mat.py"
+rationale = "Verify arithmetic and synthesis for the resetting MAT circuit."
+
+[[file]]
+path = "tests/test_hdl_yosys.py"
+rationale = "Check headless mapping, measured totals and cancellation on real tools."

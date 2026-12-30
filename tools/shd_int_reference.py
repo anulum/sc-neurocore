@@ -29,6 +29,7 @@ import json
 from dataclasses import dataclass
 
 import numpy as np
+from numpy.typing import NDArray
 
 N_INPUT = 140
 N_HIDDEN = 128
@@ -146,10 +147,11 @@ def _delay(x: np.ndarray, d: np.ndarray, out_len: int) -> np.ndarray:
     return y
 
 
-def _matmul(x: np.ndarray, q: np.ndarray, bound: int) -> np.ndarray:
+def _matmul(x: np.ndarray, q: np.ndarray, bound: int) -> NDArray[np.int64]:
+    """Accumulate exact integer products and check the hardware bound."""
     # float64 BLAS is exact here: every partial sum is an integer below 2^53.
     acc = x.astype(np.float64) @ q.T.astype(np.float64)
-    out = acc.astype(np.int64)
+    out: NDArray[np.int64] = acc.astype(np.int64)
     assert np.array_equal(out, acc), "non-integer accumulator"
     assert np.abs(out).max(initial=0) <= bound, "accumulator bound violated"
     return out
@@ -169,8 +171,21 @@ def _lif(acc: np.ndarray, frac_bits: int, theta: int, bounds: tuple[int, int]) -
     return spikes
 
 
-def run(net: IntNetwork, counts: np.ndarray) -> np.ndarray:
-    """Return the 20 output accumulators for one sample."""
+def run(net: IntNetwork, counts: np.ndarray) -> NDArray[np.int64]:
+    """Return the 20 output accumulators for one sample.
+
+    Parameters
+    ----------
+    net : IntNetwork
+        Integer weights, delays and thresholds used by the RTL.
+    counts : np.ndarray
+        Non-negative integer counts for 140 inputs in each time frame.
+
+    Returns
+    -------
+    NDArray[np.int64]
+        One signed 64-bit sum per class, including the delayed spikes.
+    """
     c = prepare_counts(counts)
     t_in = c.shape[0]
     t1 = t_in + DELAY_HALF
@@ -179,7 +194,7 @@ def run(net: IntNetwork, counts: np.ndarray) -> np.ndarray:
     s1 = _lif(a1, net.frac_bits, net.theta1, net.membrane_bound(1))
     a2 = _matmul(_delay(s1, net.d2, t2), net.q2, HIDDEN_ACC_BOUND)
     s2 = _lif(a2, net.frac_bits, net.theta2, net.membrane_bound(2))
-    out = _matmul(s2, net.q3, HIDDEN_ACC_BOUND).sum(axis=0)
+    out: NDArray[np.int64] = _matmul(s2, net.q3, HIDDEN_ACC_BOUND).sum(axis=0)
     assert np.abs(out).max(initial=0) <= OUTPUT_BOUND, "output bound violated"
     return out
 

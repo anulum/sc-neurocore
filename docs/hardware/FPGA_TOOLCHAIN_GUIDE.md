@@ -1,3 +1,11 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Commercial license available -->
+<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- ORCID: 0009-0009-3560-0851 -->
+<!-- Contact: www.anulum.li | protoscience@anulum.li -->
+<!-- SC-NeuroCore — FPGA toolchain and hardware guide -->
+
 # FPGA Toolchain & Hardware Guide
 
 This document specifies every tool and board needed to synthesise, deploy,
@@ -108,11 +116,22 @@ wget https://github.com/YosysHQ/oss-cad-suite-build/releases/latest/download/oss
 tar xzf oss-cad-suite-linux-x64.tgz
 source oss-cad-suite/environment
 
-# Manual synthesis for iCE40
-yosys -p "read_verilog hdl/sc_neurocore_top.v; synth_ice40 -top sc_neurocore_top -json build/sc.json"
-nextpnr-ice40 --up5k --json build/sc.json --asc build/sc.asc --pcf deploy/fpga/icebreaker.pcf
-icepack build/sc.asc build/sc.bin
+# From the repository root, check the iCE40 tools with a two-input multiplexer.
+mkdir -p build
+COLUMNS=4096 yosys -p 'read_verilog hdl/sc_mux_add.v; synth_ice40 -top sc_mux_add; delete t:$scopeinfo; write_json build/mux.json'
+nextpnr-ice40 --up5k --package sg48 --json build/mux.json --asc build/mux.asc --pcf-allow-unconstrained
+icepack build/mux.asc build/mux.bin
 ```
+
+This check lets the router choose pins. Do not load `mux.bin` onto a board.
+For a board build, replace `--pcf-allow-unconstrained` with `--pcf` and
+the pin constraints for that board and design.
+
+If a headless Yosys run stops at the ABC mapping step, check the width
+available to read the script path. The command above sets it for Yosys.
+For a direct Yosys command, use a writable `TMPDIR` without spaces.
+The [generated Makefiles](../guides/deployment_guide.md#running-synthesis-without-a-terminal)
+set the width and use a directory descriptor for paths with spaces.
 
 The Makefile from `sc-neurocore deploy` runs the packer for your FPGA
 when you run `make bitstream`. On iCE40, `icepack` converts the routed

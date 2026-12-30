@@ -132,7 +132,10 @@ def test_a_job_that_exceeds_its_limit_takes_its_solver_along(tmp_path: Path) -> 
 
 
 # Audit hooks cannot be unregistered. Isolate both the observer and the signal
-# mask in one interpreter, with a real sby blocked while opening its input.
+# mask in one interpreter. The FIFO keeps the real sby from completing.
+# Signal at launch. Waiting one second races the start of the interpreter
+# and can measure the time it takes to write coverage data on exit instead.
+# The solver test above checks shutdown after the proof has started.
 _OBSERVE_SIGNALS = """
 import json
 import signal
@@ -147,13 +150,14 @@ def observe(event, args):
     if event == "os.kill":
         signals.append(args)
 
-if sys.argv[2] == "blocked":
-    signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM})
+signal.signal(signal.SIGTERM, signal.SIG_DFL)
+mask = signal.SIG_BLOCK if sys.argv[2] == "blocked" else signal.SIG_UNBLOCK
+signal.pthread_sigmask(mask, {signal.SIGTERM})
 sys.addaudithook(observe)
 try:
-    run_sby_task(Path(sys.argv[1]), "waiting.sby", timeout_s=1.0)  # expires: no writer opens the FIFO
+    run_sby_task(Path(sys.argv[1]), "waiting.sby", timeout_s=0.0)  # expires: no time left at launch
 except RuntimeError as error:
-    if not isinstance(error.__cause__, subprocess.TimeoutExpired):
+    if not isinstance(error.__cause__, subprocess.TimeoutExpired) or error.__cause__.timeout != 0:
         raise
     print(json.dumps(signals))
 """
@@ -163,7 +167,7 @@ except RuntimeError as error:
 def test_a_program_that_ignores_the_request_to_stop_is_killed(
     tmp_path: Path, stalls_on_shutdown: bool
 ) -> None:
-    """Allow SymbiYosys to exit on SIGTERM and force it to stop only if blocked."""
+    """An expired launch needs SIGKILL only when SymbiYosys inherits a blocked SIGTERM."""
     os.mkfifo(tmp_path / "waiting.sby")
     mode = "blocked" if stalls_on_shutdown else "normal"
     observed = subprocess.run(

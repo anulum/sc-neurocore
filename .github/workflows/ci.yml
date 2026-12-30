@@ -674,14 +674,17 @@ jobs:
         with:
           python-version: "3.14.11"
       - name: Install hashlocked test dependencies
-        run: python -m pip install --require-hashes -r requirements/ci-dev.txt -r requirements/studio-windows.txt
-      - name: Exercise native reader and Studio worker refusals
+        run: >-
+          python -m pip install --require-hashes -r requirements/ci-dev.txt
+          -r requirements/studio-windows.txt -r requirements/yosys-windows.txt
+      - name: Exercise native reader and Studio worker refusals and stop a synthesis
         shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/shd-platform-coverage"
           export COVERAGE_FILE="$RUNNER_TEMP/shd-platform-coverage/.coverage.windows"
           python -m coverage run -m pytest --no-cov -q tests/test_accel_shd_platform.py \
-            tests/test_studio_worker_host.py tests/test_host_memory.py
+            tests/test_studio_worker_host.py tests/test_host_memory.py \
+            tests/test_hdl_yosys.py::test_mapping_with_and_without_a_time_budget
           python tools/coverage_inputs.py --parallel "$COVERAGE_FILE"
           python -m coverage combine --keep "$RUNNER_TEMP/shd-platform-coverage"
       - name: Exercise native recorder cleanup with branch coverage

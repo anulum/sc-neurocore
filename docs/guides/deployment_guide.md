@@ -3,6 +3,8 @@
 <!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
 <!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
 <!-- ORCID: 0009-0009-3560-0851 -->
+<!-- Contact: www.anulum.li | protoscience@anulum.li -->
+<!-- SC-NeuroCore — Deployment guide -->
 
 # Deployment Guide
 
@@ -321,6 +323,35 @@ With `generate_oss_makefile`, run `make` beside the Verilog sources and
 the pin constraints (`.pcf` for iCE40 or `.lpf` for ECP5). In a project
 created by `sc-neurocore deploy`, run `make bitstream` in the output
 directory. Both commands build the bitstream without programming a board.
+
+### Running synthesis without a terminal
+
+The compiler, deployment command and Studio set `COLUMNS=4096` for Yosys.
+The Makefiles generated for iCE40 and ECP5 set it on the synthesis command
+alone. This lets ABC read a long script path when a build runs over SSH or
+as a service. The terminal settings of the calling process stay unchanged.
+
+ABC also splits a script path at spaces. On Linux, the Python runner
+opens the temporary directory and gives the tools a path through
+`/proc`. Generated Makefiles use `/dev/fd/3` when `TMPDIR` contains
+whitespace. Both keep the files on the disk you selected. If these
+paths are unavailable, set `TMPDIR` to a writable path without spaces.
+
+The Python runner keeps the mapper's temporary files separate from the
+netlist. If synthesis exceeds its time limit, it stops Yosys and its child
+processes before removing those temporary files. Formal checks, including
+those in safety evidence packets, can also map a design before proving
+a property. They use the same settings. On POSIX the runner gives
+SymbiYosys up to three seconds to stop the separate process groups it
+created for Yosys and the solvers. A standalone Makefile uses the time
+limit of the job that runs it.
+
+Studio sends the router a netlist with filenames and line ranges in its
+`src` attributes. A cell can refer both to `design.v` and to a Yosys
+library. Studio keeps both locations and drops their directory prefixes.
+The netlist digest in the terminal report covers the bytes passed to the
+router. Re-export the netlist and its report together when comparing
+artifacts across versions.
 
 ---
 

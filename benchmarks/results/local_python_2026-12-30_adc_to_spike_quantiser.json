@@ -1,0 +1,130 @@
+{
+  "benchmark": "adc_to_spike_quantiser_contract",
+  "benchmark_isolation_mode": "non-isolated-shared-host",
+  "date_utc": "2026-12-30T16:32:49Z",
+  "formal": {
+    "available": true,
+    "elapsed_ns": 32098706118,
+    "exit_code": 0,
+    "passed": true
+  },
+  "hardware_measurement_claimed": false,
+  "host_context": {
+    "affinity_cpu_count": 24,
+    "affinity_cpus": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23
+    ],
+    "cgroup_cpuset": "",
+    "cgroup_effective_cpuset": null,
+    "cpu0_frequency_khz": 2793048,
+    "cpu0_governor": "schedutil",
+    "cpu_affinity": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23
+    ],
+    "cpu_governors_sample": {
+      "0": "schedutil",
+      "1": "schedutil",
+      "2": "schedutil",
+      "3": "schedutil",
+      "4": "schedutil",
+      "5": "schedutil",
+      "6": "schedutil",
+      "7": "schedutil"
+    },
+    "kernel_isolated_core_claimed": false,
+    "kernel_isolated_cpus": "",
+    "kernel_nohz_full_cpus": "(null)",
+    "load_average": [
+      50.76904296875,
+      47.65869140625,
+      48.923828125
+    ],
+    "load_average_after": [
+      50.76904296875,
+      47.65869140625,
+      48.923828125
+    ],
+    "load_average_before": [
+      50.54296875,
+      47.06884765625,
+      48.8056640625
+    ],
+    "python_version": "3.14.11",
+    "runtime_cpuset_shield_claimed": false
+  },
+  "language": "Python+SystemVerilog",
+  "language_surfaces": [
+    "Python",
+    "SystemVerilog"
+  ],
+  "median_ns_per_sample": 11152.58740234375,
+  "repeats": 100,
+  "samples": 4096,
+  "source_hashes": {
+    "benchmarks/_benchmark_context.py": "0efcfdb16171cbdc0915ddde5f50dd4067f3bbab70195fb5440fb3b7b27680cf",
+    "benchmarks/_hdl_synthesis.py": "6430ce685765435628009edaf30d6ce3b2105623d761dde0566dd15967f47393",
+    "benchmarks/bench_adc_to_spike_quantiser.py": "cbda4caa1f3751ea8fcc2f6636e6f2d35e4a09962ad58db2071bd5136b789c00",
+    "hdl/formal/sensors/adc_to_spike_quantiser.sby": "ee901e8977e5dae5719aeb29facda80fa8840cc7bc7e7e0450b928242c045793",
+    "hdl/formal/sensors/adc_to_spike_quantiser_formal.v": "56f620ce6694f79c383f273860a3a13ab824025c950bcfc8067ed7bdb47b9ff2",
+    "hdl/sensors/adc_to_spike_quantiser.v": "7f964be90f8922d008b6d04b88c89f283021fa8914720281f42d28e761710c97",
+    "src/sc_neurocore/hdl/yosys.py": "2cdcb6db970fd7c95b3fe40b76dd2a067d0aed33ee593e017148fd7e4aa6fb9f",
+    "tools/adc_to_spike_reference.py": "448971dac3ee3c1de740ee0da4e358688cd895f03d806f6d29896d87d84f6536",
+    "tools/host_limits.py": "229450421c2ab1f67af26946799029407166ef6a86f77934bb26f10279f5c560",
+    "tools/yosys_synth_report.py": "23c087a9a2b2ee6304d464d91dae3fad3d3b866b2a231c24da3430bb7f0b7eac"
+  },
+  "total_samples": 409600,
+  "total_spikes": 50400,
+  "yosys": {
+    "available": true,
+    "cells": 1662,
+    "elapsed_ns": 8729014519,
+    "exit_code": 0,
+    "version": "Yosys 0.70+post (git sha1 0c11ea098be065e585a90a06e7b7da49936cf231, Release, GNU /usr/bin/g++-13 13.3.0)"
+  }
+}

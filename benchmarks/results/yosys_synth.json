@@ -489,7 +489,7 @@
     },
     {
       "module": "sc_shd_event_axi",
-      "luts": 15062,
+      "luts": 15263,
       "ffs": 13991,
       "bram": 23,
       "dsp": 6,

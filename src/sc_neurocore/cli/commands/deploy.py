@@ -20,6 +20,7 @@ import subprocess
 from typing import Any
 
 from sc_neurocore.hdl.native_tools import absolute_tool_path
+from sc_neurocore.hdl.yosys import YOSYS_MAKE_COMMAND, run_yosys
 
 _SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 _MAX_DEPLOY_DENSE_PARAMS = 20_000_000
@@ -406,7 +407,7 @@ def _run_flow(
         "delete t:$scopeinfo; "
         f"write_json {top_module}.json; stat"
     )
-    result = _run_tool([yosys, "-p", yosys_script], output_dir, timeout_s)
+    result = run_yosys([yosys, "-p", yosys_script], cwd=output_dir, timeout=timeout_s)
     if result.returncode != 0:
         print("  Yosys synthesis failed:")
         _print_tool_errors(result.stderr)
@@ -572,7 +573,7 @@ VERILOG_FILES = {_TOP_MODULE}.sv
 .PHONY: synth pnr bitstream clean
 
 synth:
-\tyosys -p "read_verilog -sv $(VERILOG_FILES); synth_{cfg["family"]} -top $(TOP); delete t:\\$$scopeinfo; write_json $(TOP).json; stat"
+\t{YOSYS_MAKE_COMMAND} -p "read_verilog -sv $(VERILOG_FILES); synth_{cfg["family"]} -top $(TOP); delete t:\\$$scopeinfo; write_json $(TOP).json; stat"
 
 pnr: synth
 \tnextpnr-{cfg["family"]} --{cfg["device"]} --json $(TOP).json {placed_option} $(TOP).{placed_suffix} --package {cfg["package"]}

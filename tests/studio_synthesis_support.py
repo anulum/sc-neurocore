@@ -21,7 +21,6 @@ from starlette.testclient import TestClient
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.platform import StudioRuntimeSettings
 from sc_neurocore.studio.synthesis import (
-    _parse_yosys_json,
     check_tools,
     estimate_resources,
     multi_target_synthesis,
@@ -57,7 +56,6 @@ __all__ = [
     "StudioRuntimeSettings",
     "_DEVICE_CAPACITY",
     "_TARGETS",
-    "_parse_yosys_json",
     "check_tools",
     "estimate_resources",
     "multi_target_synthesis",

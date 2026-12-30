@@ -1,3 +1,11 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Commercial license available -->
+<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- ORCID: 0009-0009-3560-0851 -->
+<!-- Contact: www.anulum.li | protoscience@anulum.li -->
+<!-- SC-NeuroCore — HDL generation and hardware safety -->
+
 # HDL Generation + Hardware Safety
 
 Two cooperating paths out of the Python design space and into silicon:
@@ -548,53 +556,29 @@ others, write the bundle [from Python](asic_flow.md#generate-a-bundle).
 
 ## 7. Verified benchmarks
 
-The HDL subsystem is not latency-critical on the Python side — the
-heavy lifting runs once at synthesis time. Still, we measure the
-three Python entry points for repeatability:
+The generator benchmark reports mean time per call for 10,000 in-memory
+Verilog generations of a three-layer network (32, 32 and 10 neurons),
+500 writes of a 16 × 16 SPICE crossbar and 100 writes of a 64 × 64
+crossbar. The synthesis time covers one separate Yosys process. See
+`benchmarks/results/bench_hdl_gen.json` for the timings in nanoseconds,
+the source digests and the load on the host during that run.
 
-| Operation                                          | Throughput    | Latency   |
-| -------------------------------------------------- | ------------- | --------- |
-| `VerilogGenerator.generate` (3-layer top, in-memory) | 281 822 gen/s |  3.55 µs |
-| `SpiceGenerator.generate_crossbar` (16×16, disk write) | 2 551 gen/s | 392 µs  |
-| `SpiceGenerator.generate_crossbar` (64×64, disk write) | 231 gen/s   | 4.33 ms |
-| `yosys synth; stat` on `safety_monitor.sv`          | 4.06 runs/s  | 247 ms  |
+We ran the same `safety_monitor.sv` through two versions of Yosys with
+`synth -top neuro_safe_monitor` and checked the reported totals against
+`design.num_cells` from `stat -json`.
 
-Yosys `stat` report (Yosys 0.33, default abc mapping to generic
-cell library — no PDK):
+| Monitor metric | 0.33 (`2584903a060`) | 0.70+post (`0c11ea09`) |
+| --- | ---: | ---: |
+| Wires | 333 | 281 |
+| Wire bits | 493 | 441 |
+| Public wires | 14 | 21 |
+| Generic cells | 347 | 295 |
+| Flip-flops, including one with enable | 23 | 23 |
+| Combinational cells | 324 | 272 |
 
-| Metric                       | Value |
-| ---------------------------- | ----- |
-| Wires                        | 333   |
-| Wire bits                    | 493   |
-| Public wires                 | 14    |
-| Cells                        | 347   |
-| DFFs (`$_DFF_PN0_`)          | 22    |
-| DFF-enable (`$_DFFE_PN0P_`)  | 1     |
-| Max combinational depth (reported by `abc`) | not emitted without liberty |
-
-**Interpretation.**
-
-- The Python emitters are negligible on the design-time path: one
-  3-layer top costs 5 µs, one 64×64 memristor netlist costs 4 ms
-  (dominated by `open(..., "w")` syscalls, not the string build).
-- The full `synth; stat` flow on the monitor completes in ~250 ms
-  cold from shell, so the safety-monitor synth gate fits comfortably
-  in a pre-commit hook budget.
-- Cell count (347) is ~2.5× the DFF count; the majority are combinational
-  AND-NOT / MUX / OR terms implementing the seven Boolean violation
-  conditions and their sticky-flag muxes. That matches the design: 6
-  properties × ~50 gates each, plus the six 1-bit sticky registers
-  and the 16-bit `prev_coherence` register (22 DFFs total = 16 +
-  6).
-- Mapped timing (f_max, critical path ns) is **not** emitted without a
-  Liberty file — those numbers appear only after `abc -liberty <lib>`.
-  The claim that the monitor "closes timing at ≥500 MHz" is therefore
-  deferred to the real PDK run; the current release gate only asserts
-  the synth completes without errors.
-
-Python timings are `time.perf_counter` deltas from
-`benchmarks/bench_hdl_gen.py`; Yosys figures are the literal `stat`
-output of Yosys 0.33 on Ubuntu 24.04.
+The mapper chose different logic for the same RTL. A generic cell count
+alone cannot establish the area or clock rate of an FPGA or an ASIC.
+For timing, use the target library, constraints and routed design.
 
 ---
 
@@ -619,53 +603,48 @@ output of Yosys 0.33 on Ubuntu 24.04.
 
 ---
 
-## 9. Cell-level breakdown — where the 347 gates go
+## 9. Safety monitor cells
 
-The Yosys `stat` output in §7 lists 12 cell types; the physical reason
-each category exists is worth documenting because it gives a direct
-handle on future optimisation.
+Both runs retain 16 bits of previous coherence, six sticky violation
+flags and the halt flag. A zero in the table means that the mapper
+implemented the logic using other primitives.
 
-| Cell type       | Count | What it implements in this design                                         |
-| --------------- | ----: | ------------------------------------------------------------------------- |
-| `$_ANDNOT_`     | 104   | violation terms of shape `a & !b` (range checks, `coh < Θ`, `k > N`, …)   |
-| `$_OR_`         |  92   | inner OR trees of the seven violation expressions                         |
-| `$_XOR_`        |  33   | the `probe_scc_numer < 0 ? ~x+1 : x` two's-complement path                |
-| `$_DFF_PN0_`    |  22   | 16-bit `prev_coherence` + 6-bit sticky `violation_flags`                  |
-| `$_NOT_`        |  18   | inverters for the `!rst_n` + signed-abs path                              |
-| `$_ORNOT_`      |  17   | `a \| !b` fragments of the monotone check                                 |
-| `$_NAND_`       |  17   | synth-mapper output of mixed AND-OR patterns                              |
-| `$_MUX_`        |  15   | latch-vs-new selection of the 6 sticky violation bits on the DFF clock    |
-| `$_XNOR_`       |  14   | equality comparators on the 16-bit probes                                 |
-| `$_NOR_`        |  12   | synth-mapper output                                                       |
-| `$_AND_`        |   2   | residual AND gates                                                        |
-| `$_DFFE_PN0P_`  |   1   | `hardware_halt` edge-triggered register                                   |
-
-22 DFFs + 1 DFFE = 23 stateful cells. Of the 324 combinational cells,
-~220 are directly attributable to the six violation expressions (≈37
-gates per property after sharing); the remainder are the
-two's-complement path for signed `probe_scc_numer` and the sticky-flag
-muxes.
+| Cell type | Yosys 0.33 | Yosys 0.70+post |
+| --- | ---: | ---: |
+| `$_ANDNOT_` | 104 | 7 |
+| `$_AND_` | 2 | 82 |
+| `$_DFFE_PN0P_` | 1 | 1 |
+| `$_DFF_PN0_` | 22 | 22 |
+| `$_MUX_` | 15 | 0 |
+| `$_NAND_` | 17 | 59 |
+| `$_NOR_` | 12 | 37 |
+| `$_NOT_` | 18 | 0 |
+| `$_ORNOT_` | 17 | 34 |
+| `$_OR_` | 92 | 36 |
+| `$_XNOR_` | 14 | 15 |
+| `$_XOR_` | 33 | 2 |
+| **Total** | **347** | **295** |
 
 ---
 
 ## 10. Reproducibility + determinism
 
-Every number in §7 and §9 can be re-derived from the committed repo
-with a clean clone + two commands:
+To repeat the measurements from the repository root, choose a writable
+output directory in `$OUT` and install the Yosys version you want to
+compare. The second command prints the cell types for §9.
 
 ```bash
-python benchmarks/bench_hdl_gen.py            # Python emission + yosys synth
-./src/sc_neurocore/hdl_gen/openroad_flow/run_asic_flow.sh   # needs PDK_ROOT
+python benchmarks/bench_hdl_gen.py --json "$OUT/bench_hdl_gen.json"
+COLUMNS=4096 yosys -p 'read_verilog -sv src/sc_neurocore/hdl_gen/safety/safety_monitor.sv; synth -top neuro_safe_monitor; stat -json'
 ```
 
-The benchmark script writes `benchmarks/results/bench_hdl_gen.json`
-atomically; a CI check that diffs this JSON across runs flags any
-regression in generation throughput. The Yosys cell counts are
-deterministic — the same `read_verilog; synth; stat` sequence on Yosys
-0.33 against the same `safety_monitor.sv` produces byte-identical
-stat output across runs. If your Yosys version differs, the cell
-breakdown will too; pin Yosys through the `nixpkgs.yosys_0_33` or
-`apt install yosys=0.33*` channel for bit-reproducible gate counts.
+The driver sets the width for the child, so ABC can read a long script
+path on a host without a terminal. Check `yosys.available`,
+`yosys.exit_code` and `yosys.cells` before comparing results. A missing
+tool leaves the generator timings available. Timings vary with host load.
+
+For the separate physical design flow, set `PDK_ROOT` and run
+`src/sc_neurocore/hdl_gen/openroad_flow/run_asic_flow.sh`.
 
 `run_asic_flow.sh` writes `asic_flow_manifest.json` beside its results.
 It names the design, the process and the generated scripts, but neither

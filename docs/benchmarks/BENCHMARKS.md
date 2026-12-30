@@ -1,3 +1,11 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Commercial license available -->
+<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- ORCID: 0009-0009-3560-0851 -->
+<!-- Contact: www.anulum.li | protoscience@anulum.li -->
+<!-- SC-NeuroCore — Benchmark results and measurement conditions -->
+
 # SC-NeuroCore Benchmarks
 
 Performance measurements for SC-NeuroCore. Historical core engine rows come from v3.13.3, FPGA synthesis additions from v3.14.0, and documentation/release evidence is current for v3.15.8. All Python numbers are CPU-only unless a GPU environment is named. Rust numbers use Criterion and must be read with their recorded SIMD/environment context.
@@ -198,7 +206,7 @@ for newer wheels without a fresh benchmark artefact.
 
 ### AER Priority Queue Backpressure Contract (2026-06-04)
 
-This benchmark covers the NEU-C.4 event-control contract: AER fanout packets
+This benchmark covers the event-control contract: AER fanout packets
 with lower numeric priority must overtake best-effort packets while preserving
 FIFO order within equal priority classes.  The committed artefact also records
 finite-capacity backpressure, sticky drop traps, sticky critical-deadline traps,
@@ -653,8 +661,9 @@ The collector checks the target, tool versions and configuration of each
 design. It rejects duplicate, missing or unexpected modules and restores
 the inventory order.
 
-The combined artifact is `yosys-synth-results`. Individual shard reports
-are retained for one day for diagnosis. To reproduce the split locally,
+The combined artifact `yosys-synth-results` contains `yosys_synth.json`
+and its ownership file `yosys_synth.json.license`. CI keeps individual
+shard reports for one day for diagnosis. To reproduce the split locally,
 use a fresh directory and keep the combined file outside that directory.
 
 ```bash
@@ -672,6 +681,15 @@ crossing circuits share one source file. The event core uses the memory
 and clock bindings in `hdl/shd_event/xilinx_7series.f`. The two clock
 pass-throughs can use only I/O buffers and report zero LUTs and registers.
 The runner checks the top name and cell total in the final Yosys table.
+
+Two full runs on 30 December 2026 produced identical reports for all 50
+designs. In `benchmarks/results/yosys_synth.json`, 49 resource counts
+match the previous inventory. The AXI interface of the SHD event core
+now ignores writes with no active byte lanes and clears the frame buffer
+when it accepts a start. Changing just `sc_shd_event_axi.v` with Yosys
+0.70+post (`0c11ea09`) and sv2v 0.0.13 reproduced the increase from
+15,062 to 15,263 LUTs. Both versions used 13,991 flip-flops, 23 block
+RAMs and six DSPs. These are synthesis estimates before routing.
 
 Four designs use parameters from hardware tests and benchmarks. The
 counts describe the sizes below. They cannot be extrapolated to the
@@ -1679,11 +1697,77 @@ This benchmark exercises the NEU-C.2 timing formal framework across the active p
 
 Evidence boundary: this is formal proof and model-emitter evidence, not hardware throughput evidence. `hardware_measurement_claimed=false` remains intentional.
 
+## Synthesis on a shared host (2026-12-30)
+
+All four designs completed synthesis from a shell without a terminal.
+The parent process had `COLUMNS=80` and a long temporary path. Each
+Yosys process ran in a separate scratch directory with `COLUMNS=4096`.
+A narrow line can wrap ABC's script path and leave the mapper waiting
+for input. The width setting belongs to the child process.
+
+### What changed between mappers
+
+We synthesised the same RTL with Yosys 0.33 (`2584903a060`) and
+0.70+post (`0c11ea09`). For each version the final text report agreed
+with the total from `stat -json`. The full design count includes every
+instance of a repeated submodule.
+
+| Top module | Generic cells with 0.33 | Generic cells with 0.70+post |
+| --- | ---: | ---: |
+| `neuro_safe_monitor` | 347 | 295 |
+| `sc_aer_priority_queue` | 6,364 | 4,672 |
+| `adc_to_spike_quantiser` | 7,679 | 1,662 |
+| `sc_dcls_layer_core` | 106,003 | 15,230 |
+
+These counts depend on the mapper. They cannot predict the number of
+LUTs on a device, the routed clock frequency or power consumption.
+For a design change, rerun both inputs with the same toolchain.
+
+### Reference runs
+
+Python 3.14.11 had affinity to all 24 logical CPUs. The three reference
+drivers each ran 100 passes of 4,096 inputs. The table gives the median
+of the per-pass times divided by the number of inputs. Each file in
+`benchmarks/results/` records source digests and host load. The Python
+drivers report synthesis and proof times separately from reference times.
+
+| Reference and output file | Median per input | Checks |
+| --- | ---: | --- |
+| Queue, `local_python_2026-12-30_aer_priority_queue.json` | 17.944 µs | No priority or FIFO violations in the separate ordering run |
+| Quantiser, `local_python_2026-12-30_adc_to_spike_quantiser.json` | 11.153 µs | 50,400 spikes over 409,600 samples |
+| DCLS Q8.8, `local_python_2026-12-30_dcls_q88.json` | 19.003 µs | 2,808,700 active taps, zero overflows |
+| DCLS Q8.8, `local_rust_2026-12-30_dcls_q88.json` | 152.828 ns | 2,808,700 active taps, zero overflows |
+
+The queue measurement includes draining a 64-slot queue. All 100 passes
+set the sticky event-drop flag. The deadline probe also fired 100 times.
+Each count tells how many passes saw the condition. An independent queue
+with room for the whole input checks priority and FIFO order.
+
+SymbiYosys 0.70 and cvc5 1.1.2 completed the quantiser's bounded and
+cover tasks to depth 18 and the DCLS bounded check to depth 16.
+Python and PyTorch 2.16.0+cpu agreed in all five deterministic DCLS
+cases. Rust ran on CPUs 10 and 11 and reports the median over seven
+runs of 100 passes. The command in the DCLS guide gave 183.063 ns per
+input on a second run with the same binary. Both runs matched Python's
+active tap and overflow counts and its zero XOR checksum. The Rust record
+includes both timing distributions. The variation on a shared host
+precludes a production speed comparison.
+
+The generator means in `bench_hdl_gen.json` were 287.169 µs for the
+three-layer Verilog design, 1.868 ms for a 16 × 16 SPICE crossbar and
+21.172 ms for a 64 × 64 crossbar. A separate Yosys process synthesised
+the monitor in 0.560 s.
+
+To reproduce the runs, follow the [generator example](../api/hdl_gen.md#7-verified-benchmarks),
+[queue](../hardware/aer_priority_queue.md#reproducing-the-queue-measurement),
+[quantiser](../hardware/adc_to_spike_quantiser.md#reproduce-the-benchmark)
+and [DCLS](../compiler/dcls_rtl.md#validation) instructions.
+
 ## ADC-to-spike quantiser (2026-11-19)
 
 Artefact: `benchmarks/results/local_python_2026-11-19_adc_to_spike_quantiser.json` (earlier baseline retained at `benchmarks/results/local_python_2026-06-04_adc_to_spike_quantiser.json`).
 
-This benchmark exercises the NEU-C.5 ADC-to-spike sensor-ingress contract across the active Python and SystemVerilog surfaces after the signed clamp, arithmetic rounding shift, `abs_q(Q_MIN)` magnitude, and two-instance (`ADC_WIDTH=12` and down-scaled `ADC_WIDTH=6`, `bmc` and `cover` depth 18) formal harness updates. The run executed on a dual-socket `Intel Xeon E5-2640 @ 2.50 GHz` server (24 logical CPUs) pinned via `taskset` to cores `10-11` (`nice 19`) under concurrent load (`load_average = 78.67, 73.15, 70.05`; `benchmark_isolation_mode=non-isolated-shared-host`, `runtime_cpuset_shield_claimed=false`).
+This benchmark exercises the ADC-to-spike sensor-ingress contract across the active Python and SystemVerilog surfaces after the signed clamp, arithmetic rounding shift, `abs_q(Q_MIN)` magnitude, and two-instance (`ADC_WIDTH=12` and down-scaled `ADC_WIDTH=6`, `bmc` and `cover` depth 18) formal harness updates. The run executed on a dual-socket `Intel Xeon E5-2640 @ 2.50 GHz` server (24 logical CPUs) pinned via `taskset` to cores `10-11` (`nice 19`) under concurrent load (`load_average = 78.67, 73.15, 70.05`; `benchmark_isolation_mode=non-isolated-shared-host`, `runtime_cpuset_shield_claimed=false`).
 
 | Surface | Operation | Result |
 | --- | --- | --- |
@@ -1700,7 +1784,7 @@ Evidence boundary: this is non-isolated shared-host contract, formal, and synthe
 Artefacts: `benchmarks/results/local_python_2026-06-04_dcls_q88.json` and
 `benchmarks/results/local_rust_2026-06-04_dcls_q88.json`.
 
-This benchmark exercises the NEU-C.6 DCLS Q8.8 scalar layer contract across
+This benchmark exercises the DCLS Q8.8 scalar layer contract across
 Python, PyTorch, Rust, and SystemVerilog.  The Python/SystemVerilog run used
 runtime core isolation with `host_context.cgroup_effective_cpuset=10-11` and
 `runtime_cpuset_shield_claimed=true`; load average during the run was

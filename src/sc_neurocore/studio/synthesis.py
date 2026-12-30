@@ -34,6 +34,7 @@ import tempfile
 from pathlib import Path
 
 from sc_neurocore.hdl.native_tools import absolute_tool_path
+from sc_neurocore.hdl.yosys import run_yosys
 from sc_neurocore.refusals import AuthoredRefusal
 from sc_neurocore.studio.selected_rtl_evidence import selected_rtl_chain
 from sc_neurocore.studio.setting_limits import require_address_space, require_duration
@@ -43,6 +44,7 @@ from sc_neurocore.studio.synthesis_capacity import (
     capacity_verdict as capacity_verdict,
 )
 from sc_neurocore.studio.synthesis_cell_costs import cell_cost as cell_cost
+from sc_neurocore.studio.synthesis_netlist import read_resources
 
 from sc_neurocore.studio.synthesis_profiles import (
     _TARGETS,
@@ -192,16 +194,8 @@ def _run_eda_command(
     characters in the log and do not stop the run.
     """
     limit_preexec = _build_limit_preexec(process_limits)
-    if limit_preexec is None:
-        return subprocess.run(  # nosec B603
-            list(command),
-            capture_output=True,
-            cwd=cwd,
-            encoding="utf-8",
-            errors="replace",
-            shell=False,
-            timeout=timeout_seconds,
-        )
+    if Path(command[0]).stem.casefold() == "yosys":
+        return run_yosys(command, cwd=cwd, timeout=timeout_seconds, preexec_fn=limit_preexec)
     return subprocess.run(  # nosec B603
         list(command),
         capture_output=True,
@@ -441,7 +435,7 @@ def run_synthesis_terminal(
             tool_time=tool_time,
         )
         netlist_json = json_path.read_bytes()
-        routed_path = _pnr_output_path(json_path, target)
+        routed_path = _pnr_output_path(root, target)
         routed_design = None
         if pnr.get("success") is True:
             if error := _route_error(routed_path):
@@ -573,7 +567,10 @@ def _run_synthesis_in_directory(
                 },
                 None,
             )
-        resources, uncounted = _parse_yosys_json(str(json_path), target, require_design=True)
+        portable_path = root / "terminal.json" if terminal else None
+        resources, uncounted = read_resources(
+            str(json_path), target, require_design=True, portable_path=portable_path
+        )
     except (OSError, ValueError, RecursionError):
         return (
             {
@@ -601,7 +598,7 @@ def _run_synthesis_in_directory(
             "log_excerpt": log[-300:] if log else "",
             "target_provenance": dict(target_provenance),
         },
-        json_path,
+        portable_path or json_path,
     )
 
 
@@ -659,83 +656,6 @@ def _terminal_report(
 
 def _sha256_bytes(payload: bytes) -> str:
     return hashlib.sha256(payload).hexdigest()
-
-
-def _parse_yosys_json(
-    json_path: str, target: str, *, require_design: bool = False
-) -> tuple[dict[str, int], dict[str, int]]:
-    """Count a synthesised design's resources from Yosys JSON output.
-
-    Only the design's own modules are read: Yosys also writes the family's
-    cell library (blackbox and whitebox modules holding timing cells), which
-    counted towards "cells" and "wires".
-
-    Parameters
-    ----------
-    json_path : str
-        The netlist Yosys wrote.
-    target : str
-        Target identifier, selecting the family's cell table.
-    require_design : bool, default=False
-        Reject empty and library-only results from a synthesis run.
-
-    Returns
-    -------
-    tuple[dict[str, int], dict[str, int]]
-        The counted resources, and the cells whose cost is unknown by type.
-
-    Raises
-    ------
-    ValueError
-        A level of the netlist is malformed, or a required design is missing.
-    """
-    with open(json_path, encoding="utf-8") as f:
-        data = json.load(f)
-    if not isinstance(data, dict):
-        raise ValueError("Invalid Yosys JSON payload: expected top-level object")
-    modules = data.get("modules", {})
-    if not isinstance(modules, dict):
-        raise ValueError("Invalid Yosys JSON payload: 'modules' must be an object")
-
-    resources = {"luts": 0, "ffs": 0, "brams": 0, "dsps": 0, "cells": 0, "wires": 0}
-    uncounted: dict[str, int] = {}
-
-    has_design = False
-    for mod_name, mod in modules.items():
-        if not isinstance(mod, dict):
-            raise ValueError(f"Invalid Yosys JSON payload: module '{mod_name}' must be an object")
-        attributes = mod.get("attributes", {})
-        if isinstance(attributes, dict) and ("blackbox" in attributes or "whitebox" in attributes):
-            continue
-        has_design = True
-        cells = mod.get("cells", {})
-        if not isinstance(cells, dict):
-            raise ValueError(
-                f"Invalid Yosys JSON payload: module '{mod_name}.cells' must be an object"
-            )
-        resources["cells"] += len(cells)
-        for cell_name, cell in cells.items():
-            if not isinstance(cell, dict):
-                raise ValueError(
-                    f"Invalid Yosys JSON payload: module '{mod_name}.cells.{cell_name}' must be an object"
-                )
-            cell_type = str(cell.get("type", ""))
-            cost = cell_cost(target, cell_type)
-            if cost is None:
-                uncounted[cell_type] = uncounted.get(cell_type, 0) + 1
-                continue
-            for key, amount in cost.items():
-                resources[key] += amount
-        netnames = mod.get("netnames", {})
-        if not isinstance(netnames, dict):
-            raise ValueError(
-                f"Invalid Yosys JSON payload: module '{mod_name}.netnames' must be an object"
-            )
-        resources["wires"] += len(netnames)
-
-    if require_design and not has_design:
-        raise ValueError("Yosys netlist has no design module")
-    return resources, uncounted
 
 
 def estimate_resources(ir_op_count: int, target: str = "ice40") -> dict[str, Any]:
@@ -1105,7 +1025,7 @@ def run_pnr(
         work_root = Path(tmpdir)
         staged_json = work_root / "design.json"
         staged_json.write_bytes(raw_bytes)
-        output_path = _pnr_output_path(staged_json, target)
+        output_path = _pnr_output_path(work_root, target)
 
         host_prefixes = []
         for root in (work_root, allowed_root, output_dir):
@@ -1242,10 +1162,9 @@ def _route_error(path: Path) -> str | None:
     return None
 
 
-def _pnr_output_path(json_path: Path, target: str) -> Path:
-    """Return the target-native routed-design artifact path."""
-    suffix = ".config" if target == "ecp5" else ".asc"
-    return json_path.with_suffix(suffix)
+def _pnr_output_path(directory: Path, target: str) -> Path:
+    """Name the routed design after the router's staged input, always design.json."""
+    return directory / ("design.config" if target == "ecp5" else "design.asc")
 
 
 def _pnr_command(

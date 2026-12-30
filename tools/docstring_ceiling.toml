@@ -299,7 +299,6 @@
 "src/sc_neurocore/compiler/native_program.py" = { DOC105 = 3, DOC301 = 2 }
 "src/sc_neurocore/compiler/operator_abstraction.py" = { DOC605 = 1 }
 "src/sc_neurocore/compiler/philox_threshold.py" = { DOC105 = 1, DOC203 = 1 }
-"src/sc_neurocore/compiler/pipeline.py" = { DOC105 = 1, DOC301 = 1 }
 "src/sc_neurocore/compiler/pipeline_analysis.py" = { DOC105 = 2, DOC203 = 1 }
 "src/sc_neurocore/compiler/platforms/registry.py" = { DOC001 = 1, DOC105 = 3, DOC605 = 1 }
 "src/sc_neurocore/compiler/power_accuracy.py" = { DOC101 = 1, DOC103 = 1, DOC601 = 1, DOC603 = 1 }

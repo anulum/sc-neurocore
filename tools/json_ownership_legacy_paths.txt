@@ -59,7 +59,6 @@ benchmarks/results/bench_gamma_oscillation.json
 benchmarks/results/bench_gif_population.json
 benchmarks/results/bench_glif_simulate.json
 benchmarks/results/bench_gpfa.json
-benchmarks/results/bench_hdl_gen.json
 benchmarks/results/bench_hill_tononi.json
 benchmarks/results/bench_hindmarsh_rose_simulate.json
 benchmarks/results/bench_hodgkin_huxley_mojo.json
@@ -291,7 +290,6 @@ benchmarks/results/upcloud_python_scaling_20260310/python_scaling_benchmark.json
 benchmarks/results/upcloud_surrogate_20260310/surrogate_training.json
 benchmarks/results/upcloud_surrogate_20260310/surrogate_training_fixed.json
 benchmarks/results/upcloud_surrogate_20260310/system_info.json
-benchmarks/results/yosys_synth.json
 crates/autonomous_learning/zenith_benchmarks.json
 crates/autonomous_learning/zenith_benchmarks_all.json
 crates/autonomous_learning/zenith_benchmarks_wgpu.json

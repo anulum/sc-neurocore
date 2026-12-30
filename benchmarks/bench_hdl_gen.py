@@ -6,28 +6,34 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — hdl_gen microbenchmark harness
 
-"""Measures Python-side RTL / SPICE emission throughput.
+"""Time Verilog and SPICE generation and synthesis of the safety monitor."""
 
-Emits stdout markdown + benchmarks/results/bench_hdl_gen.json.
-Does NOT run yosys — that is driven by run_asic_flow.sh.
-"""
+from __future__ import annotations
 
+import argparse
+from collections.abc import Callable
 import json
-import os
-import subprocess
+from pathlib import Path
 import sys
 import tempfile
 import time
 
 import numpy as np
 
-SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(SCRIPT_DIR, "..", "src"))
+if __package__ in {None, ""}:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from sc_neurocore.hdl_gen import SpiceGenerator, VerilogGenerator  # noqa: E402
+from benchmarks._benchmark_context import load_average
+from benchmarks._hdl_synthesis import measure_yosys, source_hashes, synthesis_context
+from sc_neurocore.hdl_gen import SpiceGenerator, VerilogGenerator
+from tools.json_sidecar import write_with_sidecar
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
-def _ns_per_call(fn, iters: int) -> float:
+def _ns_per_call(fn: Callable[[], object], iters: int) -> float:
+    """Measure mean elapsed nanoseconds per call of a generator."""
     t0 = time.perf_counter()
     for _ in range(iters):
         fn()
@@ -36,6 +42,13 @@ def _ns_per_call(fn, iters: int) -> float:
 
 
 def main() -> int:
+    """Measure generator calls and write timings and the Yosys status as JSON."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--json", type=Path, default=REPO_ROOT / "benchmarks" / "results" / "bench_hdl_gen.json"
+    )
+    args = parser.parse_args()
+    load_before = load_average()
     results: dict[str, dict[str, float]] = {}
 
     gen = VerilogGenerator(module_name="my_sc_net_top")
@@ -48,11 +61,11 @@ def main() -> int:
 
     W16 = np.random.default_rng(7).random((16, 16))
 
-    def _spice_16():
-        with tempfile.NamedTemporaryFile(suffix=".sp", delete=False) as tmp:
-            path = tmp.name
-        SpiceGenerator.generate_crossbar(W16, path)
-        os.unlink(path)
+    def _spice_16() -> None:
+        """Generate one 16 by 16 crossbar in a temporary file."""
+        with tempfile.NamedTemporaryFile(suffix=".sp", delete_on_close=False) as tmp:
+            tmp.close()
+            SpiceGenerator.generate_crossbar(W16, tmp.name)
 
     results["spice_generate_crossbar_16x16"] = {
         "ns_per_call": _ns_per_call(_spice_16, 500),
@@ -60,40 +73,27 @@ def main() -> int:
 
     W64 = np.random.default_rng(7).random((64, 64))
 
-    def _spice_64():
-        with tempfile.NamedTemporaryFile(suffix=".sp", delete=False) as tmp:
-            path = tmp.name
-        SpiceGenerator.generate_crossbar(W64, path)
-        os.unlink(path)
+    def _spice_64() -> None:
+        """Generate one 64 by 64 crossbar in a temporary file."""
+        with tempfile.NamedTemporaryFile(suffix=".sp", delete_on_close=False) as tmp:
+            tmp.close()
+            SpiceGenerator.generate_crossbar(W64, tmp.name)
 
     results["spice_generate_crossbar_64x64"] = {
         "ns_per_call": _ns_per_call(_spice_64, 100),
     }
 
-    if subprocess.run(["which", "yosys"], capture_output=True).returncode == 0:
-        sv_path = os.path.join(
-            SCRIPT_DIR,
-            "..",
-            "src",
-            "sc_neurocore",
-            "hdl_gen",
-            "safety",
-            "safety_monitor.sv",
-        )
-        t0 = time.perf_counter()
-        proc = subprocess.run(
-            [
-                "yosys",
-                "-q",
-                "-p",
-                f"read_verilog -sv {sv_path}; hierarchy -top neuro_safe_monitor; synth; stat",
-            ],
-            capture_output=True,
-        )
-        t1 = time.perf_counter()
+    monitor = REPO_ROOT / "src/sc_neurocore/hdl_gen/safety/safety_monitor.sv"
+    synthesis = measure_yosys(
+        f"read_verilog -sv {monitor.relative_to(REPO_ROOT).as_posix()}; "
+        "hierarchy -top neuro_safe_monitor; synth; stat"
+    )
+    elapsed = synthesis["elapsed_ns"]
+    status = synthesis["exit_code"]
+    if isinstance(elapsed, int) and elapsed > 0 and isinstance(status, int):
         results["yosys_synth_safety_monitor"] = {
-            "ns_per_call": (t1 - t0) * 1e9,
-            "exit_code": float(proc.returncode),
+            "ns_per_call": float(elapsed),
+            "exit_code": float(status),
         }
 
     print(f"\n{'Operation':<38} {'ns/call':>14} {'ops/s':>14}")
@@ -103,13 +103,28 @@ def main() -> int:
         ops = 1e9 / ns
         print(f"{op:<38} {ns:>14.1f} {ops:>14.2f}")
 
-    out_dir = os.path.join(SCRIPT_DIR, "results")
-    os.makedirs(out_dir, exist_ok=True)
-    out_path = os.path.join(out_dir, "bench_hdl_gen.json")
-    with open(out_path, "w") as fh:
-        json.dump(results, fh, indent=2)
-    print(f"\nResults written to {out_path}")
-    return 0
+    args.json.parent.mkdir(parents=True, exist_ok=True)
+    report = {
+        **results,
+        "date_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "source_hashes": source_hashes(
+            Path(__file__),
+            monitor,
+            REPO_ROOT / "src/sc_neurocore/hdl_gen/verilog_generator.py",
+            REPO_ROOT / "src/sc_neurocore/hdl_gen/spice_generator.py",
+        ),
+        "host_context": synthesis_context(load_before),
+        "hardware_measurement_claimed": False,
+        "benchmark_isolation_mode": "non-isolated-shared-host",
+        "yosys": synthesis,
+    }
+    write_with_sidecar(
+        args.json,
+        json.dumps(report, indent=2) + "\n",
+        "HDL generator timings and safety monitor synthesis",
+    )
+    print(f"\nResults written to {args.json}")
+    return int(bool(synthesis["available"]) and status != 0)
 
 
 if __name__ == "__main__":

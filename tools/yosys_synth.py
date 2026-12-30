@@ -27,18 +27,17 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import os
 import shutil
-import signal
 import subprocess
 import sys
 import tempfile
-from contextlib import suppress
 from pathlib import Path
 
-if __package__ in {None, ""}:
+if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+from sc_neurocore.hdl.yosys import run_yosys
 from tools.host_limits import time_limit
 from tools.yosys_synth_report import (
     MISSING_CONVERTER,
@@ -176,25 +175,7 @@ def _synthesis_commands(module: str, sources: list[Path], work: Path) -> tuple[s
 
 def _map_design(commands: str, work: Path, seconds: float) -> str:
     """Keep ABC in the synthesis process group and collect only the final table."""
-    with subprocess.Popen(
-        ["yosys", "-q", "-p", commands],
-        cwd=work,
-        env={**os.environ, "TMPDIR": str(work), "COLUMNS": "4096"},
-        stderr=subprocess.PIPE,
-        text=True,
-        start_new_session=True,
-    ) as process:
-        try:
-            _, errors = process.communicate(timeout=seconds)
-        except BaseException:
-            # A new session isolates ABC from Ctrl+C as well as from timeout.
-            # Reap the group before the temporary directory is removed.
-            with suppress(ProcessLookupError):
-                os.killpg(process.pid, signal.SIGKILL)
-            process.wait()
-            raise
-        if process.returncode:
-            raise subprocess.CalledProcessError(process.returncode, process.args, stderr=errors)
+    run_yosys(["yosys", "-q", "-p", commands], cwd=work, timeout=seconds, check=True)
     return (work / "resources.stat").read_text(encoding="utf-8")
 
 

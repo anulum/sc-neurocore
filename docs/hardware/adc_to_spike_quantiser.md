@@ -1,6 +1,14 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Commercial license available -->
+<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- ORCID: 0009-0009-3560-0851 -->
+<!-- Contact: www.anulum.li | protoscience@anulum.li -->
+<!-- SC-NeuroCore — ADC-to-spike quantiser -->
+
 # ADC-to-Spike Quantiser HDL
 
-The ADC-to-spike quantiser is the NEU-C.5 sensor-ingress block for converting sampled analogue probe data into AER events. It is designed for the MIF B-dot probe ingress path and sits between a JESD204B receive wrapper and the strict-priority AER queue.
+The ADC-to-spike quantiser converts sampled analogue probe data into AER events. It sits between the JESD204B receive wrapper and the strict-priority AER queue in the MIF B-dot probe path.
 
 ## Contract
 
@@ -45,29 +53,26 @@ Run the focused tests:
 PYTHONPATH=src .venv/bin/pytest tests/test_adc_to_spike_quantiser.py cosim/test_adc_to_spike_cosim.py -q
 ```
 
-Run the formal proof directly:
+### Reproduce the benchmark
+
+From the repository root, set `OUT` to an empty writable directory.
+Install SymbiYosys, cvc5 and Yosys to collect the formal results and
+the generic cell count alongside the Python timing.
 
 ```bash
-sby -f hdl/formal/sensors/adc_to_spike_quantiser.sby
+python benchmarks/bench_adc_to_spike_quantiser.py \
+  --samples 4096 --repeats 100 --json "$OUT/adc.json"
 ```
 
-Run the benchmark on isolated cores:
+Each pass starts with fresh quantiser state. The report gives the median
+of the 100 per-pass times per sample and the total spike count over
+409,600 samples. Check `formal.passed` for the bounded check and cover
+tasks. Check `yosys.exit_code` and `yosys.cells` separately. The driver
+uses a temporary directory for each proof and records unavailable tools
+explicitly.
 
-```bash
-sudo systemctl set-property --runtime system.slice AllowedCPUs=0-9
-sudo systemctl set-property --runtime user.slice AllowedCPUs=0-9
-sudo systemctl set-property --runtime init.scope AllowedCPUs=0-9
-sudo systemd-run --wait --collect --pipe --slice=benchmark.slice \
-  -p AllowedCPUs=10-11 -p CPUAffinity='10 11' \
-  --uid=anulum --gid=anulum --working-directory="$PWD" \
-  --setenv=PYTHONPATH="src:tools" \
-  /usr/bin/taskset -c 10-11 \
-  .venv/bin/python benchmarks/bench_adc_to_spike_quantiser.py \
-  --samples 4096 --repeats 100 \
-  --json benchmarks/results/local_python_2026-11-19_adc_to_spike_quantiser.json
-sudo systemctl set-property --runtime system.slice AllowedCPUs=0-31
-sudo systemctl set-property --runtime user.slice AllowedCPUs=0-31
-sudo systemctl set-property --runtime init.scope AllowedCPUs=0-31
-```
-
-The committed benchmark artefact (`benchmarks/results/local_python_2026-11-19_adc_to_spike_quantiser.json`; earlier 2026-06-04 baseline retained alongside it) is non-isolated regression and contract evidence (`hardware_measurement_claimed=false`, `runtime_cpuset_shield_claimed=false`). Measured on a dual-socket `Intel Xeon E5-2640 @ 2.50 GHz` server pinned via `taskset` to cores `10-11` under concurrent load (`78.67, 73.15, 70.05`), it recorded `14049.745` ns/sample in the Python reference over `409600` samples (`50400` spikes), proved the two-instance `bmc` and `cover` formal harness in `29.711` s, and reported `1662` Yosys 0.70 cells in `9.053` s. Hardware throughput claims require an isolated hardware runner and board-level evidence.
+The [December run](../benchmarks/BENCHMARKS.md#synthesis-on-a-shared-host-2026-12-30)
+and the [previous measurements](../benchmarks/BENCHMARKS.md#adc-to-spike-quantiser-2026-11-19)
+record host conditions. For a throughput comparison, reserve the cores
+on the runner and record the actual isolation settings. CPU affinity
+alone does not establish exclusive access.

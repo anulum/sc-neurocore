@@ -58,6 +58,7 @@ from sc_neurocore.energy.fpga_costs import (
     BlockCost,
     FamilyCosts,
 )
+from sc_neurocore.hdl.yosys import run_yosys
 from tools.host_limits import time_limit
 from tools.json_sidecar import write_and_date_sidecar
 from tools.yosys_synth import preprocess_hdl
@@ -262,7 +263,19 @@ def routed_clock(
 
 
 def _run(command: Sequence[str], work: Path) -> str:
-    """Run a tool below a folder of its own and return what it wrote; its failure ends the run."""
+    """Return both streams from a tool and end the measurement if it fails."""
+    if command[0] == "yosys":
+        result = run_yosys(command, cwd=work, timeout=time_limit(_REFERENCE_SECONDS))
+    else:
+        result = _run_support_tool(command, work)
+    if result.returncode:
+        detail = (result.stderr or result.stdout)[-600:]
+        raise SystemExit(f"{' '.join(command)[:200]} failed:\n{detail}")
+    return result.stdout + result.stderr
+
+
+def _run_support_tool(command: Sequence[str], work: Path) -> subprocess.CompletedProcess[str]:
+    """Run a converter or router with its intermediate files in the work directory."""
     with subprocess.Popen(
         command,
         cwd=work,
@@ -275,13 +288,10 @@ def _run(command: Sequence[str], work: Path) -> str:
         try:
             output, errors = process.communicate(timeout=time_limit(_REFERENCE_SECONDS))
         except BaseException:
-            # Yosys leaves ABC behind when it alone is ended.
             with suppress(ProcessLookupError):
                 os.killpg(process.pid, signal.SIGKILL)
             raise
-    if process.returncode:
-        raise SystemExit(f"{' '.join(command)[:200]} failed:\n{(errors or output)[-600:]}")
-    return output + errors
+    return subprocess.CompletedProcess(command, process.returncode, output, errors)
 
 
 def synthesise(

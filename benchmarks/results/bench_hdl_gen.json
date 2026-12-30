@@ -1,15 +1,125 @@
 {
   "verilog_generate_3layer": {
-    "ns_per_call": 3548.3415005728602
+    "ns_per_call": 287168.6599217355
   },
   "spice_generate_crossbar_16x16": {
-    "ns_per_call": 391960.9159929678
+    "ns_per_call": 1868293.7808334827
   },
   "spice_generate_crossbar_64x64": {
-    "ns_per_call": 4328243.070049211
+    "ns_per_call": 21172363.255172968
   },
   "yosys_synth_safety_monitor": {
-    "ns_per_call": 246596885.00105405,
+    "ns_per_call": 559790147.0,
     "exit_code": 0.0
+  },
+  "date_utc": "2026-12-30T16:30:10Z",
+  "source_hashes": {
+    "benchmarks/bench_hdl_gen.py": "e562e6ddd08a3c6691ff85f18fa175e0eb6aae150203731ca8d4ff7b51e119e4",
+    "src/sc_neurocore/hdl_gen/safety/safety_monitor.sv": "ecd7ae7ed163d470daf04cef590972ebd746b63e5bd269f019cc52c4cb2bdfa9",
+    "src/sc_neurocore/hdl_gen/verilog_generator.py": "12097e5e34535ba630c59eb58b4d52d88c9eddd2a5737d8595905c44c91f7853",
+    "src/sc_neurocore/hdl_gen/spice_generator.py": "a34fe1da84c8d5d4a582c1b5d42bdb8cf3ed6e7a9fa9e6545daca4c1e852bdaf",
+    "benchmarks/_hdl_synthesis.py": "6430ce685765435628009edaf30d6ce3b2105623d761dde0566dd15967f47393",
+    "benchmarks/_benchmark_context.py": "0efcfdb16171cbdc0915ddde5f50dd4067f3bbab70195fb5440fb3b7b27680cf",
+    "src/sc_neurocore/hdl/yosys.py": "2cdcb6db970fd7c95b3fe40b76dd2a067d0aed33ee593e017148fd7e4aa6fb9f",
+    "tools/host_limits.py": "229450421c2ab1f67af26946799029407166ef6a86f77934bb26f10279f5c560",
+    "tools/yosys_synth_report.py": "23c087a9a2b2ee6304d464d91dae3fad3d3b866b2a231c24da3430bb7f0b7eac"
+  },
+  "host_context": {
+    "python_version": "3.14.11",
+    "cpu_affinity": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23
+    ],
+    "affinity_cpus": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23
+    ],
+    "affinity_cpu_count": 24,
+    "cgroup_cpuset": "",
+    "cgroup_effective_cpuset": null,
+    "kernel_isolated_cpus": "",
+    "kernel_nohz_full_cpus": "(null)",
+    "load_average_before": [
+      47.01318359375,
+      47.03076171875,
+      49.1318359375
+    ],
+    "load_average_after": [
+      45.5703125,
+      46.73095703125,
+      49.0234375
+    ],
+    "load_average": [
+      45.5703125,
+      46.73095703125,
+      49.0234375
+    ],
+    "cpu_governors_sample": {
+      "0": "schedutil",
+      "1": "schedutil",
+      "2": "schedutil",
+      "3": "schedutil",
+      "4": "schedutil",
+      "5": "schedutil",
+      "6": "schedutil",
+      "7": "schedutil"
+    },
+    "cpu0_governor": "schedutil",
+    "cpu0_frequency_khz": 2793023,
+    "runtime_cpuset_shield_claimed": false,
+    "kernel_isolated_core_claimed": false
+  },
+  "hardware_measurement_claimed": false,
+  "benchmark_isolation_mode": "non-isolated-shared-host",
+  "yosys": {
+    "available": true,
+    "version": "Yosys 0.70+post (git sha1 0c11ea098be065e585a90a06e7b7da49936cf231, Release, GNU /usr/bin/g++-13 13.3.0)",
+    "exit_code": 0,
+    "elapsed_ns": 559790147,
+    "cells": 295
   }
 }

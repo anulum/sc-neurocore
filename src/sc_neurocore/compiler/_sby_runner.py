@@ -25,7 +25,6 @@ the raw :class:`SbyRun` onto their own result type.
 
 from __future__ import annotations
 
-import os
 import re
 import shutil
 import subprocess
@@ -33,6 +32,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from sc_neurocore.hdl.native_tools import absolute_tool_path
+from sc_neurocore.hdl.yosys import run_yosys
 
 __all__ = [
     "SbyRun",
@@ -176,11 +176,14 @@ def run_sby_task(workdir: Path, sby_name: str, *, timeout_s: float | None) -> Sb
 
     Raises
     ------
+    OSError
+        The job directory or the SymbiYosys executable is inaccessible.
     RuntimeError
         If the ``sby`` process exceeds ``timeout_s``.
     """
     try:
-        proc = _run_sby_process(workdir, sby_name, timeout_s)
+        command = [absolute_tool_path(shutil.which("sby")) or "sby", "-f", sby_name]
+        proc = run_yosys(command, cwd=workdir, timeout=timeout_s)
     except subprocess.TimeoutExpired as exc:
         raise RuntimeError(f"sby task '{sby_name}' timed out after {timeout_s}s") from exc
 
@@ -202,35 +205,6 @@ def run_sby_task(workdir: Path, sby_name: str, *, timeout_s: float | None) -> Sb
         stdout=stdout,
         stderr=proc.stderr or "",
     )
-
-
-def _run_sby_process(
-    workdir: Path, sby_name: str, timeout_s: float | None
-) -> subprocess.CompletedProcess[str]:
-    """Run SymbiYosys and let it terminate its solver groups on timeout."""
-    # SymbiYosys starts Yosys and solvers from further work directories.
-    search = os.pathsep.join(str(Path(entry).absolute()) for entry in os.get_exec_path())
-    command = [absolute_tool_path(shutil.which("sby")) or "sby", "-f", sby_name]
-    with subprocess.Popen(
-        command,
-        cwd=workdir,
-        env=dict(os.environ, PATH=search),
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-    ) as process:
-        try:
-            stdout, stderr = process.communicate(timeout=timeout_s)
-        except subprocess.TimeoutExpired:
-            # SymbiYosys gives its solvers separate process groups and terminates
-            # them in its SIGTERM handler. Killing the parent first bypasses it.
-            process.terminate()
-            try:
-                process.communicate(timeout=3.0)
-            except subprocess.TimeoutExpired:
-                process.kill()
-            raise
-        return subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
 
 
 def is_inconclusive(run: SbyRun) -> bool:

@@ -1,4 +1,10 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Commercial license available -->
+<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- ORCID: 0009-0009-3560-0851 -->
+<!-- Contact: www.anulum.li | protoscience@anulum.li -->
+<!-- SC-NeuroCore — AER priority queue and backpressure -->
 
 # AER Priority Queue and Backpressure Contract
 
@@ -71,7 +77,7 @@ The committed verification path is module-specific:
 | Router output under every stall pattern of eight clocks | `tests/test_aer_router_backpressure.py` |
 | Formal harness | `hdl/formal/sc_aer_priority_queue_formal.v` |
 | SymbiYosys job | `hdl/formal/sc_aer_priority_queue.sby` |
-| Benchmark evidence | `benchmarks/results/local_python_2026-06-04_aer_priority_queue.json` |
+| Benchmark evidence | `benchmarks/results/local_python_2026-12-30_aer_priority_queue.json` |
 
 The bounded check uses SymbiYosys, Yosys and `cvc5` on a queue with two
 slots. Its 16 steps include reset, a priority change, a tie, a full queue
@@ -88,14 +94,23 @@ The formal job covers the queue alone. The router's output registers are covered
 by simulation: three events with three targets each, five sets of priorities and
 all 256 patterns in which the receiver can refuse over eight clocks.
 
-## Benchmark boundary
+## Reproducing the queue measurement
 
-The 2026-06-04 benchmark is not an FPGA timing claim.  It is a regression and
-contract artefact that records Python reference timing, SystemVerilog Yosys
-elaboration, zero priority-order violations, zero FIFO-tie violations,
-backpressure rejections, deadline traps, CPU affinity, cgroup effective CPU set,
-host load, governor, and frequency context.  The local run used a temporary
-runtime cpuset shield rather than plain `taskset`; boot-time
-`isolcpus`/`nohz_full` remains the stronger option for final production
-throughput claims.  FPGA claims still require board-level timing and power
-reports.
+Run from the repository root with `OUT` set to an empty writable directory.
+
+```bash
+python benchmarks/bench_aer_priority_queue.py \
+  --events 4096 --repeats 100 --json "$OUT/queue.json"
+```
+
+The reference checks that lower numeric priorities win and equal priorities
+leave the queue in arrival order. It counts each pass in which the queue
+rejected at least one event under backpressure. A separate probe checks
+the deadline on each pass. Inspect `priority_violations` and
+`fifo_tie_violations` before interpreting the median time per event.
+
+The Yosys step records the full design's generic cell count under
+`yosys.cell_count`. A null value means the count was unavailable.
+Compare counts using the same RTL and mapper version. The
+[December measurements](../benchmarks/BENCHMARKS.md#synthesis-on-a-shared-host-2026-12-30)
+used a shared host. Board timing and power require separate measurements.

@@ -949,6 +949,15 @@
           "@id": "local_python_2026-12-15_dpi_neuron_circuit.json"
         },
         {
+          "@id": "local_python_2026-12-30_adc_to_spike_quantiser.json"
+        },
+        {
+          "@id": "local_python_2026-12-30_aer_priority_queue.json"
+        },
+        {
+          "@id": "local_python_2026-12-30_dcls_q88.json"
+        },
+        {
           "@id": "local_python_rust_2026-11-20_calibrated_fpga_report.json"
         },
         {
@@ -992,6 +1001,9 @@
         },
         {
           "@id": "local_rust_2026-11-20_ultrascale_plus_target.json"
+        },
+        {
+          "@id": "local_rust_2026-12-30_dcls_q88.json"
         },
         {
           "@id": "mnist_conv_accuracy_reproducibility.json"
@@ -1222,6 +1234,9 @@
           "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/_energy_lif_benchmark.py"
         },
         {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/_hdl_synthesis.py"
+        },
+        {
           "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/_mckean_benchmark.py"
         },
         {
@@ -1237,10 +1252,16 @@
           "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/_sigma_delta_benchmark.py"
         },
         {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_adc_to_spike_quantiser.py"
+        },
+        {
           "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_address_events.py"
         },
         {
           "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_adex.py"
+        },
+        {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_aer_priority_queue.py"
         },
         {
           "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_aihara_map.py"
@@ -1276,6 +1297,9 @@
           "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_courage_nekorkin_map_simulate.py"
         },
         {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_dcls_q88_rtl.py"
+        },
+        {
           "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_delta_codec.py"
         },
         {
@@ -1298,6 +1322,9 @@
         },
         {
           "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_function_call_domains.py"
+        },
+        {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_hdl_gen.py"
         },
         {
           "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_hindmarsh_rose_simulate.py"
@@ -1656,6 +1683,9 @@
           "@id": "#run-bench_function_call_domains.json"
         },
         {
+          "@id": "#run-bench_hdl_gen.json"
+        },
+        {
           "@id": "#run-bench_hill_tononi.json"
         },
         {
@@ -1974,6 +2004,15 @@
           "@id": "#run-local_python_2026-12-15_dpi_neuron_circuit.json"
         },
         {
+          "@id": "#run-local_python_2026-12-30_adc_to_spike_quantiser.json"
+        },
+        {
+          "@id": "#run-local_python_2026-12-30_aer_priority_queue.json"
+        },
+        {
+          "@id": "#run-local_python_2026-12-30_dcls_q88.json"
+        },
+        {
           "@id": "#run-local_python_rust_2026-11-20_calibrated_fpga_report.json"
         },
         {
@@ -2075,9 +2114,9 @@
       "@id": "BENCHMARKS.md",
       "@type": "File",
       "name": "BENCHMARKS.md",
-      "contentSize": "14730",
+      "contentSize": "16562",
       "encodingFormat": "text/markdown",
-      "sha256": "c00facfad915d70ab524ea37976f43f49268491b71f2373d9240dd0551999bb6"
+      "sha256": "59c915507e04618150e62d107c6382672999bf1f4b02a72d42b105ab14cc59cf"
     },
     {
       "@id": "address_event_backends.json",
@@ -2490,9 +2529,10 @@
       "@id": "bench_hdl_gen.json",
       "@type": "File",
       "name": "bench_hdl_gen.json",
-      "contentSize": "334",
+      "contentSize": "3103",
       "encodingFormat": "application/json",
-      "sha256": "520946d8e4dab45b4aaf78602e301c89f60280816588c6d1d2bbe87d23dcc593"
+      "sha256": "43bc630b7f7f65e4591c5521f5d99430cbd978d00647652d7f8370e8ee375d1d",
+      "dateCreated": "2026-12-30T16:30:10Z"
     },
     {
       "@id": "bench_hill_tononi.json",
@@ -4838,6 +4878,36 @@
       "sha256": "5e6b1dd211e37216a674f5af458d6a11fe60464e4e3316ccfd0cb665d5c9a208"
     },
     {
+      "@id": "local_python_2026-12-30_adc_to_spike_quantiser.json",
+      "@type": "File",
+      "name": "local_python_2026-12-30_adc_to_spike_quantiser.json",
+      "contentSize": "3303",
+      "encodingFormat": "application/json",
+      "sha256": "e2423b219f8f2acd4e0597c9458a1d629c3203c8c5e51c43c06c8e949ef28695",
+      "description": "Record of the benchmark adc_to_spike_quantiser_contract",
+      "dateCreated": "2026-12-30T16:32:49Z"
+    },
+    {
+      "@id": "local_python_2026-12-30_aer_priority_queue.json",
+      "@type": "File",
+      "name": "local_python_2026-12-30_aer_priority_queue.json",
+      "contentSize": "2959",
+      "encodingFormat": "application/json",
+      "sha256": "4569ef2b15eea509241d03181bb6d802cbc05573a11362f73b8a78135147ca2a",
+      "description": "Record of the benchmark aer_priority_queue_backpressure_contract",
+      "dateCreated": "2026-12-30T16:32:02Z"
+    },
+    {
+      "@id": "local_python_2026-12-30_dcls_q88.json",
+      "@type": "File",
+      "name": "local_python_2026-12-30_dcls_q88.json",
+      "contentSize": "6202",
+      "encodingFormat": "application/json",
+      "sha256": "bb5438ace8aed100ad23f9ce89fbb6d15484a4bc8e38c4c8822bc846e2dfa3d8",
+      "description": "Record of the benchmark dcls_q88_rtl_contract",
+      "dateCreated": "2026-12-30T16:35:32Z"
+    },
+    {
       "@id": "local_python_rust_2026-11-20_calibrated_fpga_report.json",
       "@type": "File",
       "name": "local_python_rust_2026-11-20_calibrated_fpga_report.json",
@@ -4971,6 +5041,15 @@
       "encodingFormat": "application/json",
       "sha256": "6c2c2cd9d859b5e7e5b94c47d25f68b7e3ac092d9069173c9d06530557bd0c8e",
       "description": "Record of the benchmark ultrascale_plus_target_contract"
+    },
+    {
+      "@id": "local_rust_2026-12-30_dcls_q88.json",
+      "@type": "File",
+      "name": "local_rust_2026-12-30_dcls_q88.json",
+      "contentSize": "4975",
+      "encodingFormat": "application/json",
+      "sha256": "f1ac974a1cd4865e220398e07002ca0b32a7b8c7795c936c3b0c742b26b3b765",
+      "description": "Record of the benchmark dcls_q88_rtl_contract"
     },
     {
       "@id": "mnist_conv_accuracy_reproducibility.json",
@@ -5591,7 +5670,7 @@
       "name": "yosys_synth.json",
       "contentSize": "9072",
       "encodingFormat": "application/json",
-      "sha256": "80d5777341e6fa292e2240baa8beba821deff3bbdf43d4eb800b277201de80f2"
+      "sha256": "e9e5c3de64fa978ef6e409afa6dd99720f776dd15fcfc03fef713877ca6203a3"
     },
     {
       "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/_benchmark_context.py",
@@ -5613,6 +5692,19 @@
         "SoftwareSourceCode"
       ],
       "name": "benchmarks/_energy_lif_benchmark.py",
+      "description": "Benchmark script as it is on the main branch today; the record holds the digest of the version that wrote it",
+      "encodingFormat": "text/x-python",
+      "programmingLanguage": {
+        "@id": "https://www.python.org/"
+      }
+    },
+    {
+      "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/_hdl_synthesis.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "benchmarks/_hdl_synthesis.py",
       "description": "Benchmark script as it is on the main branch today; the record holds the digest of the version that wrote it",
       "encodingFormat": "text/x-python",
       "programmingLanguage": {
@@ -5685,6 +5777,19 @@
       }
     },
     {
+      "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_adc_to_spike_quantiser.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "benchmarks/bench_adc_to_spike_quantiser.py",
+      "description": "Benchmark script as it is on the main branch today; the record holds the digest of the version that wrote it",
+      "encodingFormat": "text/x-python",
+      "programmingLanguage": {
+        "@id": "https://www.python.org/"
+      }
+    },
+    {
       "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_address_events.py",
       "@type": [
         "File",
@@ -5704,6 +5809,19 @@
         "SoftwareSourceCode"
       ],
       "name": "benchmarks/bench_adex.py",
+      "description": "Benchmark script as it is on the main branch today; the record holds the digest of the version that wrote it",
+      "encodingFormat": "text/x-python",
+      "programmingLanguage": {
+        "@id": "https://www.python.org/"
+      }
+    },
+    {
+      "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_aer_priority_queue.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "benchmarks/bench_aer_priority_queue.py",
       "description": "Benchmark script as it is on the main branch today; the record holds the digest of the version that wrote it",
       "encodingFormat": "text/x-python",
       "programmingLanguage": {
@@ -5854,6 +5972,19 @@
       }
     },
     {
+      "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_dcls_q88_rtl.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "benchmarks/bench_dcls_q88_rtl.py",
+      "description": "Benchmark script as it is on the main branch today; the record holds the digest of the version that wrote it",
+      "encodingFormat": "text/x-python",
+      "programmingLanguage": {
+        "@id": "https://www.python.org/"
+      }
+    },
+    {
       "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_delta_codec.py",
       "@type": [
         "File",
@@ -5951,6 +6082,19 @@
         "SoftwareSourceCode"
       ],
       "name": "benchmarks/bench_function_call_domains.py",
+      "description": "Benchmark script as it is on the main branch today; the record holds the digest of the version that wrote it",
+      "encodingFormat": "text/x-python",
+      "programmingLanguage": {
+        "@id": "https://www.python.org/"
+      }
+    },
+    {
+      "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_hdl_gen.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "benchmarks/bench_hdl_gen.py",
       "description": "Benchmark script as it is on the main branch today; the record holds the digest of the version that wrote it",
       "encodingFormat": "text/x-python",
       "programmingLanguage": {
@@ -7521,6 +7665,26 @@
       "endTime": "2026-12-29T08:49:27.389483+00:00"
     },
     {
+      "@id": "#run-bench_hdl_gen.json",
+      "@type": "CreateAction",
+      "name": "Benchmark run that wrote bench_hdl_gen.json",
+      "instrument": [
+        {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/_benchmark_context.py"
+        },
+        {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/_hdl_synthesis.py"
+        },
+        {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_hdl_gen.py"
+        }
+      ],
+      "result": {
+        "@id": "bench_hdl_gen.json"
+      },
+      "endTime": "2026-12-30T16:30:10Z"
+    },
+    {
       "@id": "#run-bench_hill_tononi.json",
       "@type": "CreateAction",
       "name": "Benchmark run that wrote bench_hill_tononi.json",
@@ -9021,6 +9185,66 @@
       "result": {
         "@id": "local_python_2026-12-15_dpi_neuron_circuit.json"
       }
+    },
+    {
+      "@id": "#run-local_python_2026-12-30_adc_to_spike_quantiser.json",
+      "@type": "CreateAction",
+      "name": "Benchmark run that wrote local_python_2026-12-30_adc_to_spike_quantiser.json",
+      "instrument": [
+        {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/_benchmark_context.py"
+        },
+        {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/_hdl_synthesis.py"
+        },
+        {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_adc_to_spike_quantiser.py"
+        }
+      ],
+      "result": {
+        "@id": "local_python_2026-12-30_adc_to_spike_quantiser.json"
+      },
+      "endTime": "2026-12-30T16:32:49Z"
+    },
+    {
+      "@id": "#run-local_python_2026-12-30_aer_priority_queue.json",
+      "@type": "CreateAction",
+      "name": "Benchmark run that wrote local_python_2026-12-30_aer_priority_queue.json",
+      "instrument": [
+        {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/_benchmark_context.py"
+        },
+        {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/_hdl_synthesis.py"
+        },
+        {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_aer_priority_queue.py"
+        }
+      ],
+      "result": {
+        "@id": "local_python_2026-12-30_aer_priority_queue.json"
+      },
+      "endTime": "2026-12-30T16:32:02Z"
+    },
+    {
+      "@id": "#run-local_python_2026-12-30_dcls_q88.json",
+      "@type": "CreateAction",
+      "name": "Benchmark run that wrote local_python_2026-12-30_dcls_q88.json",
+      "instrument": [
+        {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/_benchmark_context.py"
+        },
+        {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/_hdl_synthesis.py"
+        },
+        {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_dcls_q88_rtl.py"
+        }
+      ],
+      "result": {
+        "@id": "local_python_2026-12-30_dcls_q88.json"
+      },
+      "endTime": "2026-12-30T16:35:32Z"
     },
     {
       "@id": "#run-local_python_rust_2026-11-20_calibrated_fpga_report.json",

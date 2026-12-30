@@ -27,6 +27,7 @@ import stat
 import subprocess
 
 from sc_neurocore.exceptions import SCCompilerError
+from sc_neurocore.hdl.yosys import run_yosys
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +51,7 @@ class CompilerPipeline:
     timeout : float, default=DEFAULT_TOOL_TIMEOUT_SECONDS
         Positive finite subprocess timeout in seconds applied to each EDA
         tool invocation.
-    tool_search_path : str or None, default=None
+    tool_search_path : str | None, default=None
         Optional ``PATH``-formatted directory list used when resolving external
         EDA binaries via ``shutil.which``; defaults to the process ``PATH``.
 
@@ -87,7 +88,6 @@ class CompilerPipeline:
         timeout: float = DEFAULT_TOOL_TIMEOUT_SECONDS,
         tool_search_path: str | None = None,
     ) -> None:
-        """Initialise the pipeline work directory and validate the tool timeout."""
         if (
             isinstance(timeout, bool)
             or not isinstance(timeout, (int, float))
@@ -279,8 +279,9 @@ class CompilerPipeline:
 
         try:
             yosys = self._resolve_configured_tool("yosys")
-            subprocess.run(
+            run_yosys(
                 [yosys, "-s", rel_script],
+                capture_output=False,
                 check=True,
                 cwd=self.work_dir,
                 timeout=self.timeout,

@@ -1,3 +1,11 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Commercial license available -->
+<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- ORCID: 0009-0009-3560-0851 -->
+<!-- Contact: www.anulum.li | protoscience@anulum.li -->
+<!-- SC-NeuroCore — Index of benchmark records -->
+
 # SC-NeuroCore Performance Benchmarks
 
 Generated on: 2026-03-07 00:40:28
@@ -57,6 +65,30 @@ kernel-reserved isolated-core claims.
 | Full pipeline (16 syn, 256 steps) | cpu | 50 | 8678.5 us | 29.5 Kstep/s |
 | gpu_pack_bitstream (65536) | cpu | 2000 | 375.9 us | 0.17 Gbit/s |
 | gpu_vec_mac (64x32x16w) | cpu | 1000 | 736.4 us | 2.85 GOP/s |
+
+## Headless synthesis on 2026-12-30
+
+The measurements below use Yosys 0.70+post (`0c11ea09`). All four
+designs synthesised under a long temporary path with no terminal.
+Host timings are for regression checks on a shared machine. Cell counts
+refer to the complete generic design before device mapping.
+
+| Record | Result |
+| --- | --- |
+| [HDL and SPICE generators](bench_hdl_gen.json) | 295 cells in the safety monitor |
+| [AER priority queue](local_python_2026-12-30_aer_priority_queue.json) | 4,672 cells, no priority or FIFO violations |
+| [ADC-to-spike quantiser](local_python_2026-12-30_adc_to_spike_quantiser.json) | 1,662 cells, bounded check and cover passed |
+| [DCLS Q8.8 in Python and SystemVerilog](local_python_2026-12-30_dcls_q88.json) | 15,230 cells, five PyTorch comparisons and the bounded check passed |
+| [DCLS Q8.8 in Rust](local_rust_2026-12-30_dcls_q88.json) | 2,808,700 active taps and zero overflows per run, matching Python |
+
+The [protocol and mapper comparison](../../docs/benchmarks/BENCHMARKS.md#synthesis-on-a-shared-host-2026-12-30)
+explain how to interpret the timings. The dated rows below retain their
+original toolchains.
+
+The [Xilinx 7-series report](yosys_synth.json) covers 50 designs.
+Only the SHD event core's AXI interface changed its resource counts.
+The [synthesis comparison](../../docs/benchmarks/BENCHMARKS.md#12-fpga-resource-utilization)
+isolates the 201 additional LUTs by mapping both versions of the RTL.
 
 ## Timing-aware formal framework - 2026-06-04
 

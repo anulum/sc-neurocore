@@ -20,6 +20,7 @@ import tempfile
 import pytest
 
 from sc_neurocore.compiler.testbench_gen import generate_testbench
+from sc_neurocore.hdl.yosys import run_yosys
 from sc_neurocore.neurons.models import WangBuzsakiNeuron
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
 from tools.host_limits import time_limit
@@ -114,12 +115,10 @@ def test_yosys_synthesises_committed_rtl(tmp_path: Path) -> None:
             "write_verilog -noattr mapped.v",
         ]
     )
-    completed = subprocess.run(
+    completed = run_yosys(
         [yosys, "-Q", "-T", "-l", "synthesis.log", "-p", script],
         cwd=tmp_path,
         check=False,
-        capture_output=True,
-        text=True,
         timeout=time_limit(300),
     )
     assert completed.returncode == 0, completed.stderr

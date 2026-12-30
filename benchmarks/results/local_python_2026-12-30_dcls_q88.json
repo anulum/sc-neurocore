@@ -1,0 +1,239 @@
+{
+  "active_tap_total": 2808700,
+  "benchmark": "dcls_q88_rtl_contract",
+  "benchmark_isolation_mode": "non-isolated-shared-host",
+  "checksum": 0,
+  "cosim": {
+    "case_count": 5,
+    "cases_passed": 5,
+    "comparisons": [
+      {
+        "abs_accumulator_diff": 0,
+        "name": "hand_computed_three_tap",
+        "passed": true,
+        "python": {
+          "accumulator_q16_16": 57344,
+          "active_tap_count": 3,
+          "max_gate_q88": 256,
+          "output_q88": 224,
+          "overflow": false
+        },
+        "pytorch": {
+          "accumulator_q16_16": 57344,
+          "active_tap_count": 3,
+          "max_gate_q88": 256,
+          "output_q88": 224,
+          "overflow": false
+        }
+      },
+      {
+        "abs_accumulator_diff": 0,
+        "name": "silent_taps",
+        "passed": true,
+        "python": {
+          "accumulator_q16_16": -21760,
+          "active_tap_count": 2,
+          "max_gate_q88": 170,
+          "output_q88": -85,
+          "overflow": false
+        },
+        "pytorch": {
+          "accumulator_q16_16": -21760,
+          "active_tap_count": 2,
+          "max_gate_q88": 170,
+          "output_q88": -85,
+          "overflow": false
+        }
+      },
+      {
+        "abs_accumulator_diff": 0,
+        "name": "outside_tent_zeroes_far_taps",
+        "passed": true,
+        "python": {
+          "accumulator_q16_16": 4096,
+          "active_tap_count": 5,
+          "max_gate_q88": 256,
+          "output_q88": 16,
+          "overflow": false
+        },
+        "pytorch": {
+          "accumulator_q16_16": 4096,
+          "active_tap_count": 5,
+          "max_gate_q88": 256,
+          "output_q88": 16,
+          "overflow": false
+        }
+      },
+      {
+        "abs_accumulator_diff": 0,
+        "name": "negative_contribution",
+        "passed": true,
+        "python": {
+          "accumulator_q16_16": -73728,
+          "active_tap_count": 4,
+          "max_gate_q88": 256,
+          "output_q88": -288,
+          "overflow": false
+        },
+        "pytorch": {
+          "accumulator_q16_16": -73728,
+          "active_tap_count": 4,
+          "max_gate_q88": 256,
+          "output_q88": -288,
+          "overflow": false
+        }
+      },
+      {
+        "abs_accumulator_diff": 0,
+        "name": "output_saturation",
+        "passed": true,
+        "python": {
+          "accumulator_q16_16": 536887295,
+          "active_tap_count": 128,
+          "max_gate_q88": 256,
+          "output_q88": 32767,
+          "overflow": true
+        },
+        "pytorch": {
+          "accumulator_q16_16": 536887295,
+          "active_tap_count": 128,
+          "max_gate_q88": 256,
+          "output_q88": 32767,
+          "overflow": true
+        }
+      }
+    ],
+    "max_abs_accumulator_diff": 0,
+    "pytorch_available": true
+  },
+  "date_utc": "2026-12-30T16:35:32Z",
+  "formal": {
+    "available": true,
+    "elapsed_ns": 27700486039,
+    "exit_code": 0,
+    "passed": true
+  },
+  "hardware_measurement_claimed": false,
+  "host_context": {
+    "affinity_cpu_count": 24,
+    "affinity_cpus": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23
+    ],
+    "cgroup_cpuset": "",
+    "cgroup_effective_cpuset": null,
+    "cpu0_frequency_khz": 2793030,
+    "cpu0_governor": "schedutil",
+    "cpu_affinity": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23
+    ],
+    "cpu_governors_sample": {
+      "0": "schedutil",
+      "1": "schedutil",
+      "2": "schedutil",
+      "3": "schedutil",
+      "4": "schedutil",
+      "5": "schedutil",
+      "6": "schedutil",
+      "7": "schedutil"
+    },
+    "kernel_isolated_core_claimed": false,
+    "kernel_isolated_cpus": "",
+    "kernel_nohz_full_cpus": "(null)",
+    "load_average": [
+      79.2490234375,
+      60.51220703125,
+      53.615234375
+    ],
+    "load_average_after": [
+      79.2490234375,
+      60.51220703125,
+      53.615234375
+    ],
+    "load_average_before": [
+      52.70947265625,
+      48.11279296875,
+      49.06396484375
+    ],
+    "python_version": "3.14.11",
+    "runtime_cpuset_shield_claimed": false
+  },
+  "language": "Python+PyTorch+SystemVerilog",
+  "language_surfaces": [
+    "Python",
+    "PyTorch",
+    "SystemVerilog"
+  ],
+  "median_ns_per_sample": 19002.800659179688,
+  "overflow_count": 0,
+  "repeats": 100,
+  "samples": 4096,
+  "source_hashes": {
+    "benchmarks/_benchmark_context.py": "0efcfdb16171cbdc0915ddde5f50dd4067f3bbab70195fb5440fb3b7b27680cf",
+    "benchmarks/_hdl_synthesis.py": "6430ce685765435628009edaf30d6ce3b2105623d761dde0566dd15967f47393",
+    "benchmarks/bench_dcls_q88_rtl.py": "d32bfb9cdbe3154e1b19656e791f212b3c56dad81a14fffd74c92581cd147247",
+    "hdl/formal/sc_dcls_layer_core.sby": "715adae7143ed5a02dd5a593ba1f5242774a5f6c53a1174d0956dd5d1523afc9",
+    "hdl/formal/sc_dcls_layer_core_formal.v": "c779efc25bc0c58f1c0247fb979fd622bf359eb8073c2b0afbc9afe32f425eb9",
+    "hdl/sc_dcls_axonal_delay.v": "ba95146175d42bbde19cdfd61e57624ed67f10c4693b5a284d4f85f4711c2620",
+    "hdl/sc_dcls_layer_core.v": "d1690ef13c16893c62438df7050d38ad7be5ba3cb6dd246fe21b7781190d27da",
+    "hdl/sc_dcls_tent_kernel.v": "6c79bea32abefe487683472ea86a16ecb9f14f4495b39bb088e0809144941a89",
+    "src/sc_neurocore/hdl/yosys.py": "2cdcb6db970fd7c95b3fe40b76dd2a067d0aed33ee593e017148fd7e4aa6fb9f",
+    "tools/cosim_dcls_q88_vs_pytorch.py": "8e02e44a443a7a1aaf1c28f92f50910f74b92c4bf8bf05daf0c8ae58c44746e2",
+    "tools/host_limits.py": "229450421c2ab1f67af26946799029407166ef6a86f77934bb26f10279f5c560",
+    "tools/yosys_synth_report.py": "23c087a9a2b2ee6304d464d91dae3fad3d3b866b2a231c24da3430bb7f0b7eac"
+  },
+  "taps": 16,
+  "total_samples": 409600,
+  "yosys": {
+    "available": true,
+    "cells": 15230,
+    "elapsed_ns": 116732139810,
+    "exit_code": 0,
+    "version": "Yosys 0.70+post (git sha1 0c11ea098be065e585a90a06e7b7da49936cf231, Release, GNU /usr/bin/g++-13 13.3.0)"
+  }
+}

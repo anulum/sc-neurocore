@@ -21,6 +21,7 @@ from typing import Any
 
 import pytest
 
+from sc_neurocore.hdl.yosys import run_yosys
 from sc_neurocore.studio.compile_traceability import build_model_compile_traceability
 from sc_neurocore.studio.model_compile_configuration import (
     resolve_model_compile_configuration,
@@ -28,6 +29,8 @@ from sc_neurocore.studio.model_compile_configuration import (
 from sc_neurocore.studio.hardware_path import HardwarePathRefusal, require_bit_exact
 from sc_neurocore.studio.model_cosim import run_model_cosim
 from sc_neurocore.studio.synthesis import run_pnr, run_synthesis_terminal
+from sc_neurocore.studio.synthesis_netlist import read_resources
+from tests.toolchain_support import require_executable
 from tools.host_limits import time_limit
 
 
@@ -244,6 +247,69 @@ def test_terminal_rejects_target_without_pnr(selected: dict[str, Any]) -> None:
         )
 
 
+def test_portable_router_input_preserves_cells_and_rejects_damaged_locations(
+    tmp_path: Path,
+) -> None:
+    """Export a real netlist and refuse malformed source records before writing any output.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the source directory, tool output and portable copy.
+    """
+    rtl = tmp_path / "rtl"
+    rtl.mkdir()
+    shutil.copyfile(Path(__file__).resolve().parents[1] / "hdl/sc_mux_add.v", rtl / "mux.v")
+    run_yosys(
+        [
+            require_executable("yosys"),
+            "-p",
+            'read_verilog rtl/mux.v; setattr -mod -set note "ref/board" sc_mux_add; '
+            "write_json raw.json; setattr -mod -unset src sc_mux_add; write_json stripped.json",
+        ],
+        cwd=tmp_path,
+        timeout=time_limit(60),
+        check=True,
+    )
+    raw = tmp_path / "raw.json"
+    portable = tmp_path / "portable.json"
+    before = raw.read_bytes()
+    counts = read_resources(str(raw), "ice40", require_design=True, portable_path=portable)
+    assert raw.read_bytes() == before
+    assert counts == read_resources(str(portable), "ice40", require_design=True)
+    original = json.loads(before)["modules"]["sc_mux_add"]
+    result = json.loads(portable.read_bytes())["modules"]["sc_mux_add"]
+    assert result["attributes"]["note"] == original["attributes"]["note"] == "ref/board"
+    assert original["attributes"]["src"].startswith("rtl/mux.v:")
+    assert result["attributes"]["src"] == original["attributes"]["src"].removeprefix("rtl/")
+    assert result["ports"] == original["ports"]
+    assert result["cells"].keys() == original["cells"].keys()
+    with pytest.raises(FileExistsError):
+        read_resources(str(raw), "ice40", portable_path=portable)
+
+    stripped = tmp_path / "stripped.json"
+    compact = tmp_path / "compact.json"
+    assert read_resources(str(stripped), "ice40", portable_path=compact) == counts
+    attributes = json.loads(compact.read_bytes())["modules"]["sc_mux_add"]["attributes"]
+    assert "src" not in attributes
+    assert attributes["note"] == "ref/board"
+
+    broken = tmp_path / "damaged.json"
+    refused = tmp_path / "refused.json"
+    for field, damage in (
+        ("memories", []),
+        ("netnames", {"sel": None}),
+        ("attributes", []),
+        ("attributes", {"src": ["rtl/mux.v"]}),
+    ):
+        design = json.loads(before)
+        design["modules"]["sc_mux_add"][field] = damage
+        broken.write_text(json.dumps(design), encoding="utf-8")
+        with pytest.raises(ValueError, match="for export"):
+            read_resources(str(broken), "ice40", portable_path=refused)
+        assert not refused.exists()
+
+
 def test_real_ecp5_terminal_routes_selected_model_rtl() -> None:
     """With the EDA tools present, a selected model's RTL is synthesised and routed for ECP5."""
     configuration = resolve_model_compile_configuration(
@@ -280,6 +346,18 @@ def test_real_ecp5_terminal_routes_selected_model_rtl() -> None:
     assert execution.routed_design
     assert b"design.v" in execution.netlist_json
     assert b"/tmp/" not in execution.netlist_json
+    locations: list[str] = []
+    for module in json.loads(execution.netlist_json)["modules"].values():
+        locations.extend(module.get("attributes", {}).get("src", "").split("|"))
+        for kind in ("cells", "netnames", "memories"):
+            for record in module.get(kind, {}).values():
+                locations.extend(record.get("attributes", {}).get("src", "").split("|"))
+    assert any(location.startswith("design.v:") for location in locations)
+    assert all("/" not in location and "\\" not in location for location in locations)
+    assert (
+        execution.report["artifacts"]["netlist_sha256"]
+        == hashlib.sha256(execution.netlist_json).hexdigest()
+    )
 
 
 @pytest.mark.parametrize("outcome", ["failed", "empty", "absent"])

@@ -23,10 +23,13 @@ on:
       - ".github/workflows/yosys-synth.yml"
       - ".github/workflows/hdl-toolchain.yml"
       - "hdl/**"
+      - "src/sc_neurocore/hdl/yosys.py"
       - "tools/yosys_synth.*"
       - "tools/yosys_synth_report.py"
       - "tools/yosys_synth_targets.py"
       - "tools/host_limits.py"
+      - "tools/json_sidecar.py"
+      - "tools/header_year.py"
       - "tools/cosim_shd_event_core.py"
       - "tools/shd_recording_bundle.py"
       - "tools/shd_int_reference.py"
@@ -41,10 +44,13 @@ on:
       - ".github/workflows/yosys-synth.yml"
       - ".github/workflows/hdl-toolchain.yml"
       - "hdl/**"
+      - "src/sc_neurocore/hdl/yosys.py"
       - "tools/yosys_synth.*"
       - "tools/yosys_synth_report.py"
       - "tools/yosys_synth_targets.py"
       - "tools/host_limits.py"
+      - "tools/json_sidecar.py"
+      - "tools/header_year.py"
       - "tools/cosim_shd_event_core.py"
       - "tools/shd_recording_bundle.py"
       - "tools/shd_int_reference.py"
@@ -175,6 +181,7 @@ jobs:
           rmdir "$downloads"
           python tools/yosys_synth.py --merge "$parts" \
             --json "$RUNNER_TEMP/yosys_synth.json" --markdown
+          test -s "$RUNNER_TEMP/yosys_synth.json.license"
           test "$PARTS" = success
 
       - name: Upload synthesis results
@@ -182,7 +189,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: yosys-synth-results
-          path: ${{ runner.temp }}/yosys_synth.json
+          path: |
+            ${{ runner.temp }}/yosys_synth.json
+            ${{ runner.temp }}/yosys_synth.json.license
           if-no-files-found: error
 
   formal-all:

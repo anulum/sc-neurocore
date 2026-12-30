@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from typing import Literal
 
+from sc_neurocore.hdl.yosys import YOSYS_MAKE_COMMAND
 from sc_neurocore.hdl_gen._ident import sanitize_ident
 from sc_neurocore._script_text import script_path, script_word
 
@@ -81,7 +82,7 @@ PCF = {pcf_file or module_name + ".pcf"}
 all: $(TOP).bin
 
 $(TOP).json: $(SRCS)
-\tyosys -p "synth_ice40 -top $(TOP) -json $@" $(SRCS)
+\t{YOSYS_MAKE_COMMAND} -p "synth_ice40 -top $(TOP) -json $@" $(SRCS)
 
 $(TOP).asc: $(TOP).json $(PCF)
 \tnextpnr-ice40 --$(DEVICE) --package $(PACKAGE) --pcf $(PCF) --json $< --asc $@ --freq $(FREQ)
@@ -111,7 +112,7 @@ LPF = {pcf_file or module_name + ".lpf"}
 all: $(TOP).bit
 
 $(TOP).json: $(SRCS)
-\tyosys -p "synth_ecp5 -top $(TOP) -json $@" $(SRCS)
+\t{YOSYS_MAKE_COMMAND} -p "synth_ecp5 -top $(TOP) -json $@" $(SRCS)
 
 $(TOP).config: $(TOP).json $(LPF)
 \tnextpnr-ecp5 --{device} --package $(PACKAGE) --lpf $(LPF) --json $< --textcfg $@ --freq $(FREQ)

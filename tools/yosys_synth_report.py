@@ -16,10 +16,34 @@ import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from tools.json_sidecar import write_with_sidecar
 from tools.yosys_synth_targets import PARAMETERS, SHD_NETWORK, configuration
 
 TARGET = "Xilinx 7-series (synth_xilinx -flatten)"
 MISSING_CONVERTER = "needs sv2v for SV features"
+_CELL_TOTAL = re.compile(r"(?m)^[ \t]*(?:Number of cells:[ \t]*(\d+)|(\d+)[ \t]+cells)[ \t]*$")
+
+
+def final_cell_count(text: str) -> int | None:
+    """Read the whole design's cell count from the final Yosys statistics.
+
+    Parameters
+    ----------
+    text : str
+        Output of a synthesis ending with the stat command.
+
+    Returns
+    -------
+    int | None
+        The total for the design, or None when the final table is absent.
+        In a hierarchy the design total follows all the module totals.
+    """
+    _, marker, block = text.rpartition("Printing statistics.")
+    if not marker:
+        return None
+    table = block.rsplit("===", 1)[-1]
+    total = _CELL_TOTAL.search(table)
+    return int(total[1] or total[2]) if total else None
 
 
 @dataclass
@@ -70,9 +94,7 @@ class SynthResult:
             Clock wires can use only I/O buffers and still be valid designs.
         """
         _, marker, block = text.rpartition("Printing statistics.")
-        total = re.search(
-            r"(?m)^[ \t]*(?:Number of cells:[ \t]*(\d+)|(\d+)[ \t]+cells)[ \t]*$", block
-        )
+        total = _CELL_TOTAL.search(block)
         names = re.findall(r"(?m)^=== (.+) ===[ \t]*$", block)
         if module in PARAMETERS:
             # A top specialised with chparam can have a Yosys-generated name.
@@ -229,7 +251,7 @@ class SynthesisReport:
     modules: list[SynthResult]
 
     def write(self, destination: Path) -> None:
-        """Write the existing resource report format for a full run or one shard.
+        """Write a full or partial resource report with its ownership file.
 
         Parameters
         ----------
@@ -244,7 +266,9 @@ class SynthesisReport:
             "modules": [_encode_row(row) for row in self.modules],
         }
         destination.parent.mkdir(parents=True, exist_ok=True)
-        destination.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        write_with_sidecar(
+            destination, json.dumps(payload, indent=2) + "\n", "Xilinx 7-series synthesis results"
+        )
 
 
 def _decode_row(raw: object) -> SynthResult:

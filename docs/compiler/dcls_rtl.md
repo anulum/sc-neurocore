@@ -98,26 +98,53 @@ sc_dcls_layer_core #(
 
 ## Validation
 
-The committed local evidence covers deterministic DCLS arithmetic and RTL
-elaboration, not board-level throughput:
+The local runs verify deterministic DCLS arithmetic and RTL elaboration.
+Board throughput requires a separate measurement. Set `OUT` to an empty,
+writable directory before running the commands.
 
 | Evidence | Command |
 | --- | --- |
 | Rust reference and emitter tests | `cargo test dcls --lib` from `engine/` |
-| Python/PyTorch parity | `.venv/bin/python tools/cosim_dcls_q88_vs_pytorch.py --json benchmarks/results/local_python_2026-06-04_dcls_cosim.json` |
+| Python/PyTorch parity | `python tools/cosim_dcls_q88_vs_pytorch.py --json "$OUT/dcls-cosim.json"` |
 | RTL elaboration | `yosys -p "read_verilog -sv hdl/sc_dcls_axonal_delay.v hdl/sc_dcls_tent_kernel.v hdl/sc_dcls_layer_core.v; hierarchy -check -top sc_dcls_layer_core; proc; opt; stat"` |
 | Bounded formal check | `sby -f hdl/formal/sc_dcls_layer_core.sby` |
 | Python/SystemVerilog benchmark evidence | `benchmarks/bench_dcls_q88_rtl.py` |
-| Rust benchmark evidence | `cargo run --manifest-path engine/Cargo.toml --release --example bench_dcls_q88` |
+| Rust benchmark evidence | `engine/examples/bench_dcls_q88.rs` (run in an empty directory as shown below) |
 | Parameterised kernel outputs and error flags | `pytest tests/test_dcls_parameterized_cosim.py -q` |
 | Native graph history, live operands and CIRCT receipts | `cargo test --manifest-path engine/Cargo.toml --test test_ir_compound_runtime dcls_dynamic_taps -- --test-threads=1` |
 
-The 2026-06-04 benchmark artefacts are local contract/regression evidence:
-Python/PyTorch/SystemVerilog `6349.497 ns/sample`, Rust `40.184 ns/sample`,
-SymbiYosys/cvc5 bounded formal pass in `1.533 s`, and Yosys generic synthesis
-estimate of `106003` cells.  Any throughput claim must be rerun on reserved
-isolated cores with CPU affinity, host load, governor, frequency, and tool
-versions recorded in the raw JSON.
+For the scalar comparison use 4,096 inputs, 16 taps and 100 passes.
+Run the Python driver at the repository root. It runs the reference, checks deterministic cases
+with PyTorch when installed and records the bounded proof and synthesis
+separately.
+
+```bash
+python benchmarks/bench_dcls_q88_rtl.py --samples 4096 --repeats 100 \
+  --taps 16 --json "$OUT/dcls.json"
+```
+
+Run the Rust example from a separate directory. It writes a fixed June
+filename relative to the current directory and prints the same JSON to
+standard output. Running it at the repository root would overwrite the
+historical record. The recorded run used CPUs 10 and 11. Choose CPUs
+allowed on the runner.
+
+```bash
+project="$PWD"
+(
+  cd "$OUT" || exit 1
+  taskset -c 10-11 cargo run --config "$project/.cargo/config.toml" \
+    --manifest-path "$project/engine/Cargo.toml" --locked --release \
+    --example bench_dcls_q88 >dcls-rust.json
+)
+```
+
+Check active tap counts, checksums and overflow counts before comparing
+times. Python reports the median of 100 passes. Rust reports the median
+of seven runs of 100 passes each. The two timing distributions on a
+shared machine cannot establish a production speedup. See the
+[benchmark results](../benchmarks/BENCHMARKS.md#synthesis-on-a-shared-host-2026-12-30)
+for the measured conditions.
 
 ## Multi-language reference kernel
 

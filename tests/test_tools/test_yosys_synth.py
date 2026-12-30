@@ -21,6 +21,7 @@ import pytest
 
 from tools import host_limits
 from tools import yosys_synth as tool
+from tools.json_sidecar import sidecar_problems
 
 
 def _invoke(
@@ -37,7 +38,11 @@ def _invoke(
         ]
     return subprocess.run(
         [*command, *args],
-        env={**os.environ, "TMPDIR": str(directory), "PYTHONPATH": str(tool.REPO_ROOT)},
+        env={
+            **os.environ,
+            "TMPDIR": str(directory),
+            "PYTHONPATH": os.pathsep.join((str(tool.REPO_ROOT), str(tool.REPO_ROOT / "src"))),
+        },
         cwd=directory,
         capture_output=True,
         text=True,
@@ -164,6 +169,7 @@ def test_native_synthesis_cli_records_converted_axi_resources(tmp_path: Path) ->
     output = run.stdout
     assert f"sv2v: {module} preprocessed" in output
     data = json.loads(report.read_text())
+    assert not sidecar_problems(report, "Xilinx 7-series synthesis results")
     assert data["yosys_version"] and data["sv2v_version"]
     (row,) = data["modules"]
     assert row["module"] == module and row["ok"] and not row["error"]
