@@ -520,7 +520,7 @@ On 2026-12-30 we timed the NumPy path on an Intel Core i5-11600K
 running Linux 7.0.0, CPython 3.14.11 and NumPy 2.6.0.
 Both benchmarks used logical CPU 9 with the `powersave` governor
 on a shared workstation. The one-minute load average was
-26.1 at the start of the Python run.
+16.2 at the start of the Python run.
 
 Each row summarises 30 samples after two warmups. The interquartile range
 (IQR) is the difference between the 75th and 25th percentiles, calculated
@@ -534,12 +534,12 @@ engine evaluates the initial population before timing begins.
 
 | Operation                                  |      Median |       IQR | Diagnostic rate |
 | ------------------------------------------ | ----------: | --------: | --------------: |
-| `MutationEngine.mutate`                    |   103.55 µs |  29.73 µs |     9 658 ops/s |
-| `CrossoverEngine.crossover`                |    46.33 µs |  11.35 µs |    21 586 ops/s |
-| `genomic_distance` (19 values)             |    16.76 µs |   3.39 µs |    59 657 ops/s |
-| `FormalSafetyGuard.check`                  |     0.91 µs |   0.41 µs | 1 100 924 ops/s |
-| `assign_species` ($n=64$, $\theta=0.3$)    | 1 480.98 µs | 376.02 µs |       675 ops/s |
-| `evolve_generation` (16 initial, limit 32) |     9.32 ms |   2.16 ms |       107 gen/s |
+| `MutationEngine.mutate`                    |    78.76 µs |  12.72 µs |    12 696 ops/s |
+| `CrossoverEngine.crossover`                |    32.32 µs |   4.39 µs |    30 942 ops/s |
+| `genomic_distance` (19 values)             |     9.89 µs |   3.50 µs |   101 073 ops/s |
+| `FormalSafetyGuard.check`                  |     0.77 µs |   0.03 µs | 1 296 767 ops/s |
+| `assign_species` ($n=64$, $\theta=0.3$)    | 1 334.62 µs | 244.51 µs |       749 ops/s |
+| `evolve_generation` (16 initial, limit 32) |     7.94 ms |   1.49 ms |       126 gen/s |
 
 `benchmarks/bench_evo_substrate.py` records all raw samples, summary
 statistics, source-tree SHA-256, runtime versions, affinity, governor,
@@ -573,7 +573,7 @@ On 2026-12-30 we ran `benchmarks/bench_evo_substrate_multilang.py`
 with Rust 1.100.1, Julia 1.11.9, Go 1.27.5, Mojo 1.0.0 and the Python
 environment above. The Mojo build used the repository lock and the
 `x86-64-v3` target. The initial one-minute load average was
-24.8. Each cell gives the median in nanoseconds per call with the
+13.6. Each cell gives the median in nanoseconds per call with the
 IQR in parentheses. The driver interleaved 30 samples per language
 after two warmups. Each sample timed 100 000 calls per kernel.
 
@@ -585,11 +585,11 @@ positions. To inspect the inputs in Julia, include
 and call `EvoSubstrateBench.benchmark_inputs()`. It returns the left
 and right parents, mask and noise in that order.
 
-| Kernel (ns/call)    |            Rust |         Julia |           Go |          Mojo |            Python |
-| ------------------- | --------------: | ------------: | -----------: | ------------: | ----------------: |
-| `genomic_distance`  |   573.2 (289.4) |    32.9 (3.3) |  61.7 (39.3) |  111.4 (41.5) | 8 138.9 (2 143.3) |
-| `crossover_uniform` | 1 156.9 (553.7) | 850.9 (492.7) | 117.3 (49.1) | 472.2 (263.6) |   2 479.3 (996.8) |
-| `point_mutation`    | 1 230.6 (644.6) |    50.0 (5.8) | 110.9 (24.4) | 416.7 (139.9) | 9 151.6 (3 740.2) |
+| Kernel (ns/call)    |          Rust |         Julia |          Go |          Mojo |            Python |
+| ------------------- | ------------: | ------------: | ----------: | ------------: | ----------------: |
+| `genomic_distance`  | 421.7 (135.0) |    29.4 (6.5) | 53.0 (30.7) |   73.8 (43.6) | 5 744.0 (2 204.3) |
+| `crossover_uniform` | 895.2 (400.2) | 629.6 (181.3) | 97.7 (32.5) | 295.8 (150.1) |   1 721.9 (759.3) |
+| `point_mutation`    | 802.6 (311.1) |   45.1 (10.3) | 95.6 (26.1) | 291.8 (101.7) | 7 106.8 (1 641.5) |
 
 Rust includes the Python call through PyO3. Julia, Go and Mojo report
 kernel time from separate processes. The Python column measures the

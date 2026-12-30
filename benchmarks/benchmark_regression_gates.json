@@ -2560,7 +2560,7 @@
         "runtime.distance_backend": "numpy",
         "schema_version": "sc-neurocore.evo-substrate-benchmark.v2",
         "source.source_file_count": 18,
-        "source.source_sha256": "9c53d78d58df05747505e2782aedfd5e0075d9cae5adc1cf60c24db2415e0346",
+        "source.source_sha256": "b0912edecc7807986781b3e2a2fe775138a2eca55caf8b4f82e659c59b59e08d",
         "source.surface_dirty": false
       },
       "id": "evo-substrate-python-local-diagnostics",
@@ -2609,8 +2609,8 @@
         "protocol.samples": 30,
         "protocol.warmups": 2,
         "schema_version": "sc-neurocore.evo-substrate-multilang-benchmark.v2",
-        "source.source_file_count": 40,
-        "source.source_sha256": "c09c99ef9cc986b2916c2c30d2dc85efb01c5f0a34e04d057ff55b5b9bd2e766",
+        "source.source_file_count": 42,
+        "source.source_sha256": "a5ee632f7ddfaa28be7f05bba7c46154976d4e0114ff28e7079b0f4e3cb563db",
         "unavailable": []
       },
       "id": "evo-substrate-five-language-local-diagnostics",
