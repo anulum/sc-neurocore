@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6144
+    "test_files": 6145
   },
   "documentation": {
     "public_pages": [
@@ -7007,6 +7007,7 @@
       "tests/test_nas_search_space.py",
       "tests/test_native/conftest.py",
       "tests/test_native/core_engine_bridge_support.py",
+      "tests/test_native/learning_bridge_support.py",
       "tests/test_native/test_array_guards_alignment_enforcement.py",
       "tests/test_native/test_array_guards_integration_bytes.py",
       "tests/test_native/test_array_guards_ndarray_dtype_coercion.py",

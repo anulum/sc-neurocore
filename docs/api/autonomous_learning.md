@@ -37,11 +37,17 @@ seconds. For R-STDP,
 time constant, and for ELIGENT it is the eligibility time constant. Constructors
 reject unknown rule identifiers, non-finite parameters, and weights outside
 `[0, 1]`; step methods reject non-Boolean spikes, non-finite rewards, and
-non-positive timesteps.
+non-positive timesteps. The library computes with 32-bit numbers, so a number
+that would become infinite or a timestep that would become zero there is
+rejected by name as well.
 
 Use `RustRuleLayer` for an equal-length vector updated by Rayon and
 `RustWgpuRuleLayer` for the optional WGPU backend. Both expose `get_weights()`,
-`reset()`, explicit `close()`, and context-manager ownership. Rayon state
+`reset()`, explicit `close()`, and context-manager ownership. After `close()`
+every other call raises a `RuntimeError`; only `load_state_dict()` of a
+`RustRuleLayer` builds a new layer in its place. A `RustRuleLayer` that would
+take more than half of the memory of the host, at 80 bytes for each rule, is
+rejected with a `ValueError`. Rayon state
 dictionaries contain an opaque, versioned byte buffer. Restore uses the
 length-aware Rust parser and swaps the native handle only after the entire
 payload is validated. WGPU state restore checks the weight vector and calls the

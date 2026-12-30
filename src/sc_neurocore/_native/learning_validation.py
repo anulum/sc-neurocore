@@ -24,6 +24,9 @@ VALID_RULE_TYPES = frozenset({RULE_ELIGENT, RULE_STDP, RULE_REWARD_STDP, RULE_BC
 
 MAX_U32 = (1 << 32) - 1
 MAX_U64 = (1 << 64) - 1
+#: Largest finite number and smallest positive one of the 32-bit numbers behind the native ABI.
+MAX_F32 = (2.0 - 2.0**-23) * 2.0**127
+MIN_POSITIVE_F32 = 2.0**-149
 MIN_I32 = -(1 << 31)
 MAX_I32 = (1 << 31) - 1
 MAX_ONLINE_O1_WEIGHT_BITS = 31
@@ -88,20 +91,24 @@ def require_bool(*, name: str, value: object) -> bool:
 
 
 def require_finite_float(*, name: str, value: object) -> float:
-    """Return a finite real scalar after rejecting booleans."""
+    """Return a scalar that stays finite as the 32-bit number the native ABI takes."""
     if isinstance(value, bool) or not isinstance(value, Real):
         raise TypeError(f"{name} must be a real number and must not be bool")
     result = float(value)
     if not math.isfinite(result):
         raise ValueError(f"{name} must be finite")
+    if abs(result) > MAX_F32:
+        raise ValueError(f"{name} must be finite as a 32-bit number, got {result}")
     return result
 
 
 def require_positive_float(*, name: str, value: object) -> float:
-    """Return a finite strictly positive scalar."""
+    """Return a scalar that stays positive as the 32-bit number the native ABI takes."""
     result = require_finite_float(name=name, value=value)
     if result <= 0.0:
         raise ValueError(f"{name} must be > 0")
+    if result < MIN_POSITIVE_F32:
+        raise ValueError(f"{name} must be > 0 as a 32-bit number, got {result}")
     return result
 
 

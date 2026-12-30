@@ -11,19 +11,17 @@
 from __future__ import annotations
 
 import ast
-import importlib
+from configparser import ConfigParser
 from pathlib import Path
-import sys
+from types import ModuleType
 
 import pytest
 
 from sc_neurocore._native import learning_bridge as bridge
-from sc_neurocore._native import learning_factory, learning_runtime
-
-from test_learning_bridge_support import FakeLearningLib
+from sc_neurocore._native import learning_runtime
+from tests.studio_linked_installation import REPOSITORY, run_in_installation
+from tests.studio_reduced_interpreter import reduced_interpreter
 from tools.ci_workflow_inventory import ci_job_text
-
-pytest_plugins = ("test_learning_bridge_support",)
 
 
 def test_facade_preserves_historical_public_identity() -> None:
@@ -44,52 +42,62 @@ def test_facade_preserves_historical_public_identity() -> None:
     assert len(bridge.__all__) == len(set(bridge.__all__))
 
 
-def test_facade_runtime_diagnostics_are_read_only_views(
-    fake_learning_lib: FakeLearningLib,
-) -> None:
-    """The facade's runtime diagnostics are read-only views of the runtime."""
-    assert bridge._lib is fake_learning_lib
-    assert bridge._HAS_LEARNING is True
-    bridge.set_deterministic_mode(12)
-    assert bridge._DETERMINISTIC_SEED == 12
-    assert bridge.is_available() is True
-    with pytest.raises(AttributeError, match="no attribute"):
-        bridge.__getattr__("not_a_real_attribute")
+def test_facade_runtime_diagnostics_are_read_only_views(learning: ModuleType) -> None:
+    """The facade shows what its runtime holds at this moment and no other name."""
+    assert learning.is_available() is learning._HAS_LEARNING is True
+    assert learning._lib is learning._get_lib()
+    learning.set_deterministic_mode(12)
+    assert learning._DETERMINISTIC_SEED == 12
+    with pytest.raises(AttributeError, match="no attribute 'not_a_real_attribute'"):
+        learning.not_a_real_attribute
 
 
-def test_factory_selects_all_backends(fake_learning_lib: FakeLearningLib) -> None:
-    """The factory builds each supported backend."""
-    rust = learning_factory.create_plasticity_layer(3, backend="RuSt")
-    wgpu = learning_factory.create_plasticity_layer(3, backend="RUST-WGPU")
-    assert isinstance(rust, bridge.RustRuleLayer)
-    assert isinstance(wgpu, bridge.RustWgpuRuleLayer)
-    if hasattr(bridge, "TorchRuleLayer"):
-        torch_layer = learning_factory.create_plasticity_layer(3, backend="torch", autograd=False)
-        assert isinstance(torch_layer, bridge.TorchRuleLayer)
-    assert fake_learning_lib.layer_ptr and fake_learning_lib.wgpu_ptr
+def test_factory_selects_all_backends(learning: ModuleType) -> None:
+    """The factory builds each backend by its name in any spelling of the letters."""
+    with learning.create_plasticity_layer(3, backend="RuSt", weight=0.25) as rust:
+        assert isinstance(rust, learning.RustRuleLayer)
+        assert rust.get_weights().tolist() == [0.25] * 3
+    layer = learning.create_plasticity_layer(3, backend="torch", autograd=False)
+    assert isinstance(layer, learning.TorchRuleLayer)
+    # Only the WGPU layer asks for a graphics adapter; a host without one is told so by name.
+    try:
+        with learning.create_plasticity_layer(3, backend="RUST-WGPU") as wgpu:
+            assert isinstance(wgpu, learning.RustWgpuRuleLayer)
+    except RuntimeError as refusal:
+        assert str(refusal).startswith("WGPU initialization failed; verify Vulkan")
 
 
-def test_factory_rejects_invalid_backend(fake_learning_lib: FakeLearningLib) -> None:
+def test_factory_rejects_invalid_backend(learning: ModuleType) -> None:
     """The factory refuses an unknown backend name."""
-    del fake_learning_lib
     with pytest.raises(TypeError, match="string"):
-        learning_factory.create_plasticity_layer(3, backend=1)  # type: ignore[arg-type]
+        learning.create_plasticity_layer(3, backend=1)
     with pytest.raises(ValueError, match="expected"):
-        learning_factory.create_plasticity_layer(3, backend="unknown")
+        learning.create_plasticity_layer(3, backend="unknown")
 
 
-def test_factory_reports_missing_torch_without_disabling_rust(
-    monkeypatch: pytest.MonkeyPatch, fake_learning_lib: FakeLearningLib
+WITHOUT_TORCH = """
+import json
+from sc_neurocore._native import learning_bridge as bridge
+try:
+    bridge.create_plasticity_layer(3, backend="torch")
+except ImportError as error:
+    refusal = str(error)
+with bridge.create_plasticity_layer(3, backend="rust", weight=0.25) as layer:
+    weights = layer.get_weights().tolist()
+print(json.dumps({"names": sorted(bridge.__all__), "refusal": refusal, "weights": weights}))
+"""
+
+
+def test_the_bridge_works_where_torch_is_not_installed(
+    tmp_path: Path, learning_library: Path
 ) -> None:
-    """A missing torch is reported without disabling the Rust backend."""
-    key = "sc_neurocore._native.learning_torch"
-    monkeypatch.setitem(sys.modules, key, None)
-    with pytest.raises(ImportError, match="torch' extra"):
-        learning_factory.create_plasticity_layer(3, backend="torch")
-    assert isinstance(
-        learning_factory.create_plasticity_layer(3, backend="rust"), bridge.RustRuleLayer
-    )
-    assert fake_learning_lib.layer_ptr
+    """Without the package Torch its two names are gone, its backend says why, and Rust works."""
+    assert learning_library.is_file()
+    interpreter = reduced_interpreter(tmp_path / "environment", withheld=["torch"])
+    answer = run_in_installation(REPOSITORY / "src", WITHOUT_TORCH, interpreter=interpreter)
+    assert set(bridge.__all__) - set(answer["names"]) == {"TorchRuleLayer", "AutogradSTDPLayer"}
+    assert "the Torch learning backend requires the 'torch' extra" in answer["refusal"]
+    assert answer["weights"] == [0.25] * 3
 
 
 # The concern of each divided module, as the top-level classes and functions it owns.
@@ -225,24 +233,15 @@ def test_facade_private_loader_aliases_runtime() -> None:
     assert bridge._load_native_library is learning_runtime._load_native_library
 
 
-def test_facade_imports_without_optional_torch(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The historical facade remains usable when importing Torch fails."""
-    monkeypatch.setitem(sys.modules, "torch", None)
-    try:
-        without_torch = importlib.reload(bridge)
-        assert "TorchRuleLayer" not in without_torch.__all__
-        assert "AutogradSTDPLayer" not in without_torch.__all__
-    finally:
-        monkeypatch.undo()
-        importlib.reload(bridge)
-
-
 def test_ci_enforces_exact_learning_bridge_coverage() -> None:
-    """Python 3.12 CI keeps the modular native bridge at exact branch coverage."""
-    root = Path(bridge.__file__).resolve().parents[3]
+    """The hosted run keeps every statement and branch of the bridge measured, children included."""
     workflow = ci_job_text("test")
     assert "Autonomous-learning bridge exact coverage" in workflow
-    assert "COVERAGE_FILE=.coverage-learning" in workflow
-    assert "--include='src/sc_neurocore/_native/learning*.py'" in workflow
+    assert 'COVERAGE_RCFILE="$PWD/tests/learning_bridge.coveragerc"' in workflow
     assert "-m pytest tests/test_native/test_learning_bridge_*.py -q" in workflow
-    assert "--fail-under=100 --show-missing" in workflow
+    settings = ConfigParser()
+    settings.read(REPOSITORY / "tests" / "learning_bridge.coveragerc")
+    assert settings["run"]["patch"] == "subprocess"
+    assert settings["run"]["include"] == "*/src/sc_neurocore/_native/learning*.py"
+    assert settings.getboolean("run", "branch") is True
+    assert (settings["report"]["fail_under"], settings["report"]["exclude_lines"]) == ("100", "")

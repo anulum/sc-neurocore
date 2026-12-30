@@ -90,7 +90,7 @@ class RustWgpuRuleLayer(_NativeOwner):
     def _set_seed(self, seed: object) -> None:
         """Apply one validated deterministic seed to the native layer."""
         runtime.require_symbol("set_wgpu_layer_seed")(
-            self._ptr, ct.c_uint32(require_u32_seed(name="seed", value=seed))
+            self._handle, ct.c_uint32(require_u32_seed(name="seed", value=seed))
         )
 
     def step(
@@ -110,7 +110,7 @@ class RustWgpuRuleLayer(_NativeOwner):
         )
         reward_pointer = None if reward is None else reward.ctypes.data_as(ct.POINTER(ct.c_float))
         runtime.require_symbol("step_wgpu_layer")(
-            self._ptr,
+            self._handle,
             pre.ctypes.data_as(ct.POINTER(ct.c_float)),
             post.ctypes.data_as(ct.POINTER(ct.c_float)),
             reward_pointer,
@@ -137,7 +137,7 @@ class RustWgpuRuleLayer(_NativeOwner):
         """Return a detached copy of all WGPU-managed weights."""
         result = np.empty(self._count, dtype=np.float32)
         runtime.require_symbol("get_wgpu_weights")(
-            self._ptr, result.ctypes.data_as(ct.POINTER(ct.c_float))
+            self._handle, result.ctypes.data_as(ct.POINTER(ct.c_float))
         )
         return result
 
@@ -154,7 +154,7 @@ class RustWgpuRuleLayer(_NativeOwner):
             raise ValueError("weights must be in [0, 1]")
         setter = runtime.require_symbol("set_wgpu_weights")
         if not setter(
-            self._ptr,
+            self._handle,
             weights.ctypes.data_as(ct.POINTER(ct.c_float)),
             ct.c_size_t(self._count),
         ):
@@ -162,4 +162,4 @@ class RustWgpuRuleLayer(_NativeOwner):
 
     def reset(self) -> None:
         """Clear WGPU plasticity traces while preserving weights."""
-        runtime.require_symbol("reset_wgpu_layer")(self._ptr)
+        runtime.require_symbol("reset_wgpu_layer")(self._handle)

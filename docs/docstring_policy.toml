@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7095
+expected_file_count = 7099
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -12427,6 +12427,22 @@ rationale = "Keep the Ermentrout-Kopell population native ABI contracts document
 [[file]]
 path = "tests/test_native/test_learning_bridge_architecture.py"
 rationale = "Keep the divided autonomous-learning bridge facade and its CI coverage documented."
+
+[[file]]
+path = "tests/test_native/test_learning_bridge_validation.py"
+rationale = "Holds the numbers for the native learning library to its 32-bit range."
+
+[[file]]
+path = "tests/test_native/test_learning_bridge_rust.py"
+rationale = "Holds the scalar rules of the compiled library against their formulas."
+
+[[file]]
+path = "tests/test_native/test_learning_bridge_runtime.py"
+rationale = "Shows which libraries the learning runtime takes and what it refuses."
+
+[[file]]
+path = "tests/test_native/learning_bridge_support.py"
+rationale = "Puts the learning bridge beside real, damaged and older native libraries."
 
 [[file]]
 path = "tests/test_native_lane_requirement_gate.py"

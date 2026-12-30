@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import ctypes as ct
 from types import TracebackType
-from typing import TYPE_CHECKING, Any
+from typing import Any, Self
 
 from . import learning_runtime as runtime
 from .learning_validation import (
@@ -42,12 +42,6 @@ from .learning_validation import (
     saturate,
 )
 
-if TYPE_CHECKING:
-    # ``typing.Self`` only exists on Python >= 3.11; import it lazily from
-    # ``typing_extensions`` so the runtime import never executes on 3.10 while
-    # type checkers still resolve the ``__enter__`` return annotation.
-    from typing_extensions import Self
-
 
 def _require_native() -> None:
     """Raise when the optional Rust autonomous-learning library is absent."""
@@ -68,10 +62,17 @@ class _NativeOwner:
             runtime.destroy_noexcept(self._destroy_symbol, pointer)
             self._ptr = None
 
+    @property
+    def _handle(self) -> Any:
+        """Return the live native handle; a closed owner has none and refuses."""
+        pointer = getattr(self, "_ptr", None)
+        if not pointer:
+            raise RuntimeError("native learning handle is closed")
+        return pointer
+
     def __enter__(self) -> Self:
         """Return this live native owner for a ``with`` statement."""
-        if not getattr(self, "_ptr", None):
-            raise RuntimeError("native learning handle is closed")
+        _ = self._handle
         return self
 
     def __exit__(
@@ -140,7 +141,7 @@ class RustOnlineO1Synapse(_NativeOwner):
     ) -> runtime.OnlineO1SnapshotFFI:
         """Advance one timestep and return the bounded fixed-point state."""
         snapshot: runtime.OnlineO1SnapshotFFI = runtime.require_symbol("step_online_o1_synapse")(
-            self._ptr,
+            self._handle,
             require_bool(name="pre_spike", value=pre_spike),
             require_bool(name="post_spike", value=post_spike),
             ct.c_int32(saturate(require_integral(name="reward", value=reward), MIN_I32, MAX_I32)),
@@ -150,7 +151,7 @@ class RustOnlineO1Synapse(_NativeOwner):
     @property
     def per_synapse_state_bits(self) -> int:
         """Return the Rust-reported fixed-point state footprint in bits."""
-        return int(runtime.require_symbol("online_o1_per_synapse_state_bits")(self._ptr))
+        return int(runtime.require_symbol("online_o1_per_synapse_state_bits")(self._handle))
 
 
 class RustPlasticityRule(_NativeOwner):
@@ -189,7 +190,7 @@ class RustPlasticityRule(_NativeOwner):
     ) -> None:
         """Advance one scalar plasticity timestep through the Rust ABI."""
         self._step_rule(
-            self._ptr,
+            self._handle,
             require_bool(name="pre_spike", value=pre_spike),
             require_bool(name="post_spike", value=post_spike),
             ct.c_float(require_finite_float(name="reward", value=reward)),
@@ -208,7 +209,7 @@ class RustPlasticityRule(_NativeOwner):
         post = as_bool_vector(post_spikes, name="post_spikes", length=pre.size)
         reward = as_float_vector(rewards, name="rewards", length=pre.size)
         runtime.require_symbol("step_rule_batched")(
-            self._ptr,
+            self._handle,
             pre.ctypes.data_as(ct.POINTER(ct.c_bool)),
             post.ctypes.data_as(ct.POINTER(ct.c_bool)),
             reward.ctypes.data_as(ct.POINTER(ct.c_float)),
@@ -219,11 +220,11 @@ class RustPlasticityRule(_NativeOwner):
     @property
     def weight(self) -> float:
         """Return the current Rust-managed rule weight."""
-        return float(self._get_rule_weight(self._ptr))
+        return float(self._get_rule_weight(self._handle))
 
     def reset(self) -> None:
         """Clear rule traces while retaining the learned weight."""
-        self._reset_rule(self._ptr)
+        self._reset_rule(self._handle)
 
 
 class RustEligentLearner(_NativeOwner):
@@ -256,7 +257,7 @@ class RustEligentLearner(_NativeOwner):
     ) -> None:
         """Advance one scalar ELIGENT timestep through the Rust ABI."""
         runtime.require_symbol("step_learner")(
-            self._ptr,
+            self._handle,
             require_bool(name="fired", value=fired),
             require_bool(name="pre_spike", value=pre_spike),
             ct.c_float(require_finite_float(name="global_reward", value=global_reward)),
@@ -275,7 +276,7 @@ class RustEligentLearner(_NativeOwner):
         pre = as_bool_vector(pre_spikes, name="pre_spikes", length=fired.size)
         reward = as_float_vector(rewards, name="rewards", length=fired.size)
         runtime.require_symbol("step_learner_batched")(
-            self._ptr,
+            self._handle,
             fired.ctypes.data_as(ct.POINTER(ct.c_bool)),
             pre.ctypes.data_as(ct.POINTER(ct.c_bool)),
             reward.ctypes.data_as(ct.POINTER(ct.c_float)),

@@ -372,10 +372,10 @@ Return one of the four native plasticity rule identifiers.
 Return a real Python boolean for the C ``bool`` ABI.
 
 ### Function `require_finite_float(*, name, value)`
-Return a finite real scalar after rejecting booleans.
+Return a scalar that stays finite as the 32-bit number the native ABI takes.
 
 ### Function `require_positive_float(*, name, value)`
-Return a finite strictly positive scalar.
+Return a scalar that stays positive as the 32-bit number the native ABI takes.
 
 ### Function `require_non_negative_float(*, name, value)`
 Return a finite non-negative scalar.

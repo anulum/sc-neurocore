@@ -17,6 +17,8 @@ from typing import Any
 
 import numpy as np
 
+from sc_neurocore._host_memory import host_memory_share
+
 from . import learning_runtime as runtime
 from .learning_rust import _NativeOwner, _require_native
 from .learning_validation import (
@@ -31,6 +33,9 @@ from .learning_validation import (
     require_u64_seed,
     require_unit_interval,
 )
+
+#: Memory of the largest rule of a layer: its pointer, its numbers and the share of the allocator.
+RULE_BYTES = 80
 
 _STATE_FIELDS = ("count", "rule_type", "weight", "param_a", "param_b", "mem_buffer")
 
@@ -103,7 +108,16 @@ class RustRuleLayer(_NativeOwner):
     def _create_handle(
         count: int, rule_type: int, weight: float, param_a: float, param_b: float
     ) -> Any:
-        """Construct one native layer or fail before ownership transfer."""
+        """Construct one native layer or fail before ownership transfer.
+
+        The system can promise more memory than there is, so a layer that this host
+        cannot hold is refused by its size and not by a failed allocation.
+        """
+        if count * RULE_BYTES > host_memory_share():
+            raise ValueError(
+                f"count {count} needs about {count * RULE_BYTES / 2**30:.1f} GiB, "
+                "more than half of the memory of this host"
+            )
         pointer = runtime.require_symbol("create_rule_layer")(
             ct.c_size_t(count),
             ct.c_uint32(rule_type),
@@ -143,11 +157,11 @@ class RustRuleLayer(_NativeOwner):
 
     def __getstate__(self) -> dict[str, Any]:
         """Return validated metadata and Rust-owned serialization bytes."""
-        size = int(runtime.require_symbol("get_rule_layer_state_size")(self._ptr))
+        size = int(runtime.require_symbol("get_rule_layer_state_size")(self._handle))
         if size <= 0:
             raise RuntimeError("Rust rule-layer state size query failed")
         buffer = (ct.c_uint8 * size)()
-        if not runtime.require_symbol("get_rule_layer_state_mem")(self._ptr, buffer):
+        if not runtime.require_symbol("get_rule_layer_state_mem")(self._handle, buffer):
             raise RuntimeError("Rust rule-layer state serialization failed")
         return {
             "count": self._count,
@@ -195,7 +209,7 @@ class RustRuleLayer(_NativeOwner):
         post = as_bool_vector(post_spikes, name="post_spikes", length=self._count)
         reward = as_float_vector(rewards, name="rewards", length=self._count)
         runtime.require_symbol("step_rule_layer")(
-            self._ptr,
+            self._handle,
             pre.ctypes.data_as(ct.POINTER(ct.c_bool)),
             post.ctypes.data_as(ct.POINTER(ct.c_bool)),
             reward.ctypes.data_as(ct.POINTER(ct.c_float)),
@@ -231,7 +245,7 @@ class RustRuleLayer(_NativeOwner):
             # a distinct u64 batch seed until counter wraparound (2**64 steps).
             actual_seed = self._mix_u64(base_seed ^ self._analog_seed_counter)
         runtime.require_symbol("step_rule_layer_analog")(
-            self._ptr,
+            self._handle,
             pre.ctypes.data_as(ct.POINTER(ct.c_float)),
             post.ctypes.data_as(ct.POINTER(ct.c_float)),
             reward.ctypes.data_as(ct.POINTER(ct.c_float)),
@@ -244,7 +258,7 @@ class RustRuleLayer(_NativeOwner):
         """Return a detached copy of every native rule weight."""
         result = np.empty(self._count, dtype=np.float32)
         runtime.require_symbol("get_rule_layer_weights")(
-            self._ptr, result.ctypes.data_as(ct.POINTER(ct.c_float))
+            self._handle, result.ctypes.data_as(ct.POINTER(ct.c_float))
         )
         return result
 
@@ -262,4 +276,4 @@ class RustRuleLayer(_NativeOwner):
 
     def reset(self) -> None:
         """Clear every rule trace while preserving learned weights."""
-        runtime.require_symbol("reset_rule_layer")(self._ptr)
+        runtime.require_symbol("reset_rule_layer")(self._handle)

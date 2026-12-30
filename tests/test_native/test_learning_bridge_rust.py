@@ -4,58 +4,75 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Scalar Rust learning-wrapper tests
+# SC-NeuroCore — Tests of the scalar learning rules in the compiled library
 
-"""Tests for scalar native ownership, validation, and batched boundaries."""
+"""Values, refusals and ownership of the scalar rules, answered by the compiled library."""
 
 from __future__ import annotations
 
+import ctypes as ct
+import math
+from collections.abc import Callable
+from pathlib import Path
+from types import ModuleType
+
 import numpy as np
 import pytest
+from learning_bridge_support import NOTHING, faulty_library
 
-from sc_neurocore._native import learning_runtime as runtime
-from sc_neurocore._native.learning_rust import (
-    RustEligentLearner,
-    RustOnlineO1Synapse,
-    RustPlasticityRule,
-)
+Beside = Callable[[Path | None], ModuleType]
 
-from test_learning_bridge_support import FakeCdll, FakeLearningLib
-
-pytest_plugins = ("test_learning_bridge_support",)
-
-
-def test_native_constructors_fail_when_library_is_absent(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(runtime, "_HAS_LEARNING", False)
-    monkeypatch.setattr(runtime, "_lib", None)
-    for constructor in (RustOnlineO1Synapse, RustPlasticityRule, RustEligentLearner):
-        with pytest.raises(RuntimeError, match="not available"):
-            constructor()
+#: Writes down what a step was called with and hands it on to the library.
+LISTENING = """
+#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <stdbool.h>
+static float seen[4];
+typedef void (*step)(void *, bool, bool, float, float);
+void step_learner(void *learner, bool fired, bool pre, float reward, float dt) {
+    seen[0] = fired; seen[1] = pre; seen[2] = reward; seen[3] = dt;
+    ((step)dlsym(RTLD_NEXT, "step_learner"))(learner, fired, pre, reward, dt);
+}
+const float *last_step(void) { return seen; }
+"""
 
 
-def test_online_o1_lifecycle_and_saturation(
-    fake_learning_lib: FakeLearningLib,
-) -> None:
-    synapse = RustOnlineO1Synapse(initial_weight=(1 << 32) + 1)
-    snapshot = synapse.step(pre_spike=True, post_spike=False, reward=1 << 40)
-    assert (snapshot.weight, snapshot.pre_trace, snapshot.post_trace, snapshot.eligibility) == (
-        22,
-        48,
-        63,
-        31,
-    )
-    assert synapse.per_synapse_state_bits == 26
-    synapse.close()
-    synapse.close()
-    assert fake_learning_lib.destroyed["online"] == [fake_learning_lib.online_ptr]
-    with pytest.raises(RuntimeError, match="closed"):
-        synapse.__enter__()
+def test_the_online_rule_follows_its_fixed_point_arithmetic(learning: ModuleType) -> None:
+    """Both spikes at once fill the traces of 12 bits and the eligibility, whose sign takes one bit.
+
+    The weight moves by reward times eligibility, and a trace fades by its own sixteenth.
+    """
+    trace, eligibility = (1 << 12) - 1, (1 << 11) - 1
+    with learning.RustOnlineO1Synapse() as synapse:
+        first = synapse.step(pre_spike=True, post_spike=True, reward=1)
+        assert (first.weight, first.eligibility) == (eligibility >> 4, eligibility)
+        assert (first.pre_trace, first.post_trace) == (trace, trace)
+        later = synapse.step(pre_spike=False, post_spike=False, reward=0)
+        assert (later.weight, later.eligibility) == (first.weight, eligibility - (eligibility >> 4))
+        assert later.pre_trace == later.post_trace == trace - (trace >> 4)
+
+
+def test_the_online_rule_saturates_what_goes_beyond_its_bits(learning: ModuleType) -> None:
+    """A weight ends at 16 bits and a reward at 8, however large the numbers are."""
+    eligibility = (1 << 11) - 1
+    with learning.RustOnlineO1Synapse(initial_weight=(1 << 32) + 1) as synapse:
+        assert synapse.step(pre_spike=False, post_spike=False, reward=0).weight == 0xFFFF
+        lowered = synapse.step(pre_spike=True, post_spike=True, reward=-(1 << 40))
+        assert lowered.weight == 0xFFFF - (128 * eligibility >> 4)
+    with learning.RustOnlineO1Synapse() as synapse:
+        raised = synapse.step(pre_spike=True, post_spike=True, reward=1 << 40)
+        assert raised.weight == 127 * eligibility >> 4
+
+
+def test_the_state_of_the_online_rule_is_a_weight_and_three_traces(learning: ModuleType) -> None:
+    """The library counts the bits of the configuration it was given."""
+    for weight_bits, trace_bits in ((16, 12), (8, 12), (31, 30), (1, 2)):
+        with learning.RustOnlineO1Synapse(weight_bits=weight_bits, trace_bits=trace_bits) as one:
+            assert one.per_synapse_state_bits == weight_bits + 3 * trace_bits
 
 
 @pytest.mark.parametrize(
-    "kwargs",
+    "wrong",
     [
         {"weight_bits": 0},
         {"trace_bits": 1},
@@ -65,123 +82,166 @@ def test_online_o1_lifecycle_and_saturation(
         {"initial_weight": -1},
     ],
 )
-def test_online_o1_rejects_invalid_configuration(
-    fake_learning_lib: FakeLearningLib, kwargs: dict[str, int]
+def test_the_online_rule_refuses_a_width_it_cannot_have(
+    learning: ModuleType, wrong: dict[str, int]
 ) -> None:
-    del fake_learning_lib
-    with pytest.raises(ValueError):
-        RustOnlineO1Synapse(**kwargs)
+    """The refusal names the setting."""
+    with pytest.raises(ValueError, match=next(iter(wrong))):
+        learning.RustOnlineO1Synapse(**wrong)
 
 
-def test_online_o1_rejects_invalid_events(fake_learning_lib: FakeLearningLib) -> None:
-    del fake_learning_lib
-    synapse = RustOnlineO1Synapse()
-    with pytest.raises(TypeError, match="pre_spike"):
-        synapse.step(pre_spike=1, post_spike=False, reward=0)  # type: ignore[arg-type]
-    with pytest.raises(TypeError, match="reward"):
-        synapse.step(pre_spike=True, post_spike=False, reward=1.5)  # type: ignore[arg-type]
+def test_the_online_rule_refuses_events_of_another_kind(learning: ModuleType) -> None:
+    """A number is no spike and a fraction is no reward; the state stays as it was."""
+    with learning.RustOnlineO1Synapse(initial_weight=7) as synapse:
+        with pytest.raises(TypeError, match="pre_spike"):
+            synapse.step(pre_spike=1, post_spike=False, reward=0)
+        with pytest.raises(TypeError, match="reward"):
+            synapse.step(pre_spike=True, post_spike=False, reward=1.5)
+        still = synapse.step(pre_spike=False, post_spike=False, reward=127)
+        assert (still.weight, still.pre_trace) == (7, 0)
 
 
-def test_online_o1_requires_extension_symbols(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(runtime, "_HAS_LEARNING", True)
-    monkeypatch.setattr(runtime, "_lib", FakeCdll({"create_online_o1_synapse"}))
-    with pytest.raises(RuntimeError, match="required symbol"):
-        RustOnlineO1Synapse()
+def test_spike_timing_moves_the_weight_by_its_formula(learning: ModuleType) -> None:
+    """A spike before the answer strengthens by A exp(-dt/20), after it weakens by half of that."""
+    trace = 0.1 * math.exp(-2.0 / 20.0)
+    for first, second, expected in (
+        ((True, False), (False, True), 0.5 + trace),
+        ((False, True), (True, False), 0.5 - trace / 2),
+    ):
+        with learning.RustPlasticityRule(weight=0.5, param_a=0.1) as rule:
+            rule.step(*first, dt=2.0)
+            assert rule.weight == 0.5
+            rule.step(*second, dt=2.0)
+            assert rule.weight == pytest.approx(expected, abs=1e-6)
 
 
-def test_online_o1_rejects_null_handle(fake_learning_lib: FakeLearningLib) -> None:
-    fake_learning_lib.online_ptr = 0
-    with pytest.raises(ValueError, match="configuration"):
-        RustOnlineO1Synapse()
-
-
-def test_rule_scalar_batch_and_context_lifecycle(fake_learning_lib: FakeLearningLib) -> None:
-    with RustPlasticityRule(weight=0.25) as rule:
-        rule.step(True, False, dt=0.2, reward=-0.4)
-        rule.step_batched([True, False], [False, True], [0.1, -0.1], dt=0.3)
-        assert rule.weight == pytest.approx(0.75)
+def test_a_reset_forgets_the_spike_and_keeps_the_weight(learning: ModuleType) -> None:
+    """After a reset the answer finds no spike before it."""
+    with learning.RustPlasticityRule(weight=0.25, param_a=0.1) as rule:
+        rule.step(True, False, dt=2.0)
         rule.reset()
-    pre, post, reward, timestep = fake_learning_lib.rule_steps[0]
-    assert (pre, post) == (True, False)
-    assert reward == pytest.approx(-0.4)
-    assert timestep == pytest.approx(0.2)
-    assert fake_learning_lib.batch_counts == [2]
-    assert fake_learning_lib.destroyed["rule"] == [fake_learning_lib.rule_ptr]
+        rule.step(False, True, dt=2.0)
+        assert rule.weight == 0.25
+
+
+@pytest.mark.parametrize("rule_type", [0, 1, 2, 3])
+def test_a_batch_is_the_same_as_its_steps(learning: ModuleType, rule_type: int) -> None:
+    """A hundred random steps in one call end at the weight of a hundred calls, for each rule."""
+    rng = np.random.default_rng(rule_type)
+    pre, post = rng.random((2, 100)) < 0.4
+    rewards = rng.normal(0.0, 0.3, 100).astype(np.float32)
+    settings = {"rule_type": rule_type, "weight": 0.5, "param_a": 0.05, "param_b": 10.0}
+    with (
+        learning.RustPlasticityRule(**settings) as single,
+        learning.RustPlasticityRule(**settings) as batched,
+    ):
+        for before, after, reward in zip(pre, post, rewards, strict=True):
+            single.step(bool(before), bool(after), dt=0.5, reward=float(reward))
+        batched.step_batched(pre, post, rewards, dt=0.5)
+        assert batched.weight == single.weight != 0.5
 
 
 @pytest.mark.parametrize(
-    ("kwargs", "error"),
+    "wrong",
     [
-        ({"rule_type": 7}, ValueError),
-        ({"weight": 1.1}, ValueError),
-        ({"param_a": -1.0}, ValueError),
-        ({"param_b": float("nan")}, ValueError),
+        {"rule_type": 7},
+        {"weight": 1.1},
+        {"param_a": -1.0},
+        {"param_b": float("nan")},
+        {"param_a": 1e39},
     ],
 )
-def test_rule_constructor_validates_domains(
-    fake_learning_lib: FakeLearningLib,
-    kwargs: dict[str, object],
-    error: type[Exception],
+def test_a_rule_refuses_a_setting_outside_its_range(
+    learning: ModuleType, wrong: dict[str, float]
 ) -> None:
-    del fake_learning_lib
-    with pytest.raises(error):
-        RustPlasticityRule(**kwargs)
+    """The refusal names the setting, also where only 32 bits make it infinite."""
+    with pytest.raises(ValueError, match=next(iter(wrong))):
+        learning.RustPlasticityRule(**wrong)
 
 
-def test_rule_rejects_null_handle(fake_learning_lib: FakeLearningLib) -> None:
-    fake_learning_lib.rule_ptr = 0
-    with pytest.raises(RuntimeError, match="construction failed"):
-        RustPlasticityRule()
+def test_a_rule_refuses_wrong_steps_and_stays_as_it_was(learning: ModuleType) -> None:
+    """Wrong kinds, lengths and numbers never reach the library."""
+    with learning.RustPlasticityRule(weight=0.5, param_a=0.1) as rule:
+        rule.step(True, False, dt=2.0)
+        for refusal, match, call in (
+            (TypeError, "pre_spike", lambda: rule.step(1, True)),
+            (ValueError, "dt", lambda: rule.step(False, True, dt=0.0)),
+            (ValueError, "dt must be > 0 as", lambda: rule.step(False, True, dt=1e-60)),
+            (ValueError, "reward", lambda: rule.step(False, True, reward=float("nan"))),
+            (ValueError, "reward", lambda: rule.step(False, True, reward=1e39)),
+            (ValueError, "length", lambda: rule.step_batched([True], [False, True], [0.0])),
+            (
+                ValueError,
+                "one-dimensional",
+                lambda: rule.step_batched(np.ones((1, 1), dtype=bool), [False], [0.0]),
+            ),
+        ):
+            with pytest.raises(refusal, match=match):
+                call()
+        rule.step(False, True, dt=2.0)
+        assert rule.weight == pytest.approx(0.5 + 0.1 * math.exp(-0.1), abs=1e-6)
 
 
-def test_rule_rejects_unsafe_events_and_batches(fake_learning_lib: FakeLearningLib) -> None:
-    del fake_learning_lib
-    rule = RustPlasticityRule()
-    with pytest.raises(TypeError, match="pre_spike"):
-        rule.step(1, False)  # type: ignore[arg-type]
-    with pytest.raises(ValueError, match="dt"):
-        rule.step(True, False, dt=0.0)
-    with pytest.raises(ValueError, match="finite"):
-        rule.step(True, False, reward=float("nan"))
-    with pytest.raises(ValueError, match="length"):
-        rule.step_batched([True], [False, True], [0.0])
-    with pytest.raises(ValueError, match="one-dimensional"):
-        rule.step_batched(np.ones((1, 1), dtype=bool), [False], [0.0])
-
-
-def test_learner_scalar_batch_and_finalizer(fake_learning_lib: FakeLearningLib) -> None:
-    learner = RustEligentLearner()
-    learner.step(True, False, global_reward=0.5, dt=0.25)
-    learner.step_batched([True, False], [False, True], [0.1, 0.2], dt=0.5)
-    learner.__del__()
-    assert fake_learning_lib.learner_steps == [(True, False, 0.5, 0.25)]
-    assert fake_learning_lib.batch_counts == [2]
-    assert fake_learning_lib.destroyed["learner"] == [fake_learning_lib.learner_ptr]
-
-
-@pytest.mark.parametrize(
-    "kwargs",
-    [
-        {"threshold": 0.0},
-        {"target_rate": -0.1},
-        {"weight": 2.0},
-    ],
-)
-def test_learner_constructor_validates_domains(
-    fake_learning_lib: FakeLearningLib, kwargs: dict[str, float]
+def test_a_learner_hands_its_step_to_the_library_in_order(
+    learning_with: Beside, learning_library: Path, tmp_path: Path
 ) -> None:
-    del fake_learning_lib
-    with pytest.raises(ValueError):
-        RustEligentLearner(**kwargs)
+    """The learner has no value to read, so the arguments are read where the library takes them."""
+    bridge = learning_with(faulty_library(learning_library, tmp_path, LISTENING))
+    last_step = bridge._lib.last_step
+    last_step.restype = ct.POINTER(ct.c_float)
+    with bridge.RustEligentLearner() as learner:
+        learner.step(True, False, global_reward=0.5, dt=0.25)
+        assert last_step()[:4] == [1.0, 0.0, 0.5, 0.25]
+        learner.step(False, True, global_reward=-0.125, dt=2.0)
+        assert last_step()[:4] == [0.0, 1.0, -0.125, 2.0]
 
 
-def test_learner_rejects_null_and_invalid_events(fake_learning_lib: FakeLearningLib) -> None:
-    fake_learning_lib.learner_ptr = 0
-    with pytest.raises(RuntimeError, match="construction failed"):
-        RustEligentLearner()
-    fake_learning_lib.learner_ptr = 303
-    learner = RustEligentLearner()
-    with pytest.raises(TypeError, match="fired"):
-        learner.step(1, False)  # type: ignore[arg-type]
-    with pytest.raises(ValueError, match="length"):
-        learner.step_batched([True], [False, True], [0.0])
+def test_a_learner_refuses_what_is_outside_its_range(learning: ModuleType) -> None:
+    """Settings and steps are checked by name, and a right batch is taken."""
+    for wrong in ({"threshold": 0.0}, {"target_rate": -0.1}, {"weight": 2.0}, {"threshold": 1e39}):
+        with pytest.raises(ValueError, match=next(iter(wrong))):
+            learning.RustEligentLearner(**wrong)
+    with learning.RustEligentLearner() as learner:
+        learner.step_batched([True, False], [False, True], [0.1, 0.2], dt=0.5)
+        with pytest.raises(TypeError, match="fired"):
+            learner.step(1, False)
+        with pytest.raises(ValueError, match="length"):
+            learner.step_batched([True], [False, True], [0.0])
+
+
+def test_a_closed_owner_refuses_every_call(learning: ModuleType) -> None:
+    """The library no longer holds the rule, so nothing answers for it; closing again is harmless."""
+    synapse = learning.RustOnlineO1Synapse()
+    rule, learner = learning.RustPlasticityRule(), learning.RustEligentLearner()
+    calls = [
+        lambda: synapse.step(pre_spike=True, post_spike=True, reward=1),
+        lambda: synapse.per_synapse_state_bits,
+        lambda: rule.step(True, True),
+        lambda: rule.step_batched([True], [True], [0.0]),
+        lambda: rule.weight,
+        rule.reset,
+        lambda: learner.step(True, True),
+        lambda: learner.step_batched([True], [True], [0.0]),
+        learner.__enter__,
+    ]
+    for owner in (synapse, rule, learner):
+        owner.close()
+        owner.close()
+    for call in calls:
+        with pytest.raises(RuntimeError, match="native learning handle is closed"):
+            call()
+
+
+def test_an_owner_without_a_handle_is_never_made(
+    learning_with: Beside, learning_library: Path, tmp_path: Path
+) -> None:
+    """A library that gives nothing back ends the constructor with the reason."""
+    bridge = learning_with(faulty_library(learning_library, tmp_path, NOTHING))
+    for construct, refusal, match in (
+        (bridge.RustOnlineO1Synapse, ValueError, "invalid online O.1. fixed-point configuration"),
+        (bridge.RustPlasticityRule, RuntimeError, "Rust plasticity rule construction failed"),
+        (bridge.RustEligentLearner, RuntimeError, "Rust ELIGENT learner construction failed"),
+        (lambda: bridge.RustRuleLayer(3), RuntimeError, "Rust rule-layer construction failed"),
+    ):
+        with pytest.raises(refusal, match=match):
+            construct()

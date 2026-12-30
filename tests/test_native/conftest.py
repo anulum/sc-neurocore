@@ -6,17 +6,20 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — The compiled core engine and bridges beside it
 
-"""Fixtures shared by the tests of the core-engine bridge."""
+"""Fixtures shared by the tests of the core-engine bridge and of the learning bridge."""
 
 from __future__ import annotations
 
 import shutil
 import subprocess
+from collections.abc import Callable, Iterator
+from itertools import count
 from pathlib import Path
 from types import ModuleType
 
 import pytest
 from core_engine_bridge_support import bridge_beside
+from learning_bridge_support import LIBRARY, NATIVE, forget, learning_beside
 
 from sc_neurocore._native import core_engine_bridge
 
@@ -65,3 +68,36 @@ def native_bridge(tmp_path: Path, compiled_core_engine_path: Path) -> ModuleType
 def plain_bridge(tmp_path: Path) -> ModuleType:
     """Return a bridge that found no library beside itself."""
     return bridge_beside(tmp_path / "without_engine", None)
+
+
+@pytest.fixture(scope="session")
+def learning_library() -> Path:
+    """Return the compiled learning library that the hosted jobs put beside the runtime."""
+    library = NATIVE / LIBRARY
+    if not library.is_file():
+        pytest.fail(f"{library} is missing: build crates/autonomous_learning and copy it there")
+    return library
+
+
+@pytest.fixture
+def learning_with(tmp_path: Path) -> Iterator[Callable[[Path | None], ModuleType]]:
+    """Return a function that imports the learning bridge beside a library or beside none."""
+    bridges: list[ModuleType] = []
+    numbers = count()
+
+    def beside(library: Path | None) -> ModuleType:
+        """Import the bridge in a folder of its own."""
+        bridges.append(learning_beside(tmp_path / f"bridge_{next(numbers)}", library))
+        return bridges[-1]
+
+    yield beside
+    for bridge in bridges:
+        forget(bridge)
+
+
+@pytest.fixture
+def learning(
+    learning_with: Callable[[Path | None], ModuleType], learning_library: Path
+) -> ModuleType:
+    """Return a learning bridge of its own beside the compiled library."""
+    return learning_with(learning_library)

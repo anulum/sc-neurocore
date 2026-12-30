@@ -19,6 +19,7 @@ from sc_neurocore._native.learning_validation import (
     as_float_vector,
     require_count,
     require_finite_float,
+    require_positive_float,
 )
 
 
@@ -33,6 +34,25 @@ def test_finite_float_rejects_boolean_and_non_real_values(value: object) -> None
     """Boolean and non-real scalars must not cross a floating-point ABI."""
     with pytest.raises(TypeError, match="must be a real number"):
         require_finite_float(name="reward", value=value)
+
+
+@pytest.mark.parametrize("value", [1e39, -1e39, 1.7976931348623157e308])
+def test_a_scalar_beyond_the_32_bit_numbers_is_refused(value: float) -> None:
+    """Such a number would reach the native library as infinity, which ignores the step."""
+    with pytest.raises(ValueError, match="reward must be finite as a 32-bit number"):
+        require_finite_float(name="reward", value=value)
+
+
+def test_the_ends_of_the_32_bit_numbers_are_taken() -> None:
+    """The largest and the smallest positive 32-bit number pass, and half of the latter does not."""
+    limits = np.finfo(np.float32)
+    for end in (float(limits.max), -float(limits.max), float(limits.smallest_subnormal)):
+        assert require_finite_float(name="reward", value=end) == end
+        assert np.isfinite(np.float32(end)) and np.float32(end) != 0
+    smallest = float(limits.smallest_subnormal)
+    assert require_positive_float(name="dt", value=smallest) == smallest
+    with pytest.raises(ValueError, match="dt must be > 0 as a 32-bit number"):
+        require_positive_float(name="dt", value=smallest / 2)
 
 
 def test_bool_vector_accepts_explicit_binary_numbers() -> None:

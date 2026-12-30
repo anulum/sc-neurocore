@@ -4,185 +4,150 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Autonomous-learning runtime tests
+# SC-NeuroCore — Tests of the learning runtime beside real, damaged and older libraries
 
-"""Tests for atomic loading, ABI typing, and deterministic runtime state."""
+"""What the learning runtime finds, takes and refuses when it is imported beside a library."""
 
 from __future__ import annotations
 
-import ctypes as ct
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any
-from collections.abc import Generator
+from types import ModuleType
 
 import pytest
+from learning_bridge_support import LIBRARY, library_without
 
+from tests.studio_linked_installation import REPOSITORY, run_in_installation
+
+Beside = Callable[[Path | None], ModuleType]
+
+NAMED = """
+import json, os, sys
+from pathlib import Path
+from sc_neurocore._native import learning_bridge as bridge
 from sc_neurocore._native import learning_runtime as runtime
-
-from test_learning_bridge_support import FakeCdll
-
-
-@pytest.fixture(autouse=True)
-def _restore_runtime_state() -> Generator[None, None, None]:
-    """Keep loader-state tests isolated from real native integration tests."""
-    library = runtime._lib
-    available = runtime._HAS_LEARNING
-    seed = runtime._DETERMINISTIC_SEED
-    try:
-        yield
-    finally:
-        runtime._lib = library
-        runtime._HAS_LEARNING = available
-        runtime._DETERMINISTIC_SEED = seed
+answer = {"available": bridge.is_available(), "path": runtime._lib and runtime._lib._name}
+if bridge.is_available():
+    with bridge.RustPlasticityRule(weight=0.25) as rule:
+        answer["weight"] = rule.weight
+print(json.dumps(answer))
+"""
 
 
-def test_library_path_prefers_environment(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("SC_NEUROCORE_LIB_PATH", "/tmp/explicit-learning.so")
-    assert runtime._library_path() == Path("/tmp/explicit-learning.so")
+def test_the_library_beside_the_runtime_is_loaded(
+    learning: ModuleType, learning_library: Path
+) -> None:
+    """The name that this platform gives a library leads to it, and a rule answers from there."""
+    assert learning.is_available() is True
+    loaded = Path(learning._lib._name)
+    assert (loaded.name, loaded.resolve()) == (LIBRARY, learning_library.resolve())
+    with learning.RustPlasticityRule(weight=0.25) as rule:
+        assert rule.weight == 0.25
+
+
+def test_a_library_named_in_the_environment_comes_first(
+    learning_library: Path, tmp_path: Path
+) -> None:
+    """The variable names the file, and a name without a file leaves the runtime without one."""
+    named = tmp_path / "elsewhere.so"
+    named.symlink_to(learning_library)
+    for path, expected in (
+        (named, {"available": True, "path": str(named), "weight": 0.25}),
+        (tmp_path / "missing.so", {"available": False, "path": None}),
+    ):
+        environment = {"SC_NEUROCORE_LIB_PATH": str(path)}
+        assert run_in_installation(REPOSITORY / "src", NAMED, environment=environment) == expected
+
+
+def test_every_owner_refuses_without_a_library(learning_with: Beside) -> None:
+    """Nothing beside the runtime: it says so, and each constructor names the reason."""
+    bridge = learning_with(None)
+    assert bridge.is_available() is False
+    assert bridge._HAS_LEARNING is False and bridge._lib is None
+    for construct in (
+        bridge.RustOnlineO1Synapse,
+        bridge.RustPlasticityRule,
+        bridge.RustEligentLearner,
+        lambda: bridge.RustRuleLayer(3),
+        lambda: bridge.RustWgpuRuleLayer(3),
+    ):
+        with pytest.raises(RuntimeError, match="libautonomous_learning is not available"):
+            construct()
+    with pytest.raises(RuntimeError, match="is not loaded; build crates/autonomous_learning"):
+        bridge._get_lib()
+
+
+def test_a_damaged_file_is_no_library(learning_with: Beside, tmp_path: Path) -> None:
+    """The loader of the system refuses the file, and the runtime goes on without one."""
+    damaged = tmp_path / "damaged.so"
+    damaged.write_bytes(b"\x7fELF and nothing behind it")
+    bridge = learning_with(damaged)
+    assert bridge.is_available() is False and bridge._lib is None
+
+
+def test_a_library_without_a_required_function_is_not_taken(
+    learning_with: Beside, learning_library: Path, tmp_path: Path
+) -> None:
+    """One required function that is missing leaves no half of the library in use."""
+    bridge = learning_with(library_without(learning_library, tmp_path, "create_rule"))
+    assert bridge.is_available() is False and bridge._lib is None
 
 
 @pytest.mark.parametrize(
-    ("system", "name"),
+    ("missing", "refused"),
     [
-        ("Windows", "autonomous_learning.dll"),
-        ("Darwin", "libautonomous_learning.dylib"),
-        ("Linux", "libautonomous_learning.so"),
+        ("create_online_o1_synapse", lambda bridge, layer: bridge.RustOnlineO1Synapse()),
+        (
+            "set_rule_layer_state_mem_checked",
+            lambda bridge, layer: layer.load_state_dict(layer.get_state_dict()),
+        ),
     ],
 )
-def test_library_path_selects_platform(
-    monkeypatch: pytest.MonkeyPatch, system: str, name: str
+def test_an_older_library_lacks_only_its_newer_functions(
+    learning_with: Beside,
+    learning_library: Path,
+    tmp_path: Path,
+    missing: str,
+    refused: Callable[[ModuleType, object], object],
 ) -> None:
-    monkeypatch.delenv("SC_NEUROCORE_LIB_PATH", raising=False)
-    monkeypatch.setattr(runtime.platform, "system", lambda: system)
-    assert runtime._library_path().name == name
+    """The call that needs the function names it, and the rest works as before."""
+    bridge = learning_with(library_without(learning_library, tmp_path, missing))
+    assert bridge.is_available() is True
+    with bridge.RustRuleLayer(3, weight=0.25) as layer:
+        with pytest.raises(RuntimeError, match=f"lacks required symbol {missing}"):
+            refused(bridge, layer)
+        assert layer.get_weights().tolist() == [0.25] * 3
 
 
-def test_loader_missing_path_clears_state(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    monkeypatch.setenv("SC_NEUROCORE_LIB_PATH", str(tmp_path / "missing.so"))
-    monkeypatch.setattr(runtime, "_lib", object())
-    monkeypatch.setattr(runtime, "_HAS_LEARNING", True)
-    assert runtime._load_native_library() is False
-    assert runtime._lib is None
-    assert runtime.is_available() is False
-
-
-def test_loader_types_complete_abi_atomically(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+def test_a_library_from_before_the_weighted_wgpu_layer_is_taken(
+    learning_with: Beside, learning_library: Path, tmp_path: Path
 ) -> None:
-    path = tmp_path / "learning.so"
-    path.write_bytes(b"test-double")
-    fake = FakeCdll()
-    monkeypatch.setenv("SC_NEUROCORE_LIB_PATH", str(path))
-    monkeypatch.setattr(ct, "CDLL", lambda _path: fake)
-    assert runtime._load_native_library() is True
-    assert runtime._lib is fake
-    assert runtime.is_available() is True
-    assert fake.create_rule.restype is ct.c_void_p
-    assert fake.step_rule_layer_analog.argtypes[-2:] == [ct.c_uint64, ct.c_float]
-    assert fake.set_rule_layer_state_mem_checked.restype is ct.c_bool
-    assert fake.create_wgpu_layer_with_weight.restype is ct.c_void_p
-    assert fake.step_online_o1_synapse.restype is runtime.OnlineO1SnapshotFFI
+    """Such a library cannot start a WGPU layer from a chosen weight and says so."""
+    older = library_without(learning_library, tmp_path, "create_wgpu_layer_with_weight")
+    bridge = learning_with(older)
+    assert bridge.is_available() is True
+    with pytest.raises(RuntimeError, match="cannot set a WGPU initial weight"):
+        bridge.RustWgpuRuleLayer(3, weight=0.2)
 
 
-@pytest.mark.parametrize(
-    "missing",
-    [
-        {"set_rule_layer_state_mem_checked"},
-        {"create_wgpu_layer_with_weight"},
-        {"create_online_o1_synapse"},
-    ],
-)
-def test_loader_accepts_absent_optional_extensions(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, missing: set[str]
+def test_closing_never_raises(
+    learning_with: Beside, learning_library: Path, tmp_path: Path
 ) -> None:
-    path = tmp_path / "legacy.so"
-    path.touch()
-    fake = FakeCdll(missing)
-    monkeypatch.setenv("SC_NEUROCORE_LIB_PATH", str(path))
-    monkeypatch.setattr(ct, "CDLL", lambda _path: fake)
-    assert runtime._load_native_library() is True
-    assert runtime.is_available() is True
+    """A library that cannot release a rule leaves it, as a finaliser has nobody to tell."""
+    older = library_without(learning_library, tmp_path, "destroy_online_o1_synapse")
+    synapse = learning_with(older).RustOnlineO1Synapse()
+    synapse.close()
+    with pytest.raises(RuntimeError, match="native learning handle is closed"):
+        synapse.__enter__()
 
 
-def test_loader_rejects_partial_required_abi(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    path = tmp_path / "partial.so"
-    path.touch()
-    monkeypatch.setenv("SC_NEUROCORE_LIB_PATH", str(path))
-    monkeypatch.setattr(ct, "CDLL", lambda _path: FakeCdll({"create_rule"}))
-    assert runtime._load_native_library() is False
-    assert runtime._lib is None
-    assert runtime._HAS_LEARNING is False
-
-
-def test_loader_handles_dynamic_loader_error(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    path = tmp_path / "broken.so"
-    path.touch()
-    monkeypatch.setenv("SC_NEUROCORE_LIB_PATH", str(path))
-
-    def fail(_path: str) -> Any:
-        raise OSError("bad ELF")
-
-    monkeypatch.setattr(ct, "CDLL", fail)
-    assert runtime._load_native_library() is False
-    assert runtime._lib is None
-
-
-def test_runtime_queries_and_required_symbol(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(runtime, "_lib", None)
-    monkeypatch.setattr(runtime, "_HAS_LEARNING", True)
-    assert runtime.is_available() is False
-    assert runtime.has_symbol("anything") is False
-    with pytest.raises(RuntimeError, match="not loaded"):
-        runtime._get_lib()
-
-    fake = FakeCdll({"absent"})
-    monkeypatch.setattr(runtime, "_lib", fake)
-    assert runtime.has_symbol("present") is True
-    assert runtime.require_symbol("present") is fake.present
-    with pytest.raises(RuntimeError, match="required symbol absent"):
-        runtime.require_symbol("absent")
-
-
-class _Destroyer:
-    def __init__(self, error: BaseException | None = None) -> None:
-        self.error = error
-        self.calls: list[object] = []
-
-    def destroy(self, pointer: object) -> None:
-        self.calls.append(pointer)
-        if self.error is not None:
-            raise self.error
-
-
-@pytest.mark.parametrize("error", [AttributeError(), OSError(), TypeError()])
-def test_destroy_noexcept_swallows_ffi_teardown_errors(
-    monkeypatch: pytest.MonKeyPatch, error: BaseException
-) -> None:
-    fake = _Destroyer(error)
-    monkeypatch.setattr(runtime, "_lib", fake)
-    runtime.destroy_noexcept("destroy", 7)
-    assert fake.calls == [7]
-
-
-def test_destroy_noexcept_handles_absence_and_success(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(runtime, "_lib", None)
-    runtime.destroy_noexcept("destroy", 7)
-    fake = _Destroyer()
-    monkeypatch.setattr(runtime, "_lib", fake)
-    runtime.destroy_noexcept("destroy", None)
-    runtime.destroy_noexcept("destroy", 8)
-    assert fake.calls == [8]
-
-
-def test_deterministic_seed_is_validated(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(runtime, "_DETERMINISTIC_SEED", None)
-    runtime.set_deterministic_mode(42)
-    assert runtime.deterministic_seed() == 42
-    runtime.set_deterministic_mode()
-    assert runtime.deterministic_seed() is None
-    with pytest.raises((TypeError, ValueError)):
-        runtime.set_deterministic_mode(True)
+def test_the_shared_seed_is_set_checked_and_taken_back(learning: ModuleType) -> None:
+    """A seed of 32 bits is kept until it is taken back; anything else changes nothing."""
+    assert learning._DETERMINISTIC_SEED is None
+    learning.set_deterministic_mode(42)
+    for wrong, refusal in ((True, TypeError), (-1, ValueError), (1 << 32, ValueError)):
+        with pytest.raises(refusal, match="seed"):
+            learning.set_deterministic_mode(wrong)
+    assert learning._DETERMINISTIC_SEED == 42
+    learning.set_deterministic_mode()
+    assert learning._DETERMINISTIC_SEED is None

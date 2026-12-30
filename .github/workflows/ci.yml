@@ -2546,14 +2546,11 @@ jobs:
         if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 3 }}
         shell: bash
         run: |
-          COVERAGE_FILE=.coverage-learning python -m coverage run \
-            --rcfile=/dev/null --branch \
-            --include='src/sc_neurocore/_native/learning*.py' \
-            -m pytest tests/test_native/test_learning_bridge_*.py -q
-          COVERAGE_FILE=.coverage-learning python -m coverage report \
-            --rcfile=/dev/null \
-            --include='src/sc_neurocore/_native/learning*.py' \
-            --fail-under=100 --show-missing
+          export COVERAGE_FILE="$PWD/.coverage-learning"
+          export COVERAGE_RCFILE="$PWD/tests/learning_bridge.coveragerc"
+          python -m coverage run -m pytest tests/test_native/test_learning_bridge_*.py -q
+          python -m coverage combine
+          python -m coverage report
 
       - name: Hierarchical partitioner exact coverage
         if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 3 }}
