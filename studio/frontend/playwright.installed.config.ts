@@ -57,7 +57,7 @@ export default defineConfig({
     "heatmap-live.spec.ts", "characterisation-live.spec.ts", "project-compiler-custody-live.spec.ts", "refused-edit-live.spec.ts",
     "notebook-export-live.spec.ts", "network-notebook-live.spec.ts", "trace-data-custody-live.spec.ts",
     "outdated-results-live.spec.ts", "workbench-accessibility-live.spec.ts", "nir-installed.spec.ts",
-    "project-restart-installed.spec.ts",
+    "project-restart-installed.spec.ts", "recording-installed.spec.ts",
     "training-checkpoint-installed.spec.ts", "fit-live.spec.ts",
     "training-conversion-live.spec.ts", "training-preregistration-live.spec.ts", "training-worker-installed.spec.ts",
   ],

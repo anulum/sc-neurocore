@@ -50,6 +50,7 @@ const identities = [
   "outdated-precision", "outdated-refused-settings", "outdated-comparison",
   "outdated-sweep", "outdated-characterisation", "outdated-plot",
   "trace-seed-and-drive", "trace-pointer", "trace-panel-resize", "trace-zoom",
+  "recording-roundtrip",
 ];
 
 const training = ["conversion-report", "met-criterion", "exponent-input", "missed-criterion-reopen",

@@ -556,6 +556,12 @@ locked Cargo graph. Both environments use the same runtime and Studio locks.
 - **Base** omits PyTorch. The browser checks that a failed run still explains
   the missing dependency after a service restart. It also checks the CLI's
   installed UI, a fit against held-out data, and checkpoint import and export.
+  For recordings, one browser compresses a binary spike raster with the Rust
+  address-event codec and downloads the verified file. A second browser opens
+  that file without supplying a sample rate. The test checks the clock on both
+  receipts, matches each download to its job and compares every decoded sample
+  with the original, including a silent frame and the final one-sample frame.
+  A damaged copy must show a checksum error and withdraw the previous download.
 - **CPU training** adds the locked CPU build of PyTorch and its dependencies.
   The browser checks conversion, preregistered criteria, checkpoint import and
   exact continuation. A resumed run must match an uninterrupted run in its
