@@ -19,12 +19,12 @@ import hashlib
 import json
 from collections.abc import Mapping
 
-from sc_neurocore.compiler.verilog_compiler_config import FUNCTION_LOWERINGS
 from sc_neurocore.refusals import AuthoredRefusal
 from sc_neurocore.studio.compile_traceability import (
     STUDIO_COMPILE_TRACEABILITY_SCHEMA_VERSION,
     validated_cosim_trace_digest,
 )
+from sc_neurocore.studio.function_choice import FUNCTION_LOWERINGS
 
 #: Fields of a catalogue model that the compiled and the simulated circuit share.
 _SHARED_FIELDS = (

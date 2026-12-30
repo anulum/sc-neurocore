@@ -18,17 +18,13 @@ decides; the compile refuses any other format.
 
 from __future__ import annotations
 
-from typing import Final
-
 from sc_neurocore.compiler.hardware_numeric_contract import (
     HardwareNumericContract,
     hardware_numeric_contract,
 )
 from sc_neurocore.compiler.q_format import QFormat
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
-
-DEFAULT_FUNCTION_LOWERING: Final = "v2"
-"""New catalogue circuits use function units unless the request selects tables."""
+from sc_neurocore.studio.function_choice import DEFAULT_FUNCTION_LOWERING
 
 STUDIO_Q_FORMATS: tuple[str, ...] = ("Q8.8", "Q16.16")
 """The candidate formats, smallest word first."""

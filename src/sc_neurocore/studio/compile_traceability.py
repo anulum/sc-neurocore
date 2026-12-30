@@ -17,7 +17,6 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import TypeAlias, cast
 
-from sc_neurocore.compiler.verilog_compiler_config import FUNCTION_LOWERINGS
 from sc_neurocore.refusals import AuthoredRefusal
 from sc_neurocore.studio.event_detection import (
     DEFAULT_EVENT_DETECTION,
@@ -30,7 +29,7 @@ from sc_neurocore.studio.evidence_classification import (
     validate_studio_evidence_classification,
     validate_studio_evidence_status,
 )
-from sc_neurocore.studio.model_numeric_contracts import DEFAULT_FUNCTION_LOWERING
+from sc_neurocore.studio.function_choice import DEFAULT_FUNCTION_LOWERING, FUNCTION_LOWERINGS
 
 STUDIO_COMPILE_TRACEABILITY_SCHEMA_VERSION = "studio.compile-traceability.v1"
 

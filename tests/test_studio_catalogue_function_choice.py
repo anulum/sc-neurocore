@@ -19,10 +19,12 @@ from pathlib import Path
 import pytest
 from starlette.testclient import TestClient
 
+from sc_neurocore.compiler.verilog_compiler_config import FUNCTION_LOWERINGS as COMPILER_LOWERINGS
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
 from sc_neurocore.refusals import AuthoredRefusal
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.compile_traceability import build_model_compile_traceability
+from sc_neurocore.studio.function_choice import DEFAULT_FUNCTION_LOWERING, FUNCTION_LOWERINGS
 from sc_neurocore.studio.model_compile_configuration import (
     ModelCompileRefused,
     resolve_model_compile_configuration,
@@ -219,6 +221,12 @@ def test_switching_the_resonator_changes_both_circuits_and_their_traces(studio: 
     assert units["rtl_sha256"] != tables["rtl_sha256"]
     assert units_kernel != tables_kernel
     assert units["cosim_rtl_trace_sha256"] != tables["cosim_rtl_trace_sha256"]
+
+
+def test_the_records_name_the_choices_of_the_compiler() -> None:
+    """The Studio keeps the names apart from the compiler, so that the command line program loads none."""
+    assert FUNCTION_LOWERINGS == COMPILER_LOWERINGS
+    assert DEFAULT_FUNCTION_LOWERING in COMPILER_LOWERINGS
 
 
 def test_a_record_cannot_claim_a_nonexistent_function_implementation() -> None:

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7157
+expected_file_count = 7158
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -798,6 +798,10 @@ rationale = "Measured behaviour facet: probe a model across a current sweep."
 [[file]]
 path = "src/sc_neurocore/studio/event_detection.py"
 rationale = "One reader of the event rule for runs, analyses, the compiler and stored documents of Studio."
+
+[[file]]
+path = "src/sc_neurocore/studio/function_choice.py"
+rationale = "Name the function lowerings for the command line program, which loads neither the compiler nor NumPy."
 
 [[file]]
 path = "src/sc_neurocore/studio/module_revisions.py"
