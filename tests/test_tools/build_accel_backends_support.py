@@ -6,24 +6,15 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Support for former test_build_accel_backends.py
 
+"""The builder of the compiled lanes as a module, and small trees of kernels for its tests."""
+
 from __future__ import annotations
 
-"""Support extracted from test_build_accel_backends.py."""
-
 import importlib.util
-
-
 import subprocess
-
-
 import sys
-
-
 from pathlib import Path
-
-
 from typing import Any
-
 
 import pytest
 
@@ -124,15 +115,6 @@ def _fake_completed(returncode: int, stderr: str = "") -> subprocess.CompletedPr
     return subprocess.CompletedProcess(args=["x"], returncode=returncode, stdout="", stderr=stderr)
 
 
-def _stub_targets(mod: Any, names: list[str]) -> list[Any]:
-    return [
-        mod.BackendTarget(
-            language="go", name=n, source=Path(f"/{n}.go"), output=Path(f"/lib{n}.so")
-        )
-        for n in names
-    ]
-
-
 __all__ = [
     "importlib",
     "subprocess",
@@ -146,5 +128,4 @@ __all__ = [
     "_make_tree",
     "_target",
     "_fake_completed",
-    "_stub_targets",
 ]
