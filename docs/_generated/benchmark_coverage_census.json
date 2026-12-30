@@ -4306,6 +4306,7 @@
     },
     {
       "changed": [
+        "Cargo.lock",
         "src/sc_neurocore/compiler/arithmetic_analysis/__init__.py",
         "src/sc_neurocore/compiler/arithmetic_analysis/api.py",
         "src/sc_neurocore/compiler/hardware_numeric_contract.py",
@@ -4454,6 +4455,7 @@
     },
     {
       "changed": [
+        "Cargo.lock",
         "src/sc_neurocore/compiler/arithmetic_analysis/__init__.py",
         "src/sc_neurocore/compiler/arithmetic_analysis/api.py",
         "src/sc_neurocore/compiler/hardware_numeric_contract.py",
