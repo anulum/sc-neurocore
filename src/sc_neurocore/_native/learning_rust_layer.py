@@ -156,13 +156,13 @@ class RustRuleLayer(_NativeOwner):
             raise ValueError("invalid or incompatible Rust rule-layer state")
 
     def __getstate__(self) -> dict[str, Any]:
-        """Return validated metadata and Rust-owned serialization bytes."""
+        """Return validated metadata and Rust-owned serialisation bytes."""
         size = int(runtime.require_symbol("get_rule_layer_state_size")(self._handle))
         if size <= 0:
             raise RuntimeError("Rust rule-layer state size query failed")
         buffer = (ct.c_uint8 * size)()
         if not runtime.require_symbol("get_rule_layer_state_mem")(self._handle, buffer):
-            raise RuntimeError("Rust rule-layer state serialization failed")
+            raise RuntimeError("Rust rule-layer state serialisation failed")
         return {
             "count": self._count,
             "rule_type": self._rule_type,
@@ -174,11 +174,11 @@ class RustRuleLayer(_NativeOwner):
         }
 
     def get_state_dict(self) -> dict[str, Any]:
-        """Return a Python state dictionary containing Rust serialization."""
+        """Return a Python state dictionary containing Rust serialisation."""
         return self.__getstate__()
 
     def __setstate__(self, state: Mapping[str, object]) -> None:
-        """Atomically replace this layer from a validated serialized state."""
+        """Atomically replace this layer from a validated serialised state."""
         if not runtime.is_available() and not runtime._load_native_library():
             raise RuntimeError("libautonomous_learning is not available")
         count, rule_type, weight, param_a, param_b, payload, counter = _validated_state(state)

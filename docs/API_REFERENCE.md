@@ -285,11 +285,11 @@ Own a parallel Rust rule layer with length-checked array boundaries.
 
 - **__init__**(count, rule_type, weight, param_a, param_b)
 - **__getstate__**()
-  - Return validated metadata and Rust-owned serialization bytes.
+  - Return validated metadata and Rust-owned serialisation bytes.
 - **get_state_dict**()
-  - Return a Python state dictionary containing Rust serialization.
+  - Return a Python state dictionary containing Rust serialisation.
 - **__setstate__**(state)
-  - Atomically replace this layer from a validated serialized state.
+  - Atomically replace this layer from a validated serialised state.
 - **load_state_dict**(state_dict)
   - Atomically restore this layer from a Python state dictionary.
 - **step**(pre_spikes, post_spikes, rewards, dt)

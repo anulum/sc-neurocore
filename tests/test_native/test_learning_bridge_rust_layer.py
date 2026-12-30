@@ -237,7 +237,7 @@ def test_a_state_that_is_refused_changes_nothing(
 
 
 @pytest.mark.parametrize(
-    ("fault", "match"), [(NO_STATE_SIZE, "size query failed"), (NO_STATE, "serialization failed")]
+    ("fault", "match"), [(NO_STATE_SIZE, "size query failed"), (NO_STATE, "serialisation failed")]
 )
 def test_a_library_that_gives_no_state_is_named(
     learning_with: Beside, learning_library: Path, tmp_path: Path, fault: str, match: str
