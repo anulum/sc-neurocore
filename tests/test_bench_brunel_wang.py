@@ -4,55 +4,50 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Brunel-Wang benchmark evidence gates
+# SC-NeuroCore — Runs of the benchmark of the Brunel-Wang neuron
+
+"""Start the benchmark of the Brunel-Wang neuron as its user does and compare every lane with the public model."""
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
+import pytest
 
-import numpy as np
+from tests.benchmark_program import BenchmarkHost, ProgramRun, benchmark_host
+from tests.benchmark_program_full_sets import (
+    FULL_SETS,
+    expect_full_set,
+    expect_full_set_host,
+    expect_stored_full_set,
+    measure_full_set,
+)
 
-from benchmarks import bench_brunel_wang as benchmark
-from tools.benchmark_evidence_gate import committed_source_hash_failures
-
-
-def test_every_runtime_matches_complete_python_receipt() -> None:
-    reference = benchmark._run_backend("python", 64)
-    for backend in benchmark.BACKENDS[1:]:
-        actual = benchmark._run_backend(backend, 64)
-        tolerance = benchmark.PARITY_ATOL[backend]
-        for key in ("voltages", "refractory"):
-            np.testing.assert_allclose(actual[key], reference[key], rtol=0.0, atol=tolerance)
-        np.testing.assert_array_equal(actual["events"], reference["events"])
+FULL = FULL_SETS["brunel_wang"]
 
 
-def test_committed_evidence_is_source_bound_and_complete() -> None:
-    payload = json.loads(benchmark.DEFAULT_OUTPUT.read_text(encoding="utf-8"))
-    assert payload["passed"] is True
-    assert payload["kernel"] == benchmark.KERNEL
-    assert payload["production_speed_claim"] is False
-    assert payload["network_behavior_claimed"] is False
-    assert (
-        committed_source_hash_failures(benchmark.DEFAULT_OUTPUT, repo_root=benchmark.REPOSITORY)
-        == []
-    )
-    assert set(payload["measured_order"]) == set(benchmark.BACKENDS)
-    for backend in benchmark.BACKENDS:
-        row = payload["backends"][backend]
-        assert row["available"] is True and row["used"] is True
-        assert row["trace_matches_python"] is True
-        assert row["events_exact"] is True
+@pytest.fixture(scope="module")
+def host(tmp_path_factory: pytest.TempPathFactory) -> BenchmarkHost:
+    """Lay out a host with every lane that the checkout or its compilers can give."""
+    return benchmark_host(tmp_path_factory.mktemp("brunel_wang"), "brunel_wang")
 
 
-def test_live_native_binary_records_are_self_consistent() -> None:
-    for record in benchmark._binary_hashes().values():
-        path = Path(str(record["path"]))
-        if not path.is_absolute():
-            path = benchmark.REPOSITORY / path
-        assert record["sha256"] == benchmark._sha256(path)
-        assert record["size_bytes"] == path.stat().st_size
+@pytest.fixture(scope="module")
+def measured(host: BenchmarkHost) -> ProgramRun:
+    """Measure every lane that this host has, once."""
+    return measure_full_set(host, FULL)
 
 
-def test_rust_safety_evidence_executes() -> None:
-    assert benchmark._verify_rust_safety()["passed"] is True
+def test_every_lane_computes_the_batch_of_the_public_model(measured: ProgramRun) -> None:
+    """Python has the digest of the model, and the other lanes stay within their tolerance."""
+    assert {"python", "rust"} <= set(expect_full_set(measured.written(), FULL))
+
+
+def test_the_report_binds_its_sources_its_binaries_and_its_host(
+    host: BenchmarkHost, measured: ProgramRun
+) -> None:
+    """The digests are those of the files that were used, and the host is the one that the test finds."""
+    expect_full_set_host(host, measured, FULL)
+
+
+def test_the_record_in_the_repository_holds_the_result_of_the_model() -> None:
+    """The stored measurement has all five lanes and the sources of its commit."""
+    expect_stored_full_set(FULL)

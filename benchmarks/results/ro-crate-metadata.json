@@ -2145,10 +2145,10 @@
       "@id": "bench_amari_field.json",
       "@type": "File",
       "name": "bench_amari_field.json",
-      "contentSize": "6888",
+      "contentSize": "8082",
       "encodingFormat": "application/json",
-      "sha256": "c0113bd8187ead623295483cc5efdd953e39bc6df6fb32df4029120c520f0721",
-      "dateCreated": "2026-09-07T10:37:46.396785+00:00"
+      "sha256": "82da4d2f90592d65bb044f9d97be64b3a660051507990e6946c9e165227d8ab9",
+      "dateCreated": "2026-12-30T15:05:18.813836+00:00"
     },
     {
       "@id": "bench_arcane_zenith.json",
@@ -2212,10 +2212,10 @@
       "@id": "bench_brunel_wang.json",
       "@type": "File",
       "name": "bench_brunel_wang.json",
-      "contentSize": "6612",
+      "contentSize": "7880",
       "encodingFormat": "application/json",
-      "sha256": "f5de0f2ce39b431cd4c86a8b7521dd4c4844f2d783cf5694b6cc567362768957",
-      "dateCreated": "2026-09-07T15:06:47.521034+00:00"
+      "sha256": "72ec177bcd8057c25d8502a0d47c5f7af440c96fcf0d4701cf15d5bfe8a4edc3",
+      "dateCreated": "2026-12-30T15:05:34.356489+00:00"
     },
     {
       "@id": "bench_butera_respiratory.json",
@@ -2255,10 +2255,10 @@
       "@id": "bench_compte_wm.json",
       "@type": "File",
       "name": "bench_compte_wm.json",
-      "contentSize": "6511",
+      "contentSize": "7661",
       "encodingFormat": "application/json",
-      "sha256": "b3072368c272b4b613e22b4577fe07a3247e5ccc3372da5bf5dc9005785191e4",
-      "dateCreated": "2026-09-07T15:06:35.398838+00:00"
+      "sha256": "6f7a9c4105fb83402cee4c64b30e7d1ddf25466c66820e6fb7468dd6e114fb2a",
+      "dateCreated": "2026-12-30T15:06:01.166213+00:00"
     },
     {
       "@id": "bench_connor_stevens_mojo.json",
@@ -7289,25 +7289,35 @@
       "@id": "#run-bench_amari_field.json",
       "@type": "CreateAction",
       "name": "Benchmark run that wrote bench_amari_field.json",
-      "instrument": {
-        "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_amari_field.py"
-      },
+      "instrument": [
+        {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/_measured_lanes.py"
+        },
+        {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_amari_field.py"
+        }
+      ],
       "result": {
         "@id": "bench_amari_field.json"
       },
-      "endTime": "2026-09-07T10:37:46.396785+00:00"
+      "endTime": "2026-12-30T15:05:18.813836+00:00"
     },
     {
       "@id": "#run-bench_brunel_wang.json",
       "@type": "CreateAction",
       "name": "Benchmark run that wrote bench_brunel_wang.json",
-      "instrument": {
-        "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_brunel_wang.py"
-      },
+      "instrument": [
+        {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/_measured_lanes.py"
+        },
+        {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_brunel_wang.py"
+        }
+      ],
       "result": {
         "@id": "bench_brunel_wang.json"
       },
-      "endTime": "2026-09-07T15:06:47.521034+00:00"
+      "endTime": "2026-12-30T15:05:34.356489+00:00"
     },
     {
       "@id": "#run-bench_butera_respiratory.json",
@@ -7347,13 +7357,18 @@
       "@id": "#run-bench_compte_wm.json",
       "@type": "CreateAction",
       "name": "Benchmark run that wrote bench_compte_wm.json",
-      "instrument": {
-        "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_compte_wm.py"
-      },
+      "instrument": [
+        {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/_measured_lanes.py"
+        },
+        {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_compte_wm.py"
+        }
+      ],
       "result": {
         "@id": "bench_compte_wm.json"
       },
-      "endTime": "2026-09-07T15:06:35.398838+00:00"
+      "endTime": "2026-12-30T15:06:01.166213+00:00"
     },
     {
       "@id": "#run-bench_connor_stevens_mojo.json",

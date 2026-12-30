@@ -13,21 +13,22 @@ from __future__ import annotations
 import argparse
 from datetime import datetime, timezone
 import hashlib
-import importlib
 import json
 import os
 from pathlib import Path
-import platform
 import statistics
-import shutil
-import subprocess
-import tempfile
 import time
 from typing import cast
 
 import numpy as np
 import numpy.typing as npt
 
+from benchmarks._measured_lanes import (
+    binary_hashes,
+    measured_lanes,
+    runtime_environment,
+    verify_rust_safety,
+)
 from sc_neurocore.accel import compte_wm as backends
 from sc_neurocore.neurons.models.compte_wm import CompteWMNeuron
 
@@ -39,6 +40,7 @@ PARITY_ATOL = backends.PARITY_ATOL
 N_STEPS = 200_000
 N_REPEATS = 3
 SOURCE_PATHS = (
+    "benchmarks/_measured_lanes.py",
     "benchmarks/bench_compte_wm.py",
     "engine/src/bindings/rate/compte_wm.rs",
     "engine/src/neurons/rate/compte_wm.rs",
@@ -66,28 +68,6 @@ def _sha256(path: Path) -> str:
 
 def _source_hashes() -> dict[str, str]:
     return {relative: _sha256(REPOSITORY / relative) for relative in SOURCE_PATHS}
-
-
-def _binary_record(path: Path) -> dict[str, object]:
-    resolved = path.resolve()
-    try:
-        display = str(resolved.relative_to(REPOSITORY.resolve()))
-    except ValueError:
-        display = str(resolved)
-    return {"path": display, "sha256": _sha256(resolved), "size_bytes": resolved.stat().st_size}
-
-
-def _binary_hashes() -> dict[str, dict[str, object]]:
-    extension = importlib.import_module("sc_neurocore_engine.sc_neurocore_engine")
-    return {
-        "rust_extension": _binary_record(Path(str(extension.__file__))),
-        "go_shared_library": _binary_record(
-            REPOSITORY / "src/sc_neurocore/accel/go/compte_wm/libcompte_wm.so"
-        ),
-        "mojo_shared_library": _binary_record(
-            REPOSITORY / "src/sc_neurocore/accel/mojo/compte_wm/libcompte_wm.so"
-        ),
-    }
 
 
 def _inputs(steps: int) -> tuple[FloatArray, IntArray, IntArray, IntArray]:
@@ -127,117 +107,21 @@ def _measure(backend: str, steps: int, repeats: int) -> tuple[list[int], backend
     return samples, result
 
 
-def _toolchain_command(tool: str, *arguments: str) -> list[str]:
-    """Return the argv that asks *tool* for its version.
-
-    A shim under ``.venv/bin`` is preferred when it exists, because a project
-    that pins a toolchain pins it there; the pinned Mojo and the one on
-    ``PATH`` are different releases here, so asking the bare name records a
-    compiler the pinned build did not use. Otherwise the tool is resolved on
-    ``PATH``.
+def build_payload(steps: int, repeats: int) -> tuple[dict[str, object], bool]:
+    """Measure every lane of this host and return their aggregate parity verdict.
 
     Parameters
     ----------
-    tool : str
-        Executable name, for example ``"rustc"``.
-    *arguments : str
-        Arguments that make the tool print its version.
+    steps : int
+        Time steps of the batch.
+    repeats : int
+        Measured calls of each lane.
 
     Returns
     -------
-    list of str
-        The argv to run, using the shim when present and the bare name
-        otherwise.
+    tuple[dict[str, object], bool]
+        The report, and whether all five lanes were measured and agree.
     """
-    shim = REPOSITORY / ".venv" / "bin" / tool
-    return [str(shim) if shim.exists() else tool, *arguments]
-
-
-#: The Go accelerator module. ``GOTOOLCHAIN`` resolves a toolchain per module,
-#: so ``go version`` asked at the repository root reports the *installed* Go
-#: while a build inside this directory uses the one ``go.mod`` requires. Asking
-#: at the root recorded a compiler that did not build the lane.
-GO_MODULE = REPOSITORY / "src" / "sc_neurocore" / "accel" / "go"
-
-
-#: The Mojo toolchain is pinned by ``accel/mojo/pixi.toml`` and hosted CI
-#: exposes it through ``pixi run`` for exactly that reason. Asking ``mojo`` on
-#: ``PATH`` finds whatever is installed there — a prerelease on this host —
-#: which is not the compiler the pinned build uses.
-MOJO_MANIFEST = REPOSITORY / "src" / "sc_neurocore" / "accel" / "mojo" / "pixi.toml"
-
-
-def _mojo_command() -> list[str]:
-    """Return the argv that asks the *pinned* Mojo for its version.
-
-    Falls back to a ``.venv`` shim and then to ``PATH`` so a host without pixi
-    still records something, but the pin is preferred because it is what the
-    build and hosted CI use.
-    """
-    if MOJO_MANIFEST.exists() and shutil.which("pixi"):
-        return ["pixi", "run", "--manifest-path", str(MOJO_MANIFEST), "mojo", "--version"]
-    return _toolchain_command("mojo", "--version")
-
-
-def _tool_version(command: list[str], *, cwd: Path | None = None) -> str:
-    """Return the first line a tool prints for its version, or ``unavailable``.
-
-    ``cwd`` matters for Go, whose toolchain is resolved per module: the answer
-    at the repository root is not the compiler that built the lane.
-    """
-    try:
-        completed = subprocess.run(
-            command, check=False, capture_output=True, text=True, timeout=30, cwd=cwd
-        )
-    except OSError:
-        return "unavailable"
-    lines = (completed.stdout or completed.stderr).strip().splitlines()
-    return lines[0] if lines else f"exit {completed.returncode}"
-
-
-def _environment() -> dict[str, object]:
-    return {
-        "python": platform.python_version(),
-        "platform": platform.platform(),
-        "processor": platform.processor() or "unknown",
-        "affinity": sorted(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else [],
-        "load_average": list(os.getloadavg()) if hasattr(os, "getloadavg") else [],
-        "rustc": _tool_version(_toolchain_command("rustc", "--version")),
-        "go": _tool_version(_toolchain_command("go", "version"), cwd=GO_MODULE),
-        "julia": _tool_version(_toolchain_command("julia", "--version")),
-        "mojo": _tool_version(_mojo_command()),
-    }
-
-
-def _verify_rust_safety() -> dict[str, object]:
-    source = REPOSITORY / "src/sc_neurocore/accel/rust/safety/compte_wm.rs"
-    with tempfile.TemporaryDirectory(prefix="compte-safety-") as directory:
-        binary = Path(directory) / "tests"
-        compiled = subprocess.run(
-            ["rustc", "--edition", "2021", "--test", str(source), "-o", str(binary)],
-            check=False,
-            capture_output=True,
-            text=True,
-            timeout=120,
-        )
-        if compiled.returncode != 0:
-            return {
-                "passed": False,
-                "returncode": compiled.returncode,
-                "output_tail": compiled.stderr.splitlines()[-20:],
-            }
-        executed = subprocess.run(
-            [str(binary)], check=False, capture_output=True, text=True, timeout=60
-        )
-    return {
-        "passed": executed.returncode == 0,
-        "returncode": executed.returncode,
-        "output_tail": (executed.stdout + executed.stderr).splitlines()[-20:],
-    }
-
-
-def build_payload(steps: int, repeats: int) -> tuple[dict[str, object], bool]:
-    """Measure all five real lanes and return their aggregate parity verdict."""
     reference: backends.CompteWMResult | None = None
     rows: dict[str, dict[str, object]] = {}
     order: list[tuple[int, str]] = []
@@ -281,7 +165,8 @@ def build_payload(steps: int, repeats: int) -> tuple[dict[str, object], bool]:
             "trace_sha256": _trace_hash(result),
         }
         passed = passed and parity
-    safety = _verify_rust_safety()
+    safety = verify_rust_safety(REPOSITORY, "compte_wm")
+    measured = measured_lanes(rows)
     passed = passed and bool(safety["passed"])
     payload: dict[str, object] = {
         "schema_version": "sc-neurocore.polyglot-benchmark.v1",
@@ -302,9 +187,9 @@ def build_payload(steps: int, repeats: int) -> tuple[dict[str, object], bool]:
             "single_cpu_pinned": len(os.sched_getaffinity(0)) == 1,
             "exclusive_cpu_isolation_claimed": False,
         },
-        "environment": _environment(),
+        "environment": runtime_environment(REPOSITORY, "compte_wm", measured),
         "source_hashes": _source_hashes(),
-        "binary_hashes": _binary_hashes(),
+        "binary_hashes": binary_hashes(REPOSITORY, "compte_wm", measured),
         "rust_safety": safety,
         "results": rows,
         "observed_order_fastest_first": [backend for _, backend in sorted(order)],
@@ -319,7 +204,7 @@ def main() -> int:
     Returns
     -------
     int
-        ``0`` when every measured runtime passed its parity check, ``1``
+        ``0`` when all five lanes were measured and agree with Python, ``1``
         otherwise. The record is written either way, carrying its own
         ``passed`` verdict, so a failed run is visible rather than absent.
     """
@@ -328,6 +213,8 @@ def main() -> int:
     parser.add_argument("--repeats", type=int, default=N_REPEATS)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     args = parser.parse_args()
+    if args.steps < 1 or args.repeats < 1:
+        parser.error("steps and repeats must be positive")
     payload, passed = build_payload(args.steps, args.repeats)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")

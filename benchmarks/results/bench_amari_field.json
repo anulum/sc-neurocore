@@ -5,13 +5,13 @@
       "available": true,
       "final_state_max_abs_diff": 5.551115123125783e-17,
       "mean_rates_exact": true,
-      "median_ns": 16864857,
-      "ns_per_site_step": 52.702678125,
+      "median_ns": 27517004,
+      "ns_per_site_step": 85.9906375,
       "parity_tolerance": 2e-12,
       "samples_ns": [
-        14442529,
-        16864857,
-        18427895
+        27583248,
+        27220158,
+        27517004
       ],
       "state_max_abs_diff": 1.1102230246251565e-16,
       "trace_matches_python": true,
@@ -23,13 +23,13 @@
       "available": true,
       "final_state_max_abs_diff": 5.551115123125783e-17,
       "mean_rates_exact": true,
-      "median_ns": 17420567,
-      "ns_per_site_step": 54.439271875,
+      "median_ns": 32970390,
+      "ns_per_site_step": 103.03246875,
       "parity_tolerance": 2e-12,
       "samples_ns": [
-        17330487,
-        17420567,
-        20169128
+        29628600,
+        36552075,
+        32970390
       ],
       "state_max_abs_diff": 1.1102230246251565e-16,
       "trace_matches_python": true,
@@ -41,13 +41,13 @@
       "available": true,
       "final_state_max_abs_diff": 1.40915057400548e-13,
       "mean_rates_exact": true,
-      "median_ns": 63062536,
-      "ns_per_site_step": 197.070425,
+      "median_ns": 106001541,
+      "ns_per_site_step": 331.254815625,
       "parity_tolerance": 2e-10,
       "samples_ns": [
-        63062536,
-        58827573,
-        64749629
+        111738301,
+        106001541,
+        102694196
       ],
       "state_max_abs_diff": 1.4094281297616362e-13,
       "trace_matches_python": true,
@@ -59,13 +59,13 @@
       "available": true,
       "final_state_max_abs_diff": 0.0,
       "mean_rates_exact": true,
-      "median_ns": 230128608,
-      "ns_per_site_step": 719.1519,
+      "median_ns": 244413585,
+      "ns_per_site_step": 763.792453125,
       "parity_tolerance": 0.0,
       "samples_ns": [
-        230578404,
-        230128608,
-        219666252
+        244413585,
+        242835151,
+        326224158
       ],
       "state_max_abs_diff": 0.0,
       "trace_matches_python": true,
@@ -77,13 +77,13 @@
       "available": true,
       "final_state_max_abs_diff": 5.551115123125783e-17,
       "mean_rates_exact": true,
-      "median_ns": 39779324,
-      "ns_per_site_step": 124.3103875,
+      "median_ns": 75686978,
+      "ns_per_site_step": 236.52180625,
       "parity_tolerance": 2e-12,
       "samples_ns": [
-        43225657,
-        38547280,
-        39779324
+        82496131,
+        75686978,
+        74077164
       ],
       "state_max_abs_diff": 1.1102230246251565e-16,
       "trace_matches_python": true,
@@ -94,18 +94,18 @@
   "binary_hashes": {
     "go_shared_library": {
       "path": "src/sc_neurocore/accel/go/amari_field/libamari_field.so",
-      "sha256": "d35116aeec0cabdbfb871b145665f7ca2fbbecd9453a8a3c31b25d2d05a93348",
-      "size_bytes": 2015792
+      "sha256": "300e695b7117864c0f06d3bd3bc9a6e29cc990e846d7fa5a23b53b49f26229c4",
+      "size_bytes": 2052480
     },
     "mojo_shared_library": {
       "path": "src/sc_neurocore/accel/mojo/amari_field/libamari_field.so",
-      "sha256": "9f4e8058519b528a2a63f4be21e86ef97421aeeb2b55c1729a73f71aeeac9dc9",
+      "sha256": "12b34fcc2799437db4a5eb66bf3c3539e2b00b00a2336cab8c3cf411a64af527",
       "size_bytes": 15000
     },
     "rust_extension": {
-      "path": "bridge/sc_neurocore_engine/sc_neurocore_engine.cpython-312-x86_64-linux-gnu.so",
-      "sha256": "522c0b5d93ad56ee8a3bc5890c6796023ff94ee6a20272b677eef4fb078558e4",
-      "size_bytes": 34833897
+      "path": "$WHEEL_SITE/sc_neurocore_engine/sc_neurocore_engine.cpython-314-x86_64-linux-gnu.so",
+      "sha256": "cacf33b367fb3ec1532285deac5618a3ceb7cdc5723aed170929858abfcbfaf6",
+      "size_bytes": 44337056
     }
   },
   "configuration": {
@@ -119,23 +119,49 @@
   "continuous_space_convergence_claimed": false,
   "environment": {
     "affinity": [
-      8
+      5
     ],
-    "go": "go version go1.24.0 linux/amd64",
-    "julia": "julia version 1.11.4",
+    "go_binary": {
+      "binary": "src/sc_neurocore/accel/go/amari_field/libamari_field.so",
+      "build_settings": {
+        "-buildmode": "c-shared",
+        "-compiler": "gc",
+        "CGO_CFLAGS": "",
+        "CGO_CPPFLAGS": "",
+        "CGO_CXXFLAGS": "",
+        "CGO_ENABLED": "1",
+        "CGO_LDFLAGS": "",
+        "GOAMD64": "v1",
+        "GOARCH": "amd64",
+        "GOOS": "linux",
+        "vcs": "git",
+        "vcs.modified": "true",
+        "vcs.revision": "0b167245937a8e9c11b5bb1d4687954663dda931",
+        "vcs.time": "2026-12-30T14:46:02Z"
+      },
+      "cgo_enabled": "1",
+      "go_version": "go1.27.5",
+      "module": "github.com/anulum/sc-neurocore/accel",
+      "package": "github.com/anulum/sc-neurocore/accel/amari_field"
+    },
+    "go_cli": "go version go1.27.5 linux/amd64",
+    "julia_cli": "julia version 1.13.5",
+    "julia_runtime": "1.13.5",
     "load_average": [
-      6.0390625,
-      6.244140625,
-      6.06005859375
+      20.91259765625,
+      28.76318359375,
+      27.24072265625
     ],
-    "mojo": "Mojo 1.0.0b1 (a9591de6)",
-    "platform": "Linux-7.0.0-30-generic-x86_64-with-glibc2.39",
+    "mojo_cli": "Mojo 1.0.0 (ed45d567)",
+    "mojo_pixi": "unavailable",
+    "numpy": "2.6.0",
+    "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
     "processor": "x86_64",
-    "python": "3.12.3",
-    "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)"
+    "python": "3.14.11",
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)"
   },
   "evidence_class": "local_regression",
-  "generated_at": "2026-09-07T10:37:46.396785+00:00",
+  "generated_at": "2026-12-30T15:05:18.813836+00:00",
   "hardware_measurement_claimed": false,
   "kernel": "amari_field_euler_batch",
   "measured_order": [
@@ -154,24 +180,34 @@
   "production_speed_claim": false,
   "schema_version": "sc-neurocore.polyglot-benchmark.v1",
   "source_hashes": {
-    "benchmarks/bench_amari_field.py": "cf44a1de81af498c7100eceb4450450ac6f6df8c934f4a7ba00bbceac5bbfeb4",
+    "benchmarks/_measured_lanes.py": "52cd311910caaa097ed4fff1ccc281ac3bcdb26fbe36a001d5628aa3990d4cc8",
+    "benchmarks/bench_amari_field.py": "20835404cf908335b8847b9beb3ad76c1ae9af0cd5ead032b776cf3982700cec",
     "engine/src/bindings/rate/amari_neural_field.rs": "dcf7be38d7729d518398157b800731400a734e59fbaf482ce6f0c12d2a18f5d4",
-    "engine/src/neurons/rate/amari_neural_field.rs": "59d37892055bc463de1ec20205dfe6842a664f9555dda25cc698bc8c963a9e2b",
+    "engine/src/neurons/rate/amari_neural_field.rs": "0bd4a53e840b2ae3ae75b189153ef20d2390b95fff9a0927cdf7942489b9c183",
     "hdl/formal/catalogue/sc_amari_field.v": "de387d6ad68cf582a583758b5df87f6dc9ef7c6e77c4289586bd63c81350ad6c",
-    "src/sc_neurocore/accel/amari_field.py": "77721b60818f8bd29e63648a6901608a85ebc4fd36e770536ed3695226bbd7d1",
-    "src/sc_neurocore/accel/go/amari_field/amari_field.go": "8ebb0b57bce91b2b2cc925a4ae4f986170943f608bca514710e0303a522727d6",
+    "src/sc_neurocore/accel/amari_field.py": "b04325fd85f6781b7438ed52904182e39a2f463c9a11c0d3eeb498639c7b7888",
+    "src/sc_neurocore/accel/go/amari_field/amari_field.go": "cc37d7908ca5342929ceb56aa5ec9094af096a6446280393011c8d08bf2275ed",
     "src/sc_neurocore/accel/go/services/amari_field.go": "19dfded06bb3606fc11dabf52a17ddecac5add6f0d42a7bb9794e632be0b2fe6",
-    "src/sc_neurocore/accel/julia/neurons/amari_field.jl": "3706fc4d6af33ebb123c9d24814ad4b7fe87bc2658d16e27ffb463f19b9ca0bd",
-    "src/sc_neurocore/accel/mojo/amari_field/amari_field.mojo": "00c45152ca074a26df25f4791a51a0ac5c0ad9998bf14a38021ad91f5405b7a1",
+    "src/sc_neurocore/accel/julia/neurons/amari_field.jl": "10e273d718046c2ba80cf3c4446f1ffdd3dbb39f03b8c1a42740825eb46ae192",
+    "src/sc_neurocore/accel/mojo/amari_field/amari_field.mojo": "dcd9cea4f20992a08316d1e94c86d6a08e729078783687ee388b4421309357ec",
     "src/sc_neurocore/accel/rust/safety/amari_field.rs": "63e5a5cc28ed2125cf5984db5df909d70daf1f7a2527279832b1a83067b36121",
-    "src/sc_neurocore/neurons/model_descriptors/AmariNeuralField.toml": "c9d99ff3639e362c48b9f99d47beb09809602919bf3f88de5a85e9c1451bcdd3",
+    "src/sc_neurocore/neurons/model_descriptors/AmariNeuralField.toml": "ae32a5594cb57998c1a20377cc6094a989fe1c78c70166a1e105118e64a6c551",
     "src/sc_neurocore/neurons/model_schemas/amari_field.json": "e296a43e26d531d44138c12ab66639ae0589c64318a2f1ea8b40d7349b5c6938",
     "src/sc_neurocore/neurons/model_schemas/amari_field.toml": "b5ffeba688efc74c89af21a567286f4cfb535b7907c285471eedd143acaee93f",
-    "src/sc_neurocore/neurons/models/amari_field.py": "1294d2bd6e38e227da10d8e3e8b2703bc15b55bd329bdb72161b26e65319b950",
+    "src/sc_neurocore/neurons/models/amari_field.py": "d8d8def2241ddd1055e5d2307913d45cd084ab9ee22478edb5bd288db0a72357",
     "src/sc_neurocore/neurons/reference_trace_data/amari_field_doi.json": "380936141517ba7df31ea05bfb05c1746358ca0f07e5545aa275871d5151fa9e"
   },
   "verification": {
     "rust_safety": {
+      "command": [
+        "rustc",
+        "--edition",
+        "2021",
+        "--test",
+        "src/sc_neurocore/accel/rust/safety/amari_field.rs",
+        "-o",
+        "<temporary>/amari_field"
+      ],
       "output_tail": [
         "",
         "running 2 tests",

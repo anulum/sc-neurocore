@@ -167,8 +167,23 @@ def expect_batch_host(
     measured : list[str]
         The measured lanes.
     """
-    report = run.written()
     expect_source_digests(host, run, batch.sources)
+    expect_runtimes(host, run, measured)
+
+
+def expect_runtimes(host: BenchmarkHost, run: ProgramRun, measured: list[str]) -> None:
+    """Check that a report describes the binaries, the runtimes and the host of its run.
+
+    Parameters
+    ----------
+    host : BenchmarkHost
+        The host of the program.
+    run : ProgramRun
+        A run with a report.
+    measured : list[str]
+        The measured lanes.
+    """
+    report = run.written()
     expect_binaries(host, report, measured)
     environment = dict(report["environment"])
     assert len(environment.pop("load_average")) == 3
@@ -234,5 +249,6 @@ __all__ = [
     "expect_batch",
     "expect_batch_host",
     "expect_binaries",
+    "expect_runtimes",
     "expect_stored_batch",
 ]

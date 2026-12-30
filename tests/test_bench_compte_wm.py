@@ -4,41 +4,50 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Runs of the benchmark of the Compte neuron
 
-"""Validate the committed Compte benchmark's source and parity bindings."""
+"""Start the benchmark of the pyramidal neuron of Compte as its user does and compare every lane with the public model."""
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
+import pytest
 
-from benchmarks.bench_compte_wm import BACKENDS, KERNEL, SOURCE_PATHS
+from tests.benchmark_program import BenchmarkHost, ProgramRun, benchmark_host
+from tests.benchmark_program_full_sets import (
+    FULL_SETS,
+    expect_full_set,
+    expect_full_set_host,
+    expect_stored_full_set,
+    measure_full_set,
+)
 
-from tools.benchmark_evidence_gate import committed_source_hash_failures
-
-_ROOT = Path(__file__).resolve().parents[1]
-_RESULT = _ROOT / "benchmarks/results/bench_compte_wm.json"
-
-
-def test_committed_benchmark_binds_current_sources_and_all_lanes() -> None:
-    payload = json.loads(_RESULT.read_text(encoding="utf-8"))
-    assert payload["kernel"] == KERNEL
-    assert payload["model"] == "CompteWMNeuron"
-    assert payload["production_speed_claim"] is False
-    assert payload["network_behavior_claimed"] is False
-    assert payload["passed"] is True
-    assert set(payload["results"]) == set(BACKENDS)
-    for backend in BACKENDS:
-        row = payload["results"][backend]
-        assert row["available"] is True and row["used"] is True
-        assert row["trace_matches_python"] is True and row["events_exact"] is True
-        assert row["event_count"] > 0
-    assert set(payload["source_hashes"]) == set(SOURCE_PATHS)
-    assert not committed_source_hash_failures(_RESULT, repo_root=_ROOT)
-    assert payload["rust_safety"]["passed"] is True
+FULL = FULL_SETS["compte_wm"]
 
 
-def test_benchmark_parity_gaps_respect_declared_tolerances() -> None:
-    payload = json.loads(_RESULT.read_text(encoding="utf-8"))
-    for row in payload["results"].values():
-        assert row["parity_max_abs_diff"] <= row["parity_tolerance"]
+@pytest.fixture(scope="module")
+def host(tmp_path_factory: pytest.TempPathFactory) -> BenchmarkHost:
+    """Lay out a host with every lane that the checkout or its compilers can give."""
+    return benchmark_host(tmp_path_factory.mktemp("compte_wm"), "compte_wm")
+
+
+@pytest.fixture(scope="module")
+def measured(host: BenchmarkHost) -> ProgramRun:
+    """Measure every lane that this host has, once."""
+    return measure_full_set(host, FULL)
+
+
+def test_every_lane_computes_the_batch_of_the_public_model(measured: ProgramRun) -> None:
+    """Python has the digest of the model, and the other lanes stay within their tolerance."""
+    assert {"python", "rust"} <= set(expect_full_set(measured.written(), FULL))
+
+
+def test_the_report_binds_its_sources_its_binaries_and_its_host(
+    host: BenchmarkHost, measured: ProgramRun
+) -> None:
+    """The digests are those of the files that were used, and the host is the one that the test finds."""
+    expect_full_set_host(host, measured, FULL)
+
+
+def test_the_record_in_the_repository_holds_the_result_of_the_model() -> None:
+    """The stored measurement has all five lanes and the sources of its commit."""
+    expect_stored_full_set(FULL)

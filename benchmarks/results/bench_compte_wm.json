@@ -1,6 +1,6 @@
 {
   "schema_version": "sc-neurocore.polyglot-benchmark.v1",
-  "generated_at": "2026-09-07T15:06:35.398838+00:00",
+  "generated_at": "2026-12-30T15:06:01.166213+00:00",
   "kernel": "compte_wm_pyramidal_rk2_batch",
   "model": "CompteWMNeuron",
   "evidence_class": "local_regression",
@@ -22,33 +22,60 @@
     "exclusive_cpu_isolation_claimed": false
   },
   "environment": {
-    "python": "3.12.3",
-    "platform": "Linux-7.0.0-30-generic-x86_64-with-glibc2.39",
+    "python": "3.14.11",
+    "numpy": "2.6.0",
+    "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
     "processor": "x86_64",
     "affinity": [
-      8
+      5
     ],
     "load_average": [
-      10.46630859375,
-      11.490234375,
-      10.478515625
+      19.47607421875,
+      27.2255859375,
+      26.78857421875
     ],
-    "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)",
-    "go": "go version go1.26.7 linux/amd64",
-    "julia": "julia version 1.11.4",
-    "mojo": "Mojo 1.0.0 (ed45d567)"
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+    "julia_runtime": "1.13.5",
+    "julia_cli": "julia version 1.13.5",
+    "go_binary": {
+      "binary": "src/sc_neurocore/accel/go/compte_wm/libcompte_wm.so",
+      "go_version": "go1.27.5",
+      "package": "github.com/anulum/sc-neurocore/accel/compte_wm",
+      "module": "github.com/anulum/sc-neurocore/accel",
+      "cgo_enabled": "1",
+      "build_settings": {
+        "-buildmode": "c-shared",
+        "-compiler": "gc",
+        "CGO_ENABLED": "1",
+        "CGO_CFLAGS": "",
+        "CGO_CPPFLAGS": "",
+        "CGO_CXXFLAGS": "",
+        "CGO_LDFLAGS": "",
+        "GOARCH": "amd64",
+        "GOOS": "linux",
+        "GOAMD64": "v1",
+        "vcs": "git",
+        "vcs.revision": "0b167245937a8e9c11b5bb1d4687954663dda931",
+        "vcs.time": "2026-12-30T14:46:02Z",
+        "vcs.modified": "true"
+      }
+    },
+    "go_cli": "go version go1.27.5 linux/amd64",
+    "mojo_pixi": "unavailable",
+    "mojo_cli": "Mojo 1.0.0 (ed45d567)"
   },
   "source_hashes": {
-    "benchmarks/bench_compte_wm.py": "5be8fd8c054d35bc280211d7582f3653af1841f1752a43814dd2aa8e38fdff8e",
+    "benchmarks/_measured_lanes.py": "52cd311910caaa097ed4fff1ccc281ac3bcdb26fbe36a001d5628aa3990d4cc8",
+    "benchmarks/bench_compte_wm.py": "96a114523315d5df69e2400ede80b5954aa85876b0e10cf459a88482fe4e3066",
     "engine/src/bindings/rate/compte_wm.rs": "ec578985d8570b5c66da551f714410dfd965272999ccb23ee1761e515d51370a",
-    "engine/src/neurons/rate/compte_wm.rs": "1e2098688040af0f5ed43e4a279d440315ec572cd89ac038803a5b8ea0ca4f1f",
+    "engine/src/neurons/rate/compte_wm.rs": "548a7d09096043f8909c463efd362db393af5b7287aa77ad76c58ba16a6feb1f",
     "hdl/formal/catalogue/sc_compte_wm.v": "a7c57947a60a592752db1743a716849b23a0715baf793a1bb7dadc55701613c7",
-    "src/sc_neurocore/accel/compte_wm.py": "a96f79a57a5823ac0944bcb32d971a23da11115f1cb7eb6fe9e858ccd64abaed",
-    "src/sc_neurocore/accel/go/compte_wm/compte_wm.go": "bd9d25573ebdeeb486748bed2464d6363e8023dbbaa971fceb3607d0f26e7ff8",
+    "src/sc_neurocore/accel/compte_wm.py": "47ec7cf04c897ceae4aa85f517cd88660075cc768dc6449d2d2e05687e4cde3c",
+    "src/sc_neurocore/accel/go/compte_wm/compte_wm.go": "ceb41b5360879d3d60669df08cdd6ffb16c344b243e0d5c0037a67b38e22f14b",
     "src/sc_neurocore/accel/go/services/compte_wm.go": "ea5b623b00bbc8e338c674ddcfcec02200c9470919f025ef6c41aa4135097952",
-    "src/sc_neurocore/accel/julia/neurons/compte_wm.jl": "ca18e541d650e4cdbd5974f1c58bff5391823440d22d07284c9493e42f854e2f",
-    "src/sc_neurocore/accel/mojo/compte_wm/compte_wm.mojo": "1d2afaab7bca0f4a7f8c9d67022cb47684f444f6a94674638fe8b5f6f469351f",
-    "src/sc_neurocore/accel/rust/safety/compte_wm.rs": "15f916bd10d47314a7300e3b94bce6d94cc11237707cf4560e017a149b1507ea",
+    "src/sc_neurocore/accel/julia/neurons/compte_wm.jl": "52a933df5a74ae8e6185b49f72265f106d9fc6d01d1c79f64956b3ea02ff32c3",
+    "src/sc_neurocore/accel/mojo/compte_wm/compte_wm.mojo": "df6bf38f514c76a45cab718f7c531b53383bcdbb4251ee37327c3267e5934450",
+    "src/sc_neurocore/accel/rust/safety/compte_wm.rs": "5d4a929afe04e411f25a21f8617cfe6fcd826e382d8aeb0d3644f4c730b63687",
     "src/sc_neurocore/neurons/model_descriptors/CompteWMNeuron.toml": "5c44a636d5d560dd0e708c0a555148baadae1707096c4d22eb70aaa8b12475db",
     "src/sc_neurocore/neurons/model_schemas/compte_wm.json": "36740c5ac4c9544ea3f9f11de9a1ed732beed24b0cad98af0d80c387006977b3",
     "src/sc_neurocore/neurons/model_schemas/compte_wm.toml": "1ec85cbcaede436701cfde0e963d1893b3b628e4d684ed2e49162ccc11d2823d",
@@ -57,22 +84,31 @@
   },
   "binary_hashes": {
     "rust_extension": {
-      "path": "bridge/sc_neurocore_engine/sc_neurocore_engine.cpython-312-x86_64-linux-gnu.so",
-      "sha256": "522c0b5d93ad56ee8a3bc5890c6796023ff94ee6a20272b677eef4fb078558e4",
-      "size_bytes": 34833897
+      "path": "$WHEEL_SITE/sc_neurocore_engine/sc_neurocore_engine.cpython-314-x86_64-linux-gnu.so",
+      "sha256": "cacf33b367fb3ec1532285deac5618a3ceb7cdc5723aed170929858abfcbfaf6",
+      "size_bytes": 44337056
     },
     "go_shared_library": {
       "path": "src/sc_neurocore/accel/go/compte_wm/libcompte_wm.so",
-      "sha256": "74e112256501d95b30375eba1566cc05db5bc31bcd7ddff2ff445ff41d4f7dc2",
-      "size_bytes": 2028392
+      "sha256": "9cf380c4e3a65473db8dd6fcf8365fcf1219d55f45c7c24a7f48a94ebd0f8476",
+      "size_bytes": 2230720
     },
     "mojo_shared_library": {
       "path": "src/sc_neurocore/accel/mojo/compte_wm/libcompte_wm.so",
-      "sha256": "5fb42923f14160f6d040ef4da5fe6472e19dea99c71ae50497312a18998629e0",
-      "size_bytes": 15000
+      "sha256": "eecdc35970574dfdaacaea4651fa54a0cce4df1b68674748102513e34abc542a",
+      "size_bytes": 19264
     }
   },
   "rust_safety": {
+    "command": [
+      "rustc",
+      "--edition",
+      "2021",
+      "--test",
+      "src/sc_neurocore/accel/rust/safety/compte_wm.rs",
+      "-o",
+      "<temporary>/compte_wm"
+    ],
     "passed": true,
     "returncode": 0,
     "output_tail": [
@@ -91,12 +127,12 @@
       "available": true,
       "used": true,
       "samples_ns": [
-        3428716901,
-        3057750347,
-        2817623081
+        3923379106,
+        4684157680,
+        5054744387
       ],
-      "median_ns": 3057750347,
-      "ns_per_step": 15288.751735,
+      "median_ns": 4684157680,
+      "ns_per_step": 23420.7884,
       "parity_max_abs_diff": 0.0,
       "parity_tolerance": 0.0,
       "events_exact": true,
@@ -108,12 +144,12 @@
       "available": true,
       "used": true,
       "samples_ns": [
-        384805946,
-        359771890,
-        346905051
+        779423403,
+        660368528,
+        683671991
       ],
-      "median_ns": 359771890,
-      "ns_per_step": 1798.85945,
+      "median_ns": 683671991,
+      "ns_per_step": 3418.359955,
       "parity_max_abs_diff": 0.0,
       "parity_tolerance": 2e-12,
       "events_exact": true,
@@ -125,12 +161,12 @@
       "available": true,
       "used": true,
       "samples_ns": [
-        34695512,
-        33453016,
-        34800206
+        50161931,
+        50442512,
+        53358248
       ],
-      "median_ns": 34695512,
-      "ns_per_step": 173.47756,
+      "median_ns": 50442512,
+      "ns_per_step": 252.21256,
       "parity_max_abs_diff": 0.0,
       "parity_tolerance": 2e-12,
       "events_exact": true,
@@ -142,12 +178,12 @@
       "available": true,
       "used": true,
       "samples_ns": [
-        50817123,
-        50090291,
-        49470029
+        68107943,
+        71602504,
+        63833531
       ],
-      "median_ns": 50090291,
-      "ns_per_step": 250.451455,
+      "median_ns": 68107943,
+      "ns_per_step": 340.539715,
       "parity_max_abs_diff": 0.0,
       "parity_tolerance": 2e-12,
       "events_exact": true,
@@ -159,18 +195,18 @@
       "available": true,
       "used": true,
       "samples_ns": [
-        23696279,
-        22682391,
-        24060731
+        28804485,
+        31964954,
+        26657618
       ],
-      "median_ns": 23696279,
-      "ns_per_step": 118.481395,
+      "median_ns": 28804485,
+      "ns_per_step": 144.022425,
       "parity_max_abs_diff": 3.552713678800501e-14,
       "parity_tolerance": 2e-10,
       "events_exact": true,
       "event_count": 812,
       "trace_matches_python": true,
-      "trace_sha256": "6d78f30f5779bed414875c77b64ddc8a8c48b6f9cf53422e8e727071acaade24"
+      "trace_sha256": "c8b02f850fb04249ded19c54e6af0ec7a586d073d1e953a954bff4d35dd5ecd2"
     }
   },
   "observed_order_fastest_first": [

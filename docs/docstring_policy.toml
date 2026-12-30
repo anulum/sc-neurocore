@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7143
+expected_file_count = 7149
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -5243,6 +5243,10 @@ rationale = "Public sigma-delta benchmark entry point and the source set its evi
 [[file]]
 path = "benchmarks/bench_brunel_wang.py"
 rationale = "Public Brunel-Wang benchmark entry point: what it measures across five runtimes, the source set its evidence binds, and how it resolves the Go and Mojo toolchains so a record names the compiler that built the lane."
+
+[[file]]
+path = "benchmarks/bench_amari_field.py"
+rationale = "Measures the Amari field in five languages and compares every site."
 
 [[file]]
 path = "tools/benchmark_coverage_census.py"
@@ -26897,6 +26901,18 @@ path = "tests/test_bench_wilson_cowan.py"
 rationale = "Compares every lane of the benchmark of the Wilson-Cowan population with the public model."
 
 [[file]]
+path = "tests/test_bench_compte_wm.py"
+rationale = "Compares every lane of the benchmark of the neuron of Compte with the public model."
+
+[[file]]
+path = "tests/test_bench_brunel_wang.py"
+rationale = "Compares every lane of the benchmark of the Brunel-Wang neuron with the public model."
+
+[[file]]
+path = "tests/test_bench_amari_field.py"
+rationale = "Compares every lane of the benchmark of the Amari field with the public model."
+
+[[file]]
 path = "tests/test_bench_wong_wang.py"
 rationale = "Compares every lane of the benchmark of the Wong-Wang decision unit with the public model."
 
@@ -26917,12 +26933,20 @@ path = "tests/test_benchmark_program_batch_refusals.py"
 rationale = "Starts seven batch benchmarks where a lane, a tool or a result is not as it should be."
 
 [[file]]
+path = "tests/test_benchmark_program_full_set_refusals.py"
+rationale = "Starts three benchmarks without a lane, without a safety module and with a lane that differs."
+
+[[file]]
 path = "tests/test_benchmark_measured_lanes.py"
 rationale = "Shows that the pinned Mojo is asked for only where its environment is installed."
 
 [[file]]
 path = "tests/benchmark_program_batches.py"
 rationale = "Holds a batch benchmark's report against the public model and against the host of its run."
+
+[[file]]
+path = "tests/benchmark_program_full_sets.py"
+rationale = "Holds the reports of the programs that need all five lanes against the public model."
 
 [[file]]
 path = "tests/benchmark_program_draws.py"

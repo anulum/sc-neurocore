@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 37,
-    "outdated": 143,
+    "current": 40,
+    "outdated": 140,
     "reviewed": 0,
     "unbound": 177
   },
@@ -13,8 +13,8 @@
   "catalogue_models": 185,
   "cited_records": 89,
   "record_currency_totals": {
-    "current": 11,
-    "outdated": 77,
+    "current": 14,
+    "outdated": 74,
     "reviewed": 0,
     "unbound": 1
   },
@@ -100,16 +100,7 @@
       "records": [
         {
           "attribution": "class_name",
-          "changed": [
-            "engine/src/neurons/rate/amari_neural_field.rs",
-            "src/sc_neurocore/accel/amari_field.py",
-            "src/sc_neurocore/accel/go/amari_field/amari_field.go",
-            "src/sc_neurocore/accel/julia/neurons/amari_field.jl",
-            "src/sc_neurocore/accel/mojo/amari_field/amari_field.mojo",
-            "src/sc_neurocore/neurons/model_descriptors/AmariNeuralField.toml",
-            "src/sc_neurocore/neurons/models/amari_field.py"
-          ],
-          "currency": "outdated",
+          "currency": "current",
           "name": "bench_amari_field.json"
         }
       ],
@@ -205,24 +196,7 @@
       "records": [
         {
           "attribution": "class_name",
-          "changed": [
-            "benchmarks/bench_brunel_wang.py",
-            "bridge/sc_neurocore_engine/__init__.py",
-            "engine/src/neurons/simple_spiking/brunel_wang.rs",
-            "hdl/formal/catalogue/sc_brunel_wang.v",
-            "src/sc_neurocore/accel/brunel_wang.py",
-            "src/sc_neurocore/accel/go/brunel_wang/brunel_wang.go",
-            "src/sc_neurocore/accel/go/services/brunel_wang.go",
-            "src/sc_neurocore/accel/julia/neurons/brunel_wang.jl",
-            "src/sc_neurocore/accel/mojo/brunel_wang/brunel_wang.mojo",
-            "src/sc_neurocore/accel/rust/safety/brunel_wang.rs",
-            "src/sc_neurocore/neurons/model_descriptors/BrunelWangNeuron.toml",
-            "src/sc_neurocore/neurons/model_schemas/brunel_wang.json",
-            "src/sc_neurocore/neurons/model_schemas/brunel_wang.toml",
-            "src/sc_neurocore/neurons/models/brunel_wang.py",
-            "src/sc_neurocore/neurons/reference_trace_data/brunel_wang_2001_pyramidal.json"
-          ],
-          "currency": "outdated",
+          "currency": "current",
           "name": "bench_brunel_wang.json"
         }
       ],
@@ -375,15 +349,7 @@
       "records": [
         {
           "attribution": "class_name",
-          "changed": [
-            "engine/src/neurons/rate/compte_wm.rs",
-            "src/sc_neurocore/accel/compte_wm.py",
-            "src/sc_neurocore/accel/go/compte_wm/compte_wm.go",
-            "src/sc_neurocore/accel/julia/neurons/compte_wm.jl",
-            "src/sc_neurocore/accel/mojo/compte_wm/compte_wm.mojo",
-            "src/sc_neurocore/accel/rust/safety/compte_wm.rs"
-          ],
-          "currency": "outdated",
+          "currency": "current",
           "name": "bench_compte_wm.json"
         }
       ],

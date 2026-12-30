@@ -283,7 +283,9 @@ class BenchmarkHost:
             pytest.skip("this host gives a program one processor only")
         with tempfile.TemporaryDirectory(dir=self.repository) as folder:
             report = Path(folder) / "new" / "report.json"
-            arguments = [str(self.program), "--json", str(report), *options]
+            written = '"--json"' in self.program.read_text(encoding="utf-8")
+            option = "--json" if written else "--output"
+            arguments = [str(self.program), option, str(report), *options]
             completed = subprocess.run(
                 [*binding, str(self.interpreter), *arguments],
                 cwd=self.repository,
@@ -325,17 +327,33 @@ class BenchmarkHost:
         ProgramRun
             The run that measured.
         """
-        for lane in _built_lanes(self.kernel):
-            if compiler_works(lane):
-                self.provide_library(lane)
+        self.provide_what_compiles()
         run = self.run(*options)
         refusal = _MISSING.fullmatch(run.output) if run.returncode == 2 else None
         if refusal is None:
             return run
-        for lane in refusal[1].split(", "):
-            assert os.environ.get(_REQUIRED[lane]) != "1", run.output
-            assert lane not in _built_lanes(self.kernel) or not self.has_library(lane), run.output
+        self.expect_absent(refusal[1].split(", "), run.output)
         return self.run("--allow-unavailable-backends", *options)
+
+    def provide_what_compiles(self) -> None:
+        """Provide the library of every lane whose compiler works here."""
+        for lane in _built_lanes(self.kernel):
+            if compiler_works(lane):
+                self.provide_library(lane)
+
+    def expect_absent(self, lanes: Iterable[str], said: str) -> None:
+        """Check that lanes which a program calls missing are not here and that this host need not have them.
+
+        Parameters
+        ----------
+        lanes : Iterable[str]
+            The lanes that the program did not find.
+        said : str
+            What the program printed, for the message of a failure.
+        """
+        for lane in lanes:
+            assert os.environ.get(_REQUIRED[lane]) != "1", said
+            assert lane not in _built_lanes(self.kernel) or not self.has_library(lane), said
 
 
 def compiler_works(lane: str) -> bool:

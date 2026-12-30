@@ -8278,13 +8278,13 @@
     },
     {
       "python": "benchmarks/bench_amari_field.py",
-      "line": 46,
+      "line": 49,
       "status": "named",
       "target": "src/sc_neurocore/accel/julia/neurons/amari_field.jl"
     },
     {
       "python": "benchmarks/bench_brunel_wang.py",
-      "line": 49,
+      "line": 51,
       "status": "named",
       "target": "src/sc_neurocore/accel/julia/neurons/brunel_wang.jl"
     },
@@ -8302,7 +8302,7 @@
     },
     {
       "python": "benchmarks/bench_compte_wm.py",
-      "line": 49,
+      "line": 51,
       "status": "named",
       "target": "src/sc_neurocore/accel/julia/neurons/compte_wm.jl"
     },

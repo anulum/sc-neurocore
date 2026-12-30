@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6150
+    "test_files": 6152
   },
   "documentation": {
     "public_pages": [
@@ -3429,6 +3429,7 @@
       "tests/benchmark_program.py",
       "tests/benchmark_program_batches.py",
       "tests/benchmark_program_draws.py",
+      "tests/benchmark_program_full_sets.py",
       "tests/benchmark_program_rate_reports.py",
       "tests/benchmark_program_reports.py",
       "tests/bit_true_cosim_support.py",
@@ -4228,6 +4229,7 @@
       "tests/test_benchmark_program_batch_refusals.py",
       "tests/test_benchmark_program_conductance.py",
       "tests/test_benchmark_program_failed_safety.py",
+      "tests/test_benchmark_program_full_set_refusals.py",
       "tests/test_benchmark_program_maps.py",
       "tests/test_benchmark_program_python_only.py",
       "tests/test_benchmark_program_rate_refusals.py",
