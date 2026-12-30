@@ -277,7 +277,11 @@ def test_unusable_analysis_trial_is_refused_before_it_allocates_a_job(
 
 @pytest.fixture
 def request_process_seed_draws() -> Iterator[list[str]]:
-    """Observe Python seed draws in the real HTTP server without replacing the generator."""
+    """Observe Python seed draws in the real HTTP server without replacing the generator.
+
+    The server answers in threads of one pool of the process, and an earlier test may have
+    started them: the observer goes to the running threads as well as to new ones.
+    """
     draws: list[str] = []
 
     def observe(frame: FrameType, event: str, _argument: object) -> None:
@@ -290,11 +294,11 @@ def request_process_seed_draws() -> Iterator[list[str]]:
             draws.append(threading.current_thread().name)
 
     previous = threading.getprofile()
-    threading.setprofile(observe)
+    threading.setprofile_all_threads(observe)
     try:
         yield draws
     finally:
-        threading.setprofile(previous)
+        threading.setprofile_all_threads(previous)
 
 
 @pytest.mark.parametrize("transport", ["job", "host"])

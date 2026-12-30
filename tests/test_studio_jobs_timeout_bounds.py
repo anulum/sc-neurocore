@@ -88,8 +88,9 @@ def test_invalid_override_refuses_before_admission_and_start(
         assert manager._admission.snapshot() == before
         assert not tuple(root.glob("sj_*"))
         assert not manager._done_events and not manager._cancel_events
-        # The refusal is synchronous: no supervisor or worker thread started.
-        assert set(threading.enumerate()) == threads
+        # The refusal is synchronous: no supervisor or worker thread started. An idle
+        # thread of an earlier request may end meanwhile.
+        assert set(threading.enumerate()) <= threads
     finally:
         manager._ledger.close()
 
