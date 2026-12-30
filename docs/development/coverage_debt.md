@@ -38,9 +38,11 @@ report. When all six test runs finish, the `studio-raw-branches` artefact
 holds five raw JSON reports and six JUnit files.
 
 The workflow runs `tools/coverage_exception_gate.py` with `--coverage-json` and
-one `--branch-source` per measured file. It matches each registered condition
-to one raise. Both an additional miss and a newly executed guard body require
-review. An approved miss still counts as missing in the raw report.
+one `--branch-source` per measured file. A Windows path and its POSIX spelling
+identify the same checkout-relative source. The gate rejects reports that
+contain both spellings. It matches each registered condition to one raise.
+Both an additional miss and a newly executed guard body require review.
+An approved miss still counts as missing in the raw report.
 
 ### Compare raw and licensed results locally
 

@@ -8,15 +8,17 @@
 
 """Hold the evidence recorder to the three reports of a physical-GPU run and its refusals.
 
-Each test writes a checkout with a register and the sources it names, plus the adapter JSON,
-the JUnit report and the ``coverage json`` report that a physical-GPU run leaves, then runs the
-recorder's command line. One test checks the record this repository carries.
+The Windows fixture contains the adapter, passing JUnit case and coverage entry
+from a physical GTX 1060 run on Vulkan. Only the registered file is retained.
+The tests copy the repository's register and GPU sources before running the
+recorder so that the committed record cannot be overwritten.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -39,26 +41,18 @@ PASSED = (
 
 
 def _checkout(root: Path) -> None:
-    """Write a checkout with a register for one excepted line and its two sources."""
-    (root / "src/pkg").mkdir(parents=True)
-    (root / "tools").mkdir()
-    (root / "src/pkg/_gpu.py").write_text('"""GPU."""\n\n\n    return coder\n', encoding="utf-8")
-    (root / "engine.rs").write_text("fn gpu() {}\n", encoding="utf-8")
-    register = {
-        "schema": gate.REGISTER_SCHEMA,
-        "decisions": ["523df20b", "fd2fcd90"],
-        "evidence": "tools/evidence.json",
-        "source_set": ["engine.rs", "src/pkg/_gpu.py"],
-        "entries": [{"path": "src/pkg/_gpu.py", "line": 4, "source_sha256": "0" * 64}],
-    }
-    (root / gate.REGISTER).write_text(json.dumps(register), encoding="utf-8")
+    """Copy the registered sources byte for byte, leaving space for a new record."""
+    register, _ = gate.load_register(gate.ROOT)
+    for path in [gate.REGISTER, *register["source_set"]]:
+        (root / path).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(gate.ROOT / path, root / path)
 
 
 def _inputs(
     root: Path,
     *,
     adapter: dict[str, Any] | None = None,
-    junit: str = PASSED,
+    junit: str | None = None,
     executed: list[int] | None = None,
 ) -> list[str]:
     """Write the three reports of a run and return the recorder's command line for them.
@@ -67,25 +61,28 @@ def _inputs(
     ----------
     root : Path
         The checkout.
-    adapter : dict or None
+    adapter : dict[str, Any] | None, default=None
         The adapter JSON; a physical Vulkan adapter when None.
-    junit : str
-        The JUnit report.
-    executed : list of int or None
+    junit : str | None, default=None
+        The JUnit report or the captured test case.
+    executed : list[int] | None, default=None
         The executed lines of the excepted file; the registered line when None.
 
     Returns
     -------
-    list of str
+    list[str]
         The arguments for :func:`tools.gpu_waveform_encoder_evidence.main`.
     """
-    adapter = adapter or {"name": "Physical GPU", "api": "Vulkan", "engine_version": "4.2.0"}
-    files = {"src/pkg/_gpu.py": {"executed_lines": [4] if executed is None else executed}}
-    (root / "adapter.json").write_text(json.dumps(adapter), encoding="utf-8")
-    (root / "junit.xml").write_text(junit, encoding="utf-8")
-    (root / "coverage.json").write_text(
-        json.dumps({"meta": {"version": "7.17.3"}, "files": files}), encoding="utf-8"
+    capture = json.loads((gate.ROOT / "tests/fixtures/waveform_gpu_windows.json").read_bytes())
+    coverage = capture["coverage"]
+    if executed is not None:
+        (measured,) = coverage["files"].values()
+        measured["executed_lines"] = executed
+    (root / "adapter.json").write_text(
+        json.dumps(capture["adapter"] if adapter is None else adapter), encoding="utf-8"
     )
+    (root / "junit.xml").write_text(capture["junit"] if junit is None else junit, encoding="utf-8")
+    (root / "coverage.json").write_text(json.dumps(coverage), encoding="utf-8")
     return [
         "--adapter",
         str(root / "adapter.json"),
@@ -94,14 +91,15 @@ def _inputs(
         "--coverage-json",
         str(root / "coverage.json"),
         "--python-version",
-        "3.12.16",
+        capture["python"],
         "--root",
         str(root),
     ]
 
 
+@pytest.mark.parametrize("windows", [True, False], ids=["windows", "posix"])
 def test_a_passing_physical_gpu_run_is_recorded_with_its_source_digests(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], windows: bool
 ) -> None:
     """The record names the adapter, the passing test, the covered line and each source's digest.
 
@@ -111,21 +109,39 @@ def test_a_passing_physical_gpu_run_is_recorded_with_its_source_digests(
         The checkout.
     capsys : pytest.CaptureFixture[str]
         Captures the confirmation.
+    windows : bool
+        Use the captured paths or replay the run with POSIX separators.
     """
     _checkout(tmp_path)
-    assert evidence.main(_inputs(tmp_path)) == 0
-    assert "recorded Physical GPU" in capsys.readouterr().out
-    record = json.loads((tmp_path / "tools/evidence.json").read_text(encoding="utf-8"))
+    arguments = _inputs(tmp_path, junit=None if windows else PASSED)
+    register, entries = gate.load_register(tmp_path)
+    report = tmp_path / "coverage.json"
+    if not windows:
+        data = json.loads(report.read_bytes())
+        data["files"] = {k.replace("\\", "/"): v for k, v in data["files"].items()}
+        report.write_text(json.dumps(data), encoding="utf-8")
+    before = report.read_bytes()
+    assert evidence.main(arguments) == 0
+    assert report.read_bytes() == before
+    assert "recorded NVIDIA GeForce GTX 1060" in capsys.readouterr().out
+    record = json.loads(
+        (tmp_path / "tools/gpu_waveform_encoder_evidence.json").read_text(encoding="utf-8")
+    )
     assert record["schema"] == gate.EVIDENCE_SCHEMA
-    assert record["decisions"] == ["523df20b", "fd2fcd90"]
-    assert record["adapter"] == {"name": "Physical GPU", "api": "Vulkan"}
+    assert record["decisions"] == register["decisions"]
+    assert record["adapter"] == {"name": "NVIDIA GeForce GTX 1060", "api": "Vulkan"}
     assert record["test"] == {"nodeid": evidence.GPU_TEST, "outcome": "passed"}
-    assert record["excepted_lines_covered"] == [{"path": "src/pkg/_gpu.py", "line": 4}]
-    assert record["source_sha256"]["engine.rs"] == hashlib.sha256(b"fn gpu() {}\n").hexdigest()
+    assert record["excepted_lines_covered"] == [
+        {"path": entry.path, "line": entry.line} for entry in entries
+    ]
+    assert record["source_sha256"] == {
+        name: hashlib.sha256((gate.ROOT / name).read_bytes()).hexdigest()
+        for name in register["source_set"]
+    }
     assert record["tool_versions"] == {
-        "python": "3.12.16",
-        "sc_neurocore_engine": "4.2.0",
-        "coverage": "7.17.3",
+        "python": "3.14.10",
+        "sc_neurocore_engine": "5.0.0",
+        "coverage": "7.18.1",
     }
     assert record["recorded_at"].endswith("Z")
 
@@ -164,7 +180,7 @@ def test_a_passing_physical_gpu_run_is_recorded_with_its_source_digests(
         ),
         ({"junit": "<testsuites/>"}, "has no result for"),
         ({"junit": "<testsuites"}, "cannot be parsed"),
-        ({"executed": [1, 2]}, "src/pkg/_gpu.py:4 did not run on the GPU"),
+        ({"executed": [1, 2]}, "_waveform_gpu.py:46 did not run on the GPU"),
     ],
 )
 def test_a_run_that_does_not_prove_the_line_on_a_physical_gpu_is_refused(
@@ -178,7 +194,7 @@ def test_a_run_that_does_not_prove_the_line_on_a_physical_gpu_is_refused(
         The checkout.
     capsys : pytest.CaptureFixture[str]
         Captures the refusal.
-    overrides : dict
+    overrides : dict[str, Any]
         The reports to replace.
     message : str
         The refusal the recorder must print.
@@ -186,7 +202,7 @@ def test_a_run_that_does_not_prove_the_line_on_a_physical_gpu_is_refused(
     _checkout(tmp_path)
     assert evidence.main(_inputs(tmp_path, **overrides)) == 2
     assert message in capsys.readouterr().err
-    assert not (tmp_path / "tools/evidence.json").exists()
+    assert not (tmp_path / "tools/gpu_waveform_encoder_evidence.json").exists()
 
 
 def test_a_missing_gpu_source_or_register_is_refused(
@@ -203,14 +219,15 @@ def test_a_missing_gpu_source_or_register_is_refused(
     """
     _checkout(tmp_path)
     arguments = _inputs(tmp_path)
-    (tmp_path / "engine.rs").unlink()
+    source = "engine/src/waveform_stream_gpu.rs"
+    (tmp_path / source).unlink()
     assert evidence.main(arguments) == 2
-    assert "engine.rs of the GPU sources cannot be read" in capsys.readouterr().err
+    assert f"{source} of the GPU sources cannot be read" in capsys.readouterr().err
     (tmp_path / gate.REGISTER).write_text('{"schema": "other.v1"}', encoding="utf-8")
     assert evidence.main(arguments) == 2
     assert "register declares 'other.v1'" in capsys.readouterr().err
     with pytest.raises(evidence.EvidenceError, match="register declares"):
-        evidence.build_record(tmp_path, {}, PASSED, {}, "3.12.16", "2026-11-22T00:00:00Z")
+        evidence.build_record(tmp_path, {}, PASSED, {}, "3.14.10", "2026-11-22T00:00:00Z")
 
 
 def test_this_repository_record_is_a_physical_gpu_run_of_the_registered_line() -> None:
@@ -244,3 +261,54 @@ def test_the_recorder_runs_as_a_script(tmp_path: Path) -> None:
     )
     assert done.returncode == 2
     assert "is not a physical adapter's graphics API" in done.stderr
+
+
+@pytest.mark.parametrize(
+    ("change", "reason"),
+    [
+        ("alias", "ambiguous coverage path"),
+        ("missing", "no measured files"),
+        ("parent", "did not run on the GPU"),
+        ("case", "did not run on the GPU"),
+        ("prefix", "did not run on the GPU"),
+        ("absolute", "did not run on the GPU"),
+    ],
+)
+def test_an_unmatched_or_ambiguous_report_preserves_the_record(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], change: str, reason: str
+) -> None:
+    """A passing test in a different source tree cannot replace the physical evidence.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Copy of the registered files.
+    capsys : pytest.CaptureFixture[str]
+        Captures the input error.
+    change : str
+        Ambiguity or mismatch introduced into the captured report.
+    reason : str
+        Diagnostic that identifies the problem.
+    """
+    _checkout(tmp_path)
+    arguments = _inputs(tmp_path)
+    register, _ = gate.load_register(tmp_path)
+    record = tmp_path / register["evidence"]
+    original = (gate.ROOT / register["evidence"]).read_bytes()
+    record.write_bytes(original)
+    report = tmp_path / "coverage.json"
+    data = json.loads(report.read_bytes())
+    ((native, row),) = data["files"].items()
+    slash = native.replace("\\", "/")
+    data["files"] = {
+        "alias": {native: row, slash: row},
+        "missing": {},
+        "parent": {"src\\..\\" + native: row},
+        "case": {native.upper(): row},
+        "prefix": {"other\\" + native: row},
+        "absolute": {"C:\\" + native: row},
+    }[change]
+    report.write_text(json.dumps(data), encoding="utf-8")
+    assert evidence.main(arguments) == 2
+    assert reason in capsys.readouterr().err
+    assert record.read_bytes() == original

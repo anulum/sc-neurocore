@@ -15,6 +15,7 @@ narrow platform exception backed by physical-GPU evidence. This gate reads the u
 evidence record it names, and fails when:
 
 - a line is missing from the union and the register does not name it;
+- a registered source is missing from the report;
 - a registered line's source text no longer has the sha256 the register records;
 - the report has any missing branch, which the register cannot except;
 - a source of the excepted path differs from the digest in the evidence record, so the
@@ -177,6 +178,40 @@ def load_register(root: Path) -> tuple[dict[str, Any], list[RegisteredLine]]:
     return register, entries
 
 
+def measured_files(report: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Index measured files by the register's checkout-relative spelling.
+
+    Parameters
+    ----------
+    report : dict[str, Any]
+        A coverage JSON report from either operating system.
+
+    Returns
+    -------
+    dict[str, dict[str, Any]]
+        The original measurements with forward slashes as path separators.
+        Case, prefixes and path components are significant.
+
+    Raises
+    ------
+    GateInputError
+        If the report has no files, a malformed entry or two spellings
+        of the same path.
+    """
+    files = report.get("files")
+    if not isinstance(files, dict) or not files:
+        raise GateInputError("coverage report has no measured files")
+    measured: dict[str, dict[str, Any]] = {}
+    for name, data in files.items():
+        if not isinstance(name, str) or not name or not isinstance(data, dict) or not data:
+            raise GateInputError(f"invalid coverage file entry for {name!r}")
+        path = name.replace("\\", "/")
+        if path in measured:
+            raise GateInputError(f"ambiguous coverage path {path!r}")
+        measured[path] = data
+    return measured
+
+
 def evaluate(root: Path, report: dict[str, Any]) -> tuple[list[str], int, int, int]:
     """Return the findings, the statement count, the missing count and the excepted count.
 
@@ -204,9 +239,7 @@ def evaluate(root: Path, report: dict[str, Any]) -> tuple[list[str], int, int, i
         If the report, the register or the evidence record is malformed.
     """
     register, entries = load_register(root)
-    files = report.get("files")
-    if not isinstance(files, dict) or not files:
-        raise GateInputError("coverage report has no measured files")
+    files = measured_files(report)
     registered = {(entry.path, entry.line): entry for entry in entries}
     findings: list[str] = []
     statements = missing_total = excepted = 0
@@ -224,6 +257,8 @@ def evaluate(root: Path, report: dict[str, Any]) -> tuple[list[str], int, int, i
         for branch in data.get("missing_branches", []):
             findings.append(f"{path}: branch {branch} is not covered; branches cannot be excepted")
     for entry in entries:
+        if entry.path not in files:
+            findings.append(f"{entry.path} is absent from the coverage report")
         actual = line_sha256(root, entry.path, entry.line)
         if actual != entry.source_sha256:
             findings.append(
@@ -301,8 +336,9 @@ def _guard_edges(root: Path, path: str, licenses: list[dict[str, str]]) -> set[t
 
 def _raw_branches(root: Path, report: dict[str, Any], paths: list[str]) -> int:
     """Check raw results without changing the measured numerator or denominator."""
-    files = report["files"]
-    if report["meta"]["branch_coverage"] is not True or set(paths) != files.keys():
+    files = measured_files(report)
+    requested = {path.replace("\\", "/") for path in paths}
+    if report["meta"]["branch_coverage"] is not True or requested != files.keys():
         raise GateInputError("expected raw branch coverage for exactly the requested sources")
     licenses = _load_json(root / "tests/fixtures/coverage_exclusions.json", "guard register")[
         "licensed"

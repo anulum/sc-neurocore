@@ -166,7 +166,7 @@ def test_a_missing_line_or_branch_the_register_does_not_name_fails(
         The checkout.
     capsys : pytest.CaptureFixture[str]
         Captures the findings.
-    files : dict
+    files : dict[str, Any]
         The report's per-file entries.
     finding : str
         The finding the gate must print.
@@ -246,7 +246,7 @@ def test_evidence_that_does_not_describe_the_code_fails(
         The checkout.
     capsys : pytest.CaptureFixture[str]
         Captures the findings.
-    evidence : dict
+    evidence : dict[str, Any]
         The evidence fields to replace.
     finding : str
         The finding the gate must print.
@@ -301,9 +301,9 @@ def test_a_malformed_input_exits_2_with_the_reason(
         The checkout.
     capsys : pytest.CaptureFixture[str]
         Captures the refusal.
-    register : dict
+    register : dict[str, Any]
         The register fields to replace.
-    report_text : str or None
+    report_text : str | None
         The report's text, or None for a valid report.
     message : str
         The refusal the gate must print.
@@ -356,6 +356,78 @@ def test_this_repository_register_and_evidence_describe_its_sources(
     assert [entry.path for entry in entries] == ["src/sc_neurocore/spike_codec/_waveform_gpu.py"]
 
 
+def test_native_coverage_counts_only_the_registered_miss(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Count the exact Windows path and keep every unrelated miss visible.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Directory for the measured report.
+    capsys : pytest.CaptureFixture[str]
+        Captures the command's totals and findings.
+    """
+    _, (entry,) = gate.load_register(gate.ROOT)
+    native = entry.path.replace("/", "\\")
+    source = tmp_path / entry.path
+    source.parent.mkdir(parents=True)
+    source.write_bytes((gate.ROOT / entry.path).read_bytes())
+    _measure_raw_guard(tmp_path, source)
+    report = tmp_path / "coverage.json"
+    data = json.loads(report.read_bytes())
+    (measured,) = data["files"].values()
+    misses = set(measured["missing_lines"])
+    unregistered = misses - {entry.line}
+    assert entry.line in misses and unregistered
+    for path in (native, entry.path):
+        data["files"] = {path: measured}
+        report.write_text(json.dumps(data), encoding="utf-8")
+        status, output = _run(gate.ROOT, report, capsys)
+        assert status == 1
+        for line in unregistered:
+            assert f"{entry.path}:{line} is not covered" in output
+        assert f"1 of {len(misses)} missing excepted by the register" in output
+
+    data["files"] = {"other\\" + native: measured}
+    report.write_text(json.dumps(data), encoding="utf-8")
+    status, output = _run(gate.ROOT, report, capsys)
+    assert status == 1
+    assert f"{entry.path} is absent from the coverage report" in output
+    assert f"0 of {len(misses)} missing excepted by the register" in output
+
+
+@pytest.mark.parametrize("malformed", ["duplicate", "empty", "invalid", "unmeasured"])
+def test_the_union_refuses_unusable_file_entries(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], malformed: str
+) -> None:
+    """Reject malformed or ambiguous paths before counting any coverage.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Directory for the altered report.
+    capsys : pytest.CaptureFixture[str]
+        Captures the input diagnostic.
+    malformed : str
+        Fault introduced into the measured report.
+    """
+    fixture = gate.ROOT / "tests/fixtures/waveform_gpu_windows.json"
+    ((native, row),) = json.loads(fixture.read_bytes())["coverage"]["files"].items()
+    path = native.replace("\\", "/")
+    files, reason = {
+        "duplicate": ({path: row, native: row}, "ambiguous coverage path"),
+        "empty": ({"": row}, "invalid coverage file"),
+        "invalid": ({native: None}, "invalid coverage file"),
+        "unmeasured": ({native: {}}, "invalid coverage file"),
+    }[malformed]
+    report = tmp_path / "coverage.json"
+    report.write_text(json.dumps({"files": files}), encoding="utf-8")
+    status, output = _run(gate.ROOT, report, capsys)
+    assert status == 2
+    assert reason in output
+
+
 def test_the_gate_runs_as_a_script(tmp_path: Path) -> None:
     """``python tools/coverage_exception_gate.py`` exits with the gate's status.
 
@@ -382,9 +454,9 @@ def test_the_gate_runs_as_a_script(tmp_path: Path) -> None:
     assert "pass" in done.stdout
 
 
-def _measure_raw_guard(source: Path, *, defaults: bool = False) -> list[str]:
+def _measure_raw_guard(tmp_path: Path, source: Path, *, defaults: bool = False) -> list[str]:
     """Run the program under branch tracing and return arguments for its real report."""
-    tmp_path = source.parent
+    relative = source.relative_to(tmp_path).as_posix()
     config = tmp_path / ".coveragerc"
     config.write_text(
         "[run]\nbranch = True\n"
@@ -392,7 +464,7 @@ def _measure_raw_guard(source: Path, *, defaults: bool = False) -> list[str]:
         encoding="utf-8",
     )
     env = {k: v for k, v in os.environ.items() if not k.startswith(("COVERAGE_", "COV_CORE_"))}
-    for command in (["run", source.name], ["json"]):
+    for command in (["run", relative], ["json"]):
         subprocess.run(
             [sys.executable, "-m", "coverage", *command],
             cwd=tmp_path,
@@ -406,7 +478,7 @@ def _measure_raw_guard(source: Path, *, defaults: bool = False) -> list[str]:
         "--coverage-json",
         str(tmp_path / "coverage.json"),
         "--branch-source",
-        source.name,
+        relative,
     ]
 
 
@@ -433,7 +505,8 @@ def test_raw_guard_contract(
 ) -> None:
     """Measure real branch changes, including a newly reachable guarded exit."""
     condition = "if value < 0:"
-    source = tmp_path / "sample.py"
+    source = tmp_path / "src/sample.py"
+    source.parent.mkdir()
     source.write_text(
         "\n" * offset + "def consume(value):\n"
         f"    {condition}  # "
@@ -446,14 +519,16 @@ def test_raw_guard_contract(
     )
     register = tmp_path / "tests/fixtures/coverage_exclusions.json"
     register.parent.mkdir(parents=True)
-    row = {"path": source.name, "function": "consume", "code_sha256": _sha(condition)}
+    row = {"path": "src/sample.py", "function": "consume", "code_sha256": _sha(condition)}
     register.write_text(json.dumps({"licensed": [row]}), encoding="utf-8")
-    args = _measure_raw_guard(source, defaults=defaults)
+    args = _measure_raw_guard(tmp_path, source, defaults=defaults)
     assert gate.main(args) == expected
     output = capsys.readouterr()
     assert message in output.out + output.err
     if expected == 0:
+        assert gate.main([*args[:-1], r"src\sample.py"]) == 0
         assert gate.main([*args, "--branch-source", "absent.py"]) == 2
+        assert gate.main([*args[:-1], r"other\sample.py"]) == 2
         row["function" if offset else "code_sha256"] = "stale"
         register.write_text(json.dumps({"licensed": [row]}), encoding="utf-8")
         assert gate.main(args) == 2
@@ -555,7 +630,7 @@ def test_nested_guard_belongs_to_its_registered_function(
     register.parent.mkdir(parents=True)
     row = {"path": source.name, "function": "consume", "code_sha256": _sha(condition)}
     register.write_text(json.dumps({"licensed": [row] if registered else []}), encoding="utf-8")
-    assert gate.main(_measure_raw_guard(source)) == expected
+    assert gate.main(_measure_raw_guard(tmp_path, source)) == expected
     output = capsys.readouterr()
     if expected:
         assert reason in output.out + output.err

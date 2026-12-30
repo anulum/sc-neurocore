@@ -53,6 +53,7 @@ from tools.coverage_exception_gate import (
     GateInputError,
     file_sha256,
     load_register,
+    measured_files,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -111,12 +112,12 @@ def build_record(
     ----------
     root : Path
         The checkout.
-    adapter : dict
+    adapter : dict[str, Any]
         ``{"name", "api", "engine_version"}`` of the adapter the encoder selected.
     junit_text : str
         The JUnit report of the run of :data:`GPU_TEST`.
-    coverage_report : dict
-        The ``coverage json`` report of that run.
+    coverage_report : dict[str, Any]
+        The coverage JSON report of that run, with Windows or POSIX paths.
     python_version : str
         The interpreter that ran it.
     recorded_at : str
@@ -124,17 +125,19 @@ def build_record(
 
     Returns
     -------
-    dict
+    dict[str, Any]
         The record, ready to be written as JSON.
 
     Raises
     ------
     EvidenceError
         If the adapter's graphics API is not a physical one's, its name is a known software
-        adapter's, the test did not pass, or a registered line did not run.
+        adapter's, the test did not pass, the report has ambiguous paths,
+        or a registered line did not run.
     """
     try:
         register, entries = load_register(root)
+        files = measured_files(coverage_report)
     except GateInputError as error:
         raise EvidenceError(str(error)) from error
     name, api = adapter.get("name"), adapter.get("api")
@@ -146,7 +149,6 @@ def build_record(
     outcome = _test_outcome(junit_text)
     if outcome != "passed":
         raise EvidenceError(f"{GPU_TEST} {outcome}; the evidence needs it to pass on the GPU")
-    files = coverage_report.get("files", {})
     covered = []
     for entry in entries:
         executed = files.get(entry.path, {}).get("executed_lines", [])
@@ -185,7 +187,7 @@ def main(argv: list[str] | None = None) -> int:
 
     Parameters
     ----------
-    argv : list of str or None
+    argv : list[str] | None, default=None
         Command-line arguments; the process's own when None.
 
     Returns

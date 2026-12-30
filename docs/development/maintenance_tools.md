@@ -916,13 +916,17 @@ No `omit` entry and no `pragma: no cover` is used.
   `engine/src/waveform_stream_gpu.wgsl`,
   `src/sc_neurocore/spike_codec/_waveform_gpu.py` and the shared bindings file
   `engine/src/bindings/waveform_stream.rs`.
-- **The gate.** `tools/coverage_exception_gate.py` reads the union's
-  `coverage json` report and fails when:
-  - a missing line is not registered;
-  - a registered line's text changed;
-  - any branch is missing;
-  - a GPU source differs from the evidence record;
-  - the evidence does not cite the decision or show each registered line run.
+- **The gate.** `tools/coverage_exception_gate.py` checks the combined
+  `coverage json` report. Each registered file must appear in the report.
+  The gate rejects any missing branch or unregistered miss. It also checks
+  the text of each registered line, the GPU source digests, the decisions
+  and the evidence that each registered line ran.
+
+  Both the gate and the GPU recorder accept Windows and POSIX separators
+  in checkout-relative file names. Run coverage from the repository root.
+  The whole path must match, including case. If a report lists both
+  spellings of a file, the tools return 2. Regenerate the report from
+  a single source tree so that each file has one set of measurements.
 
   `tools/run_full_cov.sh` runs it in place of `--fail-under` when
   `SCN_COVERAGE_EXCEPTION_GATE=1`, which the union job sets. Exit status 0
@@ -950,6 +954,11 @@ No `omit` entry and no `pragma: no cover` is used.
   python tools/gpu_waveform_encoder_evidence.py --adapter adapter.json \
       --junit junit.xml --coverage-json coverage.json --python-version "$(python -c 'import platform; print(platform.python_version())')"
   ```
+
+  A single GPU test measures just one path through the package. The report
+  can fall below the full coverage threshold even when the test passes.
+  Check the test outcome in `junit.xml` and keep the original report for
+  the recorder. Only the combined report can establish package coverage.
 
   The recorder refuses an adapter whose graphics API is not `Vulkan`, `Metal` or
   `Dx12` (the engine's names), an adapter named as a known software one
