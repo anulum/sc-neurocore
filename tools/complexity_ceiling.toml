@@ -283,7 +283,6 @@ max_complexity = 10
 "src/sc_neurocore/spike_codec/waveform_stream.py::_PyEncoder.encode" = 11
 "src/sc_neurocore/stochastic_doctor/diagnostics.py::StochasticDoctor.audit_layer" = 11
 "src/sc_neurocore/studio/_training_attach.py::_request_live_training_weight_attach" = 11
-"src/sc_neurocore/studio/_training_control.py::_get_training_status" = 11
 "src/sc_neurocore/studio/_training_control.py::_stop_training" = 16
 "src/sc_neurocore/studio/_training_job.py::TrainingJob._train_seeded" = 25
 "src/sc_neurocore/studio/_training_stream.py::_stream_metrics" = 19

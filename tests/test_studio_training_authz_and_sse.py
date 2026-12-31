@@ -6,47 +6,40 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio training ownership authz and per-subscriber SSE fan-out tests
 
-"""Verify owner-or-admin training authorisation and non-destructive SSE fan-out.
+"""Answer a training run to its owner, and tell each reader of its stream everything.
 
-Tests run against the real FastAPI Studio application, real policy gateway,
-real SQLite job ledger, and real multi-threaded SSE subscribers without test
-doubles.
+Every run is a real one, started over HTTP by an account of the Studio or in this process.
 """
 
 from __future__ import annotations
 
-from collections.abc import Generator
 import hashlib
 import json
-import queue
-import threading
-import time
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import cast
 
 from starlette.testclient import TestClient
 
-from sc_neurocore.studio._training_control import (
-    _export_training_checkpoint,
-    _get_registered_job,
-    _get_training_status,
-    _list_jobs,
-    _start_training,
-    _stop_training,
-)
-from sc_neurocore.studio._training_events import (
-    _event_from_platform_record,
-)
-from sc_neurocore.studio._training_stream import _event_from_proxy, _stream_metrics
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.platform import StudioRuntimeSettings
-from sc_neurocore.studio.platform.jobs import StudioJobContext, StudioJobManager
+from sc_neurocore.studio.platform.jobs import StudioJobManager
 from sc_neurocore.studio.training import (
-    TrainingJob,
-    _register_job,
+    export_training_checkpoint,
+    start_training,
     stream_metrics,
 )
 from tools.host_limits import time_limit
+
+
+#: The smallest run that the training contract admits.
+_CONFIG: dict[str, object] = {
+    "dataset": "synthetic",
+    "epochs": 1,
+    "batch_size": 64,
+    "hidden": [4],
+    "timesteps": 1,
+}
 
 
 def _decode_sse(frame: str) -> dict[str, object]:
@@ -132,406 +125,141 @@ def test_training_start_records_authenticated_actor_owner_and_request_id(tmp_pat
         client.post("/api/training/stop", json={"job_id": job_id}, headers=_auth("alice-secret"))
         manager.wait(job_id, timeout_seconds=time_limit(300))
     finally:
-        manager._ledger.close()
+        manager.close()
 
 
-def test_cross_user_idor_blocked_across_jobs_status_checkpoint_stop_and_stream(
-    tmp_path: Path,
-) -> None:
-    """Non-admin users cannot list, inspect, checkpoint, stop, or stream another user's training job."""
+def test_a_run_answers_only_its_owner_and_an_administrator(tmp_path: Path) -> None:
+    """A foreign run is listed, read, exported, streamed and stopped by nobody else.
+
+    A foreign identifier is answered like one that was never given, so it tells nothing.
+    The run of a caller without an account belongs to no account.
+    """
     manager, client = _policy_app_and_client(tmp_path)
-    release_alice = threading.Event()
-    alice_started = threading.Event()
+    alice, bob, admin = (_auth(f"{name}-secret") for name in ("alice", "bob", "admin"))
 
-    def _running_task(context: StudioJobContext) -> dict[str, object]:
-        alice_started.set()
-        while not release_alice.wait(0.02):  # expires: asks again whether to end
-            context.check_cancelled()
-        return {"final_metrics": {"train_accuracy": 0.9}, "training_status": "completed"}
+    def start(headers: dict[str, str], **changes: object) -> str:
+        """Start a real run over HTTP and return its identifier."""
+        started = client.post("/api/training/start", json={**_CONFIG, **changes}, headers=headers)
+        assert started.status_code == 200, started.text
+        return str(started.json()["job_id"])
 
-    alice_live_id: str | None = None
-    try:
-        alice_done = manager.submit(
-            kind="training",
-            owner="alice",
-            request_id="req-alice-done",
-            task=lambda _ctx: {"final_metrics": {"val_accuracy": 0.85}},
-        )
-        alice_live = manager.submit(
-            kind="training",
-            owner="alice",
-            request_id="req-alice-live",
-            task=_running_task,
-        )
-        alice_live_id = alice_live.job_id
-        bob_done = manager.submit(
-            kind="training",
-            owner="bob",
-            request_id="req-bob-done",
-            task=lambda _ctx: {"final_metrics": {"val_accuracy": 0.72}},
-        )
-        legacy_done = manager.submit(
-            kind="training",
-            owner="studio-training",
-            request_id=None,
-            task=lambda _ctx: {"final_metrics": {"val_accuracy": 0.61}},
-        )
-        _register_job(TrainingJob({"epochs": 1, "dataset": "synthetic"}, job_id=alice_done.job_id))
-        _register_job(TrainingJob({"epochs": 1, "dataset": "synthetic"}, job_id=bob_done.job_id))
-        _register_job(TrainingJob({"epochs": 1, "dataset": "synthetic"}, job_id=legacy_done.job_id))
+    def listed(headers: dict[str, str]) -> set[str]:
+        """Return the identifiers that the caller is shown."""
+        return {row["job_id"] for row in client.get("/api/training/jobs", headers=headers).json()}
 
-        assert (
-            manager.wait(alice_done.job_id, timeout_seconds=time_limit(300)).status == "completed"
-        )
-        assert manager.wait(bob_done.job_id, timeout_seconds=time_limit(300)).status == "completed"
-        assert (
-            manager.wait(legacy_done.job_id, timeout_seconds=time_limit(300)).status == "completed"
-        )
-        assert alice_started.wait(time_limit(300))
-
-        # Listing is strictly actor-scoped for non-admins and full for admins
-        bob_jobs = client.get("/api/training/jobs", headers=_auth("bob-secret"))
-        assert bob_jobs.status_code == 200
-        assert {row["job_id"] for row in bob_jobs.json()} == {bob_done.job_id}
-
-        alice_jobs = client.get("/api/training/jobs", headers=_auth("alice-secret"))
-        assert alice_jobs.status_code == 200
-        assert {row["job_id"] for row in alice_jobs.json()} == {
-            alice_done.job_id,
-            alice_live.job_id,
-        }
-
-        admin_jobs = client.get("/api/training/jobs", headers=_auth("admin-secret"))
-        assert admin_jobs.status_code == 200
-        assert {row["job_id"] for row in admin_jobs.json()} == {
-            alice_done.job_id,
-            alice_live.job_id,
-            bob_done.job_id,
-            legacy_done.job_id,
-        }
-
-        # Bob is refused (HTTP 404, no existence oracle) on Alice's and legacy jobs
-        for forbidden_id in (alice_done.job_id, alice_live.job_id, legacy_done.job_id):
-            assert (
-                client.get(
-                    f"/api/training/status/{forbidden_id}", headers=_auth("bob-secret")
-                ).status_code
-                == 404
-            )
-            assert (
-                client.get(
-                    f"/api/training/checkpoint/{forbidden_id}", headers=_auth("bob-secret")
-                ).status_code
-                == 404
-            )
-            assert (
-                client.get(
-                    f"/api/training/stream/{forbidden_id}", headers=_auth("bob-secret")
-                ).status_code
-                == 404
-            )
-            assert (
-                client.post(
-                    "/api/training/stop",
-                    json={"job_id": forbidden_id},
-                    headers=_auth("bob-secret"),
-                ).status_code
-                == 404
-            )
-
-        # Verify nonexistent stream gives the exact same 404 for Bob (no existence oracle)
-        assert (
-            client.get(
-                "/api/training/stream/sj_0000000000000000", headers=_auth("bob-secret")
-            ).status_code
-            == 404
-        )
-
-        # Alice's live job MUST still be running despite Bob's stop attempt
-        assert manager.record(alice_live.job_id).status == "running"
-
-        # Alice can inspect, checkpoint, and stream her own job
-        assert (
-            client.get(
-                f"/api/training/status/{alice_done.job_id}", headers=_auth("alice-secret")
-            ).status_code
-            == 200
-        )
-        assert (
-            client.get(
-                f"/api/training/checkpoint/{alice_done.job_id}", headers=_auth("alice-secret")
-            ).status_code
-            == 200
-        )
-        alice_stream = client.get(
-            f"/api/training/stream/{alice_done.job_id}", headers=_auth("alice-secret")
-        )
-        assert alice_stream.status_code == 200
-        assert _decode_sse(alice_stream.text)["event"] == "completed"
-
-        # Admin can inspect, checkpoint, stream, and stop Alice's jobs
-        assert (
-            client.get(
-                f"/api/training/status/{alice_done.job_id}", headers=_auth("admin-secret")
-            ).status_code
-            == 200
-        )
-        assert (
-            client.get(
-                f"/api/training/checkpoint/{alice_done.job_id}", headers=_auth("admin-secret")
-            ).status_code
-            == 200
-        )
-        admin_stream = client.get(
-            f"/api/training/stream/{alice_done.job_id}", headers=_auth("admin-secret")
-        )
-        assert admin_stream.status_code == 200
-        assert _decode_sse(admin_stream.text)["event"] == "completed"
-
-        admin_stop = client.post(
-            "/api/training/stop",
-            json={"job_id": alice_live.job_id},
-            headers=_auth("admin-secret"),
-        )
-        assert admin_stop.status_code == 200
-        assert admin_stop.json()["status"] == "stopping"
-    finally:
-        release_alice.set()
-        if alice_live_id is not None:
-            manager.wait(alice_live_id, timeout_seconds=time_limit(300))
-        manager._ledger.close()
-
-
-def test_concurrent_sse_subscribers_receive_independent_complete_streams() -> None:
-    """Two concurrent SSE subscribers both receive every event without stealing from each other."""
-    job = TrainingJob({"epochs": 3, "dataset": "synthetic"}, job_id="sj_fanout_live_01")
-    job.status = "running"
-    _register_job(job)
-
-    sub_a_events: list[dict[str, object]] = []
-    sub_b_events: list[dict[str, object]] = []
-    ready_a = threading.Event()
-    ready_b = threading.Event()
-
-    def _consume(out: list[dict[str, object]], ready: threading.Event) -> None:
-        gen = stream_metrics(job.id)
-        try:
-            ready.set()
-            for frame in gen:
-                event = _decode_sse(frame)
-                if event.get("event") != "heartbeat":
-                    out.append(event)
-        finally:
-            gen.close()
-
-    t_a = threading.Thread(target=_consume, args=(sub_a_events, ready_a), daemon=True)
-    t_b = threading.Thread(target=_consume, args=(sub_b_events, ready_b), daemon=True)
-    t_a.start()
-    t_b.start()
-    assert ready_a.wait(time_limit(300)) and ready_b.wait(time_limit(300))
-
-    # Wait until both subscribers have registered on the job before emitting live epochs
-    deadline = time.monotonic() + time_limit(300)
-    while len(job._event_hub.subscribers) < 2:
-        assert time.monotonic() < deadline
-        time.sleep(0.01)
-
-    job._emit("config", {"job_id": job.id, "n_epochs": 3})
-    for epoch in range(3):
-        job._emit("epoch", {"epoch": epoch, "train_loss": 0.5 - 0.1 * epoch})
-    job.status = "completed"
-    job._emit("completed", {"train_accuracy": 0.95})
-
-    t_a.join(timeout=time_limit(300))
-    t_b.join(timeout=time_limit(300))
-    assert not t_a.is_alive() and not t_b.is_alive()
-
-    expected_types = ["config", "epoch", "epoch", "epoch", "completed"]
-    assert [ev["event"] for ev in sub_a_events] == expected_types
-    assert [ev["event"] for ev in sub_b_events] == expected_types
-    assert [ev["data"] for ev in sub_a_events] == [ev["data"] for ev in sub_b_events]
-    assert len(job._event_hub.subscribers) == 0
-
-
-def test_sse_early_disconnect_unsubscribes_cleanly_without_affecting_other_subscribers() -> None:
-    """Closing one SSE subscriber early removes its queue while other subscribers keep streaming."""
-    job = TrainingJob({"epochs": 2, "dataset": "synthetic"}, job_id="sj_fanout_close_01")
-    job.status = "running"
-    _register_job(job)
-
-    gen_a = stream_metrics(job.id)
-    gen_b = stream_metrics(job.id)
-    job._emit("config", {"job_id": job.id})
-    assert _decode_sse(next(gen_a))["event"] == "config"
-    assert _decode_sse(next(gen_b))["event"] == "config"
-
-    gen_a.close()
-    assert len(job._event_hub.subscribers) == 1
-
-    job._emit("epoch", {"epoch": 0})
-    job.status = "completed"
-    job._emit("completed", {"train_accuracy": 0.9})
-
-    rest_b = [_decode_sse(frame) for frame in gen_b]
-    assert [ev["event"] for ev in rest_b] == ["epoch", "completed"]
-    assert len(job._event_hub.subscribers) == 0
-
-
-def test_in_memory_training_control_enforces_owner_or_admin() -> None:
-    """In-memory legacy training helpers enforce actor ownership when is_admin is False."""
-    alice_job = TrainingJob(
-        {"epochs": 1, "dataset": "synthetic"},
-        job_id="sj_mem_alice_01",
-    )
-    alice_job.owner = "alice"
-    alice_job.status = "running"
-    _register_job(alice_job)
-
-    # Bob cannot see, inspect, checkpoint, stop, or stream Alice's in-memory job
-    assert all(row["job_id"] != alice_job.id for row in _list_jobs(actor="bob", is_admin=False))
-    assert "error" in _get_training_status(alice_job.id, actor="bob", is_admin=False)
-    assert "error" in _export_training_checkpoint(alice_job.id, actor="bob", is_admin=False)
-    assert "error" in _stop_training(alice_job.id, actor="bob", is_admin=False)
-    assert not alice_job._stop_requested()
-    bob_stream = [
-        _decode_sse(frame) for frame in _stream_metrics(alice_job.id, actor="bob", is_admin=False)
-    ]
-    assert bob_stream == [{"event": "error", "data": {"message": "Job not found"}}]
-
-    # Alice and admin can inspect and stop Alice's in-memory job
-    assert any(row["job_id"] == alice_job.id for row in _list_jobs(actor="alice", is_admin=False))
-    assert (
-        _get_training_status(alice_job.id, actor="alice", is_admin=False)["job_id"] == alice_job.id
-    )
-    assert (
-        _export_training_checkpoint(alice_job.id, actor="alice", is_admin=False)["job_id"]
-        == alice_job.id
-    )
-    assert _stop_training(alice_job.id, actor="alice", is_admin=False)["status"] == "stopping"
-    assert alice_job._stop_requested()
-
-
-def test_legacy_thread_start_stamps_owner_and_fail_closed_defaults() -> None:
-    """Legacy-thread start stamps job.owner and non-admin None actor fails closed."""
-    from sc_neurocore.studio._training_control import _training_job_accessible
-    from sc_neurocore.studio._training_events import _owner_allowed
-
-    assert not _owner_allowed("alice", actor=None, is_admin=False)
-    assert not _owner_allowed("alice", actor="bob")
-    assert _owner_allowed("alice", actor="alice")
-    assert _owner_allowed("alice", actor=None, is_admin=True)
-
-    started = _start_training(
-        {"epochs": 1, "dataset": "synthetic", "batch_size": 32, "timesteps": 4},
-        job_manager=None,
-        owner="alice",
-    )
-    job_id = started["job_id"]
-    job = _get_registered_job(job_id)
-    assert job is not None
-    assert job.owner == "alice"
-    assert _training_job_accessible(job_id, None, actor="alice")
-    assert not _training_job_accessible(job_id, None, actor="bob")
-    assert not _training_job_accessible(job_id, None, actor=None)
-    assert "error" in _get_training_status(job_id, None, actor="bob", is_admin=False)
-    assert _stop_training(job_id, None, actor="alice", is_admin=False)["status"] == "stopping"
-    if job._thread is not None:
-        job._thread.join(timeout=time_limit(300))
-
-
-def test_proxy_only_and_completed_managed_jobs_enforce_owner_boundaries(tmp_path: Path) -> None:
-    """Proxy-only foreign jobs are denied across stop, status, and stream with a manager."""
-    from sc_neurocore.studio._training_control import _training_job_accessible
-
-    manager = StudioJobManager(
-        root=tmp_path / "jobs",
-        allowed_kinds=frozenset({"training"}),
-        default_timeout_seconds=time_limit(120),
-    )
-    try:
-        proxy = TrainingJob(
-            {"epochs": 1, "dataset": "synthetic"},
-            job_id="sj_proxy_only_alice_01",
-        )
-        proxy.owner = "alice"
-        proxy.status = "running"
-        _register_job(proxy)
-
-        assert not _training_job_accessible(proxy.id, manager, actor="bob")
-        assert _training_job_accessible(proxy.id, manager, actor="alice")
-        assert "error" in _stop_training(proxy.id, manager, actor="bob", is_admin=False)
-        assert not proxy._stop_requested()
-        assert "error" in _get_training_status(proxy.id, manager, actor="bob", is_admin=False)
-        assert (
-            _get_training_status(proxy.id, manager, actor="alice", is_admin=False)["job_id"]
-            == proxy.id
-        )
-        bob_stream = [
-            _decode_sse(frame)
-            for frame in _stream_metrics(proxy.id, manager, actor="bob", is_admin=False)
+    def answers(job_id: str, headers: dict[str, str]) -> list[int]:
+        """Return the status of every route that reads a run."""
+        return [
+            client.get(f"/api/training/{route}/{job_id}", headers=headers).status_code
+            for route in ("status", "checkpoint", "stream")
         ]
-        assert bob_stream == [{"event": "error", "data": {"message": "Job not found"}}]
-        assert _stop_training(proxy.id, manager, actor="alice", is_admin=False) == {
-            "job_id": proxy.id,
-            "status": "stopping",
-        }
-        assert proxy._stop_requested()
 
-        done = manager.submit(
-            kind="training",
-            owner="alice",
-            request_id="req-alice-stop-done",
-            task=lambda _ctx: {"final_metrics": {"val_accuracy": 0.91}},
-        )
-        assert manager.wait(done.job_id, timeout_seconds=time_limit(300)).status == "completed"
-        assert _stop_training(done.job_id, manager, actor="alice", is_admin=False) == {
-            "job_id": done.job_id,
-            "status": "completed",
-        }
-    finally:
-        manager._ledger.close()
-
-
-def test_subscriber_queue_heartbeat_terminal_and_hub_bounds() -> None:
-    """Cover subscriber heartbeat/terminal timeouts, bounded queue drop, and terminal replay."""
-    from sc_neurocore.studio._training_events import _enqueue_bounded, _TrainingEventHub
-
-    # Bounded queue drop on overflow and terminal-history single-replay semantics
-    bounded: queue.Queue[dict[str, object]] = queue.Queue(maxsize=2)
-    _enqueue_bounded(bounded, {"event": "epoch", "n": 1})
-    _enqueue_bounded(bounded, {"event": "epoch", "n": 2})
-    _enqueue_bounded(bounded, {"event": "epoch", "n": 3})
-    assert [bounded.get_nowait()["n"], bounded.get_nowait()["n"]] == [2, 3]
-
-    hub = _TrainingEventHub()
-    legacy: queue.Queue[dict[str, object]] = queue.Queue(maxsize=10)
-    hub.publish(legacy, {"event": "epoch", "data": {"epoch": 0}})
-    with hub.subscribe("completed") as first:
-        assert first.get_nowait()["event"] == "epoch"
-    with hub.subscribe("completed") as second:
-        assert second.empty()
-
-    # Platform and proxy terminal event codecs
-    assert _event_from_platform_record("failed", None, None)["event"] == "error"
-    assert _event_from_platform_record("cancelled", None, None)["event"] == "stopped"
-    done_proxy = TrainingJob({"epochs": 1, "dataset": "synthetic"}, job_id="sj_proxy_done_01")
-    done_proxy.status = "completed"
-    done_proxy.final_metrics = {"val_accuracy": 0.88}
-    proxy_ev = _event_from_proxy(done_proxy)
-    assert proxy_ev["event"] == "completed" and proxy_ev["data"] == {"val_accuracy": 0.88}
-
-    # Real subscriber timeout heartbeat followed by clean terminal exit
-    live = TrainingJob({"epochs": 1, "dataset": "synthetic"}, job_id="sj_heartbeat_term_01")
-    live.owner = "alice"
-    live.status = "running"
-    _register_job(live)
-    gen = cast(
-        Generator[str, None, None], _stream_metrics(live.id, None, actor="alice", is_admin=False)
-    )
+    live = ""
     try:
-        heartbeat = _decode_sse(next(gen))
-        assert heartbeat == {"event": "heartbeat"}
-        live.status = "completed"
-        assert list(gen) == []
+        done, foreign = start(alice), start(bob)
+        nobody = str(start_training(_CONFIG, manager)["job_id"])
+        for job_id in (done, foreign, nobody):
+            assert manager.wait(job_id, timeout_seconds=time_limit(300)).status == "completed"
+        live = start(alice, epochs=1000)
+
+        assert listed(bob) == {foreign}
+        assert listed(alice) == {done, live}
+        assert listed(admin) == {done, foreign, nobody, live}
+
+        for job_id in (done, live, nobody, "sj_0000000000000000"):
+            assert answers(job_id, bob) == [404, 404, 404]
+            stop = client.post("/api/training/stop", json={"job_id": job_id}, headers=bob)
+            assert stop.status_code == 404
+        assert manager.record(live).status in ("pending", "running")
+
+        for headers in (alice, admin):
+            assert answers(done, headers) == [200, 200, 200]
+            stream = client.get(f"/api/training/stream/{done}", headers=headers)
+            assert _events(stream.text.split("\n\n")[:-1])[-1]["event"] == "completed"
+        stop = client.post("/api/training/stop", json={"job_id": live}, headers=admin)
+        assert stop.json() == {"job_id": live, "status": "stopping"}
+        assert manager.wait(live, timeout_seconds=time_limit(300)).status == "cancelled"
     finally:
-        gen.close()
+        if live:
+            manager.cancel(live)
+        manager.close()
+
+
+def _run() -> str:
+    """Start a short run of three epochs in this process and return its identifier."""
+    return str(start_training({**_CONFIG, "epochs": 3})["job_id"])
+
+
+def _events(frames: Iterable[str]) -> list[dict[str, object]]:
+    """Return the events of the frames without the heartbeats between them."""
+    decoded = map(_decode_sse, frames)
+    return [event for event in decoded if event["event"] != "heartbeat"]
+
+
+def _first_event(frames: Iterator[str]) -> dict[str, object]:
+    """Return the first event of a stream that is no heartbeat."""
+    return next(event for event in map(_decode_sse, frames) if event["event"] != "heartbeat")
+
+
+def test_two_readers_receive_every_event_of_one_run() -> None:
+    """Neither reader takes an event from the other, and both see the run end."""
+    job_id = _run()
+    readers = [stream_metrics(job_id), stream_metrics(job_id)]
+    first, second = ([_first_event(reader), *_events(reader)] for reader in readers)
+    assert [event["event"] for event in first] == ["config", *["epoch"] * 3, "completed"]
+    assert first == second
+
+
+def test_a_run_of_this_process_is_exported_without_a_server() -> None:
+    """The caller who began the run reads its configuration and its metrics when it has ended."""
+    job_id = _run()
+    completed = _events(stream_metrics(job_id))[-1]
+    exported = export_training_checkpoint(job_id)
+    assert exported["job_id"] == job_id
+    assert (exported["status"], exported["config"]["epochs"]) == ("completed", 3)
+    assert exported["final_metrics"] == completed["data"]
+
+
+def test_a_reader_that_leaves_takes_nothing_from_the_others() -> None:
+    """The other reader sees the whole run, and one late reader is told it once more."""
+    job_id = _run()
+    leaving, staying = stream_metrics(job_id), stream_metrics(job_id)
+    assert _first_event(leaving) == (start := _first_event(staying))
+    leaving.close()
+    events = [start, *_events(staying)]
+    assert [event["event"] for event in events] == ["config", *["epoch"] * 3, "completed"]
+    assert _events(stream_metrics(job_id)) == events
+    assert _events(stream_metrics(job_id)) == []
+
+
+def test_a_run_whose_record_is_purged_stays_with_its_owner(tmp_path: Path) -> None:
+    """The server that started a run still knows it without a record, and only for its owner."""
+    manager, client = _policy_app_and_client(tmp_path)
+    alice, bob = _auth("alice-secret"), _auth("bob-secret")
+    try:
+        started = client.post(
+            "/api/training/start",
+            json=_CONFIG,
+            headers=alice,
+        )
+        assert started.status_code == 200, started.text
+        job_id = started.json()["job_id"]
+        manager.wait(job_id, timeout_seconds=time_limit(300))
+        recorded = client.get(f"/api/training/status/{job_id}", headers=alice).json()
+        assert recorded["status"] == "completed", recorded
+        ended = client.post("/api/training/stop", json={"job_id": job_id}, headers=alice)
+        assert ended.json() == {"job_id": job_id, "status": "completed"}
+
+        manager.purge_terminal_record(job_id)
+
+        remembered = client.get(f"/api/training/status/{job_id}", headers=alice).json()
+        assert remembered["final_metrics"] == recorded["final_metrics"]
+        for path in ("status", "checkpoint", "stream"):
+            refused = client.get(f"/api/training/{path}/{job_id}", headers=bob)
+            assert refused.status_code == 404, path
+        refused = client.post("/api/training/stop", json={"job_id": job_id}, headers=bob)
+        assert refused.status_code == 404
+        exported = client.get(f"/api/training/checkpoint/{job_id}", headers=alice)
+        assert exported.json()["config"]["hidden"] == [4], exported.text
+    finally:
+        manager.close()

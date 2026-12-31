@@ -52,23 +52,18 @@ def _get_registered_job(job_id: str) -> TrainingJob | None:
 
 def _training_job_accessible(
     job_id: str,
-    job_manager: StudioJobService | None = None,
+    job_manager: StudioJobService,
     *,
     actor: str | None = None,
     is_admin: bool = False,
 ) -> bool:
     """Return whether ``job_id`` refers to a training job accessible to ``actor``."""
-    if job_manager is not None:
-        try:
-            record = job_manager.record(job_id)
-        except KeyError:
-            record = None
-        if record is not None:
-            return is_training_run(record) and _owner_allowed(
-                record.owner, actor=actor, is_admin=is_admin
-            )
-    job = _get_registered_job(job_id)
-    return job is not None and _owner_allowed(job.owner, actor=actor, is_admin=is_admin)
+    try:
+        record = job_manager.record(job_id)
+    except KeyError:
+        job = _get_registered_job(job_id)
+        return job is not None and _owner_allowed(job.owner, actor=actor, is_admin=is_admin)
+    return is_training_run(record) and _owner_allowed(record.owner, actor=actor, is_admin=is_admin)
 
 
 def _start_training(
@@ -236,42 +231,22 @@ def _get_training_status(
 ) -> dict[str, Any]:
     """Return path-free status for a local job or persisted platform record."""
     job = _get_registered_job(job_id)
-    if job is None:
-        if job_manager is not None:
-            try:
-                record = job_manager.record(job_id)
-            except KeyError:
-                pass
-            else:
-                if not is_training_run(record) or not _owner_allowed(
-                    record.owner, actor=actor, is_admin=is_admin
-                ):
-                    return {"error": f"Job {job_id} not found"}
-                return _status_from_platform_record(
-                    record,
-                    evidence_summary=build_training_evidence_summary(
-                        record, job_manager.read_artifact
-                    ),
-                )
-        return {"error": f"Job {job_id} not found"}
     if job_manager is not None:
         try:
             record = job_manager.record(job_id)
         except KeyError:
-            if not _owner_allowed(job.owner, actor=actor, is_admin=is_admin):
+            pass
+        else:
+            if not is_training_run(record) or not _owner_allowed(
+                record.owner, actor=actor, is_admin=is_admin
+            ):
                 return {"error": f"Job {job_id} not found"}
-            return job._public_status()
-        if not is_training_run(record) or not _owner_allowed(
-            record.owner, actor=actor, is_admin=is_admin
-        ):
-            return {"error": f"Job {job_id} not found"}
-        _sync_proxy_job(job, record.status, record.error, record.result)
-        return _status_with_evidence_summary(
-            job._public_status(),
-            record,
-            build_training_evidence_summary(record, job_manager.read_artifact),
-        )
-    if not _owner_allowed(job.owner, actor=actor, is_admin=is_admin):
+            summary = build_training_evidence_summary(record, job_manager.read_artifact)
+            if job is None:
+                return _status_from_platform_record(record, evidence_summary=summary)
+            _sync_proxy_job(job, record.status, record.error, record.result)
+            return _status_with_evidence_summary(job._public_status(), record, summary)
+    if job is None or not _owner_allowed(job.owner, actor=actor, is_admin=is_admin):
         return {"error": f"Job {job_id} not found"}
     return job._public_status()
 
