@@ -389,16 +389,23 @@ def test_linux_concurrent_output_truncation_cannot_crash_the_public_recorder(
     )
 
 
-def test_a_leader_that_vanishes_during_the_read_counts_as_exited(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """``ESRCH`` from reading the leader's ``/proc`` stat means it exited, not a thread error."""
-    state = Path(f"/proc/{os.getpid()}/stat")
-    assert not _leader_exited(state)
+def test_a_leader_that_vanishes_during_the_read_counts_as_exited() -> None:
+    """``ESRCH`` from reading the leader's ``/proc`` stat means it exited, not a thread error.
 
-    def vanished(self: Path, encoding: str | None = None) -> str:
-        raise ProcessLookupError(3, "No such process")
-
-    monkeypatch.setattr(Path, "read_text", vanished)
-    assert _leader_exited(state)
+    A descriptor opened while the process lived keeps its ``stat`` file reachable, and reading it afterwards is refused.
+    """
+    leader = subprocess.Popen([sys.executable, "-c", "input()"], stdin=subprocess.PIPE)
+    descriptor = os.open(f"/proc/{leader.pid}/stat", os.O_RDONLY)
+    try:
+        state = Path(f"/proc/self/fd/{descriptor}")
+        assert not _leader_exited(state)
+        leader.communicate(b"\n")
+        assert state.exists()
+        with pytest.raises(ProcessLookupError):
+            state.read_text()
+        assert _leader_exited(state)
+    finally:
+        os.close(descriptor)
+        leader.kill()
+        leader.wait()
     assert _leader_exited(Path("/proc/0/absent-stat"))

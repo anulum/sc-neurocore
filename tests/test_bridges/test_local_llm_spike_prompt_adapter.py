@@ -17,12 +17,13 @@ from sc_neurocore.bridges.local_llm import (
     LocalLLMBridge,
     LocalLLMConfig,
     LocalLLMProvider,
-    LocalLLMResponse,
     SpikePromptAdapter,
 )
+from tests.test_bridges.local_llm_support import local_model
 
 
 def test_raster_summary_reports_density_and_top_neurons() -> None:
+    """The summary states the size, the density and the most active neurons by their labels."""
     raster = np.array(
         [
             [1, 0, 1],
@@ -40,48 +41,28 @@ def test_raster_summary_reports_density_and_top_neurons() -> None:
 
 
 def test_raster_summary_rejects_non_matrix() -> None:
+    """A raster needs one axis for time and one for neurons."""
     with pytest.raises(ValueError, match="shape"):
         SpikePromptAdapter.raster_summary(np.array([1, 0, 1], dtype=bool))
 
 
-def test_analyse_spike_raster_forwards_summary(monkeypatch: pytest.MonkeyPatch) -> None:
-    bridge = LocalLLMBridge(LocalLLMConfig(provider=LocalLLMProvider.CHAT_COMPLETIONS))
-    captured_prompt: dict[str, str] = {}
-    original_chat = bridge.chat
-
-    def fake_chat(
-        user_prompt: str,
-        *,
-        system_prompt: str | None = None,
-        model: str | None = None,
-        temperature: float | None = None,
-        max_tokens: int | None = None,
-    ) -> LocalLLMResponse:
-        del system_prompt, model, temperature, max_tokens
-        captured_prompt["text"] = user_prompt
-        return original_chat("test-response")
-
-    def fake_post(_payload: dict[str, object]) -> dict[str, object]:
-        return {
-            "model": "local-chat",
-            "choices": [
-                {"message": {"role": "assistant", "content": "analysis"}, "finish_reason": "stop"}
-            ],
-            "usage": {},
-        }
-
-    monkeypatch.setattr(bridge, "_post_json", fake_post)
-    monkeypatch.setattr(bridge, "chat", fake_chat)
+def test_analyse_spike_raster_forwards_summary() -> None:
+    """The model receives the question together with the summary of the raster."""
+    answer = {
+        "model": "local-chat",
+        "choices": [{"message": {"role": "assistant", "content": "analysis"}}],
+        "usage": {},
+    }
     raster = np.array([[1, 0], [0, 1], [1, 1]], dtype=bool)
-    result = LocalLLMBridge.analyse_spike_raster(
-        bridge,
-        raster,
-        question="Describe this activity.",
-        neuron_labels=["x", "y"],
-    )
+    with local_model(answer) as model:
+        config = LocalLLMConfig(base_url=model.base_url, provider=LocalLLMProvider.CHAT_COMPLETIONS)
+        result = LocalLLMBridge(config).analyse_spike_raster(
+            raster, question="Describe this activity.", neuron_labels=["x", "y"]
+        )
     assert result.text == "analysis"
-    assert "Describe this activity." in captured_prompt["text"]
-    assert "Spike summary:" in captured_prompt["text"]
+    [prompt] = model.prompts
+    assert prompt.startswith("Describe this activity.")
+    assert SpikePromptAdapter.raster_summary(raster, neuron_labels=["x", "y"]) in prompt
 
 
 def test_summarise_rates_handles_empty_input() -> None:

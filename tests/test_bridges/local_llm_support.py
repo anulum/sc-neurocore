@@ -6,32 +6,80 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Local LLM HTTP response test support
 
-"""HTTP response helpers shared by local-LLM transport tests."""
+"""A language model server on the loopback address, for the tests of the bridge that asks it."""
 
 from __future__ import annotations
 
-import pytest
+import json
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any
 
 
-class _FakeHTTPResponse:
-    """Provide the response context-manager contract used by ``urlopen``."""
+@dataclass
+class LocalModel:
+    """What a running server is reached by and what it was asked.
 
-    def __init__(self, body: bytes) -> None:
-        self._body = body
+    Attributes
+    ----------
+    base_url : str
+        Address of the server.
+    requests : list
+        Path and decoded body of each request, in order.
+    """
 
-    def __enter__(self) -> _FakeHTTPResponse:
-        return self
+    base_url: str
+    requests: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
 
-    def __exit__(self, *_exc: object) -> None:
-        return None
-
-    def read(self, size: int = -1) -> bytes:
-        """Return the configured response body, optionally bounded by ``size``."""
-        if size < 0:
-            return self._body
-        return self._body[:size]
+    @property
+    def prompts(self) -> list[str]:
+        """The user's text of each request."""
+        return [body["messages"][-1]["content"] for _, body in self.requests]
 
 
-def _patch_urlopen(monkeypatch: pytest.MonkeyPatch, handler: object) -> None:
-    """Replace the local-LLM module's HTTP transport for one test."""
-    monkeypatch.setattr("sc_neurocore.bridges.local_llm.urlopen", handler)
+@contextmanager
+def local_model(answer: object, *, status: int = 200) -> Iterator[LocalModel]:
+    """Serve one answer to every request until the block ends.
+
+    Parameters
+    ----------
+    answer : object
+        The body: bytes as they are, anything else as JSON.
+    status : int
+        HTTP status of the answer.
+
+    Yields
+    ------
+    LocalModel
+        The address and the requests so far.
+    """
+    body = answer if isinstance(answer, bytes) else json.dumps(answer).encode("utf-8")
+
+    class _Handler(BaseHTTPRequestHandler):
+        def do_POST(self) -> None:
+            asked = self.rfile.read(int(self.headers["Content-Length"]))
+            model.requests.append((self.path, json.loads(asked)))
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, format: str, *args: object) -> None:
+            del format, args
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), _Handler) as server:
+        model = LocalModel(f"http://127.0.0.1:{server.server_port}")
+        thread = threading.Thread(target=server.serve_forever, args=(0.02,))
+        thread.start()
+        try:
+            yield model
+        finally:
+            server.shutdown()
+            thread.join()
+
+
+__all__ = ["LocalModel", "local_model"]

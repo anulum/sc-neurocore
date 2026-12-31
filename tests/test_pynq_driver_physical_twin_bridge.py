@@ -10,13 +10,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
-from typing import Literal
 import numpy as np
 import pytest
 from sc_neurocore.drivers.physical_twin import (
     PhysicalTwinBridge,
 )
+from tests.physical_twin_support import hardware_twin
 
 
 class TestPhysicalTwinBridge:
@@ -44,57 +43,20 @@ class TestPhysicalTwinBridge:
         assert seq_a == seq_b
         assert all(np.isfinite(value) for value in seq_a)
 
-    def test_tcp_mode_uses_json_line_contract(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_tcp_mode_uses_json_line_contract(self) -> None:
         """TCP mode sends and reads one JSON line per step."""
-        writes: list[bytes] = []
+        default = PhysicalTwinBridge(mode="TCP")
+        assert (default.ip, default.port) == ("192.168.2.99", 5000)
+        assert default.connected is False
+        with hardware_twin(b'{"v_mem": 0.875}\n') as twin:
+            bridge = PhysicalTwinBridge(ip="127.0.0.1", port=twin.port, mode="TCP")
+            assert bridge.sync_step(0.5, 1) == pytest.approx(0.875)
+            assert bridge.sync_step(0.25, 0) == pytest.approx(0.875)
+        assert twin.received == [b'{"spike":1,"v_mem":0.5}\n', b'{"spike":0,"v_mem":0.25}\n']
 
-        class FakeSocket:
-            def __enter__(self) -> FakeSocket:
-                return self
-
-            def __exit__(self, exc_type: object, exc: object, tb: object) -> Literal[False]:
-                return False
-
-            def sendall(self, data: bytes) -> None:
-                writes.append(data)
-
-            def makefile(self, mode: str, encoding: str) -> Iterator[str]:
-                assert mode == "r"
-                assert encoding == "utf-8"
-                return iter(['{"v_mem": 0.875}\n'])
-
-        def fake_create_connection(address: tuple[str, int], timeout: float) -> FakeSocket:
-            assert address == ("192.168.2.99", 5000)
-            assert timeout == 0.25
-            return FakeSocket()
-
-        monkeypatch.setattr("socket.create_connection", fake_create_connection)
-        bridge = PhysicalTwinBridge(mode="TCP", timeout_s=0.25)  # expires: only read back
-
-        assert bridge.connected is False
-        assert bridge.sync_step(0.5, 1) == pytest.approx(0.875)
-        assert writes == [b'{"spike":1,"v_mem":0.5}\n']
-
-    def test_tcp_mode_rejects_malformed_hardware_reply(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_tcp_mode_rejects_malformed_hardware_reply(self) -> None:
         """A hardware reply without v_mem is rejected."""
-
-        class FakeSocket:
-            def __enter__(self) -> FakeSocket:
-                return self
-
-            def __exit__(self, exc_type: object, exc: object, tb: object) -> Literal[False]:
-                return False
-
-            def sendall(self, data: bytes) -> None:
-                pass
-
-            def makefile(self, mode: str, encoding: str) -> Iterator[str]:
-                return iter(["{}\n"])
-
-        monkeypatch.setattr("socket.create_connection", lambda *_args, **_kwargs: FakeSocket())
-        bridge = PhysicalTwinBridge(mode="TCP")
-
-        with pytest.raises(ValueError, match="missing numeric 'v_mem'"):
-            bridge.sync_step(0.5, 0)
+        with hardware_twin(b"{}\n") as twin:
+            bridge = PhysicalTwinBridge(ip="127.0.0.1", port=twin.port, mode="TCP")
+            with pytest.raises(ValueError, match="missing numeric 'v_mem'"):
+                bridge.sync_step(0.5, 0)

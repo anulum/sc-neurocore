@@ -10,7 +10,6 @@
 
 from __future__ import annotations
 
-import pytest
 
 import numpy as np
 from sc_neurocore.bridges.local_llm import (
@@ -25,6 +24,7 @@ from sc_neurocore.explainability.explainability import (
     SpikeDecision,
     SpikeDecisionTree,
 )
+from tests.test_bridges.local_llm_support import local_model
 
 
 class TestNaturalLanguageExplainer:
@@ -75,21 +75,18 @@ class TestNaturalLanguageExplainer:
         text = NaturalLanguageExplainer.explain_sensitivity(results)
         assert "flip" in text
 
-    def test_explain_node_with_local_llm(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_explain_node_with_local_llm(self) -> None:
         """A local model rewrites a node's base explanation."""
         tree = SpikeDecisionTree()
         bs = np.ones(100, dtype=np.uint8)
         node = tree.add_decision("n0", bs, threshold=50)
-        bridge = LocalLLMBridge(LocalLLMConfig(provider=LocalLLMProvider.CHAT_COMPLETIONS))
-
-        def fake_chat(user_prompt: str, **_kwargs: object) -> object:
-            assert "Base explanation:" in user_prompt
-
-            class _Resp:
-                text = "Local rewrite"
-
-            return _Resp()
-
-        monkeypatch.setattr(bridge, "chat", fake_chat)
-        text = NaturalLanguageExplainer.explain_node_with_local_llm(node, bridge=bridge)
+        with local_model({"choices": [{"message": {"content": "Local rewrite"}}]}) as model:
+            config = LocalLLMConfig(
+                base_url=model.base_url, provider=LocalLLMProvider.CHAT_COMPLETIONS
+            )
+            text = NaturalLanguageExplainer.explain_node_with_local_llm(
+                node, bridge=LocalLLMBridge(config)
+            )
+        [prompt] = model.prompts
+        assert "Base explanation:" in prompt
         assert text == "Local rewrite"

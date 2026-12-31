@@ -10,9 +10,7 @@
 
 from __future__ import annotations
 
-import io
-from email.message import Message
-from urllib.error import HTTPError, URLError
+import socket
 
 import pytest
 
@@ -22,102 +20,69 @@ from sc_neurocore.bridges.local_llm import (
     LocalLLMError,
     LocalLLMProvider,
 )
-from tests.test_bridges.local_llm_support import _FakeHTTPResponse, _patch_urlopen
-from tools.host_limits import time_limit
+from tests.test_bridges.local_llm_support import local_model
 
 
-def test_post_json_timeout_raises_local_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A model that does not answer in time is reported as an error of the bridge."""
-    bridge = LocalLLMBridge(
-        LocalLLMConfig(provider=LocalLLMProvider.OLLAMA, timeout_sec=time_limit(300))
-    )
-
-    def fake_urlopen(*_args: object, **_kwargs: object) -> object:
-        raise TimeoutError("slow local model")
-
-    _patch_urlopen(monkeypatch, fake_urlopen)
-    with pytest.raises(LocalLLMError, match="timed out"):
-        bridge._post_json({"model": "llama3:latest", "messages": []})
+def _ollama(base_url: str) -> LocalLLMBridge:
+    """Return a bridge to an Ollama server at an address."""
+    return LocalLLMBridge(LocalLLMConfig(base_url=base_url, provider=LocalLLMProvider.OLLAMA))
 
 
-def test_post_json_rejects_non_http_scheme() -> None:
-    """An address that is no HTTP address is refused."""
-    bridge = LocalLLMBridge(
-        LocalLLMConfig(
-            base_url="file:///tmp/local-model.sock", provider=LocalLLMProvider.CHAT_COMPLETIONS
+def test_a_model_that_never_answers_raises_local_error() -> None:
+    """A model that takes the connection and does not answer in time is an error of the bridge."""
+    with socket.create_server(("127.0.0.1", 0)) as silent:
+        config = LocalLLMConfig(
+            base_url=f"http://127.0.0.1:{silent.getsockname()[1]}",
+            provider=LocalLLMProvider.OLLAMA,
+            timeout_sec=0.2,  # expires: the server never answers
         )
+        with pytest.raises(LocalLLMError, match="timed out"):
+            LocalLLMBridge(config).chat("hello")
+
+
+def test_a_non_http_scheme_is_rejected() -> None:
+    """An address that is no HTTP address is refused."""
+    config = LocalLLMConfig(
+        base_url="file:///tmp/local-model.sock", provider=LocalLLMProvider.CHAT_COMPLETIONS
     )
     with pytest.raises(LocalLLMError, match="http or https"):
-        bridge._post_json({"model": "local-chat", "messages": []})
+        LocalLLMBridge(config).chat("hello")
 
 
-def test_post_json_rejects_non_loopback_host() -> None:
+def test_a_non_loopback_host_is_rejected() -> None:
     """A model on another machine is refused."""
-    bridge = LocalLLMBridge(
-        LocalLLMConfig(base_url="http://10.0.0.5:11434", provider=LocalLLMProvider.OLLAMA)
-    )
     with pytest.raises(LocalLLMError, match="loopback-local"):
-        bridge._post_json({"model": "llama3:latest", "messages": []})
+        _ollama("http://10.0.0.5:11434").chat("hello")
 
 
-def test_post_json_returns_decoded_object(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A successful POST decodes and returns the JSON object body."""
-    bridge = LocalLLMBridge(LocalLLMConfig(provider=LocalLLMProvider.OLLAMA))
-
-    def fake_urlopen(*_args: object, **_kwargs: object) -> _FakeHTTPResponse:
-        return _FakeHTTPResponse(b'{"message": {"content": "ok"}}')
-
-    _patch_urlopen(monkeypatch, fake_urlopen)
-
-    assert bridge._post_json({"model": "m", "messages": []}) == {"message": {"content": "ok"}}
+def test_a_successful_answer_is_returned_as_the_decoded_object() -> None:
+    """The result keeps the whole JSON object that the server sent."""
+    with local_model({"message": {"content": "ok"}}) as model:
+        result = _ollama(model.base_url).chat("hello")
+    assert result.raw == {"message": {"content": "ok"}}
 
 
-def test_post_json_wraps_http_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    """An HTTPError is surfaced as a LocalLLMError including the response body."""
-    bridge = LocalLLMBridge(LocalLLMConfig(provider=LocalLLMProvider.OLLAMA))
-
-    def fake_urlopen(*_args: object, **_kwargs: object) -> object:
-        headers = Message()
-        raise HTTPError(
-            "http://127.0.0.1",
-            500,
-            "boom",
-            headers,
-            io.BytesIO(b"server detail"),
-        )
-
-    _patch_urlopen(monkeypatch, fake_urlopen)
-
-    with pytest.raises(LocalLLMError, match="HTTP error 500: server detail"):
-        bridge._post_json({"model": "m", "messages": []})
+def test_an_http_error_carries_the_answer_of_the_server() -> None:
+    """A failed request is reported with its status and what the server said."""
+    with (
+        local_model(b"server detail", status=500) as model,
+        pytest.raises(LocalLLMError, match="HTTP error 500: server detail"),
+    ):
+        _ollama(model.base_url).chat("hello")
 
 
-def test_post_json_wraps_url_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A URLError is surfaced as an endpoint-unavailable LocalLLMError."""
-    bridge = LocalLLMBridge(LocalLLMConfig(provider=LocalLLMProvider.OLLAMA))
-
-    def fake_urlopen(*_args: object, **_kwargs: object) -> object:
-        raise URLError("connection refused")
-
-    _patch_urlopen(monkeypatch, fake_urlopen)
-
-    with pytest.raises(LocalLLMError, match="endpoint unavailable: connection refused"):
-        bridge._post_json({"model": "m", "messages": []})
+def test_a_refused_connection_is_an_unavailable_endpoint() -> None:
+    """A port that is taken and does not listen refuses the connection."""
+    with socket.socket() as taken:
+        taken.bind(("127.0.0.1", 0))
+        with pytest.raises(LocalLLMError, match="endpoint unavailable: .*refused"):
+            _ollama(f"http://127.0.0.1:{taken.getsockname()[1]}").chat("hello")
 
 
-def test_post_json_rejects_invalid_json(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A non-JSON body is rejected as invalid JSON."""
-    bridge = LocalLLMBridge(LocalLLMConfig(provider=LocalLLMProvider.OLLAMA))
-    _patch_urlopen(monkeypatch, lambda *_args, **_kwargs: _FakeHTTPResponse(b"not json"))
-
-    with pytest.raises(LocalLLMError, match="invalid JSON"):
-        bridge._post_json({"model": "m", "messages": []})
-
-
-def test_post_json_rejects_non_object_json(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A JSON array body is rejected because a JSON object is required."""
-    bridge = LocalLLMBridge(LocalLLMConfig(provider=LocalLLMProvider.OLLAMA))
-    _patch_urlopen(monkeypatch, lambda *_args, **_kwargs: _FakeHTTPResponse(b"[1, 2, 3]"))
-
-    with pytest.raises(LocalLLMError, match="non-object JSON"):
-        bridge._post_json({"model": "m", "messages": []})
+@pytest.mark.parametrize(
+    ("body", "reason"), [(b"not json", "invalid JSON"), (b"[1, 2, 3]", "non-object JSON")]
+)
+def test_an_answer_that_is_no_json_object_is_rejected(body: bytes, reason: str) -> None:
+    """Text that is no JSON and JSON that is no object are both refused."""
+    with local_model(body) as model, pytest.raises(LocalLLMError, match=reason):
+        _ollama(model.base_url).chat("hello")

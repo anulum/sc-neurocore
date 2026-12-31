@@ -10,7 +10,6 @@
 
 from __future__ import annotations
 
-import pytest
 
 from sc_neurocore.bridges.local_llm import (
     LocalLLMBridge,
@@ -20,6 +19,7 @@ from sc_neurocore.bridges.local_llm import (
 from sc_neurocore.explainability.explainability import (
     ExplainabilityEngine,
 )
+from tests.test_bridges.local_llm_support import local_model
 
 
 class TestEngineIntegration:
@@ -45,27 +45,23 @@ class TestEngineIntegration:
         engine.explain_spike("n0", 32768, 64, 20)
         assert engine.symbolic.length == 1
 
-    def test_explain_spike_with_local_llm(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_explain_spike_with_local_llm(self) -> None:
         """A local model rewrites the base explanation of a spike."""
         engine = ExplainabilityEngine(seed=0xACE1)
-        bridge = LocalLLMBridge(LocalLLMConfig(provider=LocalLLMProvider.CHAT_COMPLETIONS))
-
-        def fake_chat(user_prompt: str, **_kwargs: object) -> object:
-            assert "Base explanation:" in user_prompt
-
-            class _Resp:
-                text = "Enhanced local explanation"
-
-            return _Resp()
-
-        monkeypatch.setattr(bridge, "chat", fake_chat)
-        node, text = engine.explain_spike_with_local_llm(
-            "n0",
-            32768,
-            64,
-            20,
-            bridge=bridge,
-        )
+        answer = {"choices": [{"message": {"content": "Enhanced local explanation"}}]}
+        with local_model(answer) as model:
+            config = LocalLLMConfig(
+                base_url=model.base_url, provider=LocalLLMProvider.CHAT_COMPLETIONS
+            )
+            node, text = engine.explain_spike_with_local_llm(
+                "n0",
+                32768,
+                64,
+                20,
+                bridge=LocalLLMBridge(config),
+            )
+        [prompt] = model.prompts
+        assert "Base explanation:" in prompt
         assert node.neuron_id == "n0"
         assert text == "Enhanced local explanation"
         lst = engine.symbolic.to_list()

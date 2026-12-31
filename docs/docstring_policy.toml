@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7190
+expected_file_count = 7194
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -15071,6 +15071,22 @@ rationale = "Answers public HTTPS addresses on this machine for the tests of too
 [[file]]
 path = "tests/test_schema_validator_format_parity.py"
 rationale = "Holds the two formats of a schema to the same content."
+
+[[file]]
+path = "tests/test_bridges/test_local_llm_spike_prompt_adapter.py"
+rationale = "Checks the summary of a spike raster and that a local model receives it with the question."
+
+[[file]]
+path = "tests/test_bridges/test_local_llm_chat_responses.py"
+rationale = "Checks what the bridge asks a local model server and how it reads the answer."
+
+[[file]]
+path = "tests/test_physical_twin_tcp.py"
+rationale = "Holds the hardware twin bridge to its line protocol and to its state after each failure."
+
+[[file]]
+path = "tests/physical_twin_support.py"
+rationale = "Runs a hardware twin on the loopback address that answers one line for each line."
 
 [[file]]
 path = "tests/test_layers/test_vectorized_layer_validation.py"
