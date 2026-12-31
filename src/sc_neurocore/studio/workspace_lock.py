@@ -148,6 +148,36 @@ def name_fits(name: str) -> bool:
     )
 
 
+def entry_path(root: Path, entry: str) -> Path:
+    """Return the path of one direct entry of a folder, and of nothing else.
+
+    The names of workspaces are checked where they arrive. Every path that is made of one is
+    checked here again, so a caller that forgot the first check cannot leave the folder.
+
+    Parameters
+    ----------
+    root : Path
+        The folder.
+    entry : str
+        Name of a file or folder in it.
+
+    Returns
+    -------
+    Path
+        The absolute path, without a look at the disk. It is that of a link and not of its target.
+
+    Raises
+    ------
+    ValueError
+        The name is empty, leads out of the folder or into one of its folders.
+    """
+    folder = os.path.abspath(root)
+    path = os.path.normpath(os.path.join(folder, entry))
+    if not path.startswith(os.path.join(folder, "")) or os.path.dirname(path) != folder:
+        raise ValueError("Invalid workspace name")
+    return Path(path)
+
+
 def lock_path(root: Path, name: str) -> Path:
     """Return the lock database of one workspace under a project root.
 
@@ -177,7 +207,7 @@ def lock_path(root: Path, name: str) -> Path:
         or any(ord(ch) < 32 or ord(ch) == 127 for ch in name)
     ):
         raise ValueError("Invalid workspace name")
-    return root / LOCK_DIR / f"{name}{LOCK_SUFFIX}"
+    return entry_path(root / LOCK_DIR, f"{name}{LOCK_SUFFIX}")
 
 
 @dataclass
@@ -305,6 +335,7 @@ __all__ = [
     "LOCK_SUFFIX",
     "WorkspaceLockTimeout",
     "WorkspaceLockUnavailable",
+    "entry_path",
     "lock_path",
     "workspace_lock",
 ]

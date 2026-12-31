@@ -36,6 +36,7 @@ from uuid import uuid4
 from sc_neurocore.studio.workspace_lock import (
     LOCK_DIR,
     MAX_FILE_NAME_BYTES,
+    entry_path,
     lock_path,
     name_fits,
 )
@@ -345,7 +346,7 @@ def delete_workspace(
     """
     lock_path(store.root, name)
     candidate_dir = store.workspace_dir(name)
-    legacy_file = store.root / f"{name}.json"
+    legacy_file = entry_path(store.root, f"{name}.json")
     if not candidate_dir.is_dir() and not legacy_file.is_file():
         raise KeyError(name)
     with store.lock(name):
@@ -361,9 +362,11 @@ def delete_workspace(
         stamp = f"{name}.{int(store.now() * 1000)}-"
         # A long name leaves room for fewer digits; the time and the lock tell deletions apart.
         room = MAX_FILE_NAME_BYTES - len(os.fsencode(stamp))
-        destination = trash / f"{stamp}{uuid4().hex[:room]}"
+        destination = entry_path(trash, f"{stamp}{uuid4().hex[:room]}")
         if legacy_file.is_file():
-            write_atomic(store.root / LOCK_DIR / f"{name}{LEGACY_RETIRE_SUFFIX}", "retired\n")
+            write_atomic(
+                entry_path(store.root / LOCK_DIR, f"{name}{LEGACY_RETIRE_SUFFIX}"), "retired\n"
+            )
         source.rename(destination)
         return destination
 
@@ -481,7 +484,7 @@ def restore_workspace(
     """
     clean_token = validate_trash_token(token)
     trash_root = (store.root / TRASH_DIR).resolve()
-    source = store.root / TRASH_DIR / clean_token
+    source = entry_path(store.root / TRASH_DIR, clean_token)
     if source.is_symlink() or not source.is_dir() or source.resolve().parent != trash_root:
         raise KeyError(clean_token)
     name, _, _stamp = clean_token.rpartition(".")

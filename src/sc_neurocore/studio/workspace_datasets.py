@@ -26,6 +26,7 @@ from sc_neurocore.studio.platform.recording_artifact import (
 from sc_neurocore.studio.project import _safe_name, _store
 from sc_neurocore.studio.project_dataset_record import DatasetApproval, ProjectDataset
 from sc_neurocore.studio.recording_request import EventRecordingKind
+from sc_neurocore.studio.workspace_lock import entry_path
 from sc_neurocore.studio.workspace_schema import dump_canonical, write_atomic
 from sc_neurocore.studio.workspace_store import WorkspaceConflict, WorkspaceStore
 
@@ -202,7 +203,7 @@ def publish_project_dataset(
         _flush_directory(workspace)
         actor_root = _directory(datasets / actor_key, create=True)
         _flush_directory(datasets)
-        target = actor_root / identity
+        target = entry_path(actor_root, identity)
         if target.exists() or target.is_symlink():
             existing = _read_record(_directory(target))
             if (
@@ -290,7 +291,7 @@ def _selected_dataset(
         try:
             base = _directory(workspace / "datasets")
             actor_root = _directory(base / sha256(actor.encode()).hexdigest())
-            path = _directory(actor_root / dataset_id)
+            path = _directory(entry_path(actor_root, dataset_id))
         except FileNotFoundError:
             raise KeyError(dataset_id) from None
         yield store, name, path

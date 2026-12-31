@@ -61,6 +61,7 @@ from sc_neurocore.studio.workspace_lifecycle import (
 from sc_neurocore.studio.workspace_lock import (
     DEFAULT_LOCK_TIMEOUT,
     LOCK_DIR,
+    entry_path,
     lock_path,
     workspace_lock,
 )
@@ -378,21 +379,21 @@ class WorkspaceStore:
 
     def workspace_dir(self, name: str) -> Path:
         """Return the directory holding one workspace's revisions and head."""
-        return self._root / name
+        return entry_path(self._root, name)
 
     def now(self) -> float:
         """Return this store's clock, so collaborators stamp the same time."""
         return float(self._clock())
 
     def _revision_path(self, name: str, revision: int) -> Path:
-        return self.workspace_dir(name) / REVISIONS_DIR / f"{revision}.json"
+        return entry_path(self.workspace_dir(name) / REVISIONS_DIR, f"{revision}.json")
 
     def _head_path(self, name: str) -> Path:
         return self.workspace_dir(name) / HEAD_FILE
 
     def _legacy_path(self, name: str) -> Path:
         """Return where the pre-revision store kept this workspace."""
-        return self._root / f"{name}{LEGACY_SUFFIX}"
+        return entry_path(self._root, f"{name}{LEGACY_SUFFIX}")
 
     def adopt_legacy(self, name: str) -> bool:
         """Bring a pre-revision workspace file into the revision layout.
@@ -451,7 +452,7 @@ class WorkspaceStore:
             The document, or None when a head replaced the file, a deletion retired it, or
             there is no file that can be read as a workspace.
         """
-        if (self._root / LOCK_DIR / f"{name}{LEGACY_RETIRE_SUFFIX}").exists():
+        if entry_path(self._root / LOCK_DIR, f"{name}{LEGACY_RETIRE_SUFFIX}").exists():
             return None
         if self._head_path(name).is_file() or not self._legacy_path(name).is_file():
             return None

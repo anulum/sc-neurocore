@@ -27,7 +27,7 @@ from sc_neurocore.studio import project as project_module
 from sc_neurocore.studio import workspace_lock as lock_module
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.platform import StudioRuntimeSettings
-from sc_neurocore.studio.workspace_lock import LOCK_DIR, lock_path, workspace_lock
+from sc_neurocore.studio.workspace_lock import LOCK_DIR, entry_path, lock_path, workspace_lock
 from sc_neurocore.studio.workspace_store import TRASH_DIR, WorkspaceStore
 from sc_neurocore.studio.project_paths import PROJECT_ROOT_ENV
 
@@ -128,6 +128,30 @@ def test_reserved_dot_names_and_control_chars_refused_in_name_and_lock(
     assert not projects.exists() or list(projects.iterdir()) == []
     with pytest.raises(ValueError):
         lock_path(tmp_path, bad_name)
+
+
+@pytest.mark.parametrize("bad_name", ["", ".", "..", "../out", "/out", "a/b", "a/../../out"])
+def test_a_name_that_leaves_the_folder_gives_no_path(tmp_path: Path, bad_name: str) -> None:
+    """A name that nobody checked before still cannot name anything but a direct entry."""
+    root = tmp_path / "projects"
+    store = WorkspaceStore(root=root)
+    with pytest.raises(ValueError, match="^Invalid workspace name$"):
+        entry_path(root, bad_name)
+    with pytest.raises(ValueError, match="^Invalid workspace name$"):
+        store.workspace_dir(bad_name)
+    assert list(root.iterdir()) == []
+    assert not (tmp_path / "out").exists()
+
+
+def test_a_path_names_the_link_and_not_its_target(tmp_path: Path) -> None:
+    """The checks for links need the link: its target must not take its place."""
+    root = tmp_path / "projects"
+    store = WorkspaceStore(root=root)
+    (tmp_path / "outside").mkdir()
+    (root / "linked").symlink_to(tmp_path / "outside")
+    assert store.workspace_dir("linked") == root / "linked"
+    assert store.workspace_dir("linked").is_symlink()
+    assert entry_path(root, "Študovňa ..") == root / "Študovňa .."
 
 
 def test_delete_locks_or_trash_cannot_destroy_workspace_locking(

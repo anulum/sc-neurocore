@@ -81608,6 +81608,29 @@ bool
     Whether the name keeps to :data:`MAX_WORKSPACE_NAME_LENGTH` characters and
     :data:`MAX_WORKSPACE_NAME_BYTES` bytes. A letter outside ASCII takes two to four bytes.
 
+### Function `entry_path(root, entry)`
+Return the path of one direct entry of a folder, and of nothing else.
+
+The names of workspaces are checked where they arrive. Every path that is made of one is
+checked here again, so a caller that forgot the first check cannot leave the folder.
+
+Parameters
+----------
+root : Path
+    The folder.
+entry : str
+    Name of a file or folder in it.
+
+Returns
+-------
+Path
+    The absolute path, without a look at the disk. It is that of a link and not of its target.
+
+Raises
+------
+ValueError
+    The name is empty, leads out of the folder or into one of its folders.
+
 ### Function `lock_path(root, name)`
 Return the lock database of one workspace under a project root.
 
