@@ -17,6 +17,7 @@ import subprocess
 from pathlib import Path
 from typing import Any, cast
 
+import pytest
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -160,38 +161,100 @@ def test_release_workflow_emits_frontend_sbom_uses_runner_temp_and_verifies_bund
     assert "sbom-studio-frontend.json" in notes_run
     assert "$RUNNER_TEMP/release_notes.md" in notes_run
 
-    # Execute the privileged release job's real bundle verification step against valid & tampered bundles
-    verify_script = _step(jobs["release"], "Verify staged release bundle")["run"]
-    bundle = tmp_path / "release-bundle"
+
+NOTES = "release_notes.md"
+SBOM = "sbom-studio-frontend.json"
+SUMS = "SHA256SUMS"
+
+
+def _verified_bundle(root: Path, files: dict[str, bytes]) -> tuple[int, str, str]:
+    """Run the check of the staged files, as the release job does before it attaches them.
+
+    Parameters
+    ----------
+    root : Path
+        Empty folder for the staged files and the output of the step.
+    files : dict[str, bytes]
+        Name and content of each staged file.
+
+    Returns
+    -------
+    tuple[int, str, str]
+        Exit status, error text and the output that names the files to attach.
+    """
+    step = _step(_load_workflow("release.yml")["jobs"]["release"], "Verify staged release bundle")
+    bundle = root / step["working-directory"]
     bundle.mkdir()
-    sample = bundle / "sbom-studio-frontend.json"
-    sample.write_bytes(b'{"bomFormat":"CycloneDX"}\n')
-    digest = hashlib.sha256(sample.read_bytes()).hexdigest()
-    (bundle / "release_notes.md").write_text("# Release\n", encoding="utf-8")
-    (bundle / "SHA256SUMS").write_text(f"{digest}  sbom-studio-frontend.json\n", encoding="utf-8")
-
-    ok = subprocess.run(
-        ["bash", "-euo", "pipefail", "-c", verify_script],
-        cwd=tmp_path,
-        env={"PATH": os.environ["PATH"], "GITHUB_OUTPUT": str(tmp_path / "out_ok")},
+    for name, content in files.items():
+        (bundle / name).write_bytes(content)
+    output = root / "output"
+    output.touch()
+    done = subprocess.run(
+        ["bash", "-euo", "pipefail", "-c", step["run"]],
+        cwd=bundle,
+        env={"PATH": os.environ["PATH"], "GITHUB_OUTPUT": str(output)},
         capture_output=True,
         text=True,
         check=False,
     )
-    assert ok.returncode == 0, ok.stderr
-    assert "release-bundle/sbom-studio-frontend.json" in (tmp_path / "out_ok").read_text("utf-8")
+    return done.returncode, done.stderr, output.read_text(encoding="utf-8")
 
-    # Tamper 1 byte -> verification must fail closed
-    sample.write_bytes(b'{"bomFormat":"TAMPERED!"}\n')
-    bad = subprocess.run(
-        ["bash", "-euo", "pipefail", "-c", verify_script],
-        cwd=tmp_path,
-        env={"PATH": os.environ["PATH"], "GITHUB_OUTPUT": str(tmp_path / "out_bad")},
-        capture_output=True,
-        text=True,
-        check=False,
+
+def _staged(name: str = SBOM, content: bytes = b'{"bomFormat":"CycloneDX"}\n') -> dict[str, bytes]:
+    """Return the staged files of a release with one attachment and its checksum."""
+    line = f"{hashlib.sha256(content).hexdigest()}  {name}\n"
+    files = {NOTES: b"# Release\n", SUMS: line.encode()}
+    return files if "/" in name else {**files, name: content}
+
+
+def test_the_release_attaches_the_files_that_its_checksums_name(tmp_path: Path) -> None:
+    """A complete set of staged files passes, and the step names each file of the manifest."""
+    status, error, output = _verified_bundle(tmp_path, _staged("sc_neurocore-5.0.0+cpu.tar.gz"))
+    assert (status, error) == (0, "")
+    assert output == (
+        "files<<RELEASE_ATTACHMENTS\n"
+        "release-bundle/sc_neurocore-5.0.0+cpu.tar.gz\n"
+        "RELEASE_ATTACHMENTS\n"
     )
-    assert bad.returncode != 0
+
+
+@pytest.mark.parametrize(
+    ("files", "message"),
+    [
+        ({**_staged(), SBOM: b'{"bomFormat":"TAMPERED!"}\n'}, "did NOT match"),
+        ({**_staged(), SUMS: _staged()[SUMS] + b"no checksum\n"}, "attachment name: no checksum"),
+        ({**_staged(), NOTES: b""}, "missing staged release notes"),
+        ({**_staged(), SUMS: b""}, "missing staged checksum manifest"),
+        ({NOTES: b"# Release\n", SUMS: _staged()[SUMS]}, "No such file"),
+        (_staged("empty.json", b""), "empty staged attachment: ./empty.json"),
+        (_staged("../outside.json"), "attachment name: ../outside.json"),
+        (_staged("folder/inside.json"), "attachment name: folder/inside.json"),
+        (_staged("two..dots.json"), "attachment name: two..dots.json"),
+        (_staged(".hidden.json"), "attachment name: .hidden.json"),
+        (_staged("two words.json"), "attachment name: two words.json"),
+    ],
+    ids=[
+        "tampered",
+        "broken-line",
+        "no-notes",
+        "no-manifest",
+        "missing",
+        "empty",
+        "above",
+        "below",
+        "two-dots",
+        "hidden",
+        "blank",
+    ],
+)
+def test_staged_files_that_differ_from_their_manifest_are_not_attached(
+    tmp_path: Path, files: dict[str, bytes], message: str
+) -> None:
+    """A changed, missing, empty or oddly named file ends the step, and nothing is attached."""
+    status, error, output = _verified_bundle(tmp_path, files)
+    assert status != 0
+    assert message in error
+    assert output == ""
 
 
 def test_python_distributions_require_current_studio_readiness() -> None:

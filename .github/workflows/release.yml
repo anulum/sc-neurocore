@@ -62,25 +62,21 @@ jobs:
 
       - name: Verify staged release bundle
         id: bundle
+        working-directory: release-bundle
         run: |
-          test -s release-bundle/release_notes.md || { echo "missing staged release notes" >&2; exit 1; }
-          test -s release-bundle/SHA256SUMS || { echo "missing staged checksum manifest" >&2; exit 1; }
-          while IFS= read -r entry; do
-            file="${entry#*  }"
-            case "$file" in
-              ""|*/*|.*|*..*)
-                echo "invalid staged attachment name: $file" >&2
-                exit 1
-                ;;
-            esac
-            test -s "release-bundle/$file" || { echo "missing staged attachment: $file" >&2; exit 1; }
-          done < release-bundle/SHA256SUMS
-          (cd release-bundle && sha256sum -c SHA256SUMS)
+          test -s release_notes.md || { echo "missing staged release notes" >&2; exit 1; }
+          test -s SHA256SUMS || { echo "missing staged checksum manifest" >&2; exit 1; }
+          other="$(sed -E 's/^[0-9a-f]{64} [ *]//' SHA256SUMS |
+            sed -E '/^[A-Za-z0-9_][A-Za-z0-9_+-]*(\.[A-Za-z0-9_+-]+)*$/d')"
+          test -z "$other" || { echo "invalid staged attachment name: $other" >&2; exit 1; }
+          empty="$(find . -maxdepth 1 -type f -empty)"
+          test -z "$empty" || { echo "empty staged attachment: $empty" >&2; exit 1; }
+          sha256sum --check --strict SHA256SUMS
           {
             echo "files<<RELEASE_ATTACHMENTS"
             while IFS= read -r entry; do
               printf 'release-bundle/%s\n' "${entry#*  }"
-            done < release-bundle/SHA256SUMS
+            done < SHA256SUMS
             echo "RELEASE_ATTACHMENTS"
           } >> "$GITHUB_OUTPUT"
 
