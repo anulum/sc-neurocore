@@ -69,9 +69,9 @@ sha256 = "fa0711dd513fa1386bbad3962a292cb813461cb57dedf07d6eb7efe76dffe897"
 version = "v0.87.0"
 
 [julia]
-# 1.11.9 is the runtime juliacall accepts; 1.13.5 is the release the
+# 1.11.9 is the runtime juliacall accepts; 1.13.6 is the release the
 # native-parity tests also run.
-versions = ["1.11.9", "1.13.5"]
+versions = ["1.11.9", "1.13.6"]
 
 [mojo]
 version = "1.0.0"

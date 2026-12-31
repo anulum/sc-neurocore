@@ -163,7 +163,7 @@ def test_the_scan_finds_every_kind_of_declaration() -> None:
             "iverilog --version=12.0",
             "'12.0'",
         ),
-        (".github/workflows/ci.yml", 'version: "1.13.5"', 'version: "1.13"', "julia '1.13'"),
+        (".github/workflows/ci.yml", 'version: "1.13.6"', 'version: "1.13"', "julia '1.13'"),
         (".github/workflows/ci.yml", "openmpi-bin", "openmpi-bin iverilog", "'iverilog'"),
         (
             ".github/workflows/stale.yml",
@@ -658,7 +658,7 @@ def test_the_host_check_runs_each_tool_and_compares_its_line(tmp_path: Path) -> 
         "go": "echo 'go version go1.27.5 linux/amd64'",
         "node": "echo v26.15.1",
         "npm": "echo 12.2.3",
-        "julia": "echo 'julia version 1.13.5'",
+        "julia": "echo 'julia version 1.13.6'",
         "mojo": "echo 'Mojo 1.0.0 (ed45d567)'",
     }
     for host_tool in manifest.host_tools:
