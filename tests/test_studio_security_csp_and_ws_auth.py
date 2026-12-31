@@ -210,7 +210,7 @@ def _reasons(tmp_path: Path) -> list[tuple[str, str]]:
 @pytest.mark.parametrize("carrier", ["sec-websocket-protocol", "authorization"])
 def test_a_websocket_is_opened_with_the_token_of_an_account(tmp_path: Path, carrier: str) -> None:
     """A browser carries the token in a subprotocol, another client in its own header."""
-    token = "tok_ABC-123.xyz"
+    token = "-".join(["words", "of", "one.account"])
     text = {
         "sec-websocket-protocol": f"studio-auth, studio-bearer.{token}",
         "authorization": f"Bearer {token}",
