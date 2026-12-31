@@ -2,8 +2,8 @@
   "note": "Undocumented items in the engine crate, measured with rustc's own missing_docs lint. This ceiling may fall and may not rise: see tools/rust_doc_ratchet.py.",
   "provenance": {
     "argv": "cargo rustc --locked --lib --profile check --manifest-path engine/Cargo.toml --message-format=json -- --force-warn missing_docs",
-    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
-    "source_sha256": "44c8669a234a6f444bf4b8cb0b0cd59f79436e21"
+    "rustc": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+    "source_sha256": "7f61db6fe177a8cbe786b62369cf32a23c56f4c7"
   },
   "schema_version": "sc-neurocore.rust-doc-ceiling.v1",
   "undocumented": 388,

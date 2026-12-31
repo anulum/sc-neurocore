@@ -262,6 +262,25 @@ def _cases(document: dict[str, object]) -> frozenset[RustDebtCase] | None:
     return frozenset(cases)
 
 
+def _require_present_producer(document: dict[str, object], rustc_version: str) -> None:
+    """Refuse a record that names another compiler than the one that measured the present source.
+
+    A new compiler and the record it writes belong into one change. The original record is not
+    asked the same: when it was published with another compiler, no later change could repair it,
+    and its number is measured again in any case.
+    """
+    provenance = document.get("provenance")
+    if (
+        isinstance(provenance, dict)
+        and "rustc" in provenance
+        and provenance["rustc"] != rustc_version
+    ):
+        raise RustMeasurementError(
+            f"The Rust ceiling was written with {provenance['rustc']}, and the present compiler is "
+            f"{rustc_version}. Write it again with python -m tools.rust_doc_ratchet --update."
+        )
+
+
 def _source_image(root: Path, revision: str, names: list[str], image: Path) -> None:
     """Extract immutable original build inputs and index a separate native source image."""
     selected = [
@@ -343,7 +362,8 @@ def protect_rust_debt(
     ceiling : Path
         Candidate ceiling, which cannot grant new original debt allowances.
     allow_create : bool
-        Permit explicit initialization from independently measured original debt.
+        The record is about to be written: permit a missing one, initialised from
+        independently measured original debt, and one of an earlier compiler.
     parser : NativeParser or None
         Verified producer reused for original source measurement.
 
@@ -435,15 +455,6 @@ def protect_rust_debt(
             raise RustMeasurementError(
                 "The original Rust native cases do not reproduce their ceiling."
             )
-        provenance = original_document.get("provenance")
-        if (
-            isinstance(provenance, dict)
-            and "rustc" in provenance
-            and provenance["rustc"] != original.rustc_version
-        ):
-            raise RustMeasurementError(
-                "The native Rust version differs from the original ceiling producer."
-            )
     if allow_create and not ceiling.exists():
         candidate: dict[str, object] = {"undocumented": original.undocumented}
     else:
@@ -451,6 +462,8 @@ def protect_rust_debt(
             candidate = _document(ceiling.read_bytes())
         except OSError as exc:
             raise RustMeasurementError("No Rust documentation ceiling is available.") from exc
+        if not allow_create:
+            _require_present_producer(candidate, current.rustc_version)
     if original_ceiling is not None and cast(int, candidate["undocumented"]) > original_ceiling:
         raise RustMeasurementError(
             "The candidate Rust ceiling must not exceed its original Git ceiling."

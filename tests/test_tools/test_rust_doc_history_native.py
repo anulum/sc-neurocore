@@ -383,7 +383,7 @@ def test_original_scope_and_producer_must_reproduce(
         )
         manifest = "other/Cargo.toml"
     ceiling.write_text(json.dumps(data))
-    if fault in {"original_scalar", "version"}:
+    if fault == "original_scalar":
         _git(root, "add", "--", "ceiling.json")
         _git(
             root,
@@ -401,6 +401,45 @@ def test_original_scope_and_producer_must_reproduce(
         assert "measured=1, recorded=0" in result.stdout
         assert "revision=" + _git(root, "rev-parse", "HEAD") in result.stdout
         assert data["provenance"]["rustc"] in result.stdout
+    if fault == "version":
+        assert "was written with unqualified compiler" in result.stdout
+
+
+def test_a_published_record_of_another_compiler_is_repaired_by_writing_it_again(
+    parser: NativeParser, tmp_path: Path
+) -> None:
+    """A compiler raised without its record is refused, and the next change can still repair it."""
+    root, ceiling = _baseline(tmp_path / "repo", parser)
+    data = json.loads(ceiling.read_text())
+    present = data["provenance"]["rustc"]
+    data["provenance"]["rustc"] = "rustc 1.0.0 (an earlier compiler)"
+    ceiling.write_text(json.dumps(data))
+    _git(root, "add", "--", "ceiling.json")
+    _git(
+        root,
+        "-c",
+        "user.name=Native contract",
+        "-c",
+        "user.email=native@example.invalid",
+        "commit",
+        "-qm",
+        "raise the compiler and forget the record",
+    )
+    refused = _cli(root, ceiling)
+    assert refused.returncode == 2
+    assert "tools.rust_doc_ratchet --update" in refused.stdout
+
+    written = _cli(root, ceiling, update=True)
+    assert written.returncode == 0, written.stdout + written.stderr
+    assert json.loads(ceiling.read_text())["provenance"]["rustc"] == present
+    accepted = _cli(root, ceiling)
+    assert accepted.returncode == 0, accepted.stdout + accepted.stderr
+
+    source = root / "src/lib.rs"
+    source.write_text(source.read_text() + "pub fn added() {}\n")
+    grown = _cli(root, ceiling)
+    assert grown.returncode == 2
+    assert "New undocumented Rust declarations" in grown.stdout
 
 
 @pytest.mark.parametrize(

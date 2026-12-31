@@ -324,6 +324,8 @@ The crate is checked (`--profile check`), which gives every warning and compiles
 no machine code. Cargo keeps one folder for each set of arguments, and the
 identifier makes each set new, so the measurement removes its own folder as soon
 as its result is proven. Builds of others in the same build folder stay.
+The record names the compiler that wrote it, and this must be the present one: a
+new compiler and `--update` belong into one change.
 Unrecognised compiler stdout stops measurement on every invocation, including
 output from procedural macros; it cannot become an accepted zero through caching.
 
