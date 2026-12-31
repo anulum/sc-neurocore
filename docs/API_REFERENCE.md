@@ -47215,8 +47215,11 @@ Reference: Robinson & Siegelbaum (2003) Annu Rev Physiol 65:453;
 Pape (1996) Annu Rev Physiol 58:299.
 
 - **__post_init__**()
+  - Refuse parameters and a state outside their bounds.
 - **step**(current)
+  - Advance one macro step, or refuse it and leave the state alone.
 - **reset**()
+  - Restore v = -65.0, h = 0.6, n = 0.32 and r = 0.1, and keep the parameters.
 
 ---
 
@@ -48257,8 +48260,11 @@ Reference: Crill (1996) Annu Rev Physiol 58:349;
 French et al. (1990) Neuroscience 42:363.
 
 - **__post_init__**()
+  - Refuse parameters and a state outside their bounds.
 - **step**(current)
+  - Advance one macro step, or refuse it and leave the state alone.
 - **reset**()
+  - Restore v = -65.0, h = 0.6, n = 0.32 and p = 0.0, and keep the parameters.
 
 ---
 
@@ -49359,8 +49365,11 @@ repository-specific specialisations of that review material, not a
 publication-exact recurrence.
 
 - **__post_init__**()
+  - Refuse parameters and a state outside their bounds.
 - **step**(current)
+  - Advance one macro step, or refuse it and leave the state alone.
 - **reset**()
+  - Restore v = -65.0, h = 0.6, n = 0.32 and ca = 0.0, and keep the parameters.
 
 ---
 
@@ -49830,8 +49839,11 @@ collapse (s ×= 0.3) are repository-specific specialisations, not
 publication-exact claims.
 
 - **__post_init__**()
+  - Refuse parameters and a state outside their bounds.
 - **step**(current)
+  - Advance one macro step, or refuse it and leave the state alone.
 - **reset**()
+  - Restore v = -65.0, h = 0.6, n = 0.32 and s = 0.9, and keep the parameters.
 
 ---
 

@@ -538,7 +538,6 @@
 "src/sc_neurocore/neurons/models/huber_braun.py" = { DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/neurons/models/hybrid_linear_attention.py" = { D105 = 1, D401 = 1, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/neurons/models/ibarz_tanaka_map.py" = { DOC601 = 1, DOC603 = 1 }
-"src/sc_neurocore/neurons/models/ih_neuron.py" = { D100 = 1, D102 = 2, D105 = 1, D202 = 1 }
 "src/sc_neurocore/neurons/models/ilif.py" = { D100 = 1, D102 = 2, D105 = 1 }
 "src/sc_neurocore/neurons/models/inhomogeneous_poisson.py" = { D100 = 1, D102 = 2, D105 = 1 }
 "src/sc_neurocore/neurons/models/iqif.py" = { DOC601 = 1, DOC603 = 1 }
@@ -563,7 +562,6 @@
 "src/sc_neurocore/neurons/models/nmda_neuron.py" = { D100 = 1, D105 = 1, D202 = 2 }
 "src/sc_neurocore/neurons/models/non_resetting_lif.py" = { D100 = 1 }
 "src/sc_neurocore/neurons/models/perfect_integrator.py" = { D105 = 1 }
-"src/sc_neurocore/neurons/models/persistent_na_neuron.py" = { D100 = 1, D102 = 2, D105 = 1, D202 = 1 }
 "src/sc_neurocore/neurons/models/pinsky_rinzel.py" = { D100 = 1, D105 = 1, DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/neurons/models/plant_r15.py" = { DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/neurons/models/poisson.py" = { DOC105 = 1, DOC203 = 1, DOC503 = 1, DOC601 = 1, DOC603 = 1 }
@@ -592,7 +590,6 @@
 "src/sc_neurocore/neurons/models/siegert.py" = { D100 = 1, D102 = 1, D105 = 1 }
 "src/sc_neurocore/neurons/models/sigma_delta.py" = { D100 = 1 }
 "src/sc_neurocore/neurons/models/sigmoid_rate.py" = { D102 = 1, D105 = 1 }
-"src/sc_neurocore/neurons/models/sk_neuron.py" = { D100 = 1, D102 = 2, D105 = 1 }
 "src/sc_neurocore/neurons/models/spike_response.py" = { D100 = 1, D102 = 2, D105 = 1 }
 "src/sc_neurocore/neurons/models/spinnaker_lif.py" = { D100 = 1, D202 = 6 }
 "src/sc_neurocore/neurons/models/srm0.py" = { D100 = 1, D202 = 4, DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC601 = 1, DOC603 = 1 }
@@ -604,7 +601,6 @@
 "src/sc_neurocore/neurons/models/theta.py" = { D100 = 1, D102 = 1, D105 = 1, DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC201 = 1, DOC203 = 1 }
 "src/sc_neurocore/neurons/models/threshold_linear_rate.py" = { D105 = 1, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/neurons/models/tsodyks_markram.py" = { DOC601 = 1, DOC603 = 1 }
-"src/sc_neurocore/neurons/models/ttype_ca_neuron.py" = { D100 = 1, D102 = 2, D105 = 1 }
 "src/sc_neurocore/neurons/models/unipolar_brush_cell.py" = { D100 = 1, D102 = 2, D105 = 1 }
 "src/sc_neurocore/neurons/models/upper_motor_neuron.py" = { D100 = 1, D102 = 2, D105 = 1 }
 "src/sc_neurocore/neurons/models/vip_neuron.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 5, DOC109 = 6, DOC110 = 6, DOC203 = 4, DOC501 = 3, DOC503 = 3 }

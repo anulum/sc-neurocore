@@ -27,5 +27,290 @@
     "sc_upward_crossing_rulkov_map": "526a274a68dda80ce23604d21099dcb54c8a9ecca458f86169e424be1479abc6",
     "terman_wang": "4f478a3fd0ccf8904135a81e75596c4401919ca6a03165c75fd0c1cd20348396",
     "wilson_hr": "992c200f7669f167392571deeafef29a5ae9aa6570a2a898faff84704c471379"
+  },
+  "passages_of": "Places at which the installed file differs from the release, with the lines now and then",
+  "passages": {
+    "ih_neuron": [
+      {
+        "line": 8,
+        "now": [
+          "",
+          "\"\"\"Wang-Buzsaki neuron with a cation current that hyperpolarisation activates.\"\"\""
+        ],
+        "then": []
+      },
+      {
+        "line": 26,
+        "now": [],
+        "then": [
+          ""
+        ]
+      },
+      {
+        "line": 68,
+        "now": [
+          "        \"\"\"Refuse parameters and a state outside their bounds.\"\"\""
+        ],
+        "then": []
+      },
+      {
+        "line": 117,
+        "now": [
+          "        \"\"\"Advance one macro step, or refuse it and leave the state alone.",
+          "",
+          "        Parameters",
+          "        ----------",
+          "        current : float, default=0.0",
+          "            Finite drive, multiplied by ``gain``.",
+          "",
+          "        Returns",
+          "        -------",
+          "        int",
+          "            1 when a sub-step crossed the threshold, otherwise 0.",
+          "",
+          "        Raises",
+          "        ------",
+          "        ValueError",
+          "            If the current or a parameter is outside its bounds, or a candidate leaves the number range.",
+          "        \"\"\""
+        ],
+        "then": []
+      },
+      {
+        "line": 137,
+        "now": [
+          "        try:",
+          "            return self._advance(self.gain * current)",
+          "        except OverflowError as error:",
+          "            raise ValueError(\"Ih candidate state became non-finite\") from error"
+        ],
+        "then": []
+      },
+      {
+        "line": 142,
+        "now": [
+          "    def _advance(self, inp: float) -> int:",
+          "        \"\"\"Run the sub-steps and take the state over after the last one.\"\"\""
+        ],
+        "then": [
+          "        inp = self.gain * current"
+        ]
+      },
+      {
+        "line": 201,
+        "now": [
+          "        \"\"\"Restore v = -65.0, h = 0.6, n = 0.32 and r = 0.1, and keep the parameters.\"\"\""
+        ],
+        "then": []
+      }
+    ],
+    "persistent_na_neuron": [
+      {
+        "line": 8,
+        "now": [
+          "",
+          "\"\"\"Wang-Buzsaki neuron with a persistent sodium current.\"\"\""
+        ],
+        "then": []
+      },
+      {
+        "line": 26,
+        "now": [],
+        "then": [
+          ""
+        ]
+      },
+      {
+        "line": 67,
+        "now": [
+          "        \"\"\"Refuse parameters and a state outside their bounds.\"\"\""
+        ],
+        "then": []
+      },
+      {
+        "line": 115,
+        "now": [
+          "        \"\"\"Advance one macro step, or refuse it and leave the state alone.",
+          "",
+          "        Parameters",
+          "        ----------",
+          "        current : float, default=0.0",
+          "            Finite drive, multiplied by ``gain``.",
+          "",
+          "        Returns",
+          "        -------",
+          "        int",
+          "            1 when a sub-step crossed the threshold, otherwise 0.",
+          "",
+          "        Raises",
+          "        ------",
+          "        ValueError",
+          "            If the current or a parameter is outside its bounds, or a candidate leaves the number range.",
+          "        \"\"\""
+        ],
+        "then": []
+      },
+      {
+        "line": 135,
+        "now": [
+          "        try:",
+          "            return self._advance(self.gain * current)",
+          "        except OverflowError as error:",
+          "            raise ValueError(\"PersistentNa candidate state became non-finite\") from error"
+        ],
+        "then": []
+      },
+      {
+        "line": 140,
+        "now": [
+          "    def _advance(self, inp: float) -> int:",
+          "        \"\"\"Run the sub-steps and take the state over after the last one.\"\"\""
+        ],
+        "then": [
+          "        inp = self.gain * current"
+        ]
+      },
+      {
+        "line": 199,
+        "now": [
+          "        \"\"\"Restore v = -65.0, h = 0.6, n = 0.32 and p = 0.0, and keep the parameters.\"\"\""
+        ],
+        "then": []
+      }
+    ],
+    "sk_neuron": [
+      {
+        "line": 8,
+        "now": [
+          "",
+          "\"\"\"Wang-Buzsaki neuron with SK channels, which intracellular calcium opens.\"\"\""
+        ],
+        "then": []
+      },
+      {
+        "line": 63,
+        "now": [
+          "        \"\"\"Refuse parameters and a state outside their bounds.\"\"\""
+        ],
+        "then": []
+      },
+      {
+        "line": 116,
+        "now": [
+          "        \"\"\"Advance one macro step, or refuse it and leave the state alone.",
+          "",
+          "        Parameters",
+          "        ----------",
+          "        current : float, default=0.0",
+          "            Finite drive, multiplied by ``gain``.",
+          "",
+          "        Returns",
+          "        -------",
+          "        int",
+          "            1 when a sub-step crossed the threshold, otherwise 0.",
+          "",
+          "        Raises",
+          "        ------",
+          "        ValueError",
+          "            If the current or a parameter is outside its bounds, or a candidate leaves the number range.",
+          "        \"\"\""
+        ],
+        "then": []
+      },
+      {
+        "line": 136,
+        "now": [
+          "        try:",
+          "            return self._advance(self.gain * current)",
+          "        except OverflowError as error:",
+          "            raise ValueError(\"SK candidate state became non-finite\") from error"
+        ],
+        "then": []
+      },
+      {
+        "line": 141,
+        "now": [
+          "    def _advance(self, inp: float) -> int:",
+          "        \"\"\"Run the sub-steps and take the state over after the last one.\"\"\""
+        ],
+        "then": [
+          "        inp = self.gain * current"
+        ]
+      },
+      {
+        "line": 202,
+        "now": [
+          "        \"\"\"Restore v = -65.0, h = 0.6, n = 0.32 and ca = 0.0, and keep the parameters.\"\"\""
+        ],
+        "then": []
+      }
+    ],
+    "ttype_ca_neuron": [
+      {
+        "line": 8,
+        "now": [
+          "",
+          "\"\"\"Wang-Buzsaki neuron with a low-voltage-activated T-type calcium current.\"\"\""
+        ],
+        "then": []
+      },
+      {
+        "line": 64,
+        "now": [
+          "        \"\"\"Refuse parameters and a state outside their bounds.\"\"\""
+        ],
+        "then": []
+      },
+      {
+        "line": 113,
+        "now": [
+          "        \"\"\"Advance one macro step, or refuse it and leave the state alone.",
+          "",
+          "        Parameters",
+          "        ----------",
+          "        current : float, default=0.0",
+          "            Finite drive, multiplied by ``gain``.",
+          "",
+          "        Returns",
+          "        -------",
+          "        int",
+          "            1 when a sub-step crossed the threshold, otherwise 0.",
+          "",
+          "        Raises",
+          "        ------",
+          "        ValueError",
+          "            If the current or a parameter is outside its bounds, or a candidate leaves the number range.",
+          "        \"\"\""
+        ],
+        "then": []
+      },
+      {
+        "line": 133,
+        "now": [
+          "        try:",
+          "            return self._advance(self.gain * current)",
+          "        except OverflowError as error:",
+          "            raise ValueError(\"T-type candidate state became non-finite\") from error"
+        ],
+        "then": []
+      },
+      {
+        "line": 138,
+        "now": [
+          "    def _advance(self, inp: float) -> int:",
+          "        \"\"\"Run the sub-steps and take the state over after the last one.\"\"\""
+        ],
+        "then": [
+          "        inp = self.gain * current"
+        ]
+      },
+      {
+        "line": 199,
+        "now": [
+          "        \"\"\"Restore v = -65.0, h = 0.6, n = 0.32 and s = 0.9, and keep the parameters.\"\"\""
+        ],
+        "then": []
+      }
+    ]
   }
 }

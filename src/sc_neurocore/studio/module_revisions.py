@@ -7,10 +7,12 @@
 # SC-NeuroCore — files of neuron models that changed without another computation
 """Know the files of earlier releases that compute what the installed ones compute.
 
-A replay pack holds the digest of the whole file of its model. A file can change where no run of
-the Studio looks. Since release 4.3.0 the 25 models listed here ask a shared function for Julia,
-which the Studio does not use for a run; nothing else in their files changed. The tests compare
-the rest of each file with that release, so a row has to go when its model changes.
+A replay pack holds the digest of the whole file of its model. A file can change where no run that
+gave a result looks. Since release 4.3.0 25 of the models listed here ask a shared function for
+Julia, which the Studio does not use for a run. Four others refuse a run in another way: a number
+beyond the range of a float is refused like any other candidate that is not finite. Nothing else in
+their files computes anything new. The tests compare each file with that release, so a row has to go
+when its model changes.
 """
 
 from __future__ import annotations
@@ -34,10 +36,12 @@ FILES_OF_4_3_0: Mapping[str, str] = MappingProxyType(
         "glif": "0cca55f6372df794c9f18de12155441dc6a9b15fa02ff5d5624fa445c6fbacb9",
         "hindmarsh_rose": "3edc211654daef740479b5f0c35e2846b43d13a9d06c3be1082e42e733b47d1e",
         "ibarz_tanaka_map": "c6403232ce2ee83a3146dbbac1b1ce0654148a8c5ec7af7e7e3e1482361220a9",
+        "ih_neuron": "e9f980b5d0c567e8a3a7fa7c8b814a407ebc1d3cb41f73a9d96445be021e7fcf",
         "izhikevich2007": "49168e6b6774ebd9400c424b77126b749755c56d112384519972bfd2a8832881",
         "medvedev_map": "4fccfa8b247ae86eccbf6789840dfb8f4a5a61f9f0e215e6951ba225f3b8dbdd",
         "mihalas_niebur": "13c2d1529a32a6bf45f03a7fac02c69e8406779a3df02cbc95835c952d9ef195",
         "pernarowski": "3529904b49d3ae67f6a9831bc6eb603ed2de0234c84864487da300873f941012",
+        "persistent_na_neuron": "d5f5b08b29d669f43c6487be11321f6536015692d8914dad50c3c980211ba0b3",
         "rulkov_map": "3943fe6e2ff555043e30a61fa9706a82b9a5dbc169bfb93979bf00faefe77761",
         "sc_clipped_logistic_bursting_map": "d1382ab0e4cf7b4b743aa438eced8b1e0305df6b92dffafd1d9c7d4b439f310b",
         "sc_clipped_rational_recovery_map": "8e488c627bfad1c24482077688803f18e19a2152ab7bb3cec8bb243ca23cb5a0",
@@ -46,7 +50,9 @@ FILES_OF_4_3_0: Mapping[str, str] = MappingProxyType(
         "sc_scaled_reset_adaptive_if": "614d44bcd26a5280e6ca50dace45d76bfe971a3cc51d3bfd04e11215d1c672f6",
         "sc_triangular_mckean": "2b7263700c1c82d30edf877ba315b1f3cc1256d759c5353deda7384df22eb805",
         "sc_upward_crossing_rulkov_map": "52e22b3ce3870d718004661711b2ab42c53ce1727e17eee29eb050e18e446c42",
+        "sk_neuron": "884dfe090e4867a56e76b89b6c5990e80d9d81791861f484dea94ec7e3af71b8",
         "terman_wang": "0b245d54676a9ba2c284b59caa2f7aa089083d0de15657ba20780ee3bb0ffa81",
+        "ttype_ca_neuron": "cc16d975a2863272ee46b4ea816d80d4f6ae6ec07ac2877125b2dbcab13f4abe",
         "wilson_hr": "c6a33a7ce431344ca4eb1a9a2edf53d9c8f7ea8d8b67fb6081db15be958b761a",
     }
 )

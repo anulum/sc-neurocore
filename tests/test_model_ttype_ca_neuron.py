@@ -133,6 +133,15 @@ def test_corrupted_runtime_configuration_is_rejected_atomically() -> None:
     assert _state(neuron) == before
 
 
+def test_a_rate_beyond_the_number_range_is_rejected_atomically() -> None:
+    """A current that carries the exponential of a rate beyond a float gets the same refusal."""
+    neuron = TTypeCaNeuron()
+    before = _state(neuron)
+    with pytest.raises(ValueError, match="candidate state became non-finite"):
+        neuron.step(-1.0e6)
+    assert _state(neuron) == before
+
+
 def test_non_finite_candidate_is_rejected_atomically() -> None:
     """A finite current that the gain carries beyond the number range changes nothing."""
     neuron = TTypeCaNeuron(gain=10.0)

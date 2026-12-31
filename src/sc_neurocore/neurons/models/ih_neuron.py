@@ -6,6 +6,8 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Ih (HCN / Hyperpolarisation-Activated Cation Current) Neuron
 
+"""Wang-Buzsaki neuron with a cation current that hyperpolarisation activates."""
+
 from __future__ import annotations
 
 import math
@@ -21,7 +23,6 @@ def _safe_rate(a: float, vhalf: float, v: float, k: float, fallback: float) -> f
 
 def _logistic(x: float) -> float:
     """Evaluate ``1 / (1 + exp(x))`` without avoidable overflow."""
-
     if x >= 0.0:
         z = math.exp(-x)
         return z / (1.0 + z)
@@ -64,6 +65,7 @@ class IhNeuron:
     _sub_steps: int = field(default=50, repr=False)
 
     def __post_init__(self) -> None:
+        """Refuse parameters and a state outside their bounds."""
         self._validate_configuration()
 
     def _validate_configuration(self) -> None:
@@ -112,11 +114,33 @@ class IhNeuron:
             raise ValueError("_sub_steps must be within [1, 10000]")
 
     def step(self, current: float = 0.0) -> int:
+        """Advance one macro step, or refuse it and leave the state alone.
+
+        Parameters
+        ----------
+        current : float, default=0.0
+            Finite drive, multiplied by ``gain``.
+
+        Returns
+        -------
+        int
+            1 when a sub-step crossed the threshold, otherwise 0.
+
+        Raises
+        ------
+        ValueError
+            If the current or a parameter is outside its bounds, or a candidate leaves the number range.
+        """
         if not math.isfinite(current):
             raise ValueError("current must be finite")
         self._validate_configuration()
+        try:
+            return self._advance(self.gain * current)
+        except OverflowError as error:
+            raise ValueError("Ih candidate state became non-finite") from error
 
-        inp = self.gain * current
+    def _advance(self, inp: float) -> int:
+        """Run the sub-steps and take the state over after the last one."""
         sub_dt = self.dt / self._sub_steps
         fired = 0
         v_candidate = self.v
@@ -174,6 +198,7 @@ class IhNeuron:
         return fired
 
     def reset(self) -> None:
+        """Restore v = -65.0, h = 0.6, n = 0.32 and r = 0.1, and keep the parameters."""
         self.v = -65.0
         self.h = 0.6
         self.n = 0.32

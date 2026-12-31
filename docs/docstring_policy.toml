@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7219
+expected_file_count = 7223
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -11967,6 +11967,22 @@ rationale = "Hindmarsh-Rose 1984 three-state chaotic bursting neuron."
 [[file]]
 path = "src/sc_neurocore/neurons/models/hodgkin_huxley.py"
 rationale = "Hodgkin-Huxley 1952 four-equation ion-channel neuron."
+
+[[file]]
+path = "src/sc_neurocore/neurons/models/ih_neuron.py"
+rationale = "Wang-Buzsaki neuron with an h-current: bounded parameters and an unchanged state after a refusal."
+
+[[file]]
+path = "src/sc_neurocore/neurons/models/persistent_na_neuron.py"
+rationale = "Wang-Buzsaki neuron with persistent sodium: bounded parameters and an unchanged state after a refusal."
+
+[[file]]
+path = "src/sc_neurocore/neurons/models/sk_neuron.py"
+rationale = "Wang-Buzsaki neuron with SK channels: bounded parameters and an unchanged state after a refusal."
+
+[[file]]
+path = "src/sc_neurocore/neurons/models/ttype_ca_neuron.py"
+rationale = "Wang-Buzsaki neuron with a T-type calcium current: bounded parameters and an unchanged state after a refusal."
 
 [[file]]
 path = "src/sc_neurocore/neurons/models/ibarz_tanaka_map.py"

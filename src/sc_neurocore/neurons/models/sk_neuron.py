@@ -6,6 +6,8 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SK (Small Conductance Ca²⁺-Activated K⁺) Neuron
 
+"""Wang-Buzsaki neuron with SK channels, which intracellular calcium opens."""
+
 from __future__ import annotations
 
 import math
@@ -58,6 +60,7 @@ class SKNeuron:
     _sub_steps: int = field(default=50, repr=False)
 
     def __post_init__(self) -> None:
+        """Refuse parameters and a state outside their bounds."""
         self._validate_configuration()
 
     def _validate_configuration(self) -> None:
@@ -110,11 +113,33 @@ class SKNeuron:
             raise ValueError("_sub_steps must be within [1, 10000]")
 
     def step(self, current: float = 0.0) -> int:
+        """Advance one macro step, or refuse it and leave the state alone.
+
+        Parameters
+        ----------
+        current : float, default=0.0
+            Finite drive, multiplied by ``gain``.
+
+        Returns
+        -------
+        int
+            1 when a sub-step crossed the threshold, otherwise 0.
+
+        Raises
+        ------
+        ValueError
+            If the current or a parameter is outside its bounds, or a candidate leaves the number range.
+        """
         if not math.isfinite(current):
             raise ValueError("current must be finite")
         self._validate_configuration()
+        try:
+            return self._advance(self.gain * current)
+        except OverflowError as error:
+            raise ValueError("SK candidate state became non-finite") from error
 
-        inp = self.gain * current
+    def _advance(self, inp: float) -> int:
+        """Run the sub-steps and take the state over after the last one."""
         sub_dt = self.dt / self._sub_steps
         fired = 0
         v_candidate = self.v
@@ -174,6 +199,7 @@ class SKNeuron:
         return fired
 
     def reset(self) -> None:
+        """Restore v = -65.0, h = 0.6, n = 0.32 and ca = 0.0, and keep the parameters."""
         self.v = -65.0
         self.h = 0.6
         self.n = 0.32
