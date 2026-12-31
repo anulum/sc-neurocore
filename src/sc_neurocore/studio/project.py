@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any, cast
 
 from sc_neurocore.hdl_gen import sanitize_ident
@@ -37,6 +37,12 @@ from sc_neurocore.studio.workspace_lock import (
     MAX_WORKSPACE_NAME_BYTES,
     MAX_WORKSPACE_NAME_LENGTH,
     name_fits,
+)
+from sc_neurocore.studio.workspace_ownership import (
+    OwnerAssignment,
+    WorkspaceOwner,
+    assign_workspace_owner,
+    workspace_owners,
 )
 from sc_neurocore.studio.workspace_portability import require_portable
 from sc_neurocore.studio.workspace_schema import PROJECT_PAYLOAD_VERSION
@@ -318,6 +324,61 @@ def list_projects(*, actor: str | None = None, is_admin: bool = True) -> list[di
         {**summary, "version": _PROJECT_PAYLOAD_VERSION}
         for summary in _store().list_workspaces(actor=actor, is_admin=is_admin)
     ]
+
+
+def list_project_owners() -> tuple[WorkspaceOwner, ...]:
+    """Return every stored project with its owner, for an administrator.
+
+    Returns
+    -------
+    tuple[WorkspaceOwner, ...]
+        One entry for each project, by name. The owner is None when the project belongs to
+        nobody.
+    """
+    return workspace_owners(_store())
+
+
+def assign_project_owner(
+    name: str,
+    owner: str,
+    *,
+    current_owner: str | None = None,
+    project_id: str | None = None,
+    before_write: Callable[[str | None], None] | None = None,
+) -> OwnerAssignment:
+    """Give one project to an account, on the word of an administrator.
+
+    Parameters
+    ----------
+    name : str
+        Project name.
+    owner : str
+        Principal id of the account that receives the project. The caller has checked it.
+    current_owner : str | None, default=None
+        The owner that the caller was shown, or None for a project that belongs to nobody.
+    project_id : str | None, default=None
+        The project that the caller was shown. None accepts whatever has the name.
+    before_write : Callable[[str | None], None] | None, default=None
+        Called with the previous owner before the change; an error it raises prevents it.
+
+    Returns
+    -------
+    OwnerAssignment
+        The owner before and after.
+
+    Raises
+    ------
+    ProjectNameRefused
+        If the name cannot belong to a project.
+    """
+    return assign_workspace_owner(
+        _store(),
+        _safe_name(name),
+        owner,
+        current_owner=current_owner,
+        project_id=project_id,
+        before_write=before_write,
+    )
 
 
 def delete_project(

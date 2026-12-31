@@ -64240,6 +64240,27 @@ Route signed project attachments through the actor-owned Studio job service.
 
 ---
 
+## Module `studio.api.project_owners`
+
+### Class `ProjectOwnerBody`
+The account that receives a project, and the one that has it now.
+
+
+### Function `build_project_owner_router(context)`
+Build the routes that list and change the owners of stored projects.
+
+Parameters
+----------
+context : StudioApiContext
+    Shared runtime state: the settings, the accounts and the audit log.
+
+Returns
+-------
+APIRouter
+    One route that reads and one that writes, both for administrators.
+
+---
+
 ## Module `studio.api.recordings`
 
 ### Function `build_recordings_router(context)`
@@ -64341,7 +64362,9 @@ StudioApiContext
 Notes
 -----
 An unusable process-wide project directory is refused with
-``StudioProjectRootRefused`` before any collaborator or persistent state exists.
+``StudioProjectRootRefused`` before any collaborator or persistent state exists. A server
+with accounts first copies the projects of a version that stored no owner; when that is
+impossible, ``ProjectCopyRefused`` ends the start.
 
 ---
 
@@ -78202,6 +78225,41 @@ revision rather than omitted, so a corrupt store is visible instead of
 looking empty. No workspace is held, so one that another writer holds is
 listed as well and the list does not wait for it.
 
+### Function `list_project_owners()`
+Return every stored project with its owner, for an administrator.
+
+Returns
+-------
+tuple&#91;WorkspaceOwner, ...&#93;
+    One entry for each project, by name. The owner is None when the project belongs to
+    nobody.
+
+### Function `assign_project_owner(name, owner, *, current_owner, project_id, before_write)`
+Give one project to an account, on the word of an administrator.
+
+Parameters
+----------
+name : str
+    Project name.
+owner : str
+    Principal id of the account that receives the project. The caller has checked it.
+current_owner : str | None, default=None
+    The owner that the caller was shown, or None for a project that belongs to nobody.
+project_id : str | None, default=None
+    The project that the caller was shown. None accepts whatever has the name.
+before_write : Callable&#91;&#91;str | None&#93;, None&#93; | None, default=None
+    Called with the previous owner before the change; an error it raises prevents it.
+
+Returns
+-------
+OwnerAssignment
+    The owner before and after.
+
+Raises
+------
+ProjectNameRefused
+    If the name cannot belong to a project.
+
 ### Function `delete_project(name, *, actor, is_admin, project_id)`
 Move a workspace to the recoverable trash.
 
@@ -81532,6 +81590,115 @@ ValueError
 
 ---
 
+## Module `studio.workspace_ownership`
+
+### Class `WorkspaceOwnerRefused`
+Raised for an owner that no account can have.
+
+
+### Class `WorkspaceOwnerChanged`
+Raised when a project does not belong to the account that the caller named.
+
+Parameters
+----------
+owner : str | None
+    The owner on record, or None when the project belongs to nobody.
+
+Attributes
+----------
+owner : str | None
+    The same owner.
+
+- **__init__**(owner)
+- **to_public_detail**()
+  - Return the path-free public error detail.
+
+### Class `WorkspaceOwner`
+One stored project and the account that it belongs to.
+
+Attributes
+----------
+name : str
+    Project name.
+project_id : str | None
+    What tells the project from another one that has its name later.
+owner : str | None
+    Principal id of the owner, or None when the project belongs to nobody.
+
+
+### Class `OwnerAssignment`
+The result of giving a project to an account.
+
+Attributes
+----------
+name : str
+    Project name.
+owner : str
+    The owner on record now.
+previous_owner : str | None
+    The owner before the call, or None when the project belonged to nobody.
+changed : bool
+    Whether the call wrote anything.
+
+
+### Function `workspace_owners(store)`
+Return every stored project with its owner, by name.
+
+Parameters
+----------
+store : WorkspaceStore
+    Store being read. Nothing is written.
+
+Returns
+-------
+tuple&#91;WorkspaceOwner, ...&#93;
+    One entry for each listed project. A project that lost its head belongs to nobody.
+
+### Function `assign_workspace_owner(store, name, owner, *, current_owner, project_id, before_write)`
+Record another owner for one project and change nothing else.
+
+The revisions, the comments and the attached recordings stay as they are. The head is
+replaced in one step, so an interrupted call leaves the old owner or the new one, and the
+same call can be repeated.
+
+Parameters
+----------
+store : WorkspaceStore
+    Store holding the project.
+name : str
+    Project name.
+owner : str
+    Principal id of the new owner. The caller has checked that the account exists.
+current_owner : str | None, default=None
+    The owner that the caller believes the project has. None means that it belongs to nobody.
+project_id : str | None, default=None
+    The project that the caller was shown. None accepts whatever has the name.
+before_write : Callable&#91;&#91;str | None&#93;, None&#93; | None, default=None
+    Called with the previous owner right before the head is replaced, while the project is
+    held. An error it raises leaves the project unchanged.
+
+Returns
+-------
+OwnerAssignment
+    The owner before and after. Nothing is written when ``owner`` is on record already.
+
+Raises
+------
+WorkspaceOwnerRefused
+    If ``owner`` is empty or the reserved word for a project without an owner.
+WorkspaceOwnerChanged
+    If the project belongs to an account other than ``current_owner``.
+KeyError
+    If there is no such project, or its head is lost.
+
+Notes
+-----
+A damaged head raises :class:`~sc_neurocore.studio.workspace_schema.WorkspaceSchemaError`, and
+a name that does not hold the project ``project_id`` raises
+:class:`~sc_neurocore.studio.workspace_store.WorkspaceReplaced`.
+
+---
+
 ## Module `studio.workspace_portability`
 
 ### Class `WorkspaceValueNotPortable`
@@ -82067,6 +82234,51 @@ lock_timeout : float, optional
 
 ### Function `state_digest(state)`
 Return the digest of one workspace state's canonical JSON.
+
+### Function `recorded_owner(head)`
+Return the owner that a workspace head records.
+
+Parameters
+----------
+head : mapping
+    The parsed head document.
+
+Returns
+-------
+str
+    The recorded owner, or :data:`UNOWNED_OWNER` when the head names none.
+
+---
+
+## Module `studio.workspace_upgrade`
+
+### Class `ProjectCopyRefused`
+Raised when the earlier projects cannot be copied, so the server must not start.
+
+
+### Function `keep_projects_before_owners(root)`
+Copy the projects that a version without owners stored, once.
+
+Parameters
+----------
+root : Path
+    The project root. It is not created when it does not exist.
+
+Returns
+-------
+Path | None
+    The folder of the copy, made now or by an earlier start. None when the root holds no
+    project of such a version.
+
+Raises
+------
+ProjectCopyRefused
+    If the copy cannot be completed. The projects are unchanged.
+
+Notes
+-----
+The copy gets its name only when it is complete. An interrupted one is made again at the
+next start.
 
 ---
 

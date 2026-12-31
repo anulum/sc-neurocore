@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7205
+expected_file_count = 7212
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -780,6 +780,10 @@ path = "src/sc_neurocore/studio/api/decisions.py"
 rationale = "Decide on requests in worker threads, because a decision waits for its audit row."
 
 [[file]]
+path = "src/sc_neurocore/studio/api/project_owners.py"
+rationale = "Lets an administrator read and change the owners of stored projects."
+
+[[file]]
 path = "src/sc_neurocore/studio/api/requested_jobs.py"
 rationale = "Routes on which a person reads and cancels their own analysis and model-scan jobs, and nobody else's."
 
@@ -848,12 +852,20 @@ path = "src/sc_neurocore/studio/simulation_manifest.py"
 rationale = "The run manifest of a Studio simulation and its digests."
 
 [[file]]
+path = "src/sc_neurocore/studio/workspace_ownership.py"
+rationale = "Says who owns each stored Studio project and gives a project to an account."
+
+[[file]]
 path = "src/sc_neurocore/studio/workspace_portability.py"
 rationale = "Refuse a project value that would not arrive as it is."
 
 [[file]]
 path = "src/sc_neurocore/studio/workspace_records.py"
 rationale = "Say what the stored files of a workspace record: which revisions, and when."
+
+[[file]]
+path = "src/sc_neurocore/studio/workspace_upgrade.py"
+rationale = "Copies the projects of a version without owners before a server with accounts first starts."
 
 [[file]]
 path = "src/sc_neurocore/swarm/swarm_env.py"
@@ -942,6 +954,10 @@ rationale = "Hosts with chosen scanner programs for the tests of the security pa
 [[file]]
 path = "tests/spike_stats_dimensionality_support.py"
 rationale = "Backend flags, trains and the parity check shared by the tests of three reductions."
+
+[[file]]
+path = "tests/studio_projects_4_2_0.py"
+rationale = "Lays out the project folder that a real Studio server 4.2.0 left behind."
 
 [[file]]
 path = "tests/studio_templates_support.py"
@@ -1249,6 +1265,10 @@ path = "tests/test_studio_module_revisions.py"
 rationale = "Tests that the listed model files changed only in their search for Julia, and that a digest counts for its own model."
 
 [[file]]
+path = "tests/test_studio_project_owner_routes.py"
+rationale = "Upgrades a server 4.2.0 with accounts and hands its projects to their authors."
+
+[[file]]
 path = "tests/test_studio_replay_pack_contradictions.py"
 rationale = "Studio replay packs that contradict themselves"
 
@@ -1263,6 +1283,14 @@ rationale = "The Hodgkin-Huxley template of Studio runs from every voltage with 
 [[file]]
 path = "tests/test_studio_training_resume_complete.py"
 rationale = "An exact continuation needs the whole saved position and the same data."
+
+[[file]]
+path = "tests/test_studio_workspace_ownership.py"
+rationale = "Holds the assignment of a project to one changed file and to its refusals."
+
+[[file]]
+path = "tests/test_studio_workspace_upgrade.py"
+rationale = "Holds the copy of earlier projects to their bytes, to one run and to its refusals."
 
 [[file]]
 path = "tests/test_tools/test_ci_security_packet.py"

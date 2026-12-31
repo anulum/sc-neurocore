@@ -49,6 +49,7 @@ from sc_neurocore.studio.platform.studio_job_service import StudioJobService
 from sc_neurocore.studio.platform.worker_host import require_worker_host
 from sc_neurocore.studio.synthesis import EdaProcessLimits
 from sc_neurocore.studio.project_paths import resolve_studio_project_root
+from sc_neurocore.studio.workspace_upgrade import keep_projects_before_owners
 
 DEFAULT_STUDIO_JOB_KINDS = frozenset(
     {"analysis", "compiler", "evidence", "model_scan", "synthesis", "training"}
@@ -476,14 +477,18 @@ def build_studio_api_context(
     Notes
     -----
     An unusable process-wide project directory is refused with
-    ``StudioProjectRootRefused`` before any collaborator or persistent state exists.
+    ``StudioProjectRootRefused`` before any collaborator or persistent state exists. A server
+    with accounts first copies the projects of a version that stored no owner; when that is
+    impossible, ``ProjectCopyRefused`` ends the start.
     """
     require_worker_host()
     settings = runtime_settings or build_default_studio_runtime_settings()
-    resolve_studio_project_root()
+    project_root = resolve_studio_project_root()
     require_available_storage(settings.storage_mode)
     # Isolated startup is checked before any collaborator or file exists.
     isolated = require_isolated_preflight(settings) if settings.storage_mode == "isolated" else None
+    if settings.enforce_route_policies:
+        keep_projects_before_owners(project_root)
     context = _assemble_context(app, settings, isolated)
     _expose_on_app_state(app, context)
     return context

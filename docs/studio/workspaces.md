@@ -596,6 +596,77 @@ backup an administrator returns the work to an account in three steps:
 An administrator who saves, copies or imports something under the old name becomes
 the owner of the project, and the account stays shut out.
 
+## Who owns a project
+
+On a server with accounts a project belongs to the account that saved it first, and
+its `head.json` names the `owner`. This account and the administrators see the
+project. To every other account it does not exist.
+
+A project belongs to nobody when Studio stored it without accounts, or when a version
+before 4.3.0 stored it, which recorded no owner. Only an administrator reaches it.
+Nothing that is stored tells who made it, so Studio does not guess. An administrator
+gives it to an account:
+
+1. `GET /api/studio/projects/owners` lists every project with its `name`, `owner`,
+   `project_id` and `owner_active`. `owner` is `null` when the project belongs to
+   nobody. `owner_active` says whether the owner can sign in now.
+2. `POST /api/studio/projects/{name}/owner` names the account by its principal id:
+
+```json
+{"owner": "alice", "project_id": "the project_id of the list"}
+```
+
+The answer names the `previous_owner`, and `changed` is `false` when the account had the
+project already, so the same request can be sent again. Only the `owner` in `head.json`
+changes. The revisions, the comments and the attached recordings stay as they are. The
+audit log receives the change before it is made, and without that record the project
+keeps its owner.
+
+A request is refused, and nothing changes, in these cases:
+
+| Status | Reason |
+|---|---|
+| 404 | No project has the name, or it lost its head |
+| 409 | The project belongs to an account that the request does not name. Send it as `current_owner` to take the project from it |
+| 409 | `project_id` is another one, because the name belongs to another project by now |
+| 409 | Studio runs without accounts |
+| 422 | No active account has the principal id of `owner` |
+
+A project in the trash is restored first. Both addresses are for administrators;
+[admin identity](admin-identity.md) explains how to call them.
+
+## Upgrade a server from a version without owners
+
+This section is about servers with accounts that ran a version before 4.3.0. Those
+versions store no owner and check none.
+
+At its first start the new version copies every project that names no owner, with its
+history, its comments and those in the trash, to `.before-project-owners` in the project
+folder. `projects` in it holds the copy, and `SHA256SUMS` the digest of each copied file.
+The folder is open to the running account alone. Neither a project of an account
+nor one whose `head.json` cannot be read is copied. If the copy
+cannot be completed, Studio does not start and says why; the projects are unchanged. The
+copy is made once and Studio never removes it.
+
+After the start the earlier projects belong to nobody.
+[Give each one to its author](#who-owns-a-project).
+
+### Go back to the earlier version
+
+Do not start a version before 4.3.0 on the project folder of a newer one. It would show
+every project to every account, also those that were saved after the upgrade. Start it on
+the copy:
+
+1. Stop Studio.
+2. Copy `.before-project-owners/projects` to a folder of its own and check it with
+   `sha256sum --check SHA256SUMS` in `.before-project-owners`.
+3. Name the new folder in `SC_NEUROCORE_STUDIO_PROJECT_ROOT` and start the earlier version.
+
+That server has the projects as they were before the upgrade. Work that was saved later
+stays in the folder of the newer version. An administrator exports it there for its owner.
+
+Version 4.3.0 checks owners, so it can be started on the same folder as a newer version.
+
 ## Files that are not workspaces
 
 A file in the project root that is not a readable workspace — a stray

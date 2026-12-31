@@ -152,6 +152,18 @@ PLATFORM_ROUTES: tuple[tuple[str, str, RouteVisibility, str], ...] = (
     ),
     (
         "GET",
+        "/api/studio/projects/owners",
+        RouteVisibility.ADMIN,
+        "studio.project.owners.list",
+    ),
+    (
+        "POST",
+        "/api/studio/projects/{name}/owner",
+        RouteVisibility.ADMIN,
+        "studio.project.owner.assign",
+    ),
+    (
+        "GET",
         "/api/studio/identity/service-accounts",
         RouteVisibility.ADMIN,
         "studio.identity.service_accounts.list",

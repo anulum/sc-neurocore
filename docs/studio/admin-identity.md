@@ -42,6 +42,8 @@ These endpoints require a configured identity store (otherwise `409`):
 
 - `GET /api/studio/identity/browser-users`
 - `GET /api/studio/identity/service-accounts` and `…/{principal_id}`
+- `GET /api/studio/projects/owners` and `POST /api/studio/projects/{name}/owner`, which
+  [give a stored project to an account](workspaces.md#who-owns-a-project)
 - `GET /api/studio/audit/export`
 - `GET /api/studio/audit/quarantine/export`
 

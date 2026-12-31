@@ -151,7 +151,7 @@ def test_studio_preflight_passes_release_posture_without_secret_leaks(tmp_path: 
         "max_failures": 5,
     }
     assert _check_by_id(report.checks, "route_policy_inventory").evidence == {
-        "required_route_count": 25,
+        "required_route_count": 27,
         "missing_count": 0,
         "mismatched_count": 0,
     }
@@ -206,7 +206,7 @@ def test_studio_preflight_requires_identity_lifecycle_route_policies(tmp_path: P
     assert answer["passed"] is False
     assert answer["status"] == "fail"
     assert answer["evidence"] == {
-        "required_route_count": 25,
+        "required_route_count": 27,
         "missing_count": 0,
         "mismatched_count": len(actions),
     }
@@ -232,7 +232,7 @@ def test_studio_preflight_requires_job_and_evidence_route_policies(tmp_path: Pat
     assert answer["passed"] is False
     assert answer["status"] == "fail"
     assert answer["evidence"] == {
-        "required_route_count": 25,
+        "required_route_count": 27,
         "missing_count": 0,
         "mismatched_count": len(actions),
     }

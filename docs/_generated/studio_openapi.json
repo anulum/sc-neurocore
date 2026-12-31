@@ -3679,6 +3679,45 @@
         "title": "ProjectDataset",
         "type": "object"
       },
+      "ProjectOwnerBody": {
+        "additionalProperties": false,
+        "description": "The account that receives a project, and the one that has it now.",
+        "properties": {
+          "current_owner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Owner"
+          },
+          "owner": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Owner",
+            "type": "string"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          }
+        },
+        "required": [
+          "owner"
+        ],
+        "title": "ProjectOwnerBody",
+        "type": "object"
+      },
       "RecordingBody": {
         "additionalProperties": false,
         "description": "One stimulus and the observed response.",
@@ -11851,6 +11890,85 @@
           }
         },
         "summary": "Api Studio Operator Status"
+      }
+    },
+    "/api/studio/projects/owners": {
+      "get": {
+        "description": "List every project with its owner and whether that account can sign in.",
+        "operationId": "api_project_owners_api_studio_projects_owners_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "items": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "title": "Response Api Project Owners Api Studio Projects Owners Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Api Project Owners"
+      }
+    },
+    "/api/studio/projects/{name}/owner": {
+      "post": {
+        "description": "Give a project to an account that can sign in.\n\n``current_owner`` is the account that has the project now, left out when it belongs\nto nobody. The revisions, the comments and the recordings stay as they are. The audit\nlog receives the change before it is made.",
+        "operationId": "api_assign_project_owner_api_studio_projects__name__owner_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectOwnerBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Api Assign Project Owner Api Studio Projects  Name  Owner Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Api Assign Project Owner"
       }
     },
     "/api/studio/training/weight-restore": {

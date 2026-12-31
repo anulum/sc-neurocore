@@ -46,7 +46,7 @@ from sc_neurocore.studio.workspace_store import (
     UNOWNED_OWNER,
     WorkspaceStore,
     _owner_allowed,
-    _recorded_owner,
+    recorded_owner,
 )
 
 _DIRECTORY = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
@@ -95,7 +95,7 @@ def _stored_entry(
         if not is_admin and actor is not None:
             return None
     else:
-        if not _owner_allowed(_recorded_owner(head), actor=actor, is_admin=is_admin):
+        if not _owner_allowed(recorded_owner(head), actor=actor, is_admin=is_admin):
             return None
         try:
             saved_at = recorded_time(

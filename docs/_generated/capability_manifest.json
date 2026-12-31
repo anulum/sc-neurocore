@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6161
+    "test_files": 6165
   },
   "documentation": {
     "public_pages": [
@@ -3835,6 +3835,7 @@
       "tests/studio_network_canvas_support.py",
       "tests/studio_policy_support.py",
       "tests/studio_progress_support.py",
+      "tests/studio_projects_4_2_0.py",
       "tests/studio_purge_child_support.py",
       "tests/studio_reduced_interpreter.py",
       "tests/studio_rust_integration_support.py",
@@ -8687,6 +8688,7 @@
       "tests/test_studio_project_dataset_export.py",
       "tests/test_studio_project_dataset_storage.py",
       "tests/test_studio_project_manifest.py",
+      "tests/test_studio_project_owner_routes.py",
       "tests/test_studio_project_paths.py",
       "tests/test_studio_project_pipeline_split.py",
       "tests/test_studio_readiness_seal.py",
@@ -8902,6 +8904,7 @@
       "tests/test_studio_workspace_concurrency.py",
       "tests/test_studio_workspace_listing.py",
       "tests/test_studio_workspace_lost_owner.py",
+      "tests/test_studio_workspace_ownership.py",
       "tests/test_studio_workspace_portability.py",
       "tests/test_studio_workspace_project_identity.py",
       "tests/test_studio_workspace_records.py",
@@ -8916,6 +8919,7 @@
       "tests/test_studio_workspace_route_refusals.py",
       "tests/test_studio_workspace_routes.py",
       "tests/test_studio_workspace_security.py",
+      "tests/test_studio_workspace_upgrade.py",
       "tests/test_supervisor_pool_shutdown.py",
       "tests/test_supply_chain_audit.py",
       "tests/test_supported_python_statements.py",

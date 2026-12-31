@@ -50,6 +50,7 @@ EXPECTED_HTTP_ROUTE_MODULES = frozenset(
         "sc_neurocore.studio.api.hardware",
         "sc_neurocore.studio.api.presets",
         "sc_neurocore.studio.api.project_datasets",
+        "sc_neurocore.studio.api.project_owners",
         "sc_neurocore.studio.api.recordings",
         "sc_neurocore.studio.api.requested_jobs",
         "sc_neurocore.studio.api.simulation",
@@ -147,7 +148,15 @@ def test_application_routes_are_owned_by_responsibility_modules() -> None:
 
     # Pin the total and the actor-owned route signatures so a new operation
     # requires deliberate admission to this ownership contract.
-    assert len(backend_routes) == 187
+    assert len(backend_routes) == 189
+    assert {
+        (route.path, tuple(sorted(route.methods or ())))
+        for route in backend_routes
+        if route.endpoint.__module__ == "sc_neurocore.studio.api.project_owners"
+    } == {
+        ("/api/studio/projects/owners", ("GET",)),
+        ("/api/studio/projects/{name}/owner", ("POST",)),
+    }
     assert {
         (route.path, tuple(sorted(route.methods or ())))
         for route in backend_routes

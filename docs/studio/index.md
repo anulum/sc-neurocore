@@ -599,6 +599,10 @@ runtime features:
   successful update, so role changes apply without a Studio restart. Updates
   fail with `409` if they would remove the final active unexpired
   `studio.admin` principal.
+- `/api/studio/projects/owners` and `POST /api/studio/projects/{name}/owner` let an
+  administrator see who owns each stored project and
+  [give one to an account](workspaces.md#who-owns-a-project), for example after an
+  upgrade from a version that recorded no owners.
 - The Admin panel includes an Identity section backed by the same endpoints.
   It displays principal IDs, active state, expiry, and role lists without
   exposing token hashes or local identity-file paths. Role changes emit both

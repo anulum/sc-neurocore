@@ -318,7 +318,7 @@ def _stored_state_digest(state: Mapping[str, Any]) -> str | None:
         return None
 
 
-def _recorded_owner(head: Mapping[str, Any]) -> str:
+def recorded_owner(head: Mapping[str, Any]) -> str:
     """Return the owner that a workspace head records.
 
     Parameters
@@ -547,7 +547,7 @@ class WorkspaceStore:
             document = read_document(path)
         except WorkspaceSchemaError:
             return "local"
-        return _recorded_owner(document)
+        return recorded_owner(document)
 
     def owner_allowed(
         self,
@@ -1067,5 +1067,6 @@ __all__ = [
     "WorkspaceReplaced",
     "WorkspaceRevision",
     "WorkspaceStore",
+    "recorded_owner",
     "state_digest",
 ]
