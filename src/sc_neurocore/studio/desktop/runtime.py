@@ -200,8 +200,6 @@ class DesktopBackend:
                         writer.close()
                         progress = StartupProgress(self._process.pid, timeout_seconds)
                         self._await_ready(reader, nonce, digest, port, progress)
-                        if self._cancelled.is_set():
-                            raise DesktopStartRefused("Studio startup was cancelled.")
                         try:
                             write_configuration(path, DesktopConfiguration(port, project))
                         except OSError:
@@ -271,6 +269,7 @@ class DesktopBackend:
         try:
             self._admit(stream, nonce, digest, progress)
             self._probe(port, digest, progress)
+            self._continue(progress)
         except DesktopStartRefused as refusal:
             if not self._cancelled.is_set():
                 _LOGGER.warning("%s It ended %s.", refusal, progress.describe())
@@ -308,7 +307,7 @@ class DesktopBackend:
                     # The process is ending. Its exit status tells more than the empty pipe.
                     with suppress(subprocess.TimeoutExpired):
                         assert self._process is not None
-                        self._process.wait(min(self._continue(progress), _ANSWER_SECONDS))
+                        self._process.wait(_ANSWER_SECONDS)
                     self._continue(progress)
                 if not chunk or len(payload) + len(chunk) > 4096:
                     raise DesktopStartRefused(
