@@ -4,51 +4,40 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Tests of the notebook that seals an evidence cart
+
+"""Notebook 43 seals a run as the Studio does, and the reader of the package accepts the seal."""
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
-from typing import Any, cast
-
-import matplotlib
-
-matplotlib.use("Agg")
-
 from sc_neurocore.studio.evidence_receipt import read_evidence_receipt, subject_of
 from sc_neurocore.studio.evidence_seal import seal_sha256
+from tests.notebook_support import notebook_cells, run_notebook
 
-REPO = Path(__file__).resolve().parents[2]
-NOTEBOOK = REPO / "notebooks/43_studio_evidence_cart_lab.ipynb"
+NAME = "43_studio_evidence_cart_lab.ipynb"
 
-
-def _load() -> dict[str, Any]:
-    return cast(dict[str, Any], json.loads(NOTEBOOK.read_text(encoding="utf-8")))
-
-
-def _source(cell: dict[str, Any]) -> str:
-    value = cell["source"]
-    return "".join(value) if isinstance(value, list) else value
+REPORT = """
+import json
+print(json.dumps({"entry": entry, "bundle": bundle}))
+"""
 
 
 def test_studio_evidence_cart_lab_declares_pedagogical_boundary() -> None:
-    notebook = _load()
-    text = "\n".join(_source(cell) for cell in notebook["cells"])
+    """The text says that the cart is an exercise and no client of the Studio."""
+    cells = notebook_cells(NAME)
+    text = "\n".join(cell["source"] for cell in cells)
 
     assert "not a wire-compatible client" in text
     assert "Does not prove" in text
     assert "studio.evidence-cart.v1" in text
-    assert all("id" in cell for cell in notebook["cells"])
+    assert all("id" in cell for cell in cells)
 
 
 def test_studio_evidence_cart_lab_executes_digest_round_trip() -> None:
-    namespace: dict[str, Any] = {"__name__": "__notebook_test__"}
-    for cell in _load()["cells"]:
-        if cell["cell_type"] == "code":
-            exec(compile(_source(cell), str(NOTEBOOK), "exec"), namespace)
+    """The payload has the digest of its entry, and its receipt is read by the package."""
+    outcome = run_notebook(NAME, REPORT)
 
-    entry = namespace["entry"]
-    bundle = namespace["bundle"]
+    entry, bundle = outcome["entry"], outcome["bundle"]
     assert seal_sha256(entry["payload"]) == entry["payload_sha256"]
     assert len(bundle["bundle_sha256"]) == 64
     assert entry["payload"]["spike_count"] > 0

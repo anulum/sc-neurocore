@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7261
+expected_file_count = 7269
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -5779,6 +5779,34 @@ rationale = "Actual source/native state, extraction, empty-input, allocation, se
 [[file]]
 path = "tests/test_non_resetting_lif_engine_binding_serialization.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
+
+[[file]]
+path = "tests/test_notebooks/test_fault_tolerance_theatre_notebook.py"
+rationale = "Holds the claims of notebook 42 and the number of its injections."
+
+[[file]]
+path = "tests/test_notebooks/test_studio_evidence_cart_lab_notebook.py"
+rationale = "Holds the claims of notebook 43 and the seal that the package reads."
+
+[[file]]
+path = "tests/test_notebooks/test_shd_real_spike_walkthrough_notebook.py"
+rationale = "Holds the claims of notebook 44 and the logs that it reads."
+
+[[file]]
+path = "tests/test_notebooks/test_one_model_five_views_notebook.py"
+rationale = "Holds the claims of notebook 41 and the run of its three models."
+
+[[file]]
+path = "tests/test_notebooks/test_nir_passport_notebook.py"
+rationale = "Holds the claims of notebook 45 and its way through a NIR file."
+
+[[file]]
+path = "tests/test_notebooks/test_energy_proxy_honest_notebook.py"
+rationale = "Holds the claims of notebook 46 and its count of register toggles."
+
+[[file]]
+path = "tests/test_notebooks/test_closed_loop_in_silico_notebook.py"
+rationale = "Holds the claims of notebook 47 and its exact way through the spike codec."
 
 [[file]]
 path = "tests/test_public_docstring_policy.py"
@@ -27687,6 +27715,10 @@ rationale = "Counts what a network needs, nested networks included, and names th
 [[file]]
 path = "tests/nir_mapping_support.py"
 rationale = "Real NIR graphs whose nodes, neurons and synapses can be counted by hand."
+
+[[file]]
+path = "tests/notebook_support.py"
+rationale = "Runs a committed notebook in an interpreter without a display."
 
 [[file]]
 path = "tests/test_nir_neuromorphic_adapters.py"

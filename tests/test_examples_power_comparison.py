@@ -16,10 +16,9 @@ activity, while its own rows showed both counts falling with activity and a
 
 from __future__ import annotations
 
-import importlib.util
+import runpy
 from pathlib import Path
-import sys
-from types import ModuleType
+from types import SimpleNamespace
 
 import pytest
 
@@ -27,22 +26,14 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 MODULE_PATH = REPO_ROOT / "examples" / "power_comparison.py"
 
 
-def _load_example(monkeypatch: pytest.MonkeyPatch) -> ModuleType:
-    """Load the example as a module; its dataclass needs the module registered."""
-    name = "power_comparison_example"
-    spec = importlib.util.spec_from_file_location(name, MODULE_PATH)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    monkeypatch.setitem(sys.modules, name, module)
-    spec.loader.exec_module(module)
-    return module
+def _example() -> SimpleNamespace:
+    """Run the example as a program that is not the main one, and return what it defines."""
+    return SimpleNamespace(**runpy.run_path(str(MODULE_PATH), run_name="power_comparison_example"))
 
 
-def test_summary_reports_the_measured_counts_and_reduction_range(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_summary_reports_the_measured_counts_and_reduction_range() -> None:
     """Every figure in the summary is read from the rows it summarises."""
-    example = _load_example(monkeypatch)
+    example = _example()
     rows = example.compare(n_cycles=20_000)
     lines = example.conclusion(rows, n_cycles=20_000)
     text = " ".join(lines)
@@ -55,11 +46,9 @@ def test_summary_reports_the_measured_counts_and_reduction_range(
     assert "not a power measurement" in text
 
 
-def test_clock_driven_toggles_follow_activity_in_this_model(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_clock_driven_toggles_follow_activity_in_this_model() -> None:
     """The clock-driven model's register toggles fall with input activity; they are not constant."""
-    rows = _load_example(monkeypatch).compare(n_cycles=20_000)
+    rows = _example().compare(n_cycles=20_000)
 
     clock = [row.clock_toggles for row in rows]
     assert clock == sorted(clock, reverse=True)
@@ -67,11 +56,9 @@ def test_clock_driven_toggles_follow_activity_in_this_model(
     assert all(row.event_toggles < row.clock_toggles for row in rows)
 
 
-def test_printed_report_names_toggles_not_power(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_printed_report_names_toggles_not_power(capsys: pytest.CaptureFixture[str]) -> None:
     """The report labels its figures as toggle counts and never as power savings."""
-    _load_example(monkeypatch).main()
+    _example().main()
     out = capsys.readouterr().out
 
     assert "Fewer toggles:" in out

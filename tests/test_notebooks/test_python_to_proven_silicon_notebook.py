@@ -17,35 +17,19 @@ no signal for, the cell stopped there. No test ran the notebook.
 
 from __future__ import annotations
 
+from tests.notebook_support import run_notebook
+
+REPORT = """
 import json
-from pathlib import Path
-from typing import Any
-
-import matplotlib
-from matplotlib import pyplot
-import pytest
-
-REPO = Path(__file__).resolve().parents[2]
-NOTEBOOK = REPO / "notebooks/27_python_to_proven_silicon.ipynb"
+print(json.dumps({"parameters": sorted(neuron.parameters), "verilog": verilog}))
+"""
 
 
-def test_the_python_to_rtl_notebook_code_executes(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Every code cell runs in order, and the RTL declares the threshold and reset levels.
-
-    Parameters
-    ----------
-    monkeypatch : pytest.MonkeyPatch
-        Closes each figure where the notebook shows it, since no display exists here.
-    """
-    matplotlib.use("Agg")
-    monkeypatch.setattr(pyplot, "show", lambda *args, **kwargs: pyplot.close("all"))
-    notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
-    namespace: dict[str, Any] = {"__name__": "__notebook_test__"}
-    for cell in notebook["cells"]:
-        if cell["cell_type"] == "code":
-            exec(compile("".join(cell["source"]), str(NOTEBOOK), "exec"), namespace)
-    verilog = namespace["verilog"]
-    assert {"V_th", "V_reset"} <= set(namespace["neuron"].parameters)
+def test_the_python_to_rtl_notebook_code_executes() -> None:
+    """Every code cell runs in order, and the RTL declares the threshold and reset levels."""
+    outcome = run_notebook("27_python_to_proven_silicon.ipynb", REPORT)
+    verilog = outcome["verilog"]
+    assert {"V_th", "V_reset"} <= set(outcome["parameters"])
     assert "parameter signed [15:0] P_V_TH = 16'sd52736," in verilog
     assert "parameter signed [15:0] P_V_RESET = 16'sd48896" in verilog
     assert "module proven_lif" in verilog

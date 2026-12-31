@@ -4,47 +4,42 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Tests of the notebook that writes a network to NIR and reads it back
+
+"""Notebook 45 takes a small network through a NIR file and runs both to the same output."""
 
 from __future__ import annotations
 
+from tests.notebook_support import notebook_cells, run_notebook
+
+NAME = "45_nir_passport.ipynb"
+
+REPORT = """
 import json
-from pathlib import Path
-from typing import Any, cast
-
-import matplotlib
-import numpy as np
-
-matplotlib.use("Agg")
-
-REPO = Path(__file__).resolve().parents[2]
-NOTEBOOK = REPO / "notebooks/45_nir_passport.ipynb"
-
-
-def _load() -> dict[str, Any]:
-    return cast(dict[str, Any], json.loads(NOTEBOOK.read_text(encoding="utf-8")))
-
-
-def _source(cell: dict[str, Any]) -> str:
-    value = cell["source"]
-    return "".join(value) if isinstance(value, list) else value
+print(json.dumps({
+    "shape": list(spikes.shape),
+    "bytes": int(size),
+    "before": a["output"].tolist(),
+    "after": b["output"].tolist(),
+}))
+"""
 
 
 def test_nir_passport_declares_toy_graph_boundary() -> None:
-    notebook = _load()
-    text = "\n".join(_source(cell) for cell in notebook["cells"])
+    """The text calls the network a toy and names what the run does not prove."""
+    cells = notebook_cells(NAME)
+    text = "\n".join(cell["source"] for cell in cells)
 
     assert "toy LIF graph" in text
     assert "Does not prove" in text
     assert "nir package required" in text
-    assert all("id" in cell for cell in notebook["cells"])
+    assert all("id" in cell for cell in cells)
 
 
 def test_nir_passport_executes_real_nir_round_trip() -> None:
-    namespace: dict[str, Any] = {"__name__": "__notebook_test__"}
-    for cell in _load()["cells"]:
-        if cell["cell_type"] == "code":
-            exec(compile(_source(cell), str(NOTEBOOK), "exec"), namespace)
+    """The network that was read back gives the output of the one that was written."""
+    outcome = run_notebook(NAME, REPORT)
 
-    assert namespace["spikes"].shape == (80, 5)
-    assert namespace["size"] > 0
-    assert np.array_equal(namespace["a"]["output"], namespace["b"]["output"])
+    assert outcome["shape"] == [80, 5]
+    assert outcome["bytes"] > 0
+    assert outcome["before"] == outcome["after"]

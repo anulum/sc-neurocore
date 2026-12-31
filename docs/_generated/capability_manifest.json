@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6174
+    "test_files": 6175
   },
   "documentation": {
     "public_pages": [
@@ -3744,6 +3744,7 @@
       "tests/nir_index_support.py",
       "tests/nir_layout_support.py",
       "tests/nir_mapping_support.py",
+      "tests/notebook_support.py",
       "tests/numpy_interop_support.py",
       "tests/operator_abstraction_support.py",
       "tests/package_copy.py",
