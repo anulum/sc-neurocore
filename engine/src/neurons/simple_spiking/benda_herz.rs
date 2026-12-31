@@ -61,12 +61,13 @@ impl BendaHerzNeuron {
             return None;
         }
         let rate = self.rate(current, a);
-        rate.is_finite().then(|| {
-            (
-                (self.adaptation_slope * rate - a) / self.tau_a,
-                rate / 1000.0,
-            )
-        })
+        if !rate.is_finite() {
+            return None;
+        }
+        Some((
+            (self.adaptation_slope * rate - a) / self.tau_a,
+            rate / 1000.0,
+        ))
     }
 
     /// The adaptation and the phase after one Runge-Kutta step, before the reset.

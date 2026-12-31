@@ -186,10 +186,10 @@ impl L13_TemporalLayer {
         }
         let mut total = 0.0;
         let mut count = 0usize;
-        for i in 0..self.n_channels {
-            for j in 0..self.n_channels {
+        for (i, row) in self.binding_matrix.iter().enumerate() {
+            for (j, strength) in row.iter().enumerate() {
                 if i != j {
-                    total += self.binding_matrix[i][j].abs();
+                    total += strength.abs();
                     count += 1;
                 }
             }
