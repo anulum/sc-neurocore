@@ -55,6 +55,7 @@ from tools.host_limits import time_limit
         "{'descr': '<f8', 'fortran_order': False, 'shape': (0,4),\\oops}\n",
     ],
 )
+@pytest.mark.filterwarnings("ignore:.*is an invalid (octal )?escape sequence:SyntaxWarning")
 def test_native_malformed_header_refusal_matches_reference(
     tmp_path: Path, rust_dvs_executable: Path, header: str
 ) -> None:

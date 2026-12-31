@@ -75,7 +75,8 @@ def test_assign_lengths_rejects_non_finite_weights() -> None:
 
 def test_assign_lengths_supports_one_dimensional_weight_vectors() -> None:
     """One-dimensional weight vectors are treated as single-output layers."""
-    [row] = assign_lengths([np.array([0.1, 0.3, 0.5])], layer_names=["vector"])
+    with pytest.warns(RuntimeWarning, match="is too short for the epsilon"):
+        [row] = assign_lengths([np.array([0.1, 0.3, 0.5])], layer_names=["vector"])
 
     assert isinstance(row, LayerPrecision)
     assert row.name == "vector"

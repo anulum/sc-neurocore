@@ -47,6 +47,9 @@ from tools.model_behaviour_variants import (
 
 ROOT = Path(__file__).resolve().parents[2]
 
+#: A variant may leave the number range; the report then names it as stopped.
+pytestmark = pytest.mark.filterwarnings("ignore:overflow encountered in exp:RuntimeWarning")
+
 #: Models of the catalogue that state behaviour cases. It moves only by a
 #: deliberate change here, in the unit that adds or removes cases.
 MODELS_WITH_CASES = 27

@@ -34,7 +34,7 @@ class TestGenerateDecorrelatedBitstreams:
     def test_output_binary(self) -> None:
         """Return only binary samples for finite probabilities."""
         probs = np.array([0.4, 0.6])
-        streams = generate_decorrelated_bitstreams(probs, length=100)
+        streams = generate_decorrelated_bitstreams(probs, length=128)
         assert set(np.unique(streams)).issubset({0, 1})
 
     def test_probability_convergence(self) -> None:
@@ -78,7 +78,7 @@ class TestGenerateDecorrelatedBitstreams:
     def test_zero_and_one(self) -> None:
         """Encode the probability endpoints as exact constant bitstreams."""
         probs = np.array([0.0, 1.0])
-        streams = generate_decorrelated_bitstreams(probs, length=100, method="sobol")
+        streams = generate_decorrelated_bitstreams(probs, length=128, method="sobol")
         assert np.all(streams[0] == 0)
         assert np.all(streams[1] == 1)
 

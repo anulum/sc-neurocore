@@ -23,6 +23,11 @@ sinabs_to_nir = import_module("sinabs.nir").to_nir
 
 from sc_neurocore.nir_bridge import from_nir, to_nir
 
+# The exporter of Sinabs still calls the former function of nirtorch.
+pytestmark = pytest.mark.filterwarnings(
+    "ignore:nirtorch.extract_nir_graph is being deprecated:DeprecationWarning"
+)
+
 
 def _model() -> Any:
     model = torch.nn.Sequential(

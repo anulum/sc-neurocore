@@ -460,6 +460,7 @@ def test_catalogue_overflow_keeps_step_metadata_without_interpreter_text(
         ),
     ],
 )
+@pytest.mark.filterwarnings("ignore:overflow encountered in exp:RuntimeWarning")
 def test_equation_failure_keeps_its_authored_diagnostic_before_export(
     client: TestClient,
     route: str,

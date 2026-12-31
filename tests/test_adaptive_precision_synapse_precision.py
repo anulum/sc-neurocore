@@ -146,15 +146,16 @@ class TestSynapsePrecision:
         """Per-synapse planning returns one assignment per weight element."""
         weights = [np.array([[0.1, 0.8], [0.0, 0.4]])]
 
-        result = assign_synapse_precisions(
-            weights,
-            layer_names=["fc"],
-            target_error=0.05,
-            min_bits=3,
-            max_bits=8,
-            min_length=16,
-            max_length=256,
-        )
+        with pytest.warns(RuntimeWarning, match="is too short for the epsilon"):
+            result = assign_synapse_precisions(
+                weights,
+                layer_names=["fc"],
+                target_error=0.05,
+                min_bits=3,
+                max_bits=8,
+                min_length=16,
+                max_length=256,
+            )
 
         assert len(result) == 4
         assert all(isinstance(row, SynapsePrecision) for row in result)
@@ -166,14 +167,15 @@ class TestSynapsePrecision:
     def test_high_sensitivity_gets_at_least_as_much_precision(self) -> None:
         """Higher-sensitivity weights receive at least as much precision."""
         weights = [np.array([[0.01, 1.0]])]
-        result = assign_synapse_precisions(
-            weights,
-            target_error=0.05,
-            min_bits=2,
-            max_bits=10,
-            min_length=16,
-            max_length=512,
-        )
+        with pytest.warns(RuntimeWarning, match="is too short for the epsilon"):
+            result = assign_synapse_precisions(
+                weights,
+                target_error=0.05,
+                min_bits=2,
+                max_bits=10,
+                min_length=16,
+                max_length=512,
+            )
 
         low, high = result
         assert high.sensitivity > low.sensitivity
@@ -185,15 +187,16 @@ class TestSynapsePrecision:
         weights = [np.array([[0.5, 0.5]])]
         sensitivities = [np.array([[0.1, 1.0]])]
 
-        result = assign_synapse_precisions(
-            weights,
-            sensitivity_maps=sensitivities,
-            target_error=0.05,
-            min_bits=2,
-            max_bits=10,
-            min_length=16,
-            max_length=512,
-        )
+        with pytest.warns(RuntimeWarning, match="is too short for the epsilon"):
+            result = assign_synapse_precisions(
+                weights,
+                sensitivity_maps=sensitivities,
+                target_error=0.05,
+                min_bits=2,
+                max_bits=10,
+                min_length=16,
+                max_length=512,
+            )
 
         assert result[1].sensitivity > result[0].sensitivity
         assert result[1].bit_width >= result[0].bit_width

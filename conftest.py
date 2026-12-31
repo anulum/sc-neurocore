@@ -59,6 +59,10 @@ def _preload_juliacall_before_torch() -> str | None:
 
 _JULIA_NOTICE = _preload_juliacall_before_torch()
 
+# One module names these fixtures as a plugin and others import them. The import may come
+# first in a batch, and its assertions explain themselves only when they are announced here.
+pytest.register_assert_rewrite("tests.studio_storage_generation_runs")
+
 
 def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter) -> None:
     """Report a Julia runtime left uninitialised; conftest output is otherwise captured."""

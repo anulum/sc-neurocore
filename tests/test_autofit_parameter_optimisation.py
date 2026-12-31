@@ -104,6 +104,7 @@ def test_invalid_fit_controls_are_refused(options: dict[str, Any]) -> None:
         ("LapicqueNeuron", "fit score must be finite"),
     ],
 )
+@pytest.mark.filterwarnings("ignore:overflow encountered in square:RuntimeWarning")
 def test_a_step_that_leaves_the_number_range_gives_no_trace(name: str, reason: str) -> None:
     """A drive beyond the range of a model ends its fit; no value takes the missing one's place."""
     with pytest.warns(RuntimeWarning, match=f"{name} is left out of the fit: {reason}"):
@@ -119,5 +120,8 @@ def test_a_model_without_its_own_check_gives_no_infinite_voltage() -> None:
 
 def test_non_finite_recording_cost_is_not_reported() -> None:
     """Finite values whose squared residual overflows never produce a non-finite fit."""
-    with pytest.warns(RuntimeWarning, match="overflow"):
+    with (
+        pytest.warns(RuntimeWarning, match="overflow encountered in square"),
+        pytest.warns(RuntimeWarning, match="LapicqueNeuron is left out of the fit"),
+    ):
         assert fit(np.full(3, 1e200), np.zeros(3), candidates=["LapicqueNeuron"]) == []

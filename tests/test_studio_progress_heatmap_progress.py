@@ -407,6 +407,11 @@ def _complete_tcp_heatmap(uri: str, origin: Origin) -> None:
 
 
 @pytest.mark.parametrize("outbound_type", ["websocket.send", "websocket.close"])
+@pytest.mark.filterwarnings(
+    "ignore:The `websockets` implementation is deprecated",
+    "ignore:websockets.legacy is deprecated:DeprecationWarning",
+    "ignore:remove second argument of ws_handler:DeprecationWarning",
+)
 def test_disconnect_during_heatmap_refusal_keeps_the_server_reusable(
     tmp_path: Path, outbound_type: str
 ) -> None:

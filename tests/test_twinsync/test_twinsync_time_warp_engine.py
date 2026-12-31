@@ -49,7 +49,7 @@ class TestTimeWarpEngine:
 
     def test_rollback_on_straggler(self) -> None:
         """A straggler event causes a rollback."""
-        eng = TimeWarpEngine(2, checkpoint_interval_ns=1)
+        eng = TimeWarpEngine(2, checkpoint_interval_events=1)
         # Process forward
         eng.inject_event(TwinEvent(200, target_node=0, lamport_ts=1))
         eng.process_next()
@@ -60,7 +60,7 @@ class TestTimeWarpEngine:
 
     def test_identity_preserved_across_rollback(self) -> None:
         """A rollback keeps the node's deep identity value."""
-        eng = TimeWarpEngine(1, checkpoint_interval_ns=1)
+        eng = TimeWarpEngine(1, checkpoint_interval_events=1)
         eng.nodes[0].identity_deep = 0.42
         eng.inject_event(TwinEvent(200, target_node=0, lamport_ts=1))
         eng.process_next()
@@ -80,7 +80,7 @@ class TestTimeWarpEngine:
 
     def test_fossil_collect(self) -> None:
         """Fossil collection runs; its removed count is not checked."""
-        eng = TimeWarpEngine(1, checkpoint_interval_ns=1)
+        eng = TimeWarpEngine(1, checkpoint_interval_events=1)
         for t in range(10):
             eng.inject_event(TwinEvent(t * 100, target_node=0, lamport_ts=t))
             eng.process_next()
@@ -125,7 +125,7 @@ class TestTimeWarpEngine:
         # A straggler with a checkpoint at or before its time rolls the node
         # back to that checkpoint (restoring lamport/vector state) before
         # re-advancing, rather than falling back to the bare target time.
-        eng = TimeWarpEngine(1, checkpoint_interval_ns=1)
+        eng = TimeWarpEngine(1, checkpoint_interval_events=1)
         eng.inject_event(TwinEvent(50, target_node=0, lamport_ts=1, vector_ts=np.array([1])))
         eng.process_next()  # checkpoint at vt=50
         eng.inject_event(TwinEvent(200, target_node=0, lamport_ts=2, vector_ts=np.array([2])))

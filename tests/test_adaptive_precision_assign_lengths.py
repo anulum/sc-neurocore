@@ -25,14 +25,16 @@ class TestAssignLengths:
     def test_hoeffding_produces_assignments(self) -> None:
         """Hoeffding planning returns one assignment per layer."""
         weights = [np.random.randn(4, 2), np.random.randn(3, 4)]
-        result = assign_lengths(weights, method="hoeffding")
+        with pytest.warns(RuntimeWarning, match="is too short for the epsilon"):
+            result = assign_lengths(weights, method="hoeffding")
         assert len(result) == 2
         assert all(isinstance(r, LayerPrecision) for r in result)
 
     def test_assignments_respect_bounds(self) -> None:
         """Assigned lengths stay inside caller-provided bounds."""
         weights = [np.random.randn(4, 2)]
-        result = assign_lengths(weights, min_length=64, max_length=512)
+        with pytest.warns(RuntimeWarning, match="is too short for the epsilon"):
+            result = assign_lengths(weights, min_length=64, max_length=512)
         assert all(64 <= r.bitstream_length <= 512 for r in result)
 
     def test_a_target_within_the_limit_gets_the_bits_that_it_needs(self) -> None:
@@ -71,7 +73,8 @@ class TestAssignLengths:
     def test_lengths_are_power_of_two(self) -> None:
         """Assigned bitstream lengths are powers of two."""
         weights = [np.random.randn(8, 4), np.random.randn(4, 8)]
-        result = assign_lengths(weights, method="hoeffding")
+        with pytest.warns(RuntimeWarning, match="is too short for the epsilon"):
+            result = assign_lengths(weights, method="hoeffding")
         for r in result:
             L = r.bitstream_length
             assert L & (L - 1) == 0, f"L={L} is not a power of 2"
@@ -79,14 +82,16 @@ class TestAssignLengths:
     def test_relaxed_target_gives_shorter_lengths(self) -> None:
         """Relaxed error targets do not require longer bitstreams."""
         weights = [np.random.randn(4, 2)]
-        tight = assign_lengths(weights, target_error=0.01, max_length=4096)
+        with pytest.warns(RuntimeWarning, match="is too short for the epsilon"):
+            tight = assign_lengths(weights, target_error=0.01, max_length=4096)
         relaxed = assign_lengths(weights, target_error=0.2, max_length=4096)
         assert relaxed[0].bitstream_length <= tight[0].bitstream_length
 
     def test_custom_layer_names(self) -> None:
         """Custom layer names propagate into assignments."""
         weights = [np.random.randn(4, 2)]
-        result = assign_lengths(weights, layer_names=["my_layer"])
+        with pytest.warns(RuntimeWarning, match="is too short for the epsilon"):
+            result = assign_lengths(weights, layer_names=["my_layer"])
         assert result[0].name == "my_layer"
 
     def test_sensitivity_path_defaults_budget_to_full_width(self) -> None:
@@ -103,7 +108,8 @@ class TestAssignLengths:
     def test_default_layer_names(self) -> None:
         """Default layer names are deterministic."""
         weights = [np.random.randn(4, 2), np.random.randn(3, 4)]
-        result = assign_lengths(weights)
+        with pytest.warns(RuntimeWarning, match="is too short for the epsilon"):
+            result = assign_lengths(weights)
         assert result[0].name == "layer_0"
         assert result[1].name == "layer_1"
 

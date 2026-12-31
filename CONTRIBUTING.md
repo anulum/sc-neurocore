@@ -153,6 +153,8 @@ Run `pre-commit run engine-gate-inventory` to check the staged tests without loa
   in `tests/__snapshots__/`. When the change is intended, write the copy again with
   `python -m pytest tests/test_generated_output_snapshots.py --snapshot-update` and review its difference in the
   same commit. A copy shows that the text changed, not that it is right: test the behaviour as well.
+- A warning ends its test. A test that provokes one asks for it with `pytest.warns`, or names it in a
+  `filterwarnings` mark. `pyproject.toml` lists the few exceptions for the whole suite, each with its reason.
 - A simulated test bench ends a failed check with `$fatal(1, "what is wrong")`. Icarus Verilog returns success
   after `$finish(1)`, so the hook `simulation-fault-verdict` refuses `$finish` with any argument but 0.
 

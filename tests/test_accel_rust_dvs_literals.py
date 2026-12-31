@@ -97,6 +97,7 @@ from tools.host_limits import time_limit
         "{'descr': '<f\\\n8', 'fortran_order': False, 'shape': (2,4)}\n",
     ],
 )
+@pytest.mark.filterwarnings("ignore:.*is an invalid (octal )?escape sequence:SyntaxWarning")
 def test_rust_native_python_literal_header_acceptance_matches_reference(
     tmp_path: Path, rust_dvs_executable: Path, header: str
 ) -> None:

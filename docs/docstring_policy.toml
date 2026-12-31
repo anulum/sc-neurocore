@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7256
+expected_file_count = 7258
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -1001,6 +1001,14 @@ rationale = "Every exported Go and Mojo function called as a foreign caller woul
 [[file]]
 path = "tests/test_accel_refusals_reach_the_caller.py"
 rationale = "Analysis, chiplet and network bindings asked on a host whose compiled Go and Mojo libraries refuse every call."
+
+[[file]]
+path = "tests/test_adaptive_precision_layer_planning.py"
+rationale = "Refusals and one-dimensional weights of the bitstream-length planner."
+
+[[file]]
+path = "tests/test_adaptive_precision_synapse_results.py"
+rationale = "Rows of the synapse planner for zero sensitivity and for vectors."
 
 [[file]]
 path = "tests/test_asic_flow/test_design.py"

@@ -148,6 +148,11 @@ def test_a_peer_that_leaves_before_its_request_ends_the_handler_quietly() -> Non
     ],
     ids=["progress", "result", "closing", "heartbeat", "refusal", "closing-a-refusal"],
 )
+@pytest.mark.filterwarnings(
+    "ignore:The `websockets` implementation is deprecated",
+    "ignore:websockets.legacy is deprecated:DeprecationWarning",
+    "ignore:remove second argument of ws_handler:DeprecationWarning",
+)
 def test_a_peer_that_leaves_during_an_answer_ends_the_handler_quietly(
     request_text: str, held: str
 ) -> None:

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 
 import numpy as np
+import pytest
 
 from sc_neurocore.compiler.adaptive_precision import (
     SynapsePrecision,
@@ -34,16 +35,17 @@ def test_zero_sensitivity_synapses_use_minimum_length_and_zero_stochastic_bound(
 
 def test_assign_synapse_precisions_supports_one_dimensional_sensitivity_maps() -> None:
     """One-dimensional synapse plans preserve vector coordinates in manifest rows."""
-    rows = assign_synapse_precisions(
-        [np.array([0.25, 0.75])],
-        layer_names=["vector"],
-        sensitivity_maps=[np.array([0.1, 1.0])],
-        target_error=0.05,
-        min_bits=2,
-        max_bits=8,
-        min_length=16,
-        max_length=512,
-    )
+    with pytest.warns(RuntimeWarning, match="is too short for the epsilon"):
+        rows = assign_synapse_precisions(
+            [np.array([0.25, 0.75])],
+            layer_names=["vector"],
+            sensitivity_maps=[np.array([0.1, 1.0])],
+            target_error=0.05,
+            min_bits=2,
+            max_bits=8,
+            min_length=16,
+            max_length=512,
+        )
 
     assert len(rows) == 2
     assert all(isinstance(row, SynapsePrecision) for row in rows)

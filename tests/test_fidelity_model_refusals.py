@@ -39,6 +39,7 @@ def test_a_refused_argument_is_a_value_error(model: str, lane: str) -> None:
 
 @pytest.mark.parametrize("lane", LANES)
 @pytest.mark.parametrize("model", list(BATCHES))
+@pytest.mark.filterwarnings("ignore:overflow encountered in multiply:RuntimeWarning")
 def test_a_state_out_of_its_range_is_a_floating_point_error(model: str, lane: str) -> None:
     """The arguments are valid, and the refusal speaks of what the recurrence computed from them."""
     require_lane(model, lane)
@@ -178,6 +179,7 @@ _UNITS: dict[str, tuple[Any, list[Any], list[Any]]] = {
 
 @pytest.mark.parametrize("lane", LANES)
 @pytest.mark.parametrize("model", list(_UNITS))
+@pytest.mark.filterwarnings("ignore:overflow encountered in multiply:RuntimeWarning")
 def test_a_refused_batch_leaves_the_unit_as_it_was(model: str, lane: str) -> None:
     """The first step of the batch is valid, and its result is not kept either."""
     require_lane(model, lane)

@@ -99,9 +99,10 @@ def test_best_effort_assignments_remain_available_to_existing_callers() -> None:
         assign_synapse_precisions,
     )
 
-    (row,) = assign_synapse_precisions(
-        [np.array([1.0])], min_bits=2, max_bits=3, target_error=0.0001
-    )
+    with pytest.warns(RuntimeWarning, match="is too short for the epsilon"):
+        (row,) = assign_synapse_precisions(
+            [np.array([1.0])], min_bits=2, max_bits=3, target_error=0.0001
+        )
     assert row.bit_width == 3
     assert row.total_error_bound > 0.0001
 

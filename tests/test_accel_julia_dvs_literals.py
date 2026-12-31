@@ -31,6 +31,7 @@ def recording(directory: Path, index: int, header: str, payload: bytes) -> Path:
 
 
 @pytest.mark.parametrize("channel", ["1.11", "release"])
+@pytest.mark.filterwarnings("ignore:.*is an invalid (octal )?escape sequence:SyntaxWarning")
 def test_julia_header_alias_and_literal_corpus(tmp_path: Path, channel: str) -> None:
     """Native typed parser admissions and stored-value conversions match the reference file API."""
     paths: list[Path] = []

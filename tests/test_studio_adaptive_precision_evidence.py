@@ -36,14 +36,15 @@ def test_adaptive_precision_formal_bundle_uses_studio_compile_evidence(
     tmp_path: Path,
 ) -> None:
     """Compiler formal bundles expose controlled Studio evidence fields."""
-    assignments = assign_synapse_precisions(
-        [np.array([[0.25, 0.75]])],
-        target_error=0.01,
-        min_bits=2,
-        max_bits=8,
-        min_length=16,
-        max_length=256,
-    )
+    with pytest.warns(RuntimeWarning, match="is too short for the epsilon"):
+        assignments = assign_synapse_precisions(
+            [np.array([[0.25, 0.75]])],
+            target_error=0.01,
+            min_bits=2,
+            max_bits=8,
+            min_length=16,
+            max_length=256,
+        )
 
     manifest = write_precision_formal_evidence_bundle(
         tmp_path,

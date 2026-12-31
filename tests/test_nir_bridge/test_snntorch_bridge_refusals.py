@@ -39,6 +39,7 @@ from tests.test_nir_bridge.snntorch_models import make_model as _model
         ({"beta": float("nan")}, "finite"),
     ],
 )
+@pytest.mark.filterwarnings("ignore:Inhibition is an unstable feature:UserWarning")
 def test_real_cell_features_refused(change: dict[str, Any], message: str) -> None:
     """Refuse source cell features whose target dynamics would change."""
     options = dict(alpha=0.8, beta=0.7, init_hidden=True, reset_delay=False)
