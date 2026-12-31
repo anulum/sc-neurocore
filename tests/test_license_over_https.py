@@ -15,6 +15,7 @@ proxy. The client, its certificate check and the refusals are the installed ones
 from __future__ import annotations
 
 import json
+import socket
 from pathlib import Path
 
 import pytest
@@ -76,7 +77,12 @@ def test_an_answer_that_is_no_licence_is_refused(
 def test_without_the_http_package_a_key_names_the_extra(tmp_path: Path) -> None:
     """Only the validation of a key needs the HTTP package, and it says how to install it."""
     python = reduced_interpreter(tmp_path / "plain", withheld=["httpx"])
-    answer = run_in_reduced_interpreter(python, VALIDATE)
+    with socket.socket() as nobody:
+        # Where the package cannot be withheld, its request ends at this port of the host.
+        nobody.bind(("127.0.0.1", 0))
+        proxy = f"http://127.0.0.1:{nobody.getsockname()[1]}"
+        closed = {"HTTPS_PROXY": proxy, "https_proxy": proxy, "NO_PROXY": "", "no_proxy": ""}
+        answer = run_in_reduced_interpreter(python, VALIDATE, environment=closed)
     assert answer == {
         "refused": "SCDependencyError",
         "reason": "Install sc-neurocore[license] to validate commercial licence keys",
