@@ -15,16 +15,12 @@ from pathlib import Path
 
 from fastapi import FastAPI
 import pytest
+from starlette.websockets import WebSocketDisconnect
 
 from sc_neurocore.studio.api.frontend import mount_studio_api_docs
-from sc_neurocore.studio.api.security import (
-    _effective_studio_security_headers,
-    _parse_studio_content_length,
-    _studio_websocket_accept_subprotocol,
-    _studio_websocket_authorization_from_headers,
-    harden_studio_csp_for_profile,
-)
+from sc_neurocore.studio.api.security import harden_studio_csp_for_profile
 from sc_neurocore.studio.platform.identity import IDENTITY_SCHEMA_VERSION
+from tests.studio_identity_support import _write_identity_file
 from tests.studio_settings_support import (
     StudioRuntimeSettings,
     TestClient,
@@ -149,13 +145,14 @@ def test_production_rejects_crlf_security_header_injection(tmp_path: Path) -> No
     assert response.headers["x-custom-safe"] == "ok"
     assert "x-bad-val" not in response.headers
     assert "x-injected" not in response.headers
-    effective = _effective_studio_security_headers({"X-Safe": "1"}, deployment_profile="production")
-    assert effective["x-safe"] == "1"
-    assert "ws://127.0.0.1" not in effective["content-security-policy"]
+    assert "connect-src 'self'" in response.headers["content-security-policy"]
+    assert "ws://127.0.0.1" not in response.headers["content-security-policy"]
 
 
-@pytest.mark.parametrize("bad_length", ["-1", "abc", "10, 20"])
-def test_malformed_content_length_is_refused(bad_length: str) -> None:
+@pytest.mark.parametrize(
+    "bad_length", [b"-1", b"abc", b"10, 20", "\u0661\u0660".encode(), "\u00b2".encode("latin-1")]
+)
+def test_malformed_content_length_is_refused(bad_length: bytes) -> None:
     """Malformed Content-Length headers fail closed with HTTP 400."""
     client = TestClient(
         create_app(StudioRuntimeSettings(max_request_body_bytes=1024)),
@@ -163,44 +160,97 @@ def test_malformed_content_length_is_refused(bad_length: str) -> None:
         headers={"sec-fetch-site": "none"},
     )
 
-    response = client.get("/api/health", headers={"content-length": bad_length})
+    response = client.get("/api/health", headers={b"content-length": bad_length})
 
     assert response.status_code == 400
     assert response.json() == {"detail": "invalid_content_length"}
 
 
-def test_parse_studio_content_length_rejects_non_ascii_digits() -> None:
-    """Only ASCII unsigned decimal digits are accepted as Content-Length values."""
-    assert _parse_studio_content_length(None) == (None, True)
-    assert _parse_studio_content_length("   ") == (None, True)
-    assert _parse_studio_content_length(" 42 ") == (42, True)
-    assert _parse_studio_content_length("١٠") == (None, False)
-    assert _parse_studio_content_length("-5") == (None, False)
+@pytest.mark.parametrize(
+    ("length", "status"), [("   ", 200), (" 42 ", 200), ("1024", 200), (" 1025 ", 413)]
+)
+def test_a_declared_length_is_read_without_its_blanks(length: str, status: int) -> None:
+    """A blank length declares nothing, and a number is compared with the limit of the request."""
+    client = TestClient(
+        create_app(StudioRuntimeSettings(max_request_body_bytes=1024)),
+        base_url="http://127.0.0.1",
+        headers={"sec-fetch-site": "none"},
+    )
+    response = client.get("/api/health", headers={"content-length": length})
+    assert response.status_code == status
 
 
-def test_websocket_subprotocol_token_rejects_whitespace_control_non_ascii_and_oversized() -> None:
-    """Malformed studio-bearer subprotocols fail closed and never echo back as accepted."""
-    valid = {"sec-websocket-protocol": "studio-auth, studio-bearer.tok_ABC-123.xyz"}
-    assert _studio_websocket_authorization_from_headers(valid) == "Bearer tok_ABC-123.xyz"
-    assert _studio_websocket_accept_subprotocol(valid) == "studio-auth"
+#: The address of the progress socket on this host, and the page that opens it.
+_PROGRESS = "ws://127.0.0.1:8001/ws/progress"
 
-    for bad_token in (
-        "",
-        "tok with space",
-        "tok\r\nX-Injected: 1",
-        "tok\x00null",
-        "tok_non_ascii_é",
-        "a" * 4097,
+
+def _progress_client(tmp_path: Path, token: str) -> TestClient:
+    """Serve the Studio to one service account whose token has the given text."""
+    identity_file = tmp_path / "identities.json"
+    _write_identity_file(identity_file, token)
+    return TestClient(
+        create_app(
+            runtime_settings=StudioRuntimeSettings(
+                enforce_route_policies=True,
+                allow_header_principal=False,
+                identity_file_path=str(identity_file),
+                audit_log_path=str(tmp_path / "audit.jsonl"),
+                job_root_path=str(tmp_path / "jobs"),
+            )
+        )
+    )
+
+
+def _reasons(tmp_path: Path) -> list[tuple[str, str]]:
+    """Return the decision and the reason of every request that the audit log holds."""
+    rows = (tmp_path / "audit.jsonl").read_text(encoding="utf-8").splitlines()
+    return [(row["decision"], row["reason"]) for row in map(json.loads, rows)]
+
+
+@pytest.mark.parametrize("carrier", ["sec-websocket-protocol", "authorization"])
+def test_a_websocket_is_opened_with_the_token_of_an_account(tmp_path: Path, carrier: str) -> None:
+    """A browser carries the token in a subprotocol, another client in its own header."""
+    token = "tok_ABC-123.xyz"
+    text = {
+        "sec-websocket-protocol": f"studio-auth, studio-bearer.{token}",
+        "authorization": f"Bearer {token}",
+    }[carrier]
+    client = _progress_client(tmp_path, token)
+    with client.websocket_connect(
+        _PROGRESS, headers={"origin": "http://127.0.0.1:8001", carrier: text}
+    ) as socket:
+        chosen = socket.accepted_subprotocol
+        socket.send_json({"op": "nonexistent"})
+        assert "Unknown op" in socket.receive_json()["msg"]
+    assert chosen == ("studio-auth" if carrier == "sec-websocket-protocol" else None)
+    assert _reasons(tmp_path) == [("allow", "authorized")]
+
+
+@pytest.mark.parametrize(
+    ("carrier", "token"),
+    [
+        ("sec-websocket-protocol", ""),
+        ("sec-websocket-protocol", "tok with space"),
+        ("sec-websocket-protocol", "tok\r\nX-Injected: 1"),
+        ("sec-websocket-protocol", "tok\x00null"),
+        ("sec-websocket-protocol", "tok_\u00e9"),
+        ("sec-websocket-protocol", "a" * 4097),
+        ("authorization", "ok\r\nbad"),
+        ("authorization", "ok\x00bad"),
+    ],
+)
+def test_a_malformed_token_opens_nothing_even_for_its_account(
+    tmp_path: Path, carrier: str, token: str
+) -> None:
+    """An account whose token has such a text exists, and the connection is still refused."""
+    prefix = "studio-auth, studio-bearer." if carrier == "sec-websocket-protocol" else "Bearer "
+    client = _progress_client(tmp_path, token)
+    headers = {"origin": "http://127.0.0.1:8001", carrier: (prefix + token).encode("latin-1")}
+    with (
+        pytest.raises(WebSocketDisconnect) as refused,
+        client.websocket_connect(_PROGRESS, headers=headers),
     ):
-        headers = {"sec-websocket-protocol": f"studio-auth, studio-bearer.{bad_token}"}
-        assert _studio_websocket_authorization_from_headers(headers) is None
-        assert _studio_websocket_accept_subprotocol(headers) == "studio-auth"
-
-    assert (
-        _studio_websocket_authorization_from_headers({"authorization": "Bearer ok\r\nbad"}) is None
-    )
-    assert (
-        _studio_websocket_authorization_from_headers({"authorization": "Bearer good-tok"})
-        == "Bearer good-tok"
-    )
-    assert _studio_websocket_authorization_from_headers({}) is None
+        pass
+    assert refused.value.code == 1008
+    reason = "missing_principal" if carrier.startswith("sec-") else "invalid_identity_token"
+    assert _reasons(tmp_path) == [("deny", reason)]

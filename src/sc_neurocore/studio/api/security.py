@@ -225,6 +225,9 @@ def _studio_identity_from_websocket_headers(
             session_manager=session_manager,
             allow_header_principal=False,
         )
+    if (headers.get("authorization") or "").strip():
+        # The header holds a control character. It is refused here and not read again below.
+        return StudioIdentityResult(principal=None, failure_reason="invalid_identity_token")
     return _studio_identity_from_headers(
         headers,
         authenticator=authenticator,
