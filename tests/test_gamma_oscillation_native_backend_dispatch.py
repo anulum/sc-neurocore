@@ -21,7 +21,7 @@ import pytest
 
 from sc_neurocore.network.gamma_oscillation import PINGCircuit
 from tests.engine_requirement import require_engine
-from tests.studio_linked_installation import linked_installation, run_in_installation
+from tests.studio_linked_installation import REPOSITORY, linked_installation, run_in_installation
 from tests.studio_reduced_interpreter import reduced_interpreter
 
 LIBRARIES = {
@@ -126,6 +126,21 @@ def test_without_the_engine_rust_is_refused_and_auto_takes_python(
     assert automatic["refusal"] == ""
     assert named["engine"] is automatic["engine"] is None
     assert automatic["spikes"] > 0
+
+
+def test_without_juliacall_the_julia_kernel_is_refused_and_says_why(tmp_path: Path) -> None:
+    """An interpreter that has no JuliaCall names the kernel and logs what is missing.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Folder of the test, for an interpreter in which JuliaCall is not installed.
+    """
+    python = reduced_interpreter(tmp_path / "plain", withheld=["juliacall"])
+    answer = run_in_installation(REPOSITORY / "src", BUILD, "julia", interpreter=python)
+    assert answer["refusal"] == "backend='julia' requested but julia kernel is not available"
+    assert "Julia PING accel unavailable" in answer["log"]
+    assert "No module named 'juliacall'" in answer["log"]
 
 
 def test_an_engine_built_as_one_module_is_found(installation: Path) -> None:

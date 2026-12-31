@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7224
+expected_file_count = 7226
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -3095,6 +3095,10 @@ rationale = "Real forked worker trees retain session escape, subreaper adoption,
 [[file]]
 path = "tests/test_runtime_lanes.py"
 rationale = "Installed resource reporting distinguishes packaged Julia model sources, optional runtimes, source-checkout builds and per-model availability."
+
+[[file]]
+path = "tests/test_edge_neuron_and_online_o1.py"
+rationale = "Spikes, reset and variants of the edge neuron and the refusals of the online adaptation benchmark."
 
 [[file]]
 path = "tests/test_public_api_packaged_resources.py"
@@ -12631,6 +12635,10 @@ rationale = "Puts the learning bridge beside real, damaged and older native libr
 [[file]]
 path = "tests/test_native/test_learning_bridge_wgpu.py"
 rationale = "Holds the graphics rule layer on a real adapter against the layer on the processor."
+
+[[file]]
+path = "tests/test_native/test_online_o1_benchmark_library.py"
+rationale = "Reports the online adaptation benchmark beside a present, an older and no native library."
 
 [[file]]
 path = "tests/test_native_lane_requirement_gate.py"

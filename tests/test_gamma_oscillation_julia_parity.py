@@ -8,11 +8,6 @@
 
 """Parity of the PING gamma oscillation circuit between the NumPy and Julia backends."""
 
-import importlib.util
-import logging
-import sys
-from pathlib import Path
-
 import numpy as np
 import pytest
 
@@ -114,28 +109,3 @@ class TestPythonJuliaParity:
         )
         assert ping._use_julia is True
         ping.step(dt=0.1)
-
-
-def test_a_missing_julia_leaves_the_kernel_absent_and_says_why(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-) -> None:
-    """A ``None`` module entry is how the import system records an absent package.
-
-    Julia is installed wherever this suite runs its parity cases, so its absence
-    is produced by marking ``juliacall`` absent in a fresh copy of the module.
-    """
-    monkeypatch.setitem(sys.modules, "juliacall", None)
-    spec = importlib.util.spec_from_file_location(
-        "sc_neurocore_fresh_gamma_oscillation", Path(gamma_oscillation.__file__)
-    )
-    assert spec is not None and spec.loader is not None
-    fresh = importlib.util.module_from_spec(spec)
-    # Dataclasses resolve their module by name while the class is being built.
-    monkeypatch.setitem(sys.modules, spec.name, fresh)
-    spec.loader.exec_module(fresh)
-    with caplog.at_level(logging.DEBUG, logger=fresh.__name__):
-        fresh._ensure_julia_ping_step()
-    assert fresh._HAS_JULIA_PING_STEP is False
-    assert "Julia PING accel unavailable" in caplog.text
-    with pytest.raises(RuntimeError, match="julia kernel is not available"):
-        fresh.PINGCircuit(n_excitatory=8, n_inhibitory=2, seed=1, backend="julia")

@@ -14,7 +14,6 @@ from typing import Any
 
 import pytest
 
-from sc_neurocore.benchmarks import online_o1_adaptation as o1
 from sc_neurocore.benchmarks.online_o1_adaptation import build_online_o1_adaptation_benchmark
 from sc_neurocore.edge.neuron import IzhikevichNeuron
 
@@ -41,26 +40,3 @@ def test_build_benchmark_rejects_invalid_arguments(kwargs: dict[str, Any]) -> No
     """The benchmark builder validates synapse count, target weight and pairing bounds."""
     with pytest.raises(ValueError):
         build_online_o1_adaptation_benchmark(**kwargs)
-
-
-def test_build_benchmark_reports_rust_unavailable(monkeypatch: pytest.MonkeyPatch) -> None:
-    """When the Rust backend is unavailable, the report flags it without failing."""
-    monkeypatch.setattr(o1, "is_available", lambda: False)
-
-    report = build_online_o1_adaptation_benchmark(max_pairings=4)
-
-    assert report["rust"]["available"] is False
-
-
-def test_build_benchmark_handles_rust_construction_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A Rust synapse construction failure is reported as unavailable, not raised."""
-
-    def _boom(**_kwargs: Any) -> Any:
-        raise RuntimeError("native init failed")
-
-    monkeypatch.setattr(o1, "is_available", lambda: True)
-    monkeypatch.setattr(o1, "RustOnlineO1Synapse", _boom)
-
-    report = build_online_o1_adaptation_benchmark(max_pairings=4)
-
-    assert report["rust"]["available"] is False

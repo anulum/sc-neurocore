@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import importlib.util
 from pathlib import Path
-import sys
 
 import pytest
 
@@ -25,6 +24,16 @@ from sc_neurocore.runtime_lanes import (
 )
 from tests.cli_test_support import run_cli
 from tests.engine_requirement import require_engine
+from tests.studio_linked_installation import REPOSITORY, run_in_installation
+
+_BLOCKED_ENGINE = """
+import json, sys
+from pathlib import Path
+from sc_neurocore.runtime_lanes import lane_statuses
+sys.modules["sc_neurocore_engine"] = None
+rust = next(s for s in lane_statuses(accel_root=Path(sys.argv[1])) if s.lane == "rust")
+print(json.dumps({"present": rust.resources_present, "detail": rust.detail}))
+"""
 
 
 def _by_lane(statuses: tuple[LaneStatus, ...]) -> dict[str, LaneStatus]:
@@ -117,14 +126,11 @@ def test_this_checkout_reports_the_resources_it_holds() -> None:
     assert statuses["mojo"].resources_present == any((ACCEL_ROOT / "mojo").rglob("*.so"))
 
 
-def test_an_engine_that_is_blocked_in_this_process_is_absent(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_an_engine_that_a_process_blocks_is_absent(tmp_path: Path) -> None:
     """``None`` in ``sys.modules`` is Python's own way to keep a module from being imported."""
-    monkeypatch.setitem(sys.modules, "sc_neurocore_engine", None)
-    rust = _by_lane(lane_statuses(accel_root=tmp_path))["rust"]
-    assert not rust.resources_present
-    assert rust.detail.startswith("The sc_neurocore_engine package is not installed.")
+    answer = run_in_installation(REPOSITORY / "src", _BLOCKED_ENGINE, str(tmp_path))
+    assert answer["present"] is False
+    assert answer["detail"].startswith("The sc_neurocore_engine package is not installed.")
 
 
 def test_an_engine_that_this_process_uses_is_present(tmp_path: Path) -> None:
