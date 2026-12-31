@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6173
+    "test_files": 6174
   },
   "documentation": {
     "public_pages": [
@@ -6083,6 +6083,7 @@
       "tests/test_lfp_engine_binding.py",
       "tests/test_lgssm_engine_binding.py",
       "tests/test_license.py",
+      "tests/test_license_over_https.py",
       "tests/test_lif_defaults.py",
       "tests/test_lif_fi_curve.py",
       "tests/test_linear_discriminant_decode.py",

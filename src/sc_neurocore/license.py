@@ -205,23 +205,18 @@ def _post_json_with_httpx(
     payload: dict[str, str],
     *,
     timeout: float,
-    client_factory: Callable[..., Any] | None = None,
 ) -> dict[str, Any]:
     validated_endpoint = _validate_endpoint(endpoint)
     validated_timeout = _validate_timeout(timeout)
-    if client_factory is None:
-        try:
-            import httpx
-        except ImportError as exc:
-            raise SCDependencyError(
-                "Install sc-neurocore[license] to validate commercial licence keys"
-            ) from exc
-        active_factory: Callable[..., Any] = httpx.Client
-    else:
-        active_factory = client_factory
+    try:
+        import httpx
+    except ModuleNotFoundError as exc:
+        raise SCDependencyError(
+            "Install sc-neurocore[license] to validate commercial licence keys"
+        ) from exc
 
     with (
-        active_factory(follow_redirects=False, timeout=validated_timeout) as client,
+        httpx.Client(follow_redirects=False, timeout=validated_timeout) as client,
         client.stream("POST", validated_endpoint, json=payload) as response,
     ):
         if 300 <= response.status_code < 400:

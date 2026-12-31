@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7255
+expected_file_count = 7256
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -24147,6 +24147,10 @@ rationale = "Document opt-in commercial licence validation, strict HTTPS checks 
 [[file]]
 path = "tests/test_license.py"
 rationale = "Document opt-in commercial licence contract tests."
+
+[[file]]
+path = "tests/test_license_over_https.py"
+rationale = "Validates licence keys against the public address, answered over HTTPS on this host."
 
 [[file]]
 path = "tests/test_svg_license_mdl_security.py"

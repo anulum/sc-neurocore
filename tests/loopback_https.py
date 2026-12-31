@@ -38,10 +38,13 @@ class PublicHosts:
         Variables under which a child process reaches the public hosts here, and nothing else.
     requests : list of tuple
         Address and ``User-Agent`` of each request, in order.
+    bodies : list of bytes
+        What each POST request carried, in order.
     """
 
     environment: dict[str, str]
     requests: list[tuple[str, str]] = field(default_factory=list)
+    bodies: list[bytes] = field(default_factory=list)
 
     @property
     def addresses(self) -> list[str]:
@@ -116,6 +119,10 @@ def public_hosts(root: Path, answers: Mapping[str, tuple[int, bytes]]) -> Iterat
             self.end_headers()
             self.wfile.write(body)
             self.wfile.flush()
+
+        def do_POST(self) -> None:
+            served.bodies.append(self.rfile.read(int(self.headers["Content-Length"])))
+            self.do_GET()
 
         def log_message(self, format: str, *args: object) -> None:
             del format, args

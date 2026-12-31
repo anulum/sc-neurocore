@@ -16,19 +16,15 @@ import sys
 from pathlib import Path
 from typing import Any
 
-import httpx
 import pytest
 from defusedxml import ElementTree
 
 from sc_neurocore.core.mdl_parser import MindDescriptionLanguage
-from sc_neurocore.exceptions import SCDependencyError
 from sc_neurocore.license import (
-    _post_json_with_httpx,
     reset_license_status,
     validate_license_key,
 )
 from sc_neurocore.studio.svg_export import traces_to_svg
-from tools.host_limits import time_limit
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -168,46 +164,6 @@ def test_validate_license_key_requires_strict_boolean_valid_and_benefit_flags() 
     assert status.suppress_agpl_notice is False
 
 
-def test_post_json_with_httpx_refuses_redirects_and_oversized_responses() -> None:
-    """Real ``httpx.Client`` transport must refuse HTTP redirects and oversized bodies."""
-    redirect_transport = httpx.MockTransport(
-        lambda request: httpx.Response(
-            302, headers={"Location": "http://169.254.169.254/latest/meta-data"}
-        )
-    )
-    real_client = httpx.Client
-
-    def make_redirect_client(*args: Any, **kwargs: Any) -> httpx.Client:
-        assert kwargs.get("follow_redirects") is False
-        kwargs["transport"] = redirect_transport
-        return real_client(*args, **kwargs)
-
-    with pytest.raises(ValueError, match="redirect|status"):
-        _post_json_with_httpx(
-            "https://api.polar.sh/v1/validate",
-            {"key": "scn"},
-            timeout=time_limit(300),
-            client_factory=make_redirect_client,
-        )
-
-    oversized_body = b'{"valid": true, "pad": "' + (b"a" * 70_000) + b'"}'
-    oversized_transport = httpx.MockTransport(
-        lambda request: httpx.Response(200, content=oversized_body)
-    )
-
-    def make_oversized_client(*args: Any, **kwargs: Any) -> httpx.Client:
-        kwargs["transport"] = oversized_transport
-        return real_client(*args, **kwargs)
-
-    with pytest.raises(ValueError, match="size|limit|bytes"):
-        _post_json_with_httpx(
-            "https://api.polar.sh/v1/validate",
-            {"key": "scn"},
-            timeout=time_limit(300),
-            client_factory=make_oversized_client,
-        )
-
-
 def test_mdl_parser_imports_without_pyyaml_and_bounds_decode() -> None:
     """``mdl_parser`` must import cleanly without ``yaml`` and fail clearly when YAML is used."""
     script = (
@@ -243,14 +199,6 @@ def test_mdl_parser_imports_without_pyyaml_and_bounds_decode() -> None:
 
 def test_mdl_parser_raises_dependency_error_when_pyyaml_missing() -> None:
     """Encoding or decoding without PyYAML installed must raise ``SCDependencyError``."""
-    from sc_neurocore.core.mdl_parser import _require_yaml
-
-    def missing_importer(name: str) -> Any:
-        raise ModuleNotFoundError(f"No module named {name!r}", name=name)
-
-    with pytest.raises(SCDependencyError, match="PyYAML|yaml"):
-        _require_yaml(importer=missing_importer)
-
     src_root = str(REPO_ROOT / "src")
     probe = (
         "import sys\n"

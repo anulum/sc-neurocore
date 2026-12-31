@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import importlib
 import logging
-from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from typing import Any, Dict
 
@@ -22,10 +21,10 @@ logger = logging.getLogger(__name__)
 _MAX_MDL_BYTES = 1_048_576
 
 
-def _require_yaml(importer: Callable[[str], Any] = importlib.import_module) -> Any:
+def _require_yaml() -> Any:
     """Import PyYAML lazily so core imports succeed when optional YAML is absent."""
     try:
-        return importer("yaml")
+        return importlib.import_module("yaml")
     except ImportError as exc:
         raise SCDependencyError("Install PyYAML to encode or decode MDL documents") from exc
 

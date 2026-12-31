@@ -14,7 +14,6 @@ from typing import Any
 import pytest
 
 import sc_neurocore
-from sc_neurocore.exceptions import SCDependencyError
 from sc_neurocore.license import (
     POLAR_LICENSE_VALIDATION_ENDPOINT,
     CommercialLicenseStatus,
@@ -24,7 +23,6 @@ from sc_neurocore.license import (
     set_license_key,
     validate_license_key,
 )
-from tools.host_limits import time_limit
 
 
 def teardown_function() -> None:
@@ -122,123 +120,10 @@ def test_env_license_validation_is_opt_in(monkeypatch: pytest.MonkeyPatch) -> No
     assert get_license_status().license_id == "lk_env"
 
 
-def test_missing_http_dependency_is_reported_only_when_validation_is_requested(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Missing ``httpx`` surfaces ``SCDependencyError`` only when validating a key."""
-    import sc_neurocore.license as license_module
-
-    def missing_httpx(
-        _endpoint: str,
-        _payload: dict[str, str],
-        *,
-        timeout: float,
-    ) -> dict[str, Any]:
-        del timeout
-        raise SCDependencyError("Install sc-neurocore[license] to validate keys")
-
-    monkeypatch.setattr(license_module, "_post_json_with_httpx", missing_httpx)
-
-    with pytest.raises(SCDependencyError, match="\\[license\\]"):
-        validate_license_key("scn_key")
-
-
 def test_validate_license_key_rejects_blank_key() -> None:
     """A whitespace-only licence key is rejected before any network call."""
     with pytest.raises(ValueError, match="Licence key must be a non-empty string"):
         validate_license_key("   ")
-
-
-def test_post_json_with_httpx_reports_missing_dependency(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The real transport raises SCDependencyError when httpx is not importable."""
-    import sys
-
-    from sc_neurocore.license import _post_json_with_httpx
-
-    monkeypatch.setitem(sys.modules, "httpx", None)
-
-    with pytest.raises(SCDependencyError, match="\\[license\\]"):
-        _post_json_with_httpx("https://example.test", {"key": "scn"}, timeout=time_limit(300))
-
-
-def test_post_json_with_httpx_returns_decoded_object() -> None:
-    """A successful POST returns the decoded JSON object after raising for status."""
-    import httpx
-
-    from sc_neurocore.license import _post_json_with_httpx
-
-    real_client = httpx.Client
-    transport = httpx.MockTransport(
-        lambda request: httpx.Response(200, json={"valid": True, "status": "active"})
-    )
-
-    def make_client(*args: Any, **kwargs: Any) -> httpx.Client:
-        assert kwargs.get("follow_redirects") is False
-        kwargs["transport"] = transport
-        return real_client(*args, **kwargs)
-
-    data = _post_json_with_httpx(
-        "https://example.test",
-        {"key": "scn"},
-        timeout=time_limit(300),
-        client_factory=make_client,
-    )
-
-    assert data == {"valid": True, "status": "active"}
-
-
-def test_post_json_with_httpx_opens_the_installed_client_without_a_factory(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Without a factory the transport opens ``httpx.Client`` itself, refusing redirects.
-
-    Parameters
-    ----------
-    monkeypatch : pytest.MonkeyPatch
-        Replaces ``httpx.Client`` with a recording wrapper around a mock transport.
-    """
-    import httpx
-
-    from sc_neurocore.license import _post_json_with_httpx
-
-    real_client = httpx.Client
-    transport = httpx.MockTransport(
-        lambda request: httpx.Response(200, json={"valid": True, "status": "active"})
-    )
-    opened: list[dict[str, Any]] = []
-
-    def installed_client(*args: Any, **kwargs: Any) -> httpx.Client:
-        opened.append(dict(kwargs))
-        return real_client(*args, transport=transport, **kwargs)
-
-    monkeypatch.setattr(httpx, "Client", installed_client)
-    seconds = 2.0  # expires: nothing is sent, the number is only read back
-    data = _post_json_with_httpx("https://example.test", {"key": "scn"}, timeout=seconds)
-
-    assert data == {"valid": True, "status": "active"}
-    assert opened == [{"follow_redirects": False, "timeout": seconds}]
-
-
-def test_post_json_with_httpx_rejects_non_object_response() -> None:
-    """A JSON response that is not an object is rejected."""
-    import httpx
-
-    from sc_neurocore.license import _post_json_with_httpx
-
-    real_client = httpx.Client
-    transport = httpx.MockTransport(lambda request: httpx.Response(200, json=[1, 2, 3]))
-
-    def make_client(*args: Any, **kwargs: Any) -> httpx.Client:
-        kwargs["transport"] = transport
-        return real_client(*args, **kwargs)
-
-    with pytest.raises(ValueError, match="must be a JSON object"):
-        _post_json_with_httpx(
-            "https://example.test",
-            {"key": "scn"},
-            timeout=time_limit(300),
-            client_factory=make_client,
-        )
 
 
 def test_root_api_exports_license_helpers() -> None:
