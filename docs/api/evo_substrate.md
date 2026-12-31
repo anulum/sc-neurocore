@@ -569,11 +569,11 @@ their parameter values.
 
 ### 7.2 Multi-language kernel comparison
 
-On 2026-12-30 we ran `benchmarks/bench_evo_substrate_multilang.py`
-with Rust 1.100.1, Julia 1.11.9, Go 1.27.5, Mojo 1.0.0 and the Python
+On 2026-12-31 we ran `benchmarks/bench_evo_substrate_multilang.py`
+with Rust 1.101.0, Julia 1.11.9, Go 1.27.5, Mojo 1.0.0 and the Python
 environment above. The Mojo build used the repository lock and the
 `x86-64-v3` target. The initial one-minute load average was
-13.6. Each cell gives the median in nanoseconds per call with the
+14.3. Each cell gives the median in nanoseconds per call with the
 IQR in parentheses. The driver interleaved 30 samples per language
 after two warmups. Each sample timed 100 000 calls per kernel.
 
@@ -587,9 +587,9 @@ and right parents, mask and noise in that order.
 
 | Kernel (ns/call)    |          Rust |         Julia |          Go |          Mojo |            Python |
 | ------------------- | ------------: | ------------: | ----------: | ------------: | ----------------: |
-| `genomic_distance`  | 421.7 (135.0) |    29.4 (6.5) | 53.0 (30.7) |   73.8 (43.6) | 5 744.0 (2 204.3) |
-| `crossover_uniform` | 895.2 (400.2) | 629.6 (181.3) | 97.7 (32.5) | 295.8 (150.1) |   1 721.9 (759.3) |
-| `point_mutation`    | 802.6 (311.1) |   45.1 (10.3) | 95.6 (26.1) | 291.8 (101.7) | 7 106.8 (1 641.5) |
+| `genomic_distance`  | 364.7 (135.1) |    25.6 (7.1) | 40.3 (16.2) |   70.1 (31.0) | 4 685.2 (1 248.5) |
+| `crossover_uniform` | 697.3 (256.2) | 616.0 (181.6) | 84.6 (19.4) |  258.4 (80.0) |   1 514.7 (490.4) |
+| `point_mutation`    | 645.6 (153.4) |    39.6 (9.7) | 78.2 (24.9) | 265.3 (104.9) | 5 532.7 (1 475.4) |
 
 Rust includes the Python call through PyO3. Julia, Go and Mojo report
 kernel time from separate processes. The Python column measures the
