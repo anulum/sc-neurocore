@@ -10,7 +10,8 @@
   "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
   "Owner rule 2026-12-21 16:56:21Z, for every repository: a guard that no real input reaches is never deleted; it keeps a coverage pragma, a test that proves why no input reaches it, a documented exception with its reason and an entry on the coverage-debt page",
   "Owner ruling 2026-12-30 08:38:13Z: three guards that no input reaches leave the measurement, two of the native bridge and one of the replication engine; each keeps a pragma, a test of its reason and an entry on the coverage-debt page",
-  "Owner ruling 2026-12-30 08:38:13Z: the start of Julia in 25 neuron models is repaired, so that an automatic choice goes on when Julia does not start; the lines this adds to files left out of the measurement are licensed for that purpose alone"
+  "Owner ruling 2026-12-30 08:38:13Z: the start of Julia in 25 neuron models is repaired, so that an automatic choice goes on when Julia does not start; the lines this adds to files left out of the measurement are licensed for that purpose alone",
+  "Owner ruling 2026-12-31 17:01:20Z: the guards of COBA LIF, Hodgkin-Huxley and Morris-Lecar that no input reaches get an exception from the coverage when these models enter the measurement, one in each of the first two and five in the third; each keeps a pragma, a test of its reason and an entry on the coverage-debt page"
  ],
  "licensed": [
   {
@@ -304,7 +305,64 @@
    "code_sha256": "8b89b9a8453ebc593c1c932291b1c8113843c4d0e313f0c9f9be0ddd16337ac5"
   }
  ],
- "licences_pending": [],
+ "licences_pending": [
+  {
+   "path": "src/sc_neurocore/neurons/models/coba_lif.py",
+   "function": "step",
+   "code_sha256": "6de59a411a2319b2c478aae3bb8ba31300345b935233aec0ee41bfa0cbb7a536",
+   "ruling": "Owner ruling 2026-12-31 17:01:20Z: the guards of COBA LIF, Hodgkin-Huxley and Morris-Lecar that no input reaches get an exception from the coverage when these models enter the measurement, one in each of the first two and five in the third; each keeps a pragma, a test of its reason and an entry on the coverage-debt page",
+   "ruled_at_utc": "2026-12-31T17:01:20Z",
+   "record": "maintainers' coordination record of 2026-12-31T17:01:20Z, kept outside the public tree"
+  },
+  {
+   "path": "src/sc_neurocore/neurons/models/hodgkin_huxley.py",
+   "function": "simulate",
+   "code_sha256": "f4e4fb60d2b6125df46328d9172c778990f27488542f49369d749f427c1f5354",
+   "ruling": "Owner ruling 2026-12-31 17:01:20Z: the guards of COBA LIF, Hodgkin-Huxley and Morris-Lecar that no input reaches get an exception from the coverage when these models enter the measurement, one in each of the first two and five in the third; each keeps a pragma, a test of its reason and an entry on the coverage-debt page",
+   "ruled_at_utc": "2026-12-31T17:01:20Z",
+   "record": "maintainers' coordination record of 2026-12-31T17:01:20Z, kept outside the public tree"
+  },
+  {
+   "path": "src/sc_neurocore/neurons/models/morris_lecar.py",
+   "function": "_m_inf",
+   "code_sha256": "65b2f1c2fc72f291601cc66b915276d101a11911c7ab5cd2e221cfe52da45833",
+   "ruling": "Owner ruling 2026-12-31 17:01:20Z: the guards of COBA LIF, Hodgkin-Huxley and Morris-Lecar that no input reaches get an exception from the coverage when these models enter the measurement, one in each of the first two and five in the third; each keeps a pragma, a test of its reason and an entry on the coverage-debt page",
+   "ruled_at_utc": "2026-12-31T17:01:20Z",
+   "record": "maintainers' coordination record of 2026-12-31T17:01:20Z, kept outside the public tree"
+  },
+  {
+   "path": "src/sc_neurocore/neurons/models/morris_lecar.py",
+   "function": "_w_inf",
+   "code_sha256": "25b22d4bb28dcec9932e2e1d5fba1d16c9ebb375b5c5cb42525051d1f595e4ce",
+   "ruling": "Owner ruling 2026-12-31 17:01:20Z: the guards of COBA LIF, Hodgkin-Huxley and Morris-Lecar that no input reaches get an exception from the coverage when these models enter the measurement, one in each of the first two and five in the third; each keeps a pragma, a test of its reason and an entry on the coverage-debt page",
+   "ruled_at_utc": "2026-12-31T17:01:20Z",
+   "record": "maintainers' coordination record of 2026-12-31T17:01:20Z, kept outside the public tree"
+  },
+  {
+   "path": "src/sc_neurocore/neurons/models/morris_lecar.py",
+   "function": "_w_inf",
+   "code_sha256": "65b2f1c2fc72f291601cc66b915276d101a11911c7ab5cd2e221cfe52da45833",
+   "ruling": "Owner ruling 2026-12-31 17:01:20Z: the guards of COBA LIF, Hodgkin-Huxley and Morris-Lecar that no input reaches get an exception from the coverage when these models enter the measurement, one in each of the first two and five in the third; each keeps a pragma, a test of its reason and an entry on the coverage-debt page",
+   "ruled_at_utc": "2026-12-31T17:01:20Z",
+   "record": "maintainers' coordination record of 2026-12-31T17:01:20Z, kept outside the public tree"
+  },
+  {
+   "path": "src/sc_neurocore/neurons/models/morris_lecar.py",
+   "function": "_lam",
+   "code_sha256": "25b22d4bb28dcec9932e2e1d5fba1d16c9ebb375b5c5cb42525051d1f595e4ce",
+   "ruling": "Owner ruling 2026-12-31 17:01:20Z: the guards of COBA LIF, Hodgkin-Huxley and Morris-Lecar that no input reaches get an exception from the coverage when these models enter the measurement, one in each of the first two and five in the third; each keeps a pragma, a test of its reason and an entry on the coverage-debt page",
+   "ruled_at_utc": "2026-12-31T17:01:20Z",
+   "record": "maintainers' coordination record of 2026-12-31T17:01:20Z, kept outside the public tree"
+  },
+  {
+   "path": "src/sc_neurocore/neurons/models/morris_lecar.py",
+   "function": "simulate",
+   "code_sha256": "f4e4fb60d2b6125df46328d9172c778990f27488542f49369d749f427c1f5354",
+   "ruling": "Owner ruling 2026-12-31 17:01:20Z: the guards of COBA LIF, Hodgkin-Huxley and Morris-Lecar that no input reaches get an exception from the coverage when these models enter the measurement, one in each of the first two and five in the third; each keeps a pragma, a test of its reason and an entry on the coverage-debt page",
+   "ruled_at_utc": "2026-12-31T17:01:20Z",
+   "record": "maintainers' coordination record of 2026-12-31T17:01:20Z, kept outside the public tree"
+  }
+ ],
  "omit_licences_pending": [],
  "pragmas": [
   {
