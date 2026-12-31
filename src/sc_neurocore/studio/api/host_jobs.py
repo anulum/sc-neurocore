@@ -17,6 +17,7 @@ from typing import Annotated
 from anyio import CapacityLimiter, to_thread
 from fastapi import APIRouter, Body, HTTPException, Request
 
+from sc_neurocore.studio.api.analysis_jobs import AnalysisJobValidationError
 from sc_neurocore.studio.api.host_job_tasks import HOST_ANALYSIS_TASK, HOST_COMPILER_TASK
 from sc_neurocore.studio.api.host_jobs_schema import (
     HOST_ANALYSIS_OPERATIONS,
@@ -83,7 +84,7 @@ def build_host_jobs_router(context: StudioApiContext) -> APIRouter:
         try:
             text = (await request.body()).decode("utf-8")
             body = parse_host_job(text)
-        except ExperimentRejected as exc:
+        except (AnalysisJobValidationError, ExperimentRejected) as exc:
             raise HTTPException(422, exc.to_public_detail()) from None
         except (ValueError, RecursionError) as exc:
             raise HTTPException(422, "invalid_hosted_job_request") from exc

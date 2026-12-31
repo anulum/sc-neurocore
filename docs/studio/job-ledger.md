@@ -437,6 +437,8 @@ Over HTTP the request was valid and can be repeated, so the answer is status
 `503` with `detail.error: "job_queue_full"`, `running`, `queued`, `limit` and a
 readable `reason`. One route differs: the hosted-job route answers every refused
 admission with `409 hosted_job_admission_refused`.
+A model input or a trial that cannot run is refused before that with status `422`. On both
+routes `detail` holds the `field` and the `reason`.
 
 Capacity belongs to the **shared job root**, not to each manager or API process.
 The first submission persists `max_concurrent_jobs` and `max_queued_jobs`.

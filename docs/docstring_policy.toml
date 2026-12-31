@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7212
+expected_file_count = 7213
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -1236,6 +1236,10 @@ rationale = "Two metrics refuse absent, damaged and foreign backends by name and
 [[file]]
 path = "tests/test_studio_browser_session_limits.py"
 rationale = "Browser sign-in limits, account replacement, expiry, contention and admission audit in Studio."
+
+[[file]]
+path = "tests/test_studio_embedded_host_agreement.py"
+rationale = "Runs one experiment for the Studio page and for an embedding host and compares the records."
 
 [[file]]
 path = "tests/test_studio_event_detection.py"
