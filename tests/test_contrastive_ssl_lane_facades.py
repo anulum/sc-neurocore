@@ -67,6 +67,20 @@ for lane, facade in (("julia", julia), ("mojo", mojo)):
 print(json.dumps(report))
 """
 
+_WITHOUT_THE_FACADE = """
+import json
+from sc_neurocore.accel import contrastive_ssl as dispatch
+
+view = [[1.0, 2.0], [-0.5, 0.25]]
+report = {"available": dispatch.backend_available("mojo")}
+try:
+    dispatch.goodness(view, backend="mojo")
+except RuntimeError as error:
+    report["refusal"] = str(error)
+report["goodness"] = dispatch.goodness(view, backend="python")
+print(json.dumps(report))
+"""
+
 
 def _report(host: BareHost) -> dict[str, Any]:
     """Ask every lane for the three kernels, by name and past the dispatcher."""
@@ -193,6 +207,19 @@ def test_a_julia_source_that_does_not_load_is_an_absent_lane(tmp_path: Path) -> 
     _, report = _julia_report(tmp_path, 'error("not for this Julia")\n')
     assert "julia" not in report["available"]
     assert report["needs"]["julia"] == ["ImportError: ssl.jl does not load in this Julia"]
+
+
+def test_a_package_without_the_mojo_facade_computes_in_python(tmp_path: Path) -> None:
+    """An installation that left the folder of the Mojo lane out has one lane less and no error."""
+    source = linked_installation(
+        tmp_path / "installed", real_files=[], withheld=["accel/mojo/contrastive_ssl"]
+    )
+    report = run_in_installation(source, _WITHOUT_THE_FACADE)
+    assert report == {
+        "available": False,
+        "refusal": "the mojo lane of contrastive_ssl is not available on this host",
+        "goodness": 5.3125,  # 1 + 4 + 0.25 + 0.0625
+    }
 
 
 def test_the_mojo_facade_refuses_shapes_beyond_the_signed_32_bit_limit() -> None:
