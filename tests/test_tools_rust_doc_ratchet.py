@@ -67,9 +67,24 @@ def private_original_image(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> N
     monkeypatch.setenv(ORIGINAL_IMAGE_ENV, str(tmp_path / "rust-doc-original-image"))
 
 
-def ceiling_at(path: Path, value: int) -> Path:
-    """Write a ceiling record holding one figure."""
-    write_ceiling(path, undocumented=value, files=1, provenance=PROVENANCE)
+def ceiling_at(path: Path, value: int, *, rustc: str = PROVENANCE["rustc"]) -> Path:
+    """Write a ceiling record holding one figure.
+
+    Parameters
+    ----------
+    path : Path
+        The record to write.
+    value : int
+        The figure it holds.
+    rustc : str
+        The compiler it names. A comparison accepts only the compiler that measures now.
+
+    Returns
+    -------
+    Path
+        The written record.
+    """
+    write_ceiling(path, undocumented=value, files=1, provenance={**PROVENANCE, "rustc": rustc})
     return path
 
 
@@ -200,6 +215,11 @@ def _native_project(root: Path, debt: int) -> Path:
     return rust_project(root, source)
 
 
+def _present_compiler(root: Path) -> str:
+    """Return the version line of the compiler that measures this crate now."""
+    return measure(root, "Cargo.toml")[2]
+
+
 @pytest.fixture(autouse=True)
 def local_git_fixture_context(monkeypatch: pytest.MonkeyPatch) -> None:
     """Separate actual fixture Git commits from the outer hosted CI checkout metadata."""
@@ -213,7 +233,7 @@ class TestTheCommandLine:
     def test_it_passes_when_debt_is_at_the_ceiling(self, tmp_path: Path) -> None:
         """Compare actual native original debt with an equal private scalar ceiling."""
         root = _native_project(tmp_path / "repo", 10)
-        path = ceiling_at(tmp_path / "ceiling.json", 10)
+        path = ceiling_at(tmp_path / "ceiling.json", 10, rustc=_present_compiler(root))
         assert main(["--repo", str(root), "--manifest", "Cargo.toml", "--ceiling", str(path)]) == 0
 
     def test_it_fails_when_debt_rose(
@@ -221,9 +241,20 @@ class TestTheCommandLine:
     ) -> None:
         """Eleven actual compiler cases exceed a private ten-case scalar ceiling."""
         root = _native_project(tmp_path / "repo", 11)
-        path = ceiling_at(tmp_path / "ceiling.json", 10)
+        path = ceiling_at(tmp_path / "ceiling.json", 10, rustc=_present_compiler(root))
         assert main(["--repo", str(root), "--manifest", "Cargo.toml", "--ceiling", str(path)]) == 1
         assert "rose" in capsys.readouterr().out
+
+    def test_it_refuses_a_ceiling_of_another_compiler(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """An equal figure that another compiler counted is no comparison, and the command says what to do."""
+        root = _native_project(tmp_path / "repo", 10)
+        path = ceiling_at(tmp_path / "ceiling.json", 10)
+        assert main(["--repo", str(root), "--manifest", "Cargo.toml", "--ceiling", str(path)]) == 2
+        said = capsys.readouterr().out
+        assert "was written with rustc 1.98.1" in said
+        assert "--update" in said
 
     def test_update_lowers_the_ceiling(self, tmp_path: Path) -> None:
         """Document six original functions and lower the native allowance from ten to four."""
