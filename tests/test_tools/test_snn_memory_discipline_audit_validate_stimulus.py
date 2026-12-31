@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import os
 
-import pytest
 from pathlib import (
     Path,
 )
@@ -23,6 +22,9 @@ from snn_memory_discipline_audit_support import (
 from tools import (
     snn_memory_discipline_audit as audit_tool,
 )
+
+#: This repository, whose own writer of stimuli the audit has to find.
+REPOSITORY = Path(__file__).resolve().parents[2]
 
 
 def test_validate_stimulus_file_accepts_canonical_payload(tmp_path: Path) -> None:
@@ -161,9 +163,7 @@ def test_validate_stimulus_file_rejects_bad_timestamps(tmp_path: Path) -> None:
     assert "invalid_timestamp" in text_codes
 
 
-def test_audit_accepts_later_canonical_append_only_successor(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_audit_accepts_later_canonical_append_only_successor(tmp_path: Path) -> None:
     """A later canonical successor supersedes a legacy record and the audit passes."""
     legacy = tmp_path / "legacy.json"
     successor = tmp_path / "successor.json"
@@ -176,26 +176,14 @@ def test_audit_accepts_later_canonical_append_only_successor(
     )
     os.utime(legacy, (1_000, 1_000))
     os.utime(successor, (2_000, 2_000))
-    monkeypatch.setattr(
-        audit_tool,
-        "discover_snn_producers",
-        lambda _repo: (
-            audit_tool.ProducerCandidate(
-                path="writer.py", function="write_stimulus", source_refs=("test",)
-            ),
-        ),
-    )
-
-    audit = audit_tool.audit_memory_discipline(tmp_path, tmp_path, "SC-NEUROCORE")
+    audit = audit_tool.audit_memory_discipline(REPOSITORY, tmp_path, "SC-NEUROCORE")
 
     assert audit.passed
     assert audit.checked_records == 2
     assert audit.violations == ()
 
 
-def test_audit_rejects_noncanonical_or_older_supersession(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_audit_rejects_noncanonical_or_older_supersession(tmp_path: Path) -> None:
     """An older or noncanonical successor does not supersede a legacy record."""
     legacy = tmp_path / "legacy.json"
     older = tmp_path / "older.json"
@@ -215,17 +203,7 @@ def test_audit_rejects_noncanonical_or_older_supersession(
     os.utime(older, (1_000, 1_000))
     os.utime(legacy, (2_000, 2_000))
     os.utime(invalid, (3_000, 3_000))
-    monkeypatch.setattr(
-        audit_tool,
-        "discover_snn_producers",
-        lambda _repo: (
-            audit_tool.ProducerCandidate(
-                path="writer.py", function="write_stimulus", source_refs=("test",)
-            ),
-        ),
-    )
-
-    audit = audit_tool.audit_memory_discipline(tmp_path, tmp_path, "SC-NEUROCORE")
+    audit = audit_tool.audit_memory_discipline(REPOSITORY, tmp_path, "SC-NEUROCORE")
 
     assert not audit.passed
     assert {violation.path for violation in audit.violations} == {"invalid.json", "legacy.json"}

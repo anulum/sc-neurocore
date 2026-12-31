@@ -6,10 +6,11 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Support for former test_fault_injection.py
 
+"""Names and a valid report that the tests of the fault injection share."""
+
 from __future__ import annotations
 
 import unittest
-from unittest.mock import MagicMock
 import numpy as np
 import pytest
 from sc_neurocore.fault_injection.fault_injection import (
@@ -37,7 +38,6 @@ _VALID_REPORT = dict(
 
 __all__ = [
     "unittest",
-    "MagicMock",
     "np",
     "pytest",
     "FaultInjector",

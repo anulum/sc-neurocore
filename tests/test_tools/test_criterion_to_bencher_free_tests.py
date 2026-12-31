@@ -10,18 +10,23 @@
 
 from __future__ import annotations
 
-import pytest
-from criterion_to_bencher_support import (
-    _CONVERTER,
-)
+import subprocess
+import sys
+
+from criterion_to_bencher_support import _CONVERTER
+
+from tools.host_limits import time_limit
 
 
-def test_main_reads_stdin(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """The CLI entry point converts stdin to stdout."""
-    import io
-
-    monkeypatch.setattr(_CONVERTER.sys, "stdin", io.StringIO("b  time:   [1.0 µs 2.0 µs 3.0 µs]"))
-    _CONVERTER.main()
-    assert capsys.readouterr().out.strip() == "test b ... bench: 2000 ns/iter (+/- 0)"
+def test_main_reads_stdin() -> None:
+    """The command converts what it reads to one line per benchmark."""
+    done = subprocess.run(
+        [sys.executable, str(_CONVERTER.__file__)],
+        input="b  time:   [1.0 µs 2.0 µs 3.0 µs]",
+        capture_output=True,
+        encoding="utf-8",
+        timeout=time_limit(60),
+        check=False,
+    )
+    assert (done.returncode, done.stderr) == (0, "")
+    assert done.stdout.strip() == "test b ... bench: 2000 ns/iter (+/- 0)"

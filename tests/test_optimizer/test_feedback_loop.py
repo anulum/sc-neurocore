@@ -6,6 +6,8 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Optimiser synthesis feedback loop tests
 
+"""Read synthesis reports back into the optimiser and refuse evidence without an answer."""
+
 from __future__ import annotations
 
 import json
@@ -21,6 +23,28 @@ from sc_neurocore.optimizer import (
 from sc_neurocore.optimizer.feedback_loop import SynthesisFeedbackResult
 from sc_neurocore.optimizer.sc_optimizer import HardwareBudget, LayerProfile
 from sc_neurocore.optimizer.surrogate_sc_optimizer import TargetHardwareProfile
+from tests.studio_linked_installation import changed_installation, run_in_installation
+
+_NO_REPORT = """
+SurrogateSCOptimizer.optimise = lambda self, network: None
+"""
+
+_OPTIMISE = """
+import json, sys
+from sc_neurocore.optimizer import optimise_from_evidence_payload
+from sc_neurocore.optimizer.sc_optimizer import HardwareBudget, LayerProfile
+from sc_neurocore.optimizer.surrogate_sc_optimizer import TargetHardwareProfile
+budget = HardwareBudget(max_luts=10_000, max_power_mw=100.0, max_latency_cycles=512)
+try:
+    failure = repr(optimise_from_evidence_payload(
+        network=[LayerProfile(id="dense0", mac_count=128, is_critical_path=True)],
+        target=TargetHardwareProfile(name="feedback-fpga", budget=budget),
+        payload=json.loads(sys.argv[1]),
+    ))
+except RuntimeError as error:
+    failure = str(error)
+print(json.dumps({"failure": failure}))
+"""
 
 
 def _target() -> TargetHardwareProfile:
@@ -52,6 +76,7 @@ def _write_design(path: Path) -> None:
 
 
 def test_synthesis_feedback_loop_parses_reports_and_updates_plan(tmp_path: Path) -> None:
+    """The numbers of the reports become an observation, and the plan stays within the budget."""
     design = tmp_path / "design.json"
     utilisation = tmp_path / "utilisation.rpt"
     power = tmp_path / "power.rpt"
@@ -84,6 +109,7 @@ def test_synthesis_feedback_loop_parses_reports_and_updates_plan(tmp_path: Path)
 def test_synthesis_feedback_loop_without_energy_metadata_omits_energy_payload(
     tmp_path: Path,
 ) -> None:
+    """Without a clock and a number of inferences no energy is claimed."""
     design = tmp_path / "design.json"
     utilisation = tmp_path / "utilisation.rpt"
     power = tmp_path / "power.rpt"
@@ -106,6 +132,7 @@ def test_synthesis_feedback_loop_without_energy_metadata_omits_energy_payload(
 def test_synthesis_feedback_loop_latency_cycles_override_is_honoured(
     tmp_path: Path,
 ) -> None:
+    """A latency given by the caller replaces the one of the report."""
     design = tmp_path / "design.json"
     utilisation = tmp_path / "utilisation.rpt"
     power = tmp_path / "power.rpt"
@@ -126,6 +153,7 @@ def test_synthesis_feedback_loop_latency_cycles_override_is_honoured(
 
 
 def test_feedback_payload_rejects_incomplete_evidence() -> None:
+    """An observation without its measured values is refused."""
     with pytest.raises(ObservationLoadError, match="missing"):
         optimise_from_evidence_payload(
             network=_network(),
@@ -134,38 +162,21 @@ def test_feedback_payload_rejects_incomplete_evidence() -> None:
         )
 
 
-def test_feedback_loop_fails_closed_when_surrogate_returns_no_report(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    import sc_neurocore.optimizer.feedback_loop as feedback_loop_mod
-
-    class _NullOptimiser:
-        def __init__(self, *args, **kwargs) -> None:
-            pass
-
-        def optimise(self, network: object) -> None:
-            return None
-
-    monkeypatch.setattr(feedback_loop_mod, "SurrogateSCOptimizer", _NullOptimiser)
-    with pytest.raises(RuntimeError, match="returned no report"):
-        optimise_from_evidence_payload(
-            network=_network(),
-            target=_target(),
-            payload={
-                "observations": [
-                    {
-                        "mac_count": 128,
-                        "bitstream_length": 64,
-                        "decorrelator": "SCC_Decorrelator",
-                        "mode": "SC",
-                        "precision_bits": 8,
-                        "lfsr_polynomial": "none",
-                        "luts_used": 320,
-                        "power_mw": 7.5,
-                        "latency_cycles": 64,
-                        "accuracy_score": 0.99,
-                        "is_critical_path": True,
-                    }
-                ]
-            },
-        )
+def test_feedback_loop_fails_closed_when_surrogate_returns_no_report(tmp_path: Path) -> None:
+    """An optimiser without an answer ends the loop with an error, not with an empty plan."""
+    source = changed_installation(tmp_path, "optimizer/surrogate_sc_optimizer.py", _NO_REPORT)
+    observation = {
+        "mac_count": 128,
+        "bitstream_length": 64,
+        "decorrelator": "SCC_Decorrelator",
+        "mode": "SC",
+        "precision_bits": 8,
+        "lfsr_polynomial": "none",
+        "luts_used": 320,
+        "power_mw": 7.5,
+        "latency_cycles": 64,
+        "accuracy_score": 0.99,
+        "is_critical_path": True,
+    }
+    answer = run_in_installation(source, _OPTIMISE, json.dumps({"observations": [observation]}))
+    assert answer == {"failure": "surrogate optimiser returned no report"}

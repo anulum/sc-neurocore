@@ -30,7 +30,17 @@ from sc_neurocore.export.compiler_export import CompilerExporter
 from sc_neurocore.hdl_gen import HardwareNameRefused, sanitize_ident
 from sc_neurocore.hdl_gen.tmr_wrapper import generate_tmr_wrapper
 from sc_neurocore.hdl_gen.verilog_generator import VerilogGenerator
+from tests.studio_linked_installation import REPOSITORY, run_in_installation
+
+_LOAD_THE_PROJECT = """
+import json
 from sc_neurocore.studio.project import load_project
+try:
+    refused = repr(load_project("malicious"))
+except ValueError as error:
+    refused = str(error)
+print(json.dumps({"refused": refused}))
+"""
 
 
 class MockNode:
@@ -131,11 +141,8 @@ def test_compiler_export_rejects_invalid_input_name() -> None:
         exporter.export_to_mlir(MockGraph(nodes), inputs)
 
 
-def test_load_project_rejects_malicious_layer_name(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_load_project_rejects_malicious_layer_name(tmp_path: Path) -> None:
     """Refuse an invalid identifier read from an actual project file."""
-    monkeypatch.setattr("sc_neurocore.studio.project._PROJECTS_DIR", str(tmp_path))
     payload = {
         "name": "malicious",
         "saved_at": 0.0,
@@ -145,9 +152,12 @@ def test_load_project_rejects_malicious_layer_name(
         },
     }
     (tmp_path / "malicious.json").write_text(json.dumps(payload), encoding="utf-8")
-
-    with pytest.raises(ValueError, match="layer name"):
-        load_project("malicious")
+    answer = run_in_installation(
+        REPOSITORY / "src",
+        _LOAD_THE_PROJECT,
+        environment={"SC_NEUROCORE_STUDIO_PROJECT_ROOT": str(tmp_path)},
+    )
+    assert "layer name" in answer["refused"]
 
 
 @pytest.mark.parametrize(

@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from collections.abc import Sequence
@@ -17,7 +18,9 @@ from pathlib import Path
 
 import pytest
 
+from tests.toolchain_support import require_executable
 from tools import check_icarus_verilog
+from tools.host_limits import time_limit
 from tools.toolchain_manifest import MANIFEST, load_manifest
 from tools.ci_workflow_inventory import ci_job
 
@@ -146,34 +149,39 @@ def test_check_icarus_verilog_requires_vvp() -> None:
     ) == ["vvp executable is not available on PATH"]
 
 
-def test_main_reports_success(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """The CLI returns success when the dependency check has no errors."""
-
-    def fake_check(*, minimum_major: int) -> list[str]:
-        assert minimum_major == 12
-        return []
-
-    monkeypatch.setattr(check_icarus_verilog, "check_icarus_verilog", fake_check)
-
-    assert check_icarus_verilog.main(["--minimum-major", "12"]) == 0
-    assert "[OK] Icarus Verilog toolchain satisfies 12.x floor" in capsys.readouterr().out
+def _run_the_check(search: str) -> subprocess.CompletedProcess[str]:
+    """Run the command as CI does, with the given search path."""
+    return subprocess.run(
+        [sys.executable, "tools/check_icarus_verilog.py", "--minimum-major", "12"],
+        cwd=REPO_ROOT,
+        env={**os.environ, "PATH": search},
+        capture_output=True,
+        text=True,
+        timeout=time_limit(60),
+        check=False,
+    )
 
 
-def test_main_reports_failures(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """The CLI returns non-zero and prints dependency errors."""
+def test_the_command_accepts_the_installed_simulator() -> None:
+    """The command succeeds beside the installed Icarus Verilog."""
+    require_executable("iverilog")
+    done = _run_the_check(os.environ["PATH"])
+    assert (done.returncode, done.stdout) == (
+        0,
+        "[OK] Icarus Verilog toolchain satisfies 12.x floor\n",
+    )
 
-    def fake_check(*, minimum_major: int) -> list[str]:
-        assert minimum_major == 12
-        return ["missing simulator"]
 
-    monkeypatch.setattr(check_icarus_verilog, "check_icarus_verilog", fake_check)
-
-    assert check_icarus_verilog.main(["--minimum-major", "12"]) == 1
-    assert "[FAIL] missing simulator" in capsys.readouterr().out
+@pytest.mark.parametrize("missing", ["iverilog", "vvp"])
+def test_the_command_reports_what_is_missing(tmp_path: Path, missing: str) -> None:
+    """The command fails and names the program that its search path does not hold."""
+    if missing == "vvp":
+        (tmp_path / "iverilog").symlink_to(require_executable("iverilog"))
+    done = _run_the_check(str(tmp_path))
+    assert (done.returncode, done.stdout) == (
+        1,
+        f"[FAIL] {missing} executable is not available on PATH\n",
+    )
 
 
 def test_ci_workflow_checks_icarus_verilog_after_install() -> None:
