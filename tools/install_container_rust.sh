@@ -5,9 +5,10 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Rust for the container that builds the Linux engine wheels
+# SC-NeuroCore — Rust for the containers that build the engine
 
-# cibuildwheel runs this once in each container, before the first build (tools/cibuildwheel.toml).
+# cibuildwheel runs this once in each container, before the first build (tools/cibuildwheel.toml). The
+# container images (deploy/Dockerfile, deploy/Dockerfile.gpu) and the UpCloud benchmark scripts use it too.
 # rustup counts only if it is the reviewed file; it then checks what it installs itself. The Rust
 # version is the one that tools/toolchain_manifest.toml sets for every workflow.
 set -euo pipefail

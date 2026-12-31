@@ -62,11 +62,10 @@ apt-get update -qq
 apt-get install -y -qq build-essential pkg-config curl git python3 python3-pip python3-venv > /dev/null
 
 if ! command -v cargo &>/dev/null; then
-  curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable
+  bash tools/install_container_rust.sh .
   source "$HOME/.cargo/env"
 fi
-rustup default stable
-rustc --version
+(cd engine && rustc --version) # the version that engine/rust-toolchain.toml pins
 
 python3 -m venv /opt/bench-venv
 source /opt/bench-venv/bin/activate

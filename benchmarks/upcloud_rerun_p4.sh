@@ -110,7 +110,7 @@ if command -v cargo &>/dev/null; then
     cd ..
 else
     echo "SKIP: Rust toolchain not installed"
-    echo "Install with: curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh"
+    echo "Install with: bash tools/install_container_rust.sh ."
 fi
 
 # ===================================================================

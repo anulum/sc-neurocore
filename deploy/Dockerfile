@@ -8,7 +8,6 @@
 # syntax=docker/dockerfile:1
 
 ARG PYTHON_VERSION=3.14.11
-ARG RUST_VERSION=1.100.1
 
 # ── Stage 1: Rust engine build ───────────────────────────────────
 FROM python:${PYTHON_VERSION}-slim@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0 AS rust-builder
@@ -16,7 +15,6 @@ FROM python:${PYTHON_VERSION}-slim@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a7
 # A pipeline fails when any of its commands fails, not only the last one.
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
-ARG RUST_VERSION
 ARG BUILD_JOBS
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -24,8 +22,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && apt-get upgrade -y \
     && rm -rf /var/lib/apt/lists/*
 
-RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
-    | sh -s -- -y --default-toolchain ${RUST_VERSION} --profile minimal  # pinned via RUST_VERSION ARG
+# The script checks rustup against its reviewed SHA-256 and installs the Rust of the manifest.
+COPY tools/install_container_rust.sh tools/toolchain_manifest.toml /opt/rust-setup/tools/
+RUN bash /opt/rust-setup/tools/install_container_rust.sh /opt/rust-setup
 ENV PATH="/root/.cargo/bin:${PATH}"
 ENV CMAKE_POLICY_VERSION_MINIMUM=3.5
 

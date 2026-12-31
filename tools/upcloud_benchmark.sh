@@ -9,10 +9,7 @@
 
 # Targets: NVIDIA L40S GPU + AMD EPYC 9575F (Zen 5, AVX-512).
 #
-# Usage:
-#   ssh root@<upcloud-ip> 'bash -s' < tools/upcloud_benchmark.sh
-#
-# Or copy the repo first:
+# Usage (it runs in a copy of the repository):
 #   rsync -az --exclude target/ --exclude .git/ . root@<ip>:/opt/sc-neurocore/
 #   ssh root@<ip> 'cd /opt/sc-neurocore && bash tools/upcloud_benchmark.sh'
 #
@@ -56,11 +53,10 @@ apt-get install -y -qq build-essential pkg-config curl git python3 python3-pip p
 # Rust
 if ! command -v cargo &>/dev/null; then
   log "Installing Rust"
-  curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable
+  bash tools/install_container_rust.sh .
   source "$HOME/.cargo/env"
 fi
-rustup default stable
-rustc --version
+(cd engine && rustc --version) # the version that engine/rust-toolchain.toml pins
 
 # Python venv
 log "Setting up Python venv"

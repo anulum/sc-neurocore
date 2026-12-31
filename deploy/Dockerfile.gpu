@@ -1,7 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — GPU container image (CUDA 12 and CuPy)
 # syntax=docker/dockerfile:1
-#
-# GPU-enabled SC-NeuroCore image (CUDA 12 + CuPy).
 #
 # Build:
 #   docker build -f deploy/Dockerfile.gpu -t sc-neurocore:gpu .
@@ -11,7 +15,6 @@
 
 ARG CUDA_VERSION=12.4.1
 ARG PYTHON_VERSION=3.14
-ARG RUST_VERSION=1.100.1
 # CuPy comes from the hash-locked requirements/gpu-cupy.txt; the build refuses a lock
 # whose CuPy differs from this version.
 ARG CUPY_VERSION=14.3.0
@@ -23,7 +26,6 @@ FROM nvidia/cuda:${CUDA_VERSION}-devel-ubuntu22.04@sha256:da6791294b0b04d7e65d87
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 ARG PYTHON_VERSION
-ARG RUST_VERSION
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl build-essential cmake clang libclang-dev pkg-config software-properties-common \
@@ -36,8 +38,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN python${PYTHON_VERSION} -m venv /opt/venv
 ENV PATH="/opt/venv/bin:${PATH}"
 
-RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
-    | sh -s -- -y --default-toolchain ${RUST_VERSION} --profile minimal  # pinned via RUST_VERSION ARG
+# The script checks rustup against its reviewed SHA-256 and installs the Rust of the manifest.
+COPY tools/install_container_rust.sh tools/toolchain_manifest.toml /opt/rust-setup/tools/
+RUN bash /opt/rust-setup/tools/install_container_rust.sh /opt/rust-setup
 ENV PATH="/root/.cargo/bin:${PATH}"
 ENV CMAKE_POLICY_VERSION_MINIMUM=3.5
 

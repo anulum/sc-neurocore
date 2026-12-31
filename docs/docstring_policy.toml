@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7215
+expected_file_count = 7216
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -1311,6 +1311,10 @@ rationale = "Holds the security packet to its real manifest, plans and index on 
 [[file]]
 path = "tests/test_tools/test_conda_package_proofs.py"
 rationale = "Holds package proofs to recorded findings and to every change that ends them."
+
+[[file]]
+path = "tests/test_tools/test_downloads_are_not_piped_into_a_shell.py"
+rationale = "Every tracked script, container and workflow is searched for a download that goes through a pipe into a shell."
 
 [[file]]
 path = "tests/test_tools/test_fpga_cost_records.py"

@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import re
 import subprocess
-import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -99,16 +98,29 @@ def test_hub_bundle_install_extras_matches_dockerfile_and_locked_requirements(
         assert re.search(rf"(?m)^{package}(?:\[[^\]]+\])?==", hub_lock) is not None
 
 
-def test_gpu_dockerfile_copies_required_build_inputs_and_pins_toolchains() -> None:
-    """``deploy/Dockerfile.gpu`` must copy wheel-build inputs and pin Rust, maturin and pip."""
-    dockerfile_gpu = (REPO_ROOT / "deploy" / "Dockerfile.gpu").read_text(encoding="utf-8")
-    manifest = tomllib.loads(
-        (REPO_ROOT / "tools" / "toolchain_manifest.toml").read_text(encoding="utf-8")
-    )
-    pinned_rust = manifest["rust"]["stable"]
+@pytest.mark.parametrize("name", ["Dockerfile", "Dockerfile.gpu"])
+def test_both_images_take_rust_from_the_checked_installer(name: str) -> None:
+    """Each image runs the script that checks rustup and reads the version from the manifest.
 
-    assert f"ARG RUST_VERSION={pinned_rust}" in dockerfile_gpu
-    assert "ARG RUST_VERSION=stable" not in dockerfile_gpu
+    Parameters
+    ----------
+    name : str
+        The container file below ``deploy``.
+    """
+    lines = (REPO_ROOT / "deploy" / name).read_text(encoding="utf-8").splitlines()
+    folder = "/opt/rust-setup"
+    copied = f"COPY tools/install_container_rust.sh tools/toolchain_manifest.toml {folder}/tools/"
+    started = f"RUN bash {folder}/tools/install_container_rust.sh {folder}"
+    first_build = next(i for i, line in enumerate(lines) if "maturin build" in line)
+    assert lines.index(copied) < lines.index(started) < first_build
+    ignored = (REPO_ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()
+    assert not {"tools", "tools/", "*.toml", "*.sh"} & set(ignored)
+
+
+def test_gpu_dockerfile_copies_required_build_inputs_and_pins_toolchains() -> None:
+    """``deploy/Dockerfile.gpu`` must copy wheel-build inputs and pin maturin and pip."""
+    dockerfile_gpu = (REPO_ROOT / "deploy" / "Dockerfile.gpu").read_text(encoding="utf-8")
+
     assert "maturin build --release --locked --interpreter python3" in dockerfile_gpu
     assert (
         "cmake" in dockerfile_gpu and "clang" in dockerfile_gpu and "libclang-dev" in dockerfile_gpu
