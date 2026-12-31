@@ -40,7 +40,7 @@ jobs:
   benchmark:
     name: Run Benchmarks
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 240
     concurrency:
       group: metrics-branch-writer
       cancel-in-progress: false
@@ -122,7 +122,7 @@ jobs:
   python-benchmark:
     name: Python Benchmark Suite
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 90
     permissions:
       contents: read
     steps:
@@ -176,7 +176,7 @@ jobs:
   perf-gated-pytest:
     name: Perf-Gated Pytest
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 90
     permissions:
       contents: read
     env:

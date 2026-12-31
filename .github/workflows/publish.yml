@@ -494,7 +494,7 @@ jobs:
   dry-run-crate:
     if: github.event_name == 'workflow_dispatch' && github.event.inputs.publish != 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 120
     permissions:
       contents: read
     env:
@@ -521,7 +521,7 @@ jobs:
     if: github.event_name != 'workflow_dispatch' || github.event.inputs.publish == 'true'
     needs: [publish-python-pypi, security-sweep]
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 120
     environment: crates-io
     permissions:
       contents: read

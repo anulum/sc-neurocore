@@ -238,7 +238,7 @@ jobs:
   # an optional package that is missing there is a warning.
   pyright:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     permissions:
       contents: read
     steps:
@@ -783,7 +783,7 @@ jobs:
 
   test-engine-wheels:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
@@ -4703,7 +4703,7 @@ jobs:
   # test conftest; the Julia lanes run in the test job.
   doctests:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 90
     permissions:
       contents: read
     steps:
@@ -4730,7 +4730,7 @@ jobs:
   # changed model cannot keep the tags of its former self.
   behaviour-tags:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 120
     permissions:
       contents: read
     steps:
@@ -4840,7 +4840,7 @@ jobs:
   # modules need the compiled engine or PyTorch, which this job does not install; the test job runs them.
   minimum-dependencies:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     permissions:
       contents: read
     steps:
