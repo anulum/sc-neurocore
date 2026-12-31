@@ -20,16 +20,20 @@ from __future__ import annotations
 import argparse
 from collections.abc import Mapping, Sequence
 import hashlib
+from http.client import HTTPConnection, HTTPException, HTTPSConnection
 import json
 from pathlib import Path
 import re
 import sys
-import urllib.error
-import urllib.request
+from urllib.parse import urlsplit
 
 SIMPLE_INDEX = "https://pypi.org/simple"
 USER_AGENT = "sc-neurocore-release (+https://github.com/anulum/sc-neurocore)"
 _JSON_FORM = "application/vnd.pypi.simple.v1+json"
+_CONNECTIONS: Mapping[str, type[HTTPConnection]] = {
+    "https": HTTPSConnection,
+    "http": HTTPConnection,
+}
 
 
 def built_distributions(folder: Path) -> list[Path]:
@@ -82,7 +86,7 @@ def published_digests(
     project : str
         Normalised project name.
     index : str, default=SIMPLE_INDEX
-        Base address of a simple index that answers in JSON.
+        Base address of a simple index that answers in JSON, over HTTPS or HTTP.
     timeout : float, default=30.0
         Seconds to wait for the connection and each read before failing.
 
@@ -93,23 +97,35 @@ def published_digests(
 
     Raises
     ------
+    ValueError
+        The address has another scheme than HTTPS or HTTP, or the answer is no JSON.
     RuntimeError
         The index answered with an error, or named a file without a SHA-256 digest.
-    OSError
-        The index could not be reached.
+
+    Notes
+    -----
+    ``OSError`` passes through when the index cannot be reached, and
+    ``http.client.HTTPException`` when its answer is no complete HTTP answer. A
+    redirect is an error like every status but 200 and 404.
     """
-    request = urllib.request.Request(
-        f"{index}/{project}/", headers={"Accept": _JSON_FORM, "User-Agent": USER_AGENT}
-    )
+    address = urlsplit(index)
+    if address.scheme not in _CONNECTIONS:
+        raise ValueError(f"{index} is no HTTPS or HTTP address.")
+    connection = _CONNECTIONS[address.scheme](address.netloc, timeout=timeout)
     try:
-        # The address is the fixed public index or an explicit test or mirror base.
-        with urllib.request.urlopen(request, timeout=timeout) as response:  # nosec B310
-            answer = json.load(response)
-    except urllib.error.HTTPError as error:
-        with error:
-            if error.code == 404:
-                return {}
-        raise RuntimeError(f"The index answered HTTP {error.code} for {project}.") from None
+        connection.request(
+            "GET",
+            f"{address.path}/{project}/",
+            headers={"Accept": _JSON_FORM, "User-Agent": USER_AGENT},
+        )
+        response = connection.getresponse()
+        if response.status == 404:
+            return {}
+        if response.status != 200:
+            raise RuntimeError(f"The index answered HTTP {response.status} for {project}.")
+        answer = json.load(response)
+    finally:
+        connection.close()
     try:
         return {entry["filename"]: entry["hashes"]["sha256"] for entry in answer["files"]}
     except (KeyError, TypeError):
@@ -167,7 +183,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         for project in sorted({project_of(path) for path in files}):
             published |= published_digests(project, args.index)
         differing = differing_files(files, published)
-    except (OSError, RuntimeError, ValueError) as error:
+    except (HTTPException, OSError, RuntimeError, ValueError) as error:
         print(f"The built files were not compared with PyPI: {error}", file=sys.stderr)
         return 1
     for line in differing:

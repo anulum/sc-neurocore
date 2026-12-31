@@ -56,11 +56,17 @@ class _IndexHandler(http.server.BaseHTTPRequestHandler):
     server: _Index
 
     def do_GET(self) -> None:
-        """Answer one project query, with 404 for a project that has no answer."""
+        """Answer one project query, with 404 for a project that has no answer.
+
+        The status 0 sends the body alone, without anything that HTTP asks for.
+        """
         self.server.requests.append(
             (self.path, self.headers.get("Accept"), self.headers.get("User-Agent"))
         )
         status, body = self.server.answers.get(self.path, (404, b""))
+        if status == 0:
+            self.wfile.write(body)
+            return
         self.send_response(status)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
@@ -160,6 +166,8 @@ def test_a_file_with_other_bytes_is_refused(
     ("answer", "reason"),
     [
         ((503, b""), "HTTP 503"),
+        ((301, b""), "HTTP 301"),
+        ((0, b"no answer of a web server\r\n"), "no answer of a web server"),
         ((200, b'{"files": [{"filename": "a.whl", "hashes": {}}]}'), "no SHA-256 digest"),
         ((200, b'{"meta": {}}'), "no SHA-256 digest"),
         ((200, b"[]"), "no SHA-256 digest"),
@@ -199,6 +207,16 @@ def test_an_unreachable_index_and_an_empty_folder_stop_the_run(
     assert "were not compared" in capsys.readouterr().err
     assert main([str(tmp_path_factory.mktemp("empty"))]) == 1
     assert "holds no wheel and no source archive" in capsys.readouterr().err
+
+
+def test_an_address_that_is_no_web_address_is_refused(
+    built: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A folder of this host is never read in place of an index."""
+    assert main([str(built), "--index", built.as_uri()]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert f"{built.as_uri()} is no HTTPS or HTTP address." in captured.err
 
 
 def test_the_script_runs_from_the_command_line(built: Path) -> None:
