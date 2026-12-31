@@ -24414,7 +24414,7 @@ rationale = "Document the identity-substrate state-decoder contract tests."
 
 [[file]]
 path = "tests/test_tools/test_workflow_checkout_credentials.py"
-rationale = "Read-only workflows must not persist the checkout credentials in any checkout step."
+rationale = "No workflow may keep the checkout credentials of a job for its later steps."
 
 [[file]]
 path = "tools/audit_model_docs.py"

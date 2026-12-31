@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Checkout credential persistence contract tests
 
-"""Verify read-only GitHub Actions workflows disable persisted git credentials."""
+"""Verify that no GitHub Actions checkout leaves its Git credentials behind."""
 
 from __future__ import annotations
 
@@ -19,25 +19,7 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS_DIR = REPO_ROOT / ".github" / "workflows"
 
-HARDENED_READONLY_WORKFLOWS = (
-    "audit-cadence.yml",
-    "compiler-e2e.yml",
-    "dependency-audit.yml",
-    "docs.yml",
-    "hdc-reference.yml",
-    "hdl-toolchain.yml",
-    "meep-reference.yml",
-    "mlir-circt.yml",
-    "pre-commit.yml",
-    "publish.yml",
-    "recorder-coverage.yml",
-    "release-build.yml",
-    "studio-desktop-bundle.yml",
-    "studio-desktop-installation.yml",
-    "studio-desktop-runtime.yml",
-    "v3-wheels.yml",
-    "yosys-synth.yml",
-)
+WORKFLOW_NAMES = tuple(sorted(path.name for path in WORKFLOWS_DIR.glob("*.yml")))
 
 
 def _checkout_steps(workflow_name: str) -> list[tuple[str, dict[str, Any]]]:
@@ -66,12 +48,27 @@ def _checkout_steps(workflow_name: str) -> list[tuple[str, dict[str, Any]]]:
     return found
 
 
-@pytest.mark.parametrize("workflow_name", HARDENED_READONLY_WORKFLOWS)
-def test_readonly_workflows_disable_checkout_credential_persistence(workflow_name: str) -> None:
-    """Require every checkout step in hardened workflows to set ``persist-credentials: false``."""
-    checkouts = _checkout_steps(workflow_name)
-    assert checkouts, f"No actions/checkout steps found in {workflow_name}"
-    for job_name, step in checkouts:
+@pytest.mark.parametrize("workflow_name", WORKFLOW_NAMES)
+def test_no_checkout_keeps_git_credentials(workflow_name: str) -> None:
+    """Require ``persist-credentials: false`` in every checkout of every workflow.
+
+    A checkout otherwise keeps the job's token on the disk of the runner until the job
+    ends, where each later step and each program that it starts can read it. The
+    repository is public, so a fetch needs no token, and a job that pushes names its
+    token in that one step.
+
+    Parameters
+    ----------
+    workflow_name : str
+        Workflow filename relative to ``.github/workflows``.
+    """
+    for job_name, step in _checkout_steps(workflow_name):
         assert step.get("with", {}).get("persist-credentials") is False, (
             f"{workflow_name} job {job_name!r} omits persist-credentials: false"
         )
+
+
+def test_the_checkouts_of_the_main_and_the_release_workflow_are_found() -> None:
+    """The rule above reads real steps: both workflows check the repository out."""
+    assert len(_checkout_steps("ci.yml")) > 20
+    assert len(_checkout_steps("publish.yml")) > 4
