@@ -335,6 +335,14 @@ class TestCharacterizeEndpoint:
     @pytest.mark.parametrize(
         ("operation", "config", "detail"),
         [
+            *(
+                (
+                    operation,
+                    {},
+                    {"error": "invalid_request", "field": "name", "reason": "Field required"},
+                )
+                for operation in ("characterize", "heatmap")
+            ),
             (
                 "characterize",
                 {"name": "AdExNeuron", "duration": "long"},

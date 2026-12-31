@@ -82,20 +82,22 @@ def test_ws_rejects_oversized_frame() -> None:
         "42",
         '{"op": 42}',
         json.dumps({"op": "characterize", "config": "not-an-object"}),
-        '{"op": "characterize", "config": {"duration": NaN}}',
-        '{"op": "characterize", "config": {"current": Infinity}}',
-        json.dumps({"op": "characterize", "config": {"duration": True}}),
-        json.dumps({"op": "characterize", "config": {"current": False}}),
-        json.dumps({"op": "characterize", "config": {"dt": -0.1}}),
-        json.dumps({"op": "characterize", "config": {"unknown_extra": 1}}),
-        json.dumps({"op": "characterize", "config": {"params": {"flag": True}}}),
-        json.dumps({"op": "characterize", "config": {"params": {"": 1.0}}}),
-        '{"op": "heatmap", "config": {"param_x": "a", "param_y": "b", "current": 1e400}}',
-        '{"op": "heatmap", "config": {"param_x": "a", "param_y": "b", "params": {"a": 1e400}}}',
+        '{"op": "characterize", "config": {"name": "AdExNeuron", "duration": NaN}}',
+        '{"op": "characterize", "config": {"name": "AdExNeuron", "current": Infinity}}',
+        json.dumps({"op": "characterize", "config": {"name": "AdExNeuron", "duration": True}}),
+        json.dumps({"op": "characterize", "config": {"name": "AdExNeuron", "current": False}}),
+        json.dumps({"op": "characterize", "config": {"name": "AdExNeuron", "dt": -0.1}}),
+        json.dumps({"op": "characterize", "config": {"name": "AdExNeuron", "unknown_extra": 1}}),
+        json.dumps(
+            {"op": "characterize", "config": {"name": "AdExNeuron", "params": {"flag": True}}}
+        ),
+        json.dumps({"op": "characterize", "config": {"name": "AdExNeuron", "params": {"": 1.0}}}),
+        '{"op": "heatmap", "config": {"param_x": "a", "param_y": "b", "name": "AdExNeuron", "current": 1e400}}',
+        '{"op": "heatmap", "config": {"param_x": "a", "param_y": "b", "name": "AdExNeuron", "params": {"a": 1e400}}}',
         json.dumps(
             {
                 "op": "characterize",
-                "config": {"params": {f"p{i}": 1.0 for i in range(65)}},
+                "config": {"name": "AdExNeuron", "params": {f"p{i}": 1.0 for i in range(65)}},
             }
         ),
     ],
@@ -118,23 +120,28 @@ def test_ws_pydantic_models_reject_non_finite_current_and_params_and_accept_opti
     from sc_neurocore.studio.progress import WsCharacterizeConfig, WsHeatmapConfig
 
     with pytest.raises(ValidationError):
-        WsCharacterizeConfig(current=float("nan"))
+        WsCharacterizeConfig(name="AdExNeuron", current=float("nan"))
     with pytest.raises(ValidationError):
-        WsCharacterizeConfig(current=float("inf"))
+        WsCharacterizeConfig(name="AdExNeuron", current=float("inf"))
     with pytest.raises(ValidationError):
-        WsCharacterizeConfig(params={"tau": float("nan")})
+        WsCharacterizeConfig(name="AdExNeuron", params={"tau": float("nan")})
     with pytest.raises(ValidationError):
-        WsCharacterizeConfig(params={"tau": float("-inf")})
+        WsCharacterizeConfig(name="AdExNeuron", params={"tau": float("-inf")})
 
-    char_none = WsCharacterizeConfig(dt=None, params=None, duration=50.0, current=5.0)
+    char_none = WsCharacterizeConfig(
+        name="AdExNeuron", dt=None, params=None, duration=50.0, current=5.0
+    )
     assert char_none.dt is None
     assert char_none.params is None
 
-    char_valid = WsCharacterizeConfig(dt=0.2, params={"tau_m": 20.0}, duration=50.0, current=5.0)
+    char_valid = WsCharacterizeConfig(
+        name="AdExNeuron", dt=0.2, params={"tau_m": 20.0}, duration=50.0, current=5.0
+    )
     assert char_valid.dt == 0.2
     assert char_valid.params == {"tau_m": 20.0}
 
     hm_none = WsHeatmapConfig(
+        name="AdExNeuron",
         dt=None,
         params=None,
         param_x="a",
@@ -148,6 +155,7 @@ def test_ws_pydantic_models_reject_non_finite_current_and_params_and_accept_opti
     )
     assert hm_none.dt is None
     hm_dt = WsHeatmapConfig(
+        name="AdExNeuron",
         dt=0.25,
         params={"c": 1.0},
         param_x="a",
@@ -190,7 +198,7 @@ def test_ws_rejects_unbounded_or_invalid_heatmap_config(heatmap_config: dict[str
     """Heatmap configs with excessive step counts, booleans or invalid fields are refused."""
     _, client = _make_app_and_client()
     with client, client.websocket_connect("/ws/progress") as ws:
-        ws.send_json({"op": "heatmap", "config": heatmap_config})
+        ws.send_json({"op": "heatmap", "config": {"name": "AdExNeuron", **heatmap_config}})
         msg = ws.receive_json()
         assert msg["type"] == "error"
         assert msg["msg"] == "Invalid request"
@@ -283,7 +291,7 @@ def test_ws_enforces_concurrency_cap_and_releases_slot_on_disconnect() -> None:
     assert single_slot.acquire(blocking=False)
     try:
         with client.websocket_connect("/ws/progress") as ws:
-            ws.send_json({"op": "characterize", "config": {"name": "LIFNeuron", "duration": 20.0}})
+            ws.send_json({"op": "characterize", "config": {"name": "AdExNeuron", "duration": 20.0}})
             msg = ws.receive_json()
         assert msg["type"] == "error"
         assert "concurrent" in msg["msg"].lower()
@@ -392,7 +400,7 @@ def test_ws_non_dict_config_and_validation_errors_rejected() -> None:
         {"op": "characterize", "config": ["not-a-dict"]},
         {"op": "characterize", "config": {"name": ""}},
         {"op": "heatmap", "config": "not-a-dict"},
-        {"op": "heatmap", "config": {"x_steps": 1, "y_steps": 1}},
+        {"op": "heatmap", "config": {"name": "AdExNeuron", "x_steps": 1, "y_steps": 1}},
     ]:
         with client.websocket_connect("/ws/progress") as ws:
             ws.send_json(payload)

@@ -105,6 +105,9 @@ session token through the `studio-bearer.<token>` subprotocol.
 - `heatmap` — 2D parameter sweep (requires `param_x`, `param_y`, `x_min`/`x_max`/`x_steps`, `y_min`/`y_max`/`y_steps` in config)
 - `scan` — scan the runtime catalogue (no config needed)
 
+`characterize` and `heatmap` need the `name` of a catalogue model in their
+config. `model_name` is accepted for it as well.
+
 Characterisation reports state ranges from the full baseline trace. A
 sensitivity row is `refused` when a relative parameter perturbation exceeds
 the finite floating-point range. The result keeps the representable side

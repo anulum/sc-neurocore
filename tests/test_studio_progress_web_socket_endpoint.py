@@ -64,12 +64,12 @@ class TestWebSocketEndpoint:
             assert message["type"] == "complete", message
 
     def test_ws_characterize_streams_progress(self, client: TestClient) -> None:
-        """A characterisation streams progress and then completes or fails."""
+        """A characterisation of a catalogue model streams progress and completes."""
         with client.websocket_connect("/ws/progress") as ws:
             ws.send_json(
                 {
                     "op": "characterize",
-                    "config": {"name": "LIFNeuron", "current": 10.0, "duration": 50.0},
+                    "config": {"name": "LapicqueNeuron", "current": 2.0, "duration": 50.0},
                 }
             )
             messages = []
@@ -80,10 +80,8 @@ class TestWebSocketEndpoint:
                     break
 
             types = [m["type"] for m in messages]
-            assert "complete" in types or "error" in types
-            if "complete" in types:
-                progress_count = types.count("progress")
-                assert progress_count > 0
+            assert types[-1] == "complete", messages[-1]
+            assert types.count("progress") == 21
 
     @pytest.mark.parametrize(
         "seed_fields",

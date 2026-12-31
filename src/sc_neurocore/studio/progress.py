@@ -118,10 +118,9 @@ def _validate_param_mapping(
 
 
 class WsCharacterizeConfig(ModelSimulateRequest):
-    """Use the HTTP simulation fields and preserve streamed-request defaults."""
+    """Use the HTTP simulation fields with the bounds and the duration of the stream."""
 
     name: str = Field(
-        default="LIFNeuron",
         min_length=1,
         max_length=128,
         validation_alias=AliasChoices("name", "model_name"),
@@ -141,7 +140,6 @@ class WsHeatmapConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: str = Field(
-        default="LIFNeuron",
         min_length=1,
         max_length=128,
         validation_alias=AliasChoices("name", "model_name"),

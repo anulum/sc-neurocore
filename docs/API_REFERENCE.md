@@ -78196,7 +78196,7 @@ list&#91;dict&#91;str, Any&#93;&#93;
 ## Module `studio.progress`
 
 ### Class `WsCharacterizeConfig`
-Use the HTTP simulation fields and preserve streamed-request defaults.
+Use the HTTP simulation fields with the bounds and the duration of the stream.
 
 
 ### Class `WsHeatmapConfig`
