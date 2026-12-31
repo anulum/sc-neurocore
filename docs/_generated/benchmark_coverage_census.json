@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 55,
-    "outdated": 130,
+    "current": 50,
+    "outdated": 135,
     "reviewed": 0,
     "unbound": 176
   },
@@ -13,8 +13,8 @@
   "catalogue_models": 185,
   "cited_records": 89,
   "record_currency_totals": {
-    "current": 24,
-    "outdated": 64,
+    "current": 20,
+    "outdated": 68,
     "reviewed": 0,
     "unbound": 1
   },
@@ -46,7 +46,10 @@
       "records": [
         {
           "attribution": "bound_script",
-          "currency": "current",
+          "changed": [
+            "Cargo.lock"
+          ],
+          "currency": "outdated",
           "name": "bench_adaptive_threshold_if.json",
           "script": "bench_model_adaptive_threshold_if.py"
         }
@@ -85,7 +88,10 @@
       "records": [
         {
           "attribution": "bound_script",
-          "currency": "current",
+          "changed": [
+            "Cargo.lock"
+          ],
+          "currency": "outdated",
           "name": "bench_alpha.json",
           "script": "bench_model_alpha.py"
         }
@@ -622,7 +628,10 @@
       "records": [
         {
           "attribution": "bound_script",
-          "currency": "current",
+          "changed": [
+            "Cargo.lock"
+          ],
+          "currency": "outdated",
           "name": "bench_ermentrout_kopell_pop.json",
           "script": "bench_ermentrout_kopell_pop.py"
         }
@@ -1608,7 +1617,10 @@
       "records": [
         {
           "attribution": "bound_script",
-          "currency": "current",
+          "changed": [
+            "Cargo.lock"
+          ],
+          "currency": "outdated",
           "name": "bench_resonate_and_fire.json",
           "script": "bench_model_resonate_and_fire.py"
         }
@@ -4616,7 +4628,10 @@
       "name": "local_rust_2026-11-20_ultrascale_plus_target.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "Cargo.lock"
+      ],
+      "currency": "outdated",
       "name": "local_rust_2026-12-30_dcls_q88.json"
     },
     {
