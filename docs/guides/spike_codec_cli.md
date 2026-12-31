@@ -1269,11 +1269,12 @@ separate from this one. SCPN Control 0.25.0 requires
 `scpn-phase-orchestrator>=1.4.3,<1.5`. Neither the 1.4.3 package installed
 with Control in our test nor Phase Orchestrator 1.6.0 contains the reader.
 
-This example was tested with Phase Orchestrator 1.7.0. Install a compatible
-release in the separate Phase environment and check the reader before use.
+This example was tested with Phase Orchestrator 1.7.0 and 2.0.0. Install a
+compatible release in the separate Phase environment and check the reader
+before use.
 
 ```bash
-python -m pip install "scpn-phase-orchestrator>=1.7.0,<1.8"
+python -m pip install "scpn-phase-orchestrator>=1.7.0,<2.1"
 ```
 
 Set `PHASE_PYTHON` to the absolute path

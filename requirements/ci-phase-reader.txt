@@ -376,9 +376,9 @@ scipy==1.18.1 \
     # via
     #   -c requirements/ci-dev.txt
     #   scpn-phase-orchestrator
-scpn-phase-orchestrator==1.7.1 \
-    --hash=sha256:4d6deadf8c02a670b54b098fdd18b3300218c9e1ef863f4a5843a8aeb6412379 \
-    --hash=sha256:d3c74fa4440bb617c396749cd619191c00e96fdb532c4d8e5f818ae6a9378bb6
+scpn-phase-orchestrator==2.0.0 \
+    --hash=sha256:2d59ea6506edda59dd6ce80dc981aa1cca97bbe160ffaf44a9a60673ac89939f \
+    --hash=sha256:d181091f24741ec49f9cf3f3e8e8e9bde26f7c2be25a9b820425fbc9a6969bff
     # via -r requirements/ci-phase-reader.in
 urllib3==2.8.1 \
     --hash=sha256:12e17a1ecf5a4b92c85b50e43c624b039033bf0ffadb98f77cd8e53fa57b0435 \
