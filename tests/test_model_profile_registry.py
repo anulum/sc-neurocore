@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from sc_neurocore.neurons.facet_receipts import FACET_BY_NAME, FACETS
@@ -22,6 +24,7 @@ from sc_neurocore.neurons.profile_registry import (
     validator_registry,
 )
 from sc_neurocore.neurons.universal_dsl import list_bundled_schemas
+from tests.model_catalogue_installation import catalogue_installation
 
 
 @pytest.fixture(scope="module")
@@ -224,15 +227,9 @@ def test_a_schema_validation_block_without_evidence_names_no_validator() -> None
     assert _schema_validators({"validation": {"evidence": ""}}, REPO_ROOT) == ()
 
 
-def test_a_class_without_a_descriptor_says_so_rather_than_agreeing(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Every bound class ships a descriptor, so its absence is produced by withholding it."""
-    from sc_neurocore.neurons import profile_registry
-
-    identity = identity_registry()["SCLapicqueLIFNeuron"]
-    stem = identity.schema_profiles[0].stem
-    monkeypatch.setattr(profile_registry, "load_descriptor_payload", lambda _name: None)
-    row = profile_registry.profile_row(identity, stem)
-    assert row.method_agreement == "no-descriptor"
-    assert (row.descriptor_method, row.descriptor_dt) == ("", None)
+def test_a_class_without_a_descriptor_says_so_rather_than_agreeing(tmp_path: Path) -> None:
+    """Every bound class ships a descriptor, so the installation of this case lacks one."""
+    absent = ["model_descriptors/SCLapicqueLIFNeuron.toml"]
+    catalogue = catalogue_installation(tmp_path, withheld=absent)
+    assert catalogue.profile("SCLapicqueLIFNeuron")["answer"] == ["no-descriptor", "", None]
+    assert catalogue.profile("LapicqueNeuron")["answer"][0] != "no-descriptor"

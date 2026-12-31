@@ -17,6 +17,8 @@ from the implementation.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from sc_neurocore.neurons.descriptor_generator import (
@@ -24,7 +26,6 @@ from sc_neurocore.neurons.descriptor_generator import (
     generate_descriptor_payload,
     merge_descriptor_payloads,
 )
-from sc_neurocore.neurons import model_catalogue as model_catalogue_module
 from sc_neurocore.neurons.model_catalogue import (
     CatalogueCoverage,
     catalogue_descriptor_coverage,
@@ -33,11 +34,11 @@ from sc_neurocore.neurons.model_catalogue import (
     load_descriptor_payload,
 )
 from sc_neurocore.neurons.models import _CLASS_TO_MODULE
+from tests.model_catalogue_installation import catalogue_installation
 
 
 def test_every_model_has_a_committed_descriptor() -> None:
     """Every registered model has a committed, schema-valid descriptor."""
-
     missing = sorted(name for name in _CLASS_TO_MODULE if load_descriptor(name) is None)
     assert missing == [], f"models without a committed descriptor: {missing}"
 
@@ -50,7 +51,6 @@ def test_committed_descriptor_matches_code(class_name: str) -> None:
     timestep must match what the generator reads from the code; otherwise the
     descriptor has drifted from the implementation and must be regenerated.
     """
-
     committed = load_descriptor(class_name)
     assert committed is not None
     generated = generate_descriptor(class_name)
@@ -70,7 +70,6 @@ def test_committed_descriptor_matches_code(class_name: str) -> None:
 
 def test_coverage_describes_every_model() -> None:
     """Descriptor coverage accounts for the whole registered catalogue."""
-
     coverage = catalogue_descriptor_coverage()
     assert coverage.total_models == len(_CLASS_TO_MODULE)
     assert coverage.described == len(_CLASS_TO_MODULE)
@@ -84,9 +83,10 @@ def test_coverage_describes_every_model() -> None:
 
 
 def test_coverage_reports_both_readiness_axes_consistently() -> None:
-    """Science (S0-S5) and silicon (H0-H5) axes cover every described model and
-    agree with the legacy kernel on S0-S3."""
+    """Science (S0-S5) and silicon (H0-H5) axes cover every described model.
 
+    Both agree with the legacy kernel on S0-S3.
+    """
     coverage = catalogue_descriptor_coverage()
 
     # Both axes are total over the described corpus.
@@ -109,7 +109,6 @@ def test_coverage_reports_both_readiness_axes_consistently() -> None:
 
 def test_descriptor_access_rejects_path_like_class_names() -> None:
     """Descriptor lookup fails closed before path-like names reach the filesystem."""
-
     invalid_names = ("../AdExNeuron", "nested/AdExNeuron", "AdExNeuron.toml", "")
 
     for class_name in invalid_names:
@@ -123,7 +122,6 @@ def test_descriptor_access_rejects_path_like_class_names() -> None:
 
 def test_missing_descriptor_branch_and_public_summary_are_stable() -> None:
     """Valid absent descriptors return ``None`` and summaries stay JSON-safe."""
-
     with pytest.raises(ValueError, match="not registered"):
         descriptor_path("DescriptorAbsentForCoverage")
     assert load_descriptor_payload("DescriptorAbsentForCoverage") is None
@@ -151,23 +149,17 @@ def test_missing_descriptor_branch_and_public_summary_are_stable() -> None:
     }
 
 
-def test_catalogue_coverage_counts_valid_absent_descriptors(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_catalogue_coverage_counts_valid_absent_descriptors(tmp_path: Path) -> None:
     """The aggregate coverage report counts registered models without descriptors."""
-
-    monkeypatch.setattr(
-        model_catalogue_module,
-        "_CLASS_TO_MODULE",
-        {"AdExNeuron": "adex", "DescriptorAbsentForCoverage": "missing"},
-    )
-
-    coverage = catalogue_descriptor_coverage()
-
-    assert coverage.total_models == 2
-    assert coverage.described == 1
-    assert sum(coverage.tier_counts.values()) == 1
-    assert coverage.to_public_dict()["undescribed"] == 1
+    committed = catalogue_descriptor_coverage()
+    catalogue = catalogue_installation(tmp_path)
+    source = "class DescriptorAbsentForCoverage:\n    pass\n"
+    catalogue.register("DescriptorAbsentForCoverage", "absent_descriptor", source)
+    coverage = catalogue.coverage()["answer"]
+    assert coverage["total_models"] == committed.total_models + 1
+    assert coverage["described"] == committed.described
+    assert sum(coverage["tier_counts"].values()) == coverage["described"]
+    assert coverage["undescribed"] == 1
 
 
 def test_every_parameter_has_a_complete_schema() -> None:
@@ -177,7 +169,6 @@ def test_every_parameter_has_a_complete_schema() -> None:
     a confirmable DOI yet still describe each of its parameters fully. The gate
     keeps that completeness from regressing once filled.
     """
-
     incomplete: list[str] = []
     for class_name in _CLASS_TO_MODULE:
         descriptor = load_descriptor(class_name)
@@ -197,7 +188,6 @@ def test_every_parameter_default_lies_within_its_range() -> None:
     bounds contradict the shipped model. This gate catches both a too-narrow
     range and a unit mismatch (e.g. a normalised default under millivolt bounds).
     """
-
     out_of_range: list[str] = []
     for class_name in _CLASS_TO_MODULE:
         descriptor = load_descriptor(class_name)
@@ -217,7 +207,6 @@ def test_every_parameter_default_lies_within_its_range() -> None:
 
 def test_merge_preserves_curation_and_follows_code() -> None:
     """A merge keeps human curation but takes structure from the code."""
-
     regenerated = generate_descriptor_payload("AdExNeuron")
     curated = {
         "metadata": {"family": "Integrate-and-Fire", "category": "adaptive-exponential"},
@@ -243,9 +232,10 @@ def test_merge_preserves_curation_and_follows_code() -> None:
 
 
 def test_runtime_only_state_is_materialised_and_mirror_fields_excluded() -> None:
-    """A genuine runtime state variable is materialised from a safe default
-    instance; an adapter's pseudo-field that merely mirrors a wrapped model's state
-    is not, so the descriptor never claims a state variable the model does not own.
+    """A state variable that only a running model has comes from a safe default instance.
+
+    An adapter's pseudo-field that merely mirrors a wrapped model's state is not materialised, so
+    the descriptor never claims a state variable the model does not own.
     """
     stochastic_state = {s.name: s.init for s in generate_descriptor("StochasticLIFNeuron").state}
     assert stochastic_state == {"v": 0.0}

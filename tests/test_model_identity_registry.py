@@ -11,14 +11,16 @@
 from __future__ import annotations
 
 import importlib
+import re
+from collections import Counter
 from pathlib import Path
 
 import pytest
 
 from sc_neurocore.neurons import model_identity
-from sc_neurocore.neurons.model_catalogue import load_descriptor_payload
 from sc_neurocore.neurons.model_identity import (
     NETWORK_IDENTITIES,
+    REQUIRED_BACKENDS,
     ModelIdentityError,
     catalogue_counts,
     identity_registry,
@@ -29,8 +31,14 @@ from sc_neurocore.neurons.model_identity import (
 )
 from sc_neurocore.neurons.model_taxonomy import _COMPATIBILITY_ALIASES, classified_models
 from sc_neurocore.neurons.models import _CLASS_TO_MODULE
+from sc_neurocore.neurons.schema_module_aliases import class_for_schema, module_for_schema
+from tests.model_catalogue_installation import CatalogueInstallation, catalogue_installation
 
 _SCHEMA_DIR = Path(model_identity.__file__).resolve().parent / "model_schemas"
+#: The descriptor that the cases change.
+_ADEX = "model_descriptors/AdExNeuron.toml"
+#: The line that opens the table of the public page.
+_ROWS = "_PUBLIC_FIDELITY_ROWS: dict[str, tuple[str, PublicStatus]] = {"
 
 
 def test_every_registered_class_and_alias_has_exactly_one_identity() -> None:
@@ -162,7 +170,7 @@ def test_missing_gates_are_explicit_rows_not_omissions() -> None:
         "timing",
         "formal-equivalence",
         "ppa",
-    } | {f"backend:{name}" for name in model_identity.REQUIRED_BACKENDS}
+    } | {f"backend:{name}" for name in REQUIRED_BACKENDS}
     for record in registry.values():
         assert set(record.missing_gates) <= known, record.class_name
         assert len(record.missing_gates) == len(set(record.missing_gates))
@@ -174,31 +182,36 @@ def test_missing_gates_are_explicit_rows_not_omissions() -> None:
             )
 
 
-def test_missing_gates_follow_the_descriptor_claims() -> None:
-    """Claimed facets clear their gate; unclaimed facets and absent descriptors do not."""
-    source = model_identity.SourceLocator(basis="doi", doi="10.1000/x")
-    profile = (model_identity.SchemaProfile(stem="x", basis="alias-table"),)
-    complete = {
-        "backends": {name: {"status": "implemented"} for name in model_identity.REQUIRED_BACKENDS},
-        "validation": {"dynamics_faithful": True},
-        "silicon": {
-            "compiles": True,
-            "cosim_validated": True,
-            "synthesised": True,
-            "timing_closed": True,
-            "formally_equivalent": True,
-            "ppa_signed": True,
-        },
-    }
-    assert model_identity._missing_gates(complete, profile, source, "source-literature") == ()
-    assert model_identity._missing_gates(None, (), source, "source-literature") == (
-        "schema-dsl-profile",
-        "descriptor",
-    )
-    unlocated = model_identity.SourceLocator(basis="citation-unlocated", authors=("Someone",))
-    gates = model_identity._missing_gates({}, profile, unlocated, "source-literature")
-    assert gates[0] == "source-locator"
-    assert set(gates) >= {"backend:mojo", "independent-source-validation", "ppa"}
+def test_missing_gates_follow_the_descriptor_claims(tmp_path: Path) -> None:
+    """A claimed facet clears its gate, and a facet that the descriptor does not claim keeps it."""
+    catalogue = catalogue_installation(tmp_path)
+    committed = catalogue.identities()["answer"]["AdExNeuron"]["missing_gates"]
+    assert committed == ["timing", "formal-equivalence", "ppa"]
+    signed = "[silicon]\ntiming_closed = true\nformally_equivalent = true\nppa_signed = true\n"
+    catalogue.replace(_ADEX, "[silicon]\n", signed)
+    assert catalogue.identities()["answer"]["AdExNeuron"]["missing_gates"] == []
+
+
+def test_a_descriptor_without_claims_misses_every_gate(tmp_path: Path) -> None:
+    """A source that nobody can locate is the first of the gates that stay open."""
+    catalogue = catalogue_installation(tmp_path)
+    descriptor = catalogue.file(_ADEX)
+    claims = descriptor.read_text(encoding="utf-8").partition("[backends.python]")[0]
+    descriptor.write_text(claims, encoding="utf-8")
+    catalogue.replace(_ADEX, 'doi = "10.1152/jn.00686.2005"\n', "")
+    record = catalogue.identities()["answer"]["AdExNeuron"]
+    assert record["kind"] == "source-literature"
+    assert record["missing_gates"] == [
+        "source-locator",
+        *(f"backend:{name}" for name in REQUIRED_BACKENDS),
+        "independent-source-validation",
+        "rtl-compile",
+        "cosim",
+        "synthesis",
+        "timing",
+        "formal-equivalence",
+        "ppa",
+    ]
 
 
 def test_network_identities_import_and_name_a_registered_cell() -> None:
@@ -212,55 +225,40 @@ def test_network_identities_import_and_name_a_registered_cell() -> None:
     assert catalogue_counts().network_identities == len(NETWORK_IDENTITIES)
 
 
-def test_sc_identity_with_a_literature_doi_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
+def _expect_refusal(catalogue: CatalogueInstallation, message: str) -> None:
+    """Check that no registry is built and that the reason names what is wrong."""
+    answer = catalogue.identities()
+    assert answer.get("error") == "ModelIdentityError", answer
+    assert re.search(message, answer["text"]), answer["text"]
+
+
+def test_an_unchanged_installation_gives_the_registry_of_the_checkout(tmp_path: Path) -> None:
+    """The refusals below come from the one change that each case makes."""
+    names = catalogue_installation(tmp_path).identities()["answer"]
+    assert set(names) == set(identity_registry())
+    assert names["AdExNeuron"]["schemas"] == ["adex"]
+
+
+def test_sc_identity_with_a_literature_doi_is_rejected(tmp_path: Path) -> None:
     """A count-neutral SC identity carrying a DOI is ambiguous and fails closed."""
-    identity_registry.cache_clear()
-    original = load_descriptor_payload
-
-    def poisoned(class_name: str) -> dict[str, object] | None:
-        payload = original(class_name)
-        if class_name == "SCLapicqueLIFNeuron" and payload is not None:
-            payload = dict(payload)
-            payload["provenance"] = {"doi": "10.1000/fake"}
-        return payload
-
-    monkeypatch.setattr(model_identity, "load_descriptor_payload", poisoned)
-    try:
-        with pytest.raises(ModelIdentityError, match="SCLapicqueLIFNeuron"):
-            identity_registry()
-    finally:
-        identity_registry.cache_clear()
+    catalogue = catalogue_installation(tmp_path)
+    descriptor = "model_descriptors/SCLapicqueLIFNeuron.toml"
+    catalogue.replace(descriptor, 'doi = ""', 'doi = "10.1000/fake"')
+    _expect_refusal(catalogue, "SCLapicqueLIFNeuron.*10.1000/fake")
 
 
-def test_public_binding_to_an_unregistered_class_is_rejected(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_public_binding_to_an_unregistered_class_is_rejected(tmp_path: Path) -> None:
     """A page row bound to an unknown class is an error, not a dropped row."""
-    identity_registry.cache_clear()
-    bindings = dict(model_identity._PUBLIC_FIDELITY_ROWS)
-    bindings["GhostNeuron"] = ("Ghost", "polyglot-complete")
-    monkeypatch.setattr(model_identity, "_PUBLIC_FIDELITY_ROWS", bindings)
-    try:
-        with pytest.raises(ModelIdentityError, match="GhostNeuron"):
-            identity_registry()
-    finally:
-        identity_registry.cache_clear()
+    catalogue = catalogue_installation(tmp_path)
+    catalogue.enter("model_identity.py", _ROWS, '"GhostNeuron": ("Ghost", "remaining"),')
+    _expect_refusal(catalogue, "GhostNeuron")
 
 
-def test_unbound_schema_stem_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_unbound_schema_stem_is_rejected(tmp_path: Path) -> None:
     """A schema stem that joins no registered class fails instead of vanishing."""
-    identity_registry.cache_clear()
-    original = model_identity._schema_stems
-
-    def with_orphan() -> tuple[str, ...]:
-        return (*original(), "orphan_profile_stem")
-
-    monkeypatch.setattr(model_identity, "_schema_stems", with_orphan)
-    try:
-        with pytest.raises(ModelIdentityError, match="orphan_profile_stem"):
-            identity_registry()
-    finally:
-        identity_registry.cache_clear()
+    catalogue = catalogue_installation(tmp_path)
+    catalogue.file("model_schemas/orphan_profile_stem.toml").touch()
+    _expect_refusal(catalogue, "'orphan_profile_stem' joins no registered class")
 
 
 def test_schema_for_class_separates_identities_sharing_a_module() -> None:
@@ -276,89 +274,89 @@ def test_schema_for_class_separates_identities_sharing_a_module() -> None:
         schema_for_class("NoSuchNeuronAnywhere")
 
 
-def _with_stems(monkeypatch: pytest.MonkeyPatch, *extra: str) -> None:
-    original = model_identity._schema_stems
-    monkeypatch.setattr(model_identity, "_schema_stems", lambda: (*original(), *extra))
-
-
-def test_a_schema_stem_shared_by_several_classes_of_one_module_is_rejected(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_a_schema_stem_shared_by_several_classes_of_one_module_is_rejected(tmp_path: Path) -> None:
     """A module stem alone cannot say which of its classes a schema describes."""
-    from sc_neurocore.neurons import schema_module_aliases
-
     shared = sorted(
         module
-        for module, names in model_identity._classes_by_module().items()
-        if len(names) > 1
-        and schema_module_aliases.class_for_schema(module) is None
-        and schema_module_aliases.module_for_schema(module) == module
+        for module, classes in Counter(_CLASS_TO_MODULE.values()).items()
+        if classes > 1 and class_for_schema(module) is None and module_for_schema(module) == module
     )
     assert shared, "the catalogue has modules holding more than one class"
-    identity_registry.cache_clear()
-    _with_stems(monkeypatch, shared[0])
-    try:
-        with pytest.raises(ModelIdentityError, match="joins more than one registered class"):
-            identity_registry()
-    finally:
-        identity_registry.cache_clear()
+    catalogue = catalogue_installation(tmp_path)
+    schema = catalogue.file(f"model_schemas/{shared[0]}.toml")
+    assert not schema.exists()
+    schema.touch()
+    _expect_refusal(catalogue, "joins more than one registered class")
 
 
-def test_an_alias_table_entry_naming_an_unregistered_class_is_rejected(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from sc_neurocore.neurons import schema_module_aliases
-
-    identity_registry.cache_clear()
-    monkeypatch.setitem(schema_module_aliases.SCHEMA_TO_CLASS, "ghost_profile", "GhostNeuron")
-    _with_stems(monkeypatch, "ghost_profile")
-    try:
-        with pytest.raises(ModelIdentityError, match="names unregistered class 'GhostNeuron'"):
-            identity_registry()
-    finally:
-        identity_registry.cache_clear()
+def test_an_alias_table_entry_naming_an_unregistered_class_is_rejected(tmp_path: Path) -> None:
+    """The table that joins a schema to a class is held to the registry as well."""
+    catalogue = catalogue_installation(tmp_path)
+    table = "SCHEMA_TO_CLASS: dict[str, str] = {"
+    catalogue.enter("schema_module_aliases.py", table, '"ghost_profile": "GhostNeuron",')
+    catalogue.file("model_schemas/ghost_profile.toml").touch()
+    _expect_refusal(catalogue, "names unregistered class 'GhostNeuron'")
 
 
-def test_a_missing_schema_directory_binds_no_profile(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    monkeypatch.setattr(model_identity, "SCHEMA_DIR", tmp_path / "no-schemas")
-    assert model_identity._schema_stems() == ()
+def test_a_missing_schema_directory_binds_no_profile(tmp_path: Path) -> None:
+    """Without the schemas every model keeps its identity and none has a schema."""
+    names = catalogue_installation(tmp_path, withheld=["model_schemas"]).identities()["answer"]
+    assert set(names) == set(identity_registry())
+    assert not any(record["schemas"] for record in names.values())
 
 
 @pytest.mark.parametrize(
-    ("provenance", "basis"),
+    ("provenance", "basis", "kind"),
     [
-        ({"url": "https://example.org/model"}, "url"),
-        ({"paper_title": "A model of a neuron"}, "citation-unlocated"),
-        ({"authors": "Smith, J."}, "citation-unlocated"),
-        ({"authors": ["SC-NeuroCore contributors"]}, "project-specification"),
+        ('url = "https://example.org/model"', "url", "source-literature"),
+        ('paper_title = "A model of a neuron"', "citation-unlocated", "source-literature"),
+        ('authors = "Smith, J."', "citation-unlocated", "source-literature"),
+        (
+            'authors = ["SC-NeuroCore contributors"]',
+            "project-specification",
+            "project-original",
+        ),
     ],
 )
 def test_the_source_basis_follows_what_the_provenance_locates(
-    provenance: dict[str, object], basis: str
+    tmp_path: Path, provenance: str, basis: str, kind: str
 ) -> None:
-    locator = model_identity._source_locator("SomeNeuron", {"provenance": provenance})
-    assert locator.basis == basis
+    """The descriptor's provenance decides how the source is located and whose the model is."""
+    catalogue = catalogue_installation(tmp_path)
+    before, _, after = catalogue.file(_ADEX).read_text(encoding="utf-8").partition("[provenance]")
+    rest = after.partition("[state.v]")[2]
+    changed = f"{before}[provenance]\n{provenance}\n\n[state.v]{rest}"
+    catalogue.file(_ADEX).write_text(changed, encoding="utf-8")
+    record = catalogue.identities()["answer"]["AdExNeuron"]
+    assert (record["basis"], record["kind"]) == (basis, kind)
 
 
-def test_a_class_without_a_descriptor_has_no_provenance_and_is_not_revalidated() -> None:
-    assert model_identity._provenance(None) == {}
-    assert model_identity._revalidation("AdExNeuron", None, "polyglot-complete") == (
-        "not-revalidated"
-    )
-
-
-def test_one_public_label_bound_to_two_classes_is_rejected(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize("damaged", [False, True])
+def test_a_class_without_a_readable_descriptor_has_no_provenance_and_is_not_revalidated(
+    tmp_path: Path, damaged: bool
 ) -> None:
-    rows = dict(model_identity._PUBLIC_FIDELITY_ROWS)
+    """An absent descriptor and a damaged one leave the model what its code says, and no more."""
+    catalogue = catalogue_installation(tmp_path, withheld=() if damaged else [_ADEX])
+    if damaged:
+        catalogue.file(_ADEX).write_text("not = [toml", encoding="utf-8")
+    assert identity_registry()["AdExNeuron"].revalidation == "receipt-bound"
+    assert catalogue.identities()["answer"]["AdExNeuron"] == {
+        "schemas": ["adex"],
+        "kind": "project-original",
+        "basis": "project-specification",
+        "revalidation": "not-revalidated",
+        "missing_gates": ["descriptor"],
+    }
+
+
+def test_one_public_label_bound_to_two_classes_is_rejected(tmp_path: Path) -> None:
+    """A row of the public page belongs to one class."""
+    rows = public_fidelity_bindings()
     class_name, (label, status) = next(iter(rows.items()))
     other = next(name for name in sorted(_CLASS_TO_MODULE) if name not in rows)
-    rows[other] = (label, status)
-    monkeypatch.setattr(model_identity, "_PUBLIC_FIDELITY_ROWS", rows)
-    with pytest.raises(ModelIdentityError, match=f"bound to both {class_name} and {other}"):
-        model_identity._validate_public_rows()
+    catalogue = catalogue_installation(tmp_path)
+    catalogue.enter("model_identity.py", _ROWS, f'"{other}": ("{label}", "{status}"),')
+    _expect_refusal(catalogue, f"bound to both {other} and {class_name}")
 
 
 @pytest.mark.parametrize(
@@ -369,8 +367,9 @@ def test_one_public_label_bound_to_two_classes_is_rejected(
     ],
 )
 def test_an_alias_that_cannot_stand_for_one_class_is_rejected(
-    monkeypatch: pytest.MonkeyPatch, alias: str, canonical: str, message: str
+    tmp_path: Path, alias: str, canonical: str, message: str
 ) -> None:
-    monkeypatch.setattr(model_identity, "_TAXONOMY_ALIASES", {alias: canonical})
-    with pytest.raises(ModelIdentityError, match=message):
-        model_identity._validate_aliases()
+    """An import alias names one registered class and is none itself."""
+    catalogue = catalogue_installation(tmp_path)
+    catalogue.enter("model_taxonomy.py", "_COMPATIBILITY_ALIASES = {", f'"{alias}": "{canonical}",')
+    _expect_refusal(catalogue, message)

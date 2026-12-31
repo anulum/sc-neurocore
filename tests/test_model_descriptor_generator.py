@@ -10,26 +10,19 @@
 
 from __future__ import annotations
 
-import inspect
-import pytest
-import sys
-import types
+import py_compile
 from pathlib import (
     Path,
 )
-from sc_neurocore.neurons import (
-    universal_dsl,
-)
+
+import pytest
+
+import sc_neurocore.neurons.models
 from sc_neurocore.neurons.descriptor_generator import (
     generate_descriptor,
     generate_descriptor_payload,
 )
-from sc_neurocore.neurons.models import (
-    _CLASS_TO_MODULE,
-)
-from typing import (
-    Any,
-)
+from tests.model_catalogue_installation import catalogue_installation
 
 
 def test_generate_descriptor_reads_real_fields_and_provenance() -> None:
@@ -77,69 +70,38 @@ def test_generator_reports_unknown_public_model_as_registry_miss() -> None:
         generate_descriptor_payload("NotRegisteredNeuron")
 
 
-def test_generator_preserves_missing_v1_schema_fallback(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_generator_preserves_missing_v1_schema_fallback(tmp_path: Path) -> None:
     """A model with no curated v1 schema still yields an honest generated descriptor."""
-
-    def missing_schema(_source: str | Path) -> dict[str, Any]:
-        raise FileNotFoundError("no curated schema")
-
-    monkeypatch.setattr(universal_dsl, "load_schema", missing_schema)
-
-    payload = generate_descriptor_payload("HybridFisherPosnerLIFNeuron")
-
-    assert payload["metadata"]["class_name"] == "HybridFisherPosnerLIFNeuron"
+    schemas = ["model_schemas/adex.toml", "model_schemas/adex.json"]
+    payload = catalogue_installation(tmp_path, withheld=schemas).descriptor("AdExNeuron")["answer"]
+    assert payload["metadata"]["class_name"] == "AdExNeuron"
     assert payload["provenance"] == {}
+    assert generate_descriptor_payload("AdExNeuron")["provenance"] != {}
 
 
-def test_generator_propagates_malformed_v1_schema(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_generator_propagates_malformed_v1_schema(tmp_path: Path) -> None:
     """Malformed curated schemas must fail the corpus refresh instead of being hidden."""
-
-    def malformed_schema(_source: str | Path) -> dict[str, Any]:
-        raise ValueError("unsupported curated schema")
-
-    monkeypatch.setattr(universal_dsl, "load_schema", malformed_schema)
-
-    with pytest.raises(ValueError, match="unsupported curated schema"):
-        generate_descriptor_payload("AdExNeuron")
+    catalogue = catalogue_installation(tmp_path)
+    catalogue.file("model_schemas/adex.toml").write_text("not = [toml", encoding="utf-8")
+    assert catalogue.descriptor("AdExNeuron")["error"] == "TOMLDecodeError"
 
 
-def test_generator_filters_plain_constructor_fields_from_registry_module(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+_PLAIN = '''
+class SyntheticPlainNeuron:
+    """A plain model whose constructor has more than numeric parameters."""
+
+    def __init__(
+        self, tau=1.0, *args, gain=2.0, _hidden=3.0, enabled=True, label="demo", **kwargs
+    ):
+        self.tau, self.gain, self.enabled, self.label = tau, gain, enabled, label
+'''
+
+
+def test_generator_filters_plain_constructor_fields_from_registry_module(tmp_path: Path) -> None:
     """Plain constructors keep numeric public defaults and skip non-parameters."""
-    module_name = "sc_neurocore.neurons.models.synthetic_plain_descriptor"
-    module = types.ModuleType(module_name)
-
-    class SyntheticPlainNeuron:
-        """Synthetic plain model for descriptor-generator contract coverage."""
-
-        def __init__(
-            self,
-            tau: float = 1.0,
-            *args: object,
-            gain: float = 2.0,
-            _hidden: float = 3.0,
-            enabled: bool = True,
-            label: str = "demo",
-            **kwargs: object,
-        ) -> None:
-            self.tau = tau
-            self.gain = gain
-            self.args = args
-            self.kwargs = kwargs
-            self.enabled = enabled
-            self.label = label
-
-    module.__dict__["SyntheticPlainNeuron"] = SyntheticPlainNeuron
-    monkeypatch.setitem(sys.modules, module_name, module)
-    monkeypatch.setitem(_CLASS_TO_MODULE, "SyntheticPlainNeuron", "synthetic_plain_descriptor")
-
-    payload = generate_descriptor_payload("SyntheticPlainNeuron")
-
+    catalogue = catalogue_installation(tmp_path)
+    catalogue.register("SyntheticPlainNeuron", "synthetic_plain", _PLAIN)
+    payload = catalogue.descriptor("SyntheticPlainNeuron")["answer"]
     assert payload["parameters"] == {
         "tau": {"default": 1.0, "unit": "", "meaning": ""},
         "gain": {"default": 2.0, "unit": "", "meaning": ""},
@@ -148,54 +110,42 @@ def test_generator_filters_plain_constructor_fields_from_registry_module(
 
 
 def test_generator_keeps_empty_structure_when_plain_signature_is_unavailable(
-    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ) -> None:
     """Uninspectable plain classes do not receive invented descriptor fields."""
-    module_name = "sc_neurocore.neurons.models.synthetic_bad_signature"
-    module = types.ModuleType(module_name)
-
-    class BadSignatureNeuron:
-        """Synthetic plain model whose constructor signature cannot be inspected."""
-
-    type.__setattr__(BadSignatureNeuron, "__signature__", "not-a-signature")
-    module.__dict__["BadSignatureNeuron"] = BadSignatureNeuron
-    monkeypatch.setitem(sys.modules, module_name, module)
-    monkeypatch.setitem(_CLASS_TO_MODULE, "BadSignatureNeuron", "synthetic_bad_signature")
-
-    payload = generate_descriptor_payload("BadSignatureNeuron")
-
+    catalogue = catalogue_installation(tmp_path)
+    source = 'class BadSignatureNeuron:\n    __signature__ = "not-a-signature"\n'
+    catalogue.register("BadSignatureNeuron", "synthetic_bad_signature", source)
+    payload = catalogue.descriptor("BadSignatureNeuron")["answer"]
     assert payload["parameters"] == {}
     assert payload["state"] == {}
 
 
-def test_generator_treats_unavailable_source_as_no_dynamic_state(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Source-inspection failures leave state classification to field names."""
-
-    def unavailable_source(_cls: type) -> str:
-        raise OSError("source unavailable")
-
-    monkeypatch.setattr(inspect, "getsource", unavailable_source)
-
-    payload = generate_descriptor_payload("AdExNeuron")
-
+def test_generator_treats_unavailable_source_as_no_dynamic_state(tmp_path: Path) -> None:
+    """An installation that ships compiled modules alone leaves the state to the field names."""
+    catalogue = catalogue_installation(tmp_path, withheld=["models/adex.py"])
+    source = Path(sc_neurocore.neurons.models.__path__[0]) / "adex.py"
+    py_compile.compile(str(source), str(catalogue.file("models/adex.pyc")), "<none>", doraise=True)
+    payload = catalogue.descriptor("AdExNeuron")["answer"]
     assert list(payload["state"]) == ["v", "w"]
     assert "b" in payload["parameters"]
 
 
-def test_generator_handles_source_without_class_definition(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A source loader returning no class definition yields no dynamic-state hints."""
+def test_generator_handles_source_without_class_definition(tmp_path: Path) -> None:
+    """The recorded first line of a class may lead to something else, and then its names decide.
 
-    def source_without_class(_cls: type) -> str:
-        return "def not_a_model():\n    return None\n"
-
-    monkeypatch.setattr(inspect, "getsource", source_without_class)
-
-    payload = generate_descriptor_payload("AdExNeuron")
-
+    Python reads the source of a class from this line since release 3.13. An earlier one searches for the class by its
+    name and finds it; the descriptor is the same.
+    """
+    source = (
+        "from dataclasses import dataclass\n\n\ndef helper():\n    return None\n\n\n"
+        "@dataclass\nclass MisplacedNeuron:\n    v: float = -65.0\n    w: float = 0.0\n    b: float = 1.0\n\n"
+        "    def step(self, current):\n        self.v += current\n        self.w += self.b\n\n\n"
+        "MisplacedNeuron.__firstlineno__ = 4\n"
+    )
+    catalogue = catalogue_installation(tmp_path)
+    catalogue.register("MisplacedNeuron", "synthetic_misplaced", source)
+    payload = catalogue.descriptor("MisplacedNeuron")["answer"]
     assert list(payload["state"]) == ["v", "w"]
     assert "b" in payload["parameters"]
 

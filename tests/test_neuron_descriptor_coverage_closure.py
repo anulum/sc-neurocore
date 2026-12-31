@@ -27,6 +27,8 @@ from sc_neurocore.neurons.model_descriptor import (
     parse_model_descriptor,
 )
 from tests.model_descriptor_support import _minimal_payload
+from tests.model_catalogue_installation import catalogue_installation
+from pathlib import Path
 
 
 @pytest.mark.parametrize(
@@ -84,27 +86,19 @@ def test_equation_neuron_rejects_nonpositive_stochastic_timestep() -> None:
         )
 
 
-def test_equation_neuron_rolls_back_state_when_integration_fails(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A failed stochastic integration restores its macro-boundary state."""
+def test_equation_neuron_rolls_back_state_when_integration_fails() -> None:
+    """A stochastic neuron whose second sub-step leaves the number range keeps its state."""
     neuron = EquationNeuron(
-        equations={"v": "0.0"},
-        state={"v": 3.0},
+        equations={"v": "v * v * v"},
+        state={"v": 1.0e90},
+        dt=1.0,
+        substeps=2,
         detection="poisson",
         probability_expression="0.5",
     )
-
-    def fail_integrator(**_kwargs: float) -> None:
-        """Change the state and fail."""
-        neuron.state["v"] = 99.0
-        raise RuntimeError("integration failed")
-
-    monkeypatch.setattr(neuron, "_integrate_once", fail_integrator)
-
-    with pytest.raises(RuntimeError, match="integration failed"):
+    with pytest.raises(ValueError, match="finite"):
         neuron.step()
-    assert neuron.state == {"v": 3.0}
+    assert neuron.state == {"v": 1.0e90}
 
 
 def test_equation_neuron_rejects_missing_stochastic_runtime() -> None:
@@ -161,33 +155,24 @@ def test_descriptor_helpers_fail_closed_on_uninspectable_classes() -> None:
 
 
 def test_descriptor_generation_skips_curated_runtime_and_property_parameters(
-    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ) -> None:
     """Curated parameters take precedence over inferred runtime state fields."""
+    source = """
+class SyntheticNeuron:
+    @property
+    def rng_state(self):
+        return 7
 
-    class SyntheticNeuron:
-        """A model with a potential and a public random state."""
-
-        @property
-        def rng_state(self) -> int:
-            """Return a fixed random state."""
-            return 7
-
-        def step(self) -> None:
-            """Set the potential."""
-            self.v = 1.0
-
-    monkeypatch.setitem(descriptor_generator._CLASS_TO_MODULE, "SyntheticNeuron", "synthetic")
-    monkeypatch.setattr(descriptor_generator, "_load_class", lambda _name: SyntheticNeuron)
-    monkeypatch.setattr(
-        descriptor_generator,
-        "_load_curated_schema",
-        lambda _class_name: {"parameters": {"v": 1.0, "rng_state": 7.0}},
-    )
-
-    payload = descriptor_generator.generate_descriptor_payload("SyntheticNeuron")
-
-    assert payload["state"] == {}
+    def step(self):
+        self.v = 1.0
+"""
+    catalogue = catalogue_installation(tmp_path)
+    catalogue.register("SyntheticNeuron", "synthetic", source)
+    assert set(catalogue.descriptor("SyntheticNeuron")["answer"]["state"]) == {"rng_state"}
+    schema = '[metadata]\nschema_version = 1\nname = "synthetic"\n[parameters]\nv = 1.0\nrng_state = 7.0\n'
+    catalogue.file("model_schemas/synthetic.toml").write_text(schema, encoding="utf-8")
+    assert catalogue.descriptor("SyntheticNeuron")["answer"]["state"] == {}
 
 
 def test_descriptor_merge_preserves_curation_only_runtime_state() -> None:

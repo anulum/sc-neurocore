@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7174
+expected_file_count = 7178
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -15047,6 +15047,22 @@ rationale = "Lets the compiled AdEx kernels fail in a late step and finds every 
 [[file]]
 path = "tests/test_model_native_loaders.py"
 rationale = "Takes a lane of three neuron models away on a real host and sees which lane the automatic choice takes."
+
+[[file]]
+path = "tests/model_catalogue_installation.py"
+rationale = "Lays out the model catalogue as real files, so that a test can change one of them."
+
+[[file]]
+path = "tests/test_model_identity_registry.py"
+rationale = "Holds the identity of every model to the registry and refuses each table that contradicts it."
+
+[[file]]
+path = "tests/test_schema_validator_format_parity.py"
+rationale = "Holds the two formats of a schema to the same content."
+
+[[file]]
+path = "tests/test_model_catalogue_corpus.py"
+rationale = "Holds every registered model to a committed descriptor whose structure agrees with its code."
 
 [[file]]
 path = "tests/test_model_batch_refusals.py"
