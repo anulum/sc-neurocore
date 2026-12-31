@@ -116,6 +116,10 @@ def protect_debt(
 ) -> ProtectedDebt:
     """Reject original cohort shrinkage, ceiling inflation and new individual debt.
 
+    An aggregate ceiling is an upper bound: a commit that documents an item may
+    leave it as it was, and the commit after it is still held to the measured
+    original cases. Records with individual cases must reproduce exactly.
+
     Parameters
     ----------
     root : Path
@@ -176,9 +180,14 @@ def protect_debt(
     original_ceiling: int | None = None
     if original_document is not None:
         original_ceiling = cast(int, original_document["undocumented"])
-        if original.measurement.undocumented != original_ceiling:
+        measured = original.measurement.undocumented
+        if measured > original_ceiling or (
+            original_document.get("schema_version") == INDIVIDUAL_CEILING_SCHEMA
+            and measured != original_ceiling
+        ):
             raise GoMeasurementError(
-                "The original Go native measurement does not reproduce its ceiling."
+                "The original Go native measurement does not reproduce its ceiling: "
+                f"measured={measured}, recorded={original_ceiling}, revision={revision}."
             )
         original_cases = _record_cases(original_document)
         if original_cases is not None and original_cases != original.cases:

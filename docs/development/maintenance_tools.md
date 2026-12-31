@@ -283,7 +283,10 @@ The legacy outer `source_sha256` field remains a Git revision; the nested
 standard-library bytes are outside this capsule. The ratchet independently
 parses the original Git sources selected by local HEAD (or
 `SC_NEUROCORE_POLICY_BASELINE`) or the actual CI event
-and refuses cohort removal, scalar inflation and new individual debt. Historical
+and refuses cohort removal, scalar inflation and new individual debt. An
+aggregate ceiling is an upper bound: when a commit documents an item without
+lowering it, the next one is held to the cases measured in that commit. A
+record with individual cases has to match the measurement exactly. Historical
 source images use the compiler release recorded in their immutable ceiling,
 including a version recheck, while current source uses the CI toolchain. Updating
 the current compiler therefore retains reproducible original debt evidence. A private

@@ -215,6 +215,34 @@ def test_original_ceiling_cannot_be_inflated(tmp_path: Path) -> None:
     assert result.returncode == 2 and "original Git ceiling" in result.stdout
 
 
+def test_a_commit_that_documents_an_item_may_leave_the_aggregate_ceiling(tmp_path: Path) -> None:
+    """The commit after it is checked, and a new item is refused although the old number has room for it."""
+    root, ceiling = _baseline(tmp_path / "repo")
+    documented = _OLD.replace("func ", "// Old has a comment now.\nfunc ", 1)
+    assert documented != _OLD
+    (root / "sample/sample.go").write_text(documented, encoding="utf-8")
+    _git(root, "commit", "-qam", "document an item without lowering the ceiling")
+    assert json.loads(ceiling.read_text())["undocumented"] == 1
+    assert measure_findings(root, go_scope(root)).measurement.undocumented == 0
+    assert _cli(root, ceiling).returncode == 0
+    (root / "sample/sample.go").write_text(documented + "\nfunc New() {}\n", encoding="utf-8")
+    refused = _cli(root, ceiling)
+    assert refused.returncode == 2 and "New undocumented Go declarations" in refused.stdout
+
+
+def test_an_individual_record_must_name_the_measured_count(tmp_path: Path) -> None:
+    """A record with its cases is no upper bound: it is written by the measurement."""
+    root, ceiling = _baseline(tmp_path / "repo")
+    assert _cli(root, ceiling, update=True).returncode == 0
+    _git(root, "add", "--", "ceiling.json")
+    _git(root, "commit", "-qm", "individual record")
+    documented = _OLD.replace("func ", "// Old has a comment now.\nfunc ", 1)
+    (root / "sample/sample.go").write_text(documented, encoding="utf-8")
+    _git(root, "commit", "-qam", "document an item without writing the record")
+    refused = _cli(root, ceiling)
+    assert refused.returncode == 2 and "measured=0, recorded=1" in refused.stdout
+
+
 @pytest.mark.parametrize("change", ["scalar", "version", "cases", "downgrade"])
 def test_original_native_ceiling_must_reproduce(tmp_path: Path, change: str) -> None:
     """Original scalar, producer version and individual records require native proof."""
