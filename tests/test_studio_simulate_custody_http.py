@@ -20,6 +20,7 @@ both manifest versions.
 from __future__ import annotations
 
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 
@@ -28,7 +29,6 @@ httpx = pytest.importorskip("httpx")
 
 from starlette.testclient import TestClient
 
-from sc_neurocore.studio import model_simulate
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.platform.evidence_bundle_payloads import _simulation_result_payload
 from sc_neurocore.studio.simulation_manifest import (
@@ -36,7 +36,30 @@ from sc_neurocore.studio.simulation_manifest import (
     STUDIO_SIMULATION_RUN_SCHEMA_VERSION,
 )
 
+from tests.studio_linked_installation import changed_installation, run_in_installation
+
 ATIF = "AdaptiveThresholdIFNeuron"
+
+_RUST_BACKEND_IS_A_FAULT = """
+def _load_rust_batch_simulate():
+    raise AssertionError("the custody route must not use the Rust batch backend")
+"""
+
+_SIMULATE = """
+import json, sys
+from starlette.testclient import TestClient
+from sc_neurocore.studio.app import create_app
+from sc_neurocore.studio.platform import StudioRuntimeSettings
+folder = sys.argv[1]
+settings = StudioRuntimeSettings(job_root_path=f"{folder}/jobs", audit_log_path=f"{folder}/audit.jsonl")
+with TestClient(create_app(settings), base_url="http://127.0.0.1") as client:
+    response = client.post(
+        "/api/models/simulate",
+        json={"model_name": "AdExNeuron", "duration": 3.0},
+        headers={"Origin": "http://127.0.0.1:5173"},
+    )
+print(json.dumps({"status": response.status_code, "body": response.json()}))
+"""
 
 
 @pytest.fixture(scope="module")
@@ -75,23 +98,16 @@ class TestModelSimulateCustody:
         assert metadata["raw_included"] is True
         assert metadata["observation_clock"] == "post-step"
 
-    def test_model_route_uses_the_python_custody_backend(
-        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Declare the Python backend actually used for model-state custody."""
-
-        def _never() -> None:
-            raise AssertionError("the custody route must not use the Rust batch backend")
-
-        monkeypatch.setattr(model_simulate, "_load_rust_batch_simulate", _never)
-        response = client.post(
-            "/api/models/simulate", json={"model_name": "AdExNeuron", "duration": 3.0}
+    def test_model_route_uses_the_python_custody_backend(self, tmp_path: Path) -> None:
+        """The route records the state in Python where a load of the Rust backend would end the run."""
+        source = changed_installation(
+            tmp_path, "studio/model_simulate.py", _RUST_BACKEND_IS_A_FAULT
         )
-        assert response.status_code == 200
-        data = response.json()
-        assert data["effective_inputs"]["backend"] == "python"
-        assert data["state_layout"]["recorded"] == ["v", "w"]
-        assert data["initial_state"] is not None
+        answer = run_in_installation(source, _SIMULATE, str(tmp_path))
+        assert answer["status"] == 200
+        assert answer["body"]["effective_inputs"]["backend"] == "python"
+        assert answer["body"]["state_layout"]["recorded"] == ["v", "w"]
+        assert answer["body"]["initial_state"] is not None
 
     def test_long_run_is_bounded_on_display_and_complete_in_raw(self, client: TestClient) -> None:
         """Retain complete raw recordings while bounding the displayed samples."""

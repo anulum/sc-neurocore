@@ -16,7 +16,6 @@ key used twice are what an operator can meet; nothing answers in their place.
 from __future__ import annotations
 
 from collections.abc import Iterator
-from dataclasses import replace
 from hashlib import sha256
 from io import BytesIO
 import json
@@ -26,15 +25,42 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from sc_neurocore.spike_codec import catalogue, describe_codec, list_codec_descriptors, probe_codec
+from sc_neurocore.spike_codec import list_codec_descriptors, probe_codec
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.platform.recording_limits import RecordingLimits
 from sc_neurocore.studio.platform.settings import StudioRuntimeSettings
+from tests.studio_linked_installation import changed_installation, run_in_installation
 
 _UPLOADS = "/api/recordings/uploads"
 _JOBS = "/api/recordings/jobs"
 _MAX_BYTES = 1024
 _MAX_BODY_BYTES = 512
+
+#: One codec without a choice of backends, one with an absent variant and one with nothing else.
+_OWN_DESCRIPTIONS = """
+from dataclasses import replace
+
+_aer = next(codec for codec in DESCRIPTORS if codec.name == "aer")
+_absent = replace(
+    _aer.variants[0], name="absent", optional_modules=("sc_neurocore.spike_codec.no_codec",)
+)
+DESCRIPTORS = (
+    replace(_aer, name="without-selector", backend_parameter=False),
+    replace(_aer, name="partly-absent", variants=(*_aer.variants, _absent)),
+    replace(_aer, name="absent", variants=(_absent,)),
+)
+"""
+
+_READ_THE_CATALOGUE = """
+import json, sys
+from starlette.testclient import TestClient
+from sc_neurocore.studio.app import create_app
+from sc_neurocore.studio.platform.settings import StudioRuntimeSettings
+folder = sys.argv[1]
+settings = StudioRuntimeSettings(job_root_path=f"{folder}/jobs", audit_log_path=f"{folder}/audit.jsonl")
+with TestClient(create_app(settings), base_url="http://127.0.0.1") as client:
+    print(json.dumps(client.get("/api/recordings/catalogue").json()))
+"""
 
 
 @pytest.fixture
@@ -95,25 +121,15 @@ def test_the_catalogue_offers_what_the_probe_finds(client: TestClient) -> None:
     assert all("python" in backends for backends in offered.values())
 
 
-def test_codecs_without_a_usable_backend_are_left_out(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_codecs_without_a_usable_backend_are_left_out(tmp_path: Path) -> None:
     """The route hides what the probe cannot import and calls a codec without a selector ``auto``.
 
-    No entry of the installed catalogue is of either kind, so the case extends
-    the table of descriptions. The descriptions, the probe and the route are real.
+    No entry of the committed catalogue is of either kind, so the installation
+    of this case describes three codecs of its own. The probe and the route are
+    the committed ones.
     """
-    codec = describe_codec("aer")
-    absent = replace(
-        codec.variants[0], name="absent", optional_modules=("sc_neurocore.spike_codec.no_codec",)
-    )
-    table = (
-        replace(codec, name="without-selector", backend_parameter=False),
-        replace(codec, name="partly-absent", variants=(*codec.variants, absent)),
-        replace(codec, name="absent", variants=(absent,)),
-    )
-    monkeypatch.setattr(catalogue, "DESCRIPTORS", table)
-    listed = client.get("/api/recordings/catalogue").json()["codecs"]
+    source = changed_installation(tmp_path, "spike_codec/_catalogue_data.py", _OWN_DESCRIPTIONS)
+    listed = run_in_installation(source, _READ_THE_CATALOGUE, str(tmp_path))["codecs"]
     assert [(entry["name"], [item["name"] for item in entry["variants"]]) for entry in listed] == [
         ("without-selector", ["lossless"]),
         ("partly-absent", ["lossless"]),

@@ -18,6 +18,7 @@ configuration, 24 offer no co-simulation integrator at all, 31 offer ``map``
 and 10 offer ``euler``.
 """
 
+import json
 from pathlib import Path
 import shutil
 
@@ -31,8 +32,37 @@ from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.model_catalogue import get_model_detail
 from sc_neurocore.studio.model_compile_configuration import resolve_model_compile_configuration
 from sc_neurocore.studio.platform import StudioRuntimeSettings
+from tests.studio_linked_installation import changed_installation, run_in_installation
 
 HAS_COSIM_TOOLS = all(shutil.which(tool) is not None for tool in ("gcc", "iverilog", "vvp"))
+
+#: Every entry of this catalogue lacks the field that the check of the route asks for.
+_FAULTY_CATALOGUE = """
+_complete_detail = get_model_detail
+
+
+def get_model_detail(name):
+    detail = _complete_detail(name)
+    configuration = dict(detail["compile_configuration"])
+    del configuration["cosim_integrators"]
+    return {**detail, "compile_configuration": configuration}
+"""
+
+#: Send one co-simulation request and report the answer and the number of admitted jobs.
+_POST_ONCE = """
+import json, sys
+from starlette.testclient import TestClient
+from sc_neurocore.studio.app import create_app
+from sc_neurocore.studio.platform import StudioRuntimeSettings
+folder, request = sys.argv[1], json.loads(sys.argv[2])
+settings = StudioRuntimeSettings(job_root_path=f"{folder}/jobs", audit_log_path=f"{folder}/audit.jsonl")
+with TestClient(create_app(settings), base_url="http://127.0.0.1") as client:
+    response = client.post(
+        "/api/models/cosim", json=request, headers={"Origin": "http://127.0.0.1:5173"}
+    )
+    jobs = client.get("/api/studio/jobs").json()
+print(json.dumps({"status": response.status_code, "admitted": len(jobs["jobs"])}))
+"""
 
 
 def cosim_request(
@@ -221,29 +251,23 @@ def test_a_compile_refusal_still_answers_first(tmp_path: Path) -> None:
     assert admitted == 0
 
 
-def test_a_server_side_fault_in_the_check_is_left_to_the_job(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_server_side_fault_in_the_check_is_left_to_the_job(tmp_path: Path) -> None:
     """A fault in the server's own catalogue is not the caller's input; the job records it.
+
+    The catalogue of this installation names no integrators at all, so the
+    check cannot look them up.
 
     Parameters
     ----------
     tmp_path : pathlib.Path
-        Test-owned jobs and audit location.
-    monkeypatch : pytest.MonkeyPatch
-        Makes the check's lookup of the offered integrators fail; the worker resolves on its own.
+        Test-owned installation, jobs and audit location.
     """
-    import sc_neurocore.studio.api.compiler as compiler_routes
-
-    def faulty_offer(_model_name: str) -> list[str]:
-        raise KeyError("cosim_integrators")
-
-    monkeypatch.setattr(compiler_routes, "cosim_integrators_of", faulty_offer)
-    status, _detail, admitted = _post(
-        tmp_path, cosim_request("SCScaledResetAdaptiveIFNeuron", integrator="rk4")
+    source = changed_installation(
+        tmp_path / "installation", "studio/model_catalogue.py", _FAULTY_CATALOGUE
     )
-    assert status == 500
-    assert admitted == 1
+    request = json.dumps(cosim_request("SCScaledResetAdaptiveIFNeuron", integrator="rk4"))
+    answer = run_in_installation(source, _POST_ONCE, str(tmp_path), request)
+    assert answer == {"status": 500, "admitted": 1}
 
 
 @pytest.mark.skipif(not HAS_COSIM_TOOLS, reason="GCC and Icarus Verilog are required")

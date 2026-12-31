@@ -50,14 +50,26 @@ from typing import Any
 
 import pytest
 
-from sc_neurocore.studio import state_layout
 from sc_neurocore.studio.platform import analysis_limits
 from sc_neurocore.studio.platform.analysis_limits import (
     ModelCostFactors,
     resolve_model_cost_factors,
 )
+from tests.studio_linked_installation import changed_installation, run_in_installation
 from tests.traced_interpreter import NO_TRACER, TRACER, run_with_a_refused_call
 from tools.host_limits import time_limit
+
+_UNREADABLE_LAYOUT = """
+def declared_state(_name):
+    raise ValueError("state layout is unreadable")
+"""
+
+_COST_OF_A_REFUSED_REQUEST = """
+import json
+from sc_neurocore.studio.platform.analysis_limits import resolve_model_cost_factors
+factors = resolve_model_cost_factors("HodgkinHuxleyNeuron", None, params={"no_such_parameter": 1.0})
+print(json.dumps({"dt": factors.dt, "substeps": factors.substeps, "state_count": factors.state_count}))
+"""
 
 REPOSITORY = Path(__file__).resolve().parents[1]
 PACKAGE = REPOSITORY / "src" / "sc_neurocore"
@@ -345,32 +357,24 @@ def test_a_request_the_model_refuses_is_still_charged_for_its_macro_step() -> No
     assert analysis_limits.resolve_request_timestep(0.5) == 0.5
 
 
-def test_a_state_layout_that_cannot_be_read_is_charged_as_one_state(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_a_state_layout_that_cannot_be_read_is_charged_as_one_state(tmp_path: Path) -> None:
     """A model whose declared state cannot be read is budgeted with one state.
 
-    Substitute justified under CEO_DIRECTIVES §8. ``declared_state`` reads the
-    same descriptor and schema identity that the run inputs and the macro step
-    read first, so every real failure of it (an unparsable, unreadable or
-    misfiled descriptor) has already returned the default budget before the
-    state count is asked for; over all 185 registered models, none whose inputs
-    resolve has an unreadable state layout. The budget's guard keeps a future
-    layout failure from turning a request error into a budget error, so only
-    ``declared_state`` is replaced and the macro step is resolved for real, by a
+    ``declared_state`` reads the same descriptor and schema identity that the
+    run inputs and the macro step read first, so every real failure of it (an
+    unparsable, unreadable or misfiled descriptor) has already returned the
+    default budget before the state count is asked for; over all 185 registered
+    models, none whose inputs resolve has an unreadable state layout. The
+    budget's guard keeps a future layout failure from turning a request error
+    into a budget error, so the installation of this case has a
+    ``declared_state`` that fails, and the macro step is resolved for real, by a
     request with a parameter Hodgkin-Huxley does not have. The real tests of
     the nearest paths are ``test_a_request_the_model_refuses_is_still_charged_for_its_macro_step``
     and ``test_damaged_descriptors_never_decide_a_run`` above.
     """
-
-    def unreadable(_name: str) -> None:
-        raise ValueError("state layout is unreadable")
-
-    monkeypatch.setattr(state_layout, "declared_state", unreadable)
-    factors = resolve_model_cost_factors(
-        "HodgkinHuxleyNeuron", None, params={"no_such_parameter": 1.0}
-    )
-    assert (factors.dt, factors.substeps, factors.state_count) == (1.0, 100, 1)
+    source = changed_installation(tmp_path, "studio/state_layout.py", _UNREADABLE_LAYOUT)
+    answer = run_in_installation(source, _COST_OF_A_REFUSED_REQUEST)
+    assert answer == {"dt": 1.0, "substeps": 100, "state_count": 1}
 
 
 @pytest.mark.skipif(TRACER is None, reason=NO_TRACER)

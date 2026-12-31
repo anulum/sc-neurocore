@@ -33,9 +33,48 @@ from sc_neurocore.studio.model_compile_configuration import (
     resolve_model_compile_configuration,
 )
 from sc_neurocore.studio.platform import StudioRuntimeSettings
-from tests.studio_linked_installation import run_in_installation
+from tests.studio_linked_installation import changed_installation, run_in_installation
 from tests.studio_model_descriptor_installation import installation_with_descriptors
 
+
+#: The resolver raises what a process has put into ``FAULTS``, the last one first.
+_FAULTY_RESOLVER = """
+FAULTS = []
+_resolve = resolve_model_compile_configuration
+
+
+def resolve_model_compile_configuration(*arguments, **options):
+    if FAULTS:
+        raise FAULTS.pop()
+    return _resolve(*arguments, **options)
+"""
+
+#: Send the same request once for each fault of the service and report the answers.
+_POST_UNTIL_NO_FAULT_IS_LEFT = """
+import json, sys
+from starlette.testclient import TestClient
+from sc_neurocore.studio.app import create_app
+from sc_neurocore.studio.model_compile_configuration import FAULTS
+from sc_neurocore.studio.platform import StudioRuntimeSettings
+folder, request = sys.argv[1], json.loads(sys.argv[2])
+settings = StudioRuntimeSettings(job_root_path=f"{folder}/jobs", audit_log_path=f"{folder}/audit.jsonl")
+faults = [
+    ValueError("Studio model compile configuration for 'X' has invalid integration."),
+    KeyError("integration"),
+    TypeError("unsupported operand type(s)"),
+    FileNotFoundError("schema file"),
+    ZeroDivisionError("float division by zero"),
+]
+statuses = []
+with TestClient(create_app(settings), base_url="http://127.0.0.1") as client:
+    for fault in faults:
+        FAULTS.append(fault)
+        response = client.post(
+            "/api/models/compile", json=request, headers={"Origin": "http://127.0.0.1:5173"}
+        )
+        statuses.append((response.status_code, len(FAULTS)))
+print(json.dumps({"answers": statuses}))
+"""
 
 #: Resolve the Lapicque compile configuration in a child installation and report the refusal.
 _RESOLVE_WITHOUT_A_STEP = """
@@ -204,53 +243,27 @@ def test_each_refusal_is_an_authored_compile_refusal(
     assert type(refused.value) is expected
 
 
-@pytest.mark.parametrize(
-    "fault",
-    [
-        ValueError("Studio model compile configuration for 'X' has invalid integration."),
-        KeyError("integration"),
-        TypeError("unsupported operand type(s)"),
-        FileNotFoundError("schema file"),
-        ZeroDivisionError("float division by zero"),
-    ],
-)
-def test_a_server_side_configuration_fault_is_left_to_the_job(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fault: Exception
-) -> None:
+def test_a_server_side_configuration_fault_is_left_to_the_job(tmp_path: Path) -> None:
     """A fault that is not an authored refusal does not answer for the compiler.
 
     It is a fault in the server's own compile configuration or code, not the
     caller's input, so the check lets the job run, and the job records it as
     before. It must not reach the request boundary, which would answer a
     ``KeyError`` or ``TypeError`` 422 "Invalid input", as if the caller had
-    sent it.
+    sent it. The service of this installation meets one fault after another;
+    its workers are processes of their own and meet none.
 
     Parameters
     ----------
     tmp_path : pathlib.Path
-        Test-owned jobs and audit location.
-    monkeypatch : pytest.MonkeyPatch
-        Makes the check's resolver meet such a fault; the worker resolves on its own.
-    fault : Exception
-        What the check's resolver raises.
+        Test-owned installation, jobs and audit location.
     """
-    import sc_neurocore.studio.api.compiler as compiler_routes
-
-    def faulty_resolver(*_args: object, **_kwargs: object) -> None:
-        raise fault
-
-    monkeypatch.setattr(compiler_routes, "resolve_model_compile_configuration", faulty_resolver)
-    settings = StudioRuntimeSettings(
-        job_root_path=str(tmp_path / "jobs"),
-        audit_log_path=str(tmp_path / "audit.jsonl"),
+    source = changed_installation(
+        tmp_path / "installation", "studio/model_compile_configuration.py", _FAULTY_RESOLVER
     )
-    with TestClient(create_app(settings), base_url="http://127.0.0.1") as client:
-        response = client.post(
-            "/api/models/compile",
-            json=studio_request("PerfectIntegratorNeuron"),
-            headers={"Origin": "http://127.0.0.1:5173"},
-        )
-        assert response.status_code == 200, response.text
+    request = json.dumps(studio_request("PerfectIntegratorNeuron"))
+    answer = run_in_installation(source, _POST_UNTIL_NO_FAULT_IS_LEFT, str(tmp_path), request)
+    assert answer == {"answers": [[200, 0]] * 5}
 
 
 def test_a_compile_the_compiler_accepts_still_runs(tmp_path: Path) -> None:
