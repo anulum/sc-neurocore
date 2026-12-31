@@ -60,6 +60,7 @@ class VminLIF:
         self.v = np.zeros(n_neurons, dtype=np.float32)
 
     def reset(self) -> None:
+        """Set the membrane of every neuron to zero before the next sample."""
         self.v[:] = 0.0
 
     def step(self, x: np.ndarray) -> np.ndarray:
@@ -91,6 +92,7 @@ class AxonalDelayBuffer:
         self.write_idx = 0
 
     def reset(self) -> None:
+        """Empty the buffer and start writing at its first slot again."""
         self.buffer[:] = 0.0
         self.write_idx = 0
 
@@ -140,6 +142,7 @@ class SHDModel:
         self.lif2 = VminLIF(128)
 
     def reset(self) -> None:
+        """Clear the delays and the membranes of both hidden layers."""
         self.delay1.reset()
         self.lif1.reset()
         self.delay2.reset()
@@ -197,7 +200,7 @@ def compare_with_spikingjelly(export_dir: str, n_samples: int = 10) -> None:
         "neuromorphic_training-main/exp/SHD/SNN_axonal_feedforward_delays/quantized_sparsity_90/best.pth",
     )
     sj_model = SNN_axonal_feedforward_delays(config)
-    ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=False)
+    ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=True)
     sj_model.load_state_dict(ckpt["net"])
     sj_model.eval()
 

@@ -44,6 +44,7 @@ MODEL_CLASSES = {
 
 
 def evaluate(model, loader, device, config):
+    """Return the accuracy in percent and the mean loss of a model over a loader."""
     model.eval()
     correct = 0
     total = 0
@@ -117,7 +118,7 @@ if __name__ == "__main__":
 
             print(f"\n=== {arch_name}/{variant} (hidden={config.hidden_layers}) ===")
             model = model_cls(config).to(device)
-            ckpt = torch.load(ckpt_path, map_location=device, weights_only=False)
+            ckpt = torch.load(ckpt_path, map_location=device, weights_only=True)
             missing, unexpected = model.load_state_dict(ckpt["net"], strict=False)
             if missing:
                 print(f"  WARNING: missing keys: {missing}")

@@ -6,9 +6,10 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Retrain SHD with progressive SIG sharpening for FPGA
-"""Retrain best SHD model (axonal delays, QAT sp90) with progressive
-Gaussian sharpening so delays converge to hardware-compatible integer
-values without accuracy collapse.
+"""Retrain the best SHD model with progressive Gaussian sharpening of its delays.
+
+The delays of the axonal model (quantised weights, 90 % sparse) converge to
+integers that the hardware can hold, without a collapse of the accuracy.
 
 Strategy: 3-phase training
   Phase 1 (epochs 0-49):   Fine-tune from checkpoint, SIG=15 (original)
@@ -170,7 +171,7 @@ if __name__ == "__main__":
     # Load pretrained checkpoint
     ckpt_path = "exp/SHD/SNN_axonal_feedforward_delays/quantized_sparsity_90/best.pth"
     model = SNN_axonal_feedforward_delays(config).to(device)
-    ckpt = torch.load(ckpt_path, map_location=device, weights_only=False)
+    ckpt = torch.load(ckpt_path, map_location=device, weights_only=True)
     model.load_state_dict(ckpt["net"])
     print(f"Loaded checkpoint: {ckpt['acc']:.2f}% (epoch {ckpt['epoch']})")
 
@@ -305,7 +306,7 @@ if __name__ == "__main__":
 
     # Load best checkpoint and test sharp
     best_ckpt = torch.load(
-        os.path.join(out_dir, "best.pth"), map_location=device, weights_only=False
+        os.path.join(out_dir, "best.pth"), map_location=device, weights_only=True
     )
     model.load_state_dict(best_ckpt["net"])
     set_sig(model, 0.1)

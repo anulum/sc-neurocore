@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7216
+expected_file_count = 7219
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -38,6 +38,18 @@ rationale = "Timings of the optics kernels that state which backend computed the
 [[file]]
 path = "benchmarks/brunel_translator.py"
 rationale = "Parameters of the Brunel network for every variant."
+
+[[file]]
+path = "data/masquelier_shd/sc_neurocore_inference.py"
+rationale = "Run the exported SHD network step by step in NumPy and compare it with the original model."
+
+[[file]]
+path = "data/masquelier_shd/train_sharp_delays.py"
+rationale = "Retrain the axonal SHD model until its delays are integers that the hardware holds."
+
+[[file]]
+path = "data/masquelier_shd/verify_inference.py"
+rationale = "Measure the accuracy of the published SHD checkpoints on the validation and the test set."
 
 [[file]]
 path = "examples/06_hdl_generation.py"
