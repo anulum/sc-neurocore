@@ -106,7 +106,7 @@ dev = [
     "mojo==1.0.0; platform_system != 'Windows'",
     "build==1.6.1",
     "tomli-w>=1.0",
-    "vulture==2.16",
+    "vulture==2.17",
 ]
 dev-full = ["sc-neurocore[dev]", "jax", "jaxlib", "qiskit", "pennylane", "qiskit-aer", "qiskit-ibm-runtime"]
 accel = ["numba>=0.56"]
@@ -228,7 +228,7 @@ dev = [
     "mojo==1.0.0; platform_system != 'Windows'",
     "build==1.6.1",
     "tomli-w>=1.0",
-    "vulture==2.16",
+    "vulture==2.17",
 ]
 assurance = [
     "ruff==0.17.8",

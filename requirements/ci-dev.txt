@@ -1485,9 +1485,9 @@ tzdata==2026.6 \
     --hash=sha256:0a10eec6e13ef16b627fabed9a5f2ba61a62b1c67f327305f4e7e412a70b4aec \
     --hash=sha256:85d2cd9c09f81f0bb29db27759fc83af4f1e620efb814f8c5bf8b4cc4feece6d
     # via python-dateutil
-vulture==2.16 \
-    --hash=sha256:6e0f1c312cef1c87856957e5c2ca9608834a7c794c2180477f30bf0e4cc58eee \
-    --hash=sha256:f8d9f6e2af03011664a3c6c240c9765b3f392917d3135fddca6d6a68d359f717
+vulture==2.17 \
+    --hash=sha256:46e17380ff394ab343fe052a8740a8996725860aae8a48ec0619c8bcf00e3395 \
+    --hash=sha256:b4356e4971ee408a90dfb201cdc7d37b2147d44df81812bf87bd09f68d626864
     # via sc-neurocore (pyproject.toml)
 wcwidth==0.9.7 \
     --hash=sha256:09f11ec454a353c2d7b59fdf5724b74c687f8a284a5b040ea98de62da46cf64e \
