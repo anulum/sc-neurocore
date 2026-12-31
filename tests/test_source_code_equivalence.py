@@ -143,6 +143,138 @@ def test_an_unterminated_comment_or_string_has_no_code_form() -> None:
     assert code_form("src/lib.rs", b'fn f() { let s = r#"open"; }\n') is None
 
 
+_GO = b"""// Package main exports a step.
+package main
+
+/*
+#include <stdint.h>
+*/
+import "C"
+
+import "fmt"
+
+var (
+\tErrInput = fmt.Errorf("no // number")
+\tErrState = fmt.Errorf(`no /* state`)
+)
+
+// step halves n.
+//
+//export step
+func step(n C.int) C.int {
+\tslash := '/' // a character
+\tfmt.Println(slash, '\\'')
+\treturn n / 2 /* half */
+}
+
+func main() {}
+"""
+
+
+@pytest.mark.parametrize(
+    "new",
+    [
+        _GO.replace(b"exports a step.", b"exports one step\n// through a C library."),
+        _GO.replace(b"// step halves n.", b"// step returns half of n."),
+        _GO.replace(b"// step halves n.\n//\n", b""),
+        _GO.replace(b" // a character", b""),
+        _GO.replace(b"/* half */", b"/* one half */"),
+        _GO.replace(
+            b'\tErrInput = fmt.Errorf("no // number")\n',
+            b'\t// ErrInput reports no number.\n\tErrInput   =   fmt.Errorf("no // number")\n\n',
+        ),
+        _GO.replace(b"func main() {}", b"// main is empty: cgo needs it.\nfunc main() {}"),
+    ],
+    ids=[
+        "package",
+        "function",
+        "a comment removed",
+        "end of a line",
+        "block",
+        "one name in a group, aligned anew",
+        "a comment added",
+    ],
+)
+def test_go_documentation_and_comments_are_not_code(new: bytes) -> None:
+    """Changed, added and removed comments and the alignment around them leave the code the same.
+
+    Parameters
+    ----------
+    new : bytes
+        The changed version of the file.
+    """
+    assert new != _GO
+    assert same_code("accel/go/step.go", _GO, new)
+
+
+@pytest.mark.parametrize(
+    "new",
+    [
+        _GO.replace(b"n / 2", b"n / 3"),
+        _GO.replace(b"no // number", b"no // digit"),
+        _GO.replace(b"no /* state", b"no /* phase"),
+        _GO.replace(b"'\\''", b"'\\\\'"),
+        _GO.replace(b"//export step", b"//export half"),
+        _GO.replace(b"//export step", b"// export step"),
+        _GO.replace(b"#include <stdint.h>", b"#include <stdlib.h>"),
+        _GO.replace(b"return n / 2", b"return\n\tn / 2"),
+        b"//go:build linux\n\n" + _GO,
+    ],
+    ids=[
+        "an expression",
+        "after // in a string",
+        "after /* in a raw string",
+        "after a quote in a character",
+        "the exported name",
+        "an export that is only a comment",
+        "the C code",
+        "a newline that ends a statement",
+        "a build constraint",
+    ],
+)
+def test_go_code_and_the_comments_that_go_reads_are_code(new: bytes) -> None:
+    """A change in a literal, a directive, the C code or the end of a statement is a code change.
+
+    Parameters
+    ----------
+    new : bytes
+        The changed version of the file.
+    """
+    assert not same_code("accel/go/step.go", _GO, new)
+
+
+def test_the_c_code_of_a_grouped_go_import_is_code() -> None:
+    """In a group of imports the C code stands before the name of the package."""
+    old = b'package a\n\nimport (\n\t"fmt"\n\t// int half(int n);\n\t"C"\n)\n'
+    assert not same_code("a.go", old, old.replace(b"half", b"third"))
+
+
+@pytest.mark.parametrize("start", [b"// Output:", b"// Unordered output:", b"//output:"])
+def test_the_expected_output_of_a_go_example_is_code(start: bytes) -> None:
+    """The lines from the start of the output to the end of the example are compared with what it prints.
+
+    Parameters
+    ----------
+    start : bytes
+        The comment with which the expected output starts.
+    """
+    old = b"func ExampleStep() {\n\tfmt.Println(1)\n\t" + start + b"\n\t// 1\n}\n// end\n"
+    assert not same_code("a_test.go", old, old.replace(b"// 1", b"// 2"))
+    assert same_code("a_test.go", old, old.replace(b"// end", b"// the end"))
+
+
+@pytest.mark.parametrize("text", [b"/* open", b'var a = "open\n', b"var a = `open", b"var a = 'o"])
+def test_an_unterminated_go_comment_or_literal_has_no_code_form(text: bytes) -> None:
+    """A Go file whose comment or literal never ends cannot be compared.
+
+    Parameters
+    ----------
+    text : bytes
+        The file.
+    """
+    assert code_form("a.go", b"package a\n" + text) is None
+
+
 def test_a_language_without_a_code_form_is_never_unchanged() -> None:
     """A TOML or JSON source has no code form here, so a review of it is never accepted."""
     assert code_form("pyproject.toml", b"a = 1\n") is None

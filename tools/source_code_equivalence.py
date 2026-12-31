@@ -17,6 +17,10 @@ comments are removed:
 * **Rust:** the token text without line, block (nested) and doc comments, with each run of whitespace outside a
   literal reduced to one space. String, raw string (``r``, ``br`` and ``cr``), byte string and character literals
   are kept as they are, so a ``//`` inside one is never taken for a comment.
+* **Go:** the token text without comments, with each run of whitespace outside a literal reduced to one space, or to
+  one newline when it holds one, because a newline can end a Go statement. A comment that Go reads stays: a
+  directive such as ``//go:build`` or ``//export``, the C code before ``import "C"``, and the expected output of an
+  example.
 
 Every other language has no code form here, and neither has a file that is not UTF-8 or does not parse; two such
 versions are never called the same, so the comparison fails closed.
@@ -29,6 +33,24 @@ import re
 
 #: A raw string's opening: ``r``, its hashes and the quote.
 _RAW_OPENING = re.compile(r'r(#*)"')
+
+#: The parts of a Go source. ``open`` is the start of a comment or a literal that never ends.
+_GO_PART = re.compile(
+    r"""(?P<comment>//[^\n]*|/\*.*?\*/)
+    |(?P<literal>"(?:\\.|[^"\\\n])*"|`[^`]*`|'(?:\\.|[^'\\\n])+')
+    |(?P<space>\s+)
+    |(?P<open>/\*|["`'])
+    |(?P<code>[^\s"`'/]+|/)""",
+    re.DOTALL | re.VERBOSE,
+)
+
+#: A Go comment that is an instruction to the compiler, to cgo or to the build.
+_GO_DIRECTIVE = re.compile(
+    r"//(?:line |export |extern |[a-z0-9]+:[a-z0-9])|/\*line |//\s*\+build\b"
+)
+
+#: The Go comment with which the expected output of an example starts.
+_GO_OUTPUT = re.compile(r"(?://|/\*)\s*(?:unordered )?output:", re.IGNORECASE)
 
 #: Characters that continue an identifier, so an ``r`` after one is not a raw string's prefix.
 _IDENTIFIER = re.compile(r"[A-Za-z0-9_]")
@@ -178,6 +200,46 @@ def _rust_form(text: str) -> str | None:
     return "".join(pieces)
 
 
+def _go_form(text: str) -> str | None:
+    """Return Go's token text with only those comments that Go reads.
+
+    Parameters
+    ----------
+    text : str
+        The file's source.
+
+    Returns
+    -------
+    str | None
+        The token text, or ``None`` if a comment or a literal never ends.
+    """
+    pieces: list[str] = []
+    gap = ""
+    comments: list[str] = []
+    before_import: list[str] = []
+    in_output = False
+    for part in _GO_PART.finditer(text):
+        kind, piece = part.lastgroup, part.group()
+        if kind == "open":
+            return None
+        if kind == "comment":
+            comments.append(piece)
+            in_output = in_output or _GO_OUTPUT.match(piece) is not None
+        if kind == "space" or (
+            kind == "comment" and not in_output and not _GO_DIRECTIVE.match(piece)
+        ):
+            gap = "\n" if "\n" in gap + piece else " "
+            continue
+        if kind != "comment":
+            if piece == '"C"':
+                pieces += ["\n", *before_import, *comments]
+            before_import = comments if piece == "import" else []
+            comments, in_output = [], False
+        pieces += [gap, piece] if pieces else [piece]
+        gap = ""
+    return "".join(pieces)
+
+
 def code_form(path: str, data: bytes) -> str | None:
     """Return a source file's code form, or ``None`` when it has none here.
 
@@ -202,6 +264,8 @@ def code_form(path: str, data: bytes) -> str | None:
         return _python_form(text)
     if path.endswith(".rs"):
         return _rust_form(text)
+    if path.endswith(".go"):
+        return _go_form(text)
     return None
 
 
