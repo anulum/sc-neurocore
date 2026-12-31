@@ -10,6 +10,8 @@ package services
 
 import "testing"
 
+// TestSCThreeStatePhantomOneStepParity compares the three states after one step with recorded
+// values.
 func TestSCThreeStatePhantomOneStepParity(t *testing.T) {
 	state := NewSCThreeStatePhantom()
 	if event := state.Step(0); event != 0 {

@@ -13,6 +13,8 @@ import (
 	"testing"
 )
 
+// TestEscapeRateStepMatchesMembraneBalanceBelowSaturation compares the voltage after one step with
+// its closed form.
 func TestEscapeRateStepMatchesMembraneBalanceBelowSaturation(t *testing.T) {
 	state := NewEscapeRateNeuron()
 	v0 := state.V
@@ -32,6 +34,8 @@ func TestEscapeRateStepMatchesMembraneBalanceBelowSaturation(t *testing.T) {
 	}
 }
 
+// TestEscapeRateExactFlowDiffersFromEulerWhenDtIsLarge checks that a large step gives the closed
+// form and not the value of an Euler step.
 func TestEscapeRateExactFlowDiffersFromEulerWhenDtIsLarge(t *testing.T) {
 	state := NewEscapeRateNeuron()
 	state.V = -65.0
@@ -58,6 +62,8 @@ func TestEscapeRateExactFlowDiffersFromEulerWhenDtIsLarge(t *testing.T) {
 	}
 }
 
+// TestEscapeRateRejectsInvalidRuntimeStateBeforeMutation checks that a zero threshold width is
+// refused and changes nothing.
 func TestEscapeRateRejectsInvalidRuntimeStateBeforeMutation(t *testing.T) {
 	state := NewEscapeRateNeuron()
 	state.V = -65.0
@@ -71,6 +77,8 @@ func TestEscapeRateRejectsInvalidRuntimeStateBeforeMutation(t *testing.T) {
 	}
 }
 
+// TestEscapeRateRejectsNonFiniteUpdateBeforeMutation checks that a voltage beyond the number range
+// is refused and changes nothing.
 func TestEscapeRateRejectsNonFiniteUpdateBeforeMutation(t *testing.T) {
 	state := NewEscapeRateNeuron()
 	state.V = -65.0
@@ -85,6 +93,8 @@ func TestEscapeRateRejectsNonFiniteUpdateBeforeMutation(t *testing.T) {
 	}
 }
 
+// TestEscapeRateRejectsNonFiniteHazardBeforeMutation checks that a hazard beyond the number range
+// is refused and changes nothing.
 func TestEscapeRateRejectsNonFiniteHazardBeforeMutation(t *testing.T) {
 	state := NewEscapeRateNeuron()
 	state.V = -50.0
@@ -99,6 +109,8 @@ func TestEscapeRateRejectsNonFiniteHazardBeforeMutation(t *testing.T) {
 	}
 }
 
+// TestEscapeRateSeededSequenceAndResetReplay checks that Reset restores the seed, so that the same
+// 1,000 spikes follow again.
 func TestEscapeRateSeededSequenceAndResetReplay(t *testing.T) {
 	state := NewEscapeRateNeuronWithSeed(42)
 	first := make([]uint8, 1000)
@@ -125,6 +137,8 @@ func TestEscapeRateSeededSequenceAndResetReplay(t *testing.T) {
 	}
 }
 
+// TestSimulateEscapeRateTracePreservesCallerState checks the lengths of a run and that the state of
+// the caller stays as it was.
 func TestSimulateEscapeRateTracePreservesCallerState(t *testing.T) {
 	initial := *NewEscapeRateNeuronWithSeed(0xACE1)
 	trace, events, final, err := SimulateEscapeRateTrace(initial, 128, 30.0)
@@ -139,6 +153,7 @@ func TestSimulateEscapeRateTracePreservesCallerState(t *testing.T) {
 	}
 }
 
+// BenchmarkEscapeRateExactFlow measures one exact step with a constant current.
 func BenchmarkEscapeRateExactFlow(b *testing.B) {
 	state := NewEscapeRateNeuron()
 	for i := 0; i < b.N; i++ {

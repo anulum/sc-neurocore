@@ -14,12 +14,18 @@ import (
 )
 
 var (
-	ErrEscapeRateInvalidInput       = errors.New("escape rate input current must be finite")
-	ErrEscapeRateInvalidState       = errors.New("escape rate state parameters must be finite and positive")
-	ErrEscapeRateNonFiniteUpdate    = errors.New("escape rate membrane candidate must remain finite")
-	ErrEscapeRateNonFiniteHazard    = errors.New("escape rate hazard must remain finite and non-negative")
+	// ErrEscapeRateInvalidInput reports an input current that is not a finite number.
+	ErrEscapeRateInvalidInput = errors.New("escape rate input current must be finite")
+	// ErrEscapeRateInvalidState reports a state or parameter outside the accepted range.
+	ErrEscapeRateInvalidState = errors.New("escape rate state parameters must be finite and positive")
+	// ErrEscapeRateNonFiniteUpdate reports a voltage that is not a finite number after the step.
+	ErrEscapeRateNonFiniteUpdate = errors.New("escape rate membrane candidate must remain finite")
+	// ErrEscapeRateNonFiniteHazard reports a firing hazard that is negative or not a finite number.
+	ErrEscapeRateNonFiniteHazard = errors.New("escape rate hazard must remain finite and non-negative")
+	// ErrEscapeRateInvalidProbability reports a spike probability outside [0, 1].
 	ErrEscapeRateInvalidProbability = errors.New("escape rate spike probability must remain finite and bounded")
-	ErrEscapeRateInvalidSteps       = errors.New("escape rate step count must be non-negative")
+	// ErrEscapeRateInvalidSteps reports a negative number of steps.
+	ErrEscapeRateInvalidSteps = errors.New("escape rate step count must be non-negative")
 )
 
 // EscapeRateNeuronState holds the neuron state

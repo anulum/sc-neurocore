@@ -24,8 +24,11 @@ import (
 
 type stimulusFlags []network.Stimulus
 
+// String returns the stimuli given so far in the notation of the fmt package.
 func (values *stimulusFlags) String() string { return fmt.Sprintf("%v", *values) }
 
+// Set adds one stimulus written as five values with commas between them: the start and the duration
+// in milliseconds, the current in picoamperes, the kind, and an angle in degrees or none.
 func (values *stimulusFlags) Set(encoded string) error {
 	fields := strings.Split(encoded, ",")
 	if len(fields) != 5 {

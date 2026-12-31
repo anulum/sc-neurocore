@@ -13,6 +13,8 @@
 // Excitatory and Inhibitory Neurons with Sparse, Random Connectivity.
 // Neural Computation 15(3): 509-538.
 
+// Package main exports one step of the excitatory and inhibitory populations of a gamma oscillation
+// circuit through a C shared library.
 package main
 
 /*

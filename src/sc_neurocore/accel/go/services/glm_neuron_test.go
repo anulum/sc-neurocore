@@ -13,6 +13,8 @@ import (
 	"testing"
 )
 
+// TestGLMDeterministicForcedSpike checks that the lowest random number gives a spike and that both
+// histories take the step over.
 func TestGLMDeterministicForcedSpike(t *testing.T) {
 	state := NewGLMNeuron(10, 20)
 	spike, err := state.TryStep(20.0, 0.0)
@@ -24,6 +26,7 @@ func TestGLMDeterministicForcedSpike(t *testing.T) {
 	}
 }
 
+// TestGLMReferenceFilters checks the first value of the stimulus filter and of the history filter.
 func TestGLMReferenceFilters(t *testing.T) {
 	state := NewGLMNeuron(10, 20)
 	if math.Abs(state.K[0]-0.5) > 1e-15 {
@@ -34,6 +37,8 @@ func TestGLMReferenceFilters(t *testing.T) {
 	}
 }
 
+// TestGLMInvalidInputIsAtomic checks that a stimulus that is no number and a random number outside
+// [0, 1) are refused and leave both histories as they were.
 func TestGLMInvalidInputIsAtomic(t *testing.T) {
 	state := NewGLMNeuron(10, 20)
 	stimBefore := append([]float64(nil), state.StimBuf...)
@@ -59,6 +64,7 @@ func TestGLMInvalidInputIsAtomic(t *testing.T) {
 	}
 }
 
+// TestGLMInvalidConfigurationIsAtomic checks that a baseline that is no number is refused.
 func TestGLMInvalidConfigurationIsAtomic(t *testing.T) {
 	state := NewGLMNeuron(10, 20)
 	state.Mu = math.NaN()
@@ -67,6 +73,7 @@ func TestGLMInvalidConfigurationIsAtomic(t *testing.T) {
 	}
 }
 
+// TestGLMSimulateSeededRuns checks that equal seeds give the same number of spikes.
 func TestGLMSimulateSeededRuns(t *testing.T) {
 	_, spikesA := SimulateGLMNeuron(500, 5.0, 42)
 	_, spikesB := SimulateGLMNeuron(500, 5.0, 42)
@@ -75,6 +82,7 @@ func TestGLMSimulateSeededRuns(t *testing.T) {
 	}
 }
 
+// TestGLMResetPreservesFilters checks that Reset clears both histories and keeps the filters.
 func TestGLMResetPreservesFilters(t *testing.T) {
 	state := NewGLMNeuron(10, 20)
 	if _, err := state.TryStep(5.0, 0.0); err != nil {

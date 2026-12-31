@@ -12,6 +12,8 @@ import (
 	"testing"
 )
 
+// TestSigmaDeltaSourceAndAtomicFailure checks that the sum gives an event when it crosses its
+// threshold and that an input that is no number changes nothing.
 func TestSigmaDeltaSourceAndAtomicFailure(t *testing.T) {
 	s := NewSigmaDeltaNeuron()
 	s.Sigma = 0.49

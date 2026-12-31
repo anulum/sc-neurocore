@@ -1,8 +1,8 @@
 {
   "all_record_currency_totals": {
-    "current": 50,
+    "current": 35,
     "outdated": 135,
-    "reviewed": 0,
+    "reviewed": 15,
     "unbound": 176
   },
   "all_records": 361,
@@ -13,9 +13,9 @@
   "catalogue_models": 185,
   "cited_records": 89,
   "record_currency_totals": {
-    "current": 20,
+    "current": 10,
     "outdated": 68,
-    "reviewed": 0,
+    "reviewed": 10,
     "unbound": 1
   },
   "rows": [
@@ -30,8 +30,11 @@
       "records": [
         {
           "attribution": "bound_script",
-          "currency": "current",
+          "currency": "reviewed",
           "name": "bench_adex.json",
+          "reviewed": [
+            "src/sc_neurocore/accel/go/services/adex.go"
+          ],
           "script": "bench_adex.py"
         }
       ],
@@ -47,7 +50,10 @@
         {
           "attribution": "bound_script",
           "changed": [
-            "Cargo.lock"
+            "Cargo.lock",
+            "src/sc_neurocore/accel/go/adaptive_threshold_if/adaptive_threshold_if.go",
+            "src/sc_neurocore/accel/go/services/adaptive_threshold_if.go",
+            "src/sc_neurocore/accel/go/services/adaptive_threshold_if_test.go"
           ],
           "currency": "outdated",
           "name": "bench_adaptive_threshold_if.json",
@@ -89,7 +95,10 @@
         {
           "attribution": "bound_script",
           "changed": [
-            "Cargo.lock"
+            "Cargo.lock",
+            "src/sc_neurocore/accel/go/alpha/alpha.go",
+            "src/sc_neurocore/accel/go/services/alpha.go",
+            "src/sc_neurocore/accel/go/services/alpha_test.go"
           ],
           "currency": "outdated",
           "name": "bench_alpha.json",
@@ -218,7 +227,8 @@
           "attribution": "bound_script",
           "changed": [
             "engine/Cargo.toml",
-            "engine/src/neurons/simple_spiking/butera_respiratory.rs"
+            "engine/src/neurons/simple_spiking/butera_respiratory.rs",
+            "src/sc_neurocore/accel/go/services/butera_respiratory_test.go"
           ],
           "currency": "outdated",
           "name": "bench_butera_respiratory.json",
@@ -238,6 +248,7 @@
           "changed": [
             "bridge/sc_neurocore_engine/__init__.py",
             "src/sc_neurocore/accel/coba_lif.py",
+            "src/sc_neurocore/accel/go/services/coba_lif_test.go",
             "src/sc_neurocore/neurons/model_schemas/coba_lif.json",
             "src/sc_neurocore/neurons/model_schemas/coba_lif.toml"
           ],
@@ -372,6 +383,7 @@
           "changed": [
             "bridge/sc_neurocore_engine/__init__.py",
             "engine/src/neurons/biophysical/connor_stevens.rs",
+            "src/sc_neurocore/accel/go/services/connor_stevens_test.go",
             "src/sc_neurocore/neurons/models/connor_stevens.py"
           ],
           "currency": "outdated",
@@ -427,6 +439,8 @@
             "hdl/formal/catalogue/sc_dpineuron.sby",
             "hdl/formal/catalogue/sc_dpineuron.v",
             "src/sc_neurocore/accel/dpi_neuron.py",
+            "src/sc_neurocore/accel/go/services/dpi_neuron.go",
+            "src/sc_neurocore/accel/go/services/dpi_neuron_test.go",
             "tests/cosim_reference_dpi_neuron.py",
             "tests/test_cosim_dpi_neuron.py",
             "tests/test_dpi_neuron_backend_loading.py",
@@ -450,6 +464,8 @@
             "hdl/formal/catalogue/sc_dpineuron.sby",
             "hdl/formal/catalogue/sc_dpineuron.v",
             "src/sc_neurocore/accel/dpi_neuron.py",
+            "src/sc_neurocore/accel/go/services/dpi_neuron.go",
+            "src/sc_neurocore/accel/go/services/dpi_neuron_test.go",
             "tests/cosim_reference_dpi_neuron.py",
             "tests/test_cosim_dpi_neuron.py",
             "tests/test_dpi_neuron_backend_loading.py",
@@ -469,6 +485,8 @@
             "benchmarks/bench_model_dpi_neuron.py",
             "hdl/formal/catalogue/sc_dpineuron.sby",
             "src/sc_neurocore/accel/dpi_neuron.py",
+            "src/sc_neurocore/accel/go/services/dpi_neuron.go",
+            "src/sc_neurocore/accel/go/services/dpi_neuron_test.go",
             "tests/cosim_reference_dpi_neuron.py",
             "tests/test_cosim_dpi_neuron.py",
             "tests/test_dpi_neuron_backend_loading.py",
@@ -495,7 +513,8 @@
           "attribution": "bound_script",
           "changed": [
             "engine/Cargo.toml",
-            "engine/src/neurons/biophysical.rs"
+            "engine/src/neurons/biophysical.rs",
+            "src/sc_neurocore/accel/go/services/de_schutter_purkinje_test.go"
           ],
           "currency": "outdated",
           "name": "local_python_2026-06-26_de_schutter_purkinje_rk4.json",
@@ -519,7 +538,8 @@
         {
           "attribution": "bound_script",
           "changed": [
-            "engine/Cargo.toml"
+            "engine/Cargo.toml",
+            "src/sc_neurocore/accel/go/services/dendritic_nmda_test.go"
           ],
           "currency": "outdated",
           "name": "local_python_2026-06-26_dendritic_nmda_rk4.json",
@@ -556,7 +576,8 @@
           "attribution": "bound_script",
           "changed": [
             "engine/Cargo.toml",
-            "engine/src/neurons/biophysical.rs"
+            "engine/src/neurons/biophysical.rs",
+            "src/sc_neurocore/accel/go/services/durstewitz_dopamine_test.go"
           ],
           "currency": "outdated",
           "name": "local_python_2026-06-24_durstewitz_dopamine_rk4.json",
@@ -629,7 +650,10 @@
         {
           "attribution": "bound_script",
           "changed": [
-            "Cargo.lock"
+            "Cargo.lock",
+            "src/sc_neurocore/accel/go/ermentrout_kopell_pop/ermentrout_kopell_pop.go",
+            "src/sc_neurocore/accel/go/ermentrout_kopell_pop/libermentrout_kopell_pop.h",
+            "src/sc_neurocore/accel/go/services/ermentrout_kopell_pop_test.go"
           ],
           "currency": "outdated",
           "name": "bench_ermentrout_kopell_pop.json",
@@ -650,6 +674,8 @@
             "bridge/sc_neurocore_engine/__init__.py",
             "engine/src/neurons/trivial/escape_rate.rs",
             "src/sc_neurocore/accel/escape_rate.py",
+            "src/sc_neurocore/accel/go/services/escape_rate.go",
+            "src/sc_neurocore/accel/go/services/escape_rate_test.go",
             "src/sc_neurocore/neurons/model_schemas/escape_rate.json",
             "src/sc_neurocore/neurons/model_schemas/escape_rate.toml",
             "src/sc_neurocore/neurons/models/escape_rate.py"
@@ -677,6 +703,7 @@
             "engine/src/neuron/exp_if.rs",
             "engine/src/neuron/exp_if_tests.rs",
             "hdl/formal/catalogue/sc_exponential_if.sby",
+            "src/sc_neurocore/accel/go/services/expif.go",
             "src/sc_neurocore/neurons/model_descriptors/ExpIFNeuron.toml",
             "src/sc_neurocore/neurons/model_schemas/exp_if.json",
             "src/sc_neurocore/neurons/model_schemas/exp_if.toml",
@@ -718,6 +745,7 @@
           "changed": [
             "engine/src/neurons/simple_spiking/fitzhugh_nagumo.rs",
             "src/sc_neurocore/accel/go/neurons/fitzhugh_nagumo/fitzhugh_nagumo.go",
+            "src/sc_neurocore/accel/go/services/fitzhugh_nagumo_test.go",
             "src/sc_neurocore/accel/mojo/neurons/fitzhugh_nagumo.mojo",
             "src/sc_neurocore/neurons/models/fitzhugh_nagumo.py"
           ],
@@ -838,7 +866,8 @@
         {
           "attribution": "bound_script",
           "changed": [
-            "engine/Cargo.toml"
+            "engine/Cargo.toml",
+            "src/sc_neurocore/accel/go/services/gutkin_ermentrout_test.go"
           ],
           "currency": "outdated",
           "name": "local_python_2026-06-18_gutkin_ermentrout_rk4.json",
@@ -857,7 +886,8 @@
           "attribution": "bound_script",
           "changed": [
             "engine/Cargo.toml",
-            "engine/src/neurons/multi_compartment/hay_l5.rs"
+            "engine/src/neurons/multi_compartment/hay_l5.rs",
+            "src/sc_neurocore/accel/go/services/hay_l5_test.go"
           ],
           "currency": "outdated",
           "name": "local_python_2026-06-26_hay_l5_rk4.json",
@@ -875,7 +905,8 @@
         {
           "attribution": "bound_script",
           "changed": [
-            "engine/Cargo.toml"
+            "engine/Cargo.toml",
+            "src/sc_neurocore/accel/go/services/hill_tononi_test.go"
           ],
           "currency": "outdated",
           "name": "bench_hill_tononi.json",
@@ -997,8 +1028,11 @@
       "records": [
         {
           "attribution": "bound_script",
-          "currency": "current",
+          "currency": "reviewed",
           "name": "local_python_2026-07-14_iqif.json",
+          "reviewed": [
+            "src/sc_neurocore/accel/go/services/iqif_test.go"
+          ],
           "script": "bench_model_iqif.py"
         }
       ],
@@ -1027,8 +1061,11 @@
       "records": [
         {
           "attribution": "bound_script",
-          "currency": "current",
+          "currency": "reviewed",
           "name": "bench_jansen_rit.json",
+          "reviewed": [
+            "src/sc_neurocore/accel/go/services/jansen_rit_test.go"
+          ],
           "script": "bench_jansen_rit.py"
         }
       ],
@@ -1087,6 +1124,7 @@
           "changed": [
             "engine/src/neurons/special/larter_breakspear_neural_mass.rs",
             "engine/src/neurons/special/sc_decoupled_adaptation_ion_mass.rs",
+            "src/sc_neurocore/accel/go/services/sc_decoupled_adaptation_ion_mass.go",
             "src/sc_neurocore/neurons/model_descriptors/LarterBreakspearNeuron.toml",
             "src/sc_neurocore/neurons/model_descriptors/SCDecoupledAdaptationIonMassNeuron.toml"
           ],
@@ -1142,8 +1180,11 @@
       "records": [
         {
           "attribution": "class_name",
-          "currency": "current",
-          "name": "bench_mat.json"
+          "currency": "reviewed",
+          "name": "bench_mat.json",
+          "reviewed": [
+            "src/sc_neurocore/accel/go/services/mat_test.go"
+          ]
         },
         {
           "attribution": "bound_script",
@@ -1206,6 +1247,8 @@
             "benchmarks/bench_model_mcculloch_pitts.py",
             "bridge/sc_neurocore_engine/__init__.py",
             "engine/src/neurons/rate/mcculloch_pitts.rs",
+            "src/sc_neurocore/accel/go/services/mcculloch_pitts.go",
+            "src/sc_neurocore/accel/go/services/mcculloch_pitts_test.go",
             "src/sc_neurocore/accel/mcculloch_pitts.py",
             "src/sc_neurocore/accel/mojo/kernels/mcculloch_pitts.mojo",
             "src/sc_neurocore/neurons/model_descriptors/McCullochPittsNeuron.toml",
@@ -1276,7 +1319,8 @@
         {
           "attribution": "bound_script",
           "changed": [
-            "engine/Cargo.toml"
+            "engine/Cargo.toml",
+            "src/sc_neurocore/accel/go/services/morris_lecar_test.go"
           ],
           "currency": "outdated",
           "name": "local_python_2026-06-17_morris_lecar_rk4.json",
@@ -1307,7 +1351,8 @@
           "attribution": "bound_script",
           "changed": [
             "engine/Cargo.toml",
-            "engine/src/neurons/multi_compartment/multicompartment_mcn.rs"
+            "engine/src/neurons/multi_compartment/multicompartment_mcn.rs",
+            "src/sc_neurocore/accel/go/services/multicompartment_mcn_test.go"
           ],
           "currency": "outdated",
           "name": "local_python_2026-06-26_multicompartment_mcn_rk4.json",
@@ -1326,7 +1371,8 @@
           "attribution": "class_name",
           "changed": [
             "engine/src/neurons/channels/nmda.rs",
-            "engine/src/neurons/channels/sc_wb_nmda_magnesium_block.rs"
+            "engine/src/neurons/channels/sc_wb_nmda_magnesium_block.rs",
+            "src/sc_neurocore/accel/go/services/sc_wb_nmda_magnesium_block.go"
           ],
           "currency": "outdated",
           "name": "bench_nmda.json"
@@ -1351,7 +1397,8 @@
           "changed": [
             "benchmarks/bench_model_neurogrid.py",
             "engine/Cargo.toml",
-            "engine/src/neurons/hardware/neurogrid.rs"
+            "engine/src/neurons/hardware/neurogrid.rs",
+            "src/sc_neurocore/accel/go/services/neurogrid_test.go"
           ],
           "currency": "outdated",
           "name": "local_python_2026-06-26_neurogrid_rk4.json",
@@ -1368,8 +1415,11 @@
       "records": [
         {
           "attribution": "class_name",
-          "currency": "current",
-          "name": "bench_non_resetting_lif.json"
+          "currency": "reviewed",
+          "name": "bench_non_resetting_lif.json",
+          "reviewed": [
+            "src/sc_neurocore/accel/go/services/non_resetting_lif_test.go"
+          ]
         }
       ],
       "scripts": [
@@ -1383,7 +1433,8 @@
         {
           "attribution": "bound_script",
           "changed": [
-            "benchmarks/bench_model_nlif.py"
+            "benchmarks/bench_model_nlif.py",
+            "src/sc_neurocore/accel/go/services/nlif_test.go"
           ],
           "currency": "outdated",
           "name": "local_python_2026-06-18_nlif_rk4.json",
@@ -1437,6 +1488,7 @@
             "benchmarks/bench_model_perfect_integrator.py",
             "engine/src/neurons/trivial/perfect_integrator.rs",
             "hdl/formal/catalogue/sc_perfect_integrator_naud_gerstner_2012_formal.v",
+            "src/sc_neurocore/accel/go/services/perfect_integrator.go",
             "src/sc_neurocore/accel/perfect_integrator.py",
             "src/sc_neurocore/neurons/model_descriptors/PerfectIntegratorNeuron.toml"
           ],
@@ -1511,6 +1563,8 @@
           "attribution": "bound_script",
           "changed": [
             "bridge/sc_neurocore_engine/__init__.py",
+            "src/sc_neurocore/accel/go/services/poisson.go",
+            "src/sc_neurocore/accel/go/services/poisson_test.go",
             "src/sc_neurocore/accel/poisson.py",
             "src/sc_neurocore/neurons/model_schemas/poisson.json",
             "src/sc_neurocore/neurons/model_schemas/poisson.toml",
@@ -1568,6 +1622,8 @@
             "benchmarks/bench_model_quadratic_if.py",
             "engine/src/neurons/trivial/quadratic_if.rs",
             "hdl/formal/catalogue/sc_quadratic_if_latham_2000_formal.v",
+            "src/sc_neurocore/accel/go/services/quadratic_if.go",
+            "src/sc_neurocore/accel/go/services/quadratic_if_test.go",
             "src/sc_neurocore/accel/quadratic_if.py",
             "src/sc_neurocore/neurons/model_descriptors/QuadraticIFNeuron.toml"
           ],
@@ -1594,7 +1650,8 @@
           "attribution": "bound_script",
           "changed": [
             "engine/Cargo.toml",
-            "engine/src/neurons/multi_compartment/rall_cable.rs"
+            "engine/src/neurons/multi_compartment/rall_cable.rs",
+            "src/sc_neurocore/accel/go/services/rall_cable_test.go"
           ],
           "currency": "outdated",
           "name": "local_python_2026-06-18_rall_cable_implicit.json",
@@ -1618,7 +1675,10 @@
         {
           "attribution": "bound_script",
           "changed": [
-            "Cargo.lock"
+            "Cargo.lock",
+            "src/sc_neurocore/accel/go/resonate_and_fire/resonate_and_fire.go",
+            "src/sc_neurocore/accel/go/services/resonate_and_fire.go",
+            "src/sc_neurocore/accel/go/services/resonate_and_fire_test.go"
           ],
           "currency": "outdated",
           "name": "bench_resonate_and_fire.json",
@@ -1707,6 +1767,7 @@
           "changed": [
             "engine/src/neurons/special/larter_breakspear_neural_mass.rs",
             "engine/src/neurons/special/sc_decoupled_adaptation_ion_mass.rs",
+            "src/sc_neurocore/accel/go/services/sc_decoupled_adaptation_ion_mass.go",
             "src/sc_neurocore/neurons/model_descriptors/LarterBreakspearNeuron.toml",
             "src/sc_neurocore/neurons/model_descriptors/SCDecoupledAdaptationIonMassNeuron.toml"
           ],
@@ -1756,8 +1817,11 @@
       "records": [
         {
           "attribution": "class_name",
-          "currency": "current",
-          "name": "bench_sc_non_resetting_adaptive_lif.json"
+          "currency": "reviewed",
+          "name": "bench_sc_non_resetting_adaptive_lif.json",
+          "reviewed": [
+            "src/sc_neurocore/accel/go/services/sc_non_resetting_adaptive_lif_test.go"
+          ]
         }
       ],
       "scripts": [
@@ -1784,8 +1848,11 @@
       "records": [
         {
           "attribution": "class_name",
-          "currency": "current",
-          "name": "bench_sc_resetting_mat.json"
+          "currency": "reviewed",
+          "name": "bench_sc_resetting_mat.json",
+          "reviewed": [
+            "src/sc_neurocore/accel/go/services/sc_resetting_mat_test.go"
+          ]
         }
       ],
       "scripts": [
@@ -1833,8 +1900,11 @@
       "records": [
         {
           "attribution": "class_name",
-          "currency": "current",
-          "name": "bench_sc_sigma_delta_accumulator.json"
+          "currency": "reviewed",
+          "name": "bench_sc_sigma_delta_accumulator.json",
+          "reviewed": [
+            "src/sc_neurocore/accel/go/sc_sigma_delta_accumulator/sc_sigma_delta_accumulator.go"
+          ]
         }
       ],
       "scripts": [
@@ -1890,7 +1960,8 @@
           "changed": [
             "engine/Cargo.toml",
             "engine/src/neurons/simple_spiking/butera_respiratory.rs",
-            "engine/src/neurons/simple_spiking/sc_unit_capacitance_respiratory.rs"
+            "engine/src/neurons/simple_spiking/sc_unit_capacitance_respiratory.rs",
+            "src/sc_neurocore/accel/go/services/butera_respiratory_test.go"
           ],
           "currency": "outdated",
           "name": "bench_sc_unit_capacitance_respiratory.json",
@@ -1927,7 +1998,8 @@
           "attribution": "class_name",
           "changed": [
             "engine/src/neurons/channels/nmda.rs",
-            "engine/src/neurons/channels/sc_wb_nmda_magnesium_block.rs"
+            "engine/src/neurons/channels/sc_wb_nmda_magnesium_block.rs",
+            "src/sc_neurocore/accel/go/services/sc_wb_nmda_magnesium_block.go"
           ],
           "currency": "outdated",
           "name": "bench_nmda.json"
@@ -1944,7 +2016,8 @@
         {
           "attribution": "bound_script",
           "changed": [
-            "benchmarks/bench_model_sfa.py"
+            "benchmarks/bench_model_sfa.py",
+            "src/sc_neurocore/accel/go/services/sfa_test.go"
           ],
           "currency": "outdated",
           "name": "local_python_2026-06-18_sfa_rk4.json",
@@ -1967,8 +2040,11 @@
       "records": [
         {
           "attribution": "bound_script",
-          "currency": "current",
+          "currency": "reviewed",
           "name": "local_python_2026-06-18_srm0_exact_flow.json",
+          "reviewed": [
+            "src/sc_neurocore/accel/go/services/srm0_test.go"
+          ],
           "script": "bench_model_srm0.py"
         }
       ],
@@ -2045,6 +2121,8 @@
             "benchmarks/bench_model_sigmoid_rate.py",
             "bridge/sc_neurocore_engine/__init__.py",
             "engine/src/neurons/rate/sigmoid_rate.rs",
+            "src/sc_neurocore/accel/go/services/sigmoid_rate.go",
+            "src/sc_neurocore/accel/go/services/sigmoid_rate_test.go",
             "src/sc_neurocore/accel/sigmoid_rate.py",
             "src/sc_neurocore/neurons/model_descriptors/SigmoidRateNeuron.toml"
           ],
@@ -2070,7 +2148,8 @@
         {
           "attribution": "bound_script",
           "changed": [
-            "benchmarks/bench_model_spinnaker_lif.py"
+            "benchmarks/bench_model_spinnaker_lif.py",
+            "src/sc_neurocore/accel/go/services/spinnaker_lif_test.go"
           ],
           "currency": "outdated",
           "name": "local_python_2026-06-18_spinnaker_lif_exact_flow.json",
@@ -2088,7 +2167,8 @@
         {
           "attribution": "bound_script",
           "changed": [
-            "benchmarks/bench_model_spike_response.py"
+            "benchmarks/bench_model_spike_response.py",
+            "src/sc_neurocore/accel/go/services/spike_response_test.go"
           ],
           "currency": "outdated",
           "name": "local_python_2026-06-18_spike_response_kernel.json",
@@ -2166,6 +2246,8 @@
             "engine/src/neurons/trivial/theta.rs",
             "hdl/formal/catalogue/sc_theta.sby",
             "hdl/formal/catalogue/sc_theta_formal.v",
+            "src/sc_neurocore/accel/go/services/theta.go",
+            "src/sc_neurocore/accel/go/services/theta_test.go",
             "src/sc_neurocore/accel/theta.py",
             "src/sc_neurocore/neurons/descriptor_generator.py",
             "src/sc_neurocore/neurons/model_descriptors/ThetaNeuron.toml",
@@ -2192,6 +2274,8 @@
             "benchmarks/bench_model_threshold_linear_rate.py",
             "bridge/sc_neurocore_engine/__init__.py",
             "engine/src/neurons/rate/threshold_linear_rate.rs",
+            "src/sc_neurocore/accel/go/services/threshold_linear_rate.go",
+            "src/sc_neurocore/accel/go/services/threshold_linear_rate_test.go",
             "src/sc_neurocore/accel/threshold_linear_rate.py",
             "src/sc_neurocore/neurons/model_descriptors/ThresholdLinearRateNeuron.toml"
           ],
@@ -2244,7 +2328,8 @@
           "attribution": "bound_script",
           "changed": [
             "engine/Cargo.toml",
-            "engine/src/neurons/motor/upper_motor_neuron.rs"
+            "engine/src/neurons/motor/upper_motor_neuron.rs",
+            "src/sc_neurocore/accel/go/services/upper_motor_neuron_test.go"
           ],
           "currency": "outdated",
           "name": "local_python_2026-06-24_upper_motor_neuron_exp_euler.json",
@@ -2283,7 +2368,8 @@
           "attribution": "class_name",
           "changed": [
             "engine/Cargo.toml",
-            "engine/src/neurons/biophysical/wang_buzsaki.rs"
+            "engine/src/neurons/biophysical/wang_buzsaki.rs",
+            "src/sc_neurocore/accel/go/services/wang_buzsaki_test.go"
           ],
           "currency": "outdated",
           "name": "bench_wang_buzsaki.json"
@@ -2339,8 +2425,11 @@
       "records": [
         {
           "attribution": "bound_script",
-          "currency": "current",
+          "currency": "reviewed",
           "name": "bench_wong_wang.json",
+          "reviewed": [
+            "src/sc_neurocore/accel/go/services/wong_wang_test.go"
+          ],
           "script": "bench_wong_wang.py"
         }
       ],
@@ -2405,8 +2494,11 @@
       "name": "bench_benda_herz.json"
     },
     {
-      "currency": "current",
-      "name": "bench_bertram_phantom.json"
+      "currency": "reviewed",
+      "name": "bench_bertram_phantom.json",
+      "reviewed": [
+        "src/sc_neurocore/accel/go/services/bertram_phantom.go"
+      ]
     },
     {
       "currency": "current",
@@ -2467,8 +2559,11 @@
       "name": "bench_hdl_gen.json"
     },
     {
-      "currency": "current",
-      "name": "bench_kl_refine.json"
+      "currency": "reviewed",
+      "name": "bench_kl_refine.json",
+      "reviewed": [
+        "src/sc_neurocore/accel/go/partition/partition.go"
+      ]
     },
     {
       "changed": [
@@ -2480,13 +2575,16 @@
         "src/sc_neurocore/_native/learning_rust_layer.py",
         "src/sc_neurocore/_native/learning_torch_autograd.py",
         "src/sc_neurocore/_native/learning_validation.py",
-        "src/sc_neurocore/_native/learning_wgpu.py"
+        "src/sc_neurocore/_native/learning_wgpu.py",
+        "src/sc_neurocore/accel/go/autonomous_learning/learning_bridge.go"
       ],
       "currency": "outdated",
       "name": "bench_learning_bridge.json"
     },
     {
       "changed": [
+        "src/sc_neurocore/accel/go/nagumo_sato_map/nagumo_sato_map.go",
+        "src/sc_neurocore/accel/go/sc_adaptive_threshold_map/sc_adaptive_threshold_map.go",
         "src/sc_neurocore/accel/nagumo_sato_map.py",
         "src/sc_neurocore/accel/sc_adaptive_threshold_map.py"
       ],
@@ -2513,6 +2611,7 @@
     {
       "changed": [
         "engine/src/neurons/sc_chaotic_map.rs",
+        "src/sc_neurocore/accel/go/sc_chaotic_map/sc_chaotic_map.go",
         "src/sc_neurocore/accel/julia/neurons/sc_chaotic_map_neuron.jl",
         "src/sc_neurocore/accel/sc_chaotic_map.py"
       ],
@@ -2520,16 +2619,22 @@
       "name": "bench_sc_chaotic_map.json"
     },
     {
-      "currency": "current",
-      "name": "bench_sc_compte_wm_behavior_ensemble.json"
+      "currency": "reviewed",
+      "name": "bench_sc_compte_wm_behavior_ensemble.json",
+      "reviewed": [
+        "src/sc_neurocore/accel/go/cmd/run_sc_compte_wm_network/main.go"
+      ]
     },
     {
       "currency": "current",
       "name": "bench_sc_compte_wm_network.json"
     },
     {
-      "currency": "current",
-      "name": "bench_sc_compte_wm_network_all_runtimes.json"
+      "currency": "reviewed",
+      "name": "bench_sc_compte_wm_network_all_runtimes.json",
+      "reviewed": [
+        "src/sc_neurocore/accel/go/cmd/run_sc_compte_wm_network/main.go"
+      ]
     },
     {
       "currency": "current",
@@ -3004,8 +3109,11 @@
       "name": "isi_codec_windows.json"
     },
     {
-      "currency": "current",
-      "name": "local_python_2026-07-14_photonic_crosstalk.json"
+      "currency": "reviewed",
+      "name": "local_python_2026-07-14_photonic_crosstalk.json",
+      "reviewed": [
+        "src/sc_neurocore/accel/go/services/photonic_emitter/photonic_emitter_test.go"
+      ]
     },
     {
       "changed": [

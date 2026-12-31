@@ -13,6 +13,8 @@ import (
 	"testing"
 )
 
+// TestKalmanFilterScalarPredictionCovariance compares the filtered and the predicted variance of a
+// scalar system with values computed by hand.
 func TestKalmanFilterScalarPredictionCovariance(t *testing.T) {
 	obs := []float64{1.0, 0.5}
 	controls := []float64{}

@@ -13,6 +13,8 @@ import (
 	"testing"
 )
 
+// TestEnergyLIFExactCandidateCommit checks that a step without a spike takes over the exact values
+// of voltage and energy.
 func TestEnergyLIFExactCandidateCommit(t *testing.T) {
 	state := NewSCNormalizedEnergyLIFNeuron()
 	state.Epsilon = 0.5
@@ -27,6 +29,8 @@ func TestEnergyLIFExactCandidateCommit(t *testing.T) {
 	}
 }
 
+// TestEnergyLIFInvalidStateDoesNotMutate checks that a negative energy gives -1 and changes
+// nothing.
 func TestEnergyLIFInvalidStateDoesNotMutate(t *testing.T) {
 	state := NewSCNormalizedEnergyLIFNeuron()
 	state.Epsilon = -1.0
@@ -39,6 +43,8 @@ func TestEnergyLIFInvalidStateDoesNotMutate(t *testing.T) {
 	}
 }
 
+// TestEnergyLIFSpikeUsesEnergyCandidate checks that a spike resets the voltage and takes its cost
+// from the energy after the step.
 func TestEnergyLIFSpikeUsesEnergyCandidate(t *testing.T) {
 	state := NewSCNormalizedEnergyLIFNeuron()
 	_, epsilonCandidate := state.exactCandidate(250.0)
@@ -56,6 +62,7 @@ func TestEnergyLIFSpikeUsesEnergyCandidate(t *testing.T) {
 	}
 }
 
+// BenchmarkEnergyLIFExactFlow measures one exact step and reports the spikes and allocations.
 func BenchmarkEnergyLIFExactFlow(b *testing.B) {
 	const current = 50.0
 	state := NewSCNormalizedEnergyLIFNeuron()

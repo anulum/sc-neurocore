@@ -13,6 +13,8 @@ import (
 	"testing"
 )
 
+// TestSKNominalStep compares the voltage after one step with a recorded value and checks that no
+// calcium has entered.
 func TestSKNominalStep(t *testing.T) {
 	state := NewSKNeuron()
 	if spike, err := state.TryStep(5.0); err != nil || spike != 0 {
@@ -26,6 +28,8 @@ func TestSKNominalStep(t *testing.T) {
 	}
 }
 
+// TestSKInvalidDriveIsAtomic checks that a current that is not finite is refused and changes
+// nothing.
 func TestSKInvalidDriveIsAtomic(t *testing.T) {
 	state := NewSKNeuron()
 	before := *state
@@ -43,6 +47,7 @@ func TestSKInvalidDriveIsAtomic(t *testing.T) {
 	}
 }
 
+// TestSKInvalidConfigurationIsAtomic checks that a zero capacitance is refused and changes nothing.
 func TestSKInvalidConfigurationIsAtomic(t *testing.T) {
 	state := NewSKNeuron()
 	state.CM = 0.0
@@ -55,6 +60,8 @@ func TestSKInvalidConfigurationIsAtomic(t *testing.T) {
 	}
 }
 
+// TestSKAdaptationAndCaAccumulation checks that spikes gather calcium and that later firing is not
+// faster than early firing.
 func TestSKAdaptationAndCaAccumulation(t *testing.T) {
 	state := NewSKNeuron()
 	early, late := 0, 0
@@ -80,6 +87,8 @@ func TestSKAdaptationAndCaAccumulation(t *testing.T) {
 	}
 }
 
+// TestSKResetPreservesParameters checks that Reset restores voltage and calcium and keeps the
+// parameters.
 func TestSKResetPreservesParameters(t *testing.T) {
 	state := NewSKNeuron()
 	state.GSk, state.V, state.Ca = 4.0, -30.0, 0.7

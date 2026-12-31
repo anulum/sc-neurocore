@@ -21,7 +21,7 @@ extern const char *_GoStringPtr(_GoString_ s);
 /* Start of preamble from import "C" comments.  */
 
 
-#line 11 "cortical_column.go"
+#line 13 "cortical_column.go"
 
 #include <stdint.h>
 

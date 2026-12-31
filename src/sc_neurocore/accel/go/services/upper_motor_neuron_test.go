@@ -85,6 +85,8 @@ func upperMotorReferenceStep(state UpperMotorNeuronState, current float64) Upper
 	return state
 }
 
+// TestUpperMotorNeuronConductanceStepAndGates compares the voltage and five gates after one step
+// with the equations written out in the test.
 func TestUpperMotorNeuronConductanceStepAndGates(t *testing.T) {
 	state := NewUpperMotorNeuron()
 	expected := upperMotorReferenceStep(*state, 5.0)
@@ -102,6 +104,8 @@ func TestUpperMotorNeuronConductanceStepAndGates(t *testing.T) {
 	upperMotorNeuronClose(t, "s", state.S, expected.S)
 }
 
+// TestUpperMotorNeuronInvalidCurrentPreservesState checks that a current that is no number changes
+// nothing.
 func TestUpperMotorNeuronInvalidCurrentPreservesState(t *testing.T) {
 	state := NewUpperMotorNeuron()
 	state.V = -64.0
@@ -121,6 +125,8 @@ func TestUpperMotorNeuronInvalidCurrentPreservesState(t *testing.T) {
 	}
 }
 
+// TestUpperMotorNeuronCorruptedGatePreserved checks that a gate above one stops the step and
+// changes nothing.
 func TestUpperMotorNeuronCorruptedGatePreserved(t *testing.T) {
 	state := NewUpperMotorNeuron()
 	state.M = 1.5

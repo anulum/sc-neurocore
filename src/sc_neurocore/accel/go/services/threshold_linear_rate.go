@@ -14,10 +14,16 @@ import (
 )
 
 var (
-	ErrThresholdLinearRateInvalidInput    = errors.New("threshold-linear rate current must be finite")
-	ErrThresholdLinearRateInvalidState    = errors.New("threshold-linear rate state and parameters must be finite with non-negative rate and gain")
+	// ErrThresholdLinearRateInvalidInput reports an input current that is not a finite number.
+	ErrThresholdLinearRateInvalidInput = errors.New("threshold-linear rate current must be finite")
+	// ErrThresholdLinearRateInvalidState reports a state or parameter that is not finite, or a
+	// negative rate or gain.
+	ErrThresholdLinearRateInvalidState = errors.New("threshold-linear rate state and parameters must be finite with non-negative rate and gain")
+	// ErrThresholdLinearRateNonFiniteOutput reports a rate that is negative or not a finite number
+	// after the step.
 	ErrThresholdLinearRateNonFiniteOutput = errors.New("threshold-linear rate output must remain finite and non-negative")
-	ErrThresholdLinearRateInvalidSteps    = errors.New("threshold-linear rate step count must be non-negative")
+	// ErrThresholdLinearRateInvalidSteps reports a negative number of steps.
+	ErrThresholdLinearRateInvalidSteps = errors.New("threshold-linear rate step count must be non-negative")
 )
 
 // ThresholdLinearRateNeuronState stores the latest output and fixed transfer parameters.

@@ -14,9 +14,13 @@ import (
 )
 
 var (
-	ErrAdExInvalidInput    = errors.New("adex input current must be finite")
-	ErrAdExInvalidSteps    = errors.New("adex step count must be non-negative")
-	ErrAdExInvalidState    = errors.New("adex state parameters must be finite with positive delta_t, tau, tau_w, c_m, and dt")
+	// ErrAdExInvalidInput reports an input current that is not a finite number.
+	ErrAdExInvalidInput = errors.New("adex input current must be finite")
+	// ErrAdExInvalidSteps reports a negative number of steps.
+	ErrAdExInvalidSteps = errors.New("adex step count must be non-negative")
+	// ErrAdExInvalidState reports a state that Valid refuses.
+	ErrAdExInvalidState = errors.New("adex state parameters must be finite with positive delta_t, tau, tau_w, c_m, and dt")
+	// ErrAdExNonFiniteUpdate reports a step whose result is not a finite number.
 	ErrAdExNonFiniteUpdate = errors.New("adex integrator update must remain finite")
 )
 
@@ -65,6 +69,7 @@ func adExFinite(values ...float64) bool {
 	return true
 }
 
+// Valid reports whether all values are finite and DeltaT, Tau, TauW, CM and Dt are positive.
 func (s *AdExNeuronState) Valid() bool {
 	return adExFinite(s.V, s.W, s.VRest, s.VReset, s.VThreshold, s.VRh, s.DeltaT, s.Tau, s.TauW, s.A, s.B, s.CM, s.Dt) &&
 		s.DeltaT > 0.0 &&

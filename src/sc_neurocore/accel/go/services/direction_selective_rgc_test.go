@@ -17,6 +17,8 @@ func exactRGCVoltage(v, drive, tau, dt float64) float64 {
 	return drive + (v-drive)*math.Exp(-dt/tau)
 }
 
+// TestDirectionSelectiveRGCExactMembraneRelaxation compares the voltage and the surround after one
+// step with the exact relaxation written out in the test.
 func TestDirectionSelectiveRGCExactMembraneRelaxation(t *testing.T) {
 	cell := NewDirectionSelectiveRGC()
 	cell.Tau = 7.0
@@ -41,6 +43,8 @@ func TestDirectionSelectiveRGCExactMembraneRelaxation(t *testing.T) {
 	}
 }
 
+// TestDirectionSelectiveRGCInvalidDrivePreservesState checks that an intensity that is no number is
+// refused and changes nothing.
 func TestDirectionSelectiveRGCInvalidDrivePreservesState(t *testing.T) {
 	cell := NewDirectionSelectiveRGC()
 	before := *cell
@@ -52,6 +56,8 @@ func TestDirectionSelectiveRGCInvalidDrivePreservesState(t *testing.T) {
 	}
 }
 
+// TestDirectionSelectiveRGCCorruptStatePreservesState checks that an infinite surround is refused
+// and changes nothing.
 func TestDirectionSelectiveRGCCorruptStatePreservesState(t *testing.T) {
 	cell := NewDirectionSelectiveRGC()
 	cell.Surround = math.Inf(1)

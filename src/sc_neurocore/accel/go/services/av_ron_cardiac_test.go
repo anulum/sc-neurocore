@@ -13,6 +13,8 @@ import (
 	"testing"
 )
 
+// TestAvRonCardiacRK4ReferencePoint compares the voltage and the three gates after one step with
+// recorded values.
 func TestAvRonCardiacRK4ReferencePoint(t *testing.T) {
 	s := NewAvRonCardiacNeuron()
 	s.V = -55.0
@@ -30,6 +32,8 @@ func TestAvRonCardiacRK4ReferencePoint(t *testing.T) {
 	}
 }
 
+// TestAvRonCardiacInvalidStatePreserves checks that a current that is no number and a zero timestep
+// change nothing.
 func TestAvRonCardiacInvalidStatePreserves(t *testing.T) {
 	s := NewAvRonCardiacNeuron()
 	s.V = -52.0

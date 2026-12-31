@@ -13,6 +13,8 @@ import (
 	"testing"
 )
 
+// TestGIFPopulationExactSubthresholdReferencePoint compares the voltage and the adaptation after
+// one step without a spike with recorded values.
 func TestGIFPopulationExactSubthresholdReferencePoint(t *testing.T) {
 	s := NewGIFPopulationNeuronWithSeed(7)
 	s.V = -68.0
@@ -28,6 +30,8 @@ func TestGIFPopulationExactSubthresholdReferencePoint(t *testing.T) {
 	}
 }
 
+// TestGIFPopulationForcedSpikeAddsDecayedAdaptation checks that a spike resets the voltage and adds
+// to the adaptation after its decay.
 func TestGIFPopulationForcedSpikeAddsDecayedAdaptation(t *testing.T) {
 	s := NewGIFPopulationNeuron()
 	s.V = -51.0
@@ -45,6 +49,8 @@ func TestGIFPopulationForcedSpikeAddsDecayedAdaptation(t *testing.T) {
 	}
 }
 
+// TestGIFPopulationInvalidInputPreservesState checks that a current that is no number and a zero
+// time constant change nothing.
 func TestGIFPopulationInvalidInputPreservesState(t *testing.T) {
 	s := NewGIFPopulationNeuron()
 	s.V = -62.0

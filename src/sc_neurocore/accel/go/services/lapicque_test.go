@@ -13,6 +13,7 @@ import (
 	"testing"
 )
 
+// TestLapicqueStepMatchesExactRcFlow compares the voltage after one step with its closed form.
 func TestLapicqueStepMatchesExactRcFlow(t *testing.T) {
 	state := NewLapicqueNeuron()
 	v0 := state.V
@@ -32,6 +33,8 @@ func TestLapicqueStepMatchesExactRcFlow(t *testing.T) {
 	}
 }
 
+// TestLapicqueExactFlowDiffersFromEulerWhenDtIsLarge checks that a large step gives the closed form
+// and not the value of an Euler step.
 func TestLapicqueExactFlowDiffersFromEulerWhenDtIsLarge(t *testing.T) {
 	state := NewLapicqueNeuron()
 	state.V = 0.25
@@ -57,6 +60,8 @@ func TestLapicqueExactFlowDiffersFromEulerWhenDtIsLarge(t *testing.T) {
 	}
 }
 
+// TestLapicqueRejectsInvalidRuntimeStateBeforeMutation checks that a zero time constant is refused
+// and changes nothing.
 func TestLapicqueRejectsInvalidRuntimeStateBeforeMutation(t *testing.T) {
 	state := NewLapicqueNeuron()
 	state.V = 0.25
@@ -70,6 +75,8 @@ func TestLapicqueRejectsInvalidRuntimeStateBeforeMutation(t *testing.T) {
 	}
 }
 
+// TestLapicqueRejectsOverflowingIncrementBeforeMutation checks that a step beyond the number range
+// is refused and changes nothing.
 func TestLapicqueRejectsOverflowingIncrementBeforeMutation(t *testing.T) {
 	state := NewLapicqueNeuron()
 	state.V = 0.25
@@ -84,6 +91,8 @@ func TestLapicqueRejectsOverflowingIncrementBeforeMutation(t *testing.T) {
 	}
 }
 
+// TestLapicque1907MatchesPolarizationFlowAndLatchesOnce checks that the model of 1907 reports its
+// one excitation and follows the closed form of the polarisation without a reset.
 func TestLapicque1907MatchesPolarizationFlowAndLatchesOnce(t *testing.T) {
 	state := NewLapicque1907()
 	trace, events, final, err := SimulateLapicqueComplete(*state, 2000, 22.0)
@@ -110,6 +119,8 @@ func TestLapicque1907MatchesPolarizationFlowAndLatchesOnce(t *testing.T) {
 	}
 }
 
+// TestLapicqueCompleteFailureReturnsOriginalStateAndNoRows checks that a refused run returns the
+// initial state and no traces.
 func TestLapicqueCompleteFailureReturnsOriginalStateAndNoRows(t *testing.T) {
 	initial := *NewLapicque1907()
 	trace, events, final, err := SimulateLapicqueComplete(initial, 2, math.NaN())
@@ -124,6 +135,7 @@ func TestLapicqueCompleteFailureReturnsOriginalStateAndNoRows(t *testing.T) {
 	}
 }
 
+// BenchmarkLapicqueExactFlow measures one exact step at a current that makes the neuron fire.
 func BenchmarkLapicqueExactFlow(b *testing.B) {
 	state := NewLapicqueNeuron()
 	spikes := 0

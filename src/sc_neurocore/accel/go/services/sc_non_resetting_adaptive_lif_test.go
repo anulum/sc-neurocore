@@ -12,6 +12,8 @@ import (
 	"testing"
 )
 
+// TestSCNonResettingAdaptiveLIFExactRelaxation compares voltage and threshold after one step with
+// their closed forms.
 func TestSCNonResettingAdaptiveLIFExactRelaxation(t *testing.T) {
 	state := NewSCNonResettingAdaptiveLIFNeuron()
 	state.V = -60.0
@@ -30,6 +32,8 @@ func TestSCNonResettingAdaptiveLIFExactRelaxation(t *testing.T) {
 	}
 }
 
+// TestSCNonResettingAdaptiveLIFInvalidInputIsAtomic checks that a current that is no number is
+// refused and changes nothing.
 func TestSCNonResettingAdaptiveLIFInvalidInputIsAtomic(t *testing.T) {
 	state := NewSCNonResettingAdaptiveLIFNeuron()
 	before := *state

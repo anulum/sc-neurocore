@@ -24,6 +24,8 @@ func requirePanic(t *testing.T, operation func()) {
 	operation()
 }
 
+// TestNewPlasticityRule checks that a presynaptic spike followed by a postsynaptic one raises the
+// weight of a spike-timing rule. It skips without the library.
 func TestNewPlasticityRule(t *testing.T) {
 	rule := NewPlasticityRule(RuleStdp, 0.5, 0.1, 0.05)
 	if rule == nil {
@@ -55,6 +57,8 @@ func TestNewPlasticityRule(t *testing.T) {
 	}
 }
 
+// TestEligentLearner steps a learner and checks the refusal of a zero timestep and of a closed
+// handle. It skips without the library.
 func TestEligentLearner(t *testing.T) {
 	learner := NewEligentLearner(1.0, 0.1, 0.5)
 	if learner == nil {
@@ -76,6 +80,8 @@ func TestEligentLearner(t *testing.T) {
 	}
 }
 
+// TestRuleLayer steps a layer of ten rules and reads ten weights back. It skips without the
+// library.
 func TestRuleLayer(t *testing.T) {
 	layer := NewRuleLayer(10, RuleStdp, 0.5, 0.1, 0.05)
 	if layer == nil {
@@ -105,6 +111,8 @@ func TestRuleLayer(t *testing.T) {
 	}
 }
 
+// TestConstructorsRejectUnsafeDomains checks that no constructor makes a rule, a learner or a layer
+// from an unknown type or a value outside its range.
 func TestConstructorsRejectUnsafeDomains(t *testing.T) {
 	nan := float32(math.NaN())
 	if NewPlasticityRule(99, 0.5, 0.1, 0.05) != nil {
@@ -130,6 +138,8 @@ func TestConstructorsRejectUnsafeDomains(t *testing.T) {
 	}
 }
 
+// TestRuleRejectsClosedAndInvalidStep checks the errors of a rule for a wrong timestep, a reward
+// that is no number, a closed handle and an absent rule. It skips without the library.
 func TestRuleRejectsClosedAndInvalidStep(t *testing.T) {
 	rule := NewPlasticityRule(RuleStdp, 0.5, 0.1, 0.05)
 	if rule == nil {
@@ -156,6 +166,8 @@ func TestRuleRejectsClosedAndInvalidStep(t *testing.T) {
 	absent.Destroy()
 }
 
+// TestLayerRejectsShortAndInvalidBuffers checks the errors of a layer for short slices, a zero
+// timestep, an infinite reward and a closed handle. It skips without the library.
 func TestLayerRejectsShortAndInvalidBuffers(t *testing.T) {
 	layer := NewRuleLayer(2, RuleStdp, 0.5, 0.1, 0.05)
 	if layer == nil {

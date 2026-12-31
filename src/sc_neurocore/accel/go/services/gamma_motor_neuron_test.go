@@ -13,6 +13,8 @@ import (
 	"testing"
 )
 
+// TestGammaMotorContinuousRelaxation compares the voltage and the adaptation after one step with
+// their closed forms.
 func TestGammaMotorContinuousRelaxation(t *testing.T) {
 	n := NewGammaMotorNeuron()
 	spike := n.Step(4.0)
@@ -29,6 +31,7 @@ func TestGammaMotorContinuousRelaxation(t *testing.T) {
 	}
 }
 
+// TestGammaMotorInvalidDrivePreservesState checks that a current that is no number changes nothing.
 func TestGammaMotorInvalidDrivePreservesState(t *testing.T) {
 	n := NewGammaMotorNeuron()
 	beforeV := n.V
@@ -41,6 +44,8 @@ func TestGammaMotorInvalidDrivePreservesState(t *testing.T) {
 	}
 }
 
+// TestGammaMotorCorruptedStatePreservesState checks that a zero time constant stops the step and
+// changes nothing.
 func TestGammaMotorCorruptedStatePreservesState(t *testing.T) {
 	n := NewGammaMotorNeuron()
 	n.Tau = 0.0

@@ -27,6 +27,8 @@ func arcaneStableSigmoidReference(x float64) float64 {
 	return z / (1.0 + z)
 }
 
+// TestArcaneNeuronExactRelaxationNoSpike compares the fast and the working compartment after a
+// large step without a spike with the exact relaxation written out in the test.
 func TestArcaneNeuronExactRelaxationNoSpike(t *testing.T) {
 	state := NewArcaneNeuron()
 	state.VFast = 0.4
@@ -60,6 +62,8 @@ func TestArcaneNeuronExactRelaxationNoSpike(t *testing.T) {
 	}
 }
 
+// TestArcaneNeuronInvalidStatePreservesState checks that a zero time constant is refused and leaves
+// the three compartments as they were.
 func TestArcaneNeuronInvalidStatePreservesState(t *testing.T) {
 	state := NewArcaneNeuron()
 	state.VFast = 0.25

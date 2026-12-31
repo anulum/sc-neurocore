@@ -17,6 +17,7 @@ import (
 	"time"
 )
 
+// TestRouterRegistration checks that a registered route is counted.
 func TestRouterRegistration(t *testing.T) {
 	r := NewRouter("0") // OS-assigned port
 	defer r.Close()
@@ -30,6 +31,7 @@ func TestRouterRegistration(t *testing.T) {
 	}
 }
 
+// TestRouterUnregister checks that a removed route is no longer counted.
 func TestRouterUnregister(t *testing.T) {
 	r := NewRouter("0")
 	defer r.Close()
@@ -42,6 +44,7 @@ func TestRouterUnregister(t *testing.T) {
 	}
 }
 
+// TestDispatchToUnregisteredTarget checks that a spike for an unknown target is not dispatched.
 func TestDispatchToUnregisteredTarget(t *testing.T) {
 	r := NewRouter("0")
 	defer r.Close()
@@ -52,6 +55,7 @@ func TestDispatchToUnregisteredTarget(t *testing.T) {
 	}
 }
 
+// TestDispatchIncrementsStats checks that a dispatched spike is counted as sent.
 func TestDispatchIncrementsStats(t *testing.T) {
 	r := NewRouter("0")
 	defer r.Close()
@@ -69,6 +73,8 @@ func TestDispatchIncrementsStats(t *testing.T) {
 	}
 }
 
+// TestAckClears checks that an acknowledgement clears its packet once, and that an unknown or
+// repeated one counts nothing.
 func TestAckClears(t *testing.T) {
 	r := NewRouter("0")
 	defer r.Close()
@@ -192,6 +198,8 @@ func TestWriteFailureDoesNotLeavePending(t *testing.T) {
 	}
 }
 
+// TestPacketEncodeDecode checks the size of an encoded packet and that decoding returns the
+// original.
 func TestPacketEncodeDecode(t *testing.T) {
 	orig := SpikePacket{
 		SourceID:  1,
@@ -220,6 +228,7 @@ func TestPacketEncodeDecode(t *testing.T) {
 	}
 }
 
+// TestMultiRouteDispatch dispatches one spike to each of three routes.
 func TestMultiRouteDispatch(t *testing.T) {
 	r := NewRouter("0")
 	defer r.Close()
@@ -249,6 +258,8 @@ func TestMultiRouteDispatch(t *testing.T) {
 // Benchmarks
 // ---------------------------------------------------------------------------
 
+// BenchmarkRouterDispatch measures a dispatch over the loopback interface up to its
+// acknowledgement.
 func BenchmarkRouterDispatch(b *testing.B) {
 	r := NewRouter("0")
 	defer r.Close()
@@ -280,6 +291,7 @@ func BenchmarkRouterDispatch(b *testing.B) {
 	}
 }
 
+// BenchmarkPacketEncode measures the encoding of one packet.
 func BenchmarkPacketEncode(b *testing.B) {
 	p := SpikePacket{SourceID: 1, TargetID: 100, Timestamp: 12345, SpikeLen: 256, Sequence: 42}
 	b.ResetTimer()

@@ -5,6 +5,7 @@
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 
+// Package main exports traces of the project's sigma-delta accumulator through a C shared library.
 package main
 
 /* #include <stdint.h> */

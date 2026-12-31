@@ -18,6 +18,7 @@ func sigmoidRateExactReference(r float64, sigma float64, dt float64, tau float64
 	return decay*r + (1.0-decay)*sigma
 }
 
+// TestSigmoidRateExactRelaxation compares the rate after one step with its closed form.
 func TestSigmoidRateExactRelaxation(t *testing.T) {
 	state := NewSigmoidRateNeuron()
 	state.R = 0.25
@@ -40,6 +41,8 @@ func TestSigmoidRateExactRelaxation(t *testing.T) {
 	}
 }
 
+// TestSigmoidRateLargeTimestepBounded checks that the rate stays in [0, 1] and decays when the
+// timestep is far longer than the time constant.
 func TestSigmoidRateLargeTimestepBounded(t *testing.T) {
 	state := NewSigmoidRateNeuron()
 	state.R = 1.0
@@ -58,6 +61,8 @@ func TestSigmoidRateLargeTimestepBounded(t *testing.T) {
 	}
 }
 
+// TestSigmoidRateConfiguredBatchMatchesPythonGolden compares a run of six steps with the values of
+// the Python model.
 func TestSigmoidRateConfiguredBatchMatchesPythonGolden(t *testing.T) {
 	initial := SigmoidRateNeuronState{R: 0.25, Tau: 10.0, Beta: 2.0, Theta: 1.0, Dt: 0.5}
 	trace, final, err := SimulateSigmoidRateTrace(initial, 6, 3.0)
@@ -82,6 +87,8 @@ func TestSigmoidRateConfiguredBatchMatchesPythonGolden(t *testing.T) {
 	}
 }
 
+// TestSigmoidRateBatchRejectsInvalidContractAtomically checks that a refused run returns the
+// initial state and no trace.
 func TestSigmoidRateBatchRejectsInvalidContractAtomically(t *testing.T) {
 	initial := SigmoidRateNeuronState{R: 0.25, Tau: 10.0, Beta: 2.0, Theta: 1.0, Dt: 0.5}
 	trace, final, err := SimulateSigmoidRateTrace(initial, -1, 3.0)
@@ -94,6 +101,8 @@ func TestSigmoidRateBatchRejectsInvalidContractAtomically(t *testing.T) {
 	}
 }
 
+// TestSigmoidRateResetPreservesConfiguration checks that Reset clears the rate and keeps the
+// parameters.
 func TestSigmoidRateResetPreservesConfiguration(t *testing.T) {
 	state := SigmoidRateNeuronState{R: 0.25, Tau: 7.0, Beta: 2.5, Theta: -0.4, Dt: 0.2}
 	state.Reset()

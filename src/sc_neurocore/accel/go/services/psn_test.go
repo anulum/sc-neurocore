@@ -13,6 +13,8 @@ import (
 	"testing"
 )
 
+// TestPSNMatchesPaperEquationOracle compares potential and spikes of 32 steps bit for bit with the
+// weighted sum of the paper.
 func TestPSNMatchesPaperEquationOracle(t *testing.T) {
 	drive := make([]float64, 32)
 	for i := range drive {
@@ -48,6 +50,8 @@ func TestPSNMatchesPaperEquationOracle(t *testing.T) {
 	}
 }
 
+// TestPSNFiringNeverClearsHistoryAndThetaRightContinuous checks that a potential equal to the
+// threshold gives a spike and that a spike keeps the history.
 func TestPSNFiringNeverClearsHistoryAndThetaRightContinuous(t *testing.T) {
 	s := NewParallelSpikingNeuronWithKernel(1, 1.0)
 	if s.Step(1.0) != 1 {
@@ -58,6 +62,8 @@ func TestPSNFiringNeverClearsHistoryAndThetaRightContinuous(t *testing.T) {
 	}
 }
 
+// TestPSNInvalidInputRejectedAtomically checks that a current that is not finite is refused and
+// leaves potential and history as they were.
 func TestPSNInvalidInputRejectedAtomically(t *testing.T) {
 	s := NewParallelSpikingNeuron()
 	if _, err := s.TryStep(0.7); err != nil {
@@ -83,6 +89,8 @@ func TestPSNInvalidInputRejectedAtomically(t *testing.T) {
 	}
 }
 
+// TestPSNResetClearsHistoryOnly checks that Reset clears potential and history and keeps the
+// weights.
 func TestPSNResetClearsHistoryOnly(t *testing.T) {
 	s := NewParallelSpikingNeuron()
 	s.Step(1.0)
@@ -102,6 +110,7 @@ func TestPSNResetClearsHistoryOnly(t *testing.T) {
 	}
 }
 
+// TestSimulateParallelSpikingNeuron checks the length of a run and that it holds spikes.
 func TestSimulateParallelSpikingNeuron(t *testing.T) {
 	trace, spikes := SimulateParallelSpikingNeuron(20, 2.0)
 	if len(trace) != 20 {

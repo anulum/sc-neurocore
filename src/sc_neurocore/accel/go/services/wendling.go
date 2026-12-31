@@ -73,6 +73,8 @@ func finiteWendling(values ...float64) bool {
 	return true
 }
 
+// ValidateWendlingNeuron reports whether the state exists, all its values are finite, and all
+// parameters are positive, except C, which may be zero.
 func ValidateWendlingNeuron(s *WendlingNeuronState) bool {
 	if s == nil {
 		return false

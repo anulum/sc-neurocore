@@ -18,6 +18,7 @@ func spinnakerLIFReferenceStep(s *SpiNNakerLIFNeuronState, current float64) floa
 	return steady + (s.V-steady)*math.Exp(-s.Dt/s.TauM)
 }
 
+// TestSpiNNakerLIFStepMatchesExactFlow compares the voltage after one step with its closed form.
 func TestSpiNNakerLIFStepMatchesExactFlow(t *testing.T) {
 	state := NewSpiNNakerLIFNeuron()
 	want := spinnakerLIFReferenceStep(state, 10.0)
@@ -30,6 +31,8 @@ func TestSpiNNakerLIFStepMatchesExactFlow(t *testing.T) {
 	}
 }
 
+// TestSpiNNakerLIFRefractoryBlocksIntegration checks that the voltage is held while the refractory
+// counter runs down.
 func TestSpiNNakerLIFRefractoryBlocksIntegration(t *testing.T) {
 	state := NewSpiNNakerLIFNeuron()
 	state.RefracCount = 2.0
@@ -46,6 +49,8 @@ func TestSpiNNakerLIFRefractoryBlocksIntegration(t *testing.T) {
 	}
 }
 
+// TestSpiNNakerLIFRejectsInvalidCurrentWithoutMutation checks that a current that is no number
+// gives -1 and changes nothing.
 func TestSpiNNakerLIFRejectsInvalidCurrentWithoutMutation(t *testing.T) {
 	state := NewSpiNNakerLIFNeuron()
 	v0, refrac0 := state.V, state.RefracCount
@@ -57,6 +62,7 @@ func TestSpiNNakerLIFRejectsInvalidCurrentWithoutMutation(t *testing.T) {
 	}
 }
 
+// BenchmarkSpiNNakerLIFExactFlow measures one exact step and reports the spikes.
 func BenchmarkSpiNNakerLIFExactFlow(b *testing.B) {
 	state := NewSpiNNakerLIFNeuron()
 	spikes := 0

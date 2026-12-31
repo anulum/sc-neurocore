@@ -24,6 +24,8 @@ func configuredDPI() DPINeuronState {
 	}
 }
 
+// TestDPIOneStepMatchesCoupledEulerReference compares both currents after one Euler step with
+// recorded values.
 func TestDPIOneStepMatchesCoupledEulerReference(t *testing.T) {
 	state := NewDPINeuron()
 	spike, err := state.Step(5.0)
@@ -36,6 +38,8 @@ func TestDPIOneStepMatchesCoupledEulerReference(t *testing.T) {
 	}
 }
 
+// TestDPIThresholdAndRefractoryPulse checks that a threshold crossing resets the membrane current
+// and that the adaptation current grows during the refractory time.
 func TestDPIThresholdAndRefractoryPulse(t *testing.T) {
 	state := *NewDPINeuron()
 	state.IMem = 0.99
@@ -51,6 +55,8 @@ func TestDPIThresholdAndRefractoryPulse(t *testing.T) {
 	}
 }
 
+// TestDPIConfiguredAndEmptyContracts compares a run of 400 steps with recorded values and checks
+// that a run without steps returns the initial state.
 func TestDPIConfiguredAndEmptyContracts(t *testing.T) {
 	initial := configuredDPI()
 	trace, spikes, final, err := SimulateDPITrace(initial, 400, 5.0)
@@ -69,6 +75,8 @@ func TestDPIConfiguredAndEmptyContracts(t *testing.T) {
 	}
 }
 
+// TestDPICompletePacketCarriesAlignedStatesAndEvents checks that the four traces of a complete run
+// have equal lengths and that every event stands where the refractory time starts.
 func TestDPICompletePacketCarriesAlignedStatesAndEvents(t *testing.T) {
 	initial := configuredDPI()
 	iMem, iAHP, refractory, events, final, err :=
@@ -92,6 +100,8 @@ func TestDPICompletePacketCarriesAlignedStatesAndEvents(t *testing.T) {
 	}
 }
 
+// TestDPISimulateTraceMatchesFactoryEventVector compares the number of spikes at nine currents with
+// recorded values.
 func TestDPISimulateTraceMatchesFactoryEventVector(t *testing.T) {
 	cases := []struct {
 		current float64
@@ -111,6 +121,8 @@ func TestDPISimulateTraceMatchesFactoryEventVector(t *testing.T) {
 	}
 }
 
+// TestDPIInvalidAndOverflowContractsPreserveState checks that a current that is no number and a
+// step beyond the number range are refused and change nothing.
 func TestDPIInvalidAndOverflowContractsPreserveState(t *testing.T) {
 	invalid := *NewDPINeuron()
 	invalid.IGA = 0.0
@@ -137,6 +149,8 @@ func TestDPIInvalidAndOverflowContractsPreserveState(t *testing.T) {
 	}
 }
 
+// TestDPIRejectedTraceContractsEmitNoState checks that a refused run returns the initial state and
+// no trace.
 func TestDPIRejectedTraceContractsEmitNoState(t *testing.T) {
 	valid := *NewDPINeuron()
 	cases := []struct {
@@ -158,6 +172,8 @@ func TestDPIRejectedTraceContractsEmitNoState(t *testing.T) {
 	}
 }
 
+// TestDPIRejectedCompleteContractEmitsNoPacket checks that a complete run refused for its number
+// range returns the initial state and no traces.
 func TestDPIRejectedCompleteContractEmitsNoPacket(t *testing.T) {
 	initial := *NewDPINeuron()
 	initial.Tau = math.SmallestNonzeroFloat64
@@ -169,6 +185,8 @@ func TestDPIRejectedCompleteContractEmitsNoPacket(t *testing.T) {
 	}
 }
 
+// TestDPIResetPreservesParameters checks that Reset restores the three state variables and keeps
+// the parameters.
 func TestDPIResetPreservesParameters(t *testing.T) {
 	state := configuredDPI()
 	parameters := state
@@ -184,6 +202,8 @@ func TestDPIResetPreservesParameters(t *testing.T) {
 	}
 }
 
+// TestDPISustainedDriveAdapts checks that the intervals between spikes grow under a constant
+// current.
 func TestDPISustainedDriveAdapts(t *testing.T) {
 	state := NewDPINeuron()
 	steps := make([]int, 0, 16)
@@ -201,6 +221,7 @@ func TestDPISustainedDriveAdapts(t *testing.T) {
 	}
 }
 
+// BenchmarkDPICoupledEuler measures one Euler step at a current that makes the neuron fire.
 func BenchmarkDPICoupledEuler(b *testing.B) {
 	state := NewDPINeuron()
 	spikes := 0

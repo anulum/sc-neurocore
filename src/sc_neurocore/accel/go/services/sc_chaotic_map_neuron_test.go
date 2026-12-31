@@ -12,6 +12,8 @@ import (
 	"testing"
 )
 
+// TestSCChaoticMapRetainsTwoStateRecurrence compares both states after one step with the equations
+// written out in the test.
 func TestSCChaoticMapRetainsTwoStateRecurrence(t *testing.T) {
 	s := NewSCChaoticMapNeuron()
 	s.X = 0.4
@@ -26,6 +28,8 @@ func TestSCChaoticMapRetainsTwoStateRecurrence(t *testing.T) {
 	}
 }
 
+// TestSCChaoticMapRejectsNonFiniteInputAtomically checks that an input that is no number is refused
+// and changes nothing.
 func TestSCChaoticMapRejectsNonFiniteInputAtomically(t *testing.T) {
 	s := NewSCChaoticMapNeuron()
 	if _, err := s.Step(math.NaN()); err == nil {

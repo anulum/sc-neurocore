@@ -13,6 +13,7 @@ import (
 	"testing"
 )
 
+// TestPersistentNaNominalStep checks that one step gives no spike and a voltage near rest.
 func TestPersistentNaNominalStep(t *testing.T) {
 	state := NewPersistentNaNeuron()
 	if spike, err := state.TryStep(5.0); err != nil || spike != 0 {
@@ -23,6 +24,8 @@ func TestPersistentNaNominalStep(t *testing.T) {
 	}
 }
 
+// TestPersistentNaInvalidDriveIsAtomic checks that a current that is no number is refused and
+// changes nothing.
 func TestPersistentNaInvalidDriveIsAtomic(t *testing.T) {
 	state := NewPersistentNaNeuron()
 	before := *state
@@ -34,6 +37,8 @@ func TestPersistentNaInvalidDriveIsAtomic(t *testing.T) {
 	}
 }
 
+// TestPersistentNaInvalidConfigurationIsAtomic checks that a zero capacitance is refused and
+// changes nothing.
 func TestPersistentNaInvalidConfigurationIsAtomic(t *testing.T) {
 	state := NewPersistentNaNeuron()
 	state.CM = 0.0
@@ -46,6 +51,8 @@ func TestPersistentNaInvalidConfigurationIsAtomic(t *testing.T) {
 	}
 }
 
+// TestPersistentNaResetPreservesParameters checks that Reset restores voltage and gate and keeps
+// the parameters.
 func TestPersistentNaResetPreservesParameters(t *testing.T) {
 	state := NewPersistentNaNeuron()
 	state.GNap, state.V, state.P = 0.3, -80.0, 0.7

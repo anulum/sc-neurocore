@@ -2,7 +2,7 @@
   "entries": [
     {
       "cpu_model": "11th Gen Intel(R) Core(TM) i5-11600K @ 3.90GHz",
-      "currency": "current",
+      "currency": "reviewed",
       "isa_level": "unrecorded",
       "kernel": "adex_baseline_euler_simulate",
       "order": [
@@ -43,7 +43,7 @@
     },
     {
       "cpu_model": "11th Gen Intel(R) Core(TM) i5-11600K @ 3.90GHz",
-      "currency": "current",
+      "currency": "reviewed",
       "isa_level": "unrecorded",
       "kernel": "jansen_rit_euler_batch",
       "order": [
@@ -75,7 +75,7 @@
     },
     {
       "cpu_model": "11th Gen Intel(R) Core(TM) i5-11600K @ 3.90GHz",
-      "currency": "current",
+      "currency": "reviewed",
       "isa_level": "unrecorded",
       "kernel": "wong_wang_euler_ou_batch",
       "order": [

@@ -13,6 +13,8 @@ import (
 	"testing"
 )
 
+// TestGolgiCellInvalidCurrentPreservesState checks that a current that is not finite changes
+// nothing.
 func TestGolgiCellInvalidCurrentPreservesState(t *testing.T) {
 	cell := NewGolgiCell()
 	for i := 0; i < 10; i++ {
@@ -34,6 +36,8 @@ func TestGolgiCellInvalidCurrentPreservesState(t *testing.T) {
 	}
 }
 
+// TestGolgiCellExcessCurrentPreservesState checks that a current far beyond the physical range
+// changes nothing.
 func TestGolgiCellExcessCurrentPreservesState(t *testing.T) {
 	cell := NewGolgiCell()
 	before := *cell
@@ -46,6 +50,8 @@ func TestGolgiCellExcessCurrentPreservesState(t *testing.T) {
 	}
 }
 
+// TestGolgiCellAllCurrentsBoundedAndCalciumActive checks that a driven cell fires and gathers
+// calcium while gates and voltage stay in their ranges.
 func TestGolgiCellAllCurrentsBoundedAndCalciumActive(t *testing.T) {
 	cell := NewGolgiCell()
 	baselineCa := cell.Ca

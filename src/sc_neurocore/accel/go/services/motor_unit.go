@@ -50,10 +50,13 @@ func NewMotorUnit() *MotorUnitState {
 	}
 }
 
+// NewSlowMotorUnit returns a slow unit, which has the default parameters of NewMotorUnit.
 func NewSlowMotorUnit() *MotorUnitState {
 	return NewMotorUnit()
 }
 
+// NewFastMotorUnit returns a fast unit: shorter membrane, adaptation and twitch time constants,
+// more adaptation and a larger twitch.
 func NewFastMotorUnit() *MotorUnitState {
 	unit := NewMotorUnit()
 	unit.TauM = 6.0

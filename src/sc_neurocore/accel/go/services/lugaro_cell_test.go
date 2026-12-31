@@ -24,6 +24,8 @@ func assertLugaroClose(t *testing.T, name string, got float64, want float64) {
 	}
 }
 
+// TestLugaroCellStepPreservesBoundsAndAdaptation checks that voltage and adaptation stay in their
+// ranges for 200 steps.
 func TestLugaroCellStepPreservesBoundsAndAdaptation(t *testing.T) {
 	cell := NewLugaroCell()
 
@@ -42,6 +44,7 @@ func TestLugaroCellStepPreservesBoundsAndAdaptation(t *testing.T) {
 	}
 }
 
+// TestLugaroCellSerotoninRaisesFiring checks that serotonin never lowers the number of spikes.
 func TestLugaroCellSerotoninRaisesFiring(t *testing.T) {
 	without := NewLugaroCell()
 	with := NewLugaroCell()
@@ -59,6 +62,7 @@ func TestLugaroCellSerotoninRaisesFiring(t *testing.T) {
 	}
 }
 
+// TestLugaroCellInvalidDrivePreservesState checks that a current that is no number changes nothing.
 func TestLugaroCellInvalidDrivePreservesState(t *testing.T) {
 	cell := NewLugaroCell()
 	beforeV := cell.V
@@ -72,6 +76,8 @@ func TestLugaroCellInvalidDrivePreservesState(t *testing.T) {
 	}
 }
 
+// TestLugaroCellCorruptedStatePreservesState checks that an adaptation that is no number stops the
+// step.
 func TestLugaroCellCorruptedStatePreservesState(t *testing.T) {
 	cell := NewLugaroCell()
 	cell.Adapt = math.NaN()
@@ -86,6 +92,8 @@ func TestLugaroCellCorruptedStatePreservesState(t *testing.T) {
 	}
 }
 
+// TestLugaroCellInvalidVoltagePreservesState checks that a voltage outside its range stops the step
+// and changes nothing.
 func TestLugaroCellInvalidVoltagePreservesState(t *testing.T) {
 	cell := NewLugaroCell()
 	cell.V = 60.1
@@ -100,6 +108,8 @@ func TestLugaroCellInvalidVoltagePreservesState(t *testing.T) {
 	}
 }
 
+// TestLugaroCellClosedFormMembraneAndAdaptationRelaxation compares voltage and adaptation after a
+// step without input with their closed forms.
 func TestLugaroCellClosedFormMembraneAndAdaptationRelaxation(t *testing.T) {
 	cell := NewLugaroCell()
 	cell.V = -56.0

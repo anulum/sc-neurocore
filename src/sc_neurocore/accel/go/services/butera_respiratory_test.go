@@ -62,6 +62,8 @@ func buteraReferenceRK4(cell ButeraRespiratoryNeuronState, current float64) bute
 	}
 }
 
+// TestButeraRespiratoryMatchesIndependentRK4 compares one step with a Runge-Kutta step written out
+// in the test.
 func TestButeraRespiratoryMatchesIndependentRK4(t *testing.T) {
 	cell := NewButeraRespiratoryNeuron()
 	cell.V = -48.0
@@ -82,6 +84,8 @@ func TestButeraRespiratoryMatchesIndependentRK4(t *testing.T) {
 	}
 }
 
+// TestButeraRespiratoryInvalidCurrentPreservesState checks that a current that is no number is
+// refused and changes nothing.
 func TestButeraRespiratoryInvalidCurrentPreservesState(t *testing.T) {
 	cell := NewButeraRespiratoryNeuron()
 	before := *cell
@@ -93,6 +97,8 @@ func TestButeraRespiratoryInvalidCurrentPreservesState(t *testing.T) {
 	}
 }
 
+// TestSCUnitCapacitanceRespiratoryRetainsHistoricalProfile checks the parameters of the project's
+// variant with unit capacitance and its five spikes in 20,000 steps.
 func TestSCUnitCapacitanceRespiratoryRetainsHistoricalProfile(t *testing.T) {
 	cell := NewSCUnitCapacitanceRespiratoryNeuron()
 	if cell.Capacitance != 1.0 || cell.ESyn != -10.0 {
@@ -111,6 +117,7 @@ func TestSCUnitCapacitanceRespiratoryRetainsHistoricalProfile(t *testing.T) {
 	}
 }
 
+// BenchmarkButeraRespiratoryRK4 measures one step of the published model and reports the spikes.
 func BenchmarkButeraRespiratoryRK4(b *testing.B) {
 	cell := NewButeraRespiratoryNeuron()
 	spikes := 0
@@ -126,6 +133,8 @@ func BenchmarkButeraRespiratoryRK4(b *testing.B) {
 	b.ReportMetric(float64(spikes), "spikes")
 }
 
+// BenchmarkSCUnitCapacitanceRespiratoryRK4 measures one step of the variant with unit capacitance
+// and reports the spikes.
 func BenchmarkSCUnitCapacitanceRespiratoryRK4(b *testing.B) {
 	cell := NewSCUnitCapacitanceRespiratoryNeuron()
 	spikes := 0

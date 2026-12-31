@@ -90,7 +90,10 @@ func SimulateResonateAndFireNeuron(nSteps int, iExt float64) ([]float64, int) {
 }
 
 var (
-	ErrResonateAndFireInvalidState    = errors.New("resonate-and-fire state/current must be finite and well-formed")
+	// ErrResonateAndFireInvalidState reports a state, parameter or current outside the accepted
+	// range.
+	ErrResonateAndFireInvalidState = errors.New("resonate-and-fire state/current must be finite and well-formed")
+	// ErrResonateAndFireNonFiniteUpdate reports a step whose result is not a finite number.
 	ErrResonateAndFireNonFiniteUpdate = errors.New("resonate-and-fire exact-flow update became non-finite")
 )
 

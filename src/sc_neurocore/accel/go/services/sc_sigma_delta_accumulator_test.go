@@ -9,6 +9,8 @@ package services
 
 import "testing"
 
+// TestSCSigmaDeltaSignedRecurrence checks that a positive and a negative input each give one event
+// of their sign and take one threshold from the sum.
 func TestSCSigmaDeltaSignedRecurrence(t *testing.T) {
 	s := NewSCSigmaDeltaAccumulator()
 	e, err := s.Step(3.25)

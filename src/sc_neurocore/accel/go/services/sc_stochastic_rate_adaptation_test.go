@@ -28,6 +28,8 @@ func scStochasticRateAdaptationReference(s SCStochasticRateAdaptationNeuronState
 	return nextA, probability
 }
 
+// TestSCStochasticRateAdaptationRK4CandidateMatchesReference compares the adaptation and the spike
+// probability of one step with the equations written out in the test.
 func TestSCStochasticRateAdaptationRK4CandidateMatchesReference(t *testing.T) {
 	s := NewSCStochasticRateAdaptationNeuron()
 	s.A = 0.35
@@ -48,6 +50,8 @@ func TestSCStochasticRateAdaptationRK4CandidateMatchesReference(t *testing.T) {
 	}
 }
 
+// TestSCStochasticRateAdaptationStepCommitsRK4Candidate checks that a step takes over the
+// Runge-Kutta value of the adaptation.
 func TestSCStochasticRateAdaptationStepCommitsRK4Candidate(t *testing.T) {
 	s := NewSCStochasticRateAdaptationNeuron()
 	s.A = 0.25
@@ -62,6 +66,8 @@ func TestSCStochasticRateAdaptationStepCommitsRK4Candidate(t *testing.T) {
 	}
 }
 
+// TestSCStochasticRateAdaptationInvalidRuntimeInputPreservesState checks that a current that is no
+// number changes nothing.
 func TestSCStochasticRateAdaptationInvalidRuntimeInputPreservesState(t *testing.T) {
 	s := NewSCStochasticRateAdaptationNeuron()
 	s.A = 0.5
@@ -74,6 +80,8 @@ func TestSCStochasticRateAdaptationInvalidRuntimeInputPreservesState(t *testing.
 	}
 }
 
+// TestSCStochasticRateAdaptationInvalidCandidatePreservesState checks that a step beyond the number
+// range changes nothing.
 func TestSCStochasticRateAdaptationInvalidCandidatePreservesState(t *testing.T) {
 	s := NewSCStochasticRateAdaptationNeuron()
 	s.A = 0.5
@@ -89,6 +97,7 @@ func TestSCStochasticRateAdaptationInvalidCandidatePreservesState(t *testing.T) 
 	}
 }
 
+// BenchmarkSCStochasticRateAdaptationStep measures one step with a fixed random number.
 func BenchmarkSCStochasticRateAdaptationStep(b *testing.B) {
 	s := NewSCStochasticRateAdaptationNeuron()
 	s.Rng = 0.5

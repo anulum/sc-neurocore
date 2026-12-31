@@ -6,6 +6,8 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Go Extended Services (bioware, datasets, model zoo)
 
+// Package main holds the services for sensor streams, recorded spike events and a register of
+// trained models.
 package main
 
 import (
@@ -20,6 +22,7 @@ import (
 // §11  Bioware Real-Time Bridge
 // ============================================================
 
+// BioSensorReading is one sample of one electrode channel with its time and quality mark.
 type BioSensorReading struct {
 	Timestamp uint64
 	ChannelID uint16
@@ -27,6 +30,7 @@ type BioSensorReading struct {
 	Quality   uint8
 }
 
+// BiowareStream keeps the last readings of all channels and counts those it received and dropped.
 type BiowareStream struct {
 	mu       sync.RWMutex
 	buffer   []BioSensorReading
@@ -35,6 +39,7 @@ type BiowareStream struct {
 	received uint64
 }
 
+// NewBiowareStream returns a stream that keeps bufferSize readings.
 func NewBiowareStream(bufferSize int) *BiowareStream {
 	return &BiowareStream{
 		buffer:  make([]BioSensorReading, 0, bufferSize),
@@ -42,6 +47,7 @@ func NewBiowareStream(bufferSize int) *BiowareStream {
 	}
 }
 
+// Ingest adds a reading and drops the oldest one when the buffer is full. It always returns true.
 func (bs *BiowareStream) Ingest(reading BioSensorReading) bool {
 	bs.mu.Lock()
 	defer bs.mu.Unlock()
@@ -54,6 +60,8 @@ func (bs *BiowareStream) Ingest(reading BioSensorReading) bool {
 	return true
 }
 
+// LFPPower returns the root mean square of the last windowSize values of a channel, or 0 when it
+// has none. Despite the name the mean square is not the result.
 func (bs *BiowareStream) LFPPower(channelID uint16, windowSize int) float64 {
 	bs.mu.RLock()
 	defer bs.mu.RUnlock()
@@ -71,6 +79,8 @@ func (bs *BiowareStream) LFPPower(channelID uint16, windowSize int) float64 {
 	return math.Sqrt(power)
 }
 
+// BurstDetect reports whether the last minCount values of a channel, without a gap, are all above
+// the threshold.
 func (bs *BiowareStream) BurstDetect(channelID uint16, threshold float32, minCount int) bool {
 	bs.mu.RLock()
 	defer bs.mu.RUnlock()
@@ -87,6 +97,7 @@ func (bs *BiowareStream) BurstDetect(channelID uint16, threshold float32, minCou
 	return count >= minCount
 }
 
+// Stats returns how many readings were received and how many of them were dropped.
 func (bs *BiowareStream) Stats() (received, dropped uint64) {
 	bs.mu.RLock()
 	defer bs.mu.RUnlock()
@@ -97,21 +108,26 @@ func (bs *BiowareStream) Stats() (received, dropped uint64) {
 // §12  Dataset Loader (concurrent spike file parser)
 // ============================================================
 
+// SpikeEvent is one spike of a recording: the neuron, the time and the polarity.
 type SpikeEvent struct {
 	NeuronID  uint32
 	Timestamp float64
 	Polarity  int8
 }
 
+// DatasetLoader collects the spike events of a recording and may be used by several goroutines.
 type DatasetLoader struct {
 	mu     sync.RWMutex
 	events []SpikeEvent
 }
 
+// NewDatasetLoader returns a loader without events.
 func NewDatasetLoader() *DatasetLoader {
 	return &DatasetLoader{}
 }
 
+// ParseBinaryChunk adds the events of big-endian records of 13 bytes, the neuron, the time and the
+// polarity, and returns their number. Bytes after the last whole record are ignored.
 func (dl *DatasetLoader) ParseBinaryChunk(data []byte) int {
 	dl.mu.Lock()
 	defer dl.mu.Unlock()
@@ -129,12 +145,14 @@ func (dl *DatasetLoader) ParseBinaryChunk(data []byte) int {
 	return count
 }
 
+// Count returns the number of events.
 func (dl *DatasetLoader) Count() int {
 	dl.mu.RLock()
 	defer dl.mu.RUnlock()
 	return len(dl.events)
 }
 
+// FilterByNeuron returns the events of one neuron in the order of the recording.
 func (dl *DatasetLoader) FilterByNeuron(neuronID uint32) []SpikeEvent {
 	dl.mu.RLock()
 	defer dl.mu.RUnlock()
@@ -151,6 +169,7 @@ func (dl *DatasetLoader) FilterByNeuron(neuronID uint32) []SpikeEvent {
 // §13  Model Zoo Registry
 // ============================================================
 
+// ModelEntry describes a trained model: its name, version, accuracy and number of parameters.
 type ModelEntry struct {
 	Name       string  `json:"name"`
 	Version    string  `json:"version"`
@@ -158,21 +177,25 @@ type ModelEntry struct {
 	Parameters int     `json:"parameters"`
 }
 
+// ModelZoo is a register of models by name and may be used by several goroutines.
 type ModelZoo struct {
 	mu     sync.RWMutex
 	models map[string]ModelEntry
 }
 
+// NewModelZoo returns an empty register.
 func NewModelZoo() *ModelZoo {
 	return &ModelZoo{models: make(map[string]ModelEntry)}
 }
 
+// Register adds a model or replaces the one of the same name.
 func (mz *ModelZoo) Register(entry ModelEntry) {
 	mz.mu.Lock()
 	defer mz.mu.Unlock()
 	mz.models[entry.Name] = entry
 }
 
+// Get returns the model of a name and whether there is one.
 func (mz *ModelZoo) Get(name string) (ModelEntry, bool) {
 	mz.mu.RLock()
 	defer mz.mu.RUnlock()
@@ -180,6 +203,7 @@ func (mz *ModelZoo) Get(name string) (ModelEntry, bool) {
 	return m, ok
 }
 
+// List returns all models in no fixed order.
 func (mz *ModelZoo) List() []ModelEntry {
 	mz.mu.RLock()
 	defer mz.mu.RUnlock()
@@ -190,6 +214,8 @@ func (mz *ModelZoo) List() []ModelEntry {
 	return result
 }
 
+// BestModel returns the model with the highest accuracy, or an empty entry when no accuracy is
+// above zero.
 func (mz *ModelZoo) BestModel() ModelEntry {
 	mz.mu.RLock()
 	defer mz.mu.RUnlock()

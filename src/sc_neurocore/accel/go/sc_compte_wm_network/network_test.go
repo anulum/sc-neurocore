@@ -28,6 +28,8 @@ func zeroInputs() ([]float64, []uint64, []uint64) {
 	return make([]float64, NExcitatory), make([]uint64, NExcitatory), make([]uint64, NInhibitory)
 }
 
+// TestFixedPopulationsAndCounterFixture checks the sizes of both populations and which neurons get
+// an input event for a fixed seed and counter.
 func TestFixedPopulationsAndCounterFixture(t *testing.T) {
 	network := newTestNetwork(t, DefaultSpec(), nil)
 	if len(network.State.VExcMV) != NExcitatory || len(network.State.VInhMV) != NInhibitory {
@@ -48,6 +50,8 @@ func TestFixedPopulationsAndCounterFixture(t *testing.T) {
 	}
 }
 
+// TestIsolatedImpulseMatchesPreservedScalarCell compares one neuron of the network after a single
+// input event with the model of the single cell.
 func TestIsolatedImpulseMatchesPreservedScalarCell(t *testing.T) {
 	network := newTestNetwork(t, DefaultSpec(), nil)
 	current, exc, inh := zeroInputs()
@@ -69,6 +73,8 @@ func TestIsolatedImpulseMatchesPreservedScalarCell(t *testing.T) {
 	}
 }
 
+// TestRecurrentFFTParityAnchor compares the recurrent input that the network computes by a Fourier
+// transform with recorded values.
 func TestRecurrentFFTParityAnchor(t *testing.T) {
 	state := NewState()
 	for index := range state.VExcMV {
@@ -92,6 +98,8 @@ func TestRecurrentFFTParityAnchor(t *testing.T) {
 	}
 }
 
+// TestDeterministicReceiptsAndSeedSeparation checks that equal seeds give equal digests of input,
+// spikes and state, and that another seed gives others.
 func TestDeterministicReceiptsAndSeedSeparation(t *testing.T) {
 	first, err := newTestNetwork(t, DefaultSpec(), nil).Run(0.1, nil, 0.1)
 	if err != nil {
@@ -116,6 +124,8 @@ func TestDeterministicReceiptsAndSeedSeparation(t *testing.T) {
 	}
 }
 
+// TestFullPopulationStimulusAndRefractory drives every excitatory neuron to one spike and checks
+// the reset and the refractory hold of the next step.
 func TestFullPopulationStimulusAndRefractory(t *testing.T) {
 	network := newTestNetwork(t, DefaultSpec(), nil)
 	stimulus := Stimulus{StartMS: 0, DurationMS: DtMS, CurrentPA: 600000, Kind: "global_current"}
@@ -142,6 +152,8 @@ func TestFullPopulationStimulusAndRefractory(t *testing.T) {
 	}
 }
 
+// TestInvalidInputIsAtomic checks that a current that is no number and an input of the wrong length
+// are refused and leave the state as it was.
 func TestInvalidInputIsAtomic(t *testing.T) {
 	network := newTestNetwork(t, DefaultSpec(), nil)
 	before, _ := StateSHA256(network.State)

@@ -13,6 +13,8 @@ import (
 	"math"
 )
 
+// BalancedResonateAndFireNeuronState holds the oscillator (X, Y), the refractory variable Q and the
+// parameters of a balanced resonate-and-fire neuron.
 type BalancedResonateAndFireNeuronState struct {
 	X         float64
 	Y         float64
@@ -24,6 +26,8 @@ type BalancedResonateAndFireNeuronState struct {
 	Dt        float64
 }
 
+// NewBalancedResonateAndFireNeuron returns a neuron at rest with omega = 10, damping offset 1,
+// threshold 1, gamma = 0.9 and a timestep of 0.01.
 func NewBalancedResonateAndFireNeuron() *BalancedResonateAndFireNeuronState {
 	return &BalancedResonateAndFireNeuronState{
 		X:         0.0,
@@ -37,6 +41,9 @@ func NewBalancedResonateAndFireNeuron() *BalancedResonateAndFireNeuronState {
 	}
 }
 
+// BalancedRFSustainOscillationBoundary returns the damping at which the explicit Euler step neither
+// shrinks nor grows the oscillation. It refuses values that are not finite and positive, and a
+// product dt * omega above 1.
 func BalancedRFSustainOscillationBoundary(omega float64, dt float64) (float64, error) {
 	if dt <= 0.0 || math.IsNaN(dt) || math.IsInf(dt, 0) {
 		return 0.0, errors.New("dt must be finite and positive")
@@ -51,6 +58,7 @@ func BalancedRFSustainOscillationBoundary(omega float64, dt float64) (float64, e
 	return (-1.0 + math.Sqrt(math.Max(0.0, 1.0-scaled*scaled))) / dt, nil
 }
 
+// Validate returns an error that names the first parameter or state variable outside its range.
 func (s *BalancedResonateAndFireNeuronState) Validate() error {
 	if _, err := BalancedRFSustainOscillationBoundary(s.Omega, s.Dt); err != nil {
 		return err
@@ -71,6 +79,7 @@ func (s *BalancedResonateAndFireNeuronState) Validate() error {
 	return nil
 }
 
+// Damping returns the present damping: the boundary of sustained oscillation less the offset and Q.
 func (s *BalancedResonateAndFireNeuronState) Damping() (float64, error) {
 	if err := s.Validate(); err != nil {
 		return 0.0, err
@@ -79,10 +88,13 @@ func (s *BalancedResonateAndFireNeuronState) Damping() (float64, error) {
 	return pOmega - s.BOffset - s.Q, nil
 }
 
+// DynamicThreshold returns the threshold raised by the refractory variable Q.
 func (s *BalancedResonateAndFireNeuronState) DynamicThreshold() float64 {
 	return s.Threshold + s.Q
 }
 
+// Step advances the neuron by one explicit Euler step and returns 1 for a spike, otherwise 0. A
+// state that Validate refuses stays as it is.
 func (s *BalancedResonateAndFireNeuronState) Step(current float64) (int, error) {
 	if err := s.Validate(); err != nil {
 		return 0, err
@@ -103,6 +115,8 @@ func (s *BalancedResonateAndFireNeuronState) Step(current float64) (int, error) 
 	return spike, nil
 }
 
+// SimulateBalancedResonateAndFireNeuron runs a new neuron for nSteps with a constant current and
+// returns the trace of X and the number of spikes. It stops at the first refused step.
 func SimulateBalancedResonateAndFireNeuron(nSteps int, current float64) ([]float64, int, error) {
 	s := NewBalancedResonateAndFireNeuron()
 	trace := make([]float64, nSteps)

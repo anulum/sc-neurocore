@@ -13,6 +13,8 @@ import (
 	"testing"
 )
 
+// TestNMDASourceAnchorAndAtomicFailure compares the voltage after one step with a recorded value
+// and checks that a current that is no number changes nothing.
 func TestNMDASourceAnchorAndAtomicFailure(t *testing.T) {
 	state := NewNMDANeuron()
 	event, err := state.TryStep(0.3)
@@ -25,6 +27,8 @@ func TestNMDASourceAnchorAndAtomicFailure(t *testing.T) {
 	}
 }
 
+// TestSCWBNMDARetainedAnchor compares voltage and synapse of the project's variant after one step
+// with recorded values.
 func TestSCWBNMDARetainedAnchor(t *testing.T) {
 	state := NewSCWBNMDAMagnesiumBlockNeuron()
 	event, err := state.TryStep(5)
@@ -34,6 +38,7 @@ func TestSCWBNMDARetainedAnchor(t *testing.T) {
 	}
 }
 
+// BenchmarkNMDASourceRK2 measures one second-order Runge-Kutta step of the published model.
 func BenchmarkNMDASourceRK2(b *testing.B) {
 	state := NewNMDANeuron()
 	for i := 0; i < b.N; i++ {
@@ -41,6 +46,7 @@ func BenchmarkNMDASourceRK2(b *testing.B) {
 	}
 }
 
+// BenchmarkSCWBNMDAMagnesiumBlock measures one step of the project's variant with its substeps.
 func BenchmarkSCWBNMDAMagnesiumBlock(b *testing.B) {
 	state := NewSCWBNMDAMagnesiumBlockNeuron()
 	for i := 0; i < b.N; i++ {

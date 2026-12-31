@@ -14,6 +14,8 @@ import (
 	"testing"
 )
 
+// TestEncodeSpikePacketStoresIEEECRC32 checks the length of an encoded packet and the checksum in
+// its last four bytes.
 func TestEncodeSpikePacketStoresIEEECRC32(t *testing.T) {
 	packet := SpikePacket{
 		Timestamp: 0x0102030405060708,
@@ -35,6 +37,8 @@ func TestEncodeSpikePacketStoresIEEECRC32(t *testing.T) {
 	}
 }
 
+// TestDecodeSpikePacketCheckedRejectsCorruptCRC checks that a packet with one changed bit is
+// refused.
 func TestDecodeSpikePacketCheckedRejectsCorruptCRC(t *testing.T) {
 	packet := SpikePacket{
 		Timestamp: 123,
@@ -52,6 +56,8 @@ func TestDecodeSpikePacketCheckedRejectsCorruptCRC(t *testing.T) {
 	}
 }
 
+// TestDecodeSpikePacketCheckedRejectsWrongLength checks that a packet that is one byte short is
+// refused.
 func TestDecodeSpikePacketCheckedRejectsWrongLength(t *testing.T) {
 	if _, err := DecodeSpikePacketChecked(make([]byte, 27)); err == nil {
 		t.Fatal("DecodeSpikePacketChecked accepted a short frame")

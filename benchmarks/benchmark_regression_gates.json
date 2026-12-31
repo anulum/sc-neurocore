@@ -2610,7 +2610,7 @@
         "protocol.warmups": 2,
         "schema_version": "sc-neurocore.evo-substrate-multilang-benchmark.v2",
         "source.source_file_count": 42,
-        "source.source_sha256": "62a03f9da555a7d938f598c509fc047baec98821434a018e48d9c94c3a8ab338",
+        "source.source_sha256": "0cccf82f2ef3750c027e5297538ab533fb378e8b5bb0882df0e1e0c41625d276",
         "unavailable": []
       },
       "id": "evo-substrate-five-language-local-diagnostics",

@@ -10,6 +10,7 @@ package services
 
 import "testing"
 
+// TestBertramPhantomFourStateDefaults compares the default state with that of the authors' program.
 func TestBertramPhantomFourStateDefaults(t *testing.T) {
 	state := NewBertramPhantom()
 	if !state.valid() || state.V != -43 || state.N != 0.03 || state.S2 != 0.434 || state.CM != 4524 {
@@ -17,6 +18,8 @@ func TestBertramPhantomFourStateDefaults(t *testing.T) {
 	}
 }
 
+// TestBertramPhantomDynamicPotassiumGate compares all four state variables after one step with
+// recorded values.
 func TestBertramPhantomDynamicPotassiumGate(t *testing.T) {
 	state := NewBertramPhantom()
 	if event := state.Step(0); event != 0 {
@@ -32,6 +35,7 @@ func TestBertramPhantomDynamicPotassiumGate(t *testing.T) {
 	}
 }
 
+// BenchmarkBertramPhantomSourceRK4 measures one Runge-Kutta step without a current.
 func BenchmarkBertramPhantomSourceRK4(b *testing.B) {
 	state := NewBertramPhantom()
 	b.ResetTimer()

@@ -13,6 +13,7 @@ import (
 	"testing"
 )
 
+// TestTTypeNominalStep compares voltage and inactivation after one step with recorded values.
 func TestTTypeNominalStep(t *testing.T) {
 	state := NewTTypeCaNeuron()
 	if spike, err := state.TryStep(5.0); err != nil || spike != 0 {
@@ -26,6 +27,8 @@ func TestTTypeNominalStep(t *testing.T) {
 	}
 }
 
+// TestTTypeInvalidDriveIsAtomic checks that a current that is not finite is refused and changes
+// nothing.
 func TestTTypeInvalidDriveIsAtomic(t *testing.T) {
 	state := NewTTypeCaNeuron()
 	before := *state
@@ -43,6 +46,8 @@ func TestTTypeInvalidDriveIsAtomic(t *testing.T) {
 	}
 }
 
+// TestTTypeInvalidConfigurationIsAtomic checks that a zero capacitance is refused and changes
+// nothing.
 func TestTTypeInvalidConfigurationIsAtomic(t *testing.T) {
 	state := NewTTypeCaNeuron()
 	state.CM = 0.0
@@ -55,6 +60,8 @@ func TestTTypeInvalidConfigurationIsAtomic(t *testing.T) {
 	}
 }
 
+// TestTTypeSpikeCollapsesInactivation checks that the inactivation gate is below its resting value
+// after the first spike.
 func TestTTypeSpikeCollapsesInactivation(t *testing.T) {
 	state := NewTTypeCaNeuron()
 	fired := 0
@@ -73,6 +80,8 @@ func TestTTypeSpikeCollapsesInactivation(t *testing.T) {
 	}
 }
 
+// TestTTypeResetPreservesParameters checks that Reset restores voltage and gate and keeps the
+// parameters.
 func TestTTypeResetPreservesParameters(t *testing.T) {
 	state := NewTTypeCaNeuron()
 	state.GT, state.V, state.S = 0.5, -30.0, 0.2

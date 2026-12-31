@@ -63,6 +63,7 @@ func (s *SigmoidRateNeuronState) Step(iExt float64) (float64, error) {
 	return nextR, nil
 }
 
+// Reset sets the rate to zero and keeps the parameters.
 func (s *SigmoidRateNeuronState) Reset() {
 	s.R = 0.0
 }
@@ -103,8 +104,12 @@ func SimulateSigmoidRateNeuron(nSteps int, iExt float64) ([]float64, int) {
 }
 
 var (
-	ErrSigmoidRateInvalidState     = errors.New("sigmoid-rate state/current must be finite and well-formed")
-	ErrSigmoidRateNonFiniteUpdate  = errors.New("sigmoid-rate exact relaxation update became non-finite or left [0,1]")
+	// ErrSigmoidRateInvalidState reports a state, parameter or current outside the accepted range.
+	ErrSigmoidRateInvalidState = errors.New("sigmoid-rate state/current must be finite and well-formed")
+	// ErrSigmoidRateNonFiniteUpdate reports a rate that is not a finite number in [0, 1] after the
+	// step.
+	ErrSigmoidRateNonFiniteUpdate = errors.New("sigmoid-rate exact relaxation update became non-finite or left [0,1]")
+	// ErrSigmoidRateInvalidStepCount reports a negative number of steps.
 	ErrSigmoidRateInvalidStepCount = errors.New("sigmoid-rate step count must be non-negative")
 )
 

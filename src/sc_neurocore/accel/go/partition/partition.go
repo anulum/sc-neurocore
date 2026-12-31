@@ -15,6 +15,8 @@
 // (`for i in 0..P: for v in snapshot(parts[i])`), same gain
 // comparison, same move semantics. Returns total moves performed.
 
+// Package main exports the Kernighan-Lin refinement of a network partition through a C shared
+// library.
 package main
 
 /*

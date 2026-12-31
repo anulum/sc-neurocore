@@ -6,6 +6,8 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Go C-shared batch mirror for the MPR mean field
 
+// Package main exports batches of the Montbrió-Pazó-Roxin mean field of a theta-neuron population
+// through a C shared library.
 package main
 
 /*

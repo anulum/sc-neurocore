@@ -220,8 +220,12 @@ func SimulateDPIComplete(
 }
 
 var (
+	// ErrDPIInvalidState reports a state, parameter or current outside the physical range of the
+	// circuit.
 	ErrDPIInvalidState = errors.New(
 		"DPI state/current must be finite and inside the physical current domain",
 	)
+	// ErrDPINonFiniteUpdate reports an Euler step whose result leaves the physical range of the
+	// circuit.
 	ErrDPINonFiniteUpdate = errors.New("DPI Euler update left the physical current domain")
 )

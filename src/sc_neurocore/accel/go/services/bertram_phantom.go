@@ -10,6 +10,8 @@ package services
 
 import "math"
 
+// BertramPhantomState holds the voltage, the potassium gate and the two slow variables of the
+// phantom burster of Bertram et al. (2000), with its parameters.
 type BertramPhantomState struct {
 	V, N, S1, S2                          float64
 	LambdaN, GCa, GK, GS1, GS2, GL        float64
@@ -18,6 +20,7 @@ type BertramPhantomState struct {
 	TauNBar, TauS1, TauS2, Dt, VThreshold float64
 }
 
+// NewBertramPhantom returns the burster with the default parameters and a timestep of 0.5 ms.
 func NewBertramPhantom() *BertramPhantomState {
 	return &BertramPhantomState{
 		V: -43, N: 0.03, S1: 0.1, S2: 0.434, LambdaN: 1.1,
@@ -74,6 +77,9 @@ func (s *BertramPhantomState) valid() bool {
 		s.TauNBar > 0 && s.TauS1 > 0 && s.TauS2 > 0 && s.Dt > 0
 }
 
+// Step advances the burster by one Runge-Kutta step. It returns 1 when the voltage crosses
+// VThreshold from below, 0 when it does not, and -1 with the state unchanged when the step is
+// refused.
 func (s *BertramPhantomState) Step(current float64) int {
 	if !s.valid() || math.IsNaN(current) || math.IsInf(current, 0) {
 		return -1
@@ -104,6 +110,8 @@ func (s *BertramPhantomState) Step(current float64) int {
 	return 0
 }
 
+// SimulateBertramPhantom runs a new burster with a constant current and returns the voltage trace
+// and the number of threshold crossings.
 func SimulateBertramPhantom(steps int, current float64) ([]float64, int) {
 	state := NewBertramPhantom()
 	trace := make([]float64, steps)

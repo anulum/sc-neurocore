@@ -13,6 +13,8 @@ import (
 	"testing"
 )
 
+// TestDendriticNMDACrossBackendAnchor checks the 266 spikes in 20,000 steps that every language of
+// the project gives.
 func TestDendriticNMDACrossBackendAnchor(t *testing.T) {
 	state := NewDendriticNMDANeuron()
 	spikes := 0
@@ -62,6 +64,8 @@ func TestDendriticNMDACoincidenceDetection(t *testing.T) {
 	}
 }
 
+// TestDendriticNMDAInvalidInputPreservesState checks that an infinite current and negative
+// glutamate change nothing.
 func TestDendriticNMDAInvalidInputPreservesState(t *testing.T) {
 	state := NewDendriticNMDANeuron()
 	for i := 0; i < 10; i++ {
@@ -82,6 +86,8 @@ func TestDendriticNMDAInvalidInputPreservesState(t *testing.T) {
 	}
 }
 
+// TestDendriticNMDAInvalidConfigurationPreservesState checks that a zero time constant stops the
+// step and changes nothing.
 func TestDendriticNMDAInvalidConfigurationPreservesState(t *testing.T) {
 	state := NewDendriticNMDANeuron()
 	for i := 0; i < 10; i++ {
@@ -97,6 +103,7 @@ func TestDendriticNMDAInvalidConfigurationPreservesState(t *testing.T) {
 	}
 }
 
+// BenchmarkDendriticNMDARK4 measures one Runge-Kutta step and reports the spikes.
 func BenchmarkDendriticNMDARK4(b *testing.B) {
 	state := NewDendriticNMDANeuron()
 	spikes := 0

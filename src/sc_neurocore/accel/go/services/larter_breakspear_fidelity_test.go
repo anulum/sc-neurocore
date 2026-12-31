@@ -13,6 +13,8 @@ import (
 	"testing"
 )
 
+// TestLarterBreakspearSourceAnchor compares the voltage after one step with a recorded value and
+// checks that a coupling that is no number changes nothing.
 func TestLarterBreakspearSourceAnchor(t *testing.T) {
 	state := NewLarterBreakspearNeuron()
 	value, err := state.TryStep(0.0)
@@ -25,6 +27,8 @@ func TestLarterBreakspearSourceAnchor(t *testing.T) {
 	}
 }
 
+// TestSCDecoupledAdaptationIonMassAnchor compares the voltage of the project's variant after one
+// step with a recorded value.
 func TestSCDecoupledAdaptationIonMassAnchor(t *testing.T) {
 	state := NewSCDecoupledAdaptationIonMassNeuron()
 	value, err := state.TryStep(0.0)
@@ -33,6 +37,7 @@ func TestSCDecoupledAdaptationIonMassAnchor(t *testing.T) {
 	}
 }
 
+// BenchmarkLarterBreakspearRK4 measures one Runge-Kutta step of the published model.
 func BenchmarkLarterBreakspearRK4(b *testing.B) {
 	state := NewLarterBreakspearNeuron()
 	b.ResetTimer()
@@ -43,6 +48,7 @@ func BenchmarkLarterBreakspearRK4(b *testing.B) {
 	}
 }
 
+// BenchmarkSCDecoupledAdaptationIonMassRK4 measures one Runge-Kutta step of the project's variant.
 func BenchmarkSCDecoupledAdaptationIonMassRK4(b *testing.B) {
 	state := NewSCDecoupledAdaptationIonMassNeuron()
 	b.ResetTimer()

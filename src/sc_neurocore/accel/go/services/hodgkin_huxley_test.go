@@ -98,6 +98,8 @@ func TestHodgkinHuxleySubstepsRoundHalfToEvenAsPython(t *testing.T) {
 	}
 }
 
+// TestHodgkinHuxleyInvalidCurrentPreservesState checks that a current that is no number is refused
+// and changes nothing.
 func TestHodgkinHuxleyInvalidCurrentPreservesState(t *testing.T) {
 	neuron := NewHodgkinHuxleyNeuron()
 	before := *neuron
@@ -109,6 +111,8 @@ func TestHodgkinHuxleyInvalidCurrentPreservesState(t *testing.T) {
 	}
 }
 
+// TestHodgkinHuxleyCorruptStatePreservesState checks that an infinite gate is refused and changes
+// nothing.
 func TestHodgkinHuxleyCorruptStatePreservesState(t *testing.T) {
 	neuron := NewHodgkinHuxleyNeuron()
 	neuron.H = math.Inf(1)

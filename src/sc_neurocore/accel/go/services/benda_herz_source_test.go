@@ -13,6 +13,7 @@ import (
 	"testing"
 )
 
+// TestBendaHerzSourceDefaults checks the onset gain and the adaptation slope of a new neuron.
 func TestBendaHerzSourceDefaults(t *testing.T) {
 	s := NewBendaHerzNeuron()
 	if !s.Valid() || s.OnsetGain != 60.0 || s.AdaptationSlope != 0.1 {
@@ -20,6 +21,8 @@ func TestBendaHerzSourceDefaults(t *testing.T) {
 	}
 }
 
+// TestBendaHerzSourcePhaseReset checks that the phase returns to zero when it reaches one and that
+// this counts as a spike.
 func TestBendaHerzSourcePhaseReset(t *testing.T) {
 	s := NewBendaHerzNeuron()
 	s.Phase = 0.99

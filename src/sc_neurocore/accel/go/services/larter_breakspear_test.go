@@ -17,6 +17,8 @@ func finiteFloat64(value float64) bool {
 	return !math.IsNaN(value) && !math.IsInf(value, 0)
 }
 
+// TestLarterBreakspearStepAdvancesFiniteVoltage checks that one step changes the voltage and leaves
+// finite numbers.
 func TestLarterBreakspearStepAdvancesFiniteVoltage(t *testing.T) {
 	state := NewLarterBreakspearNeuron()
 	initial := state.V
@@ -34,6 +36,8 @@ func TestLarterBreakspearStepAdvancesFiniteVoltage(t *testing.T) {
 	}
 }
 
+// TestLarterBreakspearRejectsInvalidState checks that a zero timestep gives NaN and changes
+// nothing.
 func TestLarterBreakspearRejectsInvalidState(t *testing.T) {
 	state := NewLarterBreakspearNeuron()
 	state.Dt = 0

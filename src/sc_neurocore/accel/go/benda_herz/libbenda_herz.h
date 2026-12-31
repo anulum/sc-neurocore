@@ -21,7 +21,7 @@ extern const char *_GoStringPtr(_GoString_ s);
 /* Start of preamble from import "C" comments.  */
 
 
-#line 11 "benda_herz.go"
+#line 13 "benda_herz.go"
 
 #include <stdint.h>
 typedef struct { double a; double phase; int32_t event; int32_t status; } benda_herz_out;

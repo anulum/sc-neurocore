@@ -13,6 +13,8 @@ import (
 	"testing"
 )
 
+// TestChialvoMatchesIndependentSourceStep compares one step with the equations of the source
+// written out in the test.
 func TestChialvoMatchesIndependentSourceStep(t *testing.T) {
 	state := &ChialvoMapNeuronState{
 		X: 0.2, Y: 0.7, A: 0.89, B: 0.6, C: 0.28, K: 0.04, XThreshold: 1.0,
@@ -28,6 +30,8 @@ func TestChialvoMatchesIndependentSourceStep(t *testing.T) {
 	}
 }
 
+// TestChialvoMatchesPythonGoldenEventCounts compares the number of events at five currents with
+// that of the Python model.
 func TestChialvoMatchesPythonGoldenEventCounts(t *testing.T) {
 	cases := []struct {
 		current float64
@@ -47,6 +51,8 @@ func TestChialvoMatchesPythonGoldenEventCounts(t *testing.T) {
 	}
 }
 
+// TestChialvoRejectsInvalidInputWithoutMutation checks that a current that is no number and a step
+// beyond the number range are refused and change nothing.
 func TestChialvoRejectsInvalidInputWithoutMutation(t *testing.T) {
 	state := NewChialvoMapNeuron()
 	initialX, initialY := state.X, state.Y
@@ -67,6 +73,7 @@ func TestChialvoRejectsInvalidInputWithoutMutation(t *testing.T) {
 	}
 }
 
+// TestChialvoResetPreservesParameters checks that Reset clears the state and keeps the parameters.
 func TestChialvoResetPreservesParameters(t *testing.T) {
 	state := &ChialvoMapNeuronState{
 		X: 2.0, Y: -1.0, A: 0.8, B: 0.4, C: 0.2, K: 0.03, XThreshold: 0.75,
@@ -80,12 +87,15 @@ func TestChialvoResetPreservesParameters(t *testing.T) {
 	}
 }
 
+// TestChialvoSimulationRejectsNegativeLength checks that a negative number of steps is refused.
 func TestChialvoSimulationRejectsNegativeLength(t *testing.T) {
 	if _, _, err := SimulateChialvoMapNeuron(-1, 0.0); err == nil {
 		t.Fatal("expected negative length to fail")
 	}
 }
 
+// TestChialvoCompleteBatchIsAtomic checks that a batch refused in its second step changes nothing
+// and that an accepted one ends in the last values of its traces.
 func TestChialvoCompleteBatchIsAtomic(t *testing.T) {
 	state := NewChialvoMapNeuron()
 	initialX, initialY := state.X, state.Y

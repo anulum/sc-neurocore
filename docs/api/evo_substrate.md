@@ -573,7 +573,7 @@ On 2026-12-31 we ran `benchmarks/bench_evo_substrate_multilang.py`
 with Rust 1.101.0, Julia 1.11.9, Go 1.27.5, Mojo 1.0.0 and the Python
 environment above. The Mojo build used the repository lock and the
 `x86-64-v3` target. The initial one-minute load average was
-14.3. Each cell gives the median in nanoseconds per call with the
+16.5. Each cell gives the median in nanoseconds per call with the
 IQR in parentheses. The driver interleaved 30 samples per language
 after two warmups. Each sample timed 100 000 calls per kernel.
 
@@ -585,11 +585,11 @@ positions. To inspect the inputs in Julia, include
 and call `EvoSubstrateBench.benchmark_inputs()`. It returns the left
 and right parents, mask and noise in that order.
 
-| Kernel (ns/call)    |          Rust |         Julia |          Go |          Mojo |            Python |
-| ------------------- | ------------: | ------------: | ----------: | ------------: | ----------------: |
-| `genomic_distance`  | 364.7 (135.1) |    25.6 (7.1) | 40.3 (16.2) |   70.1 (31.0) | 4 685.2 (1 248.5) |
-| `crossover_uniform` | 697.3 (256.2) | 616.0 (181.6) | 84.6 (19.4) |  258.4 (80.0) |   1 514.7 (490.4) |
-| `point_mutation`    | 645.6 (153.4) |    39.6 (9.7) | 78.2 (24.9) | 265.3 (104.9) | 5 532.7 (1 475.4) |
+| Kernel (ns/call)    |            Rust |         Julia |           Go |          Mojo |          Python |
+| ------------------- | --------------: | ------------: | -----------: | ------------: | --------------: |
+| `genomic_distance`  |   526.6 (121.5) |    33.2 (5.1) |   55.6 (9.9) |  100.2 (20.9) | 7 122.9 (864.4) |
+| `crossover_uniform` | 1 115.4 (183.7) | 848.5 (262.6) | 110.3 (16.9) | 392.7 (127.8) | 2 228.8 (242.7) |
+| `point_mutation`    | 1 010.0 (179.8) |   54.0 (15.3) | 115.6 (21.3) | 407.4 (105.5) | 8 059.0 (851.8) |
 
 Rust includes the Python call through PyO3. Julia, Go and Mojo report
 kernel time from separate processes. The Python column measures the

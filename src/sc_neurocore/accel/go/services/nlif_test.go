@@ -28,6 +28,7 @@ func nlifReferenceRK4(state NonlinearLIFState, current float64) (float64, float6
 	return nextV, nextW
 }
 
+// TestNonlinearLIFStepMatchesRK4 compares one step with a Runge-Kutta step written out in the test.
 func TestNonlinearLIFStepMatchesRK4(t *testing.T) {
 	state := DefaultNonlinearLIFState()
 	wantV, wantW := nlifReferenceRK4(state, 20.0)
@@ -42,6 +43,8 @@ func TestNonlinearLIFStepMatchesRK4(t *testing.T) {
 	}
 }
 
+// TestNonlinearLIFInvalidCurrentPreservesState checks that a current that is no number gives -1 and
+// changes nothing.
 func TestNonlinearLIFInvalidCurrentPreservesState(t *testing.T) {
 	state := DefaultNonlinearLIFState()
 	state.V = -60.0
@@ -54,6 +57,7 @@ func TestNonlinearLIFInvalidCurrentPreservesState(t *testing.T) {
 	}
 }
 
+// BenchmarkNonlinearLIFRK4 measures one Runge-Kutta step and reports the spikes.
 func BenchmarkNonlinearLIFRK4(b *testing.B) {
 	state := DefaultNonlinearLIFState()
 	spikes := 0

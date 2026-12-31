@@ -6,6 +6,8 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Go C ABI for the SC two-state chaotic map
 
+// Package main exports batches of the project's chaotic map with two states through a C shared
+// library.
 package main
 
 /*

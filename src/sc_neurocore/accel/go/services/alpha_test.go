@@ -13,6 +13,7 @@ import (
 	"testing"
 )
 
+// TestAlphaCatalogueDefaults compares the default parameters with those of the model catalogue.
 func TestAlphaCatalogueDefaults(t *testing.T) {
 	state := NewAlphaNeuron()
 	if !state.Valid() {
@@ -24,6 +25,8 @@ func TestAlphaCatalogueDefaults(t *testing.T) {
 	}
 }
 
+// TestAlphaFilterMatchesExactCascade compares the two variables of a synapse after one step with
+// the closed form of their cascade.
 func TestAlphaFilterMatchesExactCascade(t *testing.T) {
 	riseNext, currentNext, err := alphaFilterCandidates(0.25, 0.1, 2.0, 5.0, 0.5)
 	if err != nil {
@@ -38,6 +41,8 @@ func TestAlphaFilterMatchesExactCascade(t *testing.T) {
 	}
 }
 
+// TestAlphaDriveContributionHandlesEqualTimeConstants compares the synaptic drive with its limit
+// when membrane and synapse have the same time constant.
 func TestAlphaDriveContributionHandlesEqualTimeConstants(t *testing.T) {
 	exact, err := alphaDriveContribution(0.3, 0.2, 20.0, 20.0, 0.5)
 	if err != nil {
@@ -51,6 +56,8 @@ func TestAlphaDriveContributionHandlesEqualTimeConstants(t *testing.T) {
 	}
 }
 
+// TestAlphaSpikeResetsOnlyTheMembrane checks that a spike resets the voltage and lets both synapses
+// decay as before.
 func TestAlphaSpikeResetsOnlyTheMembrane(t *testing.T) {
 	state := &AlphaNeuronState{
 		V: 0.9, AExc: 0.4, IExc: 0.6, AInh: 0.2, IInh: 0.1, VThreshold: 0.5,
@@ -75,6 +82,7 @@ func TestAlphaSpikeResetsOnlyTheMembrane(t *testing.T) {
 	}
 }
 
+// TestAlphaInvalidStatePreservesState checks that a zero timestep is refused and changes nothing.
 func TestAlphaInvalidStatePreservesState(t *testing.T) {
 	state := NewAlphaNeuron()
 	state.V = 0.25
@@ -90,6 +98,8 @@ func TestAlphaInvalidStatePreservesState(t *testing.T) {
 	}
 }
 
+// TestAlphaNonFiniteUpdatePreservesState checks that a step beyond the number range is refused and
+// changes nothing.
 func TestAlphaNonFiniteUpdatePreservesState(t *testing.T) {
 	state := NewAlphaNeuron()
 	state.V = -math.MaxFloat64
@@ -103,6 +113,8 @@ func TestAlphaNonFiniteUpdatePreservesState(t *testing.T) {
 	}
 }
 
+// TestAlphaLegacySimulationRejectsInvalidArguments checks that the batch returns no trace for a
+// negative length or a current that is no number.
 func TestAlphaLegacySimulationRejectsInvalidArguments(t *testing.T) {
 	trace, spikes := SimulateAlphaNeuron(-1, 0.0, 0.0)
 	if trace != nil || spikes != 0 {

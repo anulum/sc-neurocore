@@ -37,6 +37,8 @@ const epsSC = 1e-10
 
 // ─── Shared XorShift64 PRNG (byte-identical across Rust/Julia/Go/Mojo) ──
 
+// XorShift64 is the 64-bit xorshift generator with shifts 13, 7 and 17. The runners in Rust, Julia
+// and Mojo draw the same numbers from the same seed.
 type XorShift64 struct {
 	state uint64
 }
@@ -80,6 +82,8 @@ func (r *XorShift64) genRange(lo, hi int) int {
 
 // ─── Gene blocks + Genome ─────────────────────────────────────────
 
+// TopologyGene describes the size of a network, its connection density, its recurrent share and the
+// length of its bitstreams.
 type TopologyGene struct {
 	NumNeurons        int32   `json:"num_neurons"`
 	NumLayers         int32   `json:"num_layers"`
@@ -88,6 +92,8 @@ type TopologyGene struct {
 	BitstreamLength   int32   `json:"bitstream_length"`
 }
 
+// NeuronGene holds the three time constants, the threshold and the coupling factors of the neurons
+// of a network.
 type NeuronGene struct {
 	TauFast   float64 `json:"tau_fast"`
 	TauWork   float64 `json:"tau_work"`
@@ -99,6 +105,8 @@ type NeuronGene struct {
 	WInh      float64 `json:"w_inh"`
 }
 
+// PlasticityGene holds the rates and time constants of spike-timing, short-term and homeostatic
+// plasticity.
 type PlasticityGene struct {
 	StdpLr          float64 `json:"stdp_lr"`
 	StdpTauPlus     float64 `json:"stdp_tau_plus"`
@@ -108,6 +116,8 @@ type PlasticityGene struct {
 	MetaSensitivity float64 `json:"meta_sensitivity"`
 }
 
+// Genome describes one network: its three groups of genes, its parent and its generation. GenomeID
+// is taken from the SHA-256 digest of the genes.
 type Genome struct {
 	GenomeID     string         `json:"genome_id"`
 	ParentID     string         `json:"parent_id"`
@@ -219,6 +229,8 @@ func (g *Genome) computeID() string {
 
 // ─── Mutation ─────────────────────────────────────────────────────
 
+// MutationConfig gives the probability of each kind of mutation, the width of a point mutation and
+// the limits of the neuron count.
 type MutationConfig struct {
 	PointRate       float64 `json:"point_rate"`
 	PointSigma      float64 `json:"point_sigma"`
@@ -262,6 +274,8 @@ func applySwap(g *Genome) {
 	g.Neuron.TauFast, g.Neuron.TauWork = g.Neuron.TauWork, g.Neuron.TauFast
 }
 
+// MutationEngine makes children of a genome by one of four mutations, chosen with its own random
+// generator.
 type MutationEngine struct {
 	Config MutationConfig
 	RNG    *XorShift64
@@ -318,6 +332,7 @@ func (e *MutationEngine) mutate(parent *Genome) (Genome, string) {
 
 // ─── Crossover ────────────────────────────────────────────────────
 
+// CrossoverEngine makes a child that takes each gene from one of two parents with equal chance.
 type CrossoverEngine struct {
 	RNG *XorShift64
 }
@@ -349,6 +364,8 @@ func (x *CrossoverEngine) crossover(a, b *Genome) Genome {
 
 // ─── Fitness ──────────────────────────────────────────────────────
 
+// FitnessSpec holds the coefficients of the accuracy estimate and the weights of accuracy, energy
+// and latency.
 type FitnessSpec struct {
 	AccuracyBias       float64 `json:"accuracy_bias"`
 	AccuracyNeuronCoef float64 `json:"accuracy_neuron_coef"`
@@ -357,6 +374,8 @@ type FitnessSpec struct {
 	WLatency           float64 `json:"w_latency"`
 }
 
+// FitnessResult holds the three scores of a genome and their weighted sum, Composite. They are
+// estimates from the size of the network and not measurements.
 type FitnessResult struct {
 	GenomeID     string  `json:"genome_id"`
 	Accuracy     float64 `json:"accuracy"`
@@ -379,6 +398,8 @@ func evaluateFitness(spec *FitnessSpec, g *Genome) FitnessResult {
 
 // ─── Guards ───────────────────────────────────────────────────────
 
+// SafetyBounds limits the neurons, layers, bitstream length and connection density of an accepted
+// genome.
 type SafetyBounds struct {
 	MaxNeurons      int32   `json:"max_neurons"`
 	MinNeurons      int32   `json:"min_neurons"`
@@ -388,6 +409,7 @@ type SafetyBounds struct {
 	MaxConnectivity float64 `json:"max_connectivity"`
 }
 
+// FormalSafetyGuard compares genomes with its bounds and counts how many it checked and rejected.
 type FormalSafetyGuard struct {
 	Bounds   SafetyBounds
 	Checked  int64
@@ -407,6 +429,8 @@ func (g *FormalSafetyGuard) check(genome *Genome) bool {
 	return passed
 }
 
+// BloatPenalizer lowers the fitness of a network whose size, relative to a baseline network, is
+// above Threshold.
 type BloatPenalizer struct {
 	PenaltyWeight   float64
 	Threshold       float64
@@ -434,10 +458,13 @@ func (b *BloatPenalizer) penalize(fitness float64, g *Genome) float64 {
 	return fitness
 }
 
+// AgeRegulator says for how many generations an organism may live.
 type AgeRegulator struct {
 	MaxAge int32
 }
 
+// ExtinctionDetector removes a part of the population when the best fitness has not changed for
+// StagnationGens generations.
 type ExtinctionDetector struct {
 	StagnationGens  int
 	KillFraction    float64
@@ -499,6 +526,7 @@ type hofEntry struct {
 	Genome  Genome
 }
 
+// HallOfFame keeps the MaxSize fittest genomes of all generations, the best one first.
 type HallOfFame struct {
 	MaxSize int
 	Entries []hofEntry
@@ -516,6 +544,8 @@ func (h *HallOfFame) update(o *Organism) bool {
 	return true
 }
 
+// ParetoFront keeps the organisms for which no other one is at least as good in all three scores
+// and better in one.
 type ParetoFront struct {
 	Front []Organism
 }
@@ -554,6 +584,7 @@ func (p *ParetoFront) update(o *Organism) bool {
 	return true
 }
 
+// TournamentSelector picks the fittest of TournamentSize different organisms drawn at random.
 type TournamentSelector struct {
 	TournamentSize int
 }
@@ -598,6 +629,8 @@ func (t *TournamentSelector) selectOne(pop []Organism, rng *XorShift64) *Organis
 
 // ─── Organism + Lineage ───────────────────────────────────────────
 
+// Organism is a genome in the population with its fitness, which is nil before the evaluation, and
+// the generation of its birth.
 type Organism struct {
 	Genome          Genome
 	Fitness         *FitnessResult
@@ -605,6 +638,8 @@ type Organism struct {
 	BirthGeneration int32
 }
 
+// LineageRecord says from which parent and by which operation a genome came, and which fitness it
+// had.
 type LineageRecord struct {
 	GenomeID     string  `json:"genome_id"`
 	ParentID     string  `json:"parent_id"`
@@ -613,6 +648,7 @@ type LineageRecord struct {
 	Fitness      float64 `json:"fitness"`
 }
 
+// LineageTracker collects the lineage records in the order in which the organisms were made.
 type LineageTracker struct {
 	Records []LineageRecord
 }
@@ -667,6 +703,8 @@ func pairwiseDiversity(pop []Organism) float64 {
 
 // ─── Config ──────────────────────────────────────────────
 
+// EvolveConfig is the JSON input of a run: the seed, the size of the population, the number of
+// generations and the settings of every operator.
 type EvolveConfig struct {
 	Seed                   uint64         `json:"seed"`
 	PopSize                int            `json:"pop_size"`

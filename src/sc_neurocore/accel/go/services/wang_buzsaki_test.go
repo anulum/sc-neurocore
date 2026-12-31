@@ -13,6 +13,7 @@ import (
 	"testing"
 )
 
+// TestWangBuzsakiNew checks that a new neuron is valid.
 func TestWangBuzsakiNew(t *testing.T) {
 	s := NewWangBuzsakiNeuron()
 	if !ValidateWangBuzsaki(s) {
@@ -20,6 +21,7 @@ func TestWangBuzsakiNew(t *testing.T) {
 	}
 }
 
+// TestWangBuzsakiStep checks that one step returns 0 or 1 and leaves a valid state.
 func TestWangBuzsakiStep(t *testing.T) {
 	s := NewWangBuzsakiNeuron()
 	spike, err := s.Step(10.0)
@@ -45,6 +47,7 @@ func TestWangBuzsakiMatchesPythonGolden(t *testing.T) {
 	}
 }
 
+// TestWangBuzsakiSilentAtZeroCurrent checks that the neuron does not fire without a current.
 func TestWangBuzsakiSilentAtZeroCurrent(t *testing.T) {
 	_, spikes := SimulateWangBuzsakiNeuron(20, 0.0)
 	if spikes != 0 {
@@ -52,6 +55,8 @@ func TestWangBuzsakiSilentAtZeroCurrent(t *testing.T) {
 	}
 }
 
+// TestWangBuzsakiInvalidCurrentPreservesState checks that a current that is no number is refused
+// and changes nothing.
 func TestWangBuzsakiInvalidCurrentPreservesState(t *testing.T) {
 	s := NewWangBuzsakiNeuron()
 	before := *s
@@ -63,6 +68,8 @@ func TestWangBuzsakiInvalidCurrentPreservesState(t *testing.T) {
 	}
 }
 
+// TestWangBuzsakiCorruptStatePreservesState checks that an infinite gate is refused and changes
+// nothing.
 func TestWangBuzsakiCorruptStatePreservesState(t *testing.T) {
 	s := NewWangBuzsakiNeuron()
 	s.H = math.Inf(1)

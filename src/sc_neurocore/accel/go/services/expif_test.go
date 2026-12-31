@@ -14,6 +14,7 @@ import (
 	"testing"
 )
 
+// TestExpIFDefaults checks the threshold, the rheobase voltage and the slope of a new neuron.
 func TestExpIFDefaults(t *testing.T) {
 	state := NewExpIFNeuron()
 	if !state.Valid() {
@@ -24,6 +25,8 @@ func TestExpIFDefaults(t *testing.T) {
 	}
 }
 
+// TestExpIFStepMatchesRK4Reference compares one step with a Runge-Kutta step written out in the
+// test.
 func TestExpIFStepMatchesRK4Reference(t *testing.T) {
 	state := NewExpIFNeuron()
 	state.V = -62.0
@@ -45,6 +48,7 @@ func TestExpIFStepMatchesRK4Reference(t *testing.T) {
 	}
 }
 
+// TestExpIFEventGoldens compares the number of spikes at three currents with recorded values.
 func TestExpIFEventGoldens(t *testing.T) {
 	for _, test := range []struct {
 		current float64
@@ -65,6 +69,8 @@ func TestExpIFEventGoldens(t *testing.T) {
 	}
 }
 
+// TestExpIFRefractoryHoldAndReset checks that the voltage is held after a spike, that the
+// refractory time runs down, and that Reset ends it.
 func TestExpIFRefractoryHoldAndReset(t *testing.T) {
 	state := NewExpIFNeuron()
 	state.RefractoryPeriod = 1.7
@@ -92,6 +98,8 @@ func TestExpIFRefractoryHoldAndReset(t *testing.T) {
 	}
 }
 
+// TestExpIFRejectsInvalidContractsWithoutMutation checks that an infinite current and a wrong
+// refractory time are refused and change nothing.
 func TestExpIFRejectsInvalidContractsWithoutMutation(t *testing.T) {
 	state := NewExpIFNeuron()
 	beforeV := state.V
@@ -111,6 +119,8 @@ func TestExpIFRejectsInvalidContractsWithoutMutation(t *testing.T) {
 	}
 }
 
+// TestExpIFRejectsNonFiniteCandidateWithoutMutation checks that a step beyond the number range is
+// refused and changes nothing.
 func TestExpIFRejectsNonFiniteCandidateWithoutMutation(t *testing.T) {
 	state := NewExpIFNeuron()
 	state.Dt = 1.0e308
@@ -123,6 +133,8 @@ func TestExpIFRejectsNonFiniteCandidateWithoutMutation(t *testing.T) {
 	}
 }
 
+// TestSimulateExpIFNeuron checks the trace and the two spikes of a run and the refusal of a
+// negative length.
 func TestSimulateExpIFNeuron(t *testing.T) {
 	trace, spikes, err := SimulateExpIFNeuron(1000, 20.0)
 	if err != nil || len(trace) != 1000 || spikes != 2 {
@@ -133,6 +145,8 @@ func TestSimulateExpIFNeuron(t *testing.T) {
 	}
 }
 
+// TestExpIFCompletePacketAndSourceProfile checks the parameters of Fourcaud-Trocmé et al. (2003),
+// the three traces of a run, and that a refused run and a too large timestep are recognised.
 func TestExpIFCompletePacketAndSourceProfile(t *testing.T) {
 	state := NewFourcaudTrocme2003ExpIF()
 	if state.VThreshold != -30.0 || state.Dt != 0.01 || state.RefractoryPeriod != 1.7 {
@@ -158,6 +172,7 @@ func TestExpIFCompletePacketAndSourceProfile(t *testing.T) {
 	}
 }
 
+// BenchmarkExpIFRK4Step measures one Runge-Kutta step at a current that makes the neuron fire.
 func BenchmarkExpIFRK4Step(b *testing.B) {
 	state := NewExpIFNeuron()
 	b.ResetTimer()

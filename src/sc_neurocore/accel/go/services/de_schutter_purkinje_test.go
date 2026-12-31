@@ -13,6 +13,8 @@ import (
 	"testing"
 )
 
+// TestDeSchutterPurkinjeCrossBackendSpikeCount checks the one spike in 20,000 steps that every
+// language of the project gives.
 func TestDeSchutterPurkinjeCrossBackendSpikeCount(t *testing.T) {
 	_, spikes := SimulateDeSchutterPurkinjeNeuron(20000, 500.0)
 	if spikes != 1 {
@@ -20,6 +22,8 @@ func TestDeSchutterPurkinjeCrossBackendSpikeCount(t *testing.T) {
 	}
 }
 
+// TestDeSchutterPurkinjeInvalidRuntimeInputPreservesState checks that an infinite current changes
+// nothing.
 func TestDeSchutterPurkinjeInvalidRuntimeInputPreservesState(t *testing.T) {
 	state := NewDeSchutterPurkinjeNeuron()
 	for i := 0; i < 10; i++ {
@@ -34,6 +38,8 @@ func TestDeSchutterPurkinjeInvalidRuntimeInputPreservesState(t *testing.T) {
 	}
 }
 
+// TestDeSchutterPurkinjeCalciumNonNegative checks that the calcium never becomes negative in 20,000
+// steps.
 func TestDeSchutterPurkinjeCalciumNonNegative(t *testing.T) {
 	state := NewDeSchutterPurkinjeNeuron()
 	for i := 0; i < 20000; i++ {
@@ -44,6 +50,7 @@ func TestDeSchutterPurkinjeCalciumNonNegative(t *testing.T) {
 	}
 }
 
+// BenchmarkDeSchutterPurkinjeRK4 measures one Runge-Kutta step and reports the spikes.
 func BenchmarkDeSchutterPurkinjeRK4(b *testing.B) {
 	state := NewDeSchutterPurkinjeNeuron()
 	spikes := 0

@@ -13,6 +13,8 @@ import (
 	"testing"
 )
 
+// TestHayL5CrossBackendSomaticAnchor checks the one spike in 20,000 steps of somatic current that
+// every language of the project gives.
 func TestHayL5CrossBackendSomaticAnchor(t *testing.T) {
 	state := NewHayL5PyramidalNeuron()
 	spikes := 0
@@ -27,6 +29,8 @@ func TestHayL5CrossBackendSomaticAnchor(t *testing.T) {
 	}
 }
 
+// TestHayL5CrossBackendDualInputAnchor checks the four spikes that current into the soma and the
+// tuft gives in every language of the project.
 func TestHayL5CrossBackendDualInputAnchor(t *testing.T) {
 	state := NewHayL5PyramidalNeuron()
 	spikes := 0
@@ -38,6 +42,8 @@ func TestHayL5CrossBackendDualInputAnchor(t *testing.T) {
 	}
 }
 
+// TestHayL5InvalidInputPreservesState checks that an infinite current leaves all nine state
+// variables as they were.
 func TestHayL5InvalidInputPreservesState(t *testing.T) {
 	state := NewHayL5PyramidalNeuron()
 	for i := 0; i < 10; i++ {
@@ -53,6 +59,8 @@ func TestHayL5InvalidInputPreservesState(t *testing.T) {
 	}
 }
 
+// TestHayL5InvalidConfigurationPreservesState checks that a zero timestep leaves all nine state
+// variables as they were.
 func TestHayL5InvalidConfigurationPreservesState(t *testing.T) {
 	state := NewHayL5PyramidalNeuron()
 	for i := 0; i < 10; i++ {
@@ -69,6 +77,7 @@ func TestHayL5InvalidConfigurationPreservesState(t *testing.T) {
 	}
 }
 
+// BenchmarkHayL5RK4 measures one Runge-Kutta step and reports the spikes.
 func BenchmarkHayL5RK4(b *testing.B) {
 	state := NewHayL5PyramidalNeuron()
 	spikes := 0

@@ -13,6 +13,8 @@ import (
 	"testing"
 )
 
+// TestJansenRitStepUsesEquationSixConnectivity checks that the excitatory feedback enters with the
+// connectivity of equation (6) of the source.
 func TestJansenRitStepUsesEquationSixConnectivity(t *testing.T) {
 	state := NewJansenRitUnit()
 	state.Y0 = 0.1
@@ -27,6 +29,8 @@ func TestJansenRitStepUsesEquationSixConnectivity(t *testing.T) {
 	}
 }
 
+// TestJansenRitRejectsNonFiniteInputWithoutMutation checks that an input that is no number is
+// refused and changes nothing.
 func TestJansenRitRejectsNonFiniteInputWithoutMutation(t *testing.T) {
 	state := NewJansenRitUnit()
 	before := *state

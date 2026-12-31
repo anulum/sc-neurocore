@@ -12,6 +12,8 @@ import (
 	"testing"
 )
 
+// TestThetaExactPositiveFlow compares the phase after one step with the closed form for a positive
+// current.
 func TestThetaExactPositiveFlow(t *testing.T) {
 	s := NewThetaNeuron()
 	s.Theta = 1.0
@@ -30,6 +32,8 @@ func TestThetaExactPositiveFlow(t *testing.T) {
 	}
 }
 
+// TestThetaExactFlowReportsWithinStepCrossing checks that a passage of the spike within a step is
+// reported and that the phase stays in [-pi, pi].
 func TestThetaExactFlowReportsWithinStepCrossing(t *testing.T) {
 	s := NewThetaNeuron()
 	s.Theta = 2.5
@@ -46,6 +50,8 @@ func TestThetaExactFlowReportsWithinStepCrossing(t *testing.T) {
 	}
 }
 
+// TestThetaStableFixedPointPreserved checks that the phase stays on its stable fixed point in a
+// very long step.
 func TestThetaStableFixedPointPreserved(t *testing.T) {
 	s := NewThetaNeuron()
 	s.Theta = -math.Pi / 2.0
@@ -59,6 +65,8 @@ func TestThetaStableFixedPointPreserved(t *testing.T) {
 	}
 }
 
+// TestThetaNonFiniteExactCandidatePreservesState checks that a step beyond the number range is
+// refused and changes nothing.
 func TestThetaNonFiniteExactCandidatePreservesState(t *testing.T) {
 	s := NewThetaNeuron()
 	s.Theta = 0.25
@@ -72,6 +80,8 @@ func TestThetaNonFiniteExactCandidatePreservesState(t *testing.T) {
 	}
 }
 
+// TestThetaSimulateTraceMatchesEventVector compares the number of spikes at eleven currents with
+// recorded values.
 func TestThetaSimulateTraceMatchesEventVector(t *testing.T) {
 	cases := []struct {
 		current float64
@@ -106,6 +116,8 @@ func TestThetaSimulateTraceMatchesEventVector(t *testing.T) {
 	}
 }
 
+// TestThetaSimulateTracePreservesConfiguredAndEmptyContracts checks a run with other parameters and
+// that a run without steps returns the initial phase.
 func TestThetaSimulateTracePreservesConfiguredAndEmptyContracts(t *testing.T) {
 	initial := ThetaNeuronState{Theta: 0.37, Dt: 0.037}
 	trace, spikes, finalTheta, err := SimulateThetaTrace(initial, 400, 2.2)
@@ -125,6 +137,8 @@ func TestThetaSimulateTracePreservesConfiguredAndEmptyContracts(t *testing.T) {
 	}
 }
 
+// TestThetaSimulateTraceRejectsInvalidContracts checks that a refused run returns the initial phase
+// and no trace.
 func TestThetaSimulateTraceRejectsInvalidContracts(t *testing.T) {
 	valid := *NewThetaNeuron()
 	cases := []struct {
@@ -148,6 +162,8 @@ func TestThetaSimulateTraceRejectsInvalidContracts(t *testing.T) {
 	}
 }
 
+// TestThetaCompletePacketAndMultipleEventRejection checks both traces of a run and that a step with
+// more than one spike is refused and changes nothing.
 func TestThetaCompletePacketAndMultipleEventRejection(t *testing.T) {
 	initial := ThetaNeuronState{Theta: 0.37, Dt: 0.037}
 	phase, events, finalTheta, err := SimulateThetaComplete(initial, 400, 2.2)
@@ -166,6 +182,7 @@ func TestThetaCompletePacketAndMultipleEventRejection(t *testing.T) {
 	}
 }
 
+// BenchmarkThetaExactFlow measures one exact step at a constant current.
 func BenchmarkThetaExactFlow(b *testing.B) {
 	s := NewThetaNeuron()
 	spikes := 0

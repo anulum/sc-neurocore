@@ -109,7 +109,10 @@ func SimulateAdaptiveThresholdIFNeuron(nSteps int, iExt float64) ([]float64, int
 }
 
 var (
-	ErrAdaptiveThresholdIFInvalidState    = errors.New("adaptive-threshold state/current must be finite and well-formed")
+	// ErrAdaptiveThresholdIFInvalidState reports a state, parameter or current outside the accepted
+	// range.
+	ErrAdaptiveThresholdIFInvalidState = errors.New("adaptive-threshold state/current must be finite and well-formed")
+	// ErrAdaptiveThresholdIFNonFiniteUpdate reports a step whose result is not a finite number.
 	ErrAdaptiveThresholdIFNonFiniteUpdate = errors.New("adaptive-threshold exact-relaxation update became non-finite")
 )
 

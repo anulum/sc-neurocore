@@ -13,6 +13,8 @@ import (
 	"testing"
 )
 
+// TestSFARK4CandidateCommit checks that a step without a spike takes over the Runge-Kutta values of
+// voltage and adaptation.
 func TestSFARK4CandidateCommit(t *testing.T) {
 	state := NewSFANeuron()
 	state.GSfa = 0.25
@@ -27,6 +29,8 @@ func TestSFARK4CandidateCommit(t *testing.T) {
 	}
 }
 
+// TestSFAInvalidStateDoesNotMutate checks that a negative adaptation conductance gives -1 and
+// changes nothing.
 func TestSFAInvalidStateDoesNotMutate(t *testing.T) {
 	state := NewSFANeuron()
 	state.GSfa = -1.0
@@ -39,6 +43,8 @@ func TestSFAInvalidStateDoesNotMutate(t *testing.T) {
 	}
 }
 
+// TestSFASpikeAddsAdaptationCandidate checks that a spike resets the voltage and adds to the
+// adaptation after the step.
 func TestSFASpikeAddsAdaptationCandidate(t *testing.T) {
 	state := NewSFANeuron()
 	_, gCandidate := state.rk4Candidate(state.V, state.GSfa, 250.0)
@@ -55,6 +61,7 @@ func TestSFASpikeAddsAdaptationCandidate(t *testing.T) {
 	}
 }
 
+// BenchmarkSFARK4 measures one Runge-Kutta step and reports the spikes.
 func BenchmarkSFARK4(b *testing.B) {
 	const current = 50.0
 	state := NewSFANeuron()

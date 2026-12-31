@@ -13,6 +13,8 @@ import (
 	"testing"
 )
 
+// TestMulticompartmentMCNCrossBackendSpikeCount checks the 49,999 spikes in 200,000 steps that
+// every language of the project gives.
 func TestMulticompartmentMCNCrossBackendSpikeCount(t *testing.T) {
 	_, spikes := SimulateMulticompartmentMCNNeuron(200000, 3.2)
 	if spikes != 49999 {
@@ -20,6 +22,8 @@ func TestMulticompartmentMCNCrossBackendSpikeCount(t *testing.T) {
 	}
 }
 
+// TestMulticompartmentMCNApicalGating checks that apical input never lowers the number of spikes
+// that basal input gives.
 func TestMulticompartmentMCNApicalGating(t *testing.T) {
 	noApical := NewMulticompartmentMCNNeuron()
 	withApical := NewMulticompartmentMCNNeuron()
@@ -34,6 +38,8 @@ func TestMulticompartmentMCNApicalGating(t *testing.T) {
 	}
 }
 
+// TestMulticompartmentMCNInvalidRuntimeInputPreservesState checks that an infinite input leaves all
+// three compartments as they were.
 func TestMulticompartmentMCNInvalidRuntimeInputPreservesState(t *testing.T) {
 	state := NewMulticompartmentMCNNeuron()
 	for i := 0; i < 5; i++ {
@@ -49,6 +55,7 @@ func TestMulticompartmentMCNInvalidRuntimeInputPreservesState(t *testing.T) {
 	}
 }
 
+// BenchmarkMulticompartmentMCNRK4 measures one Runge-Kutta step and reports the spikes.
 func BenchmarkMulticompartmentMCNRK4(b *testing.B) {
 	state := NewMulticompartmentMCNNeuron()
 	spikes := 0

@@ -27,6 +27,8 @@ func morrisLecarRhsForTest(state *MorrisLecarNeuronState, v float64, w float64, 
 	return (-iCa - iK - iL + current) / state.CM, lam * (wInf - w)
 }
 
+// TestMorrisLecarStepMatchesRK4CurrentBalance compares one step with a Runge-Kutta step written out
+// in the test.
 func TestMorrisLecarStepMatchesRK4CurrentBalance(t *testing.T) {
 	state := NewMorrisLecarNeuron()
 	v0, w0 := state.V, state.W
@@ -48,6 +50,7 @@ func TestMorrisLecarStepMatchesRK4CurrentBalance(t *testing.T) {
 	}
 }
 
+// TestMorrisLecarRejectsInvalidState checks that a zero capacitance gives -1 and changes nothing.
 func TestMorrisLecarRejectsInvalidState(t *testing.T) {
 	state := NewMorrisLecarNeuron()
 	state.CM = 0.0
@@ -61,6 +64,8 @@ func TestMorrisLecarRejectsInvalidState(t *testing.T) {
 	}
 }
 
+// TestMorrisLecarRejectsInvalidCurrentWithoutMutation checks that a current that is no number gives
+// -1 and changes nothing.
 func TestMorrisLecarRejectsInvalidCurrentWithoutMutation(t *testing.T) {
 	state := NewMorrisLecarNeuron()
 	v0, w0 := state.V, state.W
@@ -73,6 +78,8 @@ func TestMorrisLecarRejectsInvalidCurrentWithoutMutation(t *testing.T) {
 	}
 }
 
+// TestMorrisLecarRejectsOverflowCandidateWithoutMutation checks that a step beyond the number range
+// gives -1 and changes nothing.
 func TestMorrisLecarRejectsOverflowCandidateWithoutMutation(t *testing.T) {
 	state := NewMorrisLecarNeuron()
 	state.V = 1.0e6
@@ -109,6 +116,7 @@ func TestMorrisLecarMatchesPythonGolden(t *testing.T) {
 	}
 }
 
+// BenchmarkMorrisLecarRK4 measures one Runge-Kutta step and reports the spikes.
 func BenchmarkMorrisLecarRK4(b *testing.B) {
 	state := NewMorrisLecarNeuron()
 	spikes := 0

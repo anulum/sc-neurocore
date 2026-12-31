@@ -6,6 +6,8 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Go C-shared mirror for dual alpha-synapse LIF
 
+// Package main exports the exact flow of the integrate-and-fire neuron with two alpha synapses
+// through a C shared library.
 package main
 
 /*

@@ -14,8 +14,11 @@ import (
 )
 
 var (
-	ErrBrainScaleSAdExInvalidInput    = errors.New("brainscales adex input current must be finite")
-	ErrBrainScaleSAdExInvalidState    = errors.New("brainscales adex state parameters must be finite with positive delta_t, tau, tau_w, hw_speedup, and dt")
+	// ErrBrainScaleSAdExInvalidInput reports an input current that is not a finite number.
+	ErrBrainScaleSAdExInvalidInput = errors.New("brainscales adex input current must be finite")
+	// ErrBrainScaleSAdExInvalidState reports a state that Valid refuses.
+	ErrBrainScaleSAdExInvalidState = errors.New("brainscales adex state parameters must be finite with positive delta_t, tau, tau_w, hw_speedup, and dt")
+	// ErrBrainScaleSAdExNonFiniteUpdate reports a step whose result is not a finite number.
 	ErrBrainScaleSAdExNonFiniteUpdate = errors.New("brainscales adex integrator update must remain finite")
 )
 
@@ -64,6 +67,7 @@ func brainScaleSAdExFinite(values ...float64) bool {
 	return true
 }
 
+// Valid reports whether all values are finite and DeltaT, Tau, TauW, HwSpeedup and Dt are positive.
 func (s *BrainScaleSAdExNeuronState) Valid() bool {
 	return brainScaleSAdExFinite(s.V, s.W, s.VRest, s.VReset, s.VThreshold, s.DeltaT, s.VRh, s.Tau, s.TauW, s.A, s.B, s.HwSpeedup, s.Dt) &&
 		s.DeltaT > 0.0 &&

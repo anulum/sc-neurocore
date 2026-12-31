@@ -17,6 +17,8 @@ func lcfExactReference(voltage float64, current float64, tau float64, dt float64
 	return current + (voltage-current)*math.Exp(-dt/tau)
 }
 
+// TestLeakyCompeteFireExactRelaxation compares the voltages of three units after a step without a
+// spike with their closed forms.
 func TestLeakyCompeteFireExactRelaxation(t *testing.T) {
 	state := NewLeakyCompeteFireNeuron()
 	state.V = []float64{0.2, 0.4, 0.1}
@@ -45,6 +47,8 @@ func TestLeakyCompeteFireExactRelaxation(t *testing.T) {
 	}
 }
 
+// TestLeakyCompeteFireInvalidStatePreservesState checks that a zero time constant is refused and
+// changes nothing.
 func TestLeakyCompeteFireInvalidStatePreservesState(t *testing.T) {
 	state := NewLeakyCompeteFireNeuron()
 	state.V = []float64{0.2, 0.4}

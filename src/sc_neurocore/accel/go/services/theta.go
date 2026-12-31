@@ -156,7 +156,11 @@ func SimulateThetaComplete(
 }
 
 var (
-	ErrThetaInvalidState    = errors.New("theta state/current must be finite with positive dt")
+	// ErrThetaInvalidState reports a phase or a current that is not finite, or a timestep that is
+	// not positive.
+	ErrThetaInvalidState = errors.New("theta state/current must be finite with positive dt")
+	// ErrThetaNonFiniteUpdate reports a step whose result is not a finite number.
 	ErrThetaNonFiniteUpdate = errors.New("theta exact-flow update became non-finite")
-	ErrThetaMultipleEvents  = errors.New("theta step can contain more than one source event")
+	// ErrThetaMultipleEvents reports a step in which the phase can pass the spike more than once.
+	ErrThetaMultipleEvents = errors.New("theta step can contain more than one source event")
 )

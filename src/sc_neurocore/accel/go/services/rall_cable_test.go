@@ -20,6 +20,8 @@ func assertRallClose(t *testing.T, got float64, want float64) {
 	}
 }
 
+// TestRallCableStepMatchesImplicitSolve compares the voltages of three compartments after one
+// implicit step with recorded values.
 func TestRallCableStepMatchesImplicitSolve(t *testing.T) {
 	state := NewRallCableNeuronWithCompartments(3)
 	spike := state.Step(100.0)
@@ -31,6 +33,8 @@ func TestRallCableStepMatchesImplicitSolve(t *testing.T) {
 	assertRallClose(t, state.V[2], -64.50371903616434)
 }
 
+// TestRallCableInvalidCurrentPreservesState checks that a current that is no number gives -1 and
+// changes nothing.
 func TestRallCableInvalidCurrentPreservesState(t *testing.T) {
 	state := NewRallCableNeuronWithCompartments(3)
 	before := append([]float64(nil), state.V...)
@@ -42,6 +46,8 @@ func TestRallCableInvalidCurrentPreservesState(t *testing.T) {
 	}
 }
 
+// TestRallCableInvalidStatePreservesState checks that a voltage that is no number gives -1 and
+// stays.
 func TestRallCableInvalidStatePreservesState(t *testing.T) {
 	state := NewRallCableNeuronWithCompartments(3)
 	state.V[1] = math.NaN()
@@ -53,6 +59,8 @@ func TestRallCableInvalidStatePreservesState(t *testing.T) {
 	}
 }
 
+// BenchmarkRallCableImplicitSolve measures one implicit step of five compartments and reports the
+// spikes.
 func BenchmarkRallCableImplicitSolve(b *testing.B) {
 	state := NewRallCableNeuronWithCompartments(5)
 	spikes := 0

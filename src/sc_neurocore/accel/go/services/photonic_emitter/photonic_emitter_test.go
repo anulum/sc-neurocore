@@ -17,6 +17,8 @@ func closeEnough(actual, expected float64) bool {
 	return math.Abs(actual-expected) < 1.0e-15
 }
 
+// TestAnalyzePairGoldenParity compares coupling and isolation of one pair of waveguides with the
+// values of the other languages.
 func TestAnalyzePairGoldenParity(t *testing.T) {
 	metrics, err := AnalyzePair(200.0, 50.0, 1550.0, 3.48, 1.45)
 	if err != nil {
@@ -29,6 +31,8 @@ func TestAnalyzePairGoldenParity(t *testing.T) {
 	}
 }
 
+// TestAnalyzeBankAndPairs checks the number of near and far pairs in a bank and that a wider gap
+// couples less.
 func TestAnalyzeBankAndPairs(t *testing.T) {
 	bank, err := AnalyzeBank(5, 200.0, 50.0, 1550.0, 3.48, 1.45)
 	if err != nil {
@@ -110,6 +114,8 @@ func TestIndexContrast(t *testing.T) {
 	}
 }
 
+// TestFailClosedInputsAndIsolationCeiling checks the highest isolation of waveguides without a
+// common length and the refusal of impossible geometries.
 func TestFailClosedInputsAndIsolationCeiling(t *testing.T) {
 	zero, err := AnalyzePair(200.0, 0.0, 1550.0, 3.48, 1.45)
 	if err != nil || zero.IsolationDB != 300.0 {
@@ -163,6 +169,7 @@ func TestMaterialAndGeometryErrorsReturnNoPartialResults(t *testing.T) {
 	}
 }
 
+// BenchmarkAnalyzePairs measures the analysis of 4,096 pairs and logs the first result.
 func BenchmarkAnalyzePairs(b *testing.B) {
 	pairs := make([]PairSpec, 4096)
 	for index := range pairs {

@@ -21,7 +21,7 @@ extern const char *_GoStringPtr(_GoString_ s);
 /* Start of preamble from import "C" comments.  */
 
 
-#line 11 "sc_stochastic_rate_adaptation.go"
+#line 13 "sc_stochastic_rate_adaptation.go"
 
 #include <stdint.h>
 typedef struct { double a; int32_t event; int32_t status; } sc_sra_out;

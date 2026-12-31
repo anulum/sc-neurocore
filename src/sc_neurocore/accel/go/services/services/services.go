@@ -6,6 +6,8 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Go Compute Services Suite
 
+// Package main holds the services around a running network: the spike packets on the wire, their
+// routing, the statistics of the layers, error budgets and health checks.
 package main
 
 import (
@@ -25,8 +27,11 @@ import (
 // §1  AER Spike Packet (28-byte wire format)
 // ============================================================
 
+// SpikePacketWireSize is the number of bytes of an encoded packet.
 const SpikePacketWireSize = 28
 
+// SpikePacket is one spike with its time, its neuron and layer, its polarity and nine bytes of
+// payload.
 type SpikePacket struct {
 	Timestamp uint64
 	NeuronID  uint32
@@ -35,6 +40,8 @@ type SpikePacket struct {
 	Payload   [9]byte
 }
 
+// EncodeSpikePacket returns the 28 bytes of a packet in big-endian order, with the CRC-32 of the
+// first 24 bytes at the end.
 func EncodeSpikePacket(p SpikePacket) []byte {
 	buf := make([]byte, SpikePacketWireSize)
 	binary.BigEndian.PutUint64(buf[0:8], p.Timestamp)
@@ -46,6 +53,8 @@ func EncodeSpikePacket(p SpikePacket) []byte {
 	return buf
 }
 
+// DecodeSpikePacket returns the packet of an encoded one and panics where DecodeSpikePacketChecked
+// returns an error.
 func DecodeSpikePacket(buf []byte) SpikePacket {
 	p, err := DecodeSpikePacketChecked(buf)
 	if err != nil {
@@ -54,6 +63,8 @@ func DecodeSpikePacket(buf []byte) SpikePacket {
 	return p
 }
 
+// DecodeSpikePacketChecked returns the packet of an encoded one, or an error for a wrong length or
+// a wrong checksum.
 func DecodeSpikePacketChecked(buf []byte) (SpikePacket, error) {
 	var p SpikePacket
 	if len(buf) != SpikePacketWireSize {
@@ -76,6 +87,8 @@ func DecodeSpikePacketChecked(buf []byte) (SpikePacket, error) {
 // §2  Spike Ring Buffer (lock-free)
 // ============================================================
 
+// SpikeRingBuffer holds the last packets written to it. A new packet overwrites the oldest one when
+// the buffer is full.
 type SpikeRingBuffer struct {
 	data []SpikePacket
 	head uint64
@@ -83,6 +96,7 @@ type SpikeRingBuffer struct {
 	cap  uint64
 }
 
+// NewSpikeRingBuffer returns an empty buffer for capacity packets.
 func NewSpikeRingBuffer(capacity int) *SpikeRingBuffer {
 	return &SpikeRingBuffer{
 		data: make([]SpikePacket, capacity),
@@ -90,11 +104,14 @@ func NewSpikeRingBuffer(capacity int) *SpikeRingBuffer {
 	}
 }
 
+// Push writes a packet to the next place. Concurrent calls get different places as long as fewer
+// than the capacity run at once.
 func (rb *SpikeRingBuffer) Push(p SpikePacket) {
 	idx := atomic.AddUint64(&rb.head, 1) - 1
 	rb.data[idx%rb.cap] = p
 }
 
+// Count returns the number of packets ever written, which can exceed the capacity.
 func (rb *SpikeRingBuffer) Count() uint64 {
 	return atomic.LoadUint64(&rb.head) - atomic.LoadUint64(&rb.tail)
 }
@@ -103,6 +120,8 @@ func (rb *SpikeRingBuffer) Count() uint64 {
 // §3  Layer Aggregator
 // ============================================================
 
+// LayerStats holds the counts of a layer and the mean, highest and lowest firing rate of its
+// records.
 type LayerStats struct {
 	LayerID    uint16
 	SpikeCount uint64
@@ -112,15 +131,20 @@ type LayerStats struct {
 	MinRate    float64
 }
 
+// LayerAggregator collects the firing statistics of the layers and may be used by several
+// goroutines.
 type LayerAggregator struct {
 	mu    sync.RWMutex
 	stats map[uint16]*LayerStats
 }
 
+// NewLayerAggregator returns an aggregator without layers.
 func NewLayerAggregator() *LayerAggregator {
 	return &LayerAggregator{stats: make(map[uint16]*LayerStats)}
 }
 
+// Record adds the spikes of one step of a layer. The rate of the step is the share of its
+// totalNeurons that fired.
 func (la *LayerAggregator) Record(layerID uint16, spikeCount uint64, totalNeurons uint64) {
 	la.mu.Lock()
 	defer la.mu.Unlock()
@@ -141,6 +165,7 @@ func (la *LayerAggregator) Record(layerID uint16, spikeCount uint64, totalNeuron
 	s.MeanRate = float64(s.SpikeCount) / float64(s.TotalBits)
 }
 
+// Summary returns a copy of the statistics of every layer.
 func (la *LayerAggregator) Summary() map[uint16]LayerStats {
 	la.mu.RLock()
 	defer la.mu.RUnlock()
@@ -155,11 +180,13 @@ func (la *LayerAggregator) Summary() map[uint16]LayerStats {
 // §4  AER Router (multi-destination)
 // ============================================================
 
+// RouteEntry names a destination layer and its address.
 type RouteEntry struct {
 	LayerID uint16
 	Address string
 }
 
+// AERRouter maps a source layer to its destinations and counts the packets.
 type AERRouter struct {
 	mu      sync.RWMutex
 	routes  map[uint16][]RouteEntry
@@ -167,16 +194,20 @@ type AERRouter struct {
 	dropped uint64
 }
 
+// NewAERRouter returns a router without routes.
 func NewAERRouter() *AERRouter {
 	return &AERRouter{routes: make(map[uint16][]RouteEntry)}
 }
 
+// AddRoute adds a destination to a source layer; adding it twice counts it twice.
 func (r *AERRouter) AddRoute(srcLayer uint16, dst RouteEntry) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.routes[srcLayer] = append(r.routes[srcLayer], dst)
 }
 
+// Route returns the number of destinations of a packet and counts them as sent, or counts the
+// packet as dropped when its layer has no route. It sends nothing itself.
 func (r *AERRouter) Route(p SpikePacket) int {
 	r.mu.RLock()
 	dsts, ok := r.routes[p.LayerID]
@@ -189,6 +220,7 @@ func (r *AERRouter) Route(p SpikePacket) int {
 	return len(dsts)
 }
 
+// Stats returns how many deliveries were counted as sent and how many packets as dropped.
 func (r *AERRouter) Stats() (sent, dropped uint64) {
 	return atomic.LoadUint64(&r.sent), atomic.LoadUint64(&r.dropped)
 }
@@ -197,6 +229,7 @@ func (r *AERRouter) Stats() (sent, dropped uint64) {
 // §5  Error Budget Tracker
 // ============================================================
 
+// ErrorBudget compares the mean error rate of the last records with a budget.
 type ErrorBudget struct {
 	mu       sync.Mutex
 	budget   float64
@@ -205,10 +238,12 @@ type ErrorBudget struct {
 	maxSize  int
 }
 
+// NewErrorBudget returns a budget over the last windowSize records.
 func NewErrorBudget(budget float64, windowSize int) *ErrorBudget {
 	return &ErrorBudget{budget: budget, maxSize: windowSize}
 }
 
+// Record adds an error rate and reports whether the mean of the window is still below the budget.
 func (eb *ErrorBudget) Record(errorRate float64) bool {
 	eb.mu.Lock()
 	defer eb.mu.Unlock()
@@ -224,6 +259,8 @@ func (eb *ErrorBudget) Record(errorRate float64) bool {
 	return eb.consumed < eb.budget
 }
 
+// Remaining returns the budget less the mean of the window; it is negative when the budget is
+// exceeded.
 func (eb *ErrorBudget) Remaining() float64 {
 	eb.mu.Lock()
 	defer eb.mu.Unlock()
@@ -234,6 +271,8 @@ func (eb *ErrorBudget) Remaining() float64 {
 // §6  Rate Limiter (token bucket)
 // ============================================================
 
+// RateLimiter admits a fixed number of calls and then waits for the next refill, at least one
+// second after the last one.
 type RateLimiter struct {
 	tokens     int64
 	maxTokens  int64
@@ -242,6 +281,7 @@ type RateLimiter struct {
 	mu         sync.Mutex
 }
 
+// NewRateLimiter returns a limiter that admits maxPerSecond calls before its first refill.
 func NewRateLimiter(maxPerSecond int) *RateLimiter {
 	return &RateLimiter{
 		tokens:     int64(maxPerSecond),
@@ -251,6 +291,8 @@ func NewRateLimiter(maxPerSecond int) *RateLimiter {
 	}
 }
 
+// Allow reports whether the call is admitted and refills the limiter first when a second has
+// passed.
 func (rl *RateLimiter) Allow() bool {
 	rl.mu.Lock()
 	defer rl.mu.Unlock()
@@ -270,6 +312,8 @@ func (rl *RateLimiter) Allow() bool {
 // §7  Health Check Service
 // ============================================================
 
+// HealthStatus is the JSON answer of a health check: the result of every check, the uptime and the
+// time of the answer.
 type HealthStatus struct {
 	Healthy   bool            `json:"healthy"`
 	Uptime    string          `json:"uptime"`
@@ -277,12 +321,14 @@ type HealthStatus struct {
 	Timestamp string          `json:"timestamp"`
 }
 
+// HealthChecker runs named checks and may be used by several goroutines.
 type HealthChecker struct {
 	startTime time.Time
 	checks    map[string]func() bool
 	mu        sync.RWMutex
 }
 
+// NewHealthChecker returns a checker without checks, whose uptime starts now.
 func NewHealthChecker() *HealthChecker {
 	return &HealthChecker{
 		startTime: time.Now(),
@@ -290,12 +336,15 @@ func NewHealthChecker() *HealthChecker {
 	}
 }
 
+// RegisterCheck adds a check or replaces the one of the same name.
 func (hc *HealthChecker) RegisterCheck(name string, fn func() bool) {
 	hc.mu.Lock()
 	defer hc.mu.Unlock()
 	hc.checks[name] = fn
 }
 
+// Status runs every check and returns the results. The service is healthy when all of them pass,
+// also when there are none.
 func (hc *HealthChecker) Status() HealthStatus {
 	hc.mu.RLock()
 	defer hc.mu.RUnlock()
@@ -320,12 +369,15 @@ func (hc *HealthChecker) Status() HealthStatus {
 // §8  Telemetry UDP Sender
 // ============================================================
 
+// TelemetryUDP sends spike packets to one UDP address.
 type TelemetryUDP struct {
 	conn   *net.UDPConn
 	addr   *net.UDPAddr
 	seqNum uint64
 }
 
+// NewTelemetryUDP resolves the address and opens the socket. UDP does not tell whether anybody
+// listens.
 func NewTelemetryUDP(address string) (*TelemetryUDP, error) {
 	addr, err := net.ResolveUDPAddr("udp", address)
 	if err != nil {
@@ -338,6 +390,7 @@ func NewTelemetryUDP(address string) (*TelemetryUDP, error) {
 	return &TelemetryUDP{conn: conn, addr: addr}, nil
 }
 
+// Send encodes a packet and writes it to the socket.
 func (t *TelemetryUDP) Send(p SpikePacket) error {
 	atomic.AddUint64(&t.seqNum, 1)
 	buf := EncodeSpikePacket(p)
@@ -349,6 +402,7 @@ func (t *TelemetryUDP) Send(p SpikePacket) error {
 // §9  Popcount (Go native — for comparison)
 // ============================================================
 
+// PopcountSlice returns the number of set bits in all words.
 func PopcountSlice(data []uint32) int {
 	total := 0
 	for _, w := range data {
@@ -357,6 +411,8 @@ func PopcountSlice(data []uint32) int {
 	return total
 }
 
+// SCCNumerator returns the numerator of the correlation of two bitstreams: the length in bits times
+// the common ones, less the product of the ones of both. It panics when b is shorter than a.
 func SCCNumerator(a, b []uint32) int {
 	n := len(a)
 	pa, pb, pab := 0, 0, 0
@@ -372,15 +428,20 @@ func SCCNumerator(a, b []uint32) int {
 // §10  Streaming Codec (delta + run-length)
 // ============================================================
 
+// StreamingCodec turns each word into its difference (exclusive or) from the word before it. One
+// codec either encodes or decodes, because both directions keep the same last word.
 type StreamingCodec struct {
 	prevWord uint32
 	encoded  []uint32
 }
 
+// NewStreamingCodec returns a codec whose word before the first one is zero.
 func NewStreamingCodec() *StreamingCodec {
 	return &StreamingCodec{}
 }
 
+// Encode returns the difference of a word from the one before it and keeps the difference in the
+// codec.
 func (sc *StreamingCodec) Encode(word uint32) uint32 {
 	delta := word ^ sc.prevWord
 	sc.prevWord = word
@@ -388,6 +449,7 @@ func (sc *StreamingCodec) Encode(word uint32) uint32 {
 	return delta
 }
 
+// Decode returns the word that a difference stands for.
 func (sc *StreamingCodec) Decode(delta uint32) uint32 {
 	sc.prevWord ^= delta
 	return sc.prevWord

@@ -73,6 +73,8 @@ func requireRenshawClose(t *testing.T, name string, got, want float64) {
 	}
 }
 
+// TestRenshawCellExactGateAndConductanceMembraneStep compares voltage, gates and adaptation after
+// one step with the closed forms written out in the test.
 func TestRenshawCellExactGateAndConductanceMembraneStep(t *testing.T) {
 	cell := NewRenshawCell()
 	expected := renshawReferenceStep(*NewRenshawCell(), 4.0)
@@ -87,6 +89,8 @@ func TestRenshawCellExactGateAndConductanceMembraneStep(t *testing.T) {
 	requireRenshawClose(t, "Adapt", cell.Adapt, expected.Adapt)
 }
 
+// TestRenshawCellRejectsInvalidCurrentWithoutMutation checks that a current that is not finite
+// changes nothing.
 func TestRenshawCellRejectsInvalidCurrentWithoutMutation(t *testing.T) {
 	cell := NewRenshawCell()
 	for i := 0; i < 20; i++ {
@@ -108,6 +112,8 @@ func TestRenshawCellRejectsInvalidCurrentWithoutMutation(t *testing.T) {
 	}
 }
 
+// TestRenshawCellRejectsExcessCurrentWithoutCorruption checks that a current far beyond the
+// physical range changes nothing.
 func TestRenshawCellRejectsExcessCurrentWithoutCorruption(t *testing.T) {
 	cell := NewRenshawCell()
 	before := *cell
@@ -120,6 +126,8 @@ func TestRenshawCellRejectsExcessCurrentWithoutCorruption(t *testing.T) {
 	}
 }
 
+// TestRenshawCellAdaptationRemainsBoundedAndIncreases checks that a driven cell fires and adapts
+// while gates and voltage stay in their ranges.
 func TestRenshawCellAdaptationRemainsBoundedAndIncreases(t *testing.T) {
 	cell := NewRenshawCell()
 	baseline := cell.Adapt

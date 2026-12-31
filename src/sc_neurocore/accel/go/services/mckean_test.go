@@ -11,6 +11,8 @@ import (
 	"testing"
 )
 
+// TestMcKeanSourceAtomic checks that a strong current gives a spike and that a current that is no
+// number gives -1 and changes nothing.
 func TestMcKeanSourceAtomic(t *testing.T) {
 	s := NewMcKeanNeuron()
 	if s.Step(3) != 1 {

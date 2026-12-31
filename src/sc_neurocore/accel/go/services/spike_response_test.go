@@ -22,6 +22,8 @@ func spikeResponseReferenceV(s *SpikeResponseNeuronState, weightedInput float64)
 	return eta + kappa
 }
 
+// TestSpikeResponseStepMatchesKernel compares the voltage after one step with the kernels written
+// out in the test.
 func TestSpikeResponseStepMatchesKernel(t *testing.T) {
 	state := NewSpikeResponseNeuron()
 	want := spikeResponseReferenceV(state, 5.0)
@@ -37,6 +39,8 @@ func TestSpikeResponseStepMatchesKernel(t *testing.T) {
 	}
 }
 
+// TestSpikeResponseSpikeResetsClock checks that a spike sets the voltage and the time since the
+// last spike to zero.
 func TestSpikeResponseSpikeResetsClock(t *testing.T) {
 	state := NewSpikeResponseNeuron()
 	if got := state.Step(10.0); got != 1 {
@@ -47,6 +51,8 @@ func TestSpikeResponseSpikeResetsClock(t *testing.T) {
 	}
 }
 
+// TestSpikeResponseRejectsInvalidInputWithoutMutation checks that a current that is no number gives
+// -1 and changes nothing.
 func TestSpikeResponseRejectsInvalidInputWithoutMutation(t *testing.T) {
 	state := NewSpikeResponseNeuron()
 	v0, t0 := state.V, state.TimeSinceSpike
@@ -58,6 +64,7 @@ func TestSpikeResponseRejectsInvalidInputWithoutMutation(t *testing.T) {
 	}
 }
 
+// BenchmarkSpikeResponseKernel measures one step at a constant current and reports the spikes.
 func BenchmarkSpikeResponseKernel(b *testing.B) {
 	state := NewSpikeResponseNeuron()
 	spikes := 0

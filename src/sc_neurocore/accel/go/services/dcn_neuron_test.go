@@ -13,6 +13,8 @@ import (
 	"testing"
 )
 
+// TestDCNStepPreservesPhysicalBounds checks that gates, calcium and voltage stay in their physical
+// ranges in one step.
 func TestDCNStepPreservesPhysicalBounds(t *testing.T) {
 	n := NewDCNNeuron()
 	spike := n.Step(0.0)
@@ -31,6 +33,8 @@ func TestDCNStepPreservesPhysicalBounds(t *testing.T) {
 	}
 }
 
+// TestDCNGateAndCalciumKineticsUseClosedFormRelaxation switches every current off and compares the
+// gates and the calcium after one step with their closed forms.
 func TestDCNGateAndCalciumKineticsUseClosedFormRelaxation(t *testing.T) {
 	n := NewDCNNeuron()
 	n.GNa = 0.0
@@ -72,6 +76,7 @@ func expectCloseDCN(t *testing.T, observed, expected float64, name string) {
 	}
 }
 
+// TestDCNInvalidDrivePreservesState checks that a current that is no number changes nothing.
 func TestDCNInvalidDrivePreservesState(t *testing.T) {
 	n := NewDCNNeuron()
 	beforeV := n.V
@@ -84,6 +89,8 @@ func TestDCNInvalidDrivePreservesState(t *testing.T) {
 	}
 }
 
+// TestDCNCorruptedStatePreservesState checks that a negative gate stops the step and changes
+// nothing.
 func TestDCNCorruptedStatePreservesState(t *testing.T) {
 	n := NewDCNNeuron()
 	n.H = -0.1

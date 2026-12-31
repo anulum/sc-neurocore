@@ -25,6 +25,7 @@ func resonateExactFlow(x, y, current, b, omega, dt float64) (float64, float64) {
 		ySS + decay*(dx*math.Sin(angle)+dy*math.Cos(angle))
 }
 
+// TestResonateAndFireSourceDefaults compares the default parameters with those of the source.
 func TestResonateAndFireSourceDefaults(t *testing.T) {
 	state := NewResonateAndFireNeuron()
 	if !state.Valid() {
@@ -35,6 +36,8 @@ func TestResonateAndFireSourceDefaults(t *testing.T) {
 	}
 }
 
+// TestResonateAndFireExactFlowNoSpike compares a step without a spike with the exact flow written
+// out in the test.
 func TestResonateAndFireExactFlowNoSpike(t *testing.T) {
 	state := &ResonateAndFireNeuronState{
 		X: 0.3, Y: -0.2, B: -0.2, Omega: 1.7, Threshold: 100.0, Dt: 1.25,
@@ -51,6 +54,8 @@ func TestResonateAndFireExactFlowNoSpike(t *testing.T) {
 	}
 }
 
+// TestResonateAndFireVoltageCrossingAndSourceReset checks that a crossing of the threshold resets
+// the state to (0, 1) and that the next step gives no spike.
 func TestResonateAndFireVoltageCrossingAndSourceReset(t *testing.T) {
 	state := &ResonateAndFireNeuronState{
 		X: 0.0, Y: 0.99, B: 0.0, Omega: 1.0, Threshold: 1.0, Dt: 0.1,
@@ -68,6 +73,8 @@ func TestResonateAndFireVoltageCrossingAndSourceReset(t *testing.T) {
 	}
 }
 
+// TestResonateAndFireRadiusAloneDoesNotSpike checks that a large current variable does not count as
+// a spike while the voltage is below the threshold.
 func TestResonateAndFireRadiusAloneDoesNotSpike(t *testing.T) {
 	state := &ResonateAndFireNeuronState{
 		X: 2.0, Y: 0.0, B: 0.0, Omega: 1.0, Threshold: 1.0, Dt: 0.01,
@@ -78,6 +85,8 @@ func TestResonateAndFireRadiusAloneDoesNotSpike(t *testing.T) {
 	}
 }
 
+// TestResonateAndFireInvalidStatePreservesState checks that a zero timestep is refused and changes
+// nothing.
 func TestResonateAndFireInvalidStatePreservesState(t *testing.T) {
 	state := NewResonateAndFireNeuron()
 	state.X = 0.25
@@ -92,6 +101,8 @@ func TestResonateAndFireInvalidStatePreservesState(t *testing.T) {
 	}
 }
 
+// TestResonateAndFireLegacySimulationRejectsInvalidArguments checks that the batch returns no trace
+// for a negative length or a current that is no number.
 func TestResonateAndFireLegacySimulationRejectsInvalidArguments(t *testing.T) {
 	trace, spikes := SimulateResonateAndFireNeuron(-1, 0.0)
 	if trace != nil || spikes != 0 {

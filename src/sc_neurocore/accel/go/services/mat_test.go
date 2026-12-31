@@ -13,6 +13,8 @@ import (
 	"testing"
 )
 
+// TestMATSourceStepDoesNotReset checks that a spike raises both thresholds and leaves the voltage
+// alone.
 func TestMATSourceStepDoesNotReset(t *testing.T) {
 	state := NewMATNeuron()
 	state.V = 20.0
@@ -25,6 +27,8 @@ func TestMATSourceStepDoesNotReset(t *testing.T) {
 	}
 }
 
+// TestMATSourceExactDecayAndAtomicFailure checks the exact decay of both thresholds and that a
+// current that is no number gives -1 and changes nothing.
 func TestMATSourceExactDecayAndAtomicFailure(t *testing.T) {
 	state := NewMATNeuron()
 	state.Theta1, state.Theta2, state.RefractoryRemaining = 7.0, 4.0, 1.25
@@ -39,6 +43,7 @@ func TestMATSourceExactDecayAndAtomicFailure(t *testing.T) {
 	}
 }
 
+// BenchmarkMATSource measures one step at a constant current and reports the spikes.
 func BenchmarkMATSource(b *testing.B) {
 	state := NewMATNeuron()
 	spikes := 0

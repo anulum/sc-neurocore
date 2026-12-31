@@ -13,6 +13,8 @@ import (
 	"testing"
 )
 
+// TestHillTononiSourceDefaultsAndPythonAnchor checks the default parameters and compares all six
+// state variables after one step with those of the Python model.
 func TestHillTononiSourceDefaultsAndPythonAnchor(t *testing.T) {
 	s := NewHillTononiNeuron()
 	if s.V != -70.0 || s.Theta != -51.0 || s.DK != 0.001 || s.Dt != 0.25 {
@@ -33,6 +35,8 @@ func TestHillTononiSourceDefaultsAndPythonAnchor(t *testing.T) {
 	}
 }
 
+// TestHillTononiDynamicThresholdAndPulse checks that a spike raises voltage and threshold and that
+// the pulse after it runs down.
 func TestHillTononiDynamicThresholdAndPulse(t *testing.T) {
 	s := NewHillTononiNeuron()
 	s.V, s.Theta = -50.0, -51.0
@@ -51,6 +55,8 @@ func TestHillTononiDynamicThresholdAndPulse(t *testing.T) {
 	}
 }
 
+// TestHillTononiInvalidStepIsAtomic checks that a current that is no number is refused and changes
+// nothing.
 func TestHillTononiInvalidStepIsAtomic(t *testing.T) {
 	s := NewHillTononiNeuron()
 	before := [6]float64{s.V, s.Theta, s.DK, s.MH, s.MT, s.HT}
@@ -63,6 +69,8 @@ func TestHillTononiInvalidStepIsAtomic(t *testing.T) {
 	}
 }
 
+// TestHillTononiCrossBackendSpikeAnchor checks the 538 spikes in 200,000 steps that every language
+// of the project gives.
 func TestHillTononiCrossBackendSpikeAnchor(t *testing.T) {
 	_, spikes := SimulateHillTononiNeuron(200000, 20.0)
 	if spikes != 538 {
@@ -70,6 +78,8 @@ func TestHillTononiCrossBackendSpikeAnchor(t *testing.T) {
 	}
 }
 
+// TestHillTononiCorticalWakeIsSilentWithoutInput checks that the neuron does not fire without a
+// current.
 func TestHillTononiCorticalWakeIsSilentWithoutInput(t *testing.T) {
 	_, spikes := SimulateHillTononiNeuron(10000, 0.0)
 	if spikes != 0 {
@@ -77,6 +87,8 @@ func TestHillTononiCorticalWakeIsSilentWithoutInput(t *testing.T) {
 	}
 }
 
+// TestHillTononiOptionalCurrentsRemainFinite checks 200 steps with the hyperpolarisation-activated
+// and the T-type current switched on.
 func TestHillTononiOptionalCurrentsRemainFinite(t *testing.T) {
 	s := NewHillTononiNeuron()
 	s.GH, s.GT = 1.0, 1.0
@@ -90,6 +102,7 @@ func TestHillTononiOptionalCurrentsRemainFinite(t *testing.T) {
 	}
 }
 
+// BenchmarkHillTononiRK4 measures one Runge-Kutta step and reports the spikes.
 func BenchmarkHillTononiRK4(b *testing.B) {
 	s := NewHillTononiNeuron()
 	spikes := 0

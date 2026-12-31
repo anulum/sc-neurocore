@@ -13,6 +13,8 @@ import (
 	"testing"
 )
 
+// TestAmariFieldVectorUpdateAndReset checks that a uniform input makes the whole field active and
+// that Reset clears it.
 func TestAmariFieldVectorUpdateAndReset(t *testing.T) {
 	state := NewAmariNeuralField()
 	input := make([]float64, len(state.U))
@@ -31,6 +33,8 @@ func TestAmariFieldVectorUpdateAndReset(t *testing.T) {
 	}
 }
 
+// TestAmariFieldFailureIsAtomic checks that an input with one value that is no number is refused
+// and changes nothing.
 func TestAmariFieldFailureIsAtomic(t *testing.T) {
 	state := NewAmariNeuralField()
 	before := append([]float64{}, state.U...)
@@ -46,6 +50,7 @@ func TestAmariFieldFailureIsAtomic(t *testing.T) {
 	}
 }
 
+// BenchmarkAmariFieldStep measures one step of the whole field with a uniform input.
 func BenchmarkAmariFieldStep(b *testing.B) {
 	state := NewAmariNeuralField()
 	input := make([]float64, len(state.U))

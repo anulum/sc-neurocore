@@ -71,6 +71,7 @@ func (s *ParametricLIFNeuronState) Valid() bool {
 		s.Dt > 0.0
 }
 
+// Reset sets the voltage to zero and keeps the parameters.
 func (s *ParametricLIFNeuronState) Reset() {
 	s.V = 0.0
 }

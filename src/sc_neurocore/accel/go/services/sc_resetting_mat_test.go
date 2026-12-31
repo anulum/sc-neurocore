@@ -13,6 +13,8 @@ import (
 	"testing"
 )
 
+// TestSCResettingMATHistoricalAnchor compares the spikes and the last state of a run of 256 steps
+// with recorded values.
 func TestSCResettingMATHistoricalAnchor(t *testing.T) {
 	state := NewSCResettingMATNeuron()
 	events := 0
@@ -34,6 +36,8 @@ func TestSCResettingMATHistoricalAnchor(t *testing.T) {
 	}
 }
 
+// TestSCResettingMATInvalidStepIsAtomic checks that a current that is no number gives -1 and
+// changes nothing.
 func TestSCResettingMATInvalidStepIsAtomic(t *testing.T) {
 	state := NewSCResettingMATNeuron()
 	before := *state

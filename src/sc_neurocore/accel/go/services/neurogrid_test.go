@@ -13,6 +13,8 @@ import (
 	"testing"
 )
 
+// TestNeuroGridCrossBackendAnchor checks the 94 spikes in 20,000 steps that every language of the
+// project gives.
 func TestNeuroGridCrossBackendAnchor(t *testing.T) {
 	state := NewNeuroGridNeuron()
 	spikes := 0
@@ -27,6 +29,7 @@ func TestNeuroGridCrossBackendAnchor(t *testing.T) {
 	}
 }
 
+// TestNeuroGridInvalidInputPreservesState checks that an infinite current changes nothing.
 func TestNeuroGridInvalidInputPreservesState(t *testing.T) {
 	state := NewNeuroGridNeuron()
 	for i := 0; i < 10; i++ {
@@ -41,6 +44,8 @@ func TestNeuroGridInvalidInputPreservesState(t *testing.T) {
 	}
 }
 
+// TestNeuroGridInvalidConfigurationPreservesState checks that a zero time constant stops the step
+// and changes nothing.
 func TestNeuroGridInvalidConfigurationPreservesState(t *testing.T) {
 	state := NewNeuroGridNeuron()
 	for i := 0; i < 10; i++ {
@@ -56,6 +61,7 @@ func TestNeuroGridInvalidConfigurationPreservesState(t *testing.T) {
 	}
 }
 
+// BenchmarkNeuroGridRK4 measures one Runge-Kutta step and reports the spikes.
 func BenchmarkNeuroGridRK4(b *testing.B) {
 	state := NewNeuroGridNeuron()
 	spikes := 0

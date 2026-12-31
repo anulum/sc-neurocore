@@ -13,10 +13,16 @@ import "errors"
 const maxMcCullochPittsCount int64 = (1 << 31) - 1
 
 var (
+	// ErrMcCullochPittsInvalidCount reports an excitatory count that is negative or beyond a signed
+	// 32-bit integer.
 	ErrMcCullochPittsInvalidCount = errors.New("mcculloch pitts excitatory count must be in signed 32-bit non-negative range")
-	ErrMcCullochPittsInvalidFlag  = errors.New("mcculloch pitts inhibitory flag must be zero or one")
+	// ErrMcCullochPittsInvalidFlag reports an inhibitory flag that is neither 0 nor 1.
+	ErrMcCullochPittsInvalidFlag = errors.New("mcculloch pitts inhibitory flag must be zero or one")
+	// ErrMcCullochPittsInvalidState reports a threshold that is not a positive signed 32-bit
+	// integer.
 	ErrMcCullochPittsInvalidState = errors.New("mcculloch pitts theta must be a positive signed 32-bit integer")
-	ErrMcCullochPittsLength       = errors.New("mcculloch pitts input lengths must match")
+	// ErrMcCullochPittsLength reports excitatory and inhibitory inputs of different lengths.
+	ErrMcCullochPittsLength = errors.New("mcculloch pitts input lengths must match")
 )
 
 // McCullochPittsNeuronState holds the fixed source threshold and no cell state.

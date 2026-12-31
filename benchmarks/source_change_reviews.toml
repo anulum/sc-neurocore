@@ -18,3 +18,93 @@ record = "bench_sc_resetting_wilson_hr_simulate.json"
 path = "src/sc_neurocore/neurons/models/sc_resetting_wilson_hr.py"
 source_sha256 = "e352496112d3e943d1d0810c2ba40e0d9e264c8efc521d5d3a7bcb533c2571af"
 reason = "Only a docstring was added since the record: that of __post_init__, so that the module meets the public docstring policy. The syntax tree without docstrings equals that of the measured bytes, so the simulation timings cannot move."
+
+[[review]]
+record = "bench_adex.json"
+path = "src/sc_neurocore/accel/go/services/adex.go"
+source_sha256 = "520e13be7c0968ccb56c9fa8bd3febbd42e8642d30fa5effb3ee2f32bdfdf8be"
+reason = "Only Go comments were added since the record: those that document the exported names. The token text without comments equals that of the measured bytes, so the compiled code and its timings cannot move."
+
+[[review]]
+record = "bench_bertram_phantom.json"
+path = "src/sc_neurocore/accel/go/services/bertram_phantom.go"
+source_sha256 = "b550e241006e610cf15b6af6d7530c7ebd9144537cd57b0e3a4d88ac0ffee069"
+reason = "Only Go comments were added since the record: those that document the exported names. The token text without comments equals that of the measured bytes, so the compiled code and its timings cannot move."
+
+[[review]]
+record = "bench_jansen_rit.json"
+path = "src/sc_neurocore/accel/go/services/jansen_rit_test.go"
+source_sha256 = "be0983b77be558d1e057dd754732b36270e2084282bea0167f67770773f3c3bd"
+reason = "Only Go comments were added since the record: those that document the exported names of the tests. The token text without comments equals that of the measured bytes, so the compiled code and its timings cannot move."
+
+[[review]]
+record = "bench_kl_refine.json"
+path = "src/sc_neurocore/accel/go/partition/partition.go"
+source_sha256 = "e4dc79a88e8cf5c971e7ea30a95bac859fc2c76e23d5b8ce568c50951cddc931"
+reason = "Only Go comments were added since the record: those that document the package. The token text without comments equals that of the measured bytes, so the compiled code and its timings cannot move."
+
+[[review]]
+record = "bench_mat.json"
+path = "src/sc_neurocore/accel/go/services/mat_test.go"
+source_sha256 = "942d8bb759dec28558f7b417b057feac11c951b1f129d4b03cfeac7129e197cd"
+reason = "Only Go comments were added since the record: those that document the exported names of the tests. The token text without comments equals that of the measured bytes, so the compiled code and its timings cannot move."
+
+[[review]]
+record = "bench_non_resetting_lif.json"
+path = "src/sc_neurocore/accel/go/services/non_resetting_lif_test.go"
+source_sha256 = "e46382831f28bbf15695fefa5d631630347d2821ede94f35cdb6f48fbbea947c"
+reason = "Only Go comments were added since the record: those that document the exported names of the tests. The token text without comments equals that of the measured bytes, so the compiled code and its timings cannot move."
+
+[[review]]
+record = "bench_sc_compte_wm_behavior_ensemble.json"
+path = "src/sc_neurocore/accel/go/cmd/run_sc_compte_wm_network/main.go"
+source_sha256 = "8bc3d6354271ee26d38a224a202cf639d0bb3174bcc9918df537c4870c11424e"
+reason = "Only Go comments were added since the record: those that document the exported names. The token text without comments equals that of the measured bytes, so the compiled code and its timings cannot move."
+
+[[review]]
+record = "bench_sc_compte_wm_network_all_runtimes.json"
+path = "src/sc_neurocore/accel/go/cmd/run_sc_compte_wm_network/main.go"
+source_sha256 = "8bc3d6354271ee26d38a224a202cf639d0bb3174bcc9918df537c4870c11424e"
+reason = "Only Go comments were added since the record: those that document the exported names. The token text without comments equals that of the measured bytes, so the compiled code and its timings cannot move."
+
+[[review]]
+record = "bench_sc_non_resetting_adaptive_lif.json"
+path = "src/sc_neurocore/accel/go/services/sc_non_resetting_adaptive_lif_test.go"
+source_sha256 = "566606d301c989b99c80db8ee6da203b5719097c6160427a58e5cf668b590904"
+reason = "Only Go comments were added since the record: those that document the exported names of the tests. The token text without comments equals that of the measured bytes, so the compiled code and its timings cannot move."
+
+[[review]]
+record = "bench_sc_resetting_mat.json"
+path = "src/sc_neurocore/accel/go/services/sc_resetting_mat_test.go"
+source_sha256 = "23025011c5493fd15d74d982b196d5e8f5f502a2f676d9f748735363336f855e"
+reason = "Only Go comments were added since the record: those that document the exported names of the tests. The token text without comments equals that of the measured bytes, so the compiled code and its timings cannot move."
+
+[[review]]
+record = "bench_sc_sigma_delta_accumulator.json"
+path = "src/sc_neurocore/accel/go/sc_sigma_delta_accumulator/sc_sigma_delta_accumulator.go"
+source_sha256 = "5b59dfa6dcfa32a093e4e1d26570ae1c61d380cb911648441193cd0e0e392cd6"
+reason = "Only Go comments were added since the record: those that document the package. The token text without comments equals that of the measured bytes, so the compiled code and its timings cannot move."
+
+[[review]]
+record = "bench_wong_wang.json"
+path = "src/sc_neurocore/accel/go/services/wong_wang_test.go"
+source_sha256 = "6736e69539987ed513f97e81e4a9c0704c3f184ab6cbd1761e2395e32b9352d4"
+reason = "Only Go comments were added since the record: those that document the exported names of the tests. The token text without comments equals that of the measured bytes, so the compiled code and its timings cannot move."
+
+[[review]]
+record = "local_python_2026-06-18_srm0_exact_flow.json"
+path = "src/sc_neurocore/accel/go/services/srm0_test.go"
+source_sha256 = "a7324962c397aa779a379b87b5c08d5b18800ff60e0220f4f024669975599569"
+reason = "Only Go comments were added since the record: those that document the exported names of the tests. The token text without comments equals that of the measured bytes, so the compiled code and its timings cannot move."
+
+[[review]]
+record = "local_python_2026-07-14_iqif.json"
+path = "src/sc_neurocore/accel/go/services/iqif_test.go"
+source_sha256 = "49f6100e4bafe136873fc9961a6e82f5a3848718d900ae79918ccbc254271f7d"
+reason = "Only Go comments were added since the record: those that document the exported names of the tests. The token text without comments equals that of the measured bytes, so the compiled code and its timings cannot move."
+
+[[review]]
+record = "local_python_2026-07-14_photonic_crosstalk.json"
+path = "src/sc_neurocore/accel/go/services/photonic_emitter/photonic_emitter_test.go"
+source_sha256 = "97fc65ceedd583f577462ca1ca354234729facf8f95d45ba9e6e1360d6cebd94"
+reason = "Only Go comments were added since the record: those that document the exported names of the tests. The token text without comments equals that of the measured bytes, so the compiled code and its timings cannot move."

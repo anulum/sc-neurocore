@@ -13,6 +13,8 @@ import (
 	"testing"
 )
 
+// TestErmentroutKopellPopulationStepMatchesEquation12 compares one step with equation (12) of the
+// source written out in the test.
 func TestErmentroutKopellPopulationStepMatchesEquation12(t *testing.T) {
 	state := &ErmentroutKopellPopulationState{
 		R: 0.2, V: -1.5, Tau: 2.0, Delta: 0.7, EtaBar: -3.0, J: 12.0, Dt: 0.005,
@@ -27,6 +29,8 @@ func TestErmentroutKopellPopulationStepMatchesEquation12(t *testing.T) {
 	}
 }
 
+// TestErmentroutKopellPopulationInvalidInputIsAtomic checks that an input that is no number is
+// refused and changes nothing.
 func TestErmentroutKopellPopulationInvalidInputIsAtomic(t *testing.T) {
 	state := NewErmentroutKopellPopulation()
 	beforeR, beforeV := state.R, state.V
@@ -38,6 +42,7 @@ func TestErmentroutKopellPopulationInvalidInputIsAtomic(t *testing.T) {
 	}
 }
 
+// BenchmarkErmentroutKopellPopulationStep measures one step with a constant input.
 func BenchmarkErmentroutKopellPopulationStep(b *testing.B) {
 	state := NewErmentroutKopellPopulation()
 	for index := 0; index < b.N; index++ {

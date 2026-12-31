@@ -13,6 +13,7 @@ import (
 	"testing"
 )
 
+// TestPoissonStepSaturatesOnlyAtBoundedProbabilityOne checks that a very high rate gives a spike.
 func TestPoissonStepSaturatesOnlyAtBoundedProbabilityOne(t *testing.T) {
 	state := NewPoissonNeuron()
 
@@ -25,6 +26,8 @@ func TestPoissonStepSaturatesOnlyAtBoundedProbabilityOne(t *testing.T) {
 	}
 }
 
+// TestPoissonSeededSequenceAndResetAreReplayable checks that Reset restores the seed, so that the
+// same 4,096 events follow again.
 func TestPoissonSeededSequenceAndResetAreReplayable(t *testing.T) {
 	state := NewPoissonNeuronWithSeed(42)
 	first := make([]int, 4096)
@@ -51,6 +54,8 @@ func TestPoissonSeededSequenceAndResetAreReplayable(t *testing.T) {
 	}
 }
 
+// TestPoissonFullPeriodExactQuarterHazardCount checks the number of spikes over the whole period of
+// the generator, which ends in its seed.
 func TestPoissonFullPeriodExactQuarterHazardCount(t *testing.T) {
 	initial := *NewPoissonNeuronWithSeed(0xACE1)
 	events, final, err := SimulatePoissonTrace(initial, 65535, 250.0)
@@ -72,6 +77,8 @@ func TestPoissonFullPeriodExactQuarterHazardCount(t *testing.T) {
 	}
 }
 
+// TestPoissonZeroRateStillConsumesOneCanonicalTrial checks that a step with rate zero draws a
+// random number and gives no spike.
 func TestPoissonZeroRateStillConsumesOneCanonicalTrial(t *testing.T) {
 	state := NewPoissonNeuronWithSeed(0xACE1)
 	before := state.RNGState
@@ -87,6 +94,7 @@ func TestPoissonZeroRateStillConsumesOneCanonicalTrial(t *testing.T) {
 	}
 }
 
+// TestPoissonRejectsInvalidRuntimeState checks that a zero timestep is refused.
 func TestPoissonRejectsInvalidRuntimeState(t *testing.T) {
 	state := NewPoissonNeuron()
 	state.DtMs = 0.0
@@ -96,6 +104,7 @@ func TestPoissonRejectsInvalidRuntimeState(t *testing.T) {
 	}
 }
 
+// TestPoissonRejectsNonFiniteRateOverride checks that an infinite rate is refused.
 func TestPoissonRejectsNonFiniteRateOverride(t *testing.T) {
 	state := NewPoissonNeuron()
 
@@ -104,6 +113,8 @@ func TestPoissonRejectsNonFiniteRateOverride(t *testing.T) {
 	}
 }
 
+// TestPoissonRejectsNonFiniteIntervalHazard checks that a product of rate and timestep beyond the
+// number range is refused.
 func TestPoissonRejectsNonFiniteIntervalHazard(t *testing.T) {
 	state := NewPoissonNeuron()
 	state.RateHz = 1.0e308

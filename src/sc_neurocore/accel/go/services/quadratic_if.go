@@ -174,6 +174,8 @@ func SimulateQuadraticIFComplete(
 }
 
 var (
-	ErrQuadraticIFInvalidState    = errors.New("quadratic-if state/current must be finite and well-formed")
+	// ErrQuadraticIFInvalidState reports a state, parameter or current outside the accepted range.
+	ErrQuadraticIFInvalidState = errors.New("quadratic-if state/current must be finite and well-formed")
+	// ErrQuadraticIFNonFiniteUpdate reports a step whose result is not a finite number.
 	ErrQuadraticIFNonFiniteUpdate = errors.New("quadratic-if exact-flow update became non-finite")
 )

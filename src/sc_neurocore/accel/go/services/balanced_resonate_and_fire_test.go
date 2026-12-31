@@ -13,6 +13,7 @@ import (
 	"testing"
 )
 
+// TestBalancedRFSustainOscillationBoundary compares the damping boundary with its formula.
 func TestBalancedRFSustainOscillationBoundary(t *testing.T) {
 	got, err := BalancedRFSustainOscillationBoundary(10.0, 0.01)
 	if err != nil {
@@ -24,6 +25,8 @@ func TestBalancedRFSustainOscillationBoundary(t *testing.T) {
 	}
 }
 
+// TestBalancedRFStepUpdatesRefractoryAfterSpike checks that a spike raises the refractory variable
+// and with it the threshold.
 func TestBalancedRFStepUpdatesRefractoryAfterSpike(t *testing.T) {
 	neuron := NewBalancedResonateAndFireNeuron()
 	spike, err := neuron.Step(200.0)
@@ -41,12 +44,15 @@ func TestBalancedRFStepUpdatesRefractoryAfterSpike(t *testing.T) {
 	}
 }
 
+// TestBalancedRFRejectsInvalidBoundary checks that a product of timestep and frequency above 1 is
+// refused.
 func TestBalancedRFRejectsInvalidBoundary(t *testing.T) {
 	if _, err := BalancedRFSustainOscillationBoundary(200.0, 0.01); err == nil {
 		t.Fatalf("expected invalid dt * omega boundary to fail")
 	}
 }
 
+// BenchmarkBalancedRFStep measures one step with a constant current.
 func BenchmarkBalancedRFStep(b *testing.B) {
 	neuron := NewBalancedResonateAndFireNeuron()
 	spikes := 0

@@ -21,7 +21,7 @@ extern const char *_GoStringPtr(_GoString_ s);
 /* Start of preamble from import "C" comments.  */
 
 
-#line 11 "ermentrout_kopell_pop.go"
+#line 13 "ermentrout_kopell_pop.go"
 
 #include <stdint.h>
 

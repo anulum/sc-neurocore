@@ -6,6 +6,8 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Go C-shared mirror for composite reduced adaptive-threshold IF
 
+// Package main exports the exact relaxation of the adaptive-threshold integrate-and-fire neuron
+// through a C shared library.
 package main
 
 /*

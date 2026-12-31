@@ -19,7 +19,7 @@ typedef struct { const char *p; ptrdiff_t n; } _GoString_;
 /* Start of preamble from import "C" comments.  */
 
 
-#line 20 "partition.go"
+#line 22 "partition.go"
 
 #include <stdint.h>
 

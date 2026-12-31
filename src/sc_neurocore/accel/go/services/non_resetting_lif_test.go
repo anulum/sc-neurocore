@@ -12,6 +12,8 @@ import (
 	"testing"
 )
 
+// TestNonResettingLIFSourceStep checks that a spike raises the threshold, starts the refractory
+// time and leaves the voltage alone, and that no second spike follows at once.
 func TestNonResettingLIFSourceStep(t *testing.T) {
 	state := NewNonResettingLIFNeuron()
 	state.V = 20.0
@@ -28,6 +30,8 @@ func TestNonResettingLIFSourceStep(t *testing.T) {
 	}
 }
 
+// TestNonResettingLIFInvalidUpdatePreservesState checks that an infinite current is refused and
+// changes nothing.
 func TestNonResettingLIFInvalidUpdatePreservesState(t *testing.T) {
 	state := NewNonResettingLIFNeuron()
 	before := *state

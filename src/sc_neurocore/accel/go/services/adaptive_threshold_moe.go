@@ -14,8 +14,12 @@ import (
 )
 
 var (
-	ErrAdaptiveThresholdMoEInvalidInput    = errors.New("adaptive threshold moe input must be finite")
-	ErrAdaptiveThresholdMoEInvalidState    = errors.New("adaptive threshold moe state must be finite with positive k, threshold, and EMA alpha in (0,1]")
+	// ErrAdaptiveThresholdMoEInvalidInput reports an activation that is not a finite number.
+	ErrAdaptiveThresholdMoEInvalidInput = errors.New("adaptive threshold moe input must be finite")
+	// ErrAdaptiveThresholdMoEInvalidState reports a state that Valid refuses.
+	ErrAdaptiveThresholdMoEInvalidState = errors.New("adaptive threshold moe state must be finite with positive k, threshold, and EMA alpha in (0,1]")
+	// ErrAdaptiveThresholdMoENonFiniteOutput reports a threshold, ratio or residual that is not a
+	// finite number.
 	ErrAdaptiveThresholdMoENonFiniteOutput = errors.New("adaptive threshold moe adaptive threshold or residual must remain finite")
 )
 
@@ -48,6 +52,8 @@ func adaptiveThresholdMoEFinite(values ...float64) bool {
 	return true
 }
 
+// Valid reports whether all values are finite, K and VTh are positive, EmaAlpha is in (0, 1] and
+// MeanAbsX is not negative.
 func (s *AdaptiveThresholdMoENeuronState) Valid() bool {
 	return adaptiveThresholdMoEFinite(s.K, s.EmaAlpha, s.V, s.VTh, s.MeanAbsX) &&
 		s.K > 0.0 &&
@@ -110,6 +116,9 @@ func (s *AdaptiveThresholdMoENeuronState) Step(iExt float64) (int, error) {
 	return spikes, nil
 }
 
+// StepCollapsed updates the mean magnitude and the threshold with one activation and returns the
+// activation divided by the new threshold, rounded to the nearest integer with ties to even, or 0
+// for a negative one. An error leaves the state as it was.
 func (s *AdaptiveThresholdMoENeuronState) StepCollapsed(activation float64) (int, error) {
 	if !adaptiveThresholdMoEFinite(activation) {
 		return 0, ErrAdaptiveThresholdMoEInvalidInput

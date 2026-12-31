@@ -13,6 +13,8 @@ import (
 	"testing"
 )
 
+// TestMcCullochPittsDefaultAndResetlessState checks that a new neuron is valid and has the
+// threshold 1.
 func TestMcCullochPittsDefaultAndResetlessState(t *testing.T) {
 	state := NewMcCullochPittsNeuron()
 	if !ValidateMcCullochPitts(state) || state.Theta != 1 {
@@ -20,6 +22,7 @@ func TestMcCullochPittsDefaultAndResetlessState(t *testing.T) {
 	}
 }
 
+// TestMcCullochPittsThetaOneIsOR checks that the threshold 1 gives the logical or of two inputs.
 func TestMcCullochPittsThetaOneIsOR(t *testing.T) {
 	state := NewMcCullochPittsNeuron()
 	for count, want := range []int{0, 1, 1} {
@@ -30,6 +33,7 @@ func TestMcCullochPittsThetaOneIsOR(t *testing.T) {
 	}
 }
 
+// TestMcCullochPittsThetaTwoIsAND checks that the threshold 2 gives the logical and of two inputs.
 func TestMcCullochPittsThetaTwoIsAND(t *testing.T) {
 	state, err := NewMcCullochPittsNeuronWithTheta(2)
 	if err != nil {
@@ -43,6 +47,8 @@ func TestMcCullochPittsThetaTwoIsAND(t *testing.T) {
 	}
 }
 
+// TestMcCullochPittsAbsoluteInhibition checks that one inhibitory input silences the neuron at the
+// highest excitatory count.
 func TestMcCullochPittsAbsoluteInhibition(t *testing.T) {
 	got, err := NewMcCullochPittsNeuron().Step(maxMcCullochPittsCount, true)
 	if err != nil || got != 0 {
@@ -50,6 +56,8 @@ func TestMcCullochPittsAbsoluteInhibition(t *testing.T) {
 	}
 }
 
+// TestMcCullochPittsRejectsInvalidThresholdAndCount checks that thresholds and counts outside their
+// ranges are refused.
 func TestMcCullochPittsRejectsInvalidThresholdAndCount(t *testing.T) {
 	for _, theta := range []int64{0, -1, maxMcCullochPittsCount + 1} {
 		if _, err := NewMcCullochPittsNeuronWithTheta(theta); err == nil {
@@ -63,6 +71,8 @@ func TestMcCullochPittsRejectsInvalidThresholdAndCount(t *testing.T) {
 	}
 }
 
+// TestMcCullochPittsBatchIsExact compares the events of a batch of four inputs with the expected
+// ones.
 func TestMcCullochPittsBatchIsExact(t *testing.T) {
 	events, count, err := EvaluateMcCullochPittsBatch(
 		2,
@@ -77,6 +87,7 @@ func TestMcCullochPittsBatchIsExact(t *testing.T) {
 	}
 }
 
+// TestMcCullochPittsEmptyBatch checks that a batch without inputs gives no events and no error.
 func TestMcCullochPittsEmptyBatch(t *testing.T) {
 	events, count, err := EvaluateMcCullochPittsBatch(1, nil, nil)
 	if err != nil || len(events) != 0 || count != 0 {
@@ -84,6 +95,8 @@ func TestMcCullochPittsEmptyBatch(t *testing.T) {
 	}
 }
 
+// TestMcCullochPittsMalformedBatchFails checks that a missing flag, a count outside its range and a
+// flag that is neither 0 nor 1 are refused.
 func TestMcCullochPittsMalformedBatchFails(t *testing.T) {
 	cases := []struct {
 		counts []int64

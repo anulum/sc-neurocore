@@ -21,7 +21,7 @@ extern const char *_GoStringPtr(_GoString_ s);
 /* Start of preamble from import "C" comments.  */
 
 
-#line 10 "sc_sigma_delta_accumulator.go"
+#line 11 "sc_sigma_delta_accumulator.go"
  #include <stdint.h>
 #line 1 "cgo-generated-wrapper"
 

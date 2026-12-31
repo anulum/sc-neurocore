@@ -13,6 +13,8 @@ import (
 	"testing"
 )
 
+// TestTCLIFMatchesIndependentPaperOracle compares both compartments and the spikes of 200 steps
+// with the equations of the paper written out in the test.
 func TestTCLIFMatchesIndependentPaperOracle(t *testing.T) {
 	beta1, beta2, gamma, vTh := -0.5, 0.5, 0.5, 1.0
 	uD, uS, sPrev := 0.0, 0.0, 0.0
@@ -36,6 +38,8 @@ func TestTCLIFMatchesIndependentPaperOracle(t *testing.T) {
 	}
 }
 
+// TestTCLIFInvalidDriveIsAtomic checks that a current that is not finite is refused and changes
+// nothing.
 func TestTCLIFInvalidDriveIsAtomic(t *testing.T) {
 	state := NewTwoCompartmentLIFNeuron()
 	before := *state
@@ -50,6 +54,7 @@ func TestTCLIFInvalidDriveIsAtomic(t *testing.T) {
 	}
 }
 
+// TestTCLIFBetaSignsEnforced checks that coupling factors of the wrong sign are refused.
 func TestTCLIFBetaSignsEnforced(t *testing.T) {
 	state := NewTwoCompartmentLIFNeuron()
 	state.Beta1 = 0.5
@@ -63,6 +68,8 @@ func TestTCLIFBetaSignsEnforced(t *testing.T) {
 	}
 }
 
+// TestTCLIFResetPreservesParameters checks that Reset clears the compartments and keeps the
+// parameters.
 func TestTCLIFResetPreservesParameters(t *testing.T) {
 	state := NewTwoCompartmentLIFNeuron()
 	state.Gamma, state.US = 0.7, 0.4

@@ -19,6 +19,8 @@ import (
 // RingBuffer tests
 // ---------------------------------------------------------------------------
 
+// TestRingBufferPushAndSnapshot checks that a snapshot returns the events in the order in which
+// they came.
 func TestRingBufferPushAndSnapshot(t *testing.T) {
 	rb := NewRingBuffer(4)
 	for i := 0; i < 4; i++ {
@@ -36,6 +38,7 @@ func TestRingBufferPushAndSnapshot(t *testing.T) {
 	}
 }
 
+// TestRingBufferOverwrite checks that a full buffer keeps the newest events and drops the oldest.
 func TestRingBufferOverwrite(t *testing.T) {
 	rb := NewRingBuffer(4)
 	for i := 0; i < 7; i++ {
@@ -58,6 +61,7 @@ func TestRingBufferOverwrite(t *testing.T) {
 	}
 }
 
+// TestRingBufferSnapshotN checks that a limited snapshot returns the newest events.
 func TestRingBufferSnapshotN(t *testing.T) {
 	rb := NewRingBuffer(16)
 	for i := 0; i < 10; i++ {
@@ -74,6 +78,7 @@ func TestRingBufferSnapshotN(t *testing.T) {
 	}
 }
 
+// TestRingBufferEmpty checks that the snapshot of an empty buffer is nil.
 func TestRingBufferEmpty(t *testing.T) {
 	rb := NewRingBuffer(8)
 	snap := rb.Snapshot(0)
@@ -82,6 +87,7 @@ func TestRingBufferEmpty(t *testing.T) {
 	}
 }
 
+// TestRingBufferConcurrent checks that no event of eight concurrent writers is lost from the count.
 func TestRingBufferConcurrent(t *testing.T) {
 	rb := NewRingBuffer(1024)
 	var wg sync.WaitGroup
@@ -111,6 +117,7 @@ func TestRingBufferConcurrent(t *testing.T) {
 // SpikeEvent serialization
 // ---------------------------------------------------------------------------
 
+// TestSpikeEventJSON checks that an event survives the way to JSON and back.
 func TestSpikeEventJSON(t *testing.T) {
 	evt := SpikeEvent{
 		Timestamp:   1234567890,
@@ -147,6 +154,8 @@ func TestSpikeEventJSON(t *testing.T) {
 // Hub tests (unit, no websocket)
 // ---------------------------------------------------------------------------
 
+// TestHubIngest checks that the hub counts the events it receives and reports the capacity of its
+// buffer.
 func TestHubIngest(t *testing.T) {
 	ring := NewRingBuffer(64)
 	hub := NewHub(ring)
@@ -165,6 +174,7 @@ func TestHubIngest(t *testing.T) {
 	}
 }
 
+// TestHubMetricsUptime checks the uptime and the client count of a new hub.
 func TestHubMetricsUptime(t *testing.T) {
 	ring := NewRingBuffer(8)
 	hub := NewHub(ring)
@@ -183,6 +193,7 @@ func TestHubMetricsUptime(t *testing.T) {
 // Benchmarks
 // ---------------------------------------------------------------------------
 
+// BenchmarkRingBufferPush measures the writing of one event.
 func BenchmarkRingBufferPush(b *testing.B) {
 	rb := NewRingBuffer(8192)
 	evt := SpikeEvent{LayerID: "bench", Popcount: 100}
@@ -192,6 +203,7 @@ func BenchmarkRingBufferPush(b *testing.B) {
 	}
 }
 
+// BenchmarkRingBufferSnapshot measures a snapshot of 100 events from a full buffer.
 func BenchmarkRingBufferSnapshot(b *testing.B) {
 	rb := NewRingBuffer(8192)
 	for i := 0; i < 8192; i++ {
@@ -203,6 +215,7 @@ func BenchmarkRingBufferSnapshot(b *testing.B) {
 	}
 }
 
+// BenchmarkHubIngest measures the reception of one event by a running hub.
 func BenchmarkHubIngest(b *testing.B) {
 	ring := NewRingBuffer(8192)
 	hub := NewHub(ring)
@@ -218,6 +231,7 @@ func BenchmarkHubIngest(b *testing.B) {
 // LayerAggregator tests (Gap 1)
 // ---------------------------------------------------------------------------
 
+// TestLayerAggregatorRecord checks that events are counted for their own layer.
 func TestLayerAggregatorRecord(t *testing.T) {
 	la := NewLayerAggregator()
 	la.Record(SpikeEvent{LayerID: "L0", Correlation: 0.1, Precision: 0.95})
@@ -234,6 +248,8 @@ func TestLayerAggregatorRecord(t *testing.T) {
 	}
 }
 
+// TestLayerStatsMeanCorrelation checks that the mean correlation is the sum divided by the number
+// of events.
 func TestLayerStatsMeanCorrelation(t *testing.T) {
 	ls := LayerStats{SumCorrelation: 0.4, EventCount: 2}
 	if m := ls.MeanCorrelation(); m != 0.2 {
@@ -241,6 +257,8 @@ func TestLayerStatsMeanCorrelation(t *testing.T) {
 	}
 }
 
+// TestLayerStatsMeanPrecision checks that the mean precision is the sum divided by the number of
+// events.
 func TestLayerStatsMeanPrecision(t *testing.T) {
 	ls := LayerStats{SumPrecision: 1.8, EventCount: 2}
 	if m := ls.MeanPrecision(); m != 0.9 {
@@ -248,6 +266,7 @@ func TestLayerStatsMeanPrecision(t *testing.T) {
 	}
 }
 
+// TestLayerStatsEmpty checks that both means of a layer without events are zero.
 func TestLayerStatsEmpty(t *testing.T) {
 	ls := LayerStats{}
 	if ls.MeanCorrelation() != 0 {
@@ -258,6 +277,7 @@ func TestLayerStatsEmpty(t *testing.T) {
 	}
 }
 
+// TestLayerAggregatorGet checks that a known layer is found and an unknown one is not.
 func TestLayerAggregatorGet(t *testing.T) {
 	la := NewLayerAggregator()
 	la.Record(SpikeEvent{LayerID: "L0", Precision: 0.5})
@@ -274,6 +294,7 @@ func TestLayerAggregatorGet(t *testing.T) {
 	}
 }
 
+// TestLayerStatsSpikeRate checks the events per second and that a time of zero gives zero.
 func TestLayerStatsSpikeRate(t *testing.T) {
 	ls := LayerStats{EventCount: 100}
 	rate := ls.SpikeRate(10.0)
@@ -289,6 +310,7 @@ func TestLayerStatsSpikeRate(t *testing.T) {
 // ErrorBudget tests (Gap 2)
 // ---------------------------------------------------------------------------
 
+// TestErrorBudgetNoViolation checks that an event within both limits is not counted as a violation.
 func TestErrorBudgetNoViolation(t *testing.T) {
 	eb := ErrorBudget{MinPrecision: 0.9, MaxCorrelation: 0.5}
 	violated := eb.Check(SpikeEvent{Precision: 0.95, Correlation: 0.1})
@@ -300,6 +322,7 @@ func TestErrorBudgetNoViolation(t *testing.T) {
 	}
 }
 
+// TestErrorBudgetPrecisionViolation checks that a precision below its limit is a violation.
 func TestErrorBudgetPrecisionViolation(t *testing.T) {
 	eb := ErrorBudget{MinPrecision: 0.9, MaxCorrelation: 0.5}
 	violated := eb.Check(SpikeEvent{Precision: 0.8, Correlation: 0.3})
@@ -308,6 +331,7 @@ func TestErrorBudgetPrecisionViolation(t *testing.T) {
 	}
 }
 
+// TestErrorBudgetCorrelationViolation checks that a correlation above its limit is a violation.
 func TestErrorBudgetCorrelationViolation(t *testing.T) {
 	eb := ErrorBudget{MinPrecision: 0.9, MaxCorrelation: 0.5}
 	violated := eb.Check(SpikeEvent{Precision: 0.95, Correlation: 0.6})
@@ -320,6 +344,7 @@ func TestErrorBudgetCorrelationViolation(t *testing.T) {
 // CorrelationWindow tests (Gap 3)
 // ---------------------------------------------------------------------------
 
+// TestCorrelationWindowMean checks the mean of a full window.
 func TestCorrelationWindowMean(t *testing.T) {
 	cw := NewCorrelationWindow(4)
 	cw.Add(0.1)
@@ -332,6 +357,7 @@ func TestCorrelationWindowMean(t *testing.T) {
 	}
 }
 
+// TestCorrelationWindowMax checks the highest value of a window that is not full.
 func TestCorrelationWindowMax(t *testing.T) {
 	cw := NewCorrelationWindow(8)
 	cw.Add(0.1)
@@ -342,6 +368,7 @@ func TestCorrelationWindowMax(t *testing.T) {
 	}
 }
 
+// TestCorrelationWindowEmpty checks that the mean and the count of an empty window are zero.
 func TestCorrelationWindowEmpty(t *testing.T) {
 	cw := NewCorrelationWindow(4)
 	if cw.Mean() != 0 {
@@ -352,6 +379,7 @@ func TestCorrelationWindowEmpty(t *testing.T) {
 	}
 }
 
+// TestCorrelationWindowOverwrite checks that a new value replaces the oldest one of a full window.
 func TestCorrelationWindowOverwrite(t *testing.T) {
 	cw := NewCorrelationWindow(2)
 	cw.Add(0.1)
@@ -369,6 +397,8 @@ func TestCorrelationWindowOverwrite(t *testing.T) {
 // PrecisionTracker tests (Gap 4)
 // ---------------------------------------------------------------------------
 
+// TestPrecisionTrackerEMA checks that the first value starts the moving average and the second one
+// is weighted into it.
 func TestPrecisionTrackerEMA(t *testing.T) {
 	pt := NewPrecisionTracker(0.5)
 	pt.Update(0.9)
@@ -386,6 +416,7 @@ func TestPrecisionTrackerEMA(t *testing.T) {
 	}
 }
 
+// TestPrecisionTrackerCount checks that every update is counted.
 func TestPrecisionTrackerCount(t *testing.T) {
 	pt := NewPrecisionTracker(0.1)
 	for i := 0; i < 10; i++ {
@@ -400,6 +431,7 @@ func TestPrecisionTrackerCount(t *testing.T) {
 // EventFilter tests (Gap 5)
 // ---------------------------------------------------------------------------
 
+// TestEventFilterByLayer checks that a filter keeps the events of one layer.
 func TestEventFilterByLayer(t *testing.T) {
 	events := []SpikeEvent{
 		{LayerID: "L0", NeuronID: 1},
@@ -412,6 +444,7 @@ func TestEventFilterByLayer(t *testing.T) {
 	}
 }
 
+// TestEventFilterByNeuron checks that a filter keeps the events of a range of neurons.
 func TestEventFilterByNeuron(t *testing.T) {
 	events := []SpikeEvent{
 		{LayerID: "L0", NeuronID: 5},
@@ -424,6 +457,7 @@ func TestEventFilterByNeuron(t *testing.T) {
 	}
 }
 
+// TestEventFilterMatchAll checks that an empty filter keeps every event.
 func TestEventFilterMatchAll(t *testing.T) {
 	f := EventFilter{}
 	if !f.Match(SpikeEvent{LayerID: "any"}) {
@@ -435,6 +469,7 @@ func TestEventFilterMatchAll(t *testing.T) {
 // Trigger tests (Gap 6)
 // ---------------------------------------------------------------------------
 
+// TestTriggerNotArmed checks that a trigger that is not armed never fires.
 func TestTriggerNotArmed(t *testing.T) {
 	tc := TriggerCondition{MinCorrelation: 0.5, Armed: false}
 	if tc.Evaluate(SpikeEvent{Correlation: 1.0}) {
@@ -442,6 +477,7 @@ func TestTriggerNotArmed(t *testing.T) {
 	}
 }
 
+// TestTriggerCorrelation checks that an armed trigger fires on a high correlation.
 func TestTriggerCorrelation(t *testing.T) {
 	tc := TriggerCondition{MinCorrelation: 0.5, Armed: true}
 	if !tc.Evaluate(SpikeEvent{Correlation: 0.6}) {
@@ -449,6 +485,7 @@ func TestTriggerCorrelation(t *testing.T) {
 	}
 }
 
+// TestTriggerPrecision checks that an armed trigger fires on a low precision.
 func TestTriggerPrecision(t *testing.T) {
 	tc := TriggerCondition{MaxPrecision: 0.8, Armed: true}
 	if !tc.Evaluate(SpikeEvent{Precision: 0.7}) {
@@ -456,6 +493,7 @@ func TestTriggerPrecision(t *testing.T) {
 	}
 }
 
+// TestTriggerLog checks that the log counts the events that fired.
 func TestTriggerLog(t *testing.T) {
 	tl := TriggerLog{}
 	tl.Fire(SpikeEvent{Sequence: 1})
@@ -469,6 +507,8 @@ func TestTriggerLog(t *testing.T) {
 // RateLimiter tests (Gap 7)
 // ---------------------------------------------------------------------------
 
+// TestRateLimiterAllow checks that the limiter admits as many events as its capacity and refuses
+// the next.
 func TestRateLimiterAllow(t *testing.T) {
 	rl := NewRateLimiter(3)
 	for i := 0; i < 3; i++ {
@@ -481,6 +521,7 @@ func TestRateLimiterAllow(t *testing.T) {
 	}
 }
 
+// TestRateLimiterRefill checks that a refill does not go beyond the capacity.
 func TestRateLimiterRefill(t *testing.T) {
 	rl := NewRateLimiter(2)
 	rl.Allow()
@@ -533,6 +574,7 @@ func TestTriggerValidateRefusesThresholdsThatWouldDisableSilently(t *testing.T) 
 // HealthCheck tests (Gap 8)
 // ---------------------------------------------------------------------------
 
+// TestHealthCheckHealthy checks the state and the events per second of a hub whose buffer has room.
 func TestHealthCheckHealthy(t *testing.T) {
 	m := HubMetrics{
 		EventsReceived: 100,
@@ -549,6 +591,7 @@ func TestHealthCheckHealthy(t *testing.T) {
 	}
 }
 
+// TestHealthCheckBufferPressure checks that a hub with a full buffer reports it.
 func TestHealthCheckBufferPressure(t *testing.T) {
 	m := HubMetrics{
 		BufferCapacity: 100,
@@ -565,6 +608,7 @@ func TestHealthCheckBufferPressure(t *testing.T) {
 // SnapshotExport tests (Gap 10)
 // ---------------------------------------------------------------------------
 
+// TestExportCSV checks that the CSV text starts with its header.
 func TestExportCSV(t *testing.T) {
 	events := []SpikeEvent{
 		{Timestamp: 1000, LayerID: "L0", NeuronID: 5, Correlation: 0.1, Popcount: 100, Precision: 0.95, Sequence: 0},
@@ -579,6 +623,7 @@ func TestExportCSV(t *testing.T) {
 	}
 }
 
+// TestExportJSON checks that exported events can be read back.
 func TestExportJSON(t *testing.T) {
 	events := []SpikeEvent{
 		{Timestamp: 1000, LayerID: "L0"},

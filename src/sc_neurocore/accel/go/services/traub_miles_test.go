@@ -13,6 +13,8 @@ import (
 	"testing"
 )
 
+// TestTraubMilesStepUsesRK4Reference compares the state after one step with recorded Runge-Kutta
+// values and checks that it differs from an Euler step.
 func TestTraubMilesStepUsesRK4Reference(t *testing.T) {
 	state := NewTraubMilesNeuron()
 	state.V = -63.5
@@ -45,6 +47,8 @@ func TestTraubMilesStepUsesRK4Reference(t *testing.T) {
 	}
 }
 
+// TestTraubMilesStepPreservesStateOnInvalidCurrent checks that a current that is no number is
+// refused and changes nothing.
 func TestTraubMilesStepPreservesStateOnInvalidCurrent(t *testing.T) {
 	state := NewTraubMilesNeuron()
 	beforeV := state.V

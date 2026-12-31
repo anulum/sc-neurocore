@@ -14,6 +14,8 @@ import (
 	"testing"
 )
 
+// TestAdExMatchesPythonGoldenSpikeCounts compares the number of spikes at three currents with that
+// of the Python model.
 func TestAdExMatchesPythonGoldenSpikeCounts(t *testing.T) {
 	for _, tc := range []struct {
 		current float64
@@ -34,6 +36,8 @@ func TestAdExMatchesPythonGoldenSpikeCounts(t *testing.T) {
 	}
 }
 
+// TestAdExOneStepMatchesIndependentEulerReference compares one step with the Euler equations
+// written out in the test.
 func TestAdExOneStepMatchesIndependentEulerReference(t *testing.T) {
 	state := NewAdExNeuron()
 	state.V = -60.0
@@ -55,6 +59,8 @@ func TestAdExOneStepMatchesIndependentEulerReference(t *testing.T) {
 	}
 }
 
+// TestAdExRejectsInvalidInputWithoutMutation checks that an infinite current is refused and changes
+// nothing.
 func TestAdExRejectsInvalidInputWithoutMutation(t *testing.T) {
 	state := NewAdExNeuron()
 	beforeV, beforeW := state.V, state.W
@@ -67,6 +73,8 @@ func TestAdExRejectsInvalidInputWithoutMutation(t *testing.T) {
 	}
 }
 
+// TestAdExRejectsInvalidStateAndCandidateWithoutMutation checks that a zero time constant and a
+// step beyond the number range are refused and change nothing.
 func TestAdExRejectsInvalidStateAndCandidateWithoutMutation(t *testing.T) {
 	invalid := NewAdExNeuron()
 	invalid.TauW = 0.0
@@ -89,6 +97,7 @@ func TestAdExRejectsInvalidStateAndCandidateWithoutMutation(t *testing.T) {
 	}
 }
 
+// TestAdExResetPreservesParameters checks that Reset restores the state and keeps the parameters.
 func TestAdExResetPreservesParameters(t *testing.T) {
 	state := NewAdExNeuron()
 	state.VRest = -63.0
@@ -105,6 +114,8 @@ func TestAdExResetPreservesParameters(t *testing.T) {
 	}
 }
 
+// TestAdExCompleteBatchIsAtomicAndReturnsAllState checks the three traces of a batch and that a
+// refused batch changes nothing.
 func TestAdExCompleteBatchIsAtomicAndReturnsAllState(t *testing.T) {
 	state := NewAdExNeuron()
 	vTrace, wTrace, events, spikes, err := state.SimulateComplete(1_000, 500.0)
@@ -135,6 +146,7 @@ func TestAdExCompleteBatchIsAtomicAndReturnsAllState(t *testing.T) {
 	}
 }
 
+// BenchmarkAdExStep measures one step at a current that makes the neuron fire.
 func BenchmarkAdExStep(b *testing.B) {
 	state := NewAdExNeuron()
 	for b.Loop() {

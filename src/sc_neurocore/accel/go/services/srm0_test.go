@@ -27,6 +27,8 @@ func srm0ReferenceStep(s *SRM0NeuronState, current float64) (float64, float64) {
 	return steady + (s.V-steady)*membraneDecay + s.Eta*etaCoupling, s.Eta * etaDecay
 }
 
+// TestSRM0StepMatchesExactFlow compares the voltage and the spike after-potential after one step
+// with their closed forms.
 func TestSRM0StepMatchesExactFlow(t *testing.T) {
 	state := NewSRM0Neuron()
 	state.Eta = -2.0
@@ -43,6 +45,8 @@ func TestSRM0StepMatchesExactFlow(t *testing.T) {
 	}
 }
 
+// TestSRM0RejectsInvalidCurrentWithoutMutation checks that a current that is no number gives -1 and
+// changes nothing.
 func TestSRM0RejectsInvalidCurrentWithoutMutation(t *testing.T) {
 	state := NewSRM0Neuron()
 	v0, eta0, t0 := state.V, state.Eta, state.T
@@ -54,6 +58,7 @@ func TestSRM0RejectsInvalidCurrentWithoutMutation(t *testing.T) {
 	}
 }
 
+// BenchmarkSRM0ExactFlow measures one exact step and reports the spikes.
 func BenchmarkSRM0ExactFlow(b *testing.B) {
 	state := NewSRM0Neuron()
 	spikes := 0

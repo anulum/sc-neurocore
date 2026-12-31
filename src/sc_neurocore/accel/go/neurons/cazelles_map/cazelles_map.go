@@ -6,6 +6,8 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Go Cazelles four-branch map
 
+// Package main exports batches of the Cazelles map with its four branches through a C shared
+// library.
 package main
 
 /*

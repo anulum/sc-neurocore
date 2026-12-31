@@ -6,6 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Go C ABI for the retained SC adaptive-threshold map
 
+// Package main exports batches of the project's adaptive-threshold map through a C shared library.
 package main
 
 /*

@@ -10,6 +10,8 @@ package services
 
 import "testing"
 
+// TestParametricLIFCandidateOverflowPreservesState checks that a step beyond the number range
+// changes nothing.
 func TestParametricLIFCandidateOverflowPreservesState(t *testing.T) {
 	state := NewParametricLIFNeuron()
 	state.V = 1.0e308
@@ -26,6 +28,8 @@ func TestParametricLIFCandidateOverflowPreservesState(t *testing.T) {
 	}
 }
 
+// TestParametricLIFInvalidRuntimeStatePreservesState checks that a zero threshold stops the step
+// and changes nothing.
 func TestParametricLIFInvalidRuntimeStatePreservesState(t *testing.T) {
 	state := NewParametricLIFNeuron()
 	state.V = 0.25

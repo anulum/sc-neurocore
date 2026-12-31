@@ -6,6 +6,8 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Go cgo acceleration for network/cortical_column
 
+// Package main exports the sum of sparse matrix-vector products that moves a cortical column
+// through a C shared library.
 package main
 
 /*
@@ -20,6 +22,7 @@ import (
 	"github.com/anulum/sc-neurocore/accel/internal/buffers"
 )
 
+// CHUNK_SIZE is the number of matrix rows that one goroutine works on.
 const CHUNK_SIZE = 512
 
 // py_parallel_csr_multi_spmv_add_c adds the products of all blocks to y and returns 0. It returns 1

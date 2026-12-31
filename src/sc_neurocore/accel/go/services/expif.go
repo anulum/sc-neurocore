@@ -14,8 +14,11 @@ import (
 )
 
 var (
-	ErrExpIFInvalidInput    = errors.New("expif input current must be finite")
-	ErrExpIFInvalidState    = errors.New("expif state or parameters violate the runtime contract")
+	// ErrExpIFInvalidInput reports an input current that is not a finite number.
+	ErrExpIFInvalidInput = errors.New("expif input current must be finite")
+	// ErrExpIFInvalidState reports a state or parameter outside the accepted range.
+	ErrExpIFInvalidState = errors.New("expif state or parameters violate the runtime contract")
+	// ErrExpIFNonFiniteUpdate reports a Runge-Kutta step whose result is not a finite number.
 	ErrExpIFNonFiniteUpdate = errors.New("expif rk4 update must remain finite")
 )
 

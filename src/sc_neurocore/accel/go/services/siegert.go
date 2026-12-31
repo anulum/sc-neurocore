@@ -110,7 +110,11 @@ func SimulateSiegertTransferFunction(nSteps int, iExt float64) ([]float64, int) 
 }
 
 var (
-	ErrSiegertInvalidState    = errors.New("siegert state/current must be finite and physically ordered")
+	// ErrSiegertInvalidState reports a parameter or an input that is not finite or not physically
+	// ordered.
+	ErrSiegertInvalidState = errors.New("siegert state/current must be finite and physically ordered")
+	// ErrSiegertNonFiniteOutput reports a first-passage time or rate that is not a finite number
+	// within its bounds.
 	ErrSiegertNonFiniteOutput = errors.New("siegert first-passage calculation became non-finite or unbounded")
 )
 

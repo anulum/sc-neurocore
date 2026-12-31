@@ -14,6 +14,8 @@ const threeStatePhantomVoltageMin = -250.0
 const threeStatePhantomVoltageMax = 250.0
 const threeStatePhantomGateTol = 1e-9
 
+// SCThreeStatePhantomState holds the voltage, the two slow gates and the parameters of the
+// project's phantom burster with three states.
 type SCThreeStatePhantomState struct {
 	V          float64
 	S1         float64
@@ -41,6 +43,7 @@ type SCThreeStatePhantomState struct {
 	VThreshold float64
 }
 
+// NewSCThreeStatePhantom returns the burster with the default parameters and a timestep of 0.5 ms.
 func NewSCThreeStatePhantom() *SCThreeStatePhantomState {
 	return &SCThreeStatePhantomState{
 		V: -50.0, S1: 0.1, S2: 0.1,
@@ -118,6 +121,8 @@ func clampThreeStatePhantomGate(value float64) float64 {
 	return value
 }
 
+// Step advances the burster by one Runge-Kutta step and returns 1 when the voltage crosses
+// VThreshold from below, otherwise 0. A refused step also returns 0 and leaves the state as it was.
 func (s *SCThreeStatePhantomState) Step(iExt float64) int {
 	if !threeStatePhantomFinite(iExt) || !s.validState() {
 		return 0
@@ -143,6 +148,8 @@ func (s *SCThreeStatePhantomState) Step(iExt float64) int {
 	return 0
 }
 
+// SimulateSCThreeStatePhantom runs a new burster for nSteps with a constant current and returns the
+// voltage trace and the number of threshold crossings.
 func SimulateSCThreeStatePhantom(nSteps int, iExt float64) ([]float64, int) {
 	s := NewSCThreeStatePhantom()
 	trace := make([]float64, nSteps)

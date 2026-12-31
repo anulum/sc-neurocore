@@ -83,6 +83,9 @@ func NewArcaneNeuron() *ArcaneNeuronState {
 	return state
 }
 
+// Valid reports whether all values are finite, the time constants, the timestep and the threshold
+// are positive, the rates that must not be negative are not, and both histories hold allowed
+// values.
 func (s ArcaneNeuronState) Valid() bool {
 	if !arcaneFinite(s.VFast) || !arcaneFinite(s.VWork) || !arcaneFinite(s.VDeep) || !arcaneFinite(s.Prediction) || !arcaneFinite(s.Surprise) || !arcaneFinite(s.Novelty) || !arcaneFinite(s.Confidence) || !arcaneFinite(s.IdentityDrift) {
 		return false
@@ -214,6 +217,9 @@ func (s *ArcaneNeuronState) Step(iExt float64) (int, error) {
 	return spike, nil
 }
 
+// Reset clears the fast and working compartments, the prediction, surprise and novelty, the spike
+// history and the identity drift. The deep compartment, which carries the identity, stays as it is,
+// and so do the confidence and the novelty history.
 func (s *ArcaneNeuronState) Reset() {
 	s.VFast = 0.0
 	s.VWork = 0.0
@@ -225,7 +231,10 @@ func (s *ArcaneNeuronState) Reset() {
 	s.IdentityDrift = 0.0
 }
 
-func (s ArcaneNeuronState) IdentityState() float64    { return s.VDeep }
+// IdentityState returns the voltage of the deep compartment.
+func (s ArcaneNeuronState) IdentityState() float64 { return s.VDeep }
+
+// MetaLearningRate returns the base learning rate, raised in proportion to the present novelty.
 func (s ArcaneNeuronState) MetaLearningRate() float64 { return s.LrBase * (1.0 + s.Eta*s.Novelty) }
 
 // SimulateArcaneNeuron runs the neuron for n steps.
@@ -247,7 +256,10 @@ func SimulateArcaneNeuron(nSteps int, iExt float64) ([]float64, int) {
 }
 
 var (
-	ErrArcaneNeuronInvalidState    = errors.New("ArcaneNeuron state/current must be finite and physically valid")
+	// ErrArcaneNeuronInvalidState reports a current that is not finite or a state that Valid
+	// refuses.
+	ErrArcaneNeuronInvalidState = errors.New("ArcaneNeuron state/current must be finite and physically valid")
+	// ErrArcaneNeuronNonFiniteUpdate reports a step whose result is not a finite number.
 	ErrArcaneNeuronNonFiniteUpdate = errors.New("ArcaneNeuron exact relaxation update became non-finite")
 )
 

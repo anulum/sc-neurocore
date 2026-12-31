@@ -129,7 +129,9 @@ func SimulateAlphaNeuron(nSteps int, excCurrent float64, inhCurrent float64) ([]
 }
 
 var (
-	ErrAlphaInvalidState    = errors.New("alpha state/current must be finite and well-formed")
+	// ErrAlphaInvalidState reports a state, parameter or current outside the accepted range.
+	ErrAlphaInvalidState = errors.New("alpha state/current must be finite and well-formed")
+	// ErrAlphaNonFiniteUpdate reports a step whose result is not a finite number.
 	ErrAlphaNonFiniteUpdate = errors.New("alpha exact-flow update became non-finite")
 )
 

@@ -17,6 +17,8 @@ func adaptiveThresholdExactRelaxation(state, steadyState, tau, dt float64) float
 	return steadyState + (state-steadyState)*math.Exp(-dt/tau)
 }
 
+// TestAdaptiveThresholdIFCatalogueDefaults compares the default parameters with those of the model
+// catalogue.
 func TestAdaptiveThresholdIFCatalogueDefaults(t *testing.T) {
 	state := NewAdaptiveThresholdIFNeuron()
 	if !state.Valid() {
@@ -28,6 +30,8 @@ func TestAdaptiveThresholdIFCatalogueDefaults(t *testing.T) {
 	}
 }
 
+// TestAdaptiveThresholdIFExactRelaxationNoSpike checks that voltage and threshold relax
+// exponentially in a step without a spike.
 func TestAdaptiveThresholdIFExactRelaxationNoSpike(t *testing.T) {
 	state := &AdaptiveThresholdIFNeuronState{
 		V: -60.0, Theta: -52.0, VRest: -70.0, VReset: -68.0, ThetaRest: -48.0,
@@ -44,6 +48,8 @@ func TestAdaptiveThresholdIFExactRelaxationNoSpike(t *testing.T) {
 	}
 }
 
+// TestAdaptiveThresholdIFCrossingResetAndFixedShift checks that a spike resets the voltage and
+// shifts the relaxed threshold once.
 func TestAdaptiveThresholdIFCrossingResetAndFixedShift(t *testing.T) {
 	state := &AdaptiveThresholdIFNeuronState{
 		V: -50.5, Theta: -51.0, VRest: -65.0, VReset: -65.0, ThetaRest: -50.0,
@@ -66,6 +72,7 @@ func TestAdaptiveThresholdIFCrossingResetAndFixedShift(t *testing.T) {
 	}
 }
 
+// TestAdaptiveThresholdIFSilentBelowThreshold checks that the neuron does not fire without a drive.
 func TestAdaptiveThresholdIFSilentBelowThreshold(t *testing.T) {
 	state := NewAdaptiveThresholdIFNeuron()
 	spikes := 0
@@ -81,6 +88,8 @@ func TestAdaptiveThresholdIFSilentBelowThreshold(t *testing.T) {
 	}
 }
 
+// TestAdaptiveThresholdIFInvalidStatePreservesState checks that a zero timestep is refused and
+// changes nothing.
 func TestAdaptiveThresholdIFInvalidStatePreservesState(t *testing.T) {
 	state := NewAdaptiveThresholdIFNeuron()
 	state.V = -60.0
@@ -95,6 +104,8 @@ func TestAdaptiveThresholdIFInvalidStatePreservesState(t *testing.T) {
 	}
 }
 
+// TestAdaptiveThresholdIFNonFiniteUpdatePreservesState checks that a step beyond the number range
+// is refused and changes nothing.
 func TestAdaptiveThresholdIFNonFiniteUpdatePreservesState(t *testing.T) {
 	state := NewAdaptiveThresholdIFNeuron()
 	state.V = -math.MaxFloat64
@@ -107,6 +118,8 @@ func TestAdaptiveThresholdIFNonFiniteUpdatePreservesState(t *testing.T) {
 	}
 }
 
+// TestAdaptiveThresholdIFLegacySimulationRejectsInvalidArguments checks that the batch returns no
+// trace for a negative length or a current that is no number.
 func TestAdaptiveThresholdIFLegacySimulationRejectsInvalidArguments(t *testing.T) {
 	trace, spikes := SimulateAdaptiveThresholdIFNeuron(-1, 0.0)
 	if trace != nil || spikes != 0 {

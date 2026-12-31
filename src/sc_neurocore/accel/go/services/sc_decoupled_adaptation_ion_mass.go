@@ -13,6 +13,8 @@ import (
 	"math"
 )
 
+// SCDecoupledAdaptationIonMassNeuronState holds the three state variables and the parameters of the
+// project's neural mass with ion conductances and a separate adaptation.
 type SCDecoupledAdaptationIonMassNeuronState struct {
 	V, W, Z           float64
 	GCa, GNa, GK, GL  float64
@@ -21,6 +23,8 @@ type SCDecoupledAdaptationIonMassNeuronState struct {
 	V0, IExt, Dt      float64
 }
 
+// NewSCDecoupledAdaptationIonMassNeuron returns the neural mass with the default parameters, a
+// voltage of -0.5 and a timestep of 0.01.
 func NewSCDecoupledAdaptationIonMassNeuron() *SCDecoupledAdaptationIonMassNeuronState {
 	return &SCDecoupledAdaptationIonMassNeuronState{
 		V: -0.5, W: 0.0, Z: 0.0, GCa: 1.1, GNa: 6.7, GK: 2.0, GL: 0.5,
@@ -47,6 +51,8 @@ func (s *SCDecoupledAdaptationIonMassNeuronState) valid() bool {
 	return s.W >= 0 && s.W <= 1 && s.GCa > 0 && s.GNa > 0 && s.GK > 0 && s.GL > 0 && s.Phi > 0 && s.TauK > 0 && s.B > 0 && s.Dt > 0
 }
 
+// TryStep advances the mass by one Runge-Kutta step and returns the new voltage. An error leaves
+// the state as it was.
 func (s *SCDecoupledAdaptationIonMassNeuronState) TryStep(coupling float64) (float64, error) {
 	if !s.valid() || math.IsNaN(coupling) || math.IsInf(coupling, 0) {
 		return math.NaN(), errors.New("invalid SC ion-mass input")
@@ -67,6 +73,7 @@ func (s *SCDecoupledAdaptationIonMassNeuronState) TryStep(coupling float64) (flo
 	return s.V, nil
 }
 
+// Step is TryStep with NaN in place of an error.
 func (s *SCDecoupledAdaptationIonMassNeuronState) Step(coupling float64) float64 {
 	value, err := s.TryStep(coupling)
 	if err != nil {
@@ -75,4 +82,5 @@ func (s *SCDecoupledAdaptationIonMassNeuronState) Step(coupling float64) float64
 	return value
 }
 
+// Reset restores the initial state (-0.5, 0, 0) and keeps the parameters.
 func (s *SCDecoupledAdaptationIonMassNeuronState) Reset() { s.V, s.W, s.Z = -0.5, 0.0, 0.0 }

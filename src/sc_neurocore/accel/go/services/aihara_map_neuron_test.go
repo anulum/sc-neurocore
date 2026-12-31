@@ -13,6 +13,8 @@ import (
 	"testing"
 )
 
+// TestAiharaSourceStep compares the first step with the equation of the source written out in the
+// test.
 func TestAiharaSourceStep(t *testing.T) {
 	state := NewAiharaMapNeuron()
 	expected := 0.7*0.1 - 1.0/(1.0+math.Exp(-10.0)) + 0.3968
@@ -22,6 +24,8 @@ func TestAiharaSourceStep(t *testing.T) {
 	}
 }
 
+// TestAiharaLevelEventAndAtomicFailure checks that every step above the event level counts, also in
+// a row, and that a refused input changes nothing.
 func TestAiharaLevelEventAndAtomicFailure(t *testing.T) {
 	state := &AiharaMapNeuronState{Y: -0.1, K: 0.0, Alpha: 0.01, Bias: 0.2, Epsilon: 0.01}
 	for index := 0; index < 2; index++ {

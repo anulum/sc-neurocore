@@ -6,6 +6,8 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Benda-Herz step exported from Go
 
+// Package main exports one step of the Benda-Herz rate neuron with spike-frequency adaptation
+// through a C shared library.
 package main
 
 /*

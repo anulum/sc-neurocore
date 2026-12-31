@@ -19,6 +19,8 @@ type SCWBNMDAMagnesiumBlockNeuronState struct {
 	SubSteps                                                                                                         int
 }
 
+// NewSCWBNMDAMagnesiumBlockNeuron returns a Wang-Buzsaki neuron with an NMDA synapse, 1 mM
+// magnesium and a timestep of 0.5 ms in 50 substeps.
 func NewSCWBNMDAMagnesiumBlockNeuron() *SCWBNMDAMagnesiumBlockNeuronState {
 	return &SCWBNMDAMagnesiumBlockNeuronState{
 		V: -65, H: 0.6, N: 0.32, GNa: 35, GK: 9, GNmda: 0.5, GL: 0.1, ENa: 55, EK: -90, EL: -65, CM: 1, Phi: 5,
@@ -31,6 +33,9 @@ func scNmdaSafeRate(a, vhalf, v, k, fallback float64) float64 {
 	}
 	return a * d / (1 - math.Exp(-d/k))
 }
+
+// ValidSCWBNMDAMagnesiumBlockNeuron reports whether the neuron exists, all its values are finite
+// and each lies within its physiological bounds.
 func ValidSCWBNMDAMagnesiumBlockNeuron(s *SCWBNMDAMagnesiumBlockNeuronState) bool {
 	return s != nil && nmdaFinite(s.V, s.H, s.N, s.SNmda, s.GNa, s.GK, s.GNmda, s.GL, s.ENa, s.EK, s.ENmda, s.EL, s.CM, s.Phi, s.MgConc, s.TauRise, s.TauDecay, s.Dt, s.VThreshold, s.Gain) &&
 		nmdaBetween(s.V, -100, 60) && nmdaBetween(s.H, 0, 1) && nmdaBetween(s.N, 0, 1) && nmdaBetween(s.SNmda, 0, 1) &&
@@ -39,6 +44,9 @@ func ValidSCWBNMDAMagnesiumBlockNeuron(s *SCWBNMDAMagnesiumBlockNeuronState) boo
 		nmdaBetween(s.CM, 0.5, 2) && nmdaBetween(s.Phi, 0.5, 10) && nmdaBetween(s.MgConc, 0, 5) && nmdaBetween(s.TauRise, 0.1, 20) &&
 		nmdaBetween(s.TauDecay, 10, 500) && s.Dt > 0 && s.Dt <= 1 && nmdaBetween(s.VThreshold, -20, 20) && nmdaBetween(s.Gain, 0, 10) && s.SubSteps >= 1 && s.SubSteps <= 10000
 }
+
+// TryStep advances the synapse by one step and the membrane by SubSteps substeps, and returns 1
+// when a substep reached the threshold. An error leaves the state as it was.
 func (s *SCWBNMDAMagnesiumBlockNeuronState) TryStep(current float64) (int, error) {
 	if !nmdaFinite(current) {
 		return 0, errors.New("current must be finite")
@@ -90,6 +98,8 @@ func (s *SCWBNMDAMagnesiumBlockNeuronState) TryStep(current float64) (int, error
 	*s = next
 	return event, nil
 }
+
+// Step is TryStep with 0 in place of an error.
 func (s *SCWBNMDAMagnesiumBlockNeuronState) Step(current float64) int {
 	e, err := s.TryStep(current)
 	if err != nil {
@@ -97,4 +107,6 @@ func (s *SCWBNMDAMagnesiumBlockNeuronState) Step(current float64) int {
 	}
 	return e
 }
+
+// Reset restores the initial voltage and gates, closes the synapse and keeps the parameters.
 func (s *SCWBNMDAMagnesiumBlockNeuronState) Reset() { s.V = -65; s.H = 0.6; s.N = 0.32; s.SNmda = 0 }

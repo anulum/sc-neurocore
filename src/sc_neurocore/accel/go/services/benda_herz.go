@@ -15,10 +15,14 @@ type BendaHerzNeuronState struct {
 	A, Phase, OnsetGain, Rheobase, AdaptationSlope, TauA, Dt float64
 }
 
+// NewBendaHerzNeuron returns a neuron with an onset gain of 60, an adaptation slope of 0.1, an
+// adaptation time constant of 100 and a timestep of 0.1.
 func NewBendaHerzNeuron() *BendaHerzNeuronState {
 	return &BendaHerzNeuronState{OnsetGain: 60.0, AdaptationSlope: 0.1, TauA: 100.0, Dt: 0.1}
 }
 
+// Valid reports whether all values are finite, OnsetGain, TauA and Dt are positive, A and
+// AdaptationSlope are not negative, and Phase is in [0, 1).
 func (s BendaHerzNeuronState) Valid() bool {
 	return finite(s.A) && s.A >= 0 && finite(s.Phase) && s.Phase >= 0 && s.Phase < 1 &&
 		finite(s.OnsetGain) && s.OnsetGain > 0 && finite(s.Rheobase) &&
@@ -73,4 +77,5 @@ func (s *BendaHerzNeuronState) Step(current float64) int {
 	return 0
 }
 
+// Reset sets the adaptation and the phase to zero and keeps the parameters.
 func (s *BendaHerzNeuronState) Reset() { s.A, s.Phase = 0, 0 }

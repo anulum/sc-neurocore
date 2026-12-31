@@ -47,6 +47,8 @@ func yamadaReferenceRK4(s YamadaNeuronState, current float64) yamadaState {
 	}
 }
 
+// TestYamadaRK4CandidateMatchesReference compares the three variables of one step with a
+// Runge-Kutta step written out in the test.
 func TestYamadaRK4CandidateMatchesReference(t *testing.T) {
 	s := NewYamadaNeuron()
 	s.V = -52.0
@@ -65,6 +67,7 @@ func TestYamadaRK4CandidateMatchesReference(t *testing.T) {
 	}
 }
 
+// TestYamadaStepCommitsRK4Candidate checks that a step takes over the Runge-Kutta values.
 func TestYamadaStepCommitsRK4Candidate(t *testing.T) {
 	s := NewYamadaNeuron()
 	s.V = -52.0
@@ -80,6 +83,8 @@ func TestYamadaStepCommitsRK4Candidate(t *testing.T) {
 	}
 }
 
+// TestYamadaInvalidCandidatePreservesState checks that a step beyond the number range changes
+// nothing.
 func TestYamadaInvalidCandidatePreservesState(t *testing.T) {
 	s := NewYamadaNeuron()
 	s.V = -55.0

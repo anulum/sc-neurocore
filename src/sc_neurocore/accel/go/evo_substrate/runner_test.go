@@ -15,6 +15,8 @@ import (
 	"testing"
 )
 
+// TestXorShift64Determinism compares the first two numbers of the generator with those of the
+// Python version for the same seed.
 func TestXorShift64Determinism(t *testing.T) {
 	r := newXorShift64(7)
 	// Reference values from the Python XorShift64 fixed-seed configuration in
@@ -27,6 +29,8 @@ func TestXorShift64Determinism(t *testing.T) {
 	}
 }
 
+// TestXorShift64ZeroSeedFallback checks that a zero seed, from which the generator could not leave
+// zero, is replaced.
 func TestXorShift64ZeroSeedFallback(t *testing.T) {
 	r := newXorShift64(0)
 	if r.state != 0xDEADBEEFCAFEBABE {
@@ -34,6 +38,7 @@ func TestXorShift64ZeroSeedFallback(t *testing.T) {
 	}
 }
 
+// TestXorShift64UniformInUnitInterval checks that 10,000 uniform numbers lie in [0, 1).
 func TestXorShift64UniformInUnitInterval(t *testing.T) {
 	r := newXorShift64(42)
 	for i := 0; i < 10_000; i++ {
@@ -44,6 +49,8 @@ func TestXorShift64UniformInUnitInterval(t *testing.T) {
 	}
 }
 
+// TestGenomeVectorRoundtrip checks that one gene of each group survives the way to a vector and
+// back.
 func TestGenomeVectorRoundtrip(t *testing.T) {
 	g := defaultGenome()
 	g.Topology.NumNeurons = 64
@@ -62,6 +69,7 @@ func TestGenomeVectorRoundtrip(t *testing.T) {
 	}
 }
 
+// TestGenomeIDIs12HexChars checks that equal genomes get the same identifier of twelve characters.
 func TestGenomeIDIs12HexChars(t *testing.T) {
 	g1 := defaultGenome()
 	g2 := defaultGenome()
@@ -75,6 +83,8 @@ func TestGenomeIDIs12HexChars(t *testing.T) {
 	}
 }
 
+// TestFitnessMatchesPythonReferenceFormula compares the three scores of one genome with the values
+// of the Python formula.
 func TestFitnessMatchesPythonReferenceFormula(t *testing.T) {
 	g := defaultGenome()
 	g.Topology.NumNeurons = 32
@@ -96,6 +106,8 @@ func TestFitnessMatchesPythonReferenceFormula(t *testing.T) {
 	}
 }
 
+// TestFormalSafetyGuardRejectsOversizedGenomes checks that a network with too many neurons is
+// rejected and counted.
 func TestFormalSafetyGuardRejectsOversizedGenomes(t *testing.T) {
 	guard := &FormalSafetyGuard{Bounds: SafetyBounds{
 		MaxNeurons: 1024, MinNeurons: 4, MaxLayers: 16,

@@ -13,6 +13,8 @@ import (
 	"testing"
 )
 
+// TestMainenNominalStep compares the somatic voltage and one gate after one step with recorded
+// values.
 func TestMainenNominalStep(t *testing.T) {
 	state := NewMainenSejnowskiNeuron()
 	if spike, err := state.TryStep(10.0); err != nil || spike != 0 {
@@ -26,6 +28,8 @@ func TestMainenNominalStep(t *testing.T) {
 	}
 }
 
+// TestMainenRateLimitsAtSingularVoltages checks that the rates take their limits at the voltages
+// where their formulas divide by zero.
 func TestMainenRateLimitsAtSingularVoltages(t *testing.T) {
 	if mainenLinoid(0.0, 9.0) != 9.0 {
 		t.Fatal("linoid limit at zero must be k")
@@ -51,6 +55,8 @@ func TestMainenRateLimitsAtSingularVoltages(t *testing.T) {
 	}
 }
 
+// TestMainenInvalidDriveIsAtomic checks that a current that is not finite is refused and changes
+// nothing.
 func TestMainenInvalidDriveIsAtomic(t *testing.T) {
 	state := NewMainenSejnowskiNeuron()
 	before := *state
@@ -65,6 +71,8 @@ func TestMainenInvalidDriveIsAtomic(t *testing.T) {
 	}
 }
 
+// TestMainenInvalidConfigurationIsAtomic checks that a zero somatic capacitance is refused and
+// changes nothing.
 func TestMainenInvalidConfigurationIsAtomic(t *testing.T) {
 	state := NewMainenSejnowskiNeuron()
 	state.CS = 0.0
@@ -77,6 +85,8 @@ func TestMainenInvalidConfigurationIsAtomic(t *testing.T) {
 	}
 }
 
+// TestMainenResetPreservesParameters checks that Reset restores the voltage and keeps the
+// parameters.
 func TestMainenResetPreservesParameters(t *testing.T) {
 	state := NewMainenSejnowskiNeuron()
 	state.Kappa, state.Vs = 20.0, -30.0

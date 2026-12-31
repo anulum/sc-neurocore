@@ -6,6 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Go C ABI for source-faithful Nagumo–Sato dynamics
 
+// Package main exports batches of the Nagumo-Sato map through a C shared library.
 package main
 
 /*

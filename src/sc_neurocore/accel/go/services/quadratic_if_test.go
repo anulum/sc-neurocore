@@ -12,6 +12,8 @@ import (
 	"testing"
 )
 
+// TestQuadraticIFCurrentBalance compares the voltage after one step with the closed form for a
+// positive current.
 func TestQuadraticIFCurrentBalance(t *testing.T) {
 	s := NewQuadraticIFNeuron()
 	before := s.V
@@ -29,6 +31,8 @@ func TestQuadraticIFCurrentBalance(t *testing.T) {
 	}
 }
 
+// TestQuadraticIFInvalidCurrentPreservesState checks that a current that is no number is refused
+// and changes nothing.
 func TestQuadraticIFInvalidCurrentPreservesState(t *testing.T) {
 	s := NewQuadraticIFNeuron()
 	s.V = -0.25
@@ -41,6 +45,8 @@ func TestQuadraticIFInvalidCurrentPreservesState(t *testing.T) {
 	}
 }
 
+// TestQuadraticIFNonFiniteIncrementPreservesState checks that a step beyond the number range is
+// refused and changes nothing.
 func TestQuadraticIFNonFiniteIncrementPreservesState(t *testing.T) {
 	s := NewQuadraticIFNeuron()
 	s.V = -0.25
@@ -53,6 +59,7 @@ func TestQuadraticIFNonFiniteIncrementPreservesState(t *testing.T) {
 	}
 }
 
+// TestQuadraticIFFixedPointPreserved checks that the voltage stays on its fixed point.
 func TestQuadraticIFFixedPointPreserved(t *testing.T) {
 	s := NewQuadraticIFNeuron()
 	spike, err := s.Step(-1.0)
@@ -64,6 +71,8 @@ func TestQuadraticIFFixedPointPreserved(t *testing.T) {
 	}
 }
 
+// TestQuadraticIFExactFlowResetsOnPeakCrossing checks that a step across the peak gives a spike and
+// the reset voltage.
 func TestQuadraticIFExactFlowResetsOnPeakCrossing(t *testing.T) {
 	s := NewQuadraticIFNeuron()
 	s.V = 0.95
@@ -77,6 +86,8 @@ func TestQuadraticIFExactFlowResetsOnPeakCrossing(t *testing.T) {
 	}
 }
 
+// TestQuadraticIFTraceCarriesFullContract checks the trace and the last voltage of a run with other
+// parameters.
 func TestQuadraticIFTraceCarriesFullContract(t *testing.T) {
 	initial := QuadraticIFNeuronState{
 		V:      -0.37,
@@ -93,6 +104,8 @@ func TestQuadraticIFTraceCarriesFullContract(t *testing.T) {
 	}
 }
 
+// TestQuadraticIFTraceRejectsBeforeEmission checks that a refused run returns the initial voltage
+// and no trace.
 func TestQuadraticIFTraceRejectsBeforeEmission(t *testing.T) {
 	initial := *NewQuadraticIFNeuron()
 	trace, spikes, finalV, err := SimulateQuadraticIFTrace(initial, 1, math.NaN())
@@ -107,6 +120,8 @@ func TestQuadraticIFTraceRejectsBeforeEmission(t *testing.T) {
 	}
 }
 
+// TestLathamQuadraticIFCompletePacket checks the traces and the ten spikes of the neuron of Latham
+// et al. (2000).
 func TestLathamQuadraticIFCompletePacket(t *testing.T) {
 	initial := *NewLatham2000QuadraticIF()
 	trace, events, finalV, err := SimulateQuadraticIFComplete(initial, 240, 4.0)
@@ -125,6 +140,7 @@ func TestLathamQuadraticIFCompletePacket(t *testing.T) {
 	}
 }
 
+// BenchmarkQuadraticIFExactFlow measures one exact step at a constant current.
 func BenchmarkQuadraticIFExactFlow(b *testing.B) {
 	s := NewQuadraticIFNeuron()
 	spikes := 0

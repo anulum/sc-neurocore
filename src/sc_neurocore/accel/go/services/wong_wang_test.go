@@ -13,6 +13,8 @@ import (
 	"testing"
 )
 
+// TestWongWangStepUsesPublishedEulerAndOUUpdate compares both synaptic variables after one step
+// with the published Euler update.
 func TestWongWangStepUsesPublishedEulerAndOUUpdate(t *testing.T) {
 	state := NewWongWangUnit()
 	state.S1, state.S2 = 0.24, 0.11
@@ -29,6 +31,8 @@ func TestWongWangStepUsesPublishedEulerAndOUUpdate(t *testing.T) {
 	}
 }
 
+// TestWongWangRejectsInvalidInputAtomically checks that a random number that is no number is
+// refused and changes nothing.
 func TestWongWangRejectsInvalidInputAtomically(t *testing.T) {
 	state := NewWongWangUnit()
 	before := *state
@@ -40,6 +44,8 @@ func TestWongWangRejectsInvalidInputAtomically(t *testing.T) {
 	}
 }
 
+// TestWongWangResetPreservesParameters checks that Reset restores the state and keeps the
+// parameters.
 func TestWongWangResetPreservesParameters(t *testing.T) {
 	state := NewWongWangUnit()
 	state.TauS, state.TauAMPA, state.Dt = 0.12, 0.003, 0.0002

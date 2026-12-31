@@ -13,6 +13,7 @@ import (
 	"testing"
 )
 
+// TestFitzHughNagumoNew checks that a new neuron is valid.
 func TestFitzHughNagumoNew(t *testing.T) {
 	s := NewFitzHughNagumoNeuron()
 	if !s.Valid() {
@@ -20,6 +21,7 @@ func TestFitzHughNagumoNew(t *testing.T) {
 	}
 }
 
+// TestFitzHughNagumoStep checks that one step returns 0 or 1 and leaves a valid state.
 func TestFitzHughNagumoStep(t *testing.T) {
 	s := NewFitzHughNagumoNeuron()
 	spike, err := s.Step(0.5)
@@ -59,6 +61,7 @@ func TestFitzHughNagumoMatchesPythonGolden(t *testing.T) {
 	}
 }
 
+// TestFitzHughNagumoSilentAtZeroCurrent checks that the neuron does not fire without a current.
 func TestFitzHughNagumoSilentAtZeroCurrent(t *testing.T) {
 	_, spikes := SimulateFitzHughNagumoNeuron(100, 0.0)
 	if spikes != 0 {
@@ -66,6 +69,8 @@ func TestFitzHughNagumoSilentAtZeroCurrent(t *testing.T) {
 	}
 }
 
+// TestFitzHughNagumoInvalidCurrentPreservesState checks that a current that is no number is refused
+// and changes nothing.
 func TestFitzHughNagumoInvalidCurrentPreservesState(t *testing.T) {
 	s := NewFitzHughNagumoNeuron()
 	before := *s
@@ -77,6 +82,8 @@ func TestFitzHughNagumoInvalidCurrentPreservesState(t *testing.T) {
 	}
 }
 
+// TestFitzHughNagumoCorruptStatePreservesState checks that an infinite voltage is refused and
+// changes nothing.
 func TestFitzHughNagumoCorruptStatePreservesState(t *testing.T) {
 	s := NewFitzHughNagumoNeuron()
 	s.V = math.Inf(1)

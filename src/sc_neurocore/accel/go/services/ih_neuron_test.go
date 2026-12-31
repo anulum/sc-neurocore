@@ -13,6 +13,7 @@ import (
 	"testing"
 )
 
+// TestIhNominalStep compares the voltage after one step with a recorded value.
 func TestIhNominalStep(t *testing.T) {
 	state := NewIhNeuron()
 	if spike, err := state.TryStep(5.0); err != nil || spike != 0 {
@@ -23,6 +24,8 @@ func TestIhNominalStep(t *testing.T) {
 	}
 }
 
+// TestIhInvalidDriveIsAtomic checks that a current that is no number is refused and changes
+// nothing.
 func TestIhInvalidDriveIsAtomic(t *testing.T) {
 	state := NewIhNeuron()
 	before := *state
@@ -34,6 +37,7 @@ func TestIhInvalidDriveIsAtomic(t *testing.T) {
 	}
 }
 
+// TestIhInvalidConfigurationIsAtomic checks that a zero capacitance is refused and changes nothing.
 func TestIhInvalidConfigurationIsAtomic(t *testing.T) {
 	state := NewIhNeuron()
 	state.CM = 0.0
@@ -46,6 +50,8 @@ func TestIhInvalidConfigurationIsAtomic(t *testing.T) {
 	}
 }
 
+// TestIhResetPreservesParameters checks that Reset restores voltage and gate and keeps the
+// parameters.
 func TestIhResetPreservesParameters(t *testing.T) {
 	state := NewIhNeuron()
 	state.GH, state.V, state.R = 0.3, -80.0, 0.7

@@ -6,6 +6,8 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Go C-shared mirror for Izhikevich resonate-and-fire
 
+// Package main exports the exact flow of the Izhikevich resonate-and-fire neuron through a C shared
+// library.
 package main
 
 /*

@@ -22,6 +22,8 @@ type AiharaMapNeuronState struct {
 	Epsilon float64
 }
 
+// NewAiharaMapNeuron returns a neuron with y = 0.1, k = 0.7, alpha = 1, bias 0.3968 and epsilon =
+// 0.01.
 func NewAiharaMapNeuron() *AiharaMapNeuronState {
 	return &AiharaMapNeuronState{Y: 0.1, K: 0.7, Alpha: 1.0, Bias: 0.3968, Epsilon: 0.01}
 }
@@ -39,6 +41,8 @@ func logisticAiharaMap(value, epsilon float64) float64 {
 	return exponential / (1.0 + exponential)
 }
 
+// ValidateAiharaMap reports whether the state exists, all its values are finite, K is in [0, 1),
+// and Alpha and Epsilon are positive.
 func ValidateAiharaMap(state *AiharaMapNeuronState) bool {
 	return state != nil && finiteAiharaMap(state.Y) && finiteAiharaMap(state.K) &&
 		state.K >= 0.0 && state.K < 1.0 && finiteAiharaMap(state.Alpha) &&
@@ -46,6 +50,7 @@ func ValidateAiharaMap(state *AiharaMapNeuronState) bool {
 		finiteAiharaMap(state.Epsilon) && state.Epsilon > 0.0
 }
 
+// Output returns the logistic function of the internal state Y with the steepness Epsilon.
 func (state *AiharaMapNeuronState) Output() float64 {
 	return logisticAiharaMap(state.Y, state.Epsilon)
 }
@@ -69,6 +74,8 @@ func (state *AiharaMapNeuronState) Step(current float64) (int, error) {
 	return 0, nil
 }
 
+// SimulateAiharaMapNeuron runs a new neuron for nSteps with a constant current and returns the
+// trace of Y and the number of events. A refused step stands in the trace as NaN.
 func SimulateAiharaMapNeuron(nSteps int, current float64) ([]float64, int) {
 	state := NewAiharaMapNeuron()
 	trace := make([]float64, nSteps)

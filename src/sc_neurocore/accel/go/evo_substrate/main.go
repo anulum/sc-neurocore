@@ -10,6 +10,8 @@
 //   GenomicDistance, CrossoverUniform, PointMutation
 // for multi-language parity + benchmarking vs Rust, Julia, Mojo, Python.
 
+// Package main runs the evolution of network descriptions in Go, for comparison with the Rust,
+// Julia, Mojo and Python versions.
 package main
 
 import (

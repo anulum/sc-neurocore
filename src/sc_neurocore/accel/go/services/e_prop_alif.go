@@ -90,6 +90,7 @@ func (s *EPropALIFNeuronState) Valid() bool {
 		s.AlphaA < 1.0
 }
 
+// Reset sets the voltage to VReset and clears the adaptation and the eligibility trace.
 func (s *EPropALIFNeuronState) Reset() {
 	s.V = s.VReset
 	s.A = 0.0

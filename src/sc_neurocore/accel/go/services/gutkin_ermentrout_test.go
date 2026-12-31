@@ -26,6 +26,8 @@ func gutkinErmentroutRhsForTest(state *GutkinErmentroutNeuronState, v float64, n
 	return -iNa - iK - iL + current, nInf - nGate
 }
 
+// TestGutkinErmentroutStepMatchesRK4CurrentBalance compares one step with a Runge-Kutta step
+// written out in the test.
 func TestGutkinErmentroutStepMatchesRK4CurrentBalance(t *testing.T) {
 	state := NewGutkinErmentroutNeuron()
 	v0, n0 := state.V, state.N
@@ -47,6 +49,8 @@ func TestGutkinErmentroutStepMatchesRK4CurrentBalance(t *testing.T) {
 	}
 }
 
+// TestGutkinErmentroutRejectsInvalidState checks that a gate above one gives -1 and changes
+// nothing.
 func TestGutkinErmentroutRejectsInvalidState(t *testing.T) {
 	state := NewGutkinErmentroutNeuron()
 	state.N = 1.5
@@ -60,6 +64,8 @@ func TestGutkinErmentroutRejectsInvalidState(t *testing.T) {
 	}
 }
 
+// TestGutkinErmentroutRejectsInvalidCurrentWithoutMutation checks that a current that is no number
+// gives -1 and changes nothing.
 func TestGutkinErmentroutRejectsInvalidCurrentWithoutMutation(t *testing.T) {
 	state := NewGutkinErmentroutNeuron()
 	v0, n0 := state.V, state.N
@@ -72,6 +78,7 @@ func TestGutkinErmentroutRejectsInvalidCurrentWithoutMutation(t *testing.T) {
 	}
 }
 
+// BenchmarkGutkinErmentroutRK4 measures one Runge-Kutta step and reports the spikes.
 func BenchmarkGutkinErmentroutRK4(b *testing.B) {
 	state := NewGutkinErmentroutNeuron()
 	spikes := 0

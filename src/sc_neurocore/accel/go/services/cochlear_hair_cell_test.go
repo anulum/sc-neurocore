@@ -36,6 +36,8 @@ func cochlearReferenceVoltage(s *CochlearHairCellState, displacement float64) fl
 	return vInf + (s.V-vInf)*math.Exp(-(gTotal/s.Cap)*s.Dt)
 }
 
+// TestCochlearHairCellClosedFormRelaxation compares the voltage after one step with its closed
+// form.
 func TestCochlearHairCellClosedFormRelaxation(t *testing.T) {
 	state := NewCochlearHairCell()
 	expected := cochlearReferenceVoltage(state, 0.0)
@@ -48,6 +50,8 @@ func TestCochlearHairCellClosedFormRelaxation(t *testing.T) {
 	}
 }
 
+// TestCochlearHairCellInvalidRuntimePreservesState checks that a negative capacitance gives -1 and
+// changes nothing.
 func TestCochlearHairCellInvalidRuntimePreservesState(t *testing.T) {
 	state := NewCochlearHairCell()
 	state.V = -55.0

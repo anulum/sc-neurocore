@@ -21,7 +21,7 @@ extern const char *_GoStringPtr(_GoString_ s);
 /* Start of preamble from import "C" comments.  */
 
 
-#line 11 "cazelles_map.go"
+#line 13 "cazelles_map.go"
 
 #include <stdint.h>
 

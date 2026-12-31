@@ -13,6 +13,8 @@ import (
 	"testing"
 )
 
+// TestCOBALIFRK4ConductanceInjection checks that the injected conductances enter the Runge-Kutta
+// step.
 func TestCOBALIFRK4ConductanceInjection(t *testing.T) {
 	state := NewCOBALIFNeuron()
 	vCandidate, geCandidate, giCandidate := state.rk4Candidate(state.V, 5.0, 3.0, 0.0)
@@ -29,6 +31,8 @@ func TestCOBALIFRK4ConductanceInjection(t *testing.T) {
 	}
 }
 
+// TestCOBALIFFactoryMatchesBretteBenchmarkOne compares the default parameters with those of the
+// first benchmark of Brette et al. (2007).
 func TestCOBALIFFactoryMatchesBretteBenchmarkOne(t *testing.T) {
 	state := NewCOBALIFNeuron()
 	want := COBALIFNeuronState{V: -60.0, GE: 0.0, GI: 0.0, RefractoryTime: 0.0, CM: 200.0, GL: 10.0, EL: -60.0, EE: 0.0, EI: -80.0, TauE: 5.0, TauI: 10.0, VThreshold: -50.0, VReset: -60.0, RefractoryPeriod: 5.0, Dt: 0.1}
@@ -37,6 +41,8 @@ func TestCOBALIFFactoryMatchesBretteBenchmarkOne(t *testing.T) {
 	}
 }
 
+// TestCOBALIFInvalidStateDoesNotMutate checks that a negative conductance is refused and changes
+// nothing.
 func TestCOBALIFInvalidStateDoesNotMutate(t *testing.T) {
 	state := NewCOBALIFNeuron()
 	state.GE = -1.0
@@ -49,6 +55,8 @@ func TestCOBALIFInvalidStateDoesNotMutate(t *testing.T) {
 	}
 }
 
+// TestCOBALIFSuprathresholdResetPreservesConductanceCandidate checks that a spike resets the
+// voltage, starts the refractory time and keeps the conductance of the step.
 func TestCOBALIFSuprathresholdResetPreservesConductanceCandidate(t *testing.T) {
 	state := NewCOBALIFNeuron()
 	state.V = -51.0
@@ -72,6 +80,8 @@ func TestCOBALIFSuprathresholdResetPreservesConductanceCandidate(t *testing.T) {
 	}
 }
 
+// TestCOBALIFRefractoryIntervalClampsWithoutFloatResidue checks that the voltage is held for
+// exactly fifty steps after a spike and moves again in the next one.
 func TestCOBALIFRefractoryIntervalClampsWithoutFloatResidue(t *testing.T) {
 	state := NewCOBALIFNeuron()
 	state.V = -51.0
@@ -93,6 +103,8 @@ func TestCOBALIFRefractoryIntervalClampsWithoutFloatResidue(t *testing.T) {
 	}
 }
 
+// TestCOBALIFRawVoltageCandidateRejectsBeforeReset checks that a voltage far beyond the threshold
+// is refused and not taken for a spike.
 func TestCOBALIFRawVoltageCandidateRejectsBeforeReset(t *testing.T) {
 	state := NewCOBALIFNeuron()
 	state.V = 90.0
@@ -105,6 +117,8 @@ func TestCOBALIFRawVoltageCandidateRejectsBeforeReset(t *testing.T) {
 	}
 }
 
+// BenchmarkCOBALIFRK4 measures one step with constant current and conductance inputs and reports
+// the spikes and allocations.
 func BenchmarkCOBALIFRK4(b *testing.B) {
 	const current = 650.0
 	const deltaGE = 0.15

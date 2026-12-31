@@ -27,6 +27,8 @@ func BenchmarkDurstewitzRK4(b *testing.B) {
 	b.ReportMetric(float64(spikes), "spikes")
 }
 
+// TestDurstewitzCrossBackendSpikeCount checks the 925 spikes in 200,000 steps that every language
+// of the project gives.
 func TestDurstewitzCrossBackendSpikeCount(t *testing.T) {
 	// Pins the shared reference the Python/Rust/Julia/Mojo kernels reproduce.
 	_, spikes := SimulateDurstewitzDopamineNeuron(200000, 10.0)
@@ -35,6 +37,7 @@ func TestDurstewitzCrossBackendSpikeCount(t *testing.T) {
 	}
 }
 
+// TestDurstewitzSpontaneousFiring checks that the neuron fires without a current.
 func TestDurstewitzSpontaneousFiring(t *testing.T) {
 	// Dopaminergic tonic activity: the cell fires without external drive.
 	_, spikes := SimulateDurstewitzDopamineNeuron(10000, 0.0)
@@ -43,6 +46,7 @@ func TestDurstewitzSpontaneousFiring(t *testing.T) {
 	}
 }
 
+// TestDurstewitzMonotonicFI checks that a stronger current never gives fewer spikes.
 func TestDurstewitzMonotonicFI(t *testing.T) {
 	last := -1
 	for _, current := range []float64{0.0, 10.0, 30.0, 50.0} {
@@ -54,6 +58,8 @@ func TestDurstewitzMonotonicFI(t *testing.T) {
 	}
 }
 
+// TestDurstewitzStaysFiniteUnderExtremeDrive checks that the voltage stays a finite number under a
+// very strong current.
 func TestDurstewitzStaysFiniteUnderExtremeDrive(t *testing.T) {
 	s := NewDurstewitzDopamineNeuron()
 	for i := 0; i < 200; i++ {

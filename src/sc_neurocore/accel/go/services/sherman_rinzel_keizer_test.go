@@ -13,6 +13,8 @@ import (
 	"testing"
 )
 
+// TestShermanRinzelKeizerStepMatchesRK4Reference compares the voltage and both gates after one step
+// with recorded values.
 func TestShermanRinzelKeizerStepMatchesRK4Reference(t *testing.T) {
 	s := NewShermanRinzelKeizerNeuron()
 	spike := s.Step(5.0)
@@ -30,6 +32,8 @@ func TestShermanRinzelKeizerStepMatchesRK4Reference(t *testing.T) {
 	}
 }
 
+// TestShermanRinzelKeizerInvalidRuntimePreservesState checks that a gate above one stops the step
+// and changes nothing.
 func TestShermanRinzelKeizerInvalidRuntimePreservesState(t *testing.T) {
 	s := NewShermanRinzelKeizerNeuron()
 	before := *s

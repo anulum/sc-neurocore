@@ -13,6 +13,8 @@ import (
 	"testing"
 )
 
+// TestGranuleCellStepPreservesBounds checks that gates, calcium and voltage stay in their physical
+// ranges for 200 steps.
 func TestGranuleCellStepPreservesBounds(t *testing.T) {
 	cell := NewGranuleCell()
 
@@ -45,6 +47,8 @@ func TestGranuleCellStepPreservesBounds(t *testing.T) {
 	}
 }
 
+// TestGranuleCellTonicGabaSuppressesDrive checks that the cell fires more without its tonic
+// inhibition.
 func TestGranuleCellTonicGabaSuppressesDrive(t *testing.T) {
 	withGaba := NewGranuleCell()
 	withoutGaba := NewGranuleCell()
@@ -62,6 +66,8 @@ func TestGranuleCellTonicGabaSuppressesDrive(t *testing.T) {
 	}
 }
 
+// TestGranuleCellGateAndCalciumKineticsUseClosedFormRelaxation switches every current off and
+// compares the gates and the calcium after one step with their closed forms.
 func TestGranuleCellGateAndCalciumKineticsUseClosedFormRelaxation(t *testing.T) {
 	cell := NewGranuleCell()
 	cell.GNa = 0.0
@@ -111,6 +117,8 @@ func expectCloseGranule(t *testing.T, observed, expected float64, name string) {
 	}
 }
 
+// TestGranuleCellInvalidDrivePreservesState checks that a current that is no number changes
+// nothing.
 func TestGranuleCellInvalidDrivePreservesState(t *testing.T) {
 	cell := NewGranuleCell()
 	beforeV := cell.V
@@ -125,6 +133,8 @@ func TestGranuleCellInvalidDrivePreservesState(t *testing.T) {
 	}
 }
 
+// TestGranuleCellCorruptedGatePreservesState checks that a negative gate stops the step and changes
+// nothing.
 func TestGranuleCellCorruptedGatePreservesState(t *testing.T) {
 	cell := NewGranuleCell()
 	cell.M = -0.1

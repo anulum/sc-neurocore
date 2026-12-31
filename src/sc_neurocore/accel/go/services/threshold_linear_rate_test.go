@@ -13,6 +13,7 @@ import (
 	"testing"
 )
 
+// TestThresholdLinearRateConfiguredBranches checks the rate below, at and above the threshold.
 func TestThresholdLinearRateConfiguredBranches(t *testing.T) {
 	state := ThresholdLinearRateNeuronState{R: 0.25, Theta: 1.5, Gain: 2.0}
 	for _, row := range []struct {
@@ -26,6 +27,8 @@ func TestThresholdLinearRateConfiguredBranches(t *testing.T) {
 	}
 }
 
+// TestThresholdLinearRateConfiguredBatchMatchesGolden checks the constant rate of a run and that
+// the parameters stay.
 func TestThresholdLinearRateConfiguredBatchMatchesGolden(t *testing.T) {
 	initial := ThresholdLinearRateNeuronState{R: 0.25, Theta: 1.5, Gain: 2.0}
 	trace, final, err := SimulateThresholdLinearRateTrace(initial, 6, 3.0)
@@ -42,6 +45,8 @@ func TestThresholdLinearRateConfiguredBatchMatchesGolden(t *testing.T) {
 	}
 }
 
+// TestThresholdLinearRateBatchRejectsInvalidContractAtomically checks that a refused run returns
+// the initial state and no trace.
 func TestThresholdLinearRateBatchRejectsInvalidContractAtomically(t *testing.T) {
 	initial := ThresholdLinearRateNeuronState{R: 0.25, Theta: 1.5, Gain: 2.0}
 	trace, final, err := SimulateThresholdLinearRateTrace(initial, -1, 3.0)
@@ -59,6 +64,8 @@ func TestThresholdLinearRateBatchRejectsInvalidContractAtomically(t *testing.T) 
 	}
 }
 
+// TestThresholdLinearRateResetPreservesConfiguration checks that Reset clears the rate and keeps
+// the parameters.
 func TestThresholdLinearRateResetPreservesConfiguration(t *testing.T) {
 	state := ThresholdLinearRateNeuronState{R: 0.25, Theta: -0.4, Gain: 2.5}
 	state.Reset()
@@ -67,6 +74,8 @@ func TestThresholdLinearRateResetPreservesConfiguration(t *testing.T) {
 	}
 }
 
+// TestThresholdLinearRateHistoricalHelperDoesNotCountRatesAsSpikes checks that the run of a rate
+// neuron reports no spikes.
 func TestThresholdLinearRateHistoricalHelperDoesNotCountRatesAsSpikes(t *testing.T) {
 	trace, spikes := SimulateThresholdLinearRateNeuron(4, 3.0)
 	if len(trace) != 4 || spikes != 0 {

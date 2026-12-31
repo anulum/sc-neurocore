@@ -13,6 +13,7 @@ import (
 	"testing"
 )
 
+// TestPrescottRK4ReferencePoint compares voltage and recovery after one step with recorded values.
 func TestPrescottRK4ReferencePoint(t *testing.T) {
 	s := NewPrescottNeuron()
 	if spike := s.Step(50.0); spike != 0 {
@@ -26,6 +27,7 @@ func TestPrescottRK4ReferencePoint(t *testing.T) {
 	}
 }
 
+// TestPrescottInvalidInputPreservesState checks that a current that is no number changes nothing.
 func TestPrescottInvalidInputPreservesState(t *testing.T) {
 	s := NewPrescottNeuron()
 	beforeV, beforeW := s.V, s.W
@@ -37,6 +39,7 @@ func TestPrescottInvalidInputPreservesState(t *testing.T) {
 	}
 }
 
+// TestPrescottInvalidCandidatePreservesState checks that an infinite conductance changes nothing.
 func TestPrescottInvalidCandidatePreservesState(t *testing.T) {
 	s := NewPrescottNeuron()
 	s.GFast = math.Inf(1)

@@ -13,6 +13,8 @@ import (
 	"testing"
 )
 
+// TestKilincBhattNominalDynamics checks that a driven neuron fires within 500 steps and stays
+// valid.
 func TestKilincBhattNominalDynamics(t *testing.T) {
 	state := NewKilincBhattMapNeuron()
 	spikes := 0
@@ -28,6 +30,8 @@ func TestKilincBhattNominalDynamics(t *testing.T) {
 	}
 }
 
+// TestKilincBhattRejectsNonFiniteDriveAtomically checks that a current that is no number is refused
+// and changes nothing.
 func TestKilincBhattRejectsNonFiniteDriveAtomically(t *testing.T) {
 	state := NewKilincBhattMapNeuron()
 	beforeX, beforeTheta := state.X, state.Theta
@@ -39,6 +43,8 @@ func TestKilincBhattRejectsNonFiniteDriveAtomically(t *testing.T) {
 	}
 }
 
+// TestKilincBhattRejectsInvalidConfigurationAtomically checks that a decay above one is refused and
+// changes nothing.
 func TestKilincBhattRejectsInvalidConfigurationAtomically(t *testing.T) {
 	state := NewKilincBhattMapNeuron()
 	state.Beta = 1.1
@@ -51,6 +57,8 @@ func TestKilincBhattRejectsInvalidConfigurationAtomically(t *testing.T) {
 	}
 }
 
+// TestKilincBhattStepFailsClosed checks that Step returns 0 for an infinite current and changes
+// nothing.
 func TestKilincBhattStepFailsClosed(t *testing.T) {
 	state := NewKilincBhattMapNeuron()
 	if spike := state.Step(math.Inf(1)); spike != 0 {

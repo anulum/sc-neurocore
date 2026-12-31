@@ -10,6 +10,7 @@ package services
 
 import "testing"
 
+// TestHodgkinHuxleySimulate checks the length of the trace of a run.
 func TestHodgkinHuxleySimulate(t *testing.T) {
 	trace, spikes := SimulateHodgkinHuxleyNeuron(100, 10.0)
 	if len(trace) != 100 {
@@ -18,6 +19,7 @@ func TestHodgkinHuxleySimulate(t *testing.T) {
 	_ = spikes
 }
 
+// TestAdExSimulate checks the length of the trace of a run.
 func TestAdExSimulate(t *testing.T) {
 	trace, spikes := SimulateAdExNeuron(100, 10.0)
 	if len(trace) != 100 {
@@ -26,6 +28,7 @@ func TestAdExSimulate(t *testing.T) {
 	_ = spikes
 }
 
+// TestFitzHughNagumoSimulate checks the length of the trace of a run.
 func TestFitzHughNagumoSimulate(t *testing.T) {
 	trace, spikes := SimulateFitzHughNagumoNeuron(100, 10.0)
 	if len(trace) != 100 {

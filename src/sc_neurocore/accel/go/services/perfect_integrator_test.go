@@ -13,6 +13,8 @@ import (
 	"testing"
 )
 
+// TestPerfectIntegratorSourceGoldenEventCounts compares the number of spikes at seven currents with
+// recorded values.
 func TestPerfectIntegratorSourceGoldenEventCounts(t *testing.T) {
 	goldens := []struct {
 		current float64
@@ -42,6 +44,8 @@ func TestPerfectIntegratorSourceGoldenEventCounts(t *testing.T) {
 	}
 }
 
+// TestPerfectIntegratorCompleteContract compares a run with other parameters with recorded values
+// and checks a run without steps.
 func TestPerfectIntegratorCompleteContract(t *testing.T) {
 	initial := PerfectIntegratorNeuronState{
 		V:          0.25,
@@ -67,6 +71,8 @@ func TestPerfectIntegratorCompleteContract(t *testing.T) {
 	}
 }
 
+// TestPerfectIntegratorRejectsInvalidWorkBeforeMutation checks that an infinite current, a step
+// beyond the number range and a negative length are refused and change nothing.
 func TestPerfectIntegratorRejectsInvalidWorkBeforeMutation(t *testing.T) {
 	state := NewPerfectIntegratorNeuron()
 	state.V = 0.25
@@ -92,6 +98,8 @@ func TestPerfectIntegratorRejectsInvalidWorkBeforeMutation(t *testing.T) {
 	}
 }
 
+// TestPerfectIntegratorResetPreservesParameters checks that Reset restores the voltage and keeps
+// the parameters.
 func TestPerfectIntegratorResetPreservesParameters(t *testing.T) {
 	state := PerfectIntegratorNeuronState{
 		V:          0.5,
@@ -106,6 +114,7 @@ func TestPerfectIntegratorResetPreservesParameters(t *testing.T) {
 	}
 }
 
+// BenchmarkPerfectIntegratorEuler measures one step at a current that makes the neuron fire.
 func BenchmarkPerfectIntegratorEuler(b *testing.B) {
 	state := NewPerfectIntegratorNeuron()
 	spikes := 0

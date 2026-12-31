@@ -24,6 +24,8 @@ func assertUnipolarBrushCellClose(t *testing.T, name string, got float64, want f
 	}
 }
 
+// TestUnipolarBrushCellClosedFormPersistentAndMembraneRelaxation compares the persistent current
+// and the voltage after one step with their closed forms.
 func TestUnipolarBrushCellClosedFormPersistentAndMembraneRelaxation(t *testing.T) {
 	state := NewUnipolarBrushCell()
 
@@ -44,6 +46,8 @@ func TestUnipolarBrushCellClosedFormPersistentAndMembraneRelaxation(t *testing.T
 	assertUnipolarBrushCellClose(t, "v", state.V, expectedV)
 }
 
+// TestUnipolarBrushCellInvalidCurrentPreservesState checks that a current that is no number changes
+// nothing.
 func TestUnipolarBrushCellInvalidCurrentPreservesState(t *testing.T) {
 	state := NewUnipolarBrushCell()
 	state.V = -63.0
@@ -59,6 +63,8 @@ func TestUnipolarBrushCellInvalidCurrentPreservesState(t *testing.T) {
 	}
 }
 
+// TestUnipolarBrushCellCorruptedStatePreserved checks that a voltage that is no number stops the
+// step.
 func TestUnipolarBrushCellCorruptedStatePreserved(t *testing.T) {
 	state := NewUnipolarBrushCell()
 	state.V = math.NaN()

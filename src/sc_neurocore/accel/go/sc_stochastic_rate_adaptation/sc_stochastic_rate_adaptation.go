@@ -6,6 +6,8 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Source/config provenance header
 
+// Package main exports one step of the project's stochastic neuron with rate adaptation through a C
+// shared library.
 package main
 
 /*

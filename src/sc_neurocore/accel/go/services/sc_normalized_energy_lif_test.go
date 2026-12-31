@@ -13,6 +13,8 @@ import (
 	"testing"
 )
 
+// TestEnergyLIFSourceRK4AndAtomicFailure checks that the published model takes over its Runge-Kutta
+// step and that a current that is no number gives -1 and changes nothing.
 func TestEnergyLIFSourceRK4AndAtomicFailure(t *testing.T) {
 	state := NewEnergyLIFNeuron()
 	v, epsilon := state.rk4Candidate(80)
@@ -25,6 +27,8 @@ func TestEnergyLIFSourceRK4AndAtomicFailure(t *testing.T) {
 	}
 }
 
+// TestSCNormalizedEnergyLIFFrozenEventCount checks the three spikes that the project's variant
+// gives for a repeated pattern of currents.
 func TestSCNormalizedEnergyLIFFrozenEventCount(t *testing.T) {
 	state := NewSCNormalizedEnergyLIFNeuron()
 	currents := [...]float64{30, 0, 50, 10}

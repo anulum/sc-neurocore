@@ -13,6 +13,8 @@ import (
 	"testing"
 )
 
+// TestStellateCellStepPreservesBounds checks that voltage and gates stay in their ranges for 200
+// steps.
 func TestStellateCellStepPreservesBounds(t *testing.T) {
 	cell := NewStellateCell()
 
@@ -33,6 +35,8 @@ func TestStellateCellStepPreservesBounds(t *testing.T) {
 	}
 }
 
+// TestStellateCellKv3GateActivatesWithDepolarisation checks that the Kv3 gate opens further under a
+// current than at rest.
 func TestStellateCellKv3GateActivatesWithDepolarisation(t *testing.T) {
 	resting := NewStellateCell()
 	depolarised := NewStellateCell()
@@ -47,6 +51,8 @@ func TestStellateCellKv3GateActivatesWithDepolarisation(t *testing.T) {
 	}
 }
 
+// TestStellateCellGateKineticsUseClosedFormRelaxation switches every current off and compares the
+// gates after one step with their closed forms.
 func TestStellateCellGateKineticsUseClosedFormRelaxation(t *testing.T) {
 	cell := NewStellateCell()
 	cell.GNa = 0.0
@@ -78,6 +84,8 @@ func expectCloseStellate(t *testing.T, observed, expected float64, name string) 
 	}
 }
 
+// TestStellateCellInvalidDrivePreservesState checks that a current that is no number changes
+// nothing.
 func TestStellateCellInvalidDrivePreservesState(t *testing.T) {
 	cell := NewStellateCell()
 	beforeV := cell.V
@@ -93,6 +101,8 @@ func TestStellateCellInvalidDrivePreservesState(t *testing.T) {
 	}
 }
 
+// TestStellateCellCorruptedGatePreservesState checks that a negative gate stops the step and
+// changes nothing.
 func TestStellateCellCorruptedGatePreservesState(t *testing.T) {
 	cell := NewStellateCell()
 	cell.H = -0.1

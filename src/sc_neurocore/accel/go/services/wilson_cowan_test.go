@@ -13,6 +13,8 @@ import (
 	"testing"
 )
 
+// TestWilsonCowanStepUsesRK4Reference compares both populations after one step with recorded
+// Runge-Kutta values and checks that they differ from an Euler step.
 func TestWilsonCowanStepUsesRK4Reference(t *testing.T) {
 	state := NewWilsonCowanUnit()
 	state.E = 0.24
@@ -37,6 +39,8 @@ func TestWilsonCowanStepUsesRK4Reference(t *testing.T) {
 	}
 }
 
+// TestWilsonCowanStepPreservesStateOnInvalidRuntimeParameter checks that a zero time constant is
+// refused and changes nothing.
 func TestWilsonCowanStepPreservesStateOnInvalidRuntimeParameter(t *testing.T) {
 	state := NewWilsonCowanUnit()
 	state.TauE = 0.0

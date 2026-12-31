@@ -13,6 +13,7 @@ import (
 	"testing"
 )
 
+// TestDefaultConfigIsValid checks that the default settings are accepted.
 func TestDefaultConfigIsValid(t *testing.T) {
 	if err := ValidateConfig(DefaultConfig()); err != nil {
 		t.Fatalf("default config should be valid: %v", err)
@@ -30,6 +31,7 @@ func TestLosslessModesAreValid(t *testing.T) {
 	}
 }
 
+// TestValidateConfigRejectsHeaderUnsafeRanges checks that each setting is refused beyond its range.
 func TestValidateConfigRejectsHeaderUnsafeRanges(t *testing.T) {
 	cases := []struct {
 		name   string

@@ -14,11 +14,17 @@ import (
 )
 
 var (
-	ErrPoissonInvalidInput       = errors.New("poisson rate override must be finite")
-	ErrPoissonInvalidState       = errors.New("poisson rate and timestep must be finite with non-negative rate and positive timestep")
-	ErrPoissonNonFiniteHazard    = errors.New("poisson interval hazard must remain finite and non-negative")
+	// ErrPoissonInvalidInput reports a rate override that is not a finite number.
+	ErrPoissonInvalidInput = errors.New("poisson rate override must be finite")
+	// ErrPoissonInvalidState reports a rate or a timestep outside the accepted range.
+	ErrPoissonInvalidState = errors.New("poisson rate and timestep must be finite with non-negative rate and positive timestep")
+	// ErrPoissonNonFiniteHazard reports an expected count per step that is negative or not a finite
+	// number.
+	ErrPoissonNonFiniteHazard = errors.New("poisson interval hazard must remain finite and non-negative")
+	// ErrPoissonInvalidProbability reports a spike probability outside [0, 1].
 	ErrPoissonInvalidProbability = errors.New("poisson spike probability must remain finite and bounded")
-	ErrPoissonInvalidSteps       = errors.New("poisson step count must be non-negative")
+	// ErrPoissonInvalidSteps reports a negative number of steps.
+	ErrPoissonInvalidSteps = errors.New("poisson step count must be non-negative")
 )
 
 // PoissonNeuronState holds the neuron state

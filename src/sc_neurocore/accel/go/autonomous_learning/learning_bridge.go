@@ -6,6 +6,8 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Go Cgo bridge for autonomous_learning Rust C-FFI
 
+// Package autonomous_learning calls the learning rules, learners and rule layers of the Rust
+// library libautonomous_learning through its C interface.
 package autonomous_learning
 
 // #cgo LDFLAGS: -L../../../_native -lautonomous_learning

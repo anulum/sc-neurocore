@@ -144,6 +144,9 @@ func finitePerfectIntegrator(value float64) bool {
 }
 
 var (
-	ErrPerfectIntegratorInvalidState    = errors.New("perfect-integrator state/current must be finite and physically ordered")
+	// ErrPerfectIntegratorInvalidState reports a state, parameter or current outside the accepted
+	// range.
+	ErrPerfectIntegratorInvalidState = errors.New("perfect-integrator state/current must be finite and physically ordered")
+	// ErrPerfectIntegratorNonFiniteUpdate reports a voltage increment that is not a finite number.
 	ErrPerfectIntegratorNonFiniteUpdate = errors.New("perfect-integrator voltage increment became non-finite")
 )

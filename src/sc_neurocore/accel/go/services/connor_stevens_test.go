@@ -76,6 +76,8 @@ func connorReferenceRK4(c ConnorStevensNeuron, current float64) connorState {
 	return state
 }
 
+// TestConnorStevensMatchesIndependentRK4 compares all six state variables after one step with a
+// Runge-Kutta step written out in the test.
 func TestConnorStevensMatchesIndependentRK4(t *testing.T) {
 	neuron := NewConnorStevensNeuron()
 	neuron.V = -62.0
@@ -99,6 +101,8 @@ func TestConnorStevensMatchesIndependentRK4(t *testing.T) {
 	}
 }
 
+// TestConnorStevensInvalidCurrentPreservesState checks that a current that is no number is refused
+// and changes nothing.
 func TestConnorStevensInvalidCurrentPreservesState(t *testing.T) {
 	neuron := NewConnorStevensNeuron()
 	before := *neuron
@@ -110,6 +114,8 @@ func TestConnorStevensInvalidCurrentPreservesState(t *testing.T) {
 	}
 }
 
+// TestConnorStevensCorruptStatePreservesState checks that an infinite gate is refused and changes
+// nothing.
 func TestConnorStevensCorruptStatePreservesState(t *testing.T) {
 	neuron := NewConnorStevensNeuron()
 	neuron.B = math.Inf(1)

@@ -41,6 +41,8 @@ func requireMotorUnitClose(t *testing.T, name string, got, want float64) {
 	}
 }
 
+// TestMotorUnitExactLIFAdaptationAndForceDecayStep compares voltage, adaptation and force after one
+// step with the closed forms written out in the test.
 func TestMotorUnitExactLIFAdaptationAndForceDecayStep(t *testing.T) {
 	unit := NewMotorUnit()
 	expected := motorUnitReferenceStep(*NewMotorUnit(), 20.0)
@@ -54,6 +56,7 @@ func TestMotorUnitExactLIFAdaptationAndForceDecayStep(t *testing.T) {
 	requireMotorUnitClose(t, "Force", unit.Force, expected.Force)
 }
 
+// TestMotorUnitInvalidDrivePreservesState checks that a current that is not finite changes nothing.
 func TestMotorUnitInvalidDrivePreservesState(t *testing.T) {
 	unit := NewMotorUnit()
 	for i := 0; i < 20; i++ {
@@ -75,6 +78,8 @@ func TestMotorUnitInvalidDrivePreservesState(t *testing.T) {
 	}
 }
 
+// TestMotorUnitExcessDrivePreservesState checks that a current far beyond the physical range
+// changes nothing.
 func TestMotorUnitExcessDrivePreservesState(t *testing.T) {
 	unit := NewMotorUnit()
 	before := *unit
@@ -87,6 +92,8 @@ func TestMotorUnitExcessDrivePreservesState(t *testing.T) {
 	}
 }
 
+// TestMotorUnitSpikeAddsTwitchAndForceStaysBounded checks that spikes raise the force within [0, 1]
+// and that it falls again without a current.
 func TestMotorUnitSpikeAddsTwitchAndForceStaysBounded(t *testing.T) {
 	unit := NewFastMotorUnit()
 	spikes := 0
