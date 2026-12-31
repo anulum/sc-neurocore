@@ -222,7 +222,8 @@ python tools/focused_coverage.py --shard 3 --shard-count 8 --work "$(mktemp -d)"
 python tools/focused_coverage.py --shard-count 8
 ```
 
-The length of the main CI workflow is recorded in
+A step that needs more than a few commands keeps them in a script below
+`.github/scripts/ci/`. The length of the main CI workflow is recorded in
 `tests/test_tools/test_focused_coverage.py` and may only fall.
 
 Inspect a shard without running tests or replacing existing coverage data:

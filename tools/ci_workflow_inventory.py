@@ -24,6 +24,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
+import re
+import textwrap
 from typing import Any, cast
 
 import yaml
@@ -31,6 +33,10 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 
 CI_WORKFLOWS: tuple[str, ...] = (".github/workflows/ci.yml",)
+
+#: A step that starts a script of its own, and the line behind which its commands begin.
+STEP_SCRIPT = re.compile(r"^( *)run: bash (\.github/scripts/ci/[\w-]+\.sh)$", re.MULTILINE)
+SCRIPT_START = "\nset -eo pipefail\n\n"
 
 
 class CiInventoryError(LookupError):
@@ -56,6 +62,40 @@ class CiJob:
     body: dict[str, Any]
 
 
+def _with_step_scripts(text: str, root: Path) -> str:
+    """Put the commands of every step script in the place of the line that starts it.
+
+    Parameters
+    ----------
+    text : str
+        Text of a workflow file.
+    root : Path
+        Repository root.
+
+    Returns
+    -------
+    str
+        The text with the commands of each script as a block of its step.
+
+    Raises
+    ------
+    CiInventoryError
+        If a script is missing, or does not end at the first command that fails.
+    """
+
+    def block(match: re.Match[str]) -> str:
+        path = root / match[2]
+        if not path.is_file():
+            raise CiInventoryError(f"{match[2]} is missing")
+        _head, found, commands = path.read_text(encoding="utf-8").partition(SCRIPT_START)
+        if not found:
+            raise CiInventoryError(f"{match[2]} does not set -eo pipefail before its commands")
+        lines = textwrap.indent(commands.rstrip("\n"), match[1] + "  ")
+        return f"{match[1]}run: |\n{lines}"
+
+    return STEP_SCRIPT.sub(block, text)
+
+
 @lru_cache(maxsize=8)
 def _inventory(root: Path) -> tuple[dict[str, CiJob], dict[Path, str], dict[Path, dict[str, Any]]]:
     jobs: dict[str, CiJob] = {}
@@ -63,7 +103,7 @@ def _inventory(root: Path) -> tuple[dict[str, CiJob], dict[Path, str], dict[Path
     envs: dict[Path, dict[str, Any]] = {}
     for relative in CI_WORKFLOWS:
         path = root / relative
-        text = path.read_text(encoding="utf-8")
+        text = _with_step_scripts(path.read_text(encoding="utf-8"), root)
         texts[path] = text
         loaded = yaml.safe_load(text)
         if not isinstance(loaded, dict) or not isinstance(loaded.get("jobs"), dict):

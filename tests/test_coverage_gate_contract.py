@@ -27,10 +27,10 @@ import yaml
 from coverage import Coverage
 from tools.ci_workflow_inventory import (
     ci_job,
+    ci_jobs_text,
     ci_job_text,
     ci_job_workflow_env,
     ci_jobs,
-    ci_workflow_files,
 )
 from tools.host_limits import time_limit
 
@@ -38,9 +38,8 @@ from tools.host_limits import time_limit
 _ROOT = Path(__file__).resolve().parents[1]
 
 
-def _cov_thresholds(path: Path) -> tuple[int, ...]:
-    """Return explicit pytest-cov thresholds from one owned command surface."""
-    text = path.read_text(encoding="utf-8")
+def _cov_thresholds(text: str) -> tuple[int, ...]:
+    """Return explicit pytest-cov thresholds from the text of one owned command surface."""
     return tuple(int(value) for value in re.findall(r"--cov-fail-under(?:=|\s+)(\d+)", text))
 
 
@@ -361,9 +360,8 @@ def test_the_union_requires_the_success_of_every_job_it_needs() -> None:
 
 def test_explicit_local_and_hosted_thresholds_match_canonical_gate() -> None:
     """Makefile and primary hosted CI must not weaken the canonical threshold."""
-    assert _cov_thresholds(_ROOT / "Makefile") == (100,)
-    hosted = tuple(value for path in ci_workflow_files() for value in _cov_thresholds(path))
-    assert hosted == (100,)
+    assert _cov_thresholds((_ROOT / "Makefile").read_text(encoding="utf-8")) == (100,)
+    assert _cov_thresholds(ci_jobs_text(*ci_jobs())) == (100,)
 
 
 def test_qualified_nir_inference_closes_all_new_interoperability_modules() -> None:
