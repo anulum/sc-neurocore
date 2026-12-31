@@ -15,7 +15,6 @@ import pytest
 torch = pytest.importorskip("torch")
 
 from sc_neurocore._native.learning_torch import TorchRuleLayer
-from sc_neurocore._native.learning_torch_autograd import _BiologicalAutogradFactory
 from sc_neurocore._native.learning_validation import (
     RULE_BCM,
     RULE_ELIGENT,
@@ -24,29 +23,20 @@ from sc_neurocore._native.learning_validation import (
 )
 
 
-def _state() -> tuple[torch.Tensor, ...]:
-    """Return the inputs of one transition of three synapses, in the order of the arguments."""
-    return (
-        torch.tensor([1.0, 0.0, 1.0]),
-        torch.tensor([0.0, 1.0, 1.0]),
-        torch.tensor([0.2, -0.1, 0.3]),
-        torch.full((3,), 0.5),
-        torch.zeros(3),
-        torch.zeros(3),
-        torch.zeros(3),
-        torch.full((3,), 0.5),
-        torch.zeros(3),
-        torch.tensor([0.01, 0.005, 20.0, 20.0, 1.0]),
-    )
-
-
 @pytest.mark.parametrize("rule_type", [RULE_STDP, RULE_REWARD_STDP, RULE_BCM, RULE_ELIGENT])
-def test_direct_transition_without_autograd_context(rule_type: int) -> None:
-    """Every rule gives six finite states without a graph."""
-    result = _BiologicalAutogradFactory.forward(None, *_state(), rule_type, 1.0)
-    assert len(result) == 6
-    assert all(tensor.shape == (3,) for tensor in result)
-    assert all(bool(torch.all(torch.isfinite(tensor)).item()) for tensor in result)
+def test_a_graph_does_not_change_the_transition(rule_type: int) -> None:
+    """Two steps give the same finite weights and traces with a graph and without one."""
+    plain, traced = (TorchRuleLayer(3, rule_type=rule_type, autograd=on) for on in (False, True))
+    pre, post = torch.tensor([1.0, 0.0, 1.0]), torch.tensor([0.0, 1.0, 1.0])
+    reward = torch.tensor([0.2, -0.1, 0.3])
+    for spikes in ((pre, post), (post, pre)):
+        weights, learned = (layer.forward(*spikes, reward, dt=1.0) for layer in (plain, traced))
+        assert torch.equal(weights, learned)
+        # A layer that learns through its graph leaves the new weights to the optimiser.
+        traced.load_state_dict({**traced.state_dict(), "weights": weights})
+    for name, state in plain.state_dict().items():
+        assert bool(torch.all(torch.isfinite(state))), name
+        assert torch.equal(state, traced.state_dict()[name]), name
 
 
 @pytest.mark.parametrize("rule_type", [RULE_STDP, RULE_REWARD_STDP, RULE_BCM, RULE_ELIGENT])
@@ -98,35 +88,22 @@ def test_bcm_transition_tracks_activity_and_positive_threshold() -> None:
     assert not torch.equal(layer.theta_m, before)
 
 
-def test_eligent_zero_average_branch_remains_finite() -> None:
-    """A strong punishment from a zero average gives finite weights."""
-    pre, post, reward, weight, pre_trace, post_trace, eligibility, theta, average, params = _state()
-    average.zero_()
-    reward.fill_(-100.0)
-    result = _BiologicalAutogradFactory.forward(
-        None,
-        pre,
-        post,
-        reward,
-        weight,
-        pre_trace,
-        post_trace,
-        eligibility,
-        theta,
-        average,
-        params,
-        RULE_ELIGENT,
-        1.0,
-    )
-    assert torch.all(torch.isfinite(result[0]))
+def test_eligent_punished_from_a_zero_average_stays_finite() -> None:
+    """A strong punishment takes the weights to zero and not below."""
+    layer = TorchRuleLayer(3, rule_type=RULE_ELIGENT, param_a=0.1, param_b=1.0)
+    layer.load_state_dict({**layer.state_dict(), "act_avg": torch.zeros(3)})
+    weights = layer.forward(torch.ones(3), torch.zeros(3), torch.full((3,), -100.0))
+    assert torch.equal(weights, torch.zeros(3))
+    assert bool(torch.all(torch.isfinite(layer.act_avg)))
 
 
-def test_unknown_internal_rule_leaves_the_weights_and_passes_their_gradient_on() -> None:
-    """A rule that the transition does not know changes nothing and gives the spikes no gradient."""
-    state = _state()
-    pre, weights = state[0].requires_grad_(), state[3].requires_grad_()
-    result = _BiologicalAutogradFactory.apply(*state, 99, 1.0)
-    assert torch.equal(result[0], weights)
-    result[0].sum().backward()
-    assert weights.grad is not None and torch.equal(weights.grad, torch.ones(3))
+def test_a_rule_that_nothing_knows_leaves_the_weights_and_passes_their_gradient_on() -> None:
+    """A layer whose rule was set to another number learns nothing and still has a gradient."""
+    layer = TorchRuleLayer(3, autograd=True)
+    layer.rule_type = 99
+    pre = torch.tensor([1.0, 0.0, 1.0], requires_grad=True)
+    result = layer.forward(pre, torch.ones(3), torch.zeros(3))
+    assert torch.equal(result, layer.weights)
+    result.sum().backward()
+    assert layer.weights.grad is not None and torch.equal(layer.weights.grad, torch.ones(3))
     assert pre.grad is None
