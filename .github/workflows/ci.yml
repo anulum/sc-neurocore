@@ -13,6 +13,12 @@ permissions:
 
 on:
   workflow_dispatch:
+    inputs:
+      random_order:
+        description: "Mix the tests of each Python 3.15 batch; the run number is the seed."
+        required: false
+        default: false
+        type: boolean
   push:
     # No push.paths filter (run-always). A restrictive path filter previously
     # let benchmark-, asset- or config-only commits skip the test gate entirely:
@@ -1889,6 +1895,7 @@ jobs:
         if: ${{ !cancelled() && steps.prepared.outcome == 'success' }}
         env:
           GRYPE_DB_CACHE_DIR: ${{ runner.temp }}/grype-audit-db
+          RANDOM_ORDER: ${{ inputs.random_order && github.run_number || '' }}
         shell: bash
         run: |
           if [[ "${{ matrix.coverage }}" == "true" ]]; then
@@ -1905,7 +1912,7 @@ jobs:
           else
             # Full behavioral compatibility matrix, without repeating
             # coverage instrumentation on every Python interpreter.
-            bash tools/run_full_cov.sh --batch-size=384 --no-cov \
+            bash tools/run_full_cov.sh --batch-size=384 --no-cov ${RANDOM_ORDER:+"--random-order=$RANDOM_ORDER"} \
               --shard="${{ matrix.shard-index }}/$SCN_CI_SHARD_COUNT" \
               --shard-plan="$RUNNER_TEMP/pytest-plan/plan.json" --lane="${{ matrix.python-minor }}"
           fi

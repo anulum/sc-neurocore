@@ -83,6 +83,7 @@ def project(tmp_path: Path) -> Path:
     shutil.copy2(
         _ROOT / "tools" / "pytest_shard_plan.py", tmp_path / "tools" / "pytest_shard_plan.py"
     )
+    shutil.copy2(_ROOT / "tools/random_test_order.py", tmp_path / "tools")
     (tmp_path / "pyproject.toml").write_text(_PYPROJECT, encoding="utf-8")
     # Each shard exercises a different decision of the same shipped module.
     # Keep its package path so that coverage sees the same source across runs.
@@ -340,6 +341,23 @@ def test_compatibility_shards_execute_every_behavioral_module_once(project: Path
     assert not (project / ".coverage").exists()
 
 
+def test_a_random_order_runs_every_module_and_names_its_seed(project: Path) -> None:
+    """Each batch is mixed by the seed of the run, and the line above it names that seed."""
+    result = _run(project, "--no-cov", "--batch-size=2", "--random-order=11")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert _executed_modules(project) == ["tests.test_alpha", "tests.test_beta", "tests.test_gamma"]
+    assert "batch 1/2 (2 modules) in the random order 11\n" in result.stdout
+    assert "batch 2/2 (1 modules) in the random order 11\n" in result.stdout
+    (project / "tests/test_alpha.py").write_text(
+        "seen = []\n\n\ndef test_a():\n    seen.append(1)\n\n\ndef test_b():\n    assert seen\n"
+    )
+    outcomes = {
+        _run(project, "--no-cov", "--shard=1/3", f"--random-order={seed}").returncode
+        for seed in range(4)
+    }
+    assert outcomes == {0, 1}
+
+
 def test_formal_proofs_keep_single_coverage_custody(project: Path) -> None:
     """Compatibility discovery excludes only the existing interpreter-independent proofs."""
     path = "tests/test_catalogue_formal_smoke.py"
@@ -453,6 +471,7 @@ def test_an_interrupt_ends_the_run_before_the_next_batch(project: Path) -> None:
         (("--shard=1/4",), "shard count 4 exceeds module count 3"),
         (("--combine-from=union",), "needs --expect-shards"),
         (("--expect-shards=2",), "needs --combine-from"),
+        (("--random-order=soon",), "must be a whole number: soon"),
         (("--combine-from=union", "--expect-shards=2", "--shard=1/2"), "excludes --shard"),
         (
             ("--combine-from=union", "--expect-shards=2", "--no-cov"),

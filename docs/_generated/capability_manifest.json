@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6174
+    "test_files": 6175
   },
   "documentation": {
     "public_pages": [
@@ -9212,6 +9212,7 @@
       "tests/test_tools/test_python_dependency_audit.py",
       "tests/test_tools/test_python_dependency_profiles.py",
       "tests/test_tools/test_python_next.py",
+      "tests/test_tools/test_random_test_order.py",
       "tests/test_tools/test_readiness_evidence_index_apply.py",
       "tests/test_tools/test_readiness_evidence_index_enrolment.py",
       "tests/test_tools/test_readiness_evidence_index_rows_and_schema.py",

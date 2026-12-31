@@ -31,6 +31,7 @@
 #   bash tools/run_full_cov.sh --shard=1/4  # every fourth sorted module, then batch
 #   bash tools/run_full_cov.sh --shard=1/4 --list-files  # NUL-delimited paths; no tests
 #   bash tools/run_full_cov.sh --shard=1/8 --timings=pytest-durations.json
+#   bash tools/run_full_cov.sh --no-cov --random-order=7  # mixed inside each batch; 7 repeats it
 #   bash tools/run_full_cov.sh --combine-from=DIR --expect-shards=2 --cov-fail-under=100
 #
 # Hosted shards consume one shared plan. Local runs can discover and divide
@@ -113,6 +114,7 @@ list_files=false
 timings=""
 shard_plan=""
 lane=""
+random_order=""
 for arg in "$@"; do
     case "$arg" in
         --skip-slow) skip_slow=true ;;
@@ -127,6 +129,7 @@ for arg in "$@"; do
         --timings=*) timings="${arg#*=}" ;;
         --shard-plan=*) shard_plan="${arg#*=}" ;;
         --lane=*) lane="${arg#*=}" ;;
+        --random-order=*) random_order="${arg#*=}" ;;
         *)           echo "unknown arg: $arg" >&2; exit 2 ;;
     esac
 done
@@ -137,6 +140,10 @@ if ! [[ "$batch_size" =~ ^[1-9][0-9]*$ ]]; then
 fi
 if ! [[ "$cov_fail_under" =~ ^([0-9]|[1-9][0-9]|100)$ ]]; then
     echo "coverage threshold must be an integer from 0 through 100: $cov_fail_under" >&2
+    exit 2
+fi
+if [[ -n "$random_order" ]] && ! [[ "$random_order" =~ ^(0|[1-9][0-9]*)$ ]]; then
+    echo "the seed of the random order must be a whole number: $random_order" >&2
     exit 2
 fi
 shard_index=1
@@ -274,13 +281,16 @@ for ((offset = 0; offset < total; offset += batch_size)); do
     junit_path=$(printf '%s/test-results-batch-%03d.xml' "$JUNIT_DIR" "$batch_number")
     echo
     echo "=========================================================="
-    echo "  batch $batch_number/$batch_count (${#batch[@]} modules)"
+    echo "  batch $batch_number/$batch_count (${#batch[@]} modules)${random_order:+ in the random order $random_order}"
     echo "=========================================================="
 
     pytest_args=(
         -m pytest "${batch[@]}" -q --tb=short
         --junitxml="$junit_path"
     )
+    if [[ -n "$random_order" ]]; then
+        pytest_args+=(-p tools.random_test_order --random-order-seed="$random_order")
+    fi
     if $coverage; then
         # The canonical 100% threshold applies to the union below. Enforcing
         # it inside each partial batch rejects valid intermediate coverage.
