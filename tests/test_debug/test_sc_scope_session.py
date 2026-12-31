@@ -10,11 +10,13 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
-import pytest
+import numpy as np
 
 from sc_neurocore.debug.sc_scope import (
+    LiveAnalyzer,
     ScopeSession,
     TransportBackend,
     TransportConfig,
@@ -39,26 +41,46 @@ def test_disconnected_transport_reads_none() -> None:
     assert backend.read_bitstream(8) is None
 
 
-def test_scope_session_start_fails_when_transport_refuses(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A transport that refuses to connect makes the session fail to start."""
-    session = _session()
-    monkeypatch.setattr(session.transport, "connect", lambda: False)
+class _RecordedWords(TransportBackend):
+    """The adapter of a deployment: it reads little-endian words from the file of its port."""
+
+    def connect(self) -> bool:
+        """Connect when the file is there."""
+        self.is_connected = Path(self.config.port).is_file()
+        return self.is_connected
+
+    def read_bitstream(self, num_words: int, layer_id: int = 0) -> np.ndarray[Any, Any] | None:
+        """Return the words of the file, or ``None`` when it does not hold enough of them."""
+        words = np.fromfile(self.config.port, dtype="<u4", count=num_words)
+        return words if len(words) == num_words else None
+
+
+def _recorded_session(port: Path) -> ScopeSession:
+    """Return a session whose words come from a file."""
+    backend = _RecordedWords(TransportConfig(TransportType.UART, port=str(port)))
+    return ScopeSession(transport=backend, analyzer=LiveAnalyzer(num_layers=2))
+
+
+def test_a_session_does_not_start_without_its_source(tmp_path: Path) -> None:
+    """An adapter that finds no source ends the start, and nothing is running."""
+    session = _recorded_session(tmp_path / "unplugged")
 
     assert session.start() is False
     assert session.is_running is False
 
 
-def test_capture_one_returns_none_when_transport_yields_no_words(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A running session returns no sample when the transport produces no words."""
-    session = _session()
+def test_a_source_without_enough_words_gives_no_sample(tmp_path: Path) -> None:
+    """A running session returns the words that there are, and no sample when they end."""
+    port = tmp_path / "port"
+    port.write_bytes(b"")
+    session = _recorded_session(port)
     assert session.start() is True
-    monkeypatch.setattr(session.transport, "read_bitstream", lambda *_a, **_k: None)
+    assert session.capture_one(layer_id=0, num_words=2) is None
 
-    assert session.capture_one(layer_id=0) is None
+    np.array([0x0F0F0F0F, 0xFFFFFFFF], dtype="<u4").tofile(port)
+    sample = session.capture_one(layer_id=0, num_words=2)
+    assert sample is not None
+    assert sample.words.tolist() == [0x0F0F0F0F, 0xFFFFFFFF]
 
 
 def test_session_status_reports_zero_elapsed_before_start() -> None:

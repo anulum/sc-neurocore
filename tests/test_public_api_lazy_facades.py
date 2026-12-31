@@ -8,13 +8,10 @@
 
 """Verify advertised public symbols and lazy package facades."""
 
-import sys
-from types import ModuleType
-from typing import cast
-
 import pytest
 
 import sc_neurocore
+from tests.studio_linked_installation import REPOSITORY, run_in_installation
 
 
 def test_all_symbols_importable() -> None:
@@ -30,18 +27,24 @@ def test_unknown_lazy_symbol_raises_attribute_error() -> None:
         getattr(sc_neurocore, missing_name)
 
 
-def test_lazy_submodule_resolves_after_cache_eviction(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Public lazy submodules resolve through the package facade after eviction."""
-    module_name = "sc_neurocore.datasets"
-    monkeypatch.delitem(sc_neurocore.__dict__, "datasets", raising=False)
-    monkeypatch.delitem(sys.modules, module_name, raising=False)
-
-    resolved = sc_neurocore.datasets
-
-    assert isinstance(resolved, ModuleType)
-    assert resolved is sys.modules[module_name]
-    assert sc_neurocore.__dict__["datasets"] is resolved
-    assert "load_shd" in cast(list[str], resolved.__dict__["__all__"])
+def test_a_submodule_is_loaded_when_it_is_first_asked_for() -> None:
+    """The package alone does not load it, and afterwards it is an attribute like any other."""
+    answer = run_in_installation(
+        REPOSITORY / "src",
+        """
+import json, sys
+import sc_neurocore
+before = "sc_neurocore.datasets" in sys.modules
+datasets = sc_neurocore.datasets
+print(json.dumps({
+    "before": before,
+    "same": datasets is sys.modules["sc_neurocore.datasets"] is vars(sc_neurocore)["datasets"],
+    "names": datasets.__all__,
+}))
+""",
+    )
+    assert (answer["before"], answer["same"]) == (False, True)
+    assert "load_shd" in answer["names"]
 
 
 def test_dir_lists_lazy_public_api() -> None:
