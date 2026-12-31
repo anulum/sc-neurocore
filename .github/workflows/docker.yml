@@ -19,6 +19,11 @@ on:
         description: "New GHCR tag to create from alias_from."
         required: false
         type: string
+      alias_accept_findings:
+        description: "Give the tag although the scan finds vulnerabilities that have a repair, to roll back."
+        required: false
+        default: false
+        type: boolean
       image_tag:
         description: "Optional GHCR tag to build and scan from the current workflow revision."
         required: false
@@ -65,16 +70,64 @@ jobs:
           [[ "${ALIAS_FROM}" =~ ${tag_pattern} ]]
           [[ "${ALIAS_TO}" =~ ${tag_pattern} ]]
 
-      - name: Create OCI tag alias
+      # From here on the image is named by its digest, so a tag that moves meanwhile changes nothing.
+      - name: Resolve the digest of the source image
+        id: source
         shell: bash
         env:
           ALIAS_FROM: ${{ inputs.alias_from }}
-          ALIAS_TO: ${{ inputs.alias_to }}
         run: |
-          source_ref="${REGISTRY}/${IMAGE_NAME}:${ALIAS_FROM}"
+          digest="$(docker buildx imagetools inspect "${REGISTRY}/${IMAGE_NAME}:${ALIAS_FROM}" \
+            --format '{{.Manifest.Digest}}')"
+          [[ "${digest}" =~ ^sha256:[0-9a-f]{64}$ ]]
+          echo "digest=${digest}" >> "$GITHUB_OUTPUT"
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.7
+
+      # Only an image that this workflow built and signed, on main or on a version tag, gets a tag.
+      - name: Verify the signature of the source image
+        shell: bash
+        env:
+          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.source.outputs.digest }}
+        run: |
+          workflow="https://github\.com/${GITHUB_REPOSITORY}/\.github/workflows/docker\.yml"
+          cosign verify "${IMAGE}" \
+            --certificate-identity-regexp "^${workflow}@refs/(heads/main|tags/v[0-9][0-9A-Za-z.+-]*)$" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com > /dev/null
+
+      # Vulnerabilities become known after an image is built. A rollback may need an image that has
+      # some: whoever asks for that says so, and the log lists the findings either way.
+      - name: Scan the source image again
+        shell: bash
+        env:
+          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.source.outputs.digest }}
+          EXIT_CODE: ${{ inputs.alias_accept_findings && '0' || '1' }}
+        run: |
+          docker pull "${IMAGE}"
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb image \
+            --scanners vuln \
+            --ignore-unfixed \
+            --severity CRITICAL,HIGH \
+            --exit-code "${EXIT_CODE}" \
+            "${IMAGE}"
+
+      # Without --prefer-index=false the tag would name a new index around the image, and the
+      # signature, the provenance and the bill of materials belong to the digest of the image.
+      - name: Create OCI tag alias
+        shell: bash
+        env:
+          ALIAS_TO: ${{ inputs.alias_to }}
+          DIGEST: ${{ steps.source.outputs.digest }}
+        run: |
           target_ref="${REGISTRY}/${IMAGE_NAME}:${ALIAS_TO}"
-          docker buildx imagetools create -t "${target_ref}" "${source_ref}"
-          docker buildx imagetools inspect "${target_ref}"
+          docker buildx imagetools create --prefer-index=false \
+            -t "${target_ref}" "${REGISTRY}/${IMAGE_NAME}@${DIGEST}"
+          test "$(docker buildx imagetools inspect "${target_ref}" --format '{{.Manifest.Digest}}')" = "${DIGEST}"
 
   build-push:
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.alias_from == '' || inputs.alias_to == '' }}

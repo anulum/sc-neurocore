@@ -840,6 +840,80 @@ def test_container_image_is_scanned_before_any_push() -> None:
     assert _step(job, "Extract metadata")[1]["with"]["flavor"].split() == ["latest=auto"]
 
 
+def test_an_image_gets_another_tag_only_signed_scanned_and_under_its_own_digest() -> None:
+    """The alias job names one digest from its first look at the source tag to the new tag.
+
+    ``imagetools create`` wraps a single image in a new index unless it is told not to, and
+    the signature and the attestations belong to the digest of the image.
+    """
+    job = _named_workflow("docker.yml")["jobs"]["alias-image"]
+    names = (
+        "Validate alias tags",
+        "Resolve the digest of the source image",
+        "Verify the signature of the source image",
+        "Scan the source image again",
+        "Create OCI tag alias",
+    )
+    order = [_step(job, name)[0] for name in names]
+    assert order == sorted(order)
+    _, source, verify, scan, create = (_step(job, name)[1] for name in names)
+    image = "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.source.outputs.digest }}"
+    assert source["id"] == "source" and "^sha256:[0-9a-f]{64}$" in source["run"]
+    assert verify["env"]["IMAGE"] == scan["env"]["IMAGE"] == image
+    assert create["env"]["DIGEST"] == "${{ steps.source.outputs.digest }}"
+    assert "ALIAS_FROM" not in create["run"]
+    assert "imagetools create --prefer-index=false" in create["run"]
+    assert create["run"].index("imagetools create") < create["run"].index('= "${DIGEST}"')
+    build_scan = _step(
+        _named_workflow("docker.yml")["jobs"]["build-push"], "Trivy fail on CRITICAL/HIGH"
+    )[1]
+    scanner = re.search(r"aquasec/trivy:\S+", build_scan["run"])
+    assert scanner is not None and scanner[0] in scan["run"]
+    assert "--severity CRITICAL,HIGH" in scan["run"]
+
+
+@pytest.mark.parametrize(
+    ("ref", "accepted"),
+    [
+        ("refs/heads/main", True),
+        ("refs/tags/v5.0.0", True),
+        ("refs/tags/v5.0.0-rc.1", True),
+        ("refs/heads/main-trial", False),
+        ("refs/heads/feature", False),
+        ("refs/tags/nightly", False),
+        ("refs/pull/7/merge", False),
+    ],
+)
+def test_the_alias_job_accepts_signatures_of_main_and_of_version_tags(
+    ref: str, accepted: bool
+) -> None:
+    """The pattern of the certificate identity names the workflow and the refs that may sign."""
+    job = _named_workflow("docker.yml")["jobs"]["alias-image"]
+    run = _step(job, "Verify the signature of the source image")[1]["run"]
+    workflow = re.search(r'workflow="([^"]+)"', run)
+    pattern = re.search(r'--certificate-identity-regexp "([^"]+)"', run)
+    assert workflow is not None and pattern is not None
+    identity = pattern[1].replace("${workflow}", workflow[1])
+    identity = identity.replace("${GITHUB_REPOSITORY}", "anulum/sc-neurocore")
+    path = "github.com/anulum/sc-neurocore/.github/workflows/docker.yml"
+    assert bool(re.search(identity, f"https://{path}@{ref}")) is accepted
+    assert not re.search(identity, f"https://{path.replace('docker', 'other')}@{ref}")
+
+
+def test_a_rollback_to_an_image_with_findings_is_asked_for() -> None:
+    """A finding stops the alias job unless the dispatch accepts it, and the scan always runs."""
+    docker = _named_workflow("docker.yml")
+    accept = cast(dict[Any, Any], docker)[True]["workflow_dispatch"]["inputs"][
+        "alias_accept_findings"
+    ]
+    assert (accept["type"], accept["default"]) == ("boolean", False)
+    scan = _step(docker["jobs"]["alias-image"], "Scan the source image again")[1]
+    assert scan["env"]["EXIT_CODE"] == "${{ inputs.alias_accept_findings && '0' || '1' }}"
+    assert '--exit-code "${EXIT_CODE}"' in scan["run"] and "if" not in scan
+    plan = (_repo_root() / "docs" / "development" / "release_rollback.md").read_text("utf-8")
+    assert "`alias_accept_findings`" in plan and "--prefer-index=false" in plan
+
+
 _ATTEST = "actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8"
 
 

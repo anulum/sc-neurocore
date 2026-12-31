@@ -32,9 +32,11 @@ channel is only missing.
   (`tools/pypi_release_digests.py`). A missing GitHub Release can also be published from the tag by dispatching
   `release.yml` with `tag` set to the release tag and `publish` set to true.
 - **The release's documentation is missing under `/releases/`.** Dispatch `docs.yml` with `release_tag` set to the tag.
-- **GHCR after a partial push.** Re-run the Docker job only when it pushed no tag. A re-run builds the image again,
-  and the new image can differ from the one already pushed. Once a tag is pushed, create each missing tag from it
-  without a rebuild, with the `alias_from` and `alias_to` inputs of `docker.yml`.
+- **GHCR after a partial push.** The Docker job signs the image after it has pushed every tag. If it stopped before
+  that, re-run it: the image under the pushed tags has no signature, no provenance and no bill of materials. The
+  re-run builds the image again, and the tags move to the new one. If the image is signed and a tag is missing,
+  create the tag from it without a rebuild, with the `alias_from` and `alias_to` inputs of `docker.yml`. That job
+  verifies the signature and scans the image again before it gives the tag.
 - **A published artefact is faulty.** Withdraw it as below, even when other channels never published, and fix
   forward.
 
@@ -49,9 +51,12 @@ Do only the steps that apply to the fault.
 2. **crates.io.** Run `cargo yank --version <version> sc_neurocore_engine`. Existing lockfiles keep working; new
    resolutions skip the version.
 3. **GHCR.** If `latest` points at the faulty image, re-point it at the previous good release:
-   `docker buildx imagetools create -t ghcr.io/anulum/sc-neurocore:latest ghcr.io/anulum/sc-neurocore:<previous>`.
-   The `alias_from` / `alias_to` inputs of the Docker workflow do the same from GitHub Actions. Keep the faulty
-   version tag; it is referenced by digest.
+   `docker buildx imagetools create --prefer-index=false -t ghcr.io/anulum/sc-neurocore:latest
+   ghcr.io/anulum/sc-neurocore:<previous>`. Without `--prefer-index=false` the tag gets a digest of its own, under
+   which nobody finds the signature. The `alias_from` / `alias_to` inputs of the Docker workflow do the same from
+   GitHub Actions. That job refuses an image without a signature of the workflow, so 4.3.0 and earlier need the
+   command. It also stops at a vulnerability that has a repair; set `alias_accept_findings` when the earlier image is
+   still the better one. Keep the faulty version tag; it is referenced by digest.
 4. **GitHub Release.** Edit the release body to begin with a warning that names the fault and the replacement
    version. Mark it as a pre-release if it must stop being *Latest*. Do not delete it.
 
