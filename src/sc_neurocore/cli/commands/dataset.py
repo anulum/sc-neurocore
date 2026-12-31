@@ -95,7 +95,9 @@ def _read_json(path: str) -> Any:
 
 
 def _write_json(path: str, data: dict[str, Any]) -> None:
-    Path(path).write_text(json.dumps(data, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    Path(path).write_text(
+        json.dumps(data, indent=1, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8"
+    )
 
 
 def run_dataset_manifest(args: argparse.Namespace) -> int:

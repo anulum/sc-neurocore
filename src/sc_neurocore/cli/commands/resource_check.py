@@ -102,7 +102,9 @@ def run_resource_check(args: argparse.Namespace) -> int:
         # The standalone JSON retains the report hash. Only a packet retains the raw file.
         report["synthesis"].pop("report", None)
     if args.output is not None:
-        Path(args.output).write_text(json.dumps(report, indent=2, sort_keys=True), encoding="utf-8")
+        Path(args.output).write_text(
+            json.dumps(report, indent=2, sort_keys=True, allow_nan=False), encoding="utf-8"
+        )
     for check in report["checks"]:
         print(f"{check['verdict']:>12}  {check['name']}: {check['detail']}")
     if "estimate_comparison" in report:

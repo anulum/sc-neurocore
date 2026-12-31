@@ -162,7 +162,7 @@ def _result_mapping(raw_result: object) -> dict[str, object]:
 
 
 def _serialize_worker_result(result: Mapping[str, object]) -> str:
-    return json.dumps(dict(result), sort_keys=True, default=str)
+    return json.dumps(dict(result), sort_keys=True, default=str, allow_nan=False)
 
 
 __all__ = [

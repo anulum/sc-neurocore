@@ -104,11 +104,11 @@ class NeuromorphicAdapterPackage:
         )
         return {
             f"{self.target_id}/adapter_manifest.json": json.dumps(
-                manifest, indent=2, sort_keys=True
+                manifest, indent=2, sort_keys=True, allow_nan=False
             )
             + "\n",
             f"{self.target_id}/nir_silicon_mapping_report.json": json.dumps(
-                self.mapping_report, indent=2, sort_keys=True
+                self.mapping_report, indent=2, sort_keys=True, allow_nan=False
             )
             + "\n",
             f"{self.target_id}/README.md": readme,

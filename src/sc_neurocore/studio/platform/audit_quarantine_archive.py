@@ -904,7 +904,7 @@ def _write_json_entry(
     relative_path: str,
     payload: Mapping[str, JsonValue],
 ) -> dict[str, JsonValue]:
-    encoded = json.dumps(payload, indent=2, sort_keys=True)
+    encoded = json.dumps(payload, indent=2, sort_keys=True, allow_nan=False)
     artifact = context.write_artifact(relative_path, f"{encoded}\n")
     written_paths.append(artifact.relative_path)
     return {
@@ -922,7 +922,10 @@ def _write_jsonl_entry(
     relative_path: str,
     rows: Sequence[Mapping[str, JsonValue]],
 ) -> dict[str, JsonValue]:
-    encoded_rows = (json.dumps(dict(row), separators=(",", ":"), sort_keys=True) for row in rows)
+    encoded_rows = (
+        json.dumps(dict(row), separators=(",", ":"), sort_keys=True, allow_nan=False)
+        for row in rows
+    )
     payload = "\n".join(encoded_rows)
     if payload:
         payload = f"{payload}\n"

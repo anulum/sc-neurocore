@@ -145,7 +145,7 @@ def encode_supervision_message(
         UTF-8 JSON; every field is bounded by the schema.
     """
     return json.dumps(
-        message.model_dump(mode="json"), sort_keys=True, separators=(",", ":")
+        message.model_dump(mode="json"), sort_keys=True, separators=(",", ":"), allow_nan=False
     ).encode("utf-8")
 
 

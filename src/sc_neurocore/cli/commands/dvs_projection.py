@@ -84,6 +84,7 @@ def run_dvs_projection_verify(args: argparse.Namespace) -> int:
                 "backend_requested": args.backend,
             },
             sort_keys=True,
+            allow_nan=False,
         )
     )
     return 0

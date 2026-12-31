@@ -23,7 +23,7 @@ REFERENCE_SCHEMA = "studio.event-input-reference.v1"
 
 def _canonical(value: object) -> str:
     """Encode one JSON value with the ledger's deterministic ordering."""
-    return json.dumps(value, sort_keys=True, separators=(",", ":"))
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
 
 
 def _reference(value: str) -> dict[str, object]:

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7232
+expected_file_count = 7249
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -3095,6 +3095,10 @@ rationale = "Real forked worker trees retain session escape, subreaper adoption,
 [[file]]
 path = "tests/test_runtime_lanes.py"
 rationale = "Installed resource reporting distinguishes packaged Julia model sources, optional runtimes, source-checkout builds and per-model availability."
+
+[[file]]
+path = "tests/test_json_writers_are_strict.py"
+rationale = "Holds every JSON writer of the package to numbers that JSON knows and keeps an older file after a refusal."
 
 [[file]]
 path = "tests/test_fault_injection/fault_injection_support.py"
@@ -11991,6 +11995,70 @@ rationale = "Hindmarsh-Rose 1984 three-state chaotic bursting neuron."
 [[file]]
 path = "src/sc_neurocore/neurons/models/hodgkin_huxley.py"
 rationale = "Hodgkin-Huxley 1952 four-equation ion-channel neuron."
+
+[[file]]
+path = "src/sc_neurocore/viz/web_viz.py"
+rationale = "Page that draws the layers of a network in a browser."
+
+[[file]]
+path = "src/sc_neurocore/utils/logging.py"
+rationale = "Structured logging configuration for SC-NeuroCore."
+
+[[file]]
+path = "src/sc_neurocore/studio/readiness_seal.py"
+rationale = "Carry the Studio's verified readiness into an installation that cannot re-verify it."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/training_process.py"
+rationale = "Importable process tasks for the Studio Training Monitor."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/training_config_storage.py"
+rationale = "Store large event contracts separately from the 4096-byte job configuration."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/storage_supervision_protocol.py"
+rationale = "Bounded start/heartbeat messages from the trusted API to the storage authority."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/storage_launcher_protocol.py"
+rationale = "Bounded launch/stop/status messages between the trusted API and a launcher."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/jobs_ledger_creation.py"
+rationale = "Create job records and their initial transition under the owning transaction."
+
+[[file]]
+path = "src/sc_neurocore/security/side_channel_benchmark.py"
+rationale = "Analytic benchmark reports for SC side-channel encoding studies."
+
+[[file]]
+path = "src/sc_neurocore/optimizer/synthesis_evidence.py"
+rationale = "Collect FPGA synthesis and power reports into optimiser evidence JSON."
+
+[[file]]
+path = "src/sc_neurocore/interfaces/ccw_bridge.py"
+rationale = "Bridge from SCPN metrics and glyph vectors to CCW audio and VIBRANA parameters."
+
+[[file]]
+path = "src/sc_neurocore/drivers/physical_twin.py"
+rationale = "Exchange of neuron state with a hardware twin over JSON lines or with a local noise model."
+
+[[file]]
+path = "src/sc_neurocore/benchmarks/stochastic_backprop.py"
+rationale = "Deterministic benchmark evidence for SC-aware stochastic backpropagation."
+
+[[file]]
+path = "src/sc_neurocore/benchmarks/online_o1_adaptation.py"
+rationale = "Deterministic adaptation benchmark for bounded Online O(1) learning."
+
+[[file]]
+path = "src/sc_neurocore/benchmarks/mlperf_sc_runner.py"
+rationale = "Low-load deterministic MLPerf-SC fixture runner."
+
+[[file]]
+path = "src/sc_neurocore/benchmarks/mlperf_sc_report.py"
+rationale = "Deterministic aggregation for validated MLPerf-SC result records."
 
 [[file]]
 path = "src/sc_neurocore/neurons/models/ih_neuron.py"

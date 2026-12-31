@@ -309,7 +309,9 @@ def stage_generation(
         raise ValueError("spool root must be absolute")
     # Every descriptor field is length-bounded, so the encoding stays far below
     # DESCRIPTOR_MAX_BYTES, which the bootstrap enforces again when reading.
-    encoded = json.dumps(descriptor.model_dump(mode="json"), sort_keys=True).encode("utf-8")
+    encoded = json.dumps(
+        descriptor.model_dump(mode="json"), sort_keys=True, allow_nan=False
+    ).encode("utf-8")
     job_id = descriptor.job_id
     passing: list[int] = []
     kept: list[int] = []

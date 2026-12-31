@@ -151,10 +151,7 @@ class EvidenceBag:
             for item in sorted(self._validated_items(), key=lambda candidate: candidate.filename)
         ]
         encoded = json.dumps(
-            payload,
-            ensure_ascii=False,
-            separators=(",", ":"),
-            sort_keys=True,
+            payload, ensure_ascii=False, separators=(",", ":"), sort_keys=True, allow_nan=False
         ).encode("utf-8")
         return hashlib.sha256(encoded).hexdigest()
 

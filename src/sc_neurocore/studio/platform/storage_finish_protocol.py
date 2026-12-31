@@ -221,7 +221,7 @@ def encode_finish_message(message: StorageFinishRequest | StorageFinishResponse)
         UTF-8 JSON.
     """
     return json.dumps(
-        message.model_dump(mode="json"), sort_keys=True, separators=(",", ":")
+        message.model_dump(mode="json"), sort_keys=True, separators=(",", ":"), allow_nan=False
     ).encode("utf-8")
 
 

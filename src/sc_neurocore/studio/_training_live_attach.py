@@ -134,7 +134,7 @@ def apply_live_attach(
     )
     context.write_artifact(
         TRAINING_WEIGHT_RESTORE_ATTACH_EVIDENCE_ARTIFACT_PATH,
-        json.dumps(evidence, sort_keys=True),
+        json.dumps(evidence, sort_keys=True, allow_nan=False),
     )
     emit(
         "attach",

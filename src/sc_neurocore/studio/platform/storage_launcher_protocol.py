@@ -138,7 +138,7 @@ def _encode(message: BaseModel) -> bytes:
     # Every field is pattern- or range-bounded, so the longest valid message
     # stays far below LAUNCHER_MESSAGE_MAX_BYTES; a test pins that bound.
     return json.dumps(
-        message.model_dump(mode="json"), sort_keys=True, separators=(",", ":")
+        message.model_dump(mode="json"), sort_keys=True, separators=(",", ":"), allow_nan=False
     ).encode("utf-8")
 
 

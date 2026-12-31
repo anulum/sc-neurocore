@@ -870,7 +870,9 @@ def _write_identity_store(
         "schema_version": IDENTITY_SCHEMA_VERSION,
         "service_accounts": [_record_to_json(record) for record in service_accounts],
     }
-    _write_identity_text(path, json.dumps(payload, indent=2, sort_keys=True) + "\n")
+    _write_identity_text(
+        path, json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n"
+    )
 
 
 def _write_identity_text(path: Path, text: str) -> None:

@@ -139,7 +139,7 @@ def write_studio_action_evidence_manifest(
             scope=action_scope(job_id=context.job_id, action_kind=action_kind),
         ),
     )
-    encoded = json.dumps(sealed, indent=2, sort_keys=True)
+    encoded = json.dumps(sealed, indent=2, sort_keys=True, allow_nan=False)
     artifact = context.write_artifact(evidence_artifact_path, f"{encoded}\n")
     return StudioActionEvidence(payload=sealed, artifact=artifact)
 

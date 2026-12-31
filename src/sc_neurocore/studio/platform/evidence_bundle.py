@@ -363,7 +363,7 @@ def _write_json_entry(
     relative_path: str,
     payload: Mapping[str, JsonValue],
 ) -> dict[str, JsonValue]:
-    encoded = json.dumps(payload, indent=2, sort_keys=True)
+    encoded = json.dumps(payload, indent=2, sort_keys=True, allow_nan=False)
     artifact = context.write_artifact(relative_path, f"{encoded}\n")
     written_paths.append(artifact.relative_path)
     return {

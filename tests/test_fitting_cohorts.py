@@ -345,7 +345,6 @@ def test_diverging_models_fail_in_full_cohort_and_have_no_training_selection() -
     [
         ({"cohort_sha256": "0" * 64}, "different cohort"),
         ({"trial_sha256": "missing"}, "absent from the cohort result"),
-        ({"latency_ms": float("inf")}, "finite nonnegative"),
         ({"energy_j": -1.0}, "finite nonnegative"),
         ({"resources": True}, "finite nonnegative"),
     ],
@@ -363,6 +362,17 @@ def test_measurement_receipts_refuse_bad_binding_and_axes(
     report = measured_pareto(result, documents)
     assert not report["comparable"]
     assert message in report["reason"]
+
+
+@pytest.mark.parametrize("latency", [float("inf"), float("nan")])
+def test_a_receipt_that_json_cannot_hold_is_malformed(latency: float) -> None:
+    """A document with an infinity or no number at all has no digest and enters no frontier."""
+    result = run_cohort(cohort())
+    documents = receipts(result)
+    documents[0]["latency_ms"] = latency
+    report = measured_pareto(result, documents)
+    assert not report["comparable"]
+    assert report["reason"] == "the cohort result or a measurement receipt is malformed"
 
 
 def test_measurement_contracts_duplicates_and_failed_trials_are_refused() -> None:

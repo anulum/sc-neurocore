@@ -1212,7 +1212,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/benchmarks/metrics.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "28/91",
+      "verbatim_line_share": "27/91",
       "transcription_candidates": []
     },
     {
@@ -1282,7 +1282,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/bridges/photonic_noc.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "185/309",
+      "verbatim_line_share": "184/309",
       "transcription_candidates": []
     },
     {
@@ -1857,7 +1857,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/debug/hil_client.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "48/211",
+      "verbatim_line_share": "47/211",
       "transcription_candidates": []
     },
     {
@@ -2559,7 +2559,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/export/onnx_exporter.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "44/107",
+      "verbatim_line_share": "43/107",
       "transcription_candidates": []
     },
     {
@@ -2673,7 +2673,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/generative/three_d_gen.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "103/200",
+      "verbatim_line_share": "101/200",
       "transcription_candidates": []
     },
     {
@@ -2841,7 +2841,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/interfaces/ccw_bridge.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "95/220",
+      "verbatim_line_share": "94/220",
       "transcription_candidates": []
     },
     {

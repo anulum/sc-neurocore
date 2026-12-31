@@ -435,6 +435,7 @@ class GOTMBrain:
                     f,
                     indent=2,
                     default=lambda o: float(o) if hasattr(o, "__float__") else str(o),
+                    allow_nan=False,
                 )
                 f.flush()
                 os.fsync(f.fileno())

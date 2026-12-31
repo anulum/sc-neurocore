@@ -32,6 +32,7 @@ class JSONFormatter(logging.Formatter):
     """Emit log records as single-line JSON objects."""
 
     def format(self, record: logging.LogRecord) -> str:
+        """Return one record as a JSON object with its time in UTC, and its traceback when it has one."""
         entry = {
             "ts": datetime.fromtimestamp(record.created, tz=timezone.utc).isoformat(),
             "level": record.levelname,
@@ -40,7 +41,7 @@ class JSONFormatter(logging.Formatter):
         }
         if record.exc_info and record.exc_info[0] is not None:
             entry["exc"] = self.formatException(record.exc_info)
-        return json.dumps(entry, default=str)
+        return json.dumps(entry, default=str, allow_nan=False)
 
 
 _HUMAN_FMT = "%(asctime)s %(levelname)-8s %(name)s — %(message)s"

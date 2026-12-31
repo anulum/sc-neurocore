@@ -132,10 +132,13 @@ def transition_job(
         if expected_record is not None:
             observed = record_from_row(row)
             if json.dumps(
-                {**observed.to_public_dict(), "diagnostic_error": observed.error}, sort_keys=True
+                {**observed.to_public_dict(), "diagnostic_error": observed.error},
+                sort_keys=True,
+                allow_nan=False,
             ) != json.dumps(
                 {**expected_record.to_public_dict(), "diagnostic_error": expected_record.error},
                 sort_keys=True,
+                allow_nan=False,
             ):
                 return observed
         current = _STATUS_NAMES[str(row["status"])]
@@ -157,7 +160,9 @@ def transition_job(
                 if isinstance(error, StudioJobError)
                 and (row["public_error"] is not None or error.public_message != GENERIC_JOB_FAILURE)
                 else None,
-                "result": None if result is None else json.dumps(dict(result), sort_keys=True),
+                "result": None
+                if result is None
+                else json.dumps(dict(result), sort_keys=True, allow_nan=False),
                 "artifacts": None if artifacts is None else artifacts_to_json(artifacts),
             }
             changed = [
@@ -180,7 +185,9 @@ def transition_job(
                 error,
                 error,
                 public_job_error(error),
-                None if result is None else json.dumps(dict(result), sort_keys=True),
+                None
+                if result is None
+                else json.dumps(dict(result), sort_keys=True, allow_nan=False),
                 None if artifacts is None else artifacts_to_json(artifacts),
                 terminal,
                 terminal,

@@ -83,6 +83,7 @@ class TrainingPreregistration:
             },
             sort_keys=True,
             separators=(",", ":"),
+            allow_nan=False,
         )
         return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 

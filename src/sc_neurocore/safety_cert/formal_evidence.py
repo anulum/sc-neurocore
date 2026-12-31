@@ -163,7 +163,7 @@ class FormalProofCertificate:
             "tool_version": self.tool_version,
         }
         return json.dumps(
-            payload, ensure_ascii=False, separators=(",", ":"), sort_keys=True
+            payload, ensure_ascii=False, separators=(",", ":"), sort_keys=True, allow_nan=False
         ).encode("utf-8")
 
     def content_sha256(self) -> str:

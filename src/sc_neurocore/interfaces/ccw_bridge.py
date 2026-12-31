@@ -61,8 +61,7 @@ class VIBRANAState:
 
 
 class CCWBridge:
-    """
-    Bridge between SC-NeuroCore and CCW/VIBRANA systems.
+    """Bridge between SC-NeuroCore and CCW/VIBRANA systems.
 
     Converts bitstream outputs from SCPN layers into audio parameters
     and visualization states for the CCW application.
@@ -104,29 +103,37 @@ class CCWBridge:
     def bitstream_to_frequency(
         self, bitstream: np.ndarray[Any, Any], freq_min: float = 1.0, freq_max: float = 40.0
     ) -> float:
-        """
-        Convert a bitstream to a frequency value.
+        """Convert a bitstream to a frequency value.
 
-        Args:
-            bitstream: Binary array from SC layer output
-            freq_min: Minimum frequency (Hz)
-            freq_max: Maximum frequency (Hz)
+        Parameters
+        ----------
+        bitstream : np.ndarray[Any, Any]
+            Binary array from SC layer output.
+        freq_min : float, default=1.0
+            Minimum frequency (Hz).
+        freq_max : float, default=40.0
+            Maximum frequency (Hz).
 
-        Returns:
-            Frequency in Hz mapped from bitstream probability
+        Returns
+        -------
+        float
+            Frequency in Hz mapped from bitstream probability.
         """
         prob = np.mean(bitstream)
         return float(freq_min + prob * (freq_max - freq_min))
 
     def scpn_metrics_to_ccw(self, metrics: Dict[str, float]) -> Dict[str, float]:
-        """
-        Convert SCPN global metrics to CCW audio parameters.
+        """Convert SCPN global metrics to CCW audio parameters.
 
-        Args:
-            metrics: Dict from get_global_metrics() of SCPN layers
+        Parameters
+        ----------
+        metrics : Dict[str, float]
+            Dict from get_global_metrics() of SCPN layers.
 
-        Returns:
-            Dict of CCW-compatible audio parameters
+        Returns
+        -------
+        Dict[str, float]
+            Dict of CCW-compatible audio parameters.
         """
         ccw_params = {
             "base_frequency": self.params.base_frequency,
@@ -156,14 +163,17 @@ class CCWBridge:
         return ccw_params
 
     def glyph_vector_to_vibrana(self, glyph_vector: np.ndarray[Any, Any]) -> Dict[str, Any]:
-        """
-        Convert L7 glyph vector to VIBRANA visualization parameters.
+        """Convert L7 glyph vector to VIBRANA visualization parameters.
 
-        Args:
-            glyph_vector: 6D vector [phi, fib, metatron, platonic, e8, health]
+        Parameters
+        ----------
+        glyph_vector : np.ndarray[Any, Any]
+            6D vector [phi, fib, metatron, platonic, e8, health].
 
-        Returns:
-            Dict of VIBRANA visualization parameters
+        Returns
+        -------
+        Dict[str, Any]
+            Dict of VIBRANA visualization parameters.
         """
         if len(glyph_vector) < 6:
             glyph_vector = np.pad(glyph_vector, (0, 6 - len(glyph_vector)))
@@ -217,15 +227,19 @@ class CCWBridge:
     def generate_binaural_sample(
         self, ccw_params: Dict[str, float], duration_samples: int = 1024
     ) -> Tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
-        """
-        Generate binaural audio samples from CCW parameters.
+        """Generate binaural audio samples from CCW parameters.
 
-        Args:
-            ccw_params: Parameters from scpn_metrics_to_ccw()
-            duration_samples: Number of samples to generate
+        Parameters
+        ----------
+        ccw_params : Dict[str, float]
+            Parameters from scpn_metrics_to_ccw().
+        duration_samples : int, default=1024
+            Number of samples to generate.
 
-        Returns:
-            Tuple of (left_channel, right_channel) numpy arrays
+        Returns
+        -------
+        Tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]
+            Tuple of (left_channel, right_channel) numpy arrays.
         """
         sample_rate = self.params.sample_rate
         dt = 1.0 / sample_rate
@@ -278,15 +292,19 @@ class CCWBridge:
     def generate_ccw_metadata(
         self, scpn_outputs: Dict[str, Any], glyph_vector: Optional[np.ndarray[Any, Any]] = None
     ) -> Dict[str, Any]:
-        """
-        Generate complete CCW metadata package for audio/visual sync.
+        """Generate complete CCW metadata package for audio/visual sync.
 
-        Args:
-            scpn_outputs: Full output dict from run_integrated_step()
-            glyph_vector: Optional L7 glyph vector
+        Parameters
+        ----------
+        scpn_outputs : Dict[str, Any]
+            Full output dict from run_integrated_step().
+        glyph_vector : Optional[np.ndarray[Any, Any]], default=None
+            Optional L7 glyph vector.
 
-        Returns:
-            Complete metadata dict for CCW system
+        Returns
+        -------
+        Dict[str, Any]
+            Complete metadata dict for CCW system.
         """
         # Extract metrics
         metrics = {}
@@ -329,16 +347,21 @@ class CCWBridge:
         cosmic_vector: Optional[Dict[str, float]] = None,
         filepath: Optional[str] = None,
     ) -> str:
-        """
-        Export glyph stream data for VIBRANA/CCW hardware playback.
+        """Export glyph stream data for VIBRANA/CCW hardware playback.
 
-        Args:
-            glyph_vector: Normalized glyph vector from L7
-            cosmic_vector: Optional L8 cosmic phase data
-            filepath: Optional file path to save
+        Parameters
+        ----------
+        glyph_vector : np.ndarray[Any, Any]
+            Normalised glyph vector from L7.
+        cosmic_vector : Optional[Dict[str, float]], default=None
+            Optional L8 cosmic phase data.
+        filepath : Optional[str], default=None
+            Optional file path to save.
 
-        Returns:
-            JSON string of glyph stream data
+        Returns
+        -------
+        str
+            JSON string of glyph stream data.
         """
         stream_data = {
             "glyph_vector": {
@@ -362,7 +385,7 @@ class CCWBridge:
             },
         }
 
-        json_str = json.dumps(stream_data, indent=2)
+        json_str = json.dumps(stream_data, indent=2, allow_nan=False)
 
         if filepath:
             with open(filepath, "w") as f:
@@ -374,15 +397,19 @@ class CCWBridge:
     def create_session_config(
         self, mode: CCWMode = CCWMode.MEDITATION, duration_minutes: int = 20
     ) -> Dict[str, Any]:
-        """
-        Create a complete CCW session configuration.
+        """Create a complete CCW session configuration.
 
-        Args:
-            mode: CCW/VIBRANA mode
-            duration_minutes: Session duration
+        Parameters
+        ----------
+        mode : CCWMode, default=CCWMode.MEDITATION
+            CCW/VIBRANA mode.
+        duration_minutes : int, default=20
+            Session duration.
 
-        Returns:
-            Session configuration dict
+        Returns
+        -------
+        Dict[str, Any]
+            Session configuration dict.
         """
         base_freq, harmonic_freq = self.MODE_FREQUENCIES[mode]
 
@@ -413,5 +440,5 @@ class CCWBridge:
 
 
 def create_bridge(ccw_params: Optional[CCWParameters] = None) -> CCWBridge:
-    """Factory function to create a CCW bridge instance."""
+    """Create a CCW bridge with the given or the default parameters."""
     return CCWBridge(ccw_params)

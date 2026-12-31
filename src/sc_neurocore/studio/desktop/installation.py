@@ -278,6 +278,7 @@ class DesktopInstallation:
                         "compatibility_key": manifest.compatibility_key,
                     },
                     sort_keys=True,
+                    allow_nan=False,
                 )
                 + "\n",
             )

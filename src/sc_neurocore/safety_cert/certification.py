@@ -187,10 +187,7 @@ class CertificationPackage:
             "target_sil": self.sil_level.value,
         }
         encoded = json.dumps(
-            payload,
-            ensure_ascii=False,
-            separators=(",", ":"),
-            sort_keys=True,
+            payload, ensure_ascii=False, separators=(",", ":"), sort_keys=True, allow_nan=False
         ).encode("utf-8")
         return hashlib.sha256(encoded).hexdigest()
 
@@ -245,7 +242,8 @@ class CertificationPackage:
                 "target_sil": self.sil_level.value,
             }
             manifest_bytes = (
-                json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+                json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True, allow_nan=False)
+                + "\n"
             ).encode("utf-8")
             _write_bytes(temporary / "manifest.json", manifest_bytes)
             if destination.exists() or destination.is_symlink():

@@ -64,7 +64,7 @@ def build_seal(
 
 def render_seal(seal: Mapping[str, Any]) -> str:
     """Return the seal exactly as it is written: sorted keys, no timestamps."""
-    return json.dumps(seal, indent=1, sort_keys=True, ensure_ascii=False) + "\n"
+    return json.dumps(seal, indent=1, sort_keys=True, ensure_ascii=False, allow_nan=False) + "\n"
 
 
 @cache

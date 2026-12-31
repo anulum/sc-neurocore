@@ -1194,10 +1194,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             tolerance=args.tolerance,
         )
     except ReplayRejected as exc:
-        print(json.dumps(exc.to_public_detail(), indent=2), file=sys.stderr)
+        print(json.dumps(exc.to_public_detail(), indent=2, allow_nan=False), file=sys.stderr)
         return 2
     if args.json:
-        print(json.dumps(outcome, indent=2, default=str))
+        print(json.dumps(outcome, indent=2, default=str, allow_nan=False))
     else:
         print(f"verdict: {outcome['verdict']}")
         print(f"experiment: {outcome['experiment_identity_sha256']}")

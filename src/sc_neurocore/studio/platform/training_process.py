@@ -169,7 +169,7 @@ def run_training_attach_process_task(
     )
     context.write_artifact(
         TRAINING_WEIGHT_RESTORE_ATTACH_EVIDENCE_ARTIFACT_PATH,
-        json.dumps(attach_evidence, sort_keys=True),
+        json.dumps(attach_evidence, sort_keys=True, allow_nan=False),
     )
     result["weight_restore_attach"] = cast(object, attach_evidence)
     return result

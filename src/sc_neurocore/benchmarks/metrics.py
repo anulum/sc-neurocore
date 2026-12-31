@@ -98,7 +98,7 @@ class BenchmarkResult:
             "metrics": metrics | self.extra,
             "framework": "sc-neurocore",
         }
-        return json.dumps(result, indent=2)
+        return json.dumps(result, indent=2, allow_nan=False)
 
     def summary(self) -> str:
         """Return the metrics as text, one in a line, without the values that are not known."""

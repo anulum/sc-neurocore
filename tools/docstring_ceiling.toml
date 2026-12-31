@@ -95,11 +95,7 @@
 "src/sc_neurocore/audio/user_profile.py" = { DOC105 = 2, DOC109 = 1, DOC110 = 1, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/bci_studio/bci_primitives.py" = { DOC105 = 1, DOC203 = 4 }
 "src/sc_neurocore/benchmarks/__init__.py" = { DOC203 = 1 }
-"src/sc_neurocore/benchmarks/mlperf_sc_report.py" = { D202 = 1 }
-"src/sc_neurocore/benchmarks/mlperf_sc_runner.py" = { D202 = 1 }
 "src/sc_neurocore/benchmarks/mlperf_sc_schema.py" = { D202 = 2 }
-"src/sc_neurocore/benchmarks/online_o1_adaptation.py" = { D202 = 2 }
-"src/sc_neurocore/benchmarks/stochastic_backprop.py" = { D202 = 4 }
 "src/sc_neurocore/bio/grn.py" = { D100 = 1, D105 = 1, D200 = 2, D205 = 1 }
 "src/sc_neurocore/bio/neuromodulation.py" = { D100 = 1, D200 = 2, D205 = 1, D401 = 1 }
 "src/sc_neurocore/bio/transcriptomic.py" = { DOC105 = 1, DOC203 = 1 }
@@ -302,7 +298,6 @@
 "src/sc_neurocore/digital_twin/twinsync.py" = { DOC101 = 4, DOC103 = 4, DOC105 = 15, DOC203 = 16, DOC601 = 3, DOC602 = 2, DOC603 = 5, DOC605 = 6 }
 "src/sc_neurocore/distillation/distill.py" = { DOC105 = 3, DOC203 = 2, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/doctor/__init__.py" = { D205 = 1, D209 = 1 }
-"src/sc_neurocore/drivers/physical_twin.py" = { D100 = 1 }
 "src/sc_neurocore/drivers/verify_hardware_link.py" = { DOC105 = 1 }
 "src/sc_neurocore/edge/__init__.py" = { D205 = 1 }
 "src/sc_neurocore/edge/aer_router.py" = { DOC105 = 2, DOC301 = 1 }
@@ -361,7 +356,6 @@
 "src/sc_neurocore/identity/decoder.py" = { DOC203 = 3, DOC301 = 1 }
 "src/sc_neurocore/interfaces/bci.py" = { D205 = 1, DOC105 = 2, DOC203 = 2, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/interfaces/bci_hil_manifest.py" = { D202 = 5 }
-"src/sc_neurocore/interfaces/ccw_bridge.py" = { D401 = 1, D406 = 7, D407 = 7 }
 "src/sc_neurocore/interfaces/dvs_input.py" = { DOC105 = 2, DOC109 = 2, DOC110 = 2, DOC203 = 2, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/interfaces/zenith_bci_loop.py" = { DOC605 = 2 }
 "src/sc_neurocore/ir/scnir_compatibility.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC501 = 1, DOC503 = 1 }
@@ -620,7 +614,6 @@
 "src/sc_neurocore/scpn/layers/l7_symbolic.py" = { DOC001 = 1 }
 "src/sc_neurocore/security/ethics.py" = { D100 = 1, D101 = 1, D200 = 1, D205 = 1, D401 = 1 }
 "src/sc_neurocore/security/immune.py" = { D100 = 1, D200 = 1, D205 = 2 }
-"src/sc_neurocore/security/side_channel_benchmark.py" = { D105 = 4, D202 = 2 }
 "src/sc_neurocore/security/side_channel_metrics.py" = { D202 = 2 }
 "src/sc_neurocore/security/thermal_sc_encoding.py" = { D202 = 2 }
 "src/sc_neurocore/security/watermark.py" = { D100 = 1, D200 = 1, D205 = 2, D401 = 2 }
@@ -890,7 +883,7 @@
 "src/sc_neurocore/utils/fault_injection.py" = { D100 = 1, D200 = 3, D401 = 1 }
 "src/sc_neurocore/utils/fsm_activations.py" = { D100 = 1, D102 = 4, D105 = 1, D205 = 1 }
 "src/sc_neurocore/utils/lds_decorrelation.py" = { DOC105 = 2, DOC501 = 1, DOC503 = 1 }
-"src/sc_neurocore/utils/logging.py" = { D102 = 1, DOC105 = 1, DOC110 = 1 }
+"src/sc_neurocore/utils/logging.py" = { DOC105 = 1, DOC110 = 1 }
 "src/sc_neurocore/utils/profiling.py" = { DOC105 = 1, DOC203 = 1 }
 "src/sc_neurocore/utils/registry.py" = { D401 = 1 }
 "src/sc_neurocore/utils/rng.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 5, DOC109 = 5, DOC110 = 5, DOC203 = 4, DOC301 = 1 }
@@ -900,7 +893,6 @@
 "src/sc_neurocore/verification/snn_standard.py" = { D105 = 3 }
 "src/sc_neurocore/verification/temporal_properties.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 5, DOC201 = 5, DOC203 = 5, DOC501 = 1, DOC503 = 1 }
 "src/sc_neurocore/viz/neuro_art.py" = { D100 = 1, D200 = 1, D205 = 1, D401 = 1 }
-"src/sc_neurocore/viz/web_viz.py" = { D100 = 1, D102 = 1, D200 = 1 }
 "src/sc_neurocore/world_model/_lgssm_em.py" = { DOC105 = 1 }
 "src/sc_neurocore/world_model/_lgssm_filter.py" = { DOC105 = 1 }
 "src/sc_neurocore/world_model/_lgssm_types.py" = { DOC601 = 3, DOC603 = 3 }

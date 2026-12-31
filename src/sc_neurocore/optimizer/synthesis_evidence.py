@@ -127,7 +127,7 @@ def energy_payload(
 
 def write_payload(payload: dict[str, Any], output: str | Path | None) -> None:
     """Write evidence JSON to a file or stdout."""
-    text = json.dumps(payload, indent=2, sort_keys=True) + "\n"
+    text = json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n"
     if output is None:
         print(text, end="")
         return

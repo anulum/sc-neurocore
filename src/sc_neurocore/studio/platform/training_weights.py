@@ -296,6 +296,7 @@ def write_training_weight_checkpoint(
         return json.dumps(
             {**metadata_payload, "weights_artifact": _artifact_public_dict(artifact)},
             sort_keys=True,
+            allow_nan=False,
         )
 
     weights_artifact, metadata_artifact = context.write_artifact_with_metadata(
@@ -945,7 +946,9 @@ def _json_value(value: object, error_message: str) -> JsonValue:
 
 def _sha256_json(payload: Mapping[str, JsonValue]) -> str:
     """Return the SHA-256 digest of a canonical JSON object."""
-    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False).encode(
+        "utf-8"
+    )
     return hashlib.sha256(encoded).hexdigest()
 
 

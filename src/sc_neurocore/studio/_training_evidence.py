@@ -48,7 +48,7 @@ def seal_training_status(
     """
     status_artifact = context.write_artifact(
         "training/status.json",
-        json.dumps(status_payload, sort_keys=True),
+        json.dumps(status_payload, sort_keys=True, allow_nan=False),
     )
     write_studio_action_evidence_manifest(
         context,

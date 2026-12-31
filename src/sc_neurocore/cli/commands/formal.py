@@ -445,7 +445,9 @@ def run_formal(args: argparse.Namespace) -> int:
         print(f"Formal report invalid: {exc}")
         return 1
     report_path.parent.mkdir(parents=True, exist_ok=True)
-    report_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    report_path.write_text(
+        json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8"
+    )
 
     print(f"Formal network verification artifacts written: {out_dir}")
     print(f"  RTL: {rtl_path}")

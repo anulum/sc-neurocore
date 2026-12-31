@@ -155,7 +155,10 @@ def write_silicon_mapping_report(
     output.mkdir(parents=True, exist_ok=True)
     path = output / cfg.artefact_name
     path.write_text(
-        json.dumps(build_silicon_mapping_report(source, cfg), indent=2, sort_keys=True) + "\n",
+        json.dumps(
+            build_silicon_mapping_report(source, cfg), indent=2, sort_keys=True, allow_nan=False
+        )
+        + "\n",
         encoding="utf-8",
     )
     return path

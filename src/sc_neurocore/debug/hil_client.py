@@ -556,4 +556,4 @@ def export_json(events: list[SpikeEvent]) -> str:
         }
         for e in events
     ]
-    return json.dumps(data, indent=2)
+    return json.dumps(data, indent=2, allow_nan=False)

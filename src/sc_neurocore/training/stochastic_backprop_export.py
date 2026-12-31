@@ -238,7 +238,9 @@ def write_stochastic_backprop_export_manifest(
         producer=producer,
         replay_uri=replay_uri,
     )
-    output.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    output.write_text(
+        json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8"
+    )
     return output
 
 
@@ -305,7 +307,7 @@ def write_stochastic_backprop_handoff_bundle(
 
 
 def _json_text(payload: Mapping[str, Any]) -> str:
-    return json.dumps(payload, indent=2, sort_keys=True) + "\n"
+    return json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n"
 
 
 def _hardware_document(export_manifest: Mapping[str, Any]) -> SCNIRDocument:

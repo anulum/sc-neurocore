@@ -123,7 +123,7 @@ def create_job(
                 request_id,
                 idempotency_key,
                 experiment_sha256,
-                json.dumps(dict(admission or {}), sort_keys=True),
+                json.dumps(dict(admission or {}), sort_keys=True, allow_nan=False),
                 training_config_json,
                 training_event_data,
                 execution_model,

@@ -269,7 +269,7 @@ def write_scnir_hdl_handoff_audit(
     """
     report = audit_scnir_hdl_handoff(directory)
     Path(output_path).write_text(
-        json.dumps(report.as_dict(), indent=2, sort_keys=True) + "\n",
+        json.dumps(report.as_dict(), indent=2, sort_keys=True, allow_nan=False) + "\n",
         encoding="utf-8",
     )
     return report

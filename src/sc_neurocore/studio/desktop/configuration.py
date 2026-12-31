@@ -116,7 +116,7 @@ def write_configuration(path: Path, configuration: DesktopConfiguration) -> None
             mode="w", encoding="utf-8", dir=path.parent, delete=False
         ) as stream:
             temporary = Path(stream.name)
-            stream.write(json.dumps(payload, sort_keys=True) + "\n")
+            stream.write(json.dumps(payload, sort_keys=True, allow_nan=False) + "\n")
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(temporary, path)

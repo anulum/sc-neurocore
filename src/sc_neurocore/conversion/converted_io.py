@@ -56,7 +56,9 @@ def save_converted_network(snn: ConvertedSNN, path: str | Path) -> str:
         "output_scale": float(snn.output_scale),
         "output_mode": snn.output_mode,
     }
-    arrays: dict[str, Any] = {"header": np.array(json.dumps(header, sort_keys=True))}
+    arrays: dict[str, Any] = {
+        "header": np.array(json.dumps(header, sort_keys=True, allow_nan=False))
+    }
     for index, (weight, bias) in enumerate(zip(snn.weights, snn.biases, strict=True)):
         arrays[f"weight_{index}"] = np.asarray(weight, dtype=np.float64)
         if bias is not None:

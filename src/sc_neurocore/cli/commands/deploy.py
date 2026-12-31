@@ -658,8 +658,9 @@ def _convert_checkpoint(
         "converted_sha256": digest,
         "rtl": "the generated RTL is a generic LIF template and does not carry this network",
     }
+    text = json.dumps(manifest, indent=2, sort_keys=True, allow_nan=False)
     with open(os.path.join(output_dir, "converted_network.json"), "w", encoding="utf-8") as f:
-        json.dump(manifest, f, indent=2, sort_keys=True)
+        f.write(text)
     print(f"  Converted {snn.n_layers}-layer network, T={snn.T}, calibration: {loaded.calibration}")
     print(f"  Network -> converted_network.npz (sha256 {digest[:12]})")
     print("[2/5] Calibrating the converted network for the target format...")

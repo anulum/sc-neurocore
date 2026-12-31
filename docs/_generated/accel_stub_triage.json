@@ -1893,7 +1893,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/benchmarks/metrics.jl",
           "rule": "header",
-          "verbatim_line_share": "28/91",
+          "verbatim_line_share": "27/91",
           "loaders": [],
           "named_by": [],
           "declared": null
@@ -2035,7 +2035,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/photonic_noc.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "226/263",
+          "verbatim_line_share": "225/263",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -2044,7 +2044,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/bridges/photonic_noc.jl",
           "rule": "header",
-          "verbatim_line_share": "185/309",
+          "verbatim_line_share": "184/309",
           "loaders": [],
           "named_by": [],
           "declared": null
@@ -2570,7 +2570,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/debug/hil_client.jl",
           "rule": "header",
-          "verbatim_line_share": "48/211",
+          "verbatim_line_share": "47/211",
           "loaders": [],
           "named_by": [],
           "declared": null
@@ -4033,7 +4033,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/onnx_exporter.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "51/100",
+          "verbatim_line_share": "50/100",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -4042,7 +4042,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/export/onnx_exporter.jl",
           "rule": "header",
-          "verbatim_line_share": "44/107",
+          "verbatim_line_share": "43/107",
           "loaders": [],
           "named_by": [],
           "declared": null
@@ -4272,7 +4272,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/three_d_gen.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "151/193",
+          "verbatim_line_share": "149/193",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -4281,7 +4281,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/generative/three_d_gen.jl",
           "rule": "header",
-          "verbatim_line_share": "103/200",
+          "verbatim_line_share": "101/200",
           "loaders": [],
           "named_by": [],
           "declared": null
@@ -4644,7 +4644,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/ccw_bridge.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "121/191",
+          "verbatim_line_share": "120/191",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -4653,7 +4653,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/interfaces/ccw_bridge.jl",
           "rule": "header",
-          "verbatim_line_share": "95/220",
+          "verbatim_line_share": "94/220",
           "loaders": [],
           "named_by": [],
           "declared": null

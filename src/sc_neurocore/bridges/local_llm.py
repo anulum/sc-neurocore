@@ -207,7 +207,7 @@ class LocalLLMBridge:
         return url
 
     def _post_json(self, payload: dict[str, Any]) -> dict[str, Any]:
-        data = json.dumps(payload).encode("utf-8")
+        data = json.dumps(payload, allow_nan=False).encode("utf-8")
         headers = {
             "Content-Type": "application/json",
             **self.config.extra_headers,

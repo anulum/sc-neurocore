@@ -213,7 +213,9 @@ def validate_scpn_datastream(stream: SCPNDatastream) -> None:
 def write_scpn_datastream(path: str | Path, stream: SCPNDatastream) -> None:
     """Write a stream payload to JSON."""
     path = Path(path)
-    path.write_text(json.dumps(stream.to_json_dict(), indent=2, sort_keys=True) + "\n")
+    path.write_text(
+        json.dumps(stream.to_json_dict(), indent=2, sort_keys=True, allow_nan=False) + "\n"
+    )
 
 
 def read_scpn_datastream(path: str | Path) -> SCPNDatastream:

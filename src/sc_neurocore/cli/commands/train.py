@@ -97,11 +97,15 @@ def run_train(args: argparse.Namespace) -> int:
         )
         started = start_training(request, manager)
     except TrainingConfigError as refusal:
-        print(json.dumps(refusal.to_public_detail(), sort_keys=True), file=sys.stderr)
+        print(
+            json.dumps(refusal.to_public_detail(), sort_keys=True, allow_nan=False), file=sys.stderr
+        )
         return 2
     except (OSError, ValueError) as refusal:
         print(
-            json.dumps({"error": "training_request_unreadable", "reason": str(refusal)}),
+            json.dumps(
+                {"error": "training_request_unreadable", "reason": str(refusal)}, allow_nan=False
+            ),
             file=sys.stderr,
         )
         return 2
@@ -120,7 +124,7 @@ def run_train(args: argparse.Namespace) -> int:
         )
     }
     outcome["job_root"] = str(Path(args.job_root).resolve())
-    print(json.dumps(outcome, sort_keys=True))
+    print(json.dumps(outcome, sort_keys=True, allow_nan=False))
     if status.get("status") != "completed":
         return 1
     verdict = status.get("preregistration_verdict")

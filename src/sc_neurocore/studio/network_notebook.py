@@ -240,7 +240,7 @@ def _check_code(spec: GraphSpec, sealed: Mapping[str, Any]) -> str:
     offsets = {p.id: p.offset for p in spec.populations}
     return "\n".join(
         [
-            f"SEALED = json.loads({json.dumps(json.dumps(sealed, sort_keys=True))})",
+            f"SEALED = json.loads({json.dumps(json.dumps(sealed, sort_keys=True, allow_nan=False), allow_nan=False)})",
             f"OFFSETS = {ascii(offsets)}  # first network-wide index of each population",
             "",
             "steps, neurons = [], []",

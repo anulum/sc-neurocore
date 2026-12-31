@@ -274,8 +274,9 @@ class SCOnnxExporter:
                     }
                 ],
             }
+            text = json.dumps(graph, indent=4, allow_nan=False)
             with open(filename, "w", encoding="utf-8") as f:
-                json.dump(graph, f, indent=4)
+                f.write(text)
         except OSError as exc:
             logger.error("Failed to export ONNX schema to %s: %s", filename, exc)
             raise

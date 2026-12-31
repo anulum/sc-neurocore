@@ -117,7 +117,10 @@ def main() -> int:
                     "version": __version__,
                     "ui_sha256": digest,
                 }
-                os.write(args.ready_fd, json.dumps(payload, sort_keys=True).encode() + b"\n")
+                os.write(
+                    args.ready_fd,
+                    json.dumps(payload, sort_keys=True, allow_nan=False).encode() + b"\n",
+                )
                 os.close(args.ready_fd)
 
             config.callback_notify = ready

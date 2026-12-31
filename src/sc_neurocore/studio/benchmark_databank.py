@@ -113,7 +113,7 @@ def append_databank(
     OSError
         The record could not be stored; the file is as it was before.
     """
-    encoded = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+    encoded = json.dumps(payload, separators=(",", ":"), allow_nan=False).encode("utf-8")
     if len(encoded) + 1 > min(max_bytes, MAX_DATABANK_RECORD_BYTES):
         raise BenchmarkDatabankCapacityError(record_too_large=True)
     canonical = path.expanduser().resolve()

@@ -37933,7 +37933,7 @@ and visualization states for the CCW application.
   - Create a complete CCW session configuration.
 
 ### Function `create_bridge(ccw_params)`
-Factory function to create a CCW bridge instance.
+Create a CCW bridge with the given or the default parameters.
 
 ---
 
@@ -59014,21 +59014,25 @@ Raised when side-channel benchmark inputs or outputs are invalid.
 One benchmark arm with class-activity leakage proxy evidence.
 
 - **__post_init__**()
+  - Refuse an arm without a name, a proxy or finite counts.
 
 ### Class `SideChannelBenchmarkRecord`
 Per-sample benchmark record with realised protected probability.
 
 - **__post_init__**()
+  - Refuse a record whose label or probabilities are not finite.
 
 ### Class `SideChannelDeployManifest`
 Deploy/evidence manifest for an analytic side-channel benchmark.
 
 - **__post_init__**()
+  - Refuse a manifest without its schema, its evidence class or its boundary notes.
 
 ### Class `SideChannelBenchmarkReport`
 Analytic baseline-versus-protected side-channel benchmark report.
 
 - **__post_init__**()
+  - Refuse a report without its schema, its boundary of evidence or one of its two arms.
 
 ### Function `run_side_channel_leakage_benchmark(*, probabilities, labels, protected_config)`
 Compare correlated baseline streams against activity-balanced streams.
@@ -85994,6 +85998,7 @@ float
 Emit log records as single-line JSON objects.
 
 - **format**(record)
+  - Return one record as a JSON object with its time in UTC, and its traceback when it has one.
 
 ### Function `configure_logging(level, json, stream)`
 Configure the ``sc_neurocore`` logger hierarchy.
@@ -86693,9 +86698,10 @@ ValueError
 ## Module `viz.web_viz`
 
 ### Class `WebVisualizer`
-Generates a standalone HTML file to visualize the SC Network.
+Write a standalone HTML file that shows the layers of a network.
 
 - **generate_html**(layers, filename)
+  - Write the page.
 
 ---
 

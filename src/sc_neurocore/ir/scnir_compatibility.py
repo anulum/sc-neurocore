@@ -425,9 +425,9 @@ def build_scnir_compatibility_audit(evidence_root: str | Path) -> dict[str, obje
             }
         )
     matrix = list(scnir_compatibility_matrix_dicts())
-    matrix_bytes = (json.dumps(matrix, sort_keys=True, separators=(",", ":")) + "\n").encode(
-        "utf-8"
-    )
+    matrix_bytes = (
+        json.dumps(matrix, sort_keys=True, separators=(",", ":"), allow_nan=False) + "\n"
+    ).encode("utf-8")
 
     return {
         "schema_version": SCNIR_COMPATIBILITY_AUDIT_VERSION,

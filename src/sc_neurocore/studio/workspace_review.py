@@ -344,7 +344,7 @@ def add_comment(
             submission_key=submission_key,
         )
         record = comment.public() if submission_key is None else asdict(comment)
-        line = json.dumps(record, sort_keys=True, ensure_ascii=False)
+        line = json.dumps(record, sort_keys=True, ensure_ascii=False, allow_nan=False)
         append_line(_path(store, name), line.encode())
     return comment
 

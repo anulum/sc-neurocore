@@ -339,8 +339,9 @@ class SC3DGenerator:
             "points": points.tolist(),
             "intensities": intensities.tolist(),
         }
+        text = json.dumps(data, indent=2, allow_nan=False)
         with open(filename, "w") as f:
-            json.dump(data, f, indent=2)
+            f.write(text)
         logger.info("3D Export: Saved %d points to %s", len(points), filename)
 
     def generate_surface_mesh(
@@ -557,8 +558,9 @@ class SC3DGenerator:
             "faces": mesh["faces"].tolist(),
             "normals": mesh["normals"].tolist(),
         }
+        text = json.dumps(data, allow_nan=False)
         with open(filename, "w") as f:
-            json.dump(data, f)
+            f.write(text)
         logger.info("3D Export: Saved mesh JSON to %s", filename)
 
     def bitstream_to_voxels(

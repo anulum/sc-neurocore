@@ -244,7 +244,7 @@ def _template_semantics(pop: NeuronSpec) -> str:
         for key, value in template.items()
         if key not in ("default_params", "random_stream")
     }
-    return json.dumps(semantics, sort_keys=True, default=repr)
+    return json.dumps(semantics, sort_keys=True, default=repr, allow_nan=False)
 
 
 def check_shared_templates(pops: Sequence[NeuronSpec]) -> None:
@@ -397,6 +397,7 @@ def plan_population_modules(
                 payload = json.dumps(
                     [ntype, data_width, fraction, dt_code, list(sig[2])],
                     separators=(",", ":"),
+                    allow_nan=False,
                 ).encode("utf-8")
                 digest12 = hashlib.sha256(payload).hexdigest()[:12]
                 candidate = f"{ntype}_q{digest12}"

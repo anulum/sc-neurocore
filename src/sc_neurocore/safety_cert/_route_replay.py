@@ -165,7 +165,7 @@ def _ice40_binding_problem(
         or report.get("requested_target") != ICE40_TARGET
         or report.get("resolved_target") != ICE40_TARGET
         or report.get("rtl_bundle_sha256") != bundle.sha256
-        or estimate != json.dumps(manifest["report"], sort_keys=True)
+        or estimate != json.dumps(manifest["report"], sort_keys=True, allow_nan=False)
         or design_sha256 != manifest["assembled_sha256"]
     ):
         return "iCE40 replay differs from the native RTL bundle"

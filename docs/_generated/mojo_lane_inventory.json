@@ -809,7 +809,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/interfaces/ccw_bridge.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "121/191",
+      "verbatim_line_share": "120/191",
       "transcription_candidates": []
     },
     {
@@ -3126,7 +3126,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/export/onnx_exporter.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "51/100",
+      "verbatim_line_share": "50/100",
       "transcription_candidates": []
     },
     {
@@ -3260,7 +3260,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/bridges/photonic_noc.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "226/263",
+      "verbatim_line_share": "225/263",
       "transcription_candidates": []
     },
     {
@@ -4566,7 +4566,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/generative/three_d_gen.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "151/193",
+      "verbatim_line_share": "149/193",
       "transcription_candidates": []
     },
     {

@@ -6,6 +6,8 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Hardware-in-the-loop twin bridge
 
+"""Exchange the state of a neuron with a hardware twin or with a local noise model."""
+
 from __future__ import annotations
 
 import json
@@ -74,6 +76,7 @@ class PhysicalTwinBridge:
                 {"v_mem": float(sw_v_mem), "spike": int(sw_spike)},
                 separators=(",", ":"),
                 sort_keys=True,
+                allow_nan=False,
             ).encode("utf-8")
             + b"\n"
         )

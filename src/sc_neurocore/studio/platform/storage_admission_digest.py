@@ -170,7 +170,11 @@ def derive_storage_admission_replay(
         payload, None if training_config is None else dict(training_config)
     )
     if (
-        len(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8"))
+        len(
+            json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False).encode(
+                "utf-8"
+            )
+        )
         > max_metadata_bytes
     ):
         raise ValueError("storage admission payload exceeds metadata limit")

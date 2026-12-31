@@ -269,7 +269,7 @@ def spool_finish_request(
 def _result(value: object) -> dict[str, JsonValue]:
     if not isinstance(value, dict):
         return {}
-    return {str(key): item for key, item in json.loads(json.dumps(value)).items()}
+    return {str(key): item for key, item in json.loads(json.dumps(value, allow_nan=False)).items()}
 
 
 def _payload_frames(payload: FinishPayload, chunk_bytes: int) -> Iterator[bytes]:

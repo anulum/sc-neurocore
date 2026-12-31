@@ -244,7 +244,7 @@ def run_studio_backup_plan(args: argparse.Namespace) -> int:
     except ValueError as exc:
         print(f"Error: {exc}")
         return 1
-    payload = json.dumps(plan.to_public_dict(), indent=2, sort_keys=True)
+    payload = json.dumps(plan.to_public_dict(), indent=2, sort_keys=True, allow_nan=False)
     _write_or_print(payload, args.output)
     return 0 if plan.missing_required_count == 0 else 1
 
@@ -292,7 +292,7 @@ def run_studio_bootstrap_admin(args: argparse.Namespace) -> int:
     output = result.to_public_dict()
     output["bearer_token"] = result.bearer_token
     output["environment"] = f"SC_NEUROCORE_STUDIO_IDENTITY_FILE={result.identity_file_path}"
-    print(json.dumps(output, indent=2, sort_keys=True))
+    print(json.dumps(output, indent=2, sort_keys=True, allow_nan=False))
     print("Restart a running Studio API to apply CLI identity changes.", file=sys.stderr)
     return 0
 
@@ -321,7 +321,7 @@ def run_studio_deployment_profile(args: argparse.Namespace) -> int:
     payload = (
         "\n".join(package.to_env_lines())
         if args.format == "env"
-        else json.dumps(package.to_public_dict(), indent=2, sort_keys=True)
+        else json.dumps(package.to_public_dict(), indent=2, sort_keys=True, allow_nan=False)
     )
     _write_or_print(payload, args.output)
     return 0
@@ -343,7 +343,7 @@ def run_studio_preflight(args: argparse.Namespace) -> int:
     from sc_neurocore.studio.platform import run_studio_preflight as build_report
 
     report = build_report()
-    payload = json.dumps(report.to_public_dict(), indent=2, sort_keys=True)
+    payload = json.dumps(report.to_public_dict(), indent=2, sort_keys=True, allow_nan=False)
     _write_or_print(payload, args.output)
     return 0 if report.passed else 1
 
@@ -398,7 +398,7 @@ def run_studio_add_browser_user(args: argparse.Namespace) -> int:
         ),
         "schema_version": "sc-neurocore.studio.identity.browser-user.add.v1",
     }
-    print(json.dumps(output, indent=2, sort_keys=True))
+    print(json.dumps(output, indent=2, sort_keys=True, allow_nan=False))
     print("Restart a running Studio API to apply CLI identity changes.", file=sys.stderr)
     return 0
 

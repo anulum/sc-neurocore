@@ -110,7 +110,7 @@ def notebook_from_pack(pack: Mapping[str, Any]) -> dict[str, Any]:
             "from sc_neurocore.studio.replay_pack import replay_pack",
             "",
             "# The sealed pack, inline: nothing here depends on a file on the author's machine.",
-            f"PACK = json.loads({json.dumps(json.dumps(pack, sort_keys=True))})",
+            f"PACK = json.loads({json.dumps(json.dumps(pack, sort_keys=True, allow_nan=False), allow_nan=False)})",
             'print(PACK["source"], PACK["experiment_sha256"])',
         ]
     )

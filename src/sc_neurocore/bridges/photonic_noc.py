@@ -825,8 +825,9 @@ def export_photonic_json(design: PhotonicCircuitDesign, path: str) -> None:
             for ch in design.wdm_channels
         ],
     }
+    text = json.dumps(data, indent=2, allow_nan=False)
     with open(path, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2)
+        f.write(text)
 
 
 def visualize_photonic(design: PhotonicCircuitDesign) -> str:

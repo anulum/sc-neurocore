@@ -252,8 +252,6 @@ class _JsonlAuditIntegrityMixin(ABC):
         unsigned_row = dict(row)
         unsigned_row.pop("event_hash", None)
         canonical_row = json.dumps(
-            unsigned_row,
-            separators=(",", ":"),
-            sort_keys=True,
+            unsigned_row, separators=(",", ":"), sort_keys=True, allow_nan=False
         ).encode("utf-8")
         return hashlib.sha256(canonical_row).hexdigest()

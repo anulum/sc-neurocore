@@ -214,9 +214,13 @@ def train_qcfs_conversion(
     ).to_public_dict()
     target = _calibrate(resolved, snn, inputs, labels)
     if context is not None:
-        context.write_artifact(CONVERSION_REPORT_ARTIFACT_PATH, json.dumps(report, sort_keys=True))
+        context.write_artifact(
+            CONVERSION_REPORT_ARTIFACT_PATH, json.dumps(report, sort_keys=True, allow_nan=False)
+        )
         if target is not None:
-            context.write_artifact(TARGET_REPORT_ARTIFACT_PATH, json.dumps(target, sort_keys=True))
+            context.write_artifact(
+                TARGET_REPORT_ARTIFACT_PATH, json.dumps(target, sort_keys=True, allow_nan=False)
+            )
     observed = {
         "train_loss": train_loss,
         "train_accuracy": train_accuracy,

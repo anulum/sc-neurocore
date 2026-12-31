@@ -151,7 +151,7 @@ class QuantumStudioHook:
             "data": snapshot,
             "timestamp": snapshot["timestamp"],
         }
-        return json.dumps(event, separators=(",", ":"))
+        return json.dumps(event, separators=(",", ":"), allow_nan=False)
 
     def __repr__(self) -> str:
         """Return debug representation with observed pool and bridge handles."""

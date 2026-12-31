@@ -286,6 +286,7 @@ class JsonlAuditSink(_JsonlAuditIntegrityMixin):
             self._build_row(event, self._previous_event_hash()),
             separators=(",", ":"),
             sort_keys=True,
+            allow_nan=False,
         )
         if self._is_full():
             self._begin_new_log(f"{row}\n".encode())

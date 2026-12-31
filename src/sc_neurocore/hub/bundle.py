@@ -501,7 +501,7 @@ def _ingress_scope(bind_host: str) -> str:
 
 
 def _json(payload: dict[str, Any]) -> str:
-    return json.dumps(payload, indent=2, sort_keys=True) + "\n"
+    return json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n"
 
 
 def _relative_repo_context(output_dir: Path) -> str:

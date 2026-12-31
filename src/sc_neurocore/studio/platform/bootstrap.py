@@ -247,7 +247,7 @@ def _write_identity_payload(
     *,
     overwrite: bool,
 ) -> bool:
-    encoded = json.dumps(payload, indent=2, sort_keys=True)
+    encoded = json.dumps(payload, indent=2, sort_keys=True, allow_nan=False)
     if overwrite:
         return _replace_identity_payload(destination, encoded)
     return _create_identity_payload(destination, encoded)

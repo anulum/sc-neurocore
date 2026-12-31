@@ -70,7 +70,9 @@ def artifacts_from_json(value: str) -> tuple[StudioJobArtifact, ...]:
 
 def artifacts_to_json(artifacts: Sequence[StudioJobArtifact]) -> str:
     """Serialise an artifact manifest deterministically."""
-    return json.dumps([artifact.to_public_dict() for artifact in artifacts], sort_keys=True)
+    return json.dumps(
+        [artifact.to_public_dict() for artifact in artifacts], sort_keys=True, allow_nan=False
+    )
 
 
 def record_from_row(row: sqlite3.Row) -> StudioJobRecord:
@@ -160,7 +162,7 @@ def training_config_from_json(
         return cast(dict[str, object], json.loads(cached))
     resolved = _validated_training_config(value, payload, event_data)
     with _VALIDATED_LOCK:
-        _VALIDATED[key] = json.dumps(resolved, sort_keys=True)
+        _VALIDATED[key] = json.dumps(resolved, sort_keys=True, allow_nan=False)
         while len(_VALIDATED) > _VALIDATED_ENTRIES:
             _VALIDATED.popitem(last=False)
     return resolved
@@ -187,7 +189,7 @@ def _validated_training_config(
         raise StudioJobLedgerCorrupt("stored training configuration exceeds its bounds") from exc
     # Legacy inline event declarations remain readable without a migration rewrite.
     if event_data is None:
-        canonical = json.dumps(resolved, sort_keys=True, separators=(",", ":"))
+        canonical = json.dumps(resolved, sort_keys=True, separators=(",", ":"), allow_nan=False)
     if canonical != value or (event_data is not None and canonical_event != event_data):
         raise StudioJobLedgerCorrupt("stored training configuration is not canonical")
     return resolved

@@ -49,6 +49,7 @@ class SideChannelBenchmarkArm:
     bitstream_count: int
 
     def __post_init__(self) -> None:
+        """Refuse an arm without a name, a proxy or finite counts."""
         if not isinstance(self.name, str) or not self.name.strip():
             raise SideChannelBenchmarkError("arm name must be a non-empty string")
         if not isinstance(self.class_activity_proxy, ClassActivityProxy):
@@ -84,6 +85,7 @@ class SideChannelBenchmarkRecord:
     protected_dummy_streams_inserted: int
 
     def __post_init__(self) -> None:
+        """Refuse a record whose label or probabilities are not finite."""
         if isinstance(self.label, bool) or not isinstance(self.label, int | float):
             raise SideChannelBenchmarkError("label must be a finite numeric value")
         if not math.isfinite(float(self.label)):
@@ -119,6 +121,7 @@ class SideChannelDeployManifest:
     boundary_notes: tuple[str, ...]
 
     def __post_init__(self) -> None:
+        """Refuse a manifest without its schema, its evidence class or its boundary notes."""
         if not isinstance(self.schema_version, str) or not self.schema_version.strip():
             raise SideChannelBenchmarkError("schema_version must be a non-empty string")
         if not isinstance(self.evidence_class, str) or not self.evidence_class.strip():
@@ -151,6 +154,7 @@ class SideChannelBenchmarkReport:
     records: tuple[SideChannelBenchmarkRecord, ...]
 
     def __post_init__(self) -> None:
+        """Refuse a report without its schema, its boundary of evidence or one of its two arms."""
         if not isinstance(self.schema_version, str) or not self.schema_version.strip():
             raise SideChannelBenchmarkError("schema_version must be a non-empty string")
         if not isinstance(self.evidence_boundary, str) or not self.evidence_boundary.strip():
@@ -190,7 +194,6 @@ def run_side_channel_leakage_benchmark(
     protected_config: ThermalSCEncodingConfig,
 ) -> SideChannelBenchmarkReport:
     """Compare correlated baseline streams against activity-balanced streams."""
-
     if not isinstance(protected_config, ThermalSCEncodingConfig):
         raise SideChannelBenchmarkError("protected_config must be a ThermalSCEncodingConfig")
     probability_values = _normalise_probabilities(probabilities)
@@ -286,7 +289,6 @@ def write_side_channel_benchmark_report(
     protected_config: ThermalSCEncodingConfig,
 ) -> SideChannelBenchmarkReport:
     """Run the analytic benchmark and write a canonical JSON artifact."""
-
     if not isinstance(output_path, (str, Path)):
         raise SideChannelBenchmarkError("output_path must be a string or Path")
     if isinstance(output_path, str) and not output_path.strip():
@@ -306,7 +308,7 @@ def write_side_channel_benchmark_report(
     report = _with_artifact_path(report, path)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
-        json.dumps(_report_payload(report), indent=2, sort_keys=True) + "\n",
+        json.dumps(_report_payload(report), indent=2, sort_keys=True, allow_nan=False) + "\n",
         encoding="utf-8",
     )
     return report

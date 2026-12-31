@@ -74,15 +74,15 @@ def declared_surface(*, ui_module: UiModule = STUDIO_UI) -> dict[str, bytes]:
     """
     surface: dict[str, bytes] = {
         f"verb/{verb.name}": json.dumps(
-            verb.to_dict(), sort_keys=True, separators=(",", ":")
+            verb.to_dict(), sort_keys=True, separators=(",", ":"), allow_nan=False
         ).encode("utf-8")
         for verb in NEUROCORE_VERBS
     }
     surface["evidence/schemas"] = json.dumps(
-        list(evidence_schemas()), sort_keys=True, separators=(",", ":")
+        list(evidence_schemas()), sort_keys=True, separators=(",", ":"), allow_nan=False
     ).encode("utf-8")
     surface["ui/module"] = json.dumps(
-        ui_module.to_dict(), sort_keys=True, separators=(",", ":")
+        ui_module.to_dict(), sort_keys=True, separators=(",", ":"), allow_nan=False
     ).encode("utf-8")
     return surface
 

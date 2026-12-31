@@ -118,7 +118,9 @@ def create_bundle_manifest(root: Path, *, version: str, compatibility_key: str) 
     _required(manifest)
     data = json.loads(_encoded(manifest))
     data["build_id"] = manifest.build_id
-    write_atomic(root / "bundle.json", json.dumps(data, sort_keys=True, indent=2) + "\n")
+    write_atomic(
+        root / "bundle.json", json.dumps(data, sort_keys=True, indent=2, allow_nan=False) + "\n"
+    )
     return manifest
 
 
@@ -247,6 +249,7 @@ def _encoded(manifest: BundleManifest) -> bytes:
         },
         sort_keys=True,
         separators=(",", ":"),
+        allow_nan=False,
     ).encode()
 
 

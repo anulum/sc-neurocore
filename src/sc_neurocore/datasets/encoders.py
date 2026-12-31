@@ -36,7 +36,7 @@ ENCODER_SCHEMA = "sc-neurocore.input-encoder.v1"
 
 
 def _digest(declaration: dict[str, Any]) -> str:
-    canonical = json.dumps(declaration, sort_keys=True, separators=(",", ":"))
+    canonical = json.dumps(declaration, sort_keys=True, separators=(",", ":"), allow_nan=False)
     return "sha256:" + hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 

@@ -192,7 +192,7 @@ def build_web_deployment(
     )
 
     (output / "manifest.json").write_text(
-        json.dumps(manifest.to_dict(), indent=2, sort_keys=True) + "\n",
+        json.dumps(manifest.to_dict(), indent=2, sort_keys=True, allow_nan=False) + "\n",
         encoding="utf-8",
     )
     (output / "index.html").write_text(_render_index_html(), encoding="utf-8")

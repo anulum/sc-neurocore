@@ -6,6 +6,8 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Generates a standalone HTML file to visualize the SC Network
 
+"""Write a page that draws the layers of a network in a browser."""
+
 from typing import Any
 import json
 import logging
@@ -14,12 +16,19 @@ logger = logging.getLogger(__name__)
 
 
 class WebVisualizer:
-    """
-    Generates a standalone HTML file to visualize the SC Network.
-    """
+    """Write a standalone HTML file that shows the layers of a network."""
 
     @staticmethod
-    def generate_html(layers: list[Any], filename="network_viz.html") -> None:  # type: ignore[no-untyped-def]
+    def generate_html(layers: list[Any], filename: str = "network_viz.html") -> None:
+        """Write the page.
+
+        Parameters
+        ----------
+        layers : list[Any]
+            The layers in their order; ``n_neurons`` is shown where a layer has it.
+        filename : str, default="network_viz.html"
+            The file to write.
+        """
         # 1. Build Graph Data
         nodes = []
         links = []
@@ -40,7 +49,7 @@ class WebVisualizer:
             links.append({"source": prev, "target": layer_name, "value": 1})
 
         data = {"nodes": nodes, "links": links}
-        json_str = json.dumps(data)
+        json_str = json.dumps(data, allow_nan=False)
 
         # 2. Embed in HTML Template
         html_content = f"""

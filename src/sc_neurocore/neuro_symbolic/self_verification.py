@@ -284,7 +284,9 @@ def build_self_verification_trace(
 
 
 def _stable_digest(payload: dict[str, Any]) -> str:
-    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), default=_json_default)
+    encoded = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), default=_json_default, allow_nan=False
+    )
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
 

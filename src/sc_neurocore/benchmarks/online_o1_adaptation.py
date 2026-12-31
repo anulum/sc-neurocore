@@ -34,7 +34,6 @@ def build_online_o1_adaptation_benchmark(
     reward: int = 7,
 ) -> dict[str, Any]:
     """Return a deterministic Python/Rust adaptation benchmark report."""
-
     cfg = (
         config if config is not None else OnlineO1Config(weight_bits=8, trace_bits=6, reward_bits=4)
     )
@@ -91,7 +90,6 @@ def write_online_o1_adaptation_benchmark(
     reward: int = 7,
 ) -> Path:
     """Write a canonical benchmark report and return the output path."""
-
     output = Path(path)
     output.parent.mkdir(parents=True, exist_ok=True)
     payload = build_online_o1_adaptation_benchmark(
@@ -101,7 +99,9 @@ def write_online_o1_adaptation_benchmark(
         max_pairings=max_pairings,
         reward=reward,
     )
-    output.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    output.write_text(
+        json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8"
+    )
     return output
 
 

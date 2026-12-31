@@ -151,7 +151,7 @@ class PhotonicCoDesignReport:
     def export_json(self, path: str | Path) -> None:
         """Write the report to a JSON file."""
         Path(path).write_text(
-            json.dumps(self.to_json(), indent=2, sort_keys=True), encoding="utf-8"
+            json.dumps(self.to_json(), indent=2, sort_keys=True, allow_nan=False), encoding="utf-8"
         )
 
 

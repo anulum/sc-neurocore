@@ -71,6 +71,6 @@ def execute_training_weight_restore_task(
     )
     context.write_artifact(
         TRAINING_WEIGHT_RESTORE_EVIDENCE_ARTIFACT_PATH,
-        json.dumps(evidence, indent=2, sort_keys=True),
+        json.dumps(evidence, indent=2, sort_keys=True, allow_nan=False),
     )
     return dict(evidence)

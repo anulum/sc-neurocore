@@ -33,7 +33,7 @@ from sc_neurocore.studio.platform.training_weights import is_training_run
 
 def _frame(event: dict[str, object]) -> str:
     """Encode one event as a complete Server-Sent Events frame."""
-    return f"data: {json.dumps(event)}\n\n"
+    return f"data: {json.dumps(event, allow_nan=False)}\n\n"
 
 
 #: Polls a finished proxy job waits for the durable record to seal before the

@@ -47,7 +47,6 @@ def build_stochastic_backprop_benchmark(
     learning_rate: float = 0.4,
 ) -> dict[str, Any]:
     """Return deterministic evidence for SC-aware backpropagation loss reduction."""
-
     if bitstream_length <= 0:
         raise ValueError("bitstream_length must be a positive integer")
     if steps <= 0:
@@ -281,7 +280,6 @@ def write_stochastic_backprop_benchmark(
     learning_rate: float = 0.4,
 ) -> Path:
     """Write a canonical stochastic backpropagation benchmark report."""
-
     output = Path(path)
     output.parent.mkdir(parents=True, exist_ok=True)
     payload = build_stochastic_backprop_benchmark(
@@ -289,7 +287,9 @@ def write_stochastic_backprop_benchmark(
         steps=steps,
         learning_rate=learning_rate,
     )
-    output.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    output.write_text(
+        json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8"
+    )
     return output
 
 
@@ -299,7 +299,6 @@ def build_stochastic_backprop_estimator_regression_manifest(
     sample_count: int = 32,
 ) -> dict[str, Any]:
     """Return seeded estimator-family variance evidence across bitstream lengths."""
-
     _validate_bitstream_length_grid(bitstream_lengths)
     if sample_count < 2:
         raise ValueError("sample_count must be at least two")
@@ -348,14 +347,15 @@ def write_stochastic_backprop_estimator_regression_manifest(
     sample_count: int = 32,
 ) -> Path:
     """Write seeded estimator-family regression evidence to canonical JSON."""
-
     output = Path(path)
     output.parent.mkdir(parents=True, exist_ok=True)
     payload = build_stochastic_backprop_estimator_regression_manifest(
         bitstream_lengths=bitstream_lengths,
         sample_count=sample_count,
     )
-    output.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    output.write_text(
+        json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8"
+    )
     return output
 
 

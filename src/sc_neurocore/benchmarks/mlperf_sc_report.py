@@ -25,7 +25,6 @@ def aggregate_mlperf_sc_results(
     output_path: str | Path,
 ) -> dict[str, Any]:
     """Aggregate validated MLPerf-SC result files into a deterministic report."""
-
     if not result_paths:
         raise MLPerfSCValidationError("MLPerf-SC aggregation requires at least one result")
     output = Path(output_path)
@@ -80,5 +79,7 @@ def aggregate_mlperf_sc_results(
         "results": rows,
     }
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    output.write_text(
+        json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8"
+    )
     return report

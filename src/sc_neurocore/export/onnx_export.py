@@ -141,7 +141,7 @@ class ONNXGraph:
 
     def to_json(self, indent: int = 2) -> str:
         """Return the complete ONNX model as formatted JSON."""
-        return json.dumps(self.to_dict(), indent=indent)
+        return json.dumps(self.to_dict(), indent=indent, allow_nan=False)
 
 
 # SC-IR to ONNX mapping

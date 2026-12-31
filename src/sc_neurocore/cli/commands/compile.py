@@ -347,21 +347,22 @@ def compile_loaded_nir_network(network: Any, args: argparse.Namespace) -> int:
             f,
             indent=2,
             sort_keys=True,
+            allow_nan=False,
         )
         f.write("\n")
 
+    timing = json.dumps(result.timing.as_dict(), indent=2, sort_keys=True, allow_nan=False)
     with open(os.path.join(out_dir, "circuit_timing.json"), "w", encoding="utf-8") as f:
-        json.dump(result.timing.as_dict(), f, indent=2, sort_keys=True)
-        f.write("\n")
+        f.write(f"{timing}\n")
 
     if result.folded_metrics is not None:
         folded_path = os.path.join(out_dir, "folded_metrics.json")
         folded_payload: dict[str, Any] = dict(result.folded_metrics.as_dict())
         if folded_area is not None:
             folded_payload["area_estimate"] = folded_area.as_dict()
+        folded = json.dumps(folded_payload, indent=2, sort_keys=True, allow_nan=False)
         with open(folded_path, "w", encoding="utf-8") as f:
-            json.dump(folded_payload, f, indent=2, sort_keys=True)
-            f.write("\n")
+            f.write(f"{folded}\n")
 
     if getattr(args, "audit_handoff", False):
         from sc_neurocore.ir import write_scnir_hdl_handoff_audit

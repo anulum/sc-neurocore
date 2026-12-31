@@ -311,7 +311,8 @@ def write_power_thermal_model(output_dir: str | Path, config: PowerThermalConfig
     output.mkdir(parents=True, exist_ok=True)
     destination = output / config.artefact_name
     destination.write_text(
-        json.dumps(build_power_thermal_model(config), indent=2, sort_keys=True) + "\n",
+        json.dumps(build_power_thermal_model(config), indent=2, sort_keys=True, allow_nan=False)
+        + "\n",
         encoding="utf-8",
     )
     return destination
@@ -336,7 +337,7 @@ def write_power_thermal_model_from_vivado_reports(
         utilization_report=utilization_report,
     )
     destination.write_text(
-        json.dumps(model, indent=2, sort_keys=True) + "\n",
+        json.dumps(model, indent=2, sort_keys=True, allow_nan=False) + "\n",
         encoding="utf-8",
     )
     return destination

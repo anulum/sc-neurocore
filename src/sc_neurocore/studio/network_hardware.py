@@ -98,7 +98,9 @@ class LoweredNetwork:
             "data_width": self.data_width,
             "fraction": self.fraction,
         }
-        return hashlib.sha256(json.dumps(body, sort_keys=True).encode("utf-8")).hexdigest()
+        return hashlib.sha256(
+            json.dumps(body, sort_keys=True, allow_nan=False).encode("utf-8")
+        ).hexdigest()
 
 
 def lower_graph(graph: object, *, data_width: int = 16, fraction: int = 8) -> LoweredNetwork:

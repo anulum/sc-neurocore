@@ -31,5 +31,7 @@ def write_batch_report(summary: AlternativePathBatchSummary, path: str | Path) -
     """Write a batch summary to a JSON report file."""
     out_path = Path(path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(summary.to_report(), indent=2, sort_keys=True) + "\n")
+    out_path.write_text(
+        json.dumps(summary.to_report(), indent=2, sort_keys=True, allow_nan=False) + "\n"
+    )
     return out_path

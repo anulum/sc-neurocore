@@ -293,6 +293,7 @@ def _to_nir_graph(nir: Any, spec: GraphSpec, graph: Mapping[str, Any]) -> tuple[
         node.metadata[STUDIO_METADATA_KEY] = json.dumps(
             _population_metadata(population, raw_populations.get(population.id, {})),
             sort_keys=True,
+            allow_nan=False,
         )
         nodes[population.id] = node
         notes.extend(population_notes)
@@ -313,7 +314,7 @@ def _to_nir_graph(nir: Any, spec: GraphSpec, graph: Mapping[str, Any]) -> tuple[
         weight = dense_weight(projection, counts[projection.source], counts[projection.target])
         nodes[weight_name] = nir.Linear(weight=weight)
         nodes[weight_name].metadata[STUDIO_METADATA_KEY] = json.dumps(
-            _projection_metadata(projection), sort_keys=True
+            _projection_metadata(projection), sort_keys=True, allow_nan=False
         )
         latency_ms = (projection.delay_steps + PROJECTION_LATENCY_STEPS) * spec.dt
         nodes[delay_name] = nir.Delay(delay=np.full(counts[projection.target], latency_ms))
@@ -337,6 +338,7 @@ def _to_nir_graph(nir: Any, spec: GraphSpec, graph: Mapping[str, Any]) -> tuple[
             "time_unit": "ms",
         },
         sort_keys=True,
+        allow_nan=False,
     )
     metadata = write_execution_metadata(
         {STUDIO_METADATA_KEY: studio}, dt=spec.dt, reset_mode="reset"

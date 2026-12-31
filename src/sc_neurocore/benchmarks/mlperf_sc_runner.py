@@ -35,7 +35,6 @@ def run_mlperf_sc_fixture(
     bitstream_length: int = 256,
 ) -> Path:
     """Run the deterministic synthetic MLPerf-SC fixture and return result path."""
-
     if bitstream_length <= 0:
         raise MLPerfSCValidationError("execution.bitstream_length must be positive")
     if seed < 0:
@@ -201,7 +200,7 @@ def _environment_payload() -> dict[str, str]:
 
 def _write_canonical_json(path: Path, payload: dict[str, Any]) -> None:
     path.write_text(
-        json.dumps(payload, indent=2, sort_keys=True) + "\n",
+        json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n",
         encoding="utf-8",
     )
 

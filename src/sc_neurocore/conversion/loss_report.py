@@ -111,7 +111,7 @@ class ConversionLossReport:
 
 def _framed(digest: Any, header: dict[str, Any], payload: bytes) -> None:
     """Feed one length-framed header and payload so no two layouts collide."""
-    encoded = json.dumps(header, sort_keys=True, separators=(",", ":")).encode()
+    encoded = json.dumps(header, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
     digest.update(len(encoded).to_bytes(8, "little"))
     digest.update(encoded)
     digest.update(len(payload).to_bytes(8, "little"))

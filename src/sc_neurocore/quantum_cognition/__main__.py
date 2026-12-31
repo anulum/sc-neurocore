@@ -90,8 +90,9 @@ def _emit_snn_stimulus(snn_dir: str, chunk_summary: str, directive: str, step_in
     path = os.path.join(snn_dir, f"qc_{timestamp.strftime('%Y%m%dT%H%M%S%fZ')}_{step_index}.json")
     try:
         os.makedirs(snn_dir, exist_ok=True)
+        text = json.dumps(payload, sort_keys=True, allow_nan=False)
         with open(path, "w", encoding="utf-8") as f:
-            json.dump(payload, f, sort_keys=True)
+            f.write(text)
     except OSError as exc:
         logger.warning("SNN stimulus write failed: %s", exc)
 

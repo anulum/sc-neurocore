@@ -101,9 +101,11 @@ def _release_seal(source: BundleManifest) -> tuple[BundleManifest, bytes]:
     manifest = replace(source, entries=tuple(entries))
     document = json.loads(_encoded(manifest))
     document["build_id"] = manifest.build_id
-    seal = (json.dumps(document, sort_keys=True, indent=2) + "\n").encode("utf-8")
+    seal = (json.dumps(document, sort_keys=True, indent=2, allow_nan=False) + "\n").encode("utf-8")
     if len(seal) > _MAX_MANIFEST_BYTES:
-        seal = json.dumps(document, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        seal = json.dumps(document, sort_keys=True, separators=(",", ":"), allow_nan=False).encode(
+            "utf-8"
+        )
         if len(seal) > _MAX_MANIFEST_BYTES:
             raise DesktopStartRefused("The prepared desktop manifest exceeds its size limit.")
     return manifest, seal
