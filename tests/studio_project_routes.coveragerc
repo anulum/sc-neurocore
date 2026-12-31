@@ -11,12 +11,15 @@ branch = True
 parallel = True
 include =
     */src/sc_neurocore/studio/api/design.py
+    */src/sc_neurocore/studio/api/project_owners.py
     */src/sc_neurocore/studio/network_graph_spec.py
     */src/sc_neurocore/studio/project.py
     */src/sc_neurocore/studio/project_manifest.py
     */src/sc_neurocore/studio/workspace_lifecycle.py
     */src/sc_neurocore/studio/workspace_listing.py
+    */src/sc_neurocore/studio/workspace_ownership.py
     */src/sc_neurocore/studio/workspace_portability.py
     */src/sc_neurocore/studio/workspace_records.py
     */src/sc_neurocore/studio/workspace_schema.py
     */src/sc_neurocore/studio/workspace_store.py
+    */src/sc_neurocore/studio/workspace_upgrade.py
