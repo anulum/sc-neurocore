@@ -226,13 +226,16 @@ class MeepAdapter:
 
     @staticmethod
     def is_available() -> bool:
-        """Return whether the optional Meep dependency is importable."""
+        """Return whether the optional Meep dependency is importable.
+
+        A folder on the import path that only bears the name is not Meep. Python imports it as an
+        empty package.
+        """
         try:
             import meep as meep_module
-
-            return meep_module is not None
         except ImportError:
             return False
+        return hasattr(meep_module, "Simulation")
 
     @staticmethod
     def build_waveguide_geometry(

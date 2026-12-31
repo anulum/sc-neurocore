@@ -12,6 +12,10 @@ from __future__ import annotations
 
 from collections.abc import Callable
 import copy
+import os
+from pathlib import Path
+import subprocess
+import sys
 from typing import Any
 
 import pytest
@@ -166,3 +170,28 @@ def test_without_meep_no_values_are_made_up() -> None:
     """A request that could run is refused on a host that cannot run it."""
     with pytest.raises(ImportError, match="Meep is not installed"):
         MeepAdapter.run_simulation(_request())
+
+
+@pytest.mark.skipif(MeepAdapter.is_available(), reason="Meep is installed here")
+def test_a_folder_that_only_bears_the_name_is_not_meep(tmp_path: Path) -> None:
+    """A folder called ``meep`` on the import path is imported by Python and refused here."""
+    (tmp_path / "meep").mkdir()
+    program = (
+        "import meep\n"
+        "from sc_neurocore.optics import MeepAdapter, PhotonicTarget\n"
+        "print(MeepAdapter.is_available(), list(meep.__path__))\n"
+        "MeepAdapter.run_simulation(\n"
+        "    MeepAdapter.build_waveguide_geometry(PhotonicTarget.lightmatter())\n"
+        ")\n"
+    )
+    search = os.pathsep.join([str(tmp_path), *(entry for entry in sys.path if entry)])
+    done = subprocess.run(
+        [sys.executable, "-c", program],
+        env={**os.environ, "PYTHONPATH": search},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert done.stdout.startswith("False ") and str(tmp_path / "meep") in done.stdout, done.stderr
+    assert done.returncode == 1
+    assert "ImportError: Meep is not installed" in done.stderr
