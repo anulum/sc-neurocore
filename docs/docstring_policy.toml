@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7258
+expected_file_count = 7259
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -342,6 +342,10 @@ rationale = "Interface of the adapters that run a model of another field."
 [[file]]
 path = "src/sc_neurocore/adapters/holonomic/dna_storage.py"
 rationale = "The holonomic adapter's encoder of bitstreams as nucleotides states its two-bit code, the padding of an odd length and the mutation rate."
+
+[[file]]
+path = "src/sc_neurocore/adapters/holonomic/l7_sym.py"
+rationale = "Adapter that routes bitstreams over the 13 nodes of the symbolic layer."
 
 [[file]]
 path = "src/sc_neurocore/adapters/sonata.py"

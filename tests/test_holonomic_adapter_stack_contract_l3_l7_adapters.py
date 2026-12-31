@@ -33,6 +33,7 @@ from sc_neurocore.adapters.holonomic.l7_sym import (
     L7_HolonomicParameters,
     L7_SymbolicAdapter,
 )
+from sc_neurocore.scpn.layers.l7_symbolic import PHI
 
 
 def test_l3_adapter_contract() -> None:
@@ -129,6 +130,11 @@ def test_l7_adapter_contract() -> None:
     assert out.shape == (13, 1024)
     metrics = adapter.get_metrics()
     assert "routing_coherence" in metrics
+
+
+def test_l7_takes_the_golden_ratio_of_the_symbolic_layer() -> None:
+    """The adapter and the layer that it lifts use one value to the last bit."""
+    assert L7_HolonomicParameters().phi_golden_ratio == PHI
 
 
 def test_l7_metatron_matrix_is_full_13_node_geometry() -> None:

@@ -20,6 +20,7 @@ Key Equations:
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Any, Dict, Optional
 
@@ -38,7 +39,7 @@ class L7_HolonomicParameters:
 
     # Symbolic Constants
     g_geometric_gain: float = 1.2
-    phi_golden_ratio: float = 1.61803398875
+    phi_golden_ratio: float = (1.0 + math.sqrt(5.0)) / 2.0
 
     # Routing Constants
     coupling_leak: float = 0.05
