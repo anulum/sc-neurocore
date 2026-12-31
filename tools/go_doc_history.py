@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 import hashlib
 import io
@@ -25,6 +26,7 @@ from tools.docstring_policy_git import baseline_commit, git_bytes
 from tools.docstring_policy_scope import PolicyError
 from tools.go_doc_findings import DebtCase, FindingMeasurement, measure_findings
 from tools.go_doc_measurement import GoMeasurementError
+from tools.withdrawn_sources import WithdrawnSourceError, withdrawn_sources
 
 LEGACY_CEILING_SCHEMA = "sc-neurocore.go-doc-ceiling.v1"
 INDIVIDUAL_CEILING_SCHEMA = "sc-neurocore.go-doc-ceiling.v2"
@@ -111,6 +113,20 @@ def _original_source(root: Path, revision: str, names: list[str], image: Path) -
             target.write_bytes(source.read())
 
 
+def _withdrawn(root: Path) -> frozenset[str]:
+    """Return the Go sources that may be gone."""
+    try:
+        return withdrawn_sources(root, ".go")
+    except WithdrawnSourceError as exc:
+        raise GoMeasurementError(str(exc)) from exc
+
+
+def _empty_packages(withdrawn: Iterable[str], present: Iterable[str]) -> set[str]:
+    """Return the folders whose last Go source was withdrawn; package comments name a folder."""
+    folders = {PurePosixPath(path).parent.as_posix() for path in withdrawn}
+    return folders - {PurePosixPath(path).parent.as_posix() for path in present}
+
+
 def protect_debt(
     root: Path, current: FindingMeasurement, ceiling: Path, *, allow_create: bool = False
 ) -> ProtectedDebt:
@@ -119,6 +135,8 @@ def protect_debt(
     An aggregate ceiling is an upper bound: a commit that documents an item may
     leave it as it was, and the commit after it is still held to the measured
     original cases. Records with individual cases must reproduce exactly.
+
+    A source of ``tools/withdrawn_sources.toml`` may be gone, with its cases.
 
     Parameters
     ----------
@@ -146,7 +164,8 @@ def protect_debt(
         raw_names = git_bytes(root, "ls-tree", "-r", "-z", "--name-only", revision)
         names = [name.decode("utf-8") for name in raw_names.split(b"\0") if name]
         paths = sorted(name for name in names if name.endswith(".go"))
-        if not set(paths) <= set(current.measurement.source.paths):
+        withdrawn = _withdrawn(root)
+        if not set(paths) - withdrawn <= set(current.measurement.source.paths):
             raise GoMeasurementError("The original Go source cohort must not shrink.")
         try:
             ceiling_name = ceiling.resolve().relative_to(root.resolve()).as_posix()
@@ -230,7 +249,9 @@ def protect_debt(
             "New undocumented Go declarations are not allowed: "
             + "; ".join(f"{case.source}:{case.receiver}.{case.name}" for case in sorted(new_cases))
         )
-    if not original.cases <= current.declarations:
+    gone = withdrawn | _empty_packages(withdrawn, current.measurement.source.paths)
+    retained = {case for case in original.cases if case.source not in gone}
+    if not retained <= current.declarations:
         raise GoMeasurementError(
             "Original undocumented Go declarations must remain in the source cohort."
         )

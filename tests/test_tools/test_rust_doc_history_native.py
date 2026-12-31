@@ -303,7 +303,7 @@ def test_same_count_cannot_trade_individual_debt(
 
 
 def test_source_removal_is_not_documentation_progress(parser: NativeParser, tmp_path: Path) -> None:
-    """A removed original file cannot disappear from the protected native source cohort."""
+    """A removed original file cannot leave the protected cohort, unless its withdrawal is registered."""
     root, ceiling = _baseline(
         tmp_path / "repo",
         parser,
@@ -314,6 +314,15 @@ def test_source_removal_is_not_documentation_progress(parser: NativeParser, tmp_
     (root / "src/lib.rs").write_text("//! Native crate.\n/// Original function.\npub fn old() {}\n")
     result = _cli(root, ceiling)
     assert result.returncode == 2 and "cohort must not shrink" in result.stdout
+    (root / "tools").mkdir(exist_ok=True)
+    register = root / "tools/withdrawn_sources.toml"
+    entry = '[[source]]\npath = "src/other.rs"\ndecided = "2026-12-31"\nreason = "Empty."\n'
+    register.write_text(entry, encoding="utf-8")
+    result = _cli(root, ceiling)
+    assert result.returncode == 0, result.stdout + result.stderr
+    register.write_text(entry.replace("other.rs", "lib.rs"), encoding="utf-8")
+    result = _cli(root, ceiling)
+    assert result.returncode == 2 and "src/lib.rs, which is still there" in result.stdout
 
 
 def test_update_and_reintroduced_debt(parser: NativeParser, tmp_path: Path) -> None:

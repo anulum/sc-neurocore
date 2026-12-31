@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Native sources that the project owner withdrew
+
+# The documentation checks of Go and Rust refuse the removal of a source, because deleting an
+# undocumented item does not document it. They admit exactly the files below, and only while the
+# files are absent. An entry is a decision of the project owner; tests/test_tools/
+# test_withdrawn_sources.py holds this list to those decisions.
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/real_world/real_world.go"
+decided = "2026-12-31"
+reason = "Empty functions for LSLBridge and ROS2Node, which were removed because they returned random samples and sent nothing."
+
+[[source]]
+path = "src/sc_neurocore/accel/rust/safety/real_world.rs"
+decided = "2026-12-31"
+reason = "A copy of ROS2Node whose methods return zero; the class was removed because it sent nothing."

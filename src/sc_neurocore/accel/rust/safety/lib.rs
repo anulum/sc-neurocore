@@ -380,7 +380,6 @@ pub mod quantum_inspired_lif;
 pub mod r_stdp;
 pub mod rall_cable;
 pub mod rall_dendrite;
-pub mod real_world;
 pub mod recurrent;
 pub mod registry;
 pub mod regulator;

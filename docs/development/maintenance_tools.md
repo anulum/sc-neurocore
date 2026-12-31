@@ -274,6 +274,11 @@ methods by receiver. A documented old case cannot excuse a new undocumented
 case with the same aggregate count. Original undocumented declarations must
 remain; deleting them does not repay documentation debt.
 
+The one way out is `tools/withdrawn_sources.toml`, for Go and Rust alike. It names each
+native source whose removal the project owner decided, with the date and the reason. The
+checks let such a file go together with its undocumented items. They refuse a register that
+names a file which is still there, and a test holds the list to the decisions.
+
 The measured source files, parser and present root Go module/workspace files
 are hashed before and after measurement. The Git-discovered cohort and native Go
 version must also remain unchanged. The documentation report and `--update`

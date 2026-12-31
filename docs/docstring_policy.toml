@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7203
+expected_file_count = 7205
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -1287,6 +1287,10 @@ rationale = "The three SHD cosimulation commands simulate a whole bundle or refu
 [[file]]
 path = "tests/test_tools/test_vivado_ci_contract.py"
 rationale = "Contract of the hosted Vivado checks, with an elaboration of the ADC quantiser."
+
+[[file]]
+path = "tests/test_tools/test_withdrawn_sources.py"
+rationale = "Holds the register of withdrawn native sources to its decisions and its form."
 
 [[file]]
 path = "tests/test_uvm_gen/test_uvm_gen_formal_run.py"
@@ -9795,6 +9799,10 @@ rationale = "The current Syft pin, retained CycloneDX inventory and refusal of m
 [[file]]
 path = "tests/test_container_build_parallelism.py"
 rationale = "The production container shell forwards an explicit compiler job limit and preserves inherited or automatic parallelism otherwise."
+
+[[file]]
+path = "tools/withdrawn_sources.py"
+rationale = "Names the native sources whose removal the project owner decided."
 
 [[file]]
 path = "tools/yosys_synth.py"

@@ -71,7 +71,6 @@
 "src/sc_neurocore/accel/go/services/projection/__init__.py" = { D104 = 1 }
 "src/sc_neurocore/accel/go/services/psn/__init__.py" = { D104 = 1 }
 "src/sc_neurocore/accel/go/services/quantization/__init__.py" = { D104 = 1 }
-"src/sc_neurocore/accel/go/services/real_world/__init__.py" = { D104 = 1 }
 "src/sc_neurocore/accel/go/services/registry/__init__.py" = { D104 = 1 }
 "src/sc_neurocore/accel/go/services/safety_monitor/__init__.py" = { D104 = 1 }
 "src/sc_neurocore/accel/go/services/sc_runtime/__init__.py" = { D104 = 1 }

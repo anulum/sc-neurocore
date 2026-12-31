@@ -23,4 +23,5 @@ Rerun measurements that depended on the previous weights. For trained
 MNIST inference, follow the convolutional network card in
 `docs/model_cards/mnist_conv.md`. The hub index keeps its `pretrained`
 list empty. The corresponding Julia and Mojo source copies of the
-adapters, the demonstration and the weight loader are also removed.
+adapters, the demonstration and the weight loader are also removed, and so are
+the Go and Rust source copies of the adapters.

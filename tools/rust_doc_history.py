@@ -37,6 +37,7 @@ from tools.rust_doc_measurement import (
     measure_rust_findings,
 )
 from tools.rust_doc_symbols import NativeParser, build_parser
+from tools.withdrawn_sources import WithdrawnSourceError, withdrawn_sources
 
 LEGACY_SCHEMA = "sc-neurocore.rust-doc-ceiling.v1"
 INDIVIDUAL_SCHEMA = "sc-neurocore.rust-doc-ceiling.v2"
@@ -315,6 +316,14 @@ def _source_image(root: Path, revision: str, names: list[str], image: Path) -> N
             raise RustMeasurementError("The original Rust source image could not be indexed.")
 
 
+def _withdrawn(root: Path) -> frozenset[str]:
+    """Return the Rust sources that may be gone."""
+    try:
+        return withdrawn_sources(root, ".rs")
+    except WithdrawnSourceError as exc:
+        raise RustMeasurementError(str(exc)) from exc
+
+
 def protect_rust_debt(
     root: Path,
     current: RustMeasurement,
@@ -360,6 +369,8 @@ def protect_rust_debt(
     can reduce findings without rewriting that bound. New debt is still checked
     against the independently measured original cases. Individual-case records
     must reproduce their recorded counts and declaration identities exactly.
+
+    A source of ``tools/withdrawn_sources.toml`` may be gone, with its cases.
     """
     try:
         revision = baseline_commit(root, os.environ)
@@ -369,7 +380,8 @@ def protect_rust_debt(
             if name
         ]
         original_paths = {name for name in names if name.endswith(".rs")}
-        if not original_paths <= set(current.paths):
+        withdrawn = _withdrawn(root)
+        if not original_paths - withdrawn <= set(current.paths):
             raise RustMeasurementError("The original Rust source cohort must not shrink.")
         expected_manifest = "engine/Cargo.toml" if "engine/Cargo.toml" in names else "Cargo.toml"
         if current.manifest != expected_manifest:
@@ -460,7 +472,11 @@ def protect_rust_debt(
             "New undocumented Rust declarations are not allowed: "
             + "; ".join(case.source + ":" + case.identity for case in sorted(new_cases))
         )
-    retained = {case for case in original.cases if not case.identity.startswith(EXPANSION_PREFIX)}
+    retained = {
+        case
+        for case in original.cases
+        if case.source not in withdrawn and not case.identity.startswith(EXPANSION_PREFIX)
+    }
     if not retained <= current.declarations:
         raise RustMeasurementError(
             "Original undocumented Rust declarations must remain in the source cohort."

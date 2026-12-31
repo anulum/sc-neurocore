@@ -163,6 +163,54 @@ def test_original_source_cannot_leave_the_git_discovered_cohort(tmp_path: Path) 
     assert "source cohort must not shrink" in result.stdout
 
 
+def _withdraw(root: Path, path: str) -> None:
+    """Register the removal of one source."""
+    entry = f'[[source]]\npath = "{path}"\ndecided = "2026-12-31"\nreason = "Empty."\n'
+    (root / "tools/withdrawn_sources.toml").write_text(entry, encoding="utf-8")
+
+
+def test_a_withdrawn_source_may_leave_with_its_items(tmp_path: Path) -> None:
+    """The register admits the removal of the file that it names, and of no other one."""
+    root = tmp_path / "repo"
+    bare = "package sample\nfunc Old() {}\n"
+    go_repository(root, {"sample/sample.go": bare, "other/other.go": bare})
+    ceiling = root / "ceiling.json"
+    ceiling.write_text('{"undocumented": 4}', encoding="utf-8")
+    _git(root, "add", "--", "ceiling.json")
+    _git(root, "commit", "-qm", "two functions and two packages without a comment")
+    _git(root, "rm", "-q", "--", "sample/sample.go")
+    (root / "tools").mkdir(exist_ok=True)
+    _withdraw(root, "sample/sample.go")
+    admitted = _cli(root, ceiling)
+    assert admitted.returncode == 0, admitted.stdout + admitted.stderr
+    _withdraw(root, "other/other.go")
+    refused = _cli(root, ceiling)
+    assert refused.returncode == 2 and "other/other.go, which is still there" in refused.stdout
+    _withdraw(root, "sample/none.go")
+    refused = _cli(root, ceiling)
+    assert refused.returncode == 2 and "source cohort must not shrink" in refused.stdout
+
+
+def test_a_package_keeps_its_debt_while_it_has_another_source(tmp_path: Path) -> None:
+    """The missing comment of a package is not repaid by the withdrawal of one of its files."""
+    root = tmp_path / "repo"
+    documented = "package sample\n// Kept has a comment.\nfunc Kept() {}\n"
+    go_repository(
+        root, {"sample/old.go": "package sample\nfunc Old() {}\n", "sample/kept.go": documented}
+    )
+    ceiling = root / "ceiling.json"
+    ceiling.write_text('{"undocumented": 2}', encoding="utf-8")
+    _git(root, "add", "--", "ceiling.json")
+    _git(root, "commit", "-qm", "one function and the package without a comment")
+    _git(root, "rm", "-q", "--", "sample/old.go")
+    (root / "tools").mkdir(exist_ok=True)
+    _withdraw(root, "sample/old.go")
+    assert _cli(root, ceiling).returncode == 0
+    (root / "sample/kept.go").write_text(documented.replace("sample", "renamed"), encoding="utf-8")
+    refused = _cli(root, ceiling)
+    assert refused.returncode == 2 and "New undocumented Go declarations" in refused.stdout
+
+
 @pytest.mark.parametrize("documented", [False, True])
 def test_new_untracked_source_is_measured_immediately(tmp_path: Path, documented: bool) -> None:
     """A new file enters native measurement and requires documentation from creation."""
