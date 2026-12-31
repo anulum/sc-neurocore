@@ -3331,6 +3331,9 @@
         "backend_summary.mojo.spikes"
       ],
       "source_hashes": {
+        "benchmarks/_benchmark_context.py": "source_hashes.benchmarks/_benchmark_context.py",
+        "benchmarks/_non_resetting_lif_benchmark.py": "source_hashes.benchmarks/_non_resetting_lif_benchmark.py",
+        "benchmarks/_repeated_measurements.py": "source_hashes.benchmarks/_repeated_measurements.py",
         "benchmarks/bench_model_mat.py": "source_hashes.benchmarks/bench_model_mat.py",
         "bridge/sc_neurocore_engine/__init__.py": "source_hashes.bridge/sc_neurocore_engine/__init__.py",
         "engine/src/bindings/trivial/mat.rs": "source_hashes.engine/src/bindings/trivial/mat.rs",
@@ -3398,6 +3401,9 @@
         "backend_summary.mojo.spikes"
       ],
       "source_hashes": {
+        "benchmarks/_benchmark_context.py": "source_hashes.benchmarks/_benchmark_context.py",
+        "benchmarks/_non_resetting_lif_benchmark.py": "source_hashes.benchmarks/_non_resetting_lif_benchmark.py",
+        "benchmarks/_repeated_measurements.py": "source_hashes.benchmarks/_repeated_measurements.py",
         "benchmarks/bench_model_sc_resetting_mat.py": "source_hashes.benchmarks/bench_model_sc_resetting_mat.py",
         "bridge/sc_neurocore_engine/__init__.py": "source_hashes.bridge/sc_neurocore_engine/__init__.py",
         "engine/src/bindings/trivial/sc_resetting_mat.rs": "source_hashes.engine/src/bindings/trivial/sc_resetting_mat.rs",
@@ -3465,7 +3471,9 @@
         "backend_summary.mojo.spikes"
       ],
       "source_hashes": {
+        "benchmarks/_benchmark_context.py": "source_hashes.benchmarks/_benchmark_context.py",
         "benchmarks/_non_resetting_lif_benchmark.py": "source_hashes.benchmarks/_non_resetting_lif_benchmark.py",
+        "benchmarks/_repeated_measurements.py": "source_hashes.benchmarks/_repeated_measurements.py",
         "benchmarks/bench_model_non_resetting_lif.py": "source_hashes.benchmarks/bench_model_non_resetting_lif.py",
         "bridge/sc_neurocore_engine/__init__.py": "source_hashes.bridge/sc_neurocore_engine/__init__.py",
         "engine/src/bindings/fixed_point_lif.rs": "source_hashes.engine/src/bindings/fixed_point_lif.rs",
@@ -3535,7 +3543,9 @@
         "backend_summary.mojo.spikes"
       ],
       "source_hashes": {
+        "benchmarks/_benchmark_context.py": "source_hashes.benchmarks/_benchmark_context.py",
         "benchmarks/_non_resetting_lif_benchmark.py": "source_hashes.benchmarks/_non_resetting_lif_benchmark.py",
+        "benchmarks/_repeated_measurements.py": "source_hashes.benchmarks/_repeated_measurements.py",
         "benchmarks/bench_model_sc_non_resetting_adaptive_lif.py": "source_hashes.benchmarks/bench_model_sc_non_resetting_adaptive_lif.py",
         "bridge/sc_neurocore_engine/__init__.py": "source_hashes.bridge/sc_neurocore_engine/__init__.py",
         "engine/src/bindings/fixed_point_lif.rs": "source_hashes.engine/src/bindings/fixed_point_lif.rs",
@@ -4592,7 +4602,9 @@
         "backend_summary.mojo.spikes"
       ],
       "source_hashes": {
+        "benchmarks/_benchmark_context.py": "source_hashes.benchmarks/_benchmark_context.py",
         "benchmarks/_non_resetting_lif_benchmark.py": "source_hashes.benchmarks/_non_resetting_lif_benchmark.py",
+        "benchmarks/_repeated_measurements.py": "source_hashes.benchmarks/_repeated_measurements.py",
         "benchmarks/_sigma_delta_benchmark.py": "source_hashes.benchmarks/_sigma_delta_benchmark.py",
         "benchmarks/bench_model_sigma_delta.py": "source_hashes.benchmarks/bench_model_sigma_delta.py",
         "engine/src/bindings/fixed_point_lif.rs": "source_hashes.engine/src/bindings/fixed_point_lif.rs",
@@ -4651,7 +4663,9 @@
         "backend_summary.mojo.spikes"
       ],
       "source_hashes": {
+        "benchmarks/_benchmark_context.py": "source_hashes.benchmarks/_benchmark_context.py",
         "benchmarks/_non_resetting_lif_benchmark.py": "source_hashes.benchmarks/_non_resetting_lif_benchmark.py",
+        "benchmarks/_repeated_measurements.py": "source_hashes.benchmarks/_repeated_measurements.py",
         "benchmarks/_sigma_delta_benchmark.py": "source_hashes.benchmarks/_sigma_delta_benchmark.py",
         "benchmarks/bench_model_sc_sigma_delta_accumulator.py": "source_hashes.benchmarks/bench_model_sc_sigma_delta_accumulator.py",
         "engine/src/bindings/fixed_point_lif.rs": "source_hashes.engine/src/bindings/fixed_point_lif.rs",
@@ -4710,8 +4724,10 @@
         "backend_summary.mojo.spikes"
       ],
       "source_hashes": {
+        "benchmarks/_benchmark_context.py": "source_hashes.benchmarks/_benchmark_context.py",
         "benchmarks/_energy_lif_benchmark.py": "source_hashes.benchmarks/_energy_lif_benchmark.py",
         "benchmarks/_non_resetting_lif_benchmark.py": "source_hashes.benchmarks/_non_resetting_lif_benchmark.py",
+        "benchmarks/_repeated_measurements.py": "source_hashes.benchmarks/_repeated_measurements.py",
         "benchmarks/bench_model_energy_lif.py": "source_hashes.benchmarks/bench_model_energy_lif.py",
         "engine/src/bindings/fixed_point_lif.rs": "source_hashes.engine/src/bindings/fixed_point_lif.rs",
         "engine/src/bindings/fixed_point_lif/array_allocation.rs": "source_hashes.engine/src/bindings/fixed_point_lif/array_allocation.rs",
@@ -4769,8 +4785,10 @@
         "backend_summary.mojo.spikes"
       ],
       "source_hashes": {
+        "benchmarks/_benchmark_context.py": "source_hashes.benchmarks/_benchmark_context.py",
         "benchmarks/_energy_lif_benchmark.py": "source_hashes.benchmarks/_energy_lif_benchmark.py",
         "benchmarks/_non_resetting_lif_benchmark.py": "source_hashes.benchmarks/_non_resetting_lif_benchmark.py",
+        "benchmarks/_repeated_measurements.py": "source_hashes.benchmarks/_repeated_measurements.py",
         "benchmarks/bench_model_sc_normalized_energy_lif.py": "source_hashes.benchmarks/bench_model_sc_normalized_energy_lif.py",
         "engine/src/bindings/fixed_point_lif.rs": "source_hashes.engine/src/bindings/fixed_point_lif.rs",
         "engine/src/bindings/fixed_point_lif/array_allocation.rs": "source_hashes.engine/src/bindings/fixed_point_lif/array_allocation.rs",
@@ -5319,6 +5337,8 @@
         "backend_summary.mojo.spikes"
       ],
       "source_hashes": {
+        "benchmarks/_benchmark_context.py": "source_hashes.benchmarks/_benchmark_context.py",
+        "benchmarks/_repeated_measurements.py": "source_hashes.benchmarks/_repeated_measurements.py",
         "benchmarks/bench_model_mckean.py": "source_hashes.benchmarks/bench_model_mckean.py",
         "src/sc_neurocore/accel/go/services/mckean.go": "source_hashes.src/sc_neurocore/accel/go/services/mckean.go",
         "src/sc_neurocore/accel/julia/neurons/mckean.jl": "source_hashes.src/sc_neurocore/accel/julia/neurons/mckean.jl",
@@ -5376,6 +5396,8 @@
         "backend_summary.mojo.spikes"
       ],
       "source_hashes": {
+        "benchmarks/_benchmark_context.py": "source_hashes.benchmarks/_benchmark_context.py",
+        "benchmarks/_repeated_measurements.py": "source_hashes.benchmarks/_repeated_measurements.py",
         "benchmarks/bench_model_sc_triangular_mckean.py": "source_hashes.benchmarks/bench_model_sc_triangular_mckean.py",
         "src/sc_neurocore/accel/go/neurons/mckean/mckean.go": "source_hashes.src/sc_neurocore/accel/go/neurons/mckean/mckean.go",
         "src/sc_neurocore/accel/julia/neurons/sc_triangular_mckean.jl": "source_hashes.src/sc_neurocore/accel/julia/neurons/sc_triangular_mckean.jl",
