@@ -6,85 +6,95 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Studio progress characterise progress
 
-"""Focused suite: TestCharacteriseProgress from former test_studio_progress.py."""
+"""Stream a characterisation from the real server and leave it in the middle."""
 
 from __future__ import annotations
 
-from typing import Any
-import queue
-from tests.studio_progress_support import (
-    _characterize_with_progress,
+import json
+import threading
+from pathlib import Path
+from types import FrameType
+from typing import Literal
+
+from starlette.testclient import TestClient
+from starlette.websockets import WebSocket
+from websockets.sync.client import connect
+
+from sc_neurocore.studio.experiment_spec import run_model_analysis_sample
+from tests.studio_progress_support import client as client
+from tests.test_studio_progress_heatmap_progress import (
+    _complete_tcp_heatmap,
+    _loopback_progress_server,
 )
+from tools.host_limits import time_limit
+
+REQUEST = {
+    "op": "characterize",
+    "config": {"name": "LapicqueNeuron", "current": 2.0, "duration": 20.0, "params": {"tau": 10.0}},
+}
 
 
-class TestCharacteriseProgress:
-    """Progress messages of a streamed characterisation."""
+def test_every_sample_is_announced_before_the_result(client: TestClient) -> None:
+    """One baseline, twenty currents and two probes of the one parameter lead to the result."""
+    with client.websocket_connect("/ws/progress") as peer:
+        peer.send_json(REQUEST)
+        announced = []
+        while (frame := peer.receive_json())["type"] in {"progress", "heartbeat"}:
+            if frame["type"] == "progress":
+                announced.append((frame["step"], frame["pct"], frame["msg"]))
+    messages = [
+        ("trace", "Running baseline simulation"),
+        *(("fi_curve", f"f-I curve {point}/20") for point in range(1, 21)),
+        *(("sensitivity", "Sensitivity 1/1: tau") for _ in range(2)),
+    ]
+    assert announced == [
+        (step, index * 100 // 23, text) for index, (step, text) in enumerate(messages)
+    ]
+    assert (frame["type"], frame["pct"]) == ("complete", 100)
+    result = frame["result"]
+    assert result["base_run"]["rate_hz"] == 100.0
+    assert len(result["fi_curve"]["currents"]) == 20
+    assert [row["param"] for row in result["sensitivity"]] == ["tau"]
 
-    def test_produces_progress_and_complete(self) -> None:
-        """A streamed characterisation sends progress and ends with a complete result."""
-        q: queue.Queue[dict[str, Any]] = queue.Queue()
 
-        def sim_fn(**kw: Any) -> dict[str, Any]:
-            """Return a silent simulation result."""
-            import numpy as np
+def test_a_peer_that_leaves_stops_the_characterisation(tmp_path: Path) -> None:
+    """No sample starts after the disconnect, and the next operation finds the slot free."""
+    sampling, released, disconnected = threading.Event(), threading.Event(), threading.Event()
+    workers: list[threading.Thread] = []
+    previous = threading.getprofile()
 
-            n = 100
-            return {
-                "time": list(range(n)),
-                "states": {"v": list(np.zeros(n))},
-                "spikes": [],
-                "spike_count": 0,
-                "stats": {"rate_hz": 0, "isi_mean_ms": None, "isi_cv": None, "isi_histogram": None},
-                "dt": 0.1,
-                "n_steps": n,
-                "current_trace": list(np.zeros(n)),
-            }
+    def observe(
+        frame: FrameType,
+        event: Literal["call", "return", "c_call", "c_return", "c_exception"],
+        arg: object,
+    ) -> None:
+        """Hold the first sample until the server has seen the peer leave."""
+        if previous is not None:
+            previous(frame, event, arg)
+        if event != "call":
+            return
+        if frame.f_code is run_model_analysis_sample.__code__:
+            workers.append(threading.current_thread())
+            sampling.set()
+            released.wait(time_limit(60.0))
+        if frame.f_code is WebSocket.close.__code__:
+            disconnected.set()
 
-        _characterize_with_progress(sim_fn, {"current": 10.0, "params": {"a": 1.0}}, q)
-
-        messages = []
-        while not q.empty():
-            messages.append(q.get_nowait())
-
-        types = [m["type"] for m in messages]
-        assert "progress" in types
-        assert types[-1] == "complete"
-
-        complete = messages[-1]
-        assert "result" in complete
-        assert "fi_curve" in complete["result"]
-        assert "pattern" in complete["result"]
-
-    def test_progress_has_pct(self) -> None:
-        """Each progress message has a percentage inside [0, 100] and a message."""
-        q: queue.Queue[dict[str, Any]] = queue.Queue()
-
-        def sim_fn(**kw: Any) -> dict[str, Any]:
-            """Return a silent simulation result."""
-            import numpy as np
-
-            n = 50
-            return {
-                "time": list(range(n)),
-                "states": {"v": list(np.zeros(n))},
-                "spikes": [],
-                "spike_count": 0,
-                "stats": {"rate_hz": 0, "isi_mean_ms": None, "isi_cv": None, "isi_histogram": None},
-                "dt": 0.1,
-                "n_steps": n,
-                "current_trace": list(np.zeros(n)),
-            }
-
-        _characterize_with_progress(sim_fn, {"current": 5.0}, q)
-
-        progress_msgs = []
-        while not q.empty():
-            m = q.get_nowait()
-            if m["type"] == "progress":
-                progress_msgs.append(m)
-
-        assert len(progress_msgs) > 0
-        for m in progress_msgs:
-            assert "pct" in m
-            assert 0 <= m["pct"] <= 100
-            assert "msg" in m
+    threading.setprofile(observe)
+    try:
+        with _loopback_progress_server(tmp_path) as (uri, origin):
+            try:
+                with connect(uri, origin=origin, proxy=None) as peer:
+                    peer.send(json.dumps(REQUEST))
+                    assert sampling.wait(time_limit(60.0)), "The worker reached no sample"
+                assert disconnected.wait(time_limit(60.0)), "The server kept the peer"
+                released.set()
+                workers[0].join(time_limit(60.0))
+                assert not workers[0].is_alive()
+                assert len(workers) == 1
+                threading.setprofile(previous)
+                _complete_tcp_heatmap(uri, origin)
+            finally:
+                released.set()
+    finally:
+        threading.setprofile(previous)

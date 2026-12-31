@@ -34,11 +34,6 @@ from sc_neurocore.studio.app import create_app
 
 from sc_neurocore.studio.platform import Principal, StudioRuntimeSettings
 
-from sc_neurocore.studio.progress import (
-    _characterize_with_progress,
-    _heatmap_with_progress,
-    _scan_with_progress,
-)
 from tools.host_limits import time_limit
 
 
@@ -86,9 +81,6 @@ __all__ = [
     "create_app",
     "Principal",
     "StudioRuntimeSettings",
-    "_characterize_with_progress",
-    "_heatmap_with_progress",
-    "_scan_with_progress",
     "client",
     "run_isolated_studio_probe",
 ]

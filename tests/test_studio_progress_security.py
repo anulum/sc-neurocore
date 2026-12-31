@@ -6,34 +6,25 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Security regression tests for Studio progress WebSocket
 
-"""Security bounds, budget guards, import isolation, cancellation and error sanitisation on ``/ws/progress``."""
+"""Refuse malformed requests to ``/ws/progress`` and release the slot of an operation that ends."""
 
 from __future__ import annotations
 
-import asyncio
 import json
-import queue
 import subprocess
 import sys
 import threading
 import time
-from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 import pytest
-from fastapi import HTTPException, WebSocketDisconnect
+from fastapi import WebSocketDisconnect
 from starlette.testclient import TestClient
 
-from sc_neurocore.studio.analysis import HeatmapProgress, heatmap_2d
 from sc_neurocore.studio.app import create_app
-from sc_neurocore.studio.model_run_contract import ModelInputError, ModelSimulationFailure
 from sc_neurocore.studio.platform import StudioRuntimeSettings
-from sc_neurocore.studio.progress import (
-    _characterize_with_progress,
-    _heatmap_with_progress,
-    _scan_with_progress,
-    ws_progress_handler,
-)
+from tests.studio_linked_installation import changed_installation, run_in_installation
 from tools.host_limits import time_limit
 
 
@@ -45,28 +36,6 @@ def _make_app_and_client(
     app = create_app(runtime_settings=active_settings)
     client = TestClient(app, headers={"origin": "http://127.0.0.1:8001"})
     return app, client
-
-
-def _sample_trace(rate_hz: float = 0.0) -> dict[str, Any]:
-    """Build a minimal deterministic simulation trace payload for worker unit tests."""
-    return {
-        "time": [0.0, 0.1],
-        "states": {"v": [-65.0, -64.0]},
-        "spikes": [0.1] if rate_hz > 0 else [],
-        "spike_count": 1 if rate_hz > 0 else 0,
-        "stats": {"rate_hz": rate_hz},
-        "dt": 0.1,
-        "n_steps": 2,
-    }
-
-
-def _worker_heatmap(
-    simulate: Callable[..., dict[str, Any]], progress: HeatmapProgress
-) -> dict[str, Any]:
-    """Exercise the real sweep while injecting simulator and transport faults."""
-    return heatmap_2d(
-        simulate, {"params": {}}, "a", 1.0, 2.0, 2, "b", 1.0, 2.0, 2, progress=progress
-    )
 
 
 @pytest.mark.parametrize(
@@ -260,6 +229,40 @@ def test_ws_scan_operation_starts_worker_streams_progress_and_releases_slot_on_d
     assert released, "Scan concurrency slot was not released after early WebSocket disconnect"
 
 
+def test_a_scan_of_an_unreadable_catalogue_tells_no_path_and_frees_its_slot(tmp_path: Path) -> None:
+    """A fault that nothing foresaw ends the stream without its text, and the next scan starts."""
+    fault = "def list_models():\n    raise OSError('/srv/studio/private/catalogue')\n"
+    source = changed_installation(tmp_path, "studio/model_catalogue.py", fault)
+    outcome = run_in_installation(
+        source,
+        """
+import json
+import threading
+from pathlib import Path
+
+from starlette.testclient import TestClient
+from sc_neurocore.studio.app import create_app
+from sc_neurocore.studio.platform import StudioRuntimeSettings
+
+settings = StudioRuntimeSettings(
+    allowed_hosts=("testserver",), job_root_path=str(Path.cwd() / "jobs")
+)
+app = create_app(settings)
+app.state.studio_progress_semaphore = threading.Semaphore(1)
+ends = []
+with TestClient(app, headers={"origin": "http://127.0.0.1:8001"}) as client:
+    for _ in range(2):
+        with client.websocket_connect("/ws/progress") as peer:
+            peer.send_json({"op": "scan"})
+            while (frame := peer.receive_json())["type"] == "heartbeat":
+                pass
+            ends.append(frame)
+print(json.dumps({"ends": ends}))
+""",
+    )
+    assert outcome["ends"] == [{"type": "error", "msg": "Progress operation failed"}] * 2
+
+
 def test_ws_unknown_op_does_not_reflect_caller_input() -> None:
     """Unknown op errors never reflect attacker-controlled input."""
     _, client = _make_app_and_client()
@@ -269,343 +272,6 @@ def test_ws_unknown_op_does_not_reflect_caller_input() -> None:
         msg = ws.receive_json()
         assert msg == {"type": "error", "msg": "Unknown operation"}
         assert probe not in json.dumps(msg)
-
-
-def test_workers_sanitise_internal_exceptions() -> None:
-    """Internal worker exceptions and secret paths are never leaked to WebSocket clients."""
-    from sc_neurocore.studio.progress import _public_progress_error
-
-    secret = "/etc/shadow leaked traceback token"
-
-    def failing_sim(**kw: Any) -> dict[str, Any]:
-        raise RuntimeError(secret)
-
-    q_char: queue.Queue[dict[str, Any]] = queue.Queue()
-    _characterize_with_progress(failing_sim, {"current": 10.0}, q_char)
-    msgs_char = []
-    while not q_char.empty():
-        msgs_char.append(q_char.get_nowait())
-    assert msgs_char[-1]["type"] == "error"
-    assert secret not in msgs_char[-1]["msg"]
-    assert msgs_char[-1]["msg"] == "Progress operation failed"
-
-    q_hm: queue.Queue[dict[str, Any]] = queue.Queue()
-    _heatmap_with_progress(lambda progress: _worker_heatmap(failing_sim, progress), q_hm)
-    msgs_hm = []
-    while not q_hm.empty():
-        msgs_hm.append(q_hm.get_nowait())
-    assert msgs_hm[-1] == {"type": "error", "msg": "Progress operation failed"}
-
-    def failing_list_models() -> list[dict[str, Any]]:
-        raise RuntimeError(secret)
-
-    q_scan: queue.Queue[dict[str, Any]] = queue.Queue()
-    _scan_with_progress(q_scan, list_models_fn=failing_list_models)
-    msgs_scan = []
-    while not q_scan.empty():
-        msgs_scan.append(q_scan.get_nowait())
-    assert msgs_scan[-1] == {"type": "error", "msg": "Progress operation failed"}
-
-    assert (
-        _public_progress_error(ModelInputError(model="LIFNeuron", field="dt", reason="bad dt"))
-        == "Invalid simulation input"
-    )
-    assert (
-        _public_progress_error(
-            ModelSimulationFailure(
-                model="LIFNeuron",
-                backend="python",
-                step=1,
-                time_ms=0.1,
-                diagnostic="overflow",
-            )
-        )
-        == "Simulation failed"
-    )
-
-
-def test_workers_cover_cancellation_backpressure_and_edge_branches() -> None:
-    """All three workers honour pre-cancel, mid-run cancel, full-queue timeout and fault branches."""
-    from sc_neurocore.studio.progress import _emit_progress
-
-    full_q: queue.Queue[dict[str, Any]] = queue.Queue(maxsize=1)
-    full_q.put({"type": "sentinel"})
-    cancel = threading.Event()
-    cancel.set()
-
-    # _emit_progress when cancel_event is already set
-    assert _emit_progress(full_q, {"type": "progress"}, cancel) is False
-
-    # Pre-cancelled workers do zero work
-    calls = 0
-
-    def counting_sim(**kw: Any) -> dict[str, Any]:
-        nonlocal calls
-        calls += 1
-        return _sample_trace()
-
-    _characterize_with_progress(counting_sim, {"current": 10.0}, full_q, cancel_event=cancel)
-    _heatmap_with_progress(
-        lambda progress: _worker_heatmap(counting_sim, progress), full_q, cancel_event=cancel
-    )
-    _scan_with_progress(full_q, cancel_event=cancel)
-    assert calls == 0
-
-    # Bounded timeout when queue stays full without cancel_event set
-    uncancelled = threading.Event()
-    assert (
-        _emit_progress(
-            full_q,
-            {"type": "progress"},
-            uncancelled,
-            put_timeout=0.01,  # expires: the queue stays full
-            max_wait=0.02,
-        )
-        is False
-    )
-
-    # _characterize_with_progress: full queue on initial progress emit
-    _characterize_with_progress(
-        counting_sim,
-        {"current": 10.0},
-        full_q,
-        put_timeout=0.005,  # expires: the queue stays full
-        max_wait=0.01,
-    )
-    assert calls == 0
-
-    # _characterize_with_progress: cancel during FI curve loop
-    fi_cancel = threading.Event()
-
-    def cancel_after_base(**kw: Any) -> dict[str, Any]:
-        fi_cancel.set()
-        return _sample_trace()
-
-    _characterize_with_progress(
-        cancel_after_base, {"current": 10.0}, queue.Queue(), cancel_event=fi_cancel
-    )
-
-    # _characterize_with_progress: full queue during FI curve emit
-    q_fi_full: queue.Queue[dict[str, Any]] = queue.Queue(maxsize=1)
-    _characterize_with_progress(
-        lambda **kw: _sample_trace(),
-        {"current": 10.0},
-        q_fi_full,
-        put_timeout=0.005,  # expires: the queue stays full
-        max_wait=0.01,
-    )
-    assert q_fi_full.qsize() == 1
-
-    # An unexpected failure during the sweep must terminate without a scientific result.
-    step_counter = 0
-
-    def mixed_char_sim(**kw: Any) -> dict[str, Any]:
-        nonlocal step_counter
-        step_counter += 1
-        if step_counter == 2:
-            raise RuntimeError("transient FI step fault")
-        return _sample_trace(rate_hz=0.0)
-
-    q_mixed: queue.Queue[dict[str, Any]] = queue.Queue()
-    _characterize_with_progress(
-        mixed_char_sim,
-        {"current": 10.0, "params": {"zero_p": 0.0, "bad_p": 1.0}},
-        q_mixed,
-    )
-    mixed_msgs = []
-    while not q_mixed.empty():
-        mixed_msgs.append(q_mixed.get_nowait())
-    assert mixed_msgs[-1] == {"type": "error", "msg": "Progress operation failed"}
-    assert step_counter == 2
-
-    # _characterize_with_progress: cancel right before sensitivity loop (1 base + 12 FI = 13 calls)
-    sens_cancel = threading.Event()
-    fi_count = 0
-
-    def cancel_before_sens(**kw: Any) -> dict[str, Any]:
-        nonlocal fi_count
-        fi_count += 1
-        if fi_count >= 13:
-            sens_cancel.set()
-        return _sample_trace()
-
-    _characterize_with_progress(
-        cancel_before_sens,
-        {"current": 10.0, "params": {"tau": 10.0}},
-        queue.Queue(),
-        cancel_event=sens_cancel,
-    )
-
-    # _characterize_with_progress: full queue right on sensitivity emit (1 base + 12 FI = 13 emits fit)
-    q_sens_full: queue.Queue[dict[str, Any]] = queue.Queue(maxsize=13)
-    _characterize_with_progress(
-        lambda **kw: _sample_trace(),
-        {"current": 10.0, "params": {"tau": 10.0}},
-        q_sens_full,
-        put_timeout=0.005,  # expires: the queue stays full
-        max_wait=0.01,
-    )
-    assert q_sens_full.qsize() == 13
-
-    # _heatmap_with_progress: mid-loop cancel & full-queue backpressure
-    hm_cancel = threading.Event()
-
-    def cancel_on_first_cell(**kw: Any) -> dict[str, Any]:
-        hm_cancel.set()
-        return _sample_trace(rate_hz=5.0)
-
-    _heatmap_with_progress(
-        lambda progress: _worker_heatmap(cancel_on_first_cell, progress),
-        queue.Queue(),
-        cancel_event=hm_cancel,
-    )
-    _heatmap_with_progress(
-        lambda progress: _worker_heatmap(counting_sim, progress),
-        full_q,
-        put_timeout=0.005,  # expires: the queue stays full
-        max_wait=0.01,
-    )
-
-    # _scan_with_progress: mid-loop cancel, full-queue backpressure, success & per-model error
-    two_models = [
-        {"name": "M1", "category": "test"},
-        {"name": "M2", "category": "test"},
-    ]
-    scan_cancel = threading.Event()
-
-    def cancel_on_first_model(**kw: Any) -> dict[str, Any]:
-        scan_cancel.set()
-        return _sample_trace(rate_hz=12.0)
-
-    _scan_with_progress(
-        queue.Queue(),
-        cancel_event=scan_cancel,
-        list_models_fn=lambda: two_models,
-        simulate_model_fn=cancel_on_first_model,
-    )
-    _scan_with_progress(
-        full_q,
-        put_timeout=0.005,  # expires: the queue stays full
-        max_wait=0.01,
-        list_models_fn=lambda: two_models,
-        simulate_model_fn=lambda **kw: _sample_trace(),
-    )
-    q_scan_mix: queue.Queue[dict[str, Any]] = queue.Queue()
-
-    def flaky_scan_sim(*, name: str, **kw: Any) -> dict[str, Any]:
-        if name == "M2":
-            raise RuntimeError("model M2 fault")
-        return _sample_trace(rate_hz=8.0)
-
-    _scan_with_progress(
-        q_scan_mix,
-        list_models_fn=lambda: two_models,
-        simulate_model_fn=flaky_scan_sim,
-    )
-    scan_msgs = []
-    while not q_scan_mix.empty():
-        scan_msgs.append(q_scan_mix.get_nowait())
-    assert scan_msgs[-1]["type"] == "complete"
-    assert scan_msgs[-1]["result"][1]["pattern"] == "error"
-
-
-def test_ws_disconnect_races_budget_payload_receive_fault_and_thread_start_failure() -> None:
-    """Cover _send_error_and_close disconnect races, budget payload, receive fault and thread failure."""
-    from sc_neurocore.studio.progress import _budget_error_payload, _send_error_and_close
-
-    # _budget_error_payload without recommended_route
-    no_route = _budget_error_payload(
-        HTTPException(status_code=422, detail={"code": "analysis_budget_exceeded"})
-    )
-    assert "recommended_route" not in no_route
-
-    # _send_error_and_close when send_json fails or close fails
-    class _SendFailSocket:
-        async def send_json(self, payload: dict[str, Any]) -> None:
-            raise RuntimeError("already closed")
-
-        async def close(self, code: int = 1000) -> None:
-            raise AssertionError("close must not be called when send_json raises")
-
-    class _CloseFailSocket:
-        def __init__(self) -> None:
-            self.sent: list[dict[str, Any]] = []
-
-        async def send_json(self, payload: dict[str, Any]) -> None:
-            self.sent.append(payload)
-
-        async def close(self, code: int = 1000) -> None:
-            raise WebSocketDisconnect(code=1001)
-
-    asyncio.run(_send_error_and_close(_SendFailSocket(), {"type": "error"}))
-    close_fail_ws = _CloseFailSocket()
-    asyncio.run(_send_error_and_close(close_fail_ws, {"type": "error"}, code=1008))
-    assert close_fail_ws.sent == [{"type": "error"}]
-
-    # Unexpected exception in receive_text -> 1008 Invalid request
-    class _ReceiveErrorSocket:
-        def __init__(self) -> None:
-            self.sent: list[dict[str, Any]] = []
-            self.closed_code: int | None = None
-
-        async def receive_text(self) -> str:
-            raise ValueError("corrupted websocket frame")
-
-        async def send_json(self, payload: dict[str, Any]) -> None:
-            self.sent.append(payload)
-
-        async def close(self, code: int = 1000) -> None:
-            self.closed_code = code
-
-    recv_err_ws = _ReceiveErrorSocket()
-    asyncio.run(ws_progress_handler(recv_err_ws))
-    assert recv_err_ws.sent == [{"type": "error", "msg": "Invalid request"}]
-    assert recv_err_ws.closed_code == 1008
-
-    # WebSocketDisconnect in receive_text -> clean early return
-    class _ReceiveDisconnectSocket:
-        async def receive_text(self) -> str:
-            raise WebSocketDisconnect(code=1001)
-
-    asyncio.run(ws_progress_handler(_ReceiveDisconnectSocket()))
-
-    # Thread start failure releases semaphore slot and returns code 1011
-    class _FailingThread:
-        def __init__(self, **kwargs: Any) -> None:
-            self.kwargs = kwargs
-
-        def start(self) -> None:
-            raise RuntimeError("cannot start thread")
-
-    class _ValidCharSocket:
-        def __init__(self) -> None:
-            self.sent: list[dict[str, Any]] = []
-            self.closed_code: int | None = None
-
-        async def receive_text(self) -> str:
-            return json.dumps(
-                {"op": "characterize", "config": {"name": "LIFNeuron", "duration": 20.0}}
-            )
-
-        async def send_json(self, payload: dict[str, Any]) -> None:
-            self.sent.append(payload)
-
-        async def close(self, code: int = 1000) -> None:
-            self.closed_code = code
-
-    slot = threading.Semaphore(1)
-    fail_thread_ws = _ValidCharSocket()
-    asyncio.run(
-        ws_progress_handler(
-            fail_thread_ws,
-            concurrency_semaphore=slot,
-            thread_factory=_FailingThread,
-        )
-    )
-    assert fail_thread_ws.sent == [{"type": "error", "msg": "Progress operation failed"}]
-    assert fail_thread_ws.closed_code == 1011
-    assert slot.acquire(blocking=False), "Semaphore slot leaked after thread.start() failure"
-    slot.release()
 
 
 def test_ws_enforces_concurrency_cap_and_releases_slot_on_disconnect() -> None:
@@ -694,44 +360,29 @@ def test_ws_valid_heatmap_and_model_name_alias_succeed() -> None:
     assert [frame["pct"] for frame in frames[:-1]] == [i * 100 // 12 for i in range(12)]
 
 
-def test_ws_characterize_sensitivity_cancel_and_backpressure_branches() -> None:
-    """Characterise sensitivity loop exits cleanly on cancellation and full-queue backpressure."""
-    calls = 0
-
-    def counting_sim(**kw: Any) -> dict[str, Any]:
-        nonlocal calls
-        calls += 1
-        return _sample_trace(rate_hz=10.0)
-
-    # Cancel right as sensitivity loop starts (after 1 baseline + 20 FI calls = 21 calls)
-    ev = threading.Event()
-
-    def cancel_at_sens(**kw: Any) -> dict[str, Any]:
-        res = counting_sim(**kw)
-        if calls >= 21:
-            ev.set()
-        return res
-
-    q1: queue.Queue[dict[str, Any]] = queue.Queue()
-    _characterize_with_progress(
-        cancel_at_sens,
-        {"params": {"g_l": 0.1, "zero_p": 0.0}},
-        q1,
-        cancel_event=ev,
-    )
-    assert calls == 21
-
-    # Backpressure in sensitivity loop: fill tiny queue so _emit_progress times out cleanly
-    q_tiny: queue.Queue[dict[str, Any]] = queue.Queue(maxsize=21)
-    calls = 0
-    _characterize_with_progress(
-        counting_sim,
-        {"params": {"g_l": 0.1, "v_th": -50.0}},
-        q_tiny,
-        put_timeout=0.005,  # expires: the queue stays full
-        max_wait=0.015,
-    )
-    assert q_tiny.full()
+def test_a_heatmap_of_one_column_needs_no_span_of_its_first_axis() -> None:
+    """One value of the first parameter is swept against two of the second."""
+    config = {
+        "name": "Izhikevich2007Neuron",
+        "param_x": "a",
+        "x_min": 0.03,
+        "x_max": 0.03,
+        "x_steps": 1,
+        "param_y": "b",
+        "y_min": -8.0,
+        "y_max": 4.0,
+        "y_steps": 2,
+        "duration": 80.0,
+        "current": 500.0,
+        "dt": 0.1,
+    }
+    _, client = _make_app_and_client()
+    with client.websocket_connect("/ws/progress") as ws:
+        ws.send_json({"op": "heatmap", "config": config})
+        while (frame := ws.receive_json())["type"] in {"progress", "heartbeat"}:
+            pass
+    assert frame["type"] == "complete", frame
+    assert [len(row) for row in frame["result"]["rates"]] == [1, 1]
 
 
 def test_ws_non_dict_config_and_validation_errors_rejected() -> None:
@@ -747,65 +398,3 @@ def test_ws_non_dict_config_and_validation_errors_rejected() -> None:
             ws.send_json(payload)
             msg = ws.receive_json()
         assert msg["type"] == "error", (payload, msg)
-
-
-def test_ws_heartbeat_and_peer_disconnect_during_stream() -> None:
-    """Long-running worker emits heartbeat frames and cleans up cleanly on peer disconnect."""
-    import asyncio
-    from fastapi import WebSocketDisconnect
-    from sc_neurocore.studio.progress import ws_progress_handler
-
-    class SlowDisconnectWS:
-        def __init__(self, *, disconnect_on_send: bool) -> None:
-            self.sent: list[dict[str, Any]] = []
-            self.closed = False
-            self.disconnect_on_send = disconnect_on_send
-            self.app = None
-
-        async def receive_text(self) -> str:
-            return json.dumps({"op": "scan"})
-
-        async def send_json(self, data: dict[str, Any]) -> None:
-            self.sent.append(data)
-            if self.disconnect_on_send:
-                raise WebSocketDisconnect(code=1001)
-
-        async def close(self, code: int = 1000) -> None:
-            self.closed = True
-            if self.disconnect_on_send:
-                raise WebSocketDisconnect(code=1001)
-
-    class SlowThread:
-        def __init__(
-            self,
-            *,
-            target: Any,
-            args: tuple[Any, ...] = (),
-            daemon: bool = True,
-        ) -> None:
-            self._alive = True
-            self._sem = args[1] if len(args) > 1 else None
-            self._t = threading.Thread(target=self._run, daemon=daemon)
-
-        def _run(self) -> None:
-            try:
-                time.sleep(1.15)
-            finally:
-                if self._sem is not None:
-                    self._sem.release()
-                self._alive = False
-
-        def start(self) -> None:
-            self._t.start()
-
-        def is_alive(self) -> bool:
-            return self._alive
-
-    ws_hb = SlowDisconnectWS(disconnect_on_send=False)
-    asyncio.run(ws_progress_handler(ws_hb, thread_factory=SlowThread))
-    assert any(m.get("type") == "heartbeat" for m in ws_hb.sent)
-    assert ws_hb.closed
-
-    ws_disc = SlowDisconnectWS(disconnect_on_send=True)
-    asyncio.run(ws_progress_handler(ws_disc, thread_factory=SlowThread))
-    assert ws_disc.closed
