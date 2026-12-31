@@ -163,7 +163,7 @@ for (const initialReply of ["metadata", "refuse"] as const) {
 
 test("a frame from another address, not told who refers to it, still knows the page around it", async ({ page }) => {
   const around = origin.replace("127.0.0.1", "localhost");
-  const query = new URLSearchParams({ catalogue: JSON.stringify(catalogue), reply: "metadata", panel: `${origin}/index.html`, unreferred: "" });
+  const query = new URLSearchParams({ catalogue: JSON.stringify(catalogue), reply: "metadata", "by-number": "", unreferred: "" });
   await page.goto(`${around}/opaque.html?${query.toString()}`);
   await expect(page.frameLocator("iframe").locator("dl")).toContainText(schema.studio_version);
   const child = page.frames().find((frame) => frame.parentFrame() !== null);

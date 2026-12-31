@@ -109,8 +109,9 @@ it.each([["[]", HostApiRefusal], ["null", HostApiRefusal], ['"value"', HostApiRe
 );
 
 it("sends a scientific document of one MiB, counted in bytes, and refuses a longer one", async () => {
-  const most = `{"a":"${"ž".repeat(524_284)}"}`;
-  const refused = submitHostJob("simulate", most.replace("}", " }"), controller.signal).catch((error: unknown) => error);
+  const text = "ž".repeat(524_284);
+  const most = `{"a":"${text}"}`;
+  const refused = submitHostJob("simulate", `{"a":"${text}" }`, controller.signal).catch((error: unknown) => error);
   await delivered();
   expect(sent).toEqual([]);
   expect(await refused).toEqual(new HostApiRefusal("Enter a scientific request object within the one MiB limit."));

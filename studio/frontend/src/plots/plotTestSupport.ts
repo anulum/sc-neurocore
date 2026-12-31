@@ -188,7 +188,7 @@ export function readDrawing(svg: string): Drawing {
   let line = "";
   let start = 0;
   let blank = false;
-  for (const [, closing, kind = "", list = "", content = ""] of svg.matchAll(/<(\/?)(\w+)((?: [\w:-]+="[^"]*")*)\/?>([^<]*)/g)) {
+  for (const [, closing, kind = "", list = "", content = ""] of svg.matchAll(/<(\/?)(\w+)((?: [\w:-]+="[^"]*")*)\s*\/?>([^<]*)/g)) {
     if (closing === "/") {
       if (kind === "clipPath") defining = null;
       if (kind === "g") clip = null;

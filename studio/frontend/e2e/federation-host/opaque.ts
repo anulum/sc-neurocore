@@ -20,7 +20,8 @@ if (panelRoot === null || requests === null || !(allow instanceof HTMLButtonElem
 const panel = document.createElement("iframe");
 panel.title = "Opaque producer panel";
 panel.setAttribute("sandbox", "allow-scripts");
-panel.src = parameters.get("panel") ?? "./index.html";
+// The panel of this fixture, by a path of the page or by the number of the machine: another address for a browser.
+panel.src = parameters.has("by-number") ? `http://127.0.0.1:${location.port}/index.html` : "./index.html";
 if (parameters.has("unreferred")) panel.referrerPolicy = "no-referrer";
 panel.width = "100%";
 panel.height = "800";

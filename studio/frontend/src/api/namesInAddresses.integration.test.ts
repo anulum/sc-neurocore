@@ -137,6 +137,6 @@ describe("a name the service does not know", () => {
     await expect(ask("a?b=1#c%25")).rejects.toMatchObject({ status: refusal });
     // The service has no address with a further part here, and refuses what it does not have.
     await expect(ask("../a")).rejects.toMatchObject({ status: 403 });
-    expect(requests).toEqual(["a%3Fb%3D1%23c%2525", "..%2Fa"].map((part) => address.replace("*", part)));
+    expect(requests).toEqual(["a%3Fb%3D1%23c%2525", "..%2Fa"].map((part) => address.replaceAll("*", part)));
   });
 });
