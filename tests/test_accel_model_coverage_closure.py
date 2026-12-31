@@ -10,7 +10,6 @@
 
 from __future__ import annotations
 
-import importlib
 import math
 from types import ModuleType
 from typing import cast
@@ -29,15 +28,8 @@ from sc_neurocore.accel.go import alpha as go_alpha
 from sc_neurocore.accel.mojo import alpha as mojo_alpha
 
 
-def test_model_backend_inventory_handles_unknown_names(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_model_backend_inventory_handles_unknown_names() -> None:
     """A name that is no backend is not available."""
-
-    def fail_import(_name: str) -> ModuleType:
-        raise ImportError("missing")
-
-    monkeypatch.setattr(importlib, "import_module", fail_import)
     assert iqif.backend_available("unknown") is False
     assert mcculloch_pitts.backend_available("unknown") is False
 

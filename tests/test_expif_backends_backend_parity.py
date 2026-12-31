@@ -10,7 +10,6 @@
 
 from __future__ import annotations
 
-import importlib
 import numpy as np
 import pytest
 import sc_neurocore.neurons.models.expif as expif
@@ -32,26 +31,6 @@ def test_every_acceleration_backend_is_executable() -> None:
     assert expif._ensure_julia_loaded()
     assert expif._ensure_go_loaded()
     assert expif._ensure_mojo_loaded()
-
-
-def test_missing_rust_engine_is_detected_at_import(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Exercise the optional-engine import boundary without leaving module drift."""
-    real_import = importlib.import_module
-
-    def without_engine(name: str, package: str | None = None) -> object:
-        if name == "sc_neurocore_engine":
-            raise ImportError("engine intentionally hidden")
-        return real_import(name, package)
-
-    with monkeypatch.context() as patch:
-        patch.setattr(importlib, "import_module", without_engine)
-        reloaded = importlib.reload(expif)
-        assert reloaded._HAS_RUST is False
-        assert reloaded._EngineExpIFSimulateFn is None
-    importlib.reload(expif)
-    assert expif._HAS_RUST is True
 
 
 @pytest.mark.parametrize(("current", "expected_spikes"), _GOLDENS)

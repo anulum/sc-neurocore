@@ -63,32 +63,3 @@ def test_auto_dispatch_matches_the_public_python_floor() -> None:
 
     np.testing.assert_allclose(actual[0], expected[0], atol=1.0e-9, rtol=0.0)
     assert actual[1] == expected[1]
-
-
-@pytest.mark.parametrize(
-    ("backend", "runtime_attribute"),
-    [
-        ("rust", "_rust_simulate"),
-        ("julia", "_julia_module"),
-        ("go", "_go_lib"),
-        ("mojo", "_mojo_lib"),
-    ],
-)
-def test_runtime_disappearance_fails_closed_without_state_mutation(
-    monkeypatch: pytest.MonkeyPatch, backend: str, runtime_attribute: str
-) -> None:
-    """A retained runtime lost after selection must not commit public state."""
-
-    def report_available(_backend: str) -> bool:
-        return True
-
-    monkeypatch.setattr(implementation, "_backend_available", report_available)
-    monkeypatch.setattr(implementation, runtime_attribute, None)
-    neuron = SCUpwardCrossingRulkovMapNeuron()
-    before = (neuron.x, neuron.y)
-
-    message = f"{backend} SC upward-crossing Rulkov backend is unavailable"
-    with pytest.raises(RuntimeError, match=message):
-        neuron.simulate(1, 0.5, backend=backend)
-
-    assert (neuron.x, neuron.y) == before

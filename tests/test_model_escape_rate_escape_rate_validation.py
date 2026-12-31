@@ -16,6 +16,21 @@ import pytest
 from sc_neurocore.neurons.models.escape_rate import (
     EscapeRateNeuron,
 )
+from tests.studio_linked_installation import changed_installation, run_in_installation
+from pathlib import Path
+
+
+#: Run a batch on a backend and report the refusal and whether the neuron is unchanged.
+_BATCH = """
+import json, sys
+from sc_neurocore.neurons.models import EscapeRateNeuron
+neuron = EscapeRateNeuron(v=-65.0, seed=42)
+before = (neuron.v, neuron.rng_state)
+try:
+    neuron.simulate(10, current=20.0, backend=sys.argv[1])
+except FloatingPointError as error:
+    print(json.dumps({"refused": str(error), "kept": (neuron.v, neuron.rng_state) == before}))
+"""
 
 
 class TestEscapeRateValidation:
@@ -86,41 +101,35 @@ class TestEscapeRateValidation:
             n.step(20.0)
         assert (n.v, n.rng_state) == before
 
-    def test_python_batch_failure_restores_voltage_and_rng(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Python batch failure restores voltage and RNG."""
-        n = EscapeRateNeuron(v=-65.0, seed=42)
-        before = (n.v, n.rng_state)
-        original_step = EscapeRateNeuron.step
-        calls = 0
+    def test_python_batch_failure_restores_voltage_and_rng(self, tmp_path: Path) -> None:
+        """A batch that fails in its second step leaves the voltage and the random state alone.
 
-        def fail_after_one_step(neuron: EscapeRateNeuron, current: float) -> int:
-            nonlocal calls
-            calls += 1
-            if calls == 2:
-                raise FloatingPointError("injected batch failure")
-            return original_step(neuron, current)
+        No accepted parameter lets a later step fail, so the step of this installation does.
+        """
+        fault = """_committed_step = EscapeRateNeuron.step
 
-        monkeypatch.setattr(EscapeRateNeuron, "step", fail_after_one_step)
-        with pytest.raises(FloatingPointError, match="injected batch failure"):
-            n.simulate(10, current=20.0, backend="python")
-        assert (n.v, n.rng_state) == before
 
-    def test_malformed_native_result_is_rejected_before_state_commit(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Malformed native result is rejected before state commit."""
-        from sc_neurocore.accel import escape_rate as backends
+def _step(self, current):
+    if self.v != -65.0:
+        raise FloatingPointError("the second step fails")
+    return _committed_step(self, current)
 
-        n = EscapeRateNeuron(v=-65.0, seed=42)
-        before = (n.v, n.rng_state)
-        monkeypatch.setattr(backends, "_HAS_RUST", True)
-        monkeypatch.setattr(
-            backends,
-            "simulate_rust",
-            lambda *_args: (np.array([123.0]), np.array([1.5]), 123.0, 1.5),
-        )
-        with pytest.raises(FloatingPointError, match="non-binary events"):
-            n.simulate(1, current=20.0, backend="rust")
-        assert (n.v, n.rng_state) == before
+
+EscapeRateNeuron.step = _step
+"""
+        source = changed_installation(tmp_path, "neurons/models/escape_rate.py", fault)
+        answer = run_in_installation(source, _BATCH, "python")
+        assert answer == {"refused": "the second step fails", "kept": True}
+
+    def test_malformed_native_result_is_rejected_before_state_commit(self, tmp_path: Path) -> None:
+        """An engine that returns an event of one and a half changes nothing."""
+        fault = """_HAS_RUST = True
+
+
+def simulate_rust(*_args):
+    return np.array([123.0]), np.array([1.5]), 123.0, 1.5
+"""
+        source = changed_installation(tmp_path, "accel/escape_rate.py", fault)
+        answer = run_in_installation(source, _BATCH, "rust")
+        assert "non-binary events" in answer["refused"]
+        assert answer["kept"] is True

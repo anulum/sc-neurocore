@@ -24,6 +24,7 @@ from sc_neurocore.neurons.models.glif import GLIFNeuron
 def _run(
     backend: str, *, n: int = 4096, current: float = 30.0, **params: float
 ) -> tuple[NDArray[np.float64], int, tuple[float, float, float, float, float, float]]:
+    """Run a fresh neuron and return its trace, its events and its last state."""
     neuron = GLIFNeuron(**params)
     trace, events = neuron.simulate(n, current, backend=backend)
     state = (
@@ -56,6 +57,7 @@ _REGIMES: tuple[dict[str, float], ...] = (
 def test_complete_trace_and_state_parity(
     backend: str, available: Callable[[], bool], tolerance: float, current: float
 ) -> None:
+    """A lane gives the trace, the events and the last state of the Python reference."""
     if not available():
         pytest.skip(f"{backend} GLIF5 backend unavailable")
     expected = _run("python", current=current)
@@ -74,6 +76,7 @@ def test_parameterized_reset_and_threshold_parity(
     tolerance: float,
     parameters: dict[str, float],
 ) -> None:
+    """The parameters of the reset and the threshold reach every lane."""
     if not available():
         pytest.skip(f"{backend} GLIF5 backend unavailable")
     expected = _run("python", n=1024, current=35.0, **parameters)
@@ -85,6 +88,7 @@ def test_parameterized_reset_and_threshold_parity(
 
 
 def test_auto_backend_matches_reference_contract() -> None:
+    """The lane that is chosen automatically gives the results of the Python reference."""
     expected = _run("python")
     actual = _run("auto")
 
@@ -94,19 +98,15 @@ def test_auto_backend_matches_reference_contract() -> None:
 
 @pytest.mark.parametrize("n_steps", [-1, True, 1.5])
 def test_invalid_step_count_is_rejected(n_steps: object) -> None:
+    """A number of steps that is negative or no integer is refused."""
     simulate = cast(Callable[[object, float], object], GLIFNeuron().simulate)
     with pytest.raises(ValueError, match="n_steps"):
         simulate(n_steps, 0.0)
 
 
 def test_invalid_backend_and_current_are_rejected() -> None:
+    """An unknown lane and an infinite current are refused."""
     with pytest.raises(ValueError, match="backend must be"):
         GLIFNeuron().simulate(1, 0.0, backend="cuda")
     with pytest.raises(ValueError, match="current must be finite"):
         GLIFNeuron().simulate(1, np.inf)
-
-
-def test_explicit_unavailable_backend_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(glif, "_HAS_RUST", False)
-    with pytest.raises(RuntimeError, match="rust GLIF5 backend is unavailable"):
-        GLIFNeuron().simulate(1, 0.0, backend="rust")

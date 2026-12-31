@@ -11,7 +11,6 @@
 from __future__ import annotations
 
 import math
-import os
 
 import numpy as np
 import pytest
@@ -144,18 +143,6 @@ class TestConnorStevensMojoParity:
             neuron.simulate(1, 5.0, backend="mojo")
 
         assert (neuron.v, neuron.m, neuron.h, neuron.n, neuron.a, neuron.b) == before
-
-
-def test_requested_mojo_backend_fails_closed_when_library_is_absent(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Report an actionable build command instead of falling back to Python."""
-    monkeypatch.setattr(connor, "_mojo_lib", None)
-    monkeypatch.setattr(connor, "_HAS_MOJO", False)
-    monkeypatch.setattr(os.path, "isfile", lambda _path: False)
-
-    with pytest.raises(RuntimeError, match="libconnor_stevens.so is not built"):
-        ConnorStevensNeuron().simulate(1, 0.0, backend="mojo")
 
 
 def test_unknown_backend_is_rejected() -> None:

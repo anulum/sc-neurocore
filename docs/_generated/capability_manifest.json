@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6157
+    "test_files": 6158
   },
   "documentation": {
     "public_pages": [
@@ -6983,6 +6983,7 @@
       "tests/test_model_zoo_shd_speech_classifier.py",
       "tests/test_model_zoo_visual_cortex_v1.py",
       "tests/test_model_zoo_working_memory_circuit.py",
+      "tests/test_models_on_a_bare_host.py",
       "tests/test_mojo_lane_inventory.py",
       "tests/test_mojo_native_library_isa_guard.py",
       "tests/test_mojo_rk4_neuron_parity.py",
