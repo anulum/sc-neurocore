@@ -86,16 +86,20 @@ class TestSpikeCodec:
         rec = codec.decompress(data, 50, 1)
         np.testing.assert_array_equal(rec, spikes)
 
-    def test_auto_entropy_threshold_selection(self) -> None:
-        """Auto entropy threshold selection."""
-        codec = SpikeCodec(entropy="auto")
-        assert codec._pick_entropy(n_spikes=3, total_bins=100) == "varint"
-        assert codec._pick_entropy(n_spikes=4, total_bins=100) == "huffman"
-
-    def test_explicit_entropy_selection_is_respected(self) -> None:
-        """Explicit entropy selection is respected."""
-        assert SpikeCodec(entropy="varint")._pick_entropy(100, 1000) == "varint"
-        assert SpikeCodec(entropy="huffman")._pick_entropy(1, 100000) == "huffman"
+    @pytest.mark.parametrize("backend", ["python", "auto"])
+    @pytest.mark.parametrize(("spikes", "chosen"), [(3, "varint"), (4, "huffman")])
+    def test_auto_entropy_changes_above_three_spikes_in_a_hundred_bins(
+        self, backend: str, spikes: int, chosen: str
+    ) -> None:
+        """The automatic choice writes the packet of varint up to three percent, else of Huffman."""
+        raster = np.zeros((100, 1), dtype=np.int8)
+        raster[np.arange(spikes) * 7] = 1
+        packets = {
+            entropy: SpikeCodec(entropy=entropy, backend=backend).compress(raster)[0]
+            for entropy in ("auto", "varint", "huffman")
+        }
+        assert packets["varint"] != packets["huffman"]
+        assert packets["auto"] == packets[chosen]
 
     def test_lossy_quantization_reduces_time_dimension(self) -> None:
         """Lossy quantization reduces time dimension."""
@@ -181,5 +185,5 @@ class TestSpikeCodec:
             SpikeCodec(mode="lossy", timing_precision=bad_precision)
         codec = SpikeCodec(mode="lossy", timing_precision=2)
         codec.timing_precision = bad_precision
-        with pytest.raises(ValueError, match="timing_precision"):
-            codec._precision(10)
+        with pytest.raises(ValueError, match="timing_precision must be a positive integer"):
+            codec.compress(np.eye(10, dtype=np.int8))
