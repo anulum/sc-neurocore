@@ -1020,3 +1020,73 @@ def test_wheel_workflows_carry_no_step_for_the_untracked_windows_extension() -> 
     for name in ("publish.yml", "v3-wheels.yml", "v3-engine.yml"):
         text = (_repo_root() / ".github" / "workflows" / name).read_text("utf-8")
         assert "cp312-win_amd64.pyd" not in text, name
+
+
+def _shares_a_cache(step: dict[str, Any]) -> bool:
+    """Say whether one step of a release job can restore files that another run stored.
+
+    Parameters
+    ----------
+    step : dict
+        A step of a workflow job.
+
+    Returns
+    -------
+    bool
+        True for a cache action, for a ``cache`` input that names a package manager, and
+        for the two setup actions that keep a cache unless they are told not to.
+    """
+    action = str(step.get("uses", "")).split("@")[0]
+    inputs = step.get("with", {})
+    if action.startswith("actions/cache") or "cache" in action.rsplit("/", 1)[-1]:
+        return True
+    if action == "actions/setup-go":
+        return inputs.get("cache") is not False
+    if action == "actions/setup-node":
+        return "cache" in inputs or inputs.get("package-manager-cache") is not False
+    return inputs.get("cache", False) is not False or bool(inputs.get("cache-from"))
+
+
+@pytest.mark.parametrize("name", ["publish.yml", "release-build.yml", "release.yml", "docker.yml"])
+def test_released_files_are_built_without_a_shared_cache(name: str) -> None:
+    """No job that builds or publishes a released file restores what another run stored.
+
+    Parameters
+    ----------
+    name : str
+        Workflow that builds or publishes released files.
+    """
+    offenders = [
+        f"{job_name}: {step['uses']}"
+        for job_name, job in _named_workflow(name)["jobs"].items()
+        for step in job.get("steps", [])
+        if "uses" in step and _shares_a_cache(step)
+    ]
+    assert offenders == []
+
+
+@pytest.mark.parametrize(
+    ("step", "shared"),
+    [
+        ({"uses": "actions/setup-node@0", "with": {"node-version": "26.15.1"}}, True),
+        ({"uses": "actions/setup-node@0", "with": {"cache": "npm"}}, True),
+        ({"uses": "actions/setup-node@0", "with": {"package-manager-cache": False}}, False),
+        ({"uses": "actions/setup-go@0", "with": {"go-version": "1.27.5"}}, True),
+        ({"uses": "actions/setup-go@0", "with": {"cache": False}}, False),
+        ({"uses": "actions/setup-python@0", "with": {"cache": "pip"}}, True),
+        ({"uses": "actions/setup-python@0"}, False),
+        ({"uses": "actions/cache/restore@0"}, True),
+        ({"uses": "docker/build-push-action@0", "with": {"cache-from": "type=gha"}}, True),
+    ],
+)
+def test_the_cache_scan_recognises_a_shared_cache(step: dict[str, Any], shared: bool) -> None:
+    """The scan finds the stated and the automatic caches of the actions in use.
+
+    Parameters
+    ----------
+    step : dict
+        A workflow step.
+    shared : bool
+        Whether the step can restore files of another run.
+    """
+    assert _shares_a_cache(step) is shared

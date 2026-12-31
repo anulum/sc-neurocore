@@ -74,6 +74,7 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.27.5"
+          cache: false
 
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # stable
         with:
@@ -117,8 +118,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26.15.1"
-          cache: npm
-          cache-dependency-path: studio/frontend/package-lock.json
+          package-manager-cache: false
 
       - name: Install verified npm
         uses: ./.github/actions/setup-npm
@@ -401,8 +401,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26.15.1"
-          cache: npm
-          cache-dependency-path: studio/frontend/package-lock.json
+          package-manager-cache: false
 
       - name: Install verified npm
         uses: ./.github/actions/setup-npm
