@@ -28,6 +28,7 @@ jobs:
   build-wheels:
     name: Build wheel (${{ matrix.os }}, ${{ matrix.python-version }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
@@ -165,6 +166,7 @@ jobs:
     name: Test wheel (${{ matrix.os }}, ${{ matrix.python-version }})
     needs: [build-wheels, build-linux-wheels]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:

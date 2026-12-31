@@ -46,6 +46,7 @@ jobs:
     needs: [build-and-verify]
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.publish }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     permissions:
       contents: write
     steps:

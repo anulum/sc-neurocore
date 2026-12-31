@@ -291,9 +291,9 @@ def test_a_matrix_reference_resolves_by_the_key_it_names(repo: Path) -> None:
     _edit(
         repo,
         STALE,
-        "    runs-on: ubuntu-24.04\n" + STEPS,
+        STEPS,
         (
-            "    runs-on: ubuntu-24.04\n    strategy:\n      matrix:\n        python: ['3.12.15']\n"
+            "    strategy:\n      matrix:\n        python: ['3.12.15']\n"
             + STEPS
             + "      - uses: actions/setup-python@v6\n        with:\n"
             + "          python-version: ${{ matrix.python }}\n"

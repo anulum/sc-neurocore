@@ -123,6 +123,7 @@ jobs:
     # Without a release tag both jobs above are skipped; when one of them fails, nothing is deployed.
     if: ${{ !cancelled() && !contains(needs.*.result, 'failure') }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 300
     permissions:
       contents: read
     steps:
@@ -262,6 +263,7 @@ jobs:
     needs: build-docs
     if: ${{ !cancelled() && needs.build-docs.result == 'success' }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     permissions:
       pages: write
       id-token: write

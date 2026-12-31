@@ -105,6 +105,7 @@ jobs:
     # Skip on release-tag pushes; the round-trip belongs to source changes.
     if: github.event_name != 'push' || github.ref_type != 'tag'
     runs-on: ubuntu-24.04
+    timeout-minutes: 240
     permissions:
       contents: read
     steps:

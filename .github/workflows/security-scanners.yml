@@ -97,6 +97,7 @@ jobs:
   security-scanner-manifest:
     name: Build CI Security Packet
     runs-on: ubuntu-24.04
+    timeout-minutes: 120
     steps:
       - name: Harden the runner (audit egress)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
@@ -221,6 +222,7 @@ jobs:
     name: Nightly Cargo Fuzz
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.include_scheduled_jobs)
     runs-on: ubuntu-24.04
+    timeout-minutes: 240
     steps:
       - name: Harden the runner (audit egress)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
@@ -261,6 +263,7 @@ jobs:
     name: Nightly Benchmark Regression
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.include_scheduled_jobs)
     runs-on: ubuntu-24.04
+    timeout-minutes: 240
     steps:
       - name: Harden the runner (audit egress)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7252
+expected_file_count = 7253
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -1347,6 +1347,10 @@ rationale = "Contract of the hosted Vivado checks, with an elaboration of the AD
 [[file]]
 path = "tests/test_tools/test_withdrawn_sources.py"
 rationale = "Holds the register of withdrawn native sources to its decisions and its form."
+
+[[file]]
+path = "tests/test_tools/test_workflow_job_time_limits.py"
+rationale = "Every hosted workflow job must state how long it may run."
 
 [[file]]
 path = "tests/test_uvm_gen/test_uvm_gen_formal_run.py"

@@ -27,6 +27,7 @@ jobs:
   test-inventory:
     name: Test Inventory Audit
     runs-on: ubuntu-24.04
+    timeout-minutes: 120
     needs: [hdl-toolchain]
     permissions:
       contents: read

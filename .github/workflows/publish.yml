@@ -28,6 +28,7 @@ concurrency:
 jobs:
   security-sweep:
     runs-on: ubuntu-24.04
+    timeout-minutes: 240
     permissions:
       contents: read
     steps:
@@ -95,6 +96,7 @@ jobs:
   build-python-dist:
     needs: [build-engine-wheels]
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     permissions:
       contents: read
     steps:
@@ -222,6 +224,7 @@ jobs:
     if: github.event_name != 'workflow_dispatch' || github.event.inputs.publish == 'true'
     needs: [build-python-dist, security-sweep]
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     environment: pypi
     permissions:
       id-token: write
@@ -241,6 +244,7 @@ jobs:
 
   build-engine-wheels:
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
     permissions:
       contents: read
     env:
@@ -282,6 +286,7 @@ jobs:
 
   build-engine-linux-arm:
     runs-on: ubuntu-24.04
+    timeout-minutes: 120
     permissions:
       contents: read
     env:
@@ -325,6 +330,7 @@ jobs:
   smoke-engine-wheels:
     needs: [build-engine-wheels, build-engine-linux-arm, build-python-dist]
     runs-on: ${{ matrix.target.runner }}
+    timeout-minutes: 60
     permissions:
       contents: read
     strategy:
@@ -454,6 +460,7 @@ jobs:
     if: github.event_name != 'workflow_dispatch' || github.event.inputs.publish == 'true'
     needs: [smoke-engine-wheels, security-sweep]
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     environment: pypi
     permissions:
       id-token: write
@@ -481,6 +488,7 @@ jobs:
   dry-run-crate:
     if: github.event_name == 'workflow_dispatch' && github.event.inputs.publish != 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     permissions:
       contents: read
     env:
@@ -505,6 +513,7 @@ jobs:
     if: github.event_name != 'workflow_dispatch' || github.event.inputs.publish == 'true'
     needs: [publish-python-pypi, security-sweep]
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     environment: crates-io
     permissions:
       contents: read

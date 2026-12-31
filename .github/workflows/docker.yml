@@ -40,6 +40,7 @@ jobs:
   alias-image:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.alias_from != '' && inputs.alias_to != '' }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     permissions:
       packages: write
     steps:
@@ -78,6 +79,7 @@ jobs:
   build-push:
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.alias_from == '' || inputs.alias_to == '' }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 120
     env:
       # Only a dispatched run with an image_tag adds that tag; "true" or "false" for the metadata step.
       DISPATCHED_TAG_ENABLED: ${{ github.event_name == 'workflow_dispatch' && inputs.image_tag != '' }}

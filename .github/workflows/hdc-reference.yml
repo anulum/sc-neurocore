@@ -18,6 +18,7 @@ permissions:
 jobs:
   reference:
     runs-on: ubuntu-24.04
+    timeout-minutes: 120
     env:
       SC_NEUROCORE_REQUIRE_TORCHHD: "1"
       SC_NEUROCORE_PERF: "1"

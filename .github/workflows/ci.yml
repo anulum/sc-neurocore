@@ -52,6 +52,7 @@ env:
 jobs:
   lint:
     runs-on: ubuntu-24.04
+    timeout-minutes: 120
     steps:
       - name: Harden the runner (audit egress)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
@@ -423,6 +424,7 @@ jobs:
 
   frontend:
     runs-on: ubuntu-24.04
+    timeout-minutes: 240
     needs: [hdl-toolchain, test-engine-wheels]
     outputs:
       coverage-base: ${{ steps.coverage-policy.outputs.base }}
@@ -4198,6 +4200,7 @@ jobs:
 
   test-training:
     runs-on: ubuntu-24.04
+    timeout-minutes: 120
     steps:
       - name: Harden the runner (audit egress)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
@@ -4389,6 +4392,7 @@ jobs:
   test-optics-extra:
     needs: [test-engine-wheels]
     runs-on: ubuntu-24.04
+    timeout-minutes: 120
     env:
       PYTHONPATH: "src:."
     steps:
@@ -4454,6 +4458,7 @@ jobs:
     name: Test optional extra (${{ matrix.name }})
     needs: [test-engine-wheels]
     runs-on: ubuntu-24.04
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
@@ -4677,6 +4682,7 @@ jobs:
 
   spdx-guard:
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - name: Harden the runner (audit egress)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
@@ -4881,6 +4887,7 @@ jobs:
 
   build:
     runs-on: ubuntu-24.04
+    timeout-minutes: 120
     if: ${{ !cancelled() }}
     needs:
       - lint
