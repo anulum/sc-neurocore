@@ -4,9 +4,9 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Focused photonic export and optimizer fallback coverage
+# SC-NeuroCore — Export of a photonic layout and annealing without the engine
 
-"""Close optional GDS export and pure-Python annealing behavior branches."""
+"""A layout is exported with every component, and the Python annealing keeps to its limits."""
 
 from __future__ import annotations
 

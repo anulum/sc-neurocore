@@ -1170,7 +1170,7 @@ path = "tests/test_mlir_emitter.py"
 rationale = "MLIR text of the emitter and the bundle that a CIRCT tool completes."
 
 [[file]]
-path = "tests/test_neuron_descriptor_coverage_closure.py"
+path = "tests/test_descriptor_and_equation_refusals.py"
 rationale = "Refusals of stochastic thresholds, equation neurons and the descriptor generator."
 
 [[file]]
@@ -6821,7 +6821,7 @@ path = "tools/spdx_header_audit.py"
 rationale = "Tracked source provenance audit, owned modifications and upstream licence metadata."
 
 [[file]]
-path = "tests/test_accel_model_coverage_closure.py"
+path = "tests/test_model_backend_result_contracts.py"
 rationale = "Maintained acceleration facade error classification and source admission regression contracts."
 
 [[file]]
@@ -26129,7 +26129,7 @@ path = "tests/test_optimizer/test_sc_optimizer_engine_design.py"
 rationale = "The annealing search reports a design that can be built, with the engine and without it."
 
 [[file]]
-path = "tests/test_optics_optimizer_coverage_closure.py"
+path = "tests/test_photonic_layout_and_annealing.py"
 rationale = "Export a layout through the optional GDS library and search designs in Python."
 
 [[file]]
@@ -26169,7 +26169,7 @@ path = "tests/test_debug/test_sc_scope_analysis.py"
 rationale = "Contracts for live analyser windows and layer error budgets."
 
 [[file]]
-path = "tests/test_aggregate_coverage_closure.py"
+path = "tests/test_guidance_module_selection.py"
 rationale = "Check that an importable guidance module still needs an explicit endpoint."
 
 [[file]]
@@ -26625,7 +26625,7 @@ path = "tests/test_wong_wang_accel_dispatch_contracts.py"
 rationale = "The dispatcher tests of the Wong-Wang model are documented."
 
 [[file]]
-path = "tests/test_accel_coverage_closure.py"
+path = "tests/test_rate_unit_backend_refusals.py"
 rationale = "The backend boundary tests of the accelerators are documented."
 
 [[file]]

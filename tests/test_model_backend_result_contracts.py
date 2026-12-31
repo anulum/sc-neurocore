@@ -4,9 +4,9 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Focused accelerator model and language-facade coverage
+# SC-NeuroCore — Results and requests that the compiled model backends refuse
 
-"""Close remaining accelerator model, loader, and language-facade branches."""
+"""A backend result that is damaged, and a request that does not fit, are refused by name."""
 
 from __future__ import annotations
 

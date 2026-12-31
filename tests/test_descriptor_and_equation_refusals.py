@@ -4,9 +4,9 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Focused neuron descriptor defensive-contract coverage
+# SC-NeuroCore — Refusals of stochastic equations, model descriptors and reference traces
 
-"""Close defensive neuron, descriptor, and trace-loader behavior branches."""
+"""Stochastic equations, model descriptors and reference traces refuse what contradicts them."""
 
 from __future__ import annotations
 
