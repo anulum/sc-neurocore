@@ -199,33 +199,6 @@ export default function SimulationPlot() {
   }
 
   /**
-   * Zoom the trace's time axis about the pointer.
-   *
-   * @param e - The wheel event.
-   */
-  function handleWheel(e: React.WheelEvent) {
-    if (activeTab !== "trace" || !result || !e.deltaY) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const width = rect.width - PLOT_LEFT - PLOT_RIGHT;
-    const offset = e.clientX - rect.left - PLOT_LEFT;
-    if (width <= 0 || offset < 0 || offset > width) return;
-    const z = zoomRef.current;
-    const time = result.time;
-    const left = isNaN(z.xMin) ? time[0] : z.xMin;
-    const right = isNaN(z.xMax) ? time.at(-1) : z.xMax;
-    if (left === undefined || right === undefined || right <= left) return;
-    const anchor = left + (right - left) * (offset / width);
-    const factor = e.deltaY > 0 ? 1.2 : 0.8;
-    const min = anchor + (left - anchor) * factor;
-    const max = anchor + (right - anchor) * factor;
-    if (!Number.isFinite(max - min) || max - min < result.dt) return;
-    e.preventDefault();
-    z.xMin = min;
-    z.xMax = max;
-    clearInteractionAndDraw();
-  }
-
-  /**
    * Begin a pan, but only when the view is already zoomed.
    *
    * @param e - The press.
@@ -328,10 +301,17 @@ export default function SimulationPlot() {
       Math.floor(rect.height),
       window.devicePixelRatio || 1,
     );
-    if (prepared === null) return;
-    const { ctx, frame } = prepared;
     // Which view is drawn decides what the canvas says to a screen reader.
     const drewTrace = ((): boolean => {
+    if (prepared === null) {
+      // An old bitmap would still expose the previous time axis in the smaller panel.
+      canvas.width = 0;
+      canvas.height = 0;
+      canvas.style.width = "100%";
+      canvas.style.height = "100%";
+      return false;
+    }
+    const { ctx, frame } = prepared;
 
     // Each view is a function in `../plots`; this chooses one. A view with no
     // result of its own draws nothing and shows its empty state instead: it
@@ -401,22 +381,68 @@ export default function SimulationPlot() {
       drawIsiHistogramView(ctx, frame, result);
       return false;
     }
-    drawTraceView(ctx, frame, result, {
+    return drawTraceView(ctx, frame, result, {
       crosshair: crosshairRef.current,
       importedTrace,
       zoom: zoomRef.current,
     });
-    return true;
     })();
+    // Hit testing follows the drawing, including the space its legend and spike raster need.
+    // Leave wheel events to the scroll container until there is a time axis again.
+    const inactive = prepared === null || (activeTab === "trace" && !drewTrace);
+    canvas.style.pointerEvents = inactive ? "none" : "";
+    if (inactive) clearInteraction();
     setTraceShown((shown) => (shown === drewTrace ? shown : drewTrace));
     // The render timing spec reads this mark: a new result's trace was drawn.
     if (drewTrace && markedResultRef.current !== result) {
       markedResultRef.current = result;
       markRender("trace-drawn");
     }
-  }, [result, activeTab, emptyGuidance, fiResult, bifResult, sensResult, precResult, heatmapResult, compareResult, nullclineResult, freqResult, staResult, charResult, multiResults, importedTrace, networkResult]);
+  }, [clearInteraction, result, activeTab, emptyGuidance, fiResult, bifResult, sensResult, precResult, heatmapResult, compareResult, nullclineResult, freqResult, staResult, charResult, multiResults, importedTrace, networkResult]);
 
   useEffect(draw, [draw]);
+
+  /**
+   * Listen on the canvas itself so that an accepted zoom can cancel the browser scroll.
+   *
+   * @param canvas - The drawing surface just mounted for these controls.
+   * @returns Cleanup for this canvas and this run.
+   */
+  const watchCanvas = useCallback((canvas: HTMLCanvasElement) => {
+    canvasRef.current = canvas;
+    /**
+     * Zoom the trace's time axis about the pointer.
+     *
+     * @param e - The wheel event.
+     */
+    function handleWheel(e: WheelEvent) {
+      if (activeTab !== "trace" || !result || !e.deltaY) return;
+      const rect = canvas.getBoundingClientRect();
+      const width = rect.width - PLOT_LEFT - PLOT_RIGHT;
+      const offset = e.clientX - rect.left - PLOT_LEFT;
+      if (width <= 0 || offset < 0 || offset > width) return;
+      const z = zoomRef.current;
+      const time = result.time;
+      const left = isNaN(z.xMin) ? time[0] : z.xMin;
+      const right = isNaN(z.xMax) ? time.at(-1) : z.xMax;
+      if (left === undefined || right === undefined || right <= left) return;
+      const anchor = left + (right - left) * (offset / width);
+      const factor = e.deltaY > 0 ? 1.2 : 0.8;
+      const min = anchor + (left - anchor) * factor;
+      const max = anchor + (right - anchor) * factor;
+      if (!Number.isFinite(max - min) || max - min < result.dt) return;
+      e.preventDefault();
+      z.xMin = min;
+      z.xMax = max;
+      clearInteraction();
+      draw();
+    }
+    canvas.addEventListener("wheel", handleWheel, { passive: false });
+    return () => {
+      canvas.removeEventListener("wheel", handleWheel);
+      canvasRef.current = null;
+    };
+  }, [activeTab, clearInteraction, draw, result]);
 
   const resizedRef = useRef(draw);
   useEffect(() => {
@@ -515,13 +541,12 @@ export default function SimulationPlot() {
             {contract !== null && <MetricContractNote contract={contract} />}
           </div>
         )}
-        <canvas ref={canvasRef}
+        <canvas ref={watchCanvas}
           role="img"
           aria-label={emptyGuidance !== null
             ? emptyViewDescription(activeTab, emptyGuidance)
             : plotDescription(panelTitle(activeTab), result, traceShown, viewDescription?.sentence ?? null)}
           onClick={handleCanvasClick}
-          onWheel={handleWheel}
           onMouseDown={handleMouseDown}
           onMouseMove={handleMouseMove}
           onMouseUp={handleMouseUp}

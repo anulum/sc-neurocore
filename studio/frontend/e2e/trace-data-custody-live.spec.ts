@@ -12,6 +12,7 @@ import { readFileSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { CompareResponse, SimulateResponse } from "../src/api/types";
 import { parseStudioJson } from "../src/studioJson";
+import { checkTraceViewport } from "./traceViewport";
 
 /**
  * Download an export through its actual toolbar action.
@@ -502,6 +503,11 @@ test("the plot fills its panel when a notice above the workspace comes and goes"
 });
 
 test("a zoomed trace and its spikes end at the edges of their panels", { tag: "@installed-journey:trace-zoom" }, async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  page.on("console", message => {
+    if (message.type() === "error") errors.push(message.text());
+  });
   await page.addInitScript(() => {
     window.localStorage.setItem("sc-studio-onboarding-dismissed", "true");
   });
@@ -564,4 +570,6 @@ test("a zoomed trace and its spikes end at the edges of their panels", { tag: "@
   const panned = await coloured();
   expect(shown(panned)).toBe(true);
   expect(panned.past).toEqual(none);
+  await checkTraceViewport(page);
+  expect(errors).toEqual([]);
 });

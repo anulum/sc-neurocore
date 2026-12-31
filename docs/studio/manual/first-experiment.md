@@ -50,8 +50,9 @@ result to investigate, not an automatic software failure.
 
 ## Read the trace
 
-- Scroll inside the time axis to zoom around the sample under the pointer. Drag a zoomed trace to pan. Double-click to reset the time range.
+- Scroll inside the time axis to zoom around the sample under the pointer. The page stays in place during a zoom. Drag a zoomed trace to pan. Double-click to reset the time range.
 - Use the crosshair to inspect samples.
+- If you shrink the panel until the trace disappears, the pointer reading clears and any drag ends. The wheel can scroll the page. Enlarge the panel to see the same time interval again.
 - Open **Data table** for a text/table representation of the displayed result.
 - Check which variables are recorded and whether raw traces are included.
 

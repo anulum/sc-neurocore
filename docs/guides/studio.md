@@ -582,7 +582,8 @@ The main view shows:
 - **Current injection** subplot showing the input protocol
 - **Spike raster** with red tick marks
 - **Zoom/pan**: mouse wheel zooms the time axis centred on cursor, drag to pan,
-  double-click to reset; the name of the time axis says which part is shown
+  double-click to reset. The time axis names the interval on display. If the
+  plot becomes too small to draw, the interval stays fixed until the trace fits again.
 - **Crosshair cursor** with the time and the step of the sample and the value of
   each variable, small ones with three significant digits
 - **Axis labels**: time in ms, the states by name or by the unit a run declares

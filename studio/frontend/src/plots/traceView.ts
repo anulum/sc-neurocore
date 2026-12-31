@@ -122,13 +122,14 @@ export interface TraceViewOptions {
  * @param frame - Where the view may draw.
  * @param result - The run to draw.
  * @param options - Zoom, crosshair and any overlaid trace.
+ * @returns Whether the trace and its time axis fit and were drawn.
  */
 export function drawTraceView(
   ctx: CanvasRenderingContext2D,
   frame: PlotFrame,
   result: SimulateResponse,
   options: TraceViewOptions,
-): void {
+): boolean {
   const { zoom, crosshair } = options;
   const time = result.time;
   const vars = Object.keys(result.states);
@@ -167,7 +168,7 @@ export function drawTraceView(
   const currentH = 40;
   const statesTop = frame.top + legendHeight(ctx, frame, legend);
   const voltH = frame.height - statesTop - currentH - rasterH - gap * 2 - frame.bottom;
-  if (voltH < 30) return;
+  if (voltH < 30) return false;
   writeLegend(ctx, frame, legend);
 
   const groups = traceAxisGroups(result.states);
@@ -272,4 +273,5 @@ export function drawTraceView(
     ctx.beginPath(); ctx.moveTo(cx, statesTop); ctx.lineTo(cx, frame.height - frame.bottom); ctx.stroke();
     ctx.setLineDash([]);
   }
+  return true;
 }
