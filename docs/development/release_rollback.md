@@ -27,7 +27,7 @@ channel is only missing.
 
 - **A channel is missing and the published artefacts are good.** Re-run the failed jobs of that tag run. The uploads
   are idempotent: both PyPI steps skip files PyPI already holds (`skip-existing`), and the crate job skips a version
-  that crates.io already lists. Choose *Re-run failed jobs*, because it keeps the files that the run has built. A
+  that crates.io already lists with the checksum of the same source. Choose *Re-run failed jobs*, because it keeps the files that the run has built. A
   full re-run builds them again and stops when a new file differs from the one PyPI holds under its name
   (`tools/pypi_release_digests.py`). A missing GitHub Release can also be published from the tag by dispatching
   `release.yml` with `tag` set to the release tag and `publish` set to true.

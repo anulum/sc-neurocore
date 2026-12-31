@@ -110,7 +110,10 @@ def test_no_upload_skips_a_file_whose_bytes_were_not_compared() -> None:
         assert "if" not in compared[0] and not compared[0].get("continue-on-error")
 
 
-_CRATE_STATUS = "python3 tools/crates_io_release_status.py engine/Cargo.toml"
+_CRATE_STATUS = (
+    "python3 tools/crates_io_release_status.py engine/Cargo.toml --packages target/package"
+)
+_CRATE_PACK = "cargo package --manifest-path engine/Cargo.toml --locked --no-verify"
 
 
 def test_crates_publish_skips_existing_engine_version_before_upload() -> None:
@@ -227,7 +230,9 @@ def test_both_crate_jobs_query_the_registry_through_one_tool() -> None:
     jobs = _workflow()["jobs"]
     dry_run, publish = _run_text(jobs["dry-run-crate"]), _run_text(jobs["publish-crate"])
     assert _CRATE_STATUS in dry_run and _CRATE_STATUS in publish
+    assert dry_run.index(_CRATE_PACK) < dry_run.index(_CRATE_STATUS)
     assert dry_run.index(_CRATE_STATUS) < dry_run.index("cargo publish")
+    assert publish.index(_CRATE_PACK) < publish.index(_CRATE_STATUS)
 
 
 def test_no_workflow_queries_the_crates_registry_by_hand() -> None:
@@ -799,7 +804,8 @@ def test_unpublished_dispatch_runs_the_full_crate_verify_build() -> None:
     )
     commands = _run_text(dry_run)
     assert "cargo publish --manifest-path engine/Cargo.toml --dry-run --locked" in commands
-    assert "--no-verify" not in commands
+    published = [line for line in commands.splitlines() if "cargo publish" in line]
+    assert published and not any("--no-verify" in line for line in published)
     assert "--dry-run" not in _run_text(jobs["publish-crate"])
 
 

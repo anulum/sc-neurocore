@@ -511,7 +511,9 @@ jobs:
         with:
           toolchain: "1.101.0"
       - name: Query crates.io for this engine release as the publish job does
-        run: python3 tools/crates_io_release_status.py engine/Cargo.toml
+        run: |
+          cargo package --manifest-path engine/Cargo.toml --locked --no-verify
+          python3 tools/crates_io_release_status.py engine/Cargo.toml --packages target/package
       - name: Verify the crate as crates.io would build it
         run: cargo publish --manifest-path engine/Cargo.toml --dry-run --locked
 
@@ -536,7 +538,9 @@ jobs:
           toolchain: "1.101.0"
       - name: Publish to crates.io
         run: |
-          STATUS="$(python3 tools/crates_io_release_status.py engine/Cargo.toml)"
+          # Packed only for its checksum: a version that crates.io lists already must be this one.
+          cargo package --manifest-path engine/Cargo.toml --locked --no-verify
+          STATUS="$(python3 tools/crates_io_release_status.py engine/Cargo.toml --packages target/package)"
           case "$STATUS" in
             published)
               echo "The engine crate version already exists on crates.io; skipping publish."

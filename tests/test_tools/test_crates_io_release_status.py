@@ -16,7 +16,9 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+import hashlib
 import http.server
+import json
 import socket
 from pathlib import Path
 import subprocess
@@ -199,6 +201,62 @@ def test_the_command_fails_without_a_status_when_it_cannot_decide(
     captured = capsys.readouterr()
     assert captured.out == ""
     assert "crates.io release status unavailable" in captured.err
+
+
+@pytest.fixture
+def packed(tmp_path: Path) -> Path:
+    """Write a manifest of a crate and the file that ``cargo package`` names for it."""
+    (tmp_path / "Cargo.toml").write_text('[package]\nname = "demo"\nversion = "1.2.0"\n', "utf-8")
+    (tmp_path / "demo-1.2.0.crate").write_bytes(b"packed sources")
+    return tmp_path
+
+
+def _record(content: bytes) -> bytes:
+    """Return the record of a version whose crate holds the given bytes."""
+    return json.dumps({"version": {"checksum": hashlib.sha256(content).hexdigest()}}).encode()
+
+
+def test_a_listed_version_with_the_same_bytes_counts_as_published(
+    packed: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The interrupted release goes on when crates.io holds exactly this crate."""
+    with registry(200, _record(b"packed sources")) as (api, _):
+        command = [str(packed / "Cargo.toml"), "--api", api, "--packages", str(packed)]
+        assert main(command) == 0
+    assert capsys.readouterr().out == "published\n"
+
+
+@pytest.mark.parametrize(
+    ("record", "reason"),
+    [
+        (_record(b"other sources"), "this source gives"),
+        (b'{"version": {"num": "1.2.0"}}', "names no checksum"),
+        (b"{}", "names no checksum"),
+        (b"<html>", "Expecting value"),
+    ],
+    ids=["other-sources", "no-checksum", "no-version", "no-json"],
+)
+def test_a_listed_version_that_is_not_this_crate_stops_the_publication(
+    packed: Path, capsys: pytest.CaptureFixture[str], record: bytes, reason: str
+) -> None:
+    """The same version with other bytes, or a record that cannot tell, gives no status."""
+    with registry(200, record) as (api, _):
+        command = [str(packed / "Cargo.toml"), "--api", api, "--packages", str(packed)]
+        assert main(command) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert reason in captured.err
+
+
+def test_a_version_that_crates_io_does_not_list_needs_no_packed_crate(
+    packed: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """There is nothing to compare before the first upload."""
+    (packed / "demo-1.2.0.crate").unlink()
+    with registry(404) as (api, _):
+        command = [str(packed / "Cargo.toml"), "--api", api, "--packages", str(packed)]
+        assert main(command) == 0
+    assert capsys.readouterr().out == "unpublished\n"
 
 
 def test_the_script_runs_as_the_workflow_calls_it() -> None:
