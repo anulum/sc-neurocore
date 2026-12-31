@@ -14,25 +14,18 @@ import ast
 import re
 from pathlib import Path
 
-from tools.ci_workflow_inventory import ci_job, ci_job_text
+from tools.ci_workflow_inventory import ci_job
+from tools.focused_coverage import read_table
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def test_ci_enforces_exact_neuron_graph_coverage_on_the_primary_leg() -> None:
-    """Keep the focused NIR graph gate exact and isolated from global omits."""
-    workflow = ci_job_text("test")
-    step = workflow.split("- name: NIR graph exact coverage", maxsplit=1)[1].split(
-        "- name: Upload test results", maxsplit=1
-    )[0]
-
-    # The `primary` flag marks the one leg that also runs the aggregate coverage.
-    assert "&& matrix.primary }}" in step
-    assert "COVERAGE_FILE=.coverage-nir-graph" in step
-    assert "--rcfile=/dev/null --branch" in step
-    assert "--include='src/sc_neurocore/nir_bridge/neuron_graph*.py'" in step
-    assert "-m pytest tests/test_nir_bridge -q" in step
-    assert "--fail-under=100 --show-missing" in step
+def test_the_neuron_graph_has_a_focused_gate_without_exclusions() -> None:
+    """The gate reads no settings, so neither an exclusion nor an omitted file applies to it."""
+    (gate,) = (gate for gate in read_table() if gate.name == "NIR graph")
+    assert gate.sources == ("src/sc_neurocore/nir_bridge/neuron_graph*.py",)
+    assert gate.tests == ("tests/test_nir_bridge",)
+    assert gate.settings == ""
 
 
 def test_framework_profiles_require_installed_real_boundaries_and_no_skips() -> None:

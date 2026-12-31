@@ -211,6 +211,20 @@ A red batch does not stop the batches behind it, so one run shows every red test
 of a shard. The focused gates of that shard run as well, and the check of the
 joined coverage reports its gaps also when a shard is red.
 
+A focused gate measures a few source files with their own tests and wants every
+statement and branch of them. `tools/focused_coverage.toml` lists such gates with
+the shard that runs each one, and `tools/focused_coverage.py` runs them. Add a
+gate there, not as a step of the workflow. Run the gates of one shard, or check
+the table alone, from the repository root:
+
+```bash
+python tools/focused_coverage.py --shard 3 --shard-count 8 --work "$(mktemp -d)"
+python tools/focused_coverage.py --shard-count 8
+```
+
+The length of the main CI workflow is recorded in
+`tests/test_tools/test_focused_coverage.py` and may only fall.
+
 Inspect a shard without running tests or replacing existing coverage data:
 
 ```bash

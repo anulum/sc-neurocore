@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7273
+expected_file_count = 7275
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -1349,6 +1349,10 @@ path = "tests/test_tools/test_downloads_are_not_piped_into_a_shell.py"
 rationale = "Every tracked script, container and workflow is searched for a download that goes through a pipe into a shell."
 
 [[file]]
+path = "tests/test_tools/test_focused_coverage.py"
+rationale = "The focused coverage gates run on a small project, and the table of the repository is held to its files."
+
+[[file]]
 path = "tests/test_tools/test_fpga_cost_records.py"
 rationale = "The costs of the estimates follow from their records, and each measured design is estimated again."
 
@@ -2647,6 +2651,10 @@ rationale = "Ratchet that holds the docstring findings of each Python file."
 [[file]]
 path = "tools/engine_wheel_smoke.py"
 rationale = "Short check of an installed engine wheel."
+
+[[file]]
+path = "tools/focused_coverage.py"
+rationale = "Runs the focused coverage gates of a hosted shard from their table."
 
 [[file]]
 path = "tools/folded_network_resources.py"

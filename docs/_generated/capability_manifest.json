@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6175
+    "test_files": 6176
   },
   "documentation": {
     "public_pages": [
@@ -9091,6 +9091,7 @@
       "tests/test_tools/test_extract_orca_params_cli_and_main.py",
       "tests/test_tools/test_extract_orca_params_extract_parse.py",
       "tests/test_tools/test_extract_orca_params_fail_closed.py",
+      "tests/test_tools/test_focused_coverage.py",
       "tests/test_tools/test_formal_assertion_enables.py",
       "tests/test_tools/test_formal_execution_accounting.py",
       "tests/test_tools/test_formal_external_evidence.py",

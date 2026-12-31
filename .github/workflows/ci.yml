@@ -1922,32 +1922,6 @@ jobs:
         shell: bash
         run: bash .github/scripts/test-previous-engines.sh
 
-      - name: Studio population graph exact coverage
-        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 7 }}
-        shell: bash
-        env:
-          COVERAGE_RCFILE: ${{ github.workspace }}/tests/studio_graph.coveragerc
-          COVERAGE_FILE: ${{ runner.temp }}/studio-graph/.coverage
-          OPENBLAS_NUM_THREADS: "1"
-          OMP_NUM_THREADS: "1"
-        run: |
-          mkdir -p "$RUNNER_TEMP/studio-graph"
-          python -m coverage run -m pytest --no-cov -q \
-            tests/test_studio_network_execution.py \
-            tests/test_studio_network_graph_spec.py \
-            tests/test_studio_graph_model_contract.py \
-            tests/test_studio_network_graph_envelopes.py \
-            tests/test_studio_network_graph_input_contracts.py \
-            tests/test_studio_network_interchange_fidelity.py \
-            tests/test_studio_network_canvas_validation.py \
-            tests/test_studio_network_canvas_graph_simulation.py \
-            tests/test_studio_graph_validation_locations.py \
-            tests/test_studio_graph_id_boundary.py \
-            tests/test_studio_network_canvas_nir.py
-          for module in network_execution.py network_graph.py network_graph_spec.py; do
-            python -m coverage report --include="src/sc_neurocore/studio/$module" --fail-under=100
-          done
-
       - name: Studio hosted job API and worker exact coverage
         # Shard 7 finished fastest among the successful coverage jobs.
         if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 7 }}
@@ -2346,19 +2320,6 @@ jobs:
             ${{ runner.temp }}/studio-design-routes/coverage.json
           retention-days: 7
 
-      - name: NIR graph exact coverage
-        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.primary }}
-        shell: bash
-        run: |
-          COVERAGE_FILE=.coverage-nir-graph python -m coverage run \
-            --rcfile=/dev/null --branch \
-            --include='src/sc_neurocore/nir_bridge/neuron_graph*.py' \
-            -m pytest tests/test_nir_bridge -q
-          COVERAGE_FILE=.coverage-nir-graph python -m coverage report \
-            --rcfile=/dev/null \
-            --include='src/sc_neurocore/nir_bridge/neuron_graph*.py' \
-            --fail-under=100 --show-missing
-
       - name: Studio fitting route and worker coverage
         if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 6 }}
         shell: bash
@@ -2571,6 +2532,16 @@ jobs:
         shell: bash
         run: PYTHONPATH=src:bridge:research python -m pytest --import-mode=importlib research/tests/ -v
 
+      - name: Focused coverage gates of this shard
+        # tools/focused_coverage.toml lists them; a red gate does not stop the gates behind it.
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage }}
+        env:
+          OPENBLAS_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "1"
+        run: >-
+          python tools/focused_coverage.py --shard "${{ matrix.shard-index }}"
+          --shard-count "$SCN_CI_SHARD_COUNT" --work "$RUNNER_TEMP/focused-coverage"
+
       - name: Bioware exact coverage
         if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.primary }}
         shell: bash
@@ -2582,28 +2553,6 @@ jobs:
           COVERAGE_FILE=.coverage-bioware python -m coverage report \
             --rcfile=/dev/null \
             --include='src/sc_neurocore/bioware/*.py' \
-            --fail-under=100 --show-missing
-
-      - name: Autonomous-learning bridge exact coverage
-        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 3 }}
-        shell: bash
-        run: |
-          export COVERAGE_FILE="$PWD/.coverage-learning"
-          export COVERAGE_RCFILE="$PWD/tests/learning_bridge.coveragerc"
-          python -m coverage run -m pytest tests/test_native/test_learning_bridge_*.py -q
-          python -m coverage combine
-          python -m coverage report
-
-      - name: Hierarchical partitioner exact coverage
-        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 3 }}
-        shell: bash
-        run: |
-          export COVERAGE_FILE="$PWD/.coverage-hierarchical-partitioner"
-          export COVERAGE_RCFILE="$PWD/tests/hierarchical_partitioner.coveragerc"
-          python -m coverage run -m pytest tests/test_chiplet/test_hierarchical_partitioner_*.py -q
-          python -m coverage combine
-          python -m coverage report \
-            --include='src/sc_neurocore/chiplet/hierarchical*.py' \
             --fail-under=100 --show-missing
 
       - name: Studio distribution build coverage
@@ -2960,54 +2909,6 @@ jobs:
           include-hidden-files: true
           retention-days: 7
 
-      - name: Studio workspace review statement and branch coverage
-        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 2 }}
-        shell: bash
-        env:
-          COVERAGE_FILE: ${{ runner.temp }}/studio-workspace-review/.coverage
-          COVERAGE_RCFILE: ${{ github.workspace }}/tests/studio_workspace_review.coveragerc
-          OPENBLAS_NUM_THREADS: "1"
-          OMP_NUM_THREADS: "1"
-        run: |
-          namespace="$RUNNER_TEMP/studio-workspace-review"
-          mkdir -p "$namespace"
-          python -m coverage run -m pytest --no-cov -q --durations=5 \
-            tests/test_studio_workspace_review.py \
-            tests/test_studio_workspace_review_refusals.py \
-            tests/test_studio_workspace_review_restart.py \
-            tests/test_studio_workspace_review_storage.py \
-            tests/test_studio_workspace_review_changed_state.py \
-            tests/test_studio_workspace_review_submission.py \
-            --basetemp="$namespace/pytest"
-          python tools/coverage_inputs.py --parallel "$COVERAGE_FILE"
-          python -m coverage combine
-          python -m coverage report
-
-      - name: Hardware catalogue exact coverage
-        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 2 }}
-        env:
-          COVERAGE_FILE: .coverage-studio-hardware-catalogue
-        run: |
-          python -m pytest tests/test_studio_hardware_catalogue.py \
-            tests/test_studio_synthesis_target_profiles.py \
-            tests/test_studio_hardware_catalogue_routes.py -q \
-            --cov --cov-config=tests/studio_hardware_catalogue.coveragerc \
-            --cov-report=term-missing --cov-fail-under=100
-
-      - name: Candidate dimensional admission exact coverage
-        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 2 }}
-        env:
-          COVERAGE_FILE: .coverage-studio-candidate-units
-        run: |
-          python -m pytest tests/test_studio_candidate_units.py \
-            tests/test_studio_candidate_unit_expressions.py \
-            tests/test_studio_candidate_unit_functions.py \
-            tests/test_studio_candidate_unit_values.py \
-            tests/test_equation_units_runtime.py \
-            tests/test_studio_candidate_api_refusals.py -q \
-            --cov --cov-config=tests/studio_candidate_units.coveragerc \
-            --cov-report=term-missing --cov-fail-under=100
-
       - name: Candidate jobs and storage custody exact coverage
         if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 2 }}
         shell: bash
@@ -3069,73 +2970,6 @@ jobs:
           path: ${{ runner.temp }}/studio-candidate-jobs
           include-hidden-files: true
           retention-days: 7
-
-      - name: Studio policy exact coverage
-        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 2 }}
-        shell: bash
-        run: |
-          COVERAGE_FILE=.coverage-studio-policy python -m coverage run \
-            --rcfile=/dev/null --branch \
-            --include='src/sc_neurocore/studio/platform/policy*.py' \
-            -m pytest tests/test_studio_policy_*.py tests/test_studio_audit_log_waiting.py -q
-          COVERAGE_FILE=.coverage-studio-policy python -m coverage report \
-            --rcfile=/dev/null \
-            --include='src/sc_neurocore/studio/platform/policy*.py' \
-            --fail-under=100 --show-missing
-
-      - name: Studio jobs exact coverage
-        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 2 }}
-        shell: bash
-        run: |
-          COVERAGE_FILE=.coverage-studio-jobs python -m pytest \
-            -W error::ResourceWarning -W error::pytest.PytestUnraisableExceptionWarning \
-            tests/test_studio_jobs*.py \
-            tests/test_studio_scratch_job_root.py \
-            tests/test_studio_training_config_storage.py \
-            tests/test_studio_training_weight_route_failures.py \
-            tests/test_studio_training_weight_validation_refusals.py \
-            tests/test_studio_event_manifest_corruption.py \
-            tests/test_studio_storage_worker_grant_process.py \
-            tests/test_studio_recordings.py \
-            tests/test_studio_recordings_isolated.py \
-            tests/test_studio_worker_limits.py -q \
-            --cov --cov-config=tests/studio_jobs.coveragerc \
-            --cov-branch --cov-report=term-missing
-
-      - name: Studio evidence input limits exact coverage
-        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 2 }}
-        shell: bash
-        run: |
-          COVERAGE_FILE=.coverage-studio-evidence-limits python -m coverage run \
-            --rcfile=/dev/null --branch \
-            --include='src/sc_neurocore/studio/platform/evidence_limits.py' \
-            -m pytest tests/test_studio_evidence_limits.py -q
-          COVERAGE_FILE=.coverage-studio-evidence-limits python -m coverage report \
-            --rcfile=/dev/null \
-            --include='src/sc_neurocore/studio/platform/evidence_limits.py' \
-            --fail-under=100 --show-missing
-
-      - name: Studio evidence process exact coverage
-        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 2 }}
-        shell: bash
-        run: |
-          COVERAGE_FILE=.coverage-studio-evidence-process python -m pytest \
-            tests/test_studio_evidence_seed_faults.py \
-            tests/test_studio_evidence_process.py \
-            tests/test_studio_app_policy_and_audit_audit_log_status.py \
-            tests/test_studio_audit_quarantine_routes.py \
-            tests/test_studio_audit_route_failures.py \
-            tests/test_studio_endpoints_freq.py \
-            tests/test_studio_model_compile_formats.py \
-            tests/test_studio_evidence_bundle_routes.py \
-            tests/test_studio_catalogue_drive_defaults.py \
-            tests/test_studio_sweep_span_refusals.py \
-            tests/test_studio_full_job_queue.py \
-            tests/test_studio_workspace_project_identity.py \
-            tests/test_studio_evidence_record_refusals.py \
-            tests/test_studio_endpoints_sensitivity.py -q \
-            --cov --cov-config=tests/studio_evidence_process.coveragerc \
-            --cov-branch --cov-report=term-missing
 
       - name: Studio evidence and recording raw branch coverage
         if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 6 }}
@@ -3235,192 +3069,6 @@ jobs:
             ${{ runner.temp }}/studio-raw-branches/*/cases.xml
             ${{ runner.temp }}/studio-raw-branches/*.json
           retention-days: 7
-
-      - name: Nagumo-Sato and SC adaptive-map exact coverage and backend parity
-        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 4 }}
-        shell: bash
-        run: |
-          COVERAGE_FILE=.coverage-nagumo-sc-map python -m coverage run \
-            --rcfile=/dev/null --branch \
-            --include='src/sc_neurocore/neurons/models/nagumo_sato_map_neuron.py,src/sc_neurocore/neurons/models/sc_adaptive_threshold_map_neuron.py'\
-            -m pytest tests/test_model_nagumo_sato_map_neuron.py \
-              tests/test_reference_nagumo_sato_map.py \
-              tests/test_nagumo_sato_map_backends.py \
-              tests/test_model_sc_adaptive_threshold_map_neuron.py \
-              tests/test_sc_adaptive_threshold_map_backends.py \
-              tests/test_model_kilinc_bhatt_map_neuron.py \
-              tests/test_kilinc_bhatt_map_backends.py -q
-          COVERAGE_FILE=.coverage-nagumo-sc-map python -m coverage report \
-            --rcfile=/dev/null \
-            --include='src/sc_neurocore/neurons/models/nagumo_sato_map_neuron.py,src/sc_neurocore/neurons/models/sc_adaptive_threshold_map_neuron.py'\
-            --fail-under=100 --show-missing
-
-      - name: Ih exact coverage and backend parity
-        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 3 }}
-        shell: bash
-        run: |
-          COVERAGE_FILE=.coverage-ih python -m coverage run \
-            --rcfile=/dev/null --branch \
-            --include='src/sc_neurocore/neurons/models/ih_neuron.py' \
-            -m pytest tests/test_model_ih_neuron.py \
-              tests/test_ih_neuron_backends.py -q
-          COVERAGE_FILE=.coverage-ih python -m coverage report \
-            --rcfile=/dev/null \
-            --include='src/sc_neurocore/neurons/models/ih_neuron.py' \
-            --fail-under=100 --show-missing
-
-      - name: PersistentNa exact coverage and backend parity
-        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 3 }}
-        shell: bash
-        run: |
-          COVERAGE_FILE=.coverage-persistent-na python -m coverage run \
-            --rcfile=/dev/null --branch \
-            --include='src/sc_neurocore/neurons/models/persistent_na_neuron.py' \
-            -m pytest tests/test_model_persistent_na_neuron.py \
-              tests/test_persistent_na_neuron_backends.py -q
-          COVERAGE_FILE=.coverage-persistent-na python -m coverage report \
-            --rcfile=/dev/null \
-            --include='src/sc_neurocore/neurons/models/persistent_na_neuron.py' \
-            --fail-under=100 --show-missing
-
-      - name: NMDA exact coverage and backend parity
-        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 3 }}
-        shell: bash
-        run: |
-          COVERAGE_FILE=.coverage-nmda python -m coverage run \
-            --rcfile=/dev/null --branch \
-            --include='src/sc_neurocore/neurons/models/nmda_neuron.py' \
-            -m pytest tests/test_model_nmda_neuron.py \
-              tests/test_nmda_neuron_backends.py -q
-          COVERAGE_FILE=.coverage-nmda python -m coverage report \
-            --rcfile=/dev/null \
-            --include='src/sc_neurocore/neurons/models/nmda_neuron.py' \
-            --fail-under=100 --show-missing
-
-      - name: SK exact coverage and backend parity
-        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 3 }}
-        shell: bash
-        run: |
-          COVERAGE_FILE=.coverage-sk python -m coverage run \
-            --rcfile=/dev/null --branch \
-            --include='src/sc_neurocore/neurons/models/sk_neuron.py' \
-            -m pytest tests/test_model_sk_neuron.py \
-              tests/test_sk_neuron_backends.py -q
-          COVERAGE_FILE=.coverage-sk python -m coverage report \
-            --rcfile=/dev/null \
-            --include='src/sc_neurocore/neurons/models/sk_neuron.py' \
-            --fail-under=100 --show-missing
-
-      - name: TTypeCa exact coverage and backend parity
-        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 3 }}
-        shell: bash
-        run: |
-          COVERAGE_FILE=.coverage-ttype-ca python -m coverage run \
-            --rcfile=/dev/null --branch \
-            --include='src/sc_neurocore/neurons/models/ttype_ca_neuron.py' \
-            -m pytest tests/test_model_ttype_ca_neuron.py \
-              tests/test_ttype_ca_neuron_backends.py -q
-          COVERAGE_FILE=.coverage-ttype-ca python -m coverage report \
-            --rcfile=/dev/null \
-            --include='src/sc_neurocore/neurons/models/ttype_ca_neuron.py' \
-            --fail-under=100 --show-missing
-
-      - name: GLM exact coverage and backend parity
-        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 4 }}
-        shell: bash
-        run: |
-          COVERAGE_FILE=.coverage-glm python -m coverage run \
-            --rcfile=/dev/null --branch \
-            --include='src/sc_neurocore/neurons/models/glm_neuron.py' \
-            -m pytest tests/test_model_glm_neuron_glm_atomicity.py \
-              tests/test_model_glm_neuron_glm_analytical.py \
-              tests/test_model_glm_neuron_glm_dynamics.py \
-              tests/test_model_glm_neuron_glm_isolation.py \
-              tests/test_model_glm_neuron_glm_parameters.py \
-              tests/test_model_glm_neuron_glm_performance.py \
-              tests/test_model_glm_neuron_glm_pipeline.py \
-              tests/test_glm_neuron_backends.py -q
-          COVERAGE_FILE=.coverage-glm python -m coverage report \
-            --rcfile=/dev/null \
-            --include='src/sc_neurocore/neurons/models/glm_neuron.py' \
-            --fail-under=100 --show-missing
-
-      - name: MainenSejnowski exact coverage and backend parity
-        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 4 }}
-        shell: bash
-        run: |
-          COVERAGE_FILE=.coverage-mainen python -m coverage run \
-            --rcfile=/dev/null --branch \
-            --include='src/sc_neurocore/neurons/models/mainen_sejnowski.py' \
-            -m pytest tests/test_model_mainen_sejnowski_ms_atomicity.py \
-              tests/test_model_mainen_sejnowski_ms_analytical.py \
-              tests/test_model_mainen_sejnowski_ms_dynamics.py \
-              tests/test_model_mainen_sejnowski_ms_isolation.py \
-              tests/test_model_mainen_sejnowski_ms_performance.py \
-              tests/test_model_mainen_sejnowski_ms_pipeline.py \
-              tests/test_mainen_sejnowski_backends.py -q
-          COVERAGE_FILE=.coverage-mainen python -m coverage report \
-            --rcfile=/dev/null \
-            --include='src/sc_neurocore/neurons/models/mainen_sejnowski.py' \
-            --fail-under=100 --show-missing
-
-      - name: TwoCompartmentLIF exact coverage and backend parity
-        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 4 }}
-        shell: bash
-        run: |
-          COVERAGE_FILE=.coverage-tc-lif python -m coverage run \
-            --rcfile=/dev/null --branch \
-            --include='src/sc_neurocore/neurons/models/tc_lif.py,src/sc_neurocore/neurons/models/sc_leaky_tc_lif.py,src/sc_neurocore/neurons/models/sc_exponential_tc_lif.py'\
-            -m pytest tests/test_model_tc_lif_atomicity.py \
-              tests/test_model_sc_leaky_tc_lif.py \
-              tests/test_model_sc_exponential_tc_lif.py \
-              tests/test_model_tc_lif_tclif_performance.py \
-              tests/test_model_tc_lif_tcliffi.py \
-              tests/test_model_tc_lif_tclif_steady_state.py \
-              tests/test_model_tc_lif_tclif_pipeline.py \
-              tests/test_model_tc_lif_tclif_compartmental_coupling.py \
-              tests/test_model_tc_lif_tclif_isolation.py \
-              tests/test_model_tc_lif_tclif_parameters.py \
-              tests/test_tc_lif_backends.py -q
-          COVERAGE_FILE=.coverage-tc-lif python -m coverage report \
-            --rcfile=/dev/null \
-            --include='src/sc_neurocore/neurons/models/tc_lif.py,src/sc_neurocore/neurons/models/sc_leaky_tc_lif.py,src/sc_neurocore/neurons/models/sc_exponential_tc_lif.py'\
-            --fail-under=100 --show-missing
-
-      - name: ParallelSpiking exact coverage and backend parity
-        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 4 }}
-        shell: bash
-        run: |
-          COVERAGE_FILE=.coverage-psn python -m coverage run \
-            --rcfile=/dev/null --branch \
-            --include='src/sc_neurocore/neurons/models/psn.py,src/sc_neurocore/neurons/models/sc_resetting_psn.py' \
-            -m pytest tests/test_model_psn_atomicity.py \
-              tests/test_model_sc_resetting_psn.py \
-              tests/test_model_psn_parallel_spiking_neuron.py \
-              tests/test_model_psn_psn_edge_cases.py \
-              tests/test_model_psn_psn_custom_kernel.py \
-              tests/test_model_psn_psn_performance.py \
-              tests/test_model_psn_psn_isolation.py \
-              tests/test_model_psn_psn_pipeline.py \
-              tests/test_model_psn_psn_scoring.py \
-              tests/test_psn_backends.py -q
-          COVERAGE_FILE=.coverage-psn python -m coverage report \
-            --rcfile=/dev/null \
-            --include='src/sc_neurocore/neurons/models/psn.py,src/sc_neurocore/neurons/models/sc_resetting_psn.py' \
-            --fail-under=100 --show-missing
-
-      - name: HDC exact coverage
-        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 4 }}
-        shell: bash
-        run: |
-          COVERAGE_FILE=.coverage-hdc python -m coverage run \
-            --rcfile=/dev/null --branch \
-            --include='src/sc_neurocore/hdc/base.py,src/sc_neurocore/hdc/classifier.py,src/sc_neurocore/hdc/__init__.py'\
-            -m pytest tests/test_hdc/ -q
-          COVERAGE_FILE=.coverage-hdc python -m coverage report \
-            --rcfile=/dev/null \
-            --include='src/sc_neurocore/hdc/base.py,src/sc_neurocore/hdc/classifier.py,src/sc_neurocore/hdc/__init__.py'\
-            --fail-under=100 --show-missing
 
       - name: Prepare the real unsupported interpreter for Lapicque refusal checks
         if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 5 }}

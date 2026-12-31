@@ -21,7 +21,7 @@ from sc_neurocore._native import learning_bridge as bridge
 from sc_neurocore._native import learning_runtime
 from tests.studio_linked_installation import REPOSITORY, run_in_installation
 from tests.studio_reduced_interpreter import reduced_interpreter
-from tools.ci_workflow_inventory import ci_job_text
+from tools.focused_coverage import read_table
 
 
 def test_facade_preserves_historical_public_identity() -> None:
@@ -236,10 +236,9 @@ def test_facade_private_loader_aliases_runtime() -> None:
 
 def test_ci_enforces_exact_learning_bridge_coverage() -> None:
     """The hosted run keeps every statement and branch of the bridge measured, children included."""
-    workflow = ci_job_text("test")
-    assert "Autonomous-learning bridge exact coverage" in workflow
-    assert 'COVERAGE_RCFILE="$PWD/tests/learning_bridge.coveragerc"' in workflow
-    assert "-m pytest tests/test_native/test_learning_bridge_*.py -q" in workflow
+    (gate,) = (gate for gate in read_table() if gate.name == "Autonomous-learning bridge")
+    assert gate.settings == "tests/learning_bridge.coveragerc"
+    assert gate.tests == ("tests/test_native/test_learning_bridge_*.py",)
     settings = ConfigParser()
     settings.read(REPOSITORY / "tests" / "learning_bridge.coveragerc")
     assert settings["run"]["patch"] == "subprocess"

@@ -1,0 +1,263 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Table of the focused coverage gates
+#
+# Each gate wants 100 % of the statements and branches of its sources from its own tests.
+# tools/focused_coverage.py runs the gates of one hosted shard; without `settings` it
+# measures `sources` with branches and leaves nothing out.
+
+[[gate]]
+name = "NIR graph"
+shard = 1
+sources = ["src/sc_neurocore/nir_bridge/neuron_graph*.py"]
+tests = ["tests/test_nir_bridge"]
+
+[[gate]]
+name = "Studio workspace review"
+shard = 2
+settings = "tests/studio_workspace_review.coveragerc"
+tests = [
+    "tests/test_studio_workspace_review.py",
+    "tests/test_studio_workspace_review_refusals.py",
+    "tests/test_studio_workspace_review_restart.py",
+    "tests/test_studio_workspace_review_storage.py",
+    "tests/test_studio_workspace_review_changed_state.py",
+    "tests/test_studio_workspace_review_submission.py",
+]
+
+[[gate]]
+name = "Studio hardware catalogue"
+shard = 2
+settings = "tests/studio_hardware_catalogue.coveragerc"
+tests = [
+    "tests/test_studio_hardware_catalogue.py",
+    "tests/test_studio_synthesis_target_profiles.py",
+    "tests/test_studio_hardware_catalogue_routes.py",
+]
+
+[[gate]]
+name = "Studio candidate units"
+shard = 2
+settings = "tests/studio_candidate_units.coveragerc"
+tests = [
+    "tests/test_studio_candidate_units.py",
+    "tests/test_studio_candidate_unit_expressions.py",
+    "tests/test_studio_candidate_unit_functions.py",
+    "tests/test_studio_candidate_unit_values.py",
+    "tests/test_equation_units_runtime.py",
+    "tests/test_studio_candidate_api_refusals.py",
+]
+
+[[gate]]
+name = "Studio policy"
+shard = 2
+sources = ["src/sc_neurocore/studio/platform/policy*.py"]
+tests = ["tests/test_studio_policy_*.py", "tests/test_studio_audit_log_waiting.py"]
+
+[[gate]]
+name = "Studio jobs"
+shard = 2
+settings = "tests/studio_jobs.coveragerc"
+options = ["-W", "error::ResourceWarning"]
+tests = [
+    "tests/test_studio_jobs*.py",
+    "tests/test_studio_scratch_job_root.py",
+    "tests/test_studio_training_config_storage.py",
+    "tests/test_studio_training_weight_route_failures.py",
+    "tests/test_studio_training_weight_validation_refusals.py",
+    "tests/test_studio_event_manifest_corruption.py",
+    "tests/test_studio_storage_worker_grant_process.py",
+    "tests/test_studio_recordings.py",
+    "tests/test_studio_recordings_isolated.py",
+    "tests/test_studio_worker_limits.py",
+]
+
+[[gate]]
+name = "Studio evidence input limits"
+shard = 2
+sources = ["src/sc_neurocore/studio/platform/evidence_limits.py"]
+tests = ["tests/test_studio_evidence_limits.py"]
+
+[[gate]]
+name = "Studio evidence process"
+shard = 2
+settings = "tests/studio_evidence_process.coveragerc"
+tests = [
+    "tests/test_studio_evidence_seed_faults.py",
+    "tests/test_studio_evidence_process.py",
+    "tests/test_studio_app_policy_and_audit_audit_log_status.py",
+    "tests/test_studio_audit_quarantine_routes.py",
+    "tests/test_studio_audit_route_failures.py",
+    "tests/test_studio_endpoints_freq.py",
+    "tests/test_studio_model_compile_formats.py",
+    "tests/test_studio_evidence_bundle_routes.py",
+    "tests/test_studio_catalogue_drive_defaults.py",
+    "tests/test_studio_sweep_span_refusals.py",
+    "tests/test_studio_full_job_queue.py",
+    "tests/test_studio_workspace_project_identity.py",
+    "tests/test_studio_evidence_record_refusals.py",
+    "tests/test_studio_endpoints_sensitivity.py",
+]
+
+[[gate]]
+name = "Autonomous-learning bridge"
+shard = 3
+settings = "tests/learning_bridge.coveragerc"
+tests = ["tests/test_native/test_learning_bridge_*.py"]
+
+[[gate]]
+name = "Hierarchical partitioner"
+shard = 3
+settings = "tests/hierarchical_partitioner.coveragerc"
+sources = ["src/sc_neurocore/chiplet/hierarchical*.py"]
+tests = ["tests/test_chiplet/test_hierarchical_partitioner_*.py"]
+
+[[gate]]
+name = "Ih"
+shard = 3
+sources = ["src/sc_neurocore/neurons/models/ih_neuron.py"]
+tests = ["tests/test_model_ih_neuron.py", "tests/test_ih_neuron_backends.py"]
+
+[[gate]]
+name = "PersistentNa"
+shard = 3
+sources = ["src/sc_neurocore/neurons/models/persistent_na_neuron.py"]
+tests = ["tests/test_model_persistent_na_neuron.py", "tests/test_persistent_na_neuron_backends.py"]
+
+[[gate]]
+name = "NMDA"
+shard = 3
+sources = ["src/sc_neurocore/neurons/models/nmda_neuron.py"]
+tests = ["tests/test_model_nmda_neuron.py", "tests/test_nmda_neuron_backends.py"]
+
+[[gate]]
+name = "SK"
+shard = 3
+sources = ["src/sc_neurocore/neurons/models/sk_neuron.py"]
+tests = ["tests/test_model_sk_neuron.py", "tests/test_sk_neuron_backends.py"]
+
+[[gate]]
+name = "TTypeCa"
+shard = 3
+sources = ["src/sc_neurocore/neurons/models/ttype_ca_neuron.py"]
+tests = ["tests/test_model_ttype_ca_neuron.py", "tests/test_ttype_ca_neuron_backends.py"]
+
+[[gate]]
+name = "Nagumo-Sato and SC adaptive maps"
+shard = 4
+sources = [
+    "src/sc_neurocore/neurons/models/nagumo_sato_map_neuron.py",
+    "src/sc_neurocore/neurons/models/sc_adaptive_threshold_map_neuron.py",
+]
+tests = [
+    "tests/test_model_nagumo_sato_map_neuron.py",
+    "tests/test_reference_nagumo_sato_map.py",
+    "tests/test_nagumo_sato_map_backends.py",
+    "tests/test_model_sc_adaptive_threshold_map_neuron.py",
+    "tests/test_sc_adaptive_threshold_map_backends.py",
+    "tests/test_model_kilinc_bhatt_map_neuron.py",
+    "tests/test_kilinc_bhatt_map_backends.py",
+]
+
+[[gate]]
+name = "GLM"
+shard = 4
+sources = ["src/sc_neurocore/neurons/models/glm_neuron.py"]
+tests = [
+    "tests/test_model_glm_neuron_glm_atomicity.py",
+    "tests/test_model_glm_neuron_glm_analytical.py",
+    "tests/test_model_glm_neuron_glm_dynamics.py",
+    "tests/test_model_glm_neuron_glm_isolation.py",
+    "tests/test_model_glm_neuron_glm_parameters.py",
+    "tests/test_model_glm_neuron_glm_performance.py",
+    "tests/test_model_glm_neuron_glm_pipeline.py",
+    "tests/test_glm_neuron_backends.py",
+]
+
+[[gate]]
+name = "MainenSejnowski"
+shard = 4
+sources = ["src/sc_neurocore/neurons/models/mainen_sejnowski.py"]
+tests = [
+    "tests/test_model_mainen_sejnowski_ms_atomicity.py",
+    "tests/test_model_mainen_sejnowski_ms_analytical.py",
+    "tests/test_model_mainen_sejnowski_ms_dynamics.py",
+    "tests/test_model_mainen_sejnowski_ms_isolation.py",
+    "tests/test_model_mainen_sejnowski_ms_performance.py",
+    "tests/test_model_mainen_sejnowski_ms_pipeline.py",
+    "tests/test_mainen_sejnowski_backends.py",
+]
+
+[[gate]]
+name = "TwoCompartmentLIF"
+shard = 4
+sources = [
+    "src/sc_neurocore/neurons/models/tc_lif.py",
+    "src/sc_neurocore/neurons/models/sc_leaky_tc_lif.py",
+    "src/sc_neurocore/neurons/models/sc_exponential_tc_lif.py",
+]
+tests = [
+    "tests/test_model_tc_lif_atomicity.py",
+    "tests/test_model_sc_leaky_tc_lif.py",
+    "tests/test_model_sc_exponential_tc_lif.py",
+    "tests/test_model_tc_lif_tclif_performance.py",
+    "tests/test_model_tc_lif_tcliffi.py",
+    "tests/test_model_tc_lif_tclif_steady_state.py",
+    "tests/test_model_tc_lif_tclif_pipeline.py",
+    "tests/test_model_tc_lif_tclif_compartmental_coupling.py",
+    "tests/test_model_tc_lif_tclif_isolation.py",
+    "tests/test_model_tc_lif_tclif_parameters.py",
+    "tests/test_tc_lif_backends.py",
+]
+
+[[gate]]
+name = "ParallelSpiking"
+shard = 4
+sources = [
+    "src/sc_neurocore/neurons/models/psn.py",
+    "src/sc_neurocore/neurons/models/sc_resetting_psn.py",
+]
+tests = [
+    "tests/test_model_psn_atomicity.py",
+    "tests/test_model_sc_resetting_psn.py",
+    "tests/test_model_psn_parallel_spiking_neuron.py",
+    "tests/test_model_psn_psn_edge_cases.py",
+    "tests/test_model_psn_psn_custom_kernel.py",
+    "tests/test_model_psn_psn_performance.py",
+    "tests/test_model_psn_psn_isolation.py",
+    "tests/test_model_psn_psn_pipeline.py",
+    "tests/test_model_psn_psn_scoring.py",
+    "tests/test_psn_backends.py",
+]
+
+[[gate]]
+name = "HDC"
+shard = 4
+sources = [
+    "src/sc_neurocore/hdc/base.py",
+    "src/sc_neurocore/hdc/classifier.py",
+    "src/sc_neurocore/hdc/__init__.py",
+]
+tests = ["tests/test_hdc/"]
+
+[[gate]]
+name = "Studio population graph"
+shard = 7
+settings = "tests/studio_graph.coveragerc"
+tests = [
+    "tests/test_studio_network_execution.py",
+    "tests/test_studio_network_graph_spec.py",
+    "tests/test_studio_graph_model_contract.py",
+    "tests/test_studio_network_graph_envelopes.py",
+    "tests/test_studio_network_graph_input_contracts.py",
+    "tests/test_studio_network_interchange_fidelity.py",
+    "tests/test_studio_network_canvas_validation.py",
+    "tests/test_studio_network_canvas_graph_simulation.py",
+    "tests/test_studio_graph_validation_locations.py",
+    "tests/test_studio_graph_id_boundary.py",
+    "tests/test_studio_network_canvas_nir.py",
+]

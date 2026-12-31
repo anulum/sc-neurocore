@@ -21,7 +21,7 @@ from sc_neurocore.chiplet import hierarchical_graph
 from sc_neurocore.chiplet import hierarchical_metrics
 from sc_neurocore.chiplet import hierarchical_partitioner as facade
 from sc_neurocore.chiplet import hierarchical_reporting
-from tools.ci_workflow_inventory import ci_job_text
+from tools.focused_coverage import read_table
 
 
 REPO_ROOT = Path(__file__).parents[2]
@@ -317,9 +317,7 @@ def test_false_mirrors_are_absent_and_real_kernels_remain() -> None:
 
 def test_ci_enforces_exact_hierarchical_partitioner_coverage() -> None:
     """The hosted run holds every line and branch of the split, those of the child processes included."""
-    workflow = ci_job_text("test")
-    assert "Hierarchical partitioner exact coverage" in workflow
-    assert "tests/hierarchical_partitioner.coveragerc" in workflow
-    assert "--include='src/sc_neurocore/chiplet/hierarchical*.py'" in workflow
-    assert "tests/test_chiplet/test_hierarchical_partitioner_*.py" in workflow
-    assert "--fail-under=100 --show-missing" in workflow
+    (gate,) = (gate for gate in read_table() if gate.name == "Hierarchical partitioner")
+    assert gate.settings == "tests/hierarchical_partitioner.coveragerc"
+    assert gate.sources == ("src/sc_neurocore/chiplet/hierarchical*.py",)
+    assert gate.tests == ("tests/test_chiplet/test_hierarchical_partitioner_*.py",)
