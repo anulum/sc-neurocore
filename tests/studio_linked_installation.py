@@ -83,6 +83,32 @@ def linked_installation(
     return root / "src"
 
 
+def changed_installation(root: Path, file: str, addition: str) -> Path:
+    """Lay out an installation in which one module goes on after its committed end.
+
+    A later definition of a name replaces the committed one for the module itself and for everybody who imports it, so
+    ``addition`` can put a fault into the code whose guard the test asks.
+
+    Parameters
+    ----------
+    root : Path
+        An empty directory owned by the test.
+    file : str
+        The package-relative module.
+    addition : str
+        Python source that follows the committed one.
+
+    Returns
+    -------
+    Path
+        The directory to put on the child's ``PYTHONPATH``.
+    """
+    source = linked_installation(root, real_files=[file])
+    module = source / "sc_neurocore" / file
+    module.write_text(f"{module.read_text(encoding='utf-8')}\n\n{addition}", encoding="utf-8")
+    return source
+
+
 def run_in_installation(
     source: Path,
     script: str,
@@ -126,4 +152,4 @@ def run_in_installation(
     return answer
 
 
-__all__ = ["linked_installation", "run_in_installation"]
+__all__ = ["changed_installation", "linked_installation", "run_in_installation"]

@@ -10,12 +10,13 @@
 from __future__ import annotations
 
 from decimal import Decimal, localcontext
+from pathlib import Path
 
 import pytest
 
 from sc_neurocore.compiler.function_units import evaluate
-from sc_neurocore.compiler import function_units
 from sc_neurocore.compiler.lut_accuracy import measure
+from tests.studio_linked_installation import changed_installation, run_in_installation
 
 
 def decimal_norm(first: int, second: int, width: int) -> int:
@@ -75,15 +76,17 @@ def test_accuracy_receipt_states_both_domains_and_half_lsb_bound(width: int, fra
         assert report.codes_evaluated == (1 << (2 * width))
 
 
-def test_accuracy_measurement_refuses_a_kernel_that_breaks_its_bound(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A corrupted public kernel cannot publish an accuracy receipt beyond its declared bound."""
-
-    def corrupted(*args: object, **kwargs: object) -> int:
-        """Model a broken kernel returning zero for every coordinate pair."""
-        return 0
-
-    monkeypatch.setattr(function_units, "evaluate", corrupted)
-    with pytest.raises(ValueError, match="exceeds its declared arithmetic error bound"):
-        measure("hypot", 3, 1, lowering="v2")
+def test_accuracy_measurement_refuses_a_kernel_that_breaks_its_bound(tmp_path: Path) -> None:
+    """A kernel that returns zero for every pair publishes no accuracy receipt."""
+    fault = "def evaluate(*args, **kwargs):\n    return 0\n"
+    source = changed_installation(tmp_path, "compiler/function_units.py", fault)
+    script = """
+import json
+from sc_neurocore.compiler.lut_accuracy import measure
+try:
+    measure("hypot", 3, 1, lowering="v2")
+except ValueError as error:
+    print(json.dumps({"refused": str(error)}))
+"""
+    refused = run_in_installation(source, script)["refused"]
+    assert "exceeds its declared arithmetic error bound" in refused

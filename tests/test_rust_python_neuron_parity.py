@@ -10,7 +10,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 import re
 from types import ModuleType
@@ -291,25 +291,27 @@ def _spike_count(result: object) -> int:
     raise TypeError(f"Unsupported spike result: {result!r}")
 
 
-def _run_steps(model: StepModel, name: str, n: int = 500) -> list[int]:
-    """Run a model through the generic parity stimulus and collect spikes."""
-    spikes: list[int] = []
+def step_outputs(model: StepModel, name: str, n: int) -> Iterator[object]:
+    """Run a model through the generic parity stimulus and give the raw output of each step."""
     for _ in range(n):
         if name in _VEC_INPUT:
             stimulus = [5.0] * 4 if name == "LeakyCompeteFireNeuron" else [0.5] * 64
-            spikes.append(_spike_count(model.step(stimulus)))
+            yield model.step(stimulus)
         elif name in _INT_INPUT:
-            spikes.append(_spike_count(model.step(50)))
+            yield model.step(50)
         elif name in _DUAL_FLOAT:
-            spikes.append(_spike_count(model.step(5.0, 0.0)))
+            yield model.step(5.0, 0.0)
         elif name in _BOOL_PARAM:
-            spikes.append(_spike_count(model.step(5.0, False)))
+            yield model.step(5.0, False)
         elif name in _RATE_OVERRIDE:
-            current = 200.0 if name == "InhomogeneousPoissonNeuron" else -1.0
-            spikes.append(_spike_count(model.step(current)))
+            yield model.step(200.0 if name == "InhomogeneousPoissonNeuron" else -1.0)
         else:
-            spikes.append(_spike_count(model.step(_CURRENT_OVERRIDE.get(name, 5.0))))
-    return spikes
+            yield model.step(_CURRENT_OVERRIDE.get(name, 5.0))
+
+
+def _run_steps(model: StepModel, name: str, n: int = 500) -> list[int]:
+    """Run a model through the generic parity stimulus and collect spikes."""
+    return [_spike_count(output) for output in step_outputs(model, name, n)]
 
 
 def test_rust_binding_coverage_map_classifies_every_python_model() -> None:

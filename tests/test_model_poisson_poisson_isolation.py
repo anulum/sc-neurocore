@@ -10,7 +10,6 @@
 
 from __future__ import annotations
 
-import pytest
 from sc_neurocore.neurons.models.poisson import (
     PoissonNeuron,
 )
@@ -44,19 +43,15 @@ class TestPoissonIsolation:
         assert n.rng_state == n.initial_seed == 0xACE1
         assert [n.step() for _ in range(1000)] == first
 
-    def test_default_seed_is_reproducible_and_none_requests_entropy(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Omitted seeds replay; explicit ``None`` constructs independent streams."""
+    def test_default_seed_is_reproducible_and_none_requests_entropy(self) -> None:
+        """Omitted seeds replay; explicit ``None`` constructs independent streams.
+
+        Eight streams with the same of 65,535 seeds are no chance but a constant.
+        """
         default_a = PoissonNeuron(rate_hz=200.0)
         default_b = PoissonNeuron(rate_hz=200.0)
         assert [default_a.step() for _ in range(1000)] == [default_b.step() for _ in range(1000)]
 
-        entropy_words = iter((0, 1))
-        monkeypatch.setattr(
-            "sc_neurocore.neurons._stochastic_threshold.secrets.randbelow",
-            lambda _upper: next(entropy_words),
-        )
-        entropy_a = PoissonNeuron(rate_hz=200.0, seed=None)
-        entropy_b = PoissonNeuron(rate_hz=200.0, seed=None)
-        assert (entropy_a.initial_seed, entropy_b.initial_seed) == (1, 2)
+        seeds = {PoissonNeuron(rate_hz=200.0, seed=None).initial_seed for _ in range(8)}
+        assert len(seeds) > 1
+        assert all(1 <= seed <= 65_535 for seed in seeds)

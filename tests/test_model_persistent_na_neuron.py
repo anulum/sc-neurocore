@@ -20,10 +20,12 @@ from sc_neurocore.neurons.models.persistent_na_neuron import PersistentNaNeuron
 
 
 def _state(neuron: PersistentNaNeuron) -> tuple[float, float, float, float]:
+    """Return the state variables."""
     return neuron.v, neuron.h, neuron.n, neuron.p
 
 
 def test_public_registry_defaults_and_nominal_anchor() -> None:
+    """The public class starts from the documented state and one step gives the recorded values."""
     neuron = PersistentNaNeuron()
     assert PublicPersistentNaNeuron is PersistentNaNeuron
     assert _state(neuron) == (-65.0, 0.6, 0.32, 0.0)
@@ -35,6 +37,7 @@ def test_public_registry_defaults_and_nominal_anchor() -> None:
 
 
 def test_rate_singularity_and_stable_logistic_branches() -> None:
+    """The rate has its limit at the singular voltage, and the logistic function falls on the right side of one half."""
     assert module._safe_rate(0.1, 35.0, -35.0, 10.0, 1.0) == 1.0
     assert module._safe_rate(0.1, 35.0, -34.0, 10.0, 1.0) > 0.0
     assert module._logistic_positive(1.0) > 0.5
@@ -69,12 +72,14 @@ def test_rate_singularity_and_stable_logistic_branches() -> None:
 def test_constructor_rejects_invalid_configuration(
     field: str, value: float | bool, error: type[Exception]
 ) -> None:
+    """Each parameter outside its public bounds is refused when the neuron is made."""
     with pytest.raises(error):
         PersistentNaNeuron(**{field: value})
 
 
 @pytest.mark.parametrize("current", (math.nan, math.inf, -math.inf))
 def test_non_finite_drive_is_rejected_atomically(current: float) -> None:
+    """A current that is not a finite number is refused and changes nothing."""
     neuron = PersistentNaNeuron()
     before = _state(neuron)
     with pytest.raises(ValueError, match="current"):
@@ -83,6 +88,7 @@ def test_non_finite_drive_is_rejected_atomically(current: float) -> None:
 
 
 def test_corrupted_runtime_configuration_is_rejected_atomically() -> None:
+    """A parameter damaged after construction is refused at the next step and changes nothing."""
     neuron = PersistentNaNeuron()
     neuron.c_m = 0.0
     before = _state(neuron)
@@ -91,16 +97,17 @@ def test_corrupted_runtime_configuration_is_rejected_atomically() -> None:
     assert _state(neuron) == before
 
 
-def test_non_finite_candidate_is_rejected_atomically(monkeypatch: pytest.MonkeyPatch) -> None:
-    neuron = PersistentNaNeuron()
+def test_non_finite_candidate_is_rejected_atomically() -> None:
+    """A finite current that the gain carries beyond the number range changes nothing."""
+    neuron = PersistentNaNeuron(gain=10.0)
     before = _state(neuron)
-    monkeypatch.setattr(module, "_safe_rate", lambda *_args: math.inf)
     with pytest.raises(ValueError, match="candidate"):
-        neuron.step(1.0)
+        neuron.step(1.7e308)
     assert _state(neuron) == before
 
 
 def test_spike_path_bounds_and_reset_preserves_parameters() -> None:
+    """After a spike the state stays within its bounds, and a reset keeps the parameters."""
     neuron = PersistentNaNeuron(g_nap=0.3, v=-20.0)
     assert neuron.step(1.0e6) == 1
     assert -100.0 <= neuron.v <= 60.0

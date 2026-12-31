@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7178
+expected_file_count = 7186
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -15059,6 +15059,38 @@ rationale = "Holds the identity of every model to the registry and refuses each 
 [[file]]
 path = "tests/test_schema_validator_format_parity.py"
 rationale = "Holds the two formats of a schema to the same content."
+
+[[file]]
+path = "tests/test_layers/test_vectorized_layer_validation.py"
+rationale = "Holds the vectorised layer to its constructor, input, packed tail and export refusals."
+
+[[file]]
+path = "tests/test_bridges/test_local_llm_provider_resolution.py"
+rationale = "Holds the local language model bridge to a provider that is resolved before anything is sent."
+
+[[file]]
+path = "tests/test_fpga_aer_interconnect.py"
+rationale = "Compiles networks above the direct limit and checks the event bus that they get."
+
+[[file]]
+path = "tests/test_equation_units.py"
+rationale = "Checks the units of authored equations and the refusal of a host without pint."
+
+[[file]]
+path = "tests/test_model_ttype_ca_neuron.py"
+rationale = "Holds the T-type calcium neuron to its parameters, its limits and an unchanged state after a refusal."
+
+[[file]]
+path = "tests/test_model_sk_neuron.py"
+rationale = "Holds the SK neuron to its parameters, its limits and an unchanged state after a refusal."
+
+[[file]]
+path = "tests/test_model_persistent_na_neuron.py"
+rationale = "Holds the persistent sodium neuron to its parameters, its limits and an unchanged state after a refusal."
+
+[[file]]
+path = "tests/test_model_ih_neuron.py"
+rationale = "Holds the h-current neuron to its parameters, its limits and an unchanged state after a refusal."
 
 [[file]]
 path = "tests/test_model_catalogue_corpus.py"

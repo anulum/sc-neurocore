@@ -10,7 +10,7 @@
 
 from collections.abc import Iterable, Mapping
 from pathlib import Path
-from typing import Any, BinaryIO
+from typing import Any
 import struct
 import json
 import weakref
@@ -34,6 +34,7 @@ from sc_neurocore.cli.codec.recording import (
     encode_recording_windows,
 )
 from sc_neurocore.cli.codec.samples import Samples
+from tests.studio_linked_installation import changed_installation, run_in_installation
 from tools.installed_codec_cases import acquisition
 
 
@@ -172,43 +173,53 @@ def test_sample_window_writer_refuses_a_limit_that_is_not_a_positive_integer(
 
 
 def test_sample_window_writer_checks_the_finished_file_against_its_byte_budget(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
     """Refuse to publish a file that outgrew its budget after the last packet was admitted.
 
     Each packet reserves its length prefix and the closing digest, so only a writer
-    that adds bytes beyond that framing can reach the final check; a writer that
-    appends one byte stands in for it.
+    that adds bytes beyond that framing can reach the final check. The installation of
+    this case has a writer that appends one byte.
 
     Parameters
     ----------
     tmp_path : Path
-        Owns the exactly fitting recording and the refused destination.
-    monkeypatch : pytest.MonkeyPatch
-        Replaces the recording module's file writer with the padding writer.
+        Owns the exactly fitting recording, the installation and the refused destination.
     """
     header = CodecFileHeader("streaming", "lossless", 4, 2, 4, 1000, {})
     samples = np.array([[1, 0], [0, 1], [1, 1], [0, 0]], dtype=np.int8)
+    recordings = tmp_path / "recordings"
+    recordings.mkdir()
     exact = encode_recording_windows(
-        tmp_path / "exact.sc-codec", header, [samples], backend="python"
+        recordings / "exact.sc-codec", header, [samples], backend="python"
     )
+    fault = """_committed = write_codec_file
 
-    def padding_writer(stream: BinaryIO, written: CodecFileHeader, packets: Iterable[bytes]) -> str:
-        digest = write_codec_file(stream, written, packets)
-        stream.write(b"\0")
-        return digest
 
-    monkeypatch.setattr("sc_neurocore.cli.codec.recording.write_codec_file", padding_writer)
-    target = tmp_path / "recording.sc-codec"
-    with pytest.raises(ValueError, match="encoded recording exceeds its configured size limit"):
-        encode_recording_windows(
-            target,
-            header,
-            [samples],
-            backend="python",
-            max_output_bytes=exact.size_bytes,
-        )
-    assert sorted(path.name for path in tmp_path.iterdir()) == ["exact.sc-codec"]
+def write_codec_file(stream, header, packets):
+    digest = _committed(stream, header, packets)
+    stream.write(bytes(1))
+    return digest
+"""
+    source = changed_installation(tmp_path / "padding", "cli/codec/file.py", fault)
+    script = """
+import json, pathlib, sys
+import numpy as np
+from sc_neurocore.cli.codec.file import CodecFileHeader
+from sc_neurocore.cli.codec.recording import encode_recording_windows
+header = CodecFileHeader("streaming", "lossless", 4, 2, 4, 1000, {})
+samples = np.array([[1, 0], [0, 1], [1, 1], [0, 0]], dtype=np.int8)
+try:
+    encode_recording_windows(
+        pathlib.Path(sys.argv[1]), header, [samples], backend="python", max_output_bytes=int(sys.argv[2])
+    )
+except ValueError as error:
+    print(json.dumps({"refused": str(error)}))
+"""
+    target = recordings / "recording.sc-codec"
+    answer = run_in_installation(source, script, str(target), str(exact.size_bytes))
+    assert "encoded recording exceeds its configured size limit" in answer["refused"]
+    assert sorted(path.name for path in recordings.iterdir()) == ["exact.sc-codec"]
 
 
 def test_recording_rejects_a_hard_link_to_the_source(tmp_path: Path) -> None:

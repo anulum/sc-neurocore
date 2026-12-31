@@ -14,11 +14,12 @@ from fractions import Fraction
 
 import pytest
 
-from sc_neurocore.compiler import power_units
 from sc_neurocore.compiler.hardware_numeric_contract import hardware_numeric_contract
 from sc_neurocore.compiler.power_accuracy import measure_power
 from sc_neurocore.compiler.q_format import QFormat
 from sc_neurocore.neurons.equation_builder import EquationNeuron
+from tests.studio_linked_installation import changed_installation, run_in_installation
+from pathlib import Path
 
 
 @pytest.mark.parametrize(
@@ -155,20 +156,30 @@ def test_unfoldable_power_divisors_do_not_invent_constant_values(
     )
 
 
-def test_measurement_refuses_a_corrupted_polynomial_coefficient(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Injected coefficient corruption reaches real integer and independent Decimal evaluation.
+def test_measurement_refuses_a_corrupted_polynomial_coefficient(tmp_path: Path) -> None:
+    """A wrong coefficient reaches the integer evaluation and is found by the Decimal one.
 
     This verifies refusal of a violated bound; ordinary accuracy and compiler
     execution tests use the unmodified coefficient generator.
     """
-    log, exp = power_units.coefficients()
-    corrupted = (exp[0] + (1 << 54), *exp[1:])
-    with monkeypatch.context() as fault:
-        fault.setattr(power_units, "coefficients", lambda: (log, corrupted))
-        with pytest.raises(ValueError, match="exceeds its declared arithmetic error bound"):
-            measure_power(6, 3, 1.25)
-    recovered = measure_power(6, 3, 1.25)
-    assert recovered.declared_error_bound is not None
-    assert recovered.max_error <= recovered.declared_error_bound
+    fault = """_committed_coefficients = coefficients
+
+
+def coefficients():
+    log, exp = _committed_coefficients()
+    return log, (exp[0] + (1 << 54), *exp[1:])
+"""
+    source = changed_installation(tmp_path, "compiler/power_units.py", fault)
+    script = """
+import json
+from sc_neurocore.compiler.power_accuracy import measure_power
+try:
+    measure_power(6, 3, 1.25)
+except ValueError as error:
+    print(json.dumps({"refused": str(error)}))
+"""
+    refused = run_in_installation(source, script)["refused"]
+    assert "exceeds its declared arithmetic error bound" in refused
+    committed = measure_power(6, 3, 1.25)
+    assert committed.declared_error_bound is not None
+    assert committed.max_error <= committed.declared_error_bound

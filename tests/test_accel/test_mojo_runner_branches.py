@@ -25,6 +25,7 @@ import pytest
 from sc_neurocore.accel import mojo as mojo_namespace
 from sc_neurocore.accel.mojo import runner as mojo_runner_module
 from sc_neurocore.accel.mojo.runner import MojoKernelRunner
+from tests.studio_linked_installation import linked_installation, run_in_installation
 from tools.host_limits import time_limit
 
 posix_only = pytest.mark.skipif(
@@ -112,18 +113,23 @@ def test_post_init_falls_back_to_installed_package_dir(tmp_path: Path) -> None:
     assert (runner._mojo_dir / "kernels.mojo").exists()
 
 
-def test_post_init_raises_when_source_and_package_kernels_are_missing(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_post_init_raises_when_source_and_package_kernels_are_missing(tmp_path: Path) -> None:
     """Without ``kernels.mojo`` in either place the runner refuses to construct."""
-    source_dir = tmp_path / "source"
-    package_dir = tmp_path / "package"
-    source_dir.mkdir()
-    package_dir.mkdir()
-    monkeypatch.setattr(mojo_runner_module, "__file__", str(package_dir / "runner.py"))
-
-    with pytest.raises(FileNotFoundError, match="kernels\\.mojo not found"):
-        MojoKernelRunner(_mojo_dir=source_dir)
+    source = linked_installation(
+        tmp_path / "installation",
+        real_files=["accel/mojo/runner.py"],
+        withheld=["accel/mojo/kernels.mojo"],
+    )
+    script = """
+import json, pathlib, sys
+from sc_neurocore.accel.mojo.runner import MojoKernelRunner
+try:
+    MojoKernelRunner(_mojo_dir=pathlib.Path(sys.argv[1]))
+except FileNotFoundError as error:
+    print(json.dumps({"refused": str(error)}))
+"""
+    refused = run_in_installation(source, script, str(tmp_path))["refused"]
+    assert refused.startswith("kernels.mojo not found")
 
 
 @posix_only

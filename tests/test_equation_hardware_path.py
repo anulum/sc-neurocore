@@ -19,13 +19,11 @@ from typing import TypedDict
 import pytest
 
 from sc_neurocore.cli import main
-from sc_neurocore.compiler.verilog_compiler import compile_to_verilog
-from sc_neurocore.neurons.equation_builder import EquationNeuron
-from sc_neurocore.studio import equation_hardware_path
 from sc_neurocore.studio.equation_hardware_path import run_equation_hardware_path
 from sc_neurocore.studio.equation_ir_schema import AuthoredEquationModel
 from sc_neurocore.studio.hardware_path import HardwarePathRefusal
 from sc_neurocore.studio.synthesis import run_synthesis_terminal
+from tests.studio_linked_installation import changed_installation, run_in_installation
 
 
 def _lif() -> AuthoredEquationModel:
@@ -125,23 +123,36 @@ def test_equation_cli_preserves_ordered_map_declarations(tmp_path: Path) -> None
     assert (out / "rtl/authored_map.v").is_file()
 
 
-def test_differing_emitted_equation_rtl_never_reaches_synthesis(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A changed integrator gain produces an actual parity failure and stops the path."""
+def test_differing_emitted_equation_rtl_never_reaches_synthesis(tmp_path: Path) -> None:
+    """A compiler with a wrong integrator gain fails the parity run and stops the path."""
+    fault = """from sc_neurocore.neurons.equation_builder import EquationNeuron as _Neuron
 
-    def emit_wrong(_neuron: EquationNeuron, module_name: str, width: int, fraction: int) -> str:
-        changed = EquationNeuron(
-            {"v": "2 * I - 0.5 * v"}, dt=0.5, threshold="v >= 1.0", reset={"v": "0.0"}
-        )
-        return compile_to_verilog(changed, module_name, width, fraction)
+_committed = compile_to_verilog
 
-    monkeypatch.setattr(equation_hardware_path, "compile_to_verilog", emit_wrong)
+
+def compile_to_verilog(_neuron, module_name, width, fraction):
+    changed = _Neuron({"v": "2 * I - 0.5 * v"}, dt=0.5, threshold="v >= 1.0", reset={"v": "0.0"})
+    return _committed(changed, module_name, width, fraction)
+"""
+    source = changed_installation(tmp_path / "wrong", "compiler/verilog_compiler.py", fault)
+    script = """
+import json, pathlib, sys
+from sc_neurocore.studio.equation_hardware_path import run_equation_hardware_path
+from sc_neurocore.studio.equation_ir_schema import AuthoredEquationModel
+from sc_neurocore.studio.hardware_path import HardwarePathRefusal
+model = AuthoredEquationModel.model_validate_json(sys.argv[1])
+out = pathlib.Path(sys.argv[2])
+try:
+    run_equation_hardware_path(model, out_dir=out, current=1.0, n_steps=8, target="ice40")
+except HardwarePathRefusal as refusal:
+    answer = {"code": refusal.code, "text": str(refusal), "manifest": str(refusal.manifest_path)}
+    print(json.dumps(answer))
+"""
     out = tmp_path / "different"
-    with pytest.raises(HardwarePathRefusal, match="first difference") as caught:
-        run_equation_hardware_path(_lif(), out_dir=out, current=1.0, n_steps=8, target="ice40")
-    assert caught.value.code == "cosim-not-bit-exact"
-    assert caught.value.manifest_path == out / "hardware_path.json"
+    answer = run_in_installation(source, script, _lif().model_dump_json(), str(out))
+    assert "first difference" in answer["text"]
+    assert answer["code"] == "cosim-not-bit-exact"
+    assert answer["manifest"] == str(out / "hardware_path.json")
     assert not (out / "synthesis").exists()
 
 

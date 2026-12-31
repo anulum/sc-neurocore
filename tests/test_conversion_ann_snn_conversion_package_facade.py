@@ -10,14 +10,14 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
-import builtins
+from pathlib import Path
 import pytest
 from tests.conversion_ann_snn_support import (
     ConvertedSNN,
     QCFSActivation,
     replace_relu_with_qcfs,
 )
+from tests.studio_reduced_interpreter import reduced_interpreter, run_in_reduced_interpreter
 
 
 class TestConversionPackageFacade:
@@ -40,17 +40,16 @@ class TestConversionPackageFacade:
         with pytest.raises(AttributeError, match="not_exported"):
             conversion.__getattr__("not_exported")
 
-    def test_lazy_facade_reports_qcfs_import_failure(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """A failed QCFS import is reported with its requirement."""
-        import sc_neurocore.conversion as conversion
-
-        original_import: Callable[..., object] = builtins.__import__
-
-        def guarded_import(name: str, *args: object, **kwargs: object) -> object:
-            if name == "qcfs":
-                raise ImportError("forced missing torch surface")
-            return original_import(name, *args, **kwargs)
-
-        monkeypatch.setattr(builtins, "__import__", guarded_import)
-        with pytest.raises(ImportError, match="QCFSActivation requires PyTorch"):
-            conversion.__getattr__("QCFSActivation")
+    def test_lazy_facade_reports_qcfs_import_failure(self, tmp_path: Path) -> None:
+        """Where PyTorch is not installed, the activation is refused with its requirement."""
+        python = reduced_interpreter(tmp_path / "plain", withheld=["torch"])
+        script = """
+import json
+import sc_neurocore.conversion as conversion
+try:
+    conversion.QCFSActivation
+except ImportError as error:
+    print(json.dumps({"refused": str(error)}))
+"""
+        refused = run_in_reduced_interpreter(python, script)["refused"]
+        assert "QCFSActivation requires PyTorch" in refused

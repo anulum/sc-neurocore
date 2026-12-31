@@ -21,10 +21,12 @@ from sc_neurocore.neurons.models.ttype_ca_neuron import TTypeCaNeuron
 
 
 def _state(neuron: TTypeCaNeuron) -> tuple[float, float, float, float]:
+    """Return the state variables."""
     return neuron.v, neuron.h, neuron.n, neuron.s
 
 
 def test_public_registry_defaults_and_nominal_anchor() -> None:
+    """The public class starts from the documented state and one step gives the recorded values."""
     neuron = TTypeCaNeuron()
     assert PublicTTypeCaNeuron is TTypeCaNeuron
     assert _state(neuron) == (-65.0, 0.6, 0.32, 0.9)
@@ -37,17 +39,33 @@ def test_public_registry_defaults_and_nominal_anchor() -> None:
 
 
 def test_rate_singularity_branches() -> None:
+    """The rate has its limit at the singular voltage and stays positive beside it."""
     assert module._safe_rate(0.1, 35.0, -35.0, 10.0, 1.0) == 1.0
     assert module._safe_rate(0.1, 35.0, -34.0, 10.0, 1.0) > 0.0
 
 
+def _open_share(voltage: float) -> float:
+    """Return the activation of the T-type channel at a voltage.
+
+    Two neurons that differ in the T-type conductance alone differ after one small step by the T-type current alone.
+    """
+    with_channel = TTypeCaNeuron(v=voltage, s=1.0, g_t=1.0, dt=0.001, _sub_steps=1)
+    without = TTypeCaNeuron(v=voltage, s=1.0, g_t=0.0, dt=0.001, _sub_steps=1)
+    with_channel.step(0.0)
+    without.step(0.0)
+    current = (with_channel.v - without.v) * with_channel.c_m / with_channel.dt
+    return math.sqrt(current / (with_channel.s * (with_channel.e_ca - voltage)))
+
+
 def test_t_type_gating_voltage_dependence() -> None:
-    m_t_rest = 1.0 / (1.0 + math.exp(-(-65.0 + 52.0) / 5.0))
-    m_t_depol = 1.0 / (1.0 + math.exp(-(-40.0 + 52.0) / 5.0))
-    s_rest = 1.0 / (1.0 + math.exp((-65.0 + 81.0) / 4.0))
-    s_hyper = 1.0 / (1.0 + math.exp((-90.0 + 81.0) / 4.0))
-    assert m_t_rest < 0.1 < m_t_depol
-    assert s_rest < 0.05 < s_hyper
+    """Depolarisation opens the T-type channel, and only hyperpolarisation makes it available."""
+    assert _open_share(-65.0) == pytest.approx(1.0 / (1.0 + math.exp(13.0 / 5.0)), abs=1.0e-6)
+    assert _open_share(-40.0) == pytest.approx(1.0 / (1.0 + math.exp(-12.0 / 5.0)), abs=1.0e-6)
+    resting = TTypeCaNeuron(v=-65.0, s=0.05, _sub_steps=1)
+    hyperpolarised = TTypeCaNeuron(v=-90.0, s=0.05, _sub_steps=1)
+    resting.step(0.0)
+    hyperpolarised.step(0.0)
+    assert resting.s < 0.05 < hyperpolarised.s
 
 
 @pytest.mark.parametrize(
@@ -80,6 +98,7 @@ def test_t_type_gating_voltage_dependence() -> None:
 def test_constructor_rejects_invalid_configuration(
     field: str, value: float | bool, error: type[Exception]
 ) -> None:
+    """Each parameter outside its public bounds is refused when the neuron is made."""
     constructor: Callable[..., TTypeCaNeuron] = TTypeCaNeuron
     with pytest.raises(error):
         constructor(**{field: value})
@@ -87,6 +106,7 @@ def test_constructor_rejects_invalid_configuration(
 
 @pytest.mark.parametrize("current", (math.nan, math.inf, -math.inf))
 def test_non_finite_drive_is_rejected_atomically(current: float) -> None:
+    """A current that is not a finite number is refused and changes nothing."""
     neuron = TTypeCaNeuron()
     before = _state(neuron)
     with pytest.raises(ValueError, match="current"):
@@ -96,7 +116,6 @@ def test_non_finite_drive_is_rejected_atomically(current: float) -> None:
 
 def test_infinite_drive_no_longer_emits_a_false_spike() -> None:
     """Reject infinite drive instead of emitting a false spike."""
-
     neuron = TTypeCaNeuron()
     with pytest.raises(ValueError, match="current"):
         neuron.step(math.inf)
@@ -105,6 +124,7 @@ def test_infinite_drive_no_longer_emits_a_false_spike() -> None:
 
 
 def test_corrupted_runtime_configuration_is_rejected_atomically() -> None:
+    """A parameter damaged after construction is refused at the next step and changes nothing."""
     neuron = TTypeCaNeuron()
     neuron.c_m = 0.0
     before = _state(neuron)
@@ -113,16 +133,17 @@ def test_corrupted_runtime_configuration_is_rejected_atomically() -> None:
     assert _state(neuron) == before
 
 
-def test_non_finite_candidate_is_rejected_atomically(monkeypatch: pytest.MonkeyPatch) -> None:
-    neuron = TTypeCaNeuron()
+def test_non_finite_candidate_is_rejected_atomically() -> None:
+    """A finite current that the gain carries beyond the number range changes nothing."""
+    neuron = TTypeCaNeuron(gain=10.0)
     before = _state(neuron)
-    monkeypatch.setattr(module, "_safe_rate", lambda *_args: math.inf)
     with pytest.raises(ValueError, match="candidate"):
-        neuron.step(1.0)
+        neuron.step(1.7e308)
     assert _state(neuron) == before
 
 
 def test_spike_collapses_t_type_inactivation() -> None:
+    """The first spike leaves less of the T-type channel available."""
     neuron = TTypeCaNeuron()
     fired = 0
     for _ in range(2000):
@@ -134,6 +155,7 @@ def test_spike_collapses_t_type_inactivation() -> None:
 
 
 def test_hyperpolarisation_de_inactivates() -> None:
+    """A current that hyperpolarises the neuron makes the T-type channel available again."""
     neuron = TTypeCaNeuron(s=0.2)
     for _ in range(400):
         neuron.step(-3.0)
@@ -141,6 +163,7 @@ def test_hyperpolarisation_de_inactivates() -> None:
 
 
 def test_spike_path_bounds_and_reset_preserves_parameters() -> None:
+    """After a spike the state stays within its bounds, and a reset keeps the parameters."""
     neuron = TTypeCaNeuron(g_t=0.5, v=-20.0)
     assert neuron.step(1.0e6) == 1
     assert -100.0 <= neuron.v <= 60.0

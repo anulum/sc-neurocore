@@ -9,12 +9,15 @@
 
 import math
 from decimal import Decimal, localcontext
+from pathlib import Path
 
 import pytest
-import numpy as np
 
 from sc_neurocore.compiler.fixed_expression_ranges import CodeRange
 from sc_neurocore.compiler.function_call_accuracy import measure_call
+from sc_neurocore.compiler.function_call_domains import function_call_contracts
+from sc_neurocore.neurons.equation_builder import EquationNeuron
+from tests.studio_linked_installation import changed_installation, run_in_installation
 
 
 def test_empty_real_domain_has_no_zero_error_claim() -> None:
@@ -110,64 +113,85 @@ def test_large_call_domains_state_their_sampled_scope(
     assert accuracy.max_error <= accuracy.declared_error_bound
 
 
-def test_actual_unit_bound_failure_propagates_through_the_call_collector(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A corrupted computed output cannot be turned into a successful or hidden accuracy record."""
-    from sc_neurocore.compiler import function_units
-    from sc_neurocore.compiler.lut_accuracy import measure
-    from sc_neurocore.compiler.function_call_domains import function_call_contracts
-    from sc_neurocore.neurons.equation_builder import EquationNeuron
+def test_actual_unit_bound_failure_propagates_through_the_call_collector(tmp_path: Path) -> None:
+    """A unit that is off by one output LSB gives neither an accuracy nor a hidden record.
 
-    measure("round", 8, 4, "v2")
-    original = function_units.UNITS["round"]
+    The accuracy of the whole unit is measured before the fault begins, so the measurement of the call has to find it.
+    """
+    fault = """_committed_round = UNITS["round"]
+SHIFT = 0
 
-    def shifted(code: int, width: int, fraction: int) -> int:
-        """Change the actual unit result by one output LSB."""
-        return original(code, width, fraction) + 1
 
-    with monkeypatch.context() as context:
-        context.setitem(function_units.UNITS, "round", shifted)
-        with pytest.raises(ValueError, match="declared arithmetic error bound"):
-            measure_call("round", 8, 4, (CodeRange(97, 97),))
-        model = EquationNeuron({"v": "round(p)"}, parameters={"p": 98 / 16}, method="map")
-        with pytest.raises(ValueError, match="declared arithmetic error bound"):
-            function_call_contracts(model, 8, 4)
+def _shifted_round(code, width, fraction):
+    return _committed_round(code, width, fraction) + SHIFT
+
+
+UNITS["round"] = _shifted_round
+"""
+    source = changed_installation(tmp_path, "compiler/function_units.py", fault)
+    script = """
+import json
+from sc_neurocore.compiler.fixed_expression_ranges import CodeRange
+from sc_neurocore.compiler.function_call_accuracy import measure_call
+from sc_neurocore.compiler import function_units
+from sc_neurocore.compiler.function_call_domains import function_call_contracts
+from sc_neurocore.compiler.lut_accuracy import measure
+from sc_neurocore.neurons.equation_builder import EquationNeuron
+measure("round", 8, 4, "v2")
+function_units.SHIFT = 1
+model = EquationNeuron({"v": "round(p)"}, parameters={"p": 98 / 16}, method="map")
+refused = []
+for question in (
+    lambda: measure_call("round", 8, 4, (CodeRange(97, 97),)),
+    lambda: function_call_contracts(model, 8, 4),
+):
+    try:
+        question()
+    except ValueError as error:
+        refused.append(str(error))
+print(json.dumps({"refused": refused}))
+"""
+    refused = run_in_installation(source, script)["refused"]
+    assert len(refused) == 2
+    assert all("round call measurement exceeds its declared" in reason for reason in refused)
+    model = EquationNeuron({"v": "round(p)"}, parameters={"p": 98 / 16}, method="map")
     assert measure_call("round", 8, 4, (CodeRange(97, 97),)).max_error == 0.0
     assert function_call_contracts(model, 8, 4)[0].accuracy is not None
 
 
 @pytest.mark.parametrize(("reference", "bounds"), [("sqrt", (-37, -37)), ("arccos", (0, 32))])
 def test_nonfinite_reference_is_refused_and_recovers(
-    monkeypatch: pytest.MonkeyPatch, reference: str, bounds: tuple[int, int]
+    tmp_path: Path, reference: str, bounds: tuple[int, int]
 ) -> None:
     """An invalid reference is refused even after a prefix of valid measurements.
 
     Parameters
     ----------
-    monkeypatch : MonkeyPatch
-        Substitutes an actual NumPy function with a different real domain.
+    tmp_path : Path
+        Holds an installation whose namespace has another NumPy function under the name ``exp``.
     reference : str
         Square root fails immediately; inverse cosine fails after valid inputs.
     bounds : tuple of int
-        Encoded input interval that reaches the substituted function's invalid domain.
+        Encoded input interval that reaches the invalid domain of that function.
     """
-    from sc_neurocore.compiler import lut_accuracy
-    from sc_neurocore.neurons.equation_namespace import build_eval_namespace
+    fault = f"""_committed = build_eval_namespace
 
-    lut_accuracy.measure("exp", 8, 4, "v2")
-    original = build_eval_namespace
 
-    def wrong_domain_namespace() -> dict[str, object]:
-        """Use a real NumPy function whose invalid inputs occur at either series end."""
-        namespace = original()
-        namespace["exp"] = np.sqrt if reference == "sqrt" else np.arccos
-        return namespace
-
-    with monkeypatch.context() as context:
-        context.setattr(lut_accuracy, "build_eval_namespace", wrong_domain_namespace)
-        with pytest.raises(ValueError, match="not finite"):
-            measure_call("exp", 8, 4, (CodeRange(*bounds),))
+def build_eval_namespace():
+    return {{**_committed(), "exp": np.{reference}}}
+"""
+    source = changed_installation(tmp_path, "neurons/equation_namespace.py", fault)
+    script = """
+import json, sys
+from sc_neurocore.compiler.fixed_expression_ranges import CodeRange
+from sc_neurocore.compiler.function_call_accuracy import measure_call
+try:
+    measure_call("exp", 8, 4, (CodeRange(int(sys.argv[1]), int(sys.argv[2])),))
+except ValueError as error:
+    print(json.dumps({"refused": str(error)}))
+"""
+    answer = run_in_installation(source, script, str(bounds[0]), str(bounds[1]))
+    assert "call reference is not finite" in answer["refused"]
     assert measure_call("exp", 8, 4, (CodeRange(*bounds),)).max_error is not None
 
 

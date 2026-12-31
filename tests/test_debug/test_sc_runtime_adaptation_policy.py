@@ -10,12 +10,14 @@
 
 from __future__ import annotations
 
-import pytest
+from pathlib import Path
+
 from sc_neurocore.control.sc_runtime import (
     AdaptationPolicy,
     DecorrelatorType,
     RuntimeConfig,
 )
+from tests.studio_linked_installation import changed_installation, run_in_installation
 
 
 class TestAdaptationPolicy:
@@ -97,15 +99,16 @@ class TestAdaptationPolicy:
         new, trigger = policy.decide(config, {"ema_scc": 0.08, "drift_detected": True})
         assert trigger is None  # already at top of cascade
 
-    def test_next_decorrelator_off_cascade_returns_current(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A decorrelator missing from the cascade is kept."""
-        # Guards against the cascade table and the DecorrelatorType enum drifting
-        # out of sync: a decorrelator missing from the cascade is left unchanged
-        # rather than raising. Simulate the drift by shrinking the cascade.
-        import sc_neurocore.control.sc_runtime as sc_runtime_module
-
-        monkeypatch.setattr(sc_runtime_module, "DECORRELATOR_CASCADE", [DecorrelatorType.LFSR])
-        result = AdaptationPolicy._next_decorrelator(DecorrelatorType.HYBRID)
-        assert result == DecorrelatorType.HYBRID
+    def test_a_decorrelator_missing_from_the_cascade_is_kept(self, tmp_path: Path) -> None:
+        """A cascade that fell behind the enumeration changes nothing instead of raising."""
+        fault = "DECORRELATOR_CASCADE = [DecorrelatorType.LFSR]\n"
+        source = changed_installation(tmp_path, "control/sc_runtime.py", fault)
+        script = """
+import json
+from sc_neurocore.control.sc_runtime import AdaptationPolicy, DecorrelatorType, RuntimeConfig
+config = RuntimeConfig(decorrelator=DecorrelatorType.SOBOL)
+new, trigger = AdaptationPolicy().decide(config, {"ema_scc": 0.08, "drift_detected": True})
+print(json.dumps({"decorrelator": new.decorrelator.name, "trigger": trigger}))
+"""
+        answer = run_in_installation(source, script)
+        assert answer == {"decorrelator": "SOBOL", "trigger": None}

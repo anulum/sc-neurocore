@@ -10,15 +10,10 @@
 
 from __future__ import annotations
 
-from _pytest.monkeypatch import (
-    MonkeyPatch,
-)
 from sc_neurocore.neurons.universal_dsl import (
     UniversalNeuron,
 )
-from typing import (
-    Any,
-)
+from sc_neurocore.compiler.equation_compiler import compile_to_verilog
 
 
 class TestIntrospection:
@@ -77,33 +72,15 @@ class TestIntrospection:
         eq_neuron = neuron.to_equation_neuron()
         assert isinstance(eq_neuron, EquationNeuron)
 
-    def test_to_verilog_sanitizes_default_module_name(
-        self,
-        monkeypatch: MonkeyPatch,
-    ) -> None:
-        """Check that ``to_verilog`` derives a safe module name and forwards options."""
-        captured: dict[str, object] = {}
-
-        def fake_compile_to_verilog(
-            neuron: object,
-            *,
-            module_name: str,
-            **kwargs: Any,
-        ) -> str:
-            captured["neuron"] = neuron
-            captured["module_name"] = module_name
-            captured["kwargs"] = kwargs
-            return f"module {module_name}; endmodule"
-
-        monkeypatch.setattr(
-            "sc_neurocore.compiler.equation_compiler.compile_to_verilog",
-            fake_compile_to_verilog,
-        )
+    def test_to_verilog_sanitizes_default_module_name(self) -> None:
+        """The module is named after the model, and the options reach the compiler."""
         neuron = UniversalNeuron.from_schema("fitzhugh_nagumo")
-
-        verilog = neuron.to_verilog(data_width=12)
-
-        assert verilog == "module sc_fitzhugh_nagumo; endmodule"
-        assert captured["neuron"] is neuron.to_equation_neuron()
-        assert captured["module_name"] == "sc_fitzhugh_nagumo"
-        assert captured["kwargs"] == {"data_width": 12}
+        verilog = neuron.to_verilog(data_width=24, fraction=12)
+        assert "module sc_fitzhugh_nagumo" in verilog
+        assert verilog == compile_to_verilog(
+            neuron.to_equation_neuron(),
+            module_name="sc_fitzhugh_nagumo",
+            data_width=24,
+            fraction=12,
+        )
+        assert verilog != neuron.to_verilog()

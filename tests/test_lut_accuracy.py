@@ -36,31 +36,33 @@ from sc_neurocore.compiler.lut_accuracy import (
 from sc_neurocore.compiler.q_format import QFormat
 from sc_neurocore.neurons.equation_builder import EquationNeuron
 from tests.bit_true_cosim_support import HAS_COSIM, _q_input, _verilog_trace
+from tests.studio_linked_installation import changed_installation, run_in_installation
 
 _EXPRESSION = {"cbrt": "I ** (1.0 / 3.0)", "sigmoid": "sigmoid(I)"}
 _POSITIVE = {"log", "sqrt", "cbrt"}
 
 
-@pytest.mark.parametrize("function", ["round", "softplus", "atan2", "heaviside"])
-def test_accuracy_receipt_refuses_a_kernel_outside_its_bound(
-    function: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A broken public kernel cannot publish a receipt claiming the declared error bound."""
-    original = function_units.evaluate
-    measure.cache_clear()
-
-    def corrupted(*args: object, **kwargs: object) -> int:
-        """Supply a deliberately invalid public kernel for the fail-closed negative control."""
-        return 0
-
+def test_accuracy_receipt_refuses_a_kernel_outside_its_bound(tmp_path: Path) -> None:
+    """A kernel that answers zero to everything gets no receipt with the declared error bound."""
+    functions = ["round", "softplus", "atan2", "heaviside"]
+    fault = "def evaluate(*args, **kwargs):\n    return 0\n"
+    source = changed_installation(tmp_path, "compiler/function_units.py", fault)
+    script = """
+import json, sys
+from sc_neurocore.compiler.lut_accuracy import measure
+refused = {}
+for function in sys.argv[1:]:
     try:
-        monkeypatch.setattr(function_units, "evaluate", corrupted)
-        with pytest.raises(ValueError, match="measurement exceeds"):
-            measure(function, 3, 1, "v2")
-    finally:
-        monkeypatch.setattr(function_units, "evaluate", original)
-        measure.cache_clear()
-    assert measure(function, 3, 1, "v2").declared_error_bound is not None
+        measure(function, 3, 1, "v2")
+    except ValueError as error:
+        refused[function] = str(error)
+print(json.dumps(refused))
+"""
+    refused = run_in_installation(source, script, *functions)
+    assert list(refused) == functions
+    for function, reason in refused.items():
+        assert "measurement exceeds" in reason
+        assert measure(function, 3, 1, "v2").declared_error_bound is not None
 
 
 def test_wide_lookup_requires_the_exact_integer_reader() -> None:

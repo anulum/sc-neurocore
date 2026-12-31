@@ -60,18 +60,9 @@ def _defaults(cls: type) -> dict[str, object]:
     }
 
 
-def _outputs(model: object, name: str, monkeypatch: pytest.MonkeyPatch) -> list[object]:
-    """Run the parity harness stimulus for ``_STEPS`` steps and record every raw step output."""
-    seen: list[object] = []
-
-    def record(value: object) -> int:
-        """Keep the raw output and report no spike to the harness."""
-        seen.append(value)
-        return 0
-
-    monkeypatch.setattr(harness, "_spike_count", record)
-    harness._run_steps(cast(harness.StepModel, model), name, _STEPS)
-    return seen
+def _outputs(model: object, name: str) -> list[object]:
+    """Run the parity harness stimulus for ``_STEPS`` steps and return every raw step output."""
+    return list(harness.step_outputs(cast(harness.StepModel, model), name, _STEPS))
 
 
 def _as_list(value: object) -> list[object]:
@@ -109,17 +100,15 @@ def test_dispatch_list_is_one_frozenset_of_facade_names() -> None:
 
 
 @pytest.mark.parametrize("name", sorted(facade._RUST_DISPATCH_NAMES))
-def test_listed_name_keeps_constructor_and_trajectory_parity(
-    name: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_listed_name_keeps_constructor_and_trajectory_parity(name: str) -> None:
     """A listed Rust class takes every Python field and reproduces 500 steps of Python output."""
     require_engine()
     engine = importlib.import_module("sc_neurocore_engine.sc_neurocore_engine")
     rust_cls = cast(type, getattr(engine, name))
     py_cls = cast(type, getattr(py_models, name))
     rust_cls(**_defaults(py_cls))
-    python_outputs = _outputs(py_cls(), name, monkeypatch)
-    rust_outputs = _outputs(rust_cls(), name, monkeypatch)
+    python_outputs = _outputs(py_cls(), name)
+    rust_outputs = _outputs(rust_cls(), name)
     assert len(python_outputs) == len(rust_outputs) == _STEPS
     for step, (py_value, rs_value) in enumerate(zip(python_outputs, rust_outputs)):
         assert _same(py_value, rs_value), (name, step, py_value, rs_value)

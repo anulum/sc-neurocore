@@ -19,6 +19,8 @@ from sc_neurocore.neurons.models.poisson import (
 from typing import (
     cast,
 )
+from tests.studio_linked_installation import changed_installation, run_in_installation
+from pathlib import Path
 
 
 class TestPoissonValidation:
@@ -47,21 +49,38 @@ class TestPoissonValidation:
         with pytest.raises(ValueError, match="rate_hz"):
             neuron._probability(-1.0)
 
-    def test_probability_rejects_a_non_finite_math_result(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A failed exponential evaluation cannot advance the event stream."""
-        neuron = PoissonNeuron(seed=42)
-        initial_state = neuron.rng_state
-        monkeypatch.setattr(
-            "sc_neurocore.neurons.models.poisson.math.expm1",
-            lambda _value: math.nan,
-        )
+    def test_probability_rejects_a_non_finite_math_result(self, tmp_path: Path) -> None:
+        """A failed exponential evaluation cannot advance the event stream.
 
-        with pytest.raises(ValueError, match="spike probability"):
-            neuron.step()
+        The mathematics of this installation fails after the neuron was made.
+        """
+        fault = """import types
 
-        assert neuron.rng_state == initial_state
+_committed_math = math
+FAILED = False
+
+
+def _expm1(value):
+    return math.nan if FAILED else _committed_math.expm1(value)
+
+
+math = types.SimpleNamespace(**{**vars(math), "expm1": _expm1})
+"""
+        source = changed_installation(tmp_path, "neurons/models/poisson.py", fault)
+        script = """
+import json
+from sc_neurocore.neurons.models import poisson
+neuron = poisson.PoissonNeuron(seed=42)
+before = neuron.rng_state
+poisson.FAILED = True
+try:
+    neuron.step()
+except ValueError as error:
+    print(json.dumps({"refused": str(error), "kept": neuron.rng_state == before}))
+"""
+        answer = run_in_installation(source, script)
+        assert "spike probability" in answer["refused"]
+        assert answer["kept"] is True
 
     @pytest.mark.parametrize("rate_override", [np.nan, np.inf, -np.inf])
     def test_rejects_non_finite_rate_override(self, rate_override: float) -> None:

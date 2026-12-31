@@ -6,22 +6,27 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Tests for strict dimensional checking in EquationNeuron
 
+"""Authored equations with units are checked before they run or reach hardware."""
+
 from __future__ import annotations
+
+from pathlib import Path
 
 import pint
 import pytest
 
-from sc_neurocore.exceptions import SCDependencyError
 from sc_neurocore.compiler.equation_compiler import equation_to_fpga
 from sc_neurocore.neurons import _units as units
 from sc_neurocore.neurons._units import DimensionalError
 from sc_neurocore.neurons.equation_builder import from_equations
+from tests.studio_reduced_interpreter import reduced_interpreter, run_in_reduced_interpreter
 
 UNIT_REGISTRY = pint.UnitRegistry()
 MEGAOHM = 1e6 * UNIT_REGISTRY.ohm
 
 
 def test_strict_units_accept_dimensionally_coherent_equation() -> None:
+    """A leaky neuron with coherent units runs, fires and keeps its voltage in millivolts."""
     neuron = from_equations(
         "dv/dt = (-(v - E_L) + R * I) / tau_m",
         threshold="v > v_threshold",
@@ -49,6 +54,7 @@ def test_strict_units_accept_dimensionally_coherent_equation() -> None:
 
 
 def test_strict_units_reject_incoherent_tau_dimension() -> None:
+    """A time constant with the dimension of a voltage is refused."""
     with pytest.raises(DimensionalError):
         from_equations(
             "dv/dt = (-(v - E_L) + R * I) / tau_m",
@@ -71,6 +77,7 @@ def test_strict_units_reject_incoherent_tau_dimension() -> None:
 
 
 def test_default_units_path_stays_numeric() -> None:
+    """Without strict units the state is a plain number."""
     neuron = from_equations(
         "dv/dt = -(v - v_rest) / tau_m + I",
         params={"v_rest": 0.0, "tau_m": 10.0},
@@ -86,6 +93,7 @@ def test_default_units_path_stays_numeric() -> None:
 
 
 def test_strict_units_require_input_unit_when_input_is_referenced() -> None:
+    """An equation that reads the input needs the unit of the input."""
     with pytest.raises(ValueError, match="input_unit"):
         from_equations(
             "dv/dt = (-(v - E_L) + R * I) / tau_m",
@@ -101,6 +109,7 @@ def test_strict_units_require_input_unit_when_input_is_referenced() -> None:
 
 
 def test_strict_units_reject_non_boolean_threshold_expression() -> None:
+    """A threshold that is a quantity and no comparison is refused."""
     with pytest.raises(ValueError, match="Threshold expression must evaluate to a boolean"):
         from_equations(
             "dv/dt = (-(v - E_L) + R * I) / tau_m",
@@ -118,6 +127,7 @@ def test_strict_units_reject_non_boolean_threshold_expression() -> None:
 
 
 def test_strict_units_reject_dimensionally_invalid_reset_expression() -> None:
+    """A reset that gives a voltage the value of a time is refused."""
     with pytest.raises(DimensionalError):
         from_equations(
             "dv/dt = (-(v - E_L) + R * I) / tau_m",
@@ -137,6 +147,7 @@ def test_strict_units_reject_dimensionally_invalid_reset_expression() -> None:
 
 
 def test_build_quantity_namespace_clip_preserves_units() -> None:
+    """Clipping a voltage gives a voltage."""
     namespace = units.build_quantity_namespace()
     clipped = namespace["clip"](
         5.0 * UNIT_REGISTRY.millivolt,
@@ -149,6 +160,7 @@ def test_build_quantity_namespace_clip_preserves_units() -> None:
 
 
 def test_validate_quantity_expression_reports_unknown_symbol() -> None:
+    """A name that nobody defined is reported."""
     env = units.build_quantity_namespace()
     env["v"] = 1.0 * UNIT_REGISTRY.millivolt
 
@@ -157,6 +169,7 @@ def test_validate_quantity_expression_reports_unknown_symbol() -> None:
 
 
 def test_validate_quantity_expression_rejects_scalar_when_quantity_is_expected() -> None:
+    """A plain number is refused where a voltage is expected."""
     env = units.build_quantity_namespace()
 
     with pytest.raises(DimensionalError):
@@ -168,19 +181,30 @@ def test_validate_quantity_expression_rejects_scalar_when_quantity_is_expected()
         )
 
 
-def test_require_pint_raises_dependency_error_when_backend_is_missing(monkeypatch) -> None:
-    monkeypatch.setattr(units, "HAS_PINT", False)
-
-    with pytest.raises(SCDependencyError, match="pint is not available"):
-        units.require_pint()
+def test_require_pint_raises_dependency_error_when_backend_is_missing(tmp_path: Path) -> None:
+    """Where pint is not installed, strict units are refused with the extra that brings it."""
+    python = reduced_interpreter(tmp_path / "plain", withheld=["pint"])
+    script = """
+import json
+from sc_neurocore.exceptions import SCDependencyError
+from sc_neurocore.neurons._units import require_pint
+try:
+    require_pint()
+except SCDependencyError as error:
+    print(json.dumps({"refused": str(error)}))
+"""
+    refused = run_in_reduced_interpreter(python, script)["refused"]
+    assert "pint is not available. Install with: pip install sc-neurocore[units]" in refused
 
 
 def test_require_quantity_rejects_non_quantity_under_strict_units() -> None:
+    """A plain number is no quantity under strict units."""
     with pytest.raises(ValueError, match="must be a pint Quantity"):
         units.require_quantity(1.0, "current")
 
 
 def test_numeric_helper_paths_return_dimensionless_quantities() -> None:
+    """Plain numbers go through the helper functions as dimensionless quantities."""
     namespace = units.build_quantity_namespace()
 
     sigmoid_hi = namespace["sigmoid"](1000.0)
@@ -194,6 +218,7 @@ def test_numeric_helper_paths_return_dimensionless_quantities() -> None:
 
 
 def test_equation_to_fpga_accepts_strict_unit_checked_equation() -> None:
+    """An equation with coherent units compiles, and its parameters reach the hardware module."""
     neuron, verilog = equation_to_fpga(
         "dx/dt = -x / tau",
         threshold="x > x_threshold",
@@ -219,6 +244,7 @@ def test_equation_to_fpga_accepts_strict_unit_checked_equation() -> None:
 
 
 def test_equation_to_fpga_rejects_strict_unit_mismatch_before_rtl_emit() -> None:
+    """An equation with incoherent units is refused before any hardware is written."""
     with pytest.raises(DimensionalError):
         equation_to_fpga(
             "dx/dt = -x / tau",
@@ -233,6 +259,7 @@ def test_equation_to_fpga_rejects_strict_unit_mismatch_before_rtl_emit() -> None
 
 
 def test_strict_units_validate_an_expression_before_evaluating_it() -> None:
+    """An expression that reaches for a private attribute is refused before it is evaluated."""
     # The strict-units check evaluated each expression before the neuron's AST
     # allowlist existed; a dunder chain reached eval and only failed later on
     # its dimensions. It is now refused by the allowlist itself.
@@ -257,6 +284,7 @@ def test_strict_units_validate_an_expression_before_evaluating_it() -> None:
     ["().__class__", "__import__('os')", "exec('1')", "[x for x in (1,)]", "lambda: 1"],
 )
 def test_the_quantity_sink_refuses_what_the_allowlist_refuses(expression: str) -> None:
+    """The evaluation of quantities refuses the same constructs as the equations themselves."""
     from sc_neurocore.neurons._units import build_quantity_namespace, validate_quantity_expression
 
     with pytest.raises(ValueError, match="Unsafe AST node|Blocked function|Dunder attribute"):
@@ -267,6 +295,7 @@ def test_the_quantity_sink_refuses_what_the_allowlist_refuses(expression: str) -
     "expression", ["'{0.__class__.__mro__}'.format(v)", "'{0[__builtins__]}'.format(g)"]
 )
 def test_the_quantity_sink_refuses_format_string_traversal(expression: str) -> None:
+    """A format string cannot be used to reach other objects."""
     from sc_neurocore.neurons._units import build_quantity_namespace, validate_quantity_expression
 
     with pytest.raises(ValueError, match="Blocked string constant|Blocked attribute .format"):

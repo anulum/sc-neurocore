@@ -18,6 +18,8 @@ from sc_neurocore.compiler.quantizer import (
     CompiledMixedDense,
     QFormatMixed,
 )
+from tests.studio_linked_installation import changed_installation, run_in_installation
+from pathlib import Path
 
 
 class TestMixedDenseEdgeBranches:
@@ -90,16 +92,20 @@ class TestMixedDenseEdgeBranches:
                 fmt=cast(Any, "not-a-format"),
             )
 
-    def test_compile_rejects_non_tuple_quantization(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Compilation refuses a quantisation that returns no tuple."""
-        # A QFormatMixed must yield a (codes, tensor_scale) tuple; a scalar-format
-        # result is a contract breach the compiler must reject rather than unpack.
-        monkeypatch.setattr(
-            "sc_neurocore.compiler.mixed_dense_quantization.quantize_weights",
-            lambda *args, **kwargs: np.array([[1, -2], [3, -4]], dtype=np.int64),
+    def test_compile_rejects_non_tuple_quantization(self, tmp_path: Path) -> None:
+        """Compilation refuses a quantisation that returns no pair of codes and scale."""
+        fault = (
+            "def quantize_weights(weights, **kwargs):\n    return np.array([[1, -2], [3, -4]])\n"
         )
-        with pytest.raises(TypeError, match="requires QFormatMixed quantization"):
-            compile_dense_mixed_precision(
-                np.array([[1.0, -2.0], [3.0, -4.0]], dtype=np.float64),
-                fmt=QFormatMixed(),
-            )
+        source = changed_installation(tmp_path, "compiler/mixed_dense_quantization.py", fault)
+        script = """
+import json
+import numpy as np
+from sc_neurocore.compiler.quantizer import QFormatMixed, compile_dense_mixed_precision
+try:
+    compile_dense_mixed_precision(np.array([[1.0, -2.0], [3.0, -4.0]]), fmt=QFormatMixed())
+except TypeError as error:
+    print(json.dumps({"refused": str(error)}))
+"""
+        refused = run_in_installation(source, script)["refused"]
+        assert "requires QFormatMixed quantization" in refused

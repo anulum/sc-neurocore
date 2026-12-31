@@ -10,17 +10,18 @@
 
 from __future__ import annotations
 
-import pytest
+from pathlib import Path
+
 
 from sc_neurocore.bridges.local_llm import (
-    LocalLLMBridge,
     LocalLLMConfig,
-    LocalLLMError,
     LocalLLMProvider,
 )
+from tests.studio_linked_installation import changed_installation, run_in_installation
 
 
 def test_auto_provider_prefers_ollama_for_default_port() -> None:
+    """The default address belongs to Ollama, and AUTO resolves to it."""
     config = LocalLLMConfig()
     assert config.resolved_provider() is LocalLLMProvider.OLLAMA
 
@@ -32,10 +33,16 @@ def test_auto_provider_falls_back_to_chat_completions_for_generic_host() -> None
     assert config.resolved_provider() is LocalLLMProvider.CHAT_COMPLETIONS
 
 
-def test_endpoint_rejects_unresolved_provider(monkeypatch: pytest.MonkeyPatch) -> None:
-    """An endpoint built from an unresolved AUTO provider raises a clear error."""
-    monkeypatch.setattr(LocalLLMConfig, "resolved_provider", lambda self: LocalLLMProvider.AUTO)
-    bridge = LocalLLMBridge(LocalLLMConfig())
-
-    with pytest.raises(LocalLLMError, match="Unsupported provider"):
-        bridge._endpoint()
+def test_endpoint_rejects_unresolved_provider(tmp_path: Path) -> None:
+    """A configuration that leaves AUTO unresolved is refused before anything is sent."""
+    fault = "LocalLLMConfig.resolved_provider = lambda self: LocalLLMProvider.AUTO\n"
+    source = changed_installation(tmp_path, "bridges/local_llm.py", fault)
+    script = """
+import json
+from sc_neurocore.bridges.local_llm import LocalLLMBridge, LocalLLMConfig, LocalLLMError
+try:
+    LocalLLMBridge(LocalLLMConfig()).chat("hello")
+except LocalLLMError as error:
+    print(json.dumps({"refused": str(error)}))
+"""
+    assert run_in_installation(source, script) == {"refused": "Unsupported provider: auto"}
