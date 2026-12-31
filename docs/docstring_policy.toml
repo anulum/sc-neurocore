@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7263
+expected_file_count = 7261
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -15489,16 +15489,8 @@ path = "tests/test_autofit_fit.py"
 rationale = "Exercise SC-NeuroCore: autofit fit."
 
 [[file]]
-path = "tests/test_autofit_fit_single_model.py"
-rationale = "Exercise SC-NeuroCore: autofit fit single model."
-
-[[file]]
 path = "tests/test_autofit_fitted_model_dataclass.py"
 rationale = "Exercise SC-NeuroCore: autofit fitted model dataclass."
-
-[[file]]
-path = "tests/test_autofit_simulate.py"
-rationale = "Exercise SC-NeuroCore: autofit simulate."
 
 [[file]]
 path = "tests/test_benchmarks_neurobench_benchmark_result.py"

@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6176
+    "test_files": 6174
   },
   "documentation": {
     "public_pages": [
@@ -4122,10 +4122,8 @@
       "tests/test_autofit_extract_features.py",
       "tests/test_autofit_extract_spike_times_basic.py",
       "tests/test_autofit_fit.py",
-      "tests/test_autofit_fit_single_model.py",
       "tests/test_autofit_fitted_model_dataclass.py",
       "tests/test_autofit_parameter_optimisation.py",
-      "tests/test_autofit_simulate.py",
       "tests/test_backend_lane_facets.py",
       "tests/test_backend_lane_receipts.py",
       "tests/test_backend_lane_sources.py",
