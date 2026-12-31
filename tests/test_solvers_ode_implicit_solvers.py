@@ -22,7 +22,6 @@ from tests.solvers_ode_support import (
     decay_ode,
     stiff_ode,
 )
-from typing import Never
 
 
 class TestImplicitSolvers:
@@ -44,23 +43,19 @@ class TestImplicitSolvers:
         with pytest.raises(ValueError, match="jacobian_epsilon must be positive"):
             RosenbrockEuler(jacobian_epsilon=0.0)
 
-    def test_rosenbrock_euler_falls_back_to_lstsq_on_singular_system(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A singular Newton system falls back to least squares."""
+    def test_rosenbrock_euler_falls_back_to_lstsq_on_singular_system(self) -> None:
+        """A singular Newton system falls back to least squares.
 
-        # When the Newton matrix (I - gamma*dt*J) is singular, np.linalg.solve
-        # raises LinAlgError; the step must recover via a least-squares solve.
-        # A finite-difference Jacobian rarely lands exactly singular, so force
-        # the failure deterministically and assert the fallback still returns a
-        # finite increment.
-        def _raise_singular(*_args: object, **_kwargs: object) -> Never:
-            raise np.linalg.LinAlgError("forced singular system")
-
-        monkeypatch.setattr(np.linalg, "solve", _raise_singular)
-        solver = RosenbrockEuler(gamma=1.0)
-        y_new, dt_used = solver.step(lambda t, y: y, np.array([1.0]), 0.0, 0.5)
-        assert np.all(np.isfinite(y_new))
+        For ``y' = 2 y`` and a difference step that is a power of two the
+        Jacobian is exactly 2, so with ``gamma * dt = 1/2`` the one-by-one
+        system is exactly zero. The least-squares increment of such a system
+        is zero.
+        """
+        solver = RosenbrockEuler(gamma=1.0, jacobian_epsilon=2.0**-20)
+        with pytest.raises(np.linalg.LinAlgError):
+            np.linalg.solve(np.eye(1) - 0.5 * np.array([[2.0]]), np.array([1.0]))
+        y_new, dt_used = solver.step(lambda _t, y: 2.0 * y, np.array([1.0]), 0.0, 0.5)
+        assert y_new.tolist() == [1.0]
         assert dt_used == 0.5
 
     def test_implicit_euler_stable_for_stiff(self) -> None:

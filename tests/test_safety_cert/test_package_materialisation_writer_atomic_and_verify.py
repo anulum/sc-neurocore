@@ -13,7 +13,6 @@ from __future__ import annotations
 import hashlib
 import json
 import pytest
-import sc_neurocore.safety_cert.certification as certification_module
 import stat
 from pathlib import (
     Path,
@@ -25,9 +24,51 @@ from sc_neurocore.safety_cert import (
     SafetyStandard,
     SILLevel,
 )
+from tests.studio_linked_installation import REPOSITORY, run_in_installation
 from tests.test_safety_cert.package_materialisation_support import (
     _package,
 )
+
+#: A process that may store 64 KiB in a file writes a package with a report of a megabyte.
+_WRITE_BEYOND_THE_LIMIT = """
+import errno, json, os, resource, signal, sys
+from pathlib import Path
+from tests.test_safety_cert.package_materialisation_support import _package
+package = _package()
+package.fmeda_report = "x" * (1 << 20)
+package.package_hash = package.content_sha256()[:32]
+folder = Path(sys.argv[1])
+signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+soft, hard = resource.getrlimit(resource.RLIMIT_FSIZE)
+resource.setrlimit(resource.RLIMIT_FSIZE, (1 << 16, hard))
+try:
+    failure = str(package.write(folder / "bundle"))
+except OSError as error:
+    failure = errno.errorcode[error.errno]
+resource.setrlimit(resource.RLIMIT_FSIZE, (soft, hard))
+print(json.dumps({"failure": failure, "left": [path.name for path in folder.iterdir()]}))
+"""
+
+#: Somebody else makes the destination at the moment in which the manifest is opened.
+_WRITE_IN_A_RACE = """
+import json, os, sys
+from tests.test_safety_cert.package_materialisation_support import _package
+destination = sys.argv[1]
+
+
+def make_the_destination(event, arguments):
+    if event == "open" and str(arguments[0]).endswith("manifest.json"):
+        os.makedirs(destination, exist_ok=True)
+
+
+package = _package()
+sys.addaudithook(make_the_destination)
+try:
+    refused = str(package.write(destination))
+except FileExistsError as error:
+    refused = str(error)
+print(json.dumps({"refused": refused}))
+"""
 
 
 def test_atomic_write_emits_verified_manifest_and_private_files(tmp_path: Path) -> None:
@@ -97,23 +138,11 @@ def test_writer_refuses_overwrite_stale_id_and_incomplete_metadata(tmp_path: Pat
         incomplete.write(tmp_path / "incomplete")
 
 
-def test_writer_cleans_temporary_directory_after_io_failure(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A failed write must leave neither destination nor private scratch data."""
-    original_write = certification_module._write_bytes
-
-    def failing_write(path: Path, payload: bytes) -> None:
-        if path.name == "fmeda_report.md":
-            raise OSError("injected write failure")
-        original_write(path, payload)
-
-    monkeypatch.setattr(certification_module, "_write_bytes", failing_write)
-    with pytest.raises(OSError, match="injected"):
-        _package().write(tmp_path / "bundle")
-    assert not (tmp_path / "bundle").exists()
-    assert not tuple(tmp_path.glob(".bundle.*"))
+def test_writer_cleans_temporary_directory_after_io_failure(tmp_path: Path) -> None:
+    """A report that the system cannot store leaves neither destination nor private scratch data."""
+    answer = run_in_installation(REPOSITORY / "src", _WRITE_BEYOND_THE_LIMIT, str(tmp_path))
+    assert answer == {"failure": "EFBIG", "left": []}
+    assert not tuple(tmp_path.iterdir())
 
 
 def test_writer_rejects_empty_artifact_after_matching_rehash(tmp_path: Path) -> None:
@@ -125,21 +154,9 @@ def test_writer_rejects_empty_artifact_after_matching_rehash(tmp_path: Path) -> 
         package.write(tmp_path / "empty")
 
 
-def test_writer_detects_destination_created_during_materialisation(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_writer_detects_destination_created_during_materialisation(tmp_path: Path) -> None:
     """A destination race must fail before the atomic rename."""
-    destination = tmp_path / "bundle"
-    original_write = certification_module._write_bytes
-
-    def racing_write(path: Path, payload: bytes) -> None:
-        original_write(path, payload)
-        if path.name == "manifest.json":
-            destination.mkdir()
-
-    monkeypatch.setattr(certification_module, "_write_bytes", racing_write)
-    with pytest.raises(FileExistsError, match="already exists"):
-        _package().write(destination)
-    assert destination.is_dir()
-    assert not tuple(tmp_path.glob(".bundle.*"))
+    answer = run_in_installation(REPOSITORY / "src", _WRITE_IN_A_RACE, str(tmp_path / "bundle"))
+    assert "destination already exists" in answer["refused"]
+    assert [path.name for path in tmp_path.iterdir()] == ["bundle"]
+    assert not tuple((tmp_path / "bundle").iterdir())

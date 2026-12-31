@@ -6,16 +6,37 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SCPN datastream generation contracts
 
+"""Shape, bounds and refusals of the generated datastream of the sixteen layers."""
+
 from __future__ import annotations
+
+from pathlib import Path
 
 import numpy as np
 import pytest
 
-import sc_neurocore.scpn.datastream as datastream_module
 from sc_neurocore.scpn import generate_scpn_datastream
+from tests.studio_linked_installation import changed_installation, run_in_installation
+
+_NO_COUPLING = """
+def build_knm_matrix(n_layers=N_LAYERS):
+    return np.zeros((n_layers, n_layers))
+"""
+
+_GENERATE = """
+import json
+from sc_neurocore.scpn import generate_scpn_datastream
+stream = generate_scpn_datastream(n_steps=3, seed=4)
+print(json.dumps({
+    "largest_coupling": float(abs(stream.knm).max()),
+    "shape": list(stream.probabilities.shape),
+    "within_bounds": bool(((stream.probabilities >= 0) & (stream.probabilities <= 1)).all()),
+}))
+"""
 
 
 def test_generated_stream_has_canonical_shape_and_metadata() -> None:
+    """Sixteen layers with a symmetric coupling, no self-coupling and binary spikes."""
     stream = generate_scpn_datastream(n_steps=12, dt_s=0.02, seed=11)
 
     assert stream.n_steps == 12
@@ -30,6 +51,7 @@ def test_generated_stream_has_canonical_shape_and_metadata() -> None:
 
 
 def test_rotation_angles_match_quantum_bridge_convention() -> None:
+    """The angle of a layer is its firing rate times pi."""
     stream = generate_scpn_datastream(n_steps=20, seed=7)
     expected = stream.spike_train.mean(axis=0) * np.pi
 
@@ -38,6 +60,7 @@ def test_rotation_angles_match_quantum_bridge_convention() -> None:
 
 
 def test_quantum_amplitudes_obey_born_rule() -> None:
+    """The squared amplitudes of a layer are its firing rate and the rest to one."""
     stream = generate_scpn_datastream(n_steps=24, seed=9)
     amplitudes = stream.quantum_amplitudes
 
@@ -48,6 +71,7 @@ def test_quantum_amplitudes_obey_born_rule() -> None:
 
 
 def test_generation_rejects_invalid_probability_bounds() -> None:
+    """The bounds of the spike probability are ordered and lie between zero and one."""
     with pytest.raises(ValueError, match="spike_floor"):
         generate_scpn_datastream(spike_floor=0.5, spike_ceiling=0.5)
 
@@ -58,16 +82,15 @@ def test_generation_rejects_invalid_probability_bounds() -> None:
         generate_scpn_datastream(spike_floor=0.1, spike_ceiling=1.1)
 
 
-def test_generation_handles_zero_coupling_span(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(datastream_module, "build_knm_matrix", lambda: np.zeros((16, 16)))
-
-    stream = generate_scpn_datastream(n_steps=3, seed=4)
-
-    np.testing.assert_allclose(stream.knm, 0.0)
-    assert stream.probabilities.shape == (3, 16)
+def test_generation_handles_zero_coupling_span(tmp_path: Path) -> None:
+    """A coupling matrix without a spread leaves the rates without a coupling bias."""
+    source = changed_installation(tmp_path, "scpn/params.py", _NO_COUPLING)
+    answer = run_in_installation(source, _GENERATE)
+    assert answer == {"largest_coupling": 0.0, "shape": [3, 16], "within_bounds": True}
 
 
 def test_generation_rejects_invalid_window() -> None:
+    """A stream needs at least one step and a positive step length."""
     with pytest.raises(ValueError, match="n_steps"):
         generate_scpn_datastream(n_steps=0)
 

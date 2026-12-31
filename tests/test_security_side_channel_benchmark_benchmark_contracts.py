@@ -13,9 +13,6 @@ from __future__ import annotations
 from typing import Any, cast
 from pathlib import Path
 import pytest
-from sc_neurocore.security import (
-    side_channel_benchmark as benchmark_mod,
-)
 from sc_neurocore.security.side_channel_benchmark import (
     _with_artifact_path,
     run_side_channel_leakage_benchmark,
@@ -32,6 +29,34 @@ from sc_neurocore.security.side_channel_metrics import (
 from sc_neurocore.security.thermal_sc_encoding import (
     ThermalSCEncodingConfig,
 )
+from tests.studio_linked_installation import changed_installation, run_in_installation
+
+_LOST_RECORD = """
+from dataclasses import replace as _replace
+
+_encode_every_record = encode_activity_balanced_probabilities
+
+
+def encode_activity_balanced_probabilities(*arguments, **options):
+    batch = _encode_every_record(*arguments, **options)
+    return _replace(batch, records=batch.records[:-1])
+"""
+
+_COMPARE = """
+import json
+from sc_neurocore.security.side_channel_benchmark import (
+    SideChannelBenchmarkError, run_side_channel_leakage_benchmark,
+)
+from sc_neurocore.security.thermal_sc_encoding import ThermalSCEncodingConfig
+try:
+    run_side_channel_leakage_benchmark(
+        probabilities=(0.25, 0.5),
+        labels=(0, 1),
+        protected_config=ThermalSCEncodingConfig(bitstream_length=16, seed=3),
+    )
+except SideChannelBenchmarkError as error:
+    print(json.dumps({"refused": str(error)}))
+"""
 
 
 @pytest.mark.parametrize(
@@ -86,33 +111,12 @@ def test_side_channel_benchmark_rejects_invalid_protected_config() -> None:
         )
 
 
-def test_side_channel_benchmark_rejects_mismatched_encoder_batch_length(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Side channel benchmark rejects mismatched encoder batch length."""
-
-    class _DummySummary:
-        dummy_stream_overhead_ratio = 0.0
-        class_activity_proxy = compute_class_activity_proxy((((0, 1),), ((1, 0),)), (0, 1))
-
-    class _DummyRecord:
-        realised_probability = 0.5
-        dummy_streams_inserted = 0
-
-    class _DummyBatch:
-        summary = _DummySummary()
-        records = (_DummyRecord(),)
-
-    monkeypatch.setattr(
-        benchmark_mod, "encode_activity_balanced_probabilities", lambda *a, **k: _DummyBatch()
-    )
-
-    with pytest.raises(SideChannelBenchmarkError, match="output length"):
-        run_side_channel_leakage_benchmark(
-            probabilities=(0.25, 0.5),
-            labels=(0, 1),
-            protected_config=ThermalSCEncodingConfig(bitstream_length=16, seed=3),
-        )
+def test_side_channel_benchmark_rejects_mismatched_encoder_batch_length(tmp_path: Path) -> None:
+    """An encoder that loses a record is noticed before anything is compared."""
+    source = changed_installation(tmp_path, "security/thermal_sc_encoding.py", _LOST_RECORD)
+    assert run_in_installation(source, _COMPARE) == {
+        "refused": "protected encoder output length must match probability sample length"
+    }
 
 
 @pytest.mark.parametrize(

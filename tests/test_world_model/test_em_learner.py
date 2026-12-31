@@ -10,13 +10,14 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import numpy as np
-import numpy.typing as npt
 import pytest
 
 from sc_neurocore.world_model.predictive_model import (
     EMLearner,
-    FilterResult,
     KalmanFilter,
     LinearGaussianSSM,
 )
@@ -25,6 +26,39 @@ from _predictive_model_test_support import (
     scalar_random_walk,
     simulate_model,
 )
+from tests.studio_linked_installation import changed_installation, run_in_installation
+
+#: A filter that is right but reports a lower likelihood at every call.
+_FALLING_LIKELIHOOD = """
+CALLS = []
+_sound_filter = KalmanFilter.filter
+
+
+def _falling(self, *arguments, **options):
+    result = _sound_filter(self, *arguments, **options)
+    result.log_likelihood = -1.0 - len(CALLS)
+    CALLS.append(result.log_likelihood)
+    return result
+
+
+KalmanFilter.filter = _falling
+"""
+
+_FIT_ONCE = """
+import json, sys
+import numpy as np
+from sc_neurocore.world_model._lgssm_filter import CALLS
+from sc_neurocore.world_model.predictive_model import EMLearner, LinearGaussianSSM
+model = LinearGaussianSSM(
+    A=np.array([[0.5]]), B=np.zeros((1, 0)), C=np.array([[2.0]]), D=np.zeros((1, 0)),
+    Q=np.array([[1.0]]), R=np.array([[5.0]]), mu_0=np.array([0.0]), Sigma_0=np.array([[1.0]]),
+)
+try:
+    refused = repr(EMLearner(max_iter=1, tol=0.0).fit(np.array(json.loads(sys.argv[1])), model))
+except RuntimeError as error:
+    refused = str(error)
+print(json.dumps({"refused": refused, "calls": len(CALLS)}))
+"""
 
 
 def _scalar_initial_model() -> LinearGaussianSSM:
@@ -54,11 +88,13 @@ def test_learner_rejects_invalid_configuration(
     tol: float,
     message: str,
 ) -> None:
+    """A learner needs a positive number of iterations and a finite tolerance."""
     with pytest.raises(ValueError, match=message):
         EMLearner(max_iter=max_iter, tol=tol)
 
 
 def test_em_requires_two_finite_observations_and_matching_controls() -> None:
+    """A fit refuses a single row, a NaN and controls of another length."""
     learner = EMLearner(max_iter=2)
     model = controlled_scalar_model()
     with pytest.raises(ValueError, match="at least two"):
@@ -70,6 +106,7 @@ def test_em_requires_two_finite_observations_and_matching_controls() -> None:
 
 
 def test_scalar_em_likelihood_is_monotone_non_decreasing() -> None:
+    """No iteration lowers the likelihood of the training series."""
     _, observations = simulate_model(
         scalar_random_walk(),
         time_steps=200,
@@ -83,6 +120,7 @@ def test_scalar_em_likelihood_is_monotone_non_decreasing() -> None:
 
 
 def test_em_improves_held_out_observation_likelihood() -> None:
+    """The learned model explains a series that it has not seen better than the first guess."""
     true_model = LinearGaussianSSM(
         A=np.array([[0.95]]),
         B=np.zeros((1, 0)),
@@ -127,6 +165,7 @@ def test_em_improves_held_out_observation_likelihood() -> None:
 
 
 def test_controlled_em_subtracts_fixed_b_and_d_contributions() -> None:
+    """The control matrices stay as given, and A and C come near the true values."""
     true_model = controlled_scalar_model()
     rng = np.random.default_rng(32018)
     controls = rng.normal(size=(300, 1))
@@ -157,6 +196,7 @@ def test_controlled_em_subtracts_fixed_b_and_d_contributions() -> None:
 
 
 def test_multivariate_em_preserves_positive_covariance_contracts() -> None:
+    """The learned covariances of a two-dimensional model stay positive."""
     true_model = LinearGaussianSSM(
         A=np.array([[0.82, 0.18], [-0.11, 0.73]]),
         B=np.zeros((2, 0)),
@@ -188,6 +228,7 @@ def test_multivariate_em_preserves_positive_covariance_contracts() -> None:
 
 
 def test_em_honours_convergence_tolerance() -> None:
+    """A wide tolerance ends the fit after the second likelihood."""
     _, observations = simulate_model(
         scalar_random_walk(),
         time_steps=80,
@@ -201,6 +242,7 @@ def test_em_honours_convergence_tolerance() -> None:
 
 
 def test_em_rejects_unknown_filter_backend() -> None:
+    """A fit refuses the name of a filter backend that does not exist."""
     _, observations = simulate_model(scalar_random_walk(), time_steps=3, seed=4)
     with pytest.raises(ValueError, match="backend must be"):
         EMLearner(max_iter=1).fit(
@@ -210,31 +252,10 @@ def test_em_rejects_unknown_filter_backend() -> None:
         )
 
 
-def test_em_rejects_decreasing_final_candidate_with_one_iteration(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    original_filter = KalmanFilter.filter
-    call_count = 0
-
-    def decreasing_filter(
-        filter_instance: KalmanFilter,
-        observations: npt.ArrayLike,
-        controls: npt.ArrayLike | None = None,
-        backend: str = "auto",
-    ) -> FilterResult:
-        nonlocal call_count
-        result = original_filter(
-            filter_instance,
-            observations,
-            controls,
-            backend,
-        )
-        result.log_likelihood = -1.0 - call_count
-        call_count += 1
-        return result
-
-    monkeypatch.setattr(KalmanFilter, "filter", decreasing_filter)
+def test_em_rejects_decreasing_final_candidate_with_one_iteration(tmp_path: Path) -> None:
+    """A filter whose likelihood falls from one candidate to the next ends the fit."""
+    source = changed_installation(tmp_path, "world_model/_lgssm_filter.py", _FALLING_LIKELIHOOD)
     _, observations = simulate_model(scalar_random_walk(), time_steps=8, seed=19)
-    with pytest.raises(RuntimeError, match="decreased beyond float64 round-off"):
-        EMLearner(max_iter=1, tol=0.0).fit(observations, _scalar_initial_model())
-    assert call_count == 2
+    answer = run_in_installation(source, _FIT_ONCE, json.dumps(observations.tolist()))
+    assert "decreased beyond float64 round-off" in answer["refused"]
+    assert answer["calls"] == 2

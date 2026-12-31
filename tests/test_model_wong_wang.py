@@ -62,25 +62,19 @@ def test_supplied_samples_execute_one_simultaneous_euler_ou_update() -> None:
     )
 
 
-def test_step_draws_exactly_two_external_normal_samples(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Pin caller-visible RNG order as xi1 then xi2."""
-    samples = iter((0.25, -0.5))
-    draws: list[float] = []
-
-    def draw() -> float:
-        value = next(samples)
-        draws.append(value)
-        return value
-
-    monkeypatch.setattr(np.random, "randn", draw)
+def test_step_draws_exactly_two_external_normal_samples() -> None:
+    """Pin caller-visible RNG order as xi1 then xi2, and nothing drawn after them."""
+    xi1, xi2, following = (float(value) for value in np.random.RandomState(2006).randn(3))
     stochastic = WongWangUnit()
     deterministic = WongWangUnit()
-    rates = stochastic.step(0.01, -0.02)
-    expected = deterministic.step_with_gaussian_samples(0.01, -0.02, 0.25, -0.5)
-    assert draws == [0.25, -0.5]
-    assert rates == expected
+    before = np.random.get_state()
+    np.random.seed(2006)
+    try:
+        rates = stochastic.step(0.01, -0.02)
+        assert float(np.random.randn()) == following
+    finally:
+        np.random.set_state(before)
+    assert rates == deterministic.step_with_gaussian_samples(0.01, -0.02, xi1, xi2)
     assert (stochastic.s1, stochastic.s2, stochastic.noise1, stochastic.noise2) == (
         deterministic.s1,
         deterministic.s2,
