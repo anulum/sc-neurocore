@@ -45,6 +45,9 @@ DEFAULT_REQUEST_TIMEOUT_SECONDS = 10.0
 STEP_FAILED = "The network step failed."
 """The fixed answer to any fault inside a step that is not a deliberate refusal."""
 
+STEP_NOT_FINITE = "The network step gave a value that is not a finite number."
+"""The answer to a step whose result JSON cannot hold, because it is NaN or an infinity."""
+
 _LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 
 
@@ -88,6 +91,27 @@ def _bearer_matches(auth_header: str | None, expected_token: str) -> bool:
     if separator != " " or scheme.lower() != "bearer":
         return False
     return hmac.compare_digest(token.strip(), expected_token)
+
+
+def _json_payload(data: dict[str, Any]) -> bytes:
+    """Encode one answer.
+
+    Parameters
+    ----------
+    data : dict[str, Any]
+        The answer.
+
+    Returns
+    -------
+    bytes
+        The answer as JSON in UTF-8.
+
+    Raises
+    ------
+    ValueError
+        If the answer holds NaN or an infinity, which JSON does not know.
+    """
+    return json.dumps(data, allow_nan=False).encode("utf-8")
 
 
 class ServeRefusal(AuthoredRefusal):
@@ -365,24 +389,7 @@ class SpikeServer:
                     body = self._body()
                     if body is None:
                         return
-                    try:
-                        inputs = _inputs_from(json.loads(body))
-                    except ServeRefusal as refusal:
-                        self._respond(400, {"error": str(refusal)})
-                        return
-                    except (UnicodeDecodeError, json.JSONDecodeError):
-                        self._respond(400, {"error": "The request body is not valid JSON."})
-                        return
-                    try:
-                        result = server_ref.step(inputs)
-                    except ServeRefusal as refusal:
-                        self._respond(400, {"error": str(refusal)})
-                        return
-                    # Every other fault gets the fixed answer; its text stays inside the server.
-                    except Exception:
-                        self._respond(500, {"error": STEP_FAILED})
-                        return
-                    self._respond(200, result)
+                    self._send_payload(*_step_answer(server_ref, body))
                 elif self.path == "/reset":
                     server_ref.reset()
                     self._respond(200, {"status": "reset", "timestep": 0})
@@ -418,7 +425,9 @@ class SpikeServer:
                     self._respond(404, {"error": "Not found"})
 
             def _respond(self, code: int, data: dict[str, Any]) -> None:
-                payload = json.dumps(data).encode("utf-8")
+                self._send_payload(code, _json_payload(data))
+
+            def _send_payload(self, code: int, payload: bytes) -> None:
                 self.send_response(code)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(payload)))
@@ -446,3 +455,37 @@ class SpikeServer:
             self._server.shutdown()
             self._server.server_close()
             self._server = None
+
+
+def _step_answer(server: SpikeServer, body: bytes) -> tuple[int, bytes]:
+    """Take one step for the body of a ``/step`` request.
+
+    Parameters
+    ----------
+    server : SpikeServer
+        The server that holds the network.
+    body : bytes
+        The request as it was received.
+
+    Returns
+    -------
+    tuple[int, bytes]
+        The HTTP status and the encoded answer.
+    """
+    try:
+        inputs = _inputs_from(json.loads(body))
+    except ServeRefusal as refusal:
+        return 400, _json_payload({"error": str(refusal)})
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return 400, _json_payload({"error": "The request body is not valid JSON."})
+    try:
+        result = server.step(inputs)
+    except ServeRefusal as refusal:
+        return 400, _json_payload({"error": str(refusal)})
+    # Every other fault gets the fixed answer; its text stays inside the server.
+    except Exception:
+        return 500, _json_payload({"error": STEP_FAILED})
+    try:
+        return 200, _json_payload(result)
+    except ValueError:
+        return 500, _json_payload({"error": STEP_NOT_FINITE})

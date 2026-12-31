@@ -5,6 +5,8 @@ An HTTP/JSON server that runs a network one time step per request.
 - `SpikeServer` accepts input currents with `POST /step` and returns the output spikes. `POST /reset`
   starts again and `GET /info` describes the network. It binds to the loopback address; any other address needs an
   `auth_token`.
+- Every answer is strict JSON. A step whose result is infinite or not a number is answered with status 500 and a
+  sentence that says so; the network has then taken the step, and `POST /reset` starts it again.
 
 ```python
 from sc_neurocore.network import Network, Population

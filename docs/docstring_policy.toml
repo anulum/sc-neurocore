@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7231
+expected_file_count = 7232
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -23903,6 +23903,10 @@ rationale = "HybridLinearAttentionNeuron behavioural contracts: parameter domain
 [[file]]
 path = "tests/test_serve_server_security.py"
 rationale = "Real-socket SpikeServer witnesses covering Slowloris resilience, non-ASCII Content-Length, CSRF/Host refusals, and Bearer authentication."
+
+[[file]]
+path = "tests/test_serve_server_finite_answers.py"
+rationale = "Asks a served graph for steps with and without a finite result and reads the answers as strict JSON."
 
 [[file]]
 path = "tests/test_tools/test_security_workflow_hardening.py"
