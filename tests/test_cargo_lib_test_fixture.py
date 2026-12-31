@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -19,12 +20,13 @@ import pytest
 def test_cargo_lib_fixture_surfaces_real_cargo_failure(
     cargo_lib_test: Callable[[str], subprocess.CompletedProcess[str]],
     monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ) -> None:
     """Skip a missing CLI but preserve diagnostics from a real Cargo failure."""
     invalid_filter = "--sc-neurocore-invalid-test-option"
 
     with monkeypatch.context() as missing_cargo:
-        missing_cargo.setattr("shutil.which", lambda _executable: None)
+        missing_cargo.setenv("PATH", str(tmp_path))
         with pytest.raises(pytest.skip.Exception, match="Cargo CLI is unavailable"):
             cargo_lib_test("dense_fold")
 

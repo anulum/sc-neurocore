@@ -17,10 +17,11 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
+
+from tests.studio_linked_installation import changed_installation
 from tools.host_limits import time_limit
 
 
@@ -175,108 +176,83 @@ def test_install_profile_audit_cli_writes_json(tmp_path: Path) -> None:
     assert payload["install_measurement"] == {"measured": False}
 
 
-@pytest.mark.parametrize("optimized", [False, True])
-def test_install_measurement_uses_base_install_and_records_diagnostics(
-    optimized: bool,
-    monkeypatch: Any,
-    tmp_path: Path,
-) -> None:
-    """Retain failed diagnostics and execute the real MAT smoke with optimization."""
-    tool = _load_tool()
-    commands: list[list[str]] = []
-    run_subprocess = subprocess.run
+def _measured_install(tmp_path: Path, source: Path) -> dict[str, Any]:
+    """Run the audit with its install measurement where pip has no index to ask.
 
-    class FakeTemporaryDirectory:
-        def __init__(self, prefix: str) -> None:
-            assert prefix == "scn-install-profile-"
-            self.path = tmp_path
-
-        def __enter__(self) -> str:
-            return str(self.path)
-
-        def __exit__(self, *args: object) -> None:
-            return None
-
-    class FakeEnvBuilder:
-        def __init__(self, *, with_pip: bool) -> None:
-            assert with_pip is True
-
-        def create(self, venv_dir: Path) -> None:
-            (venv_dir / "bin").mkdir(parents=True)
-
-    def fake_run(command: list[str], **kwargs: Any) -> Any:
-        assert kwargs["capture_output"] is True
-        assert kwargs["text"] is True
-        commands.append(command)
-        if command[2:4] == ["pip", "install"]:
-            return SimpleNamespace(
-                returncode=0,
-                stdout="\n".join(f"install stdout {index}" for index in range(20)),
-                stderr="\n".join(f"install stderr {index}" for index in range(20)),
-            )
-        if command[2:4] == ["pip", "list"]:
-            return SimpleNamespace(
-                returncode=0,
-                stdout=json.dumps(
-                    [
-                        {"name": "numpy", "version": "2.0.0"},
-                        {"name": "sc-neurocore", "version": _project_version(tool)},
-                    ]
-                ),
-                stderr="",
-            )
-        return SimpleNamespace(
-            returncode=1,
-            stdout="",
-            stderr="\n".join(f"smoke stderr {index}" for index in range(20)),
-        )
-
-    monkeypatch.setattr(tool.tempfile, "TemporaryDirectory", FakeTemporaryDirectory)
-    monkeypatch.setattr(tool.venv, "EnvBuilder", FakeEnvBuilder)
-    monkeypatch.setattr(tool.subprocess, "run", fake_run)
-
-    measurement = tool._measure_local_no_deps_install(_repo_root())
-
-    install_command = commands[0]
-    assert "--no-deps" not in install_command
-    assert "--no-build-isolation" not in install_command
-    assert measurement["command"] == "python -m pip install <repo>"
-    assert measurement["install_stdout_tail"] == [
-        f"install stdout {index}" for index in range(8, 20)
-    ]
-    assert measurement["install_stderr_tail"] == [
-        f"install stderr {index}" for index in range(8, 20)
-    ]
-    assert measurement["smoke_stderr_tail"] == [f"smoke stderr {index}" for index in range(8, 20)]
-    assert measurement["installed_package_count"] == 2
-    assert measurement["heavy_optional_packages_installed"] == []
-    assert measurement["passed"] is False
-
-    smoke_command = commands[1]
-    observer = (
-        "import sys\n"
-        "from sc_neurocore.neurons.models.mat import MATNeuron\n"
-        "calls = []\n"
-        "def observe(frame, event, arg):\n"
-        "    if event == 'call' and frame.f_code is MATNeuron.step.__code__:\n"
-        "        calls.append(frame.f_locals['current'])\n"
-        "sys.setprofile(observe)\n"
-        + smoke_command[-1]
-        + "\nsys.setprofile(None)\nprint('MAT_CALLS', calls)\n"
+    pip cannot obtain the build tools there, so the installation fails. The new environment still finds ``source``, its
+    dependencies and the metadata of a plotting library through ``PYTHONPATH``, and assertions are switched off in it.
+    """
+    library = tmp_path / "library"
+    metadata = library / "matplotlib-0.0.1.dist-info"
+    metadata.mkdir(parents=True)
+    (metadata / "METADATA").write_text(
+        "Metadata-Version: 2.1\nName: matplotlib\nVersion: 0.0.1\n", encoding="utf-8"
     )
-    result = run_subprocess(
-        [sys.executable, "-B", *(["-O"] if optimized else []), "-c", observer],
+    for name in ("numpy", "scipy", "defusedxml", "tomli_w", "typing_extensions"):
+        spec = importlib.util.find_spec(name)
+        assert spec is not None and spec.origin is not None, name
+        module = Path(spec.origin)
+        module = module.parent if module.name == "__init__.py" else module
+        for entry in (module, module.with_name(f"{name}.libs")):
+            if entry.exists():
+                (library / entry.name).symlink_to(entry)
+    output = tmp_path / "report.json"
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(_repo_root() / "tools/install_profile_audit.py"),
+            *("--repo", str(_repo_root()), "--measure-install", "--output", str(output)),
+        ],
         capture_output=True,
         text=True,
-        timeout=time_limit(30),
+        timeout=time_limit(300),
         check=False,
-        env={**os.environ, "PYTHONPATH": str(_repo_root() / "src")},
+        env={
+            **os.environ,
+            "PIP_CONFIG_FILE": os.devnull,
+            "PIP_DISABLE_PIP_VERSION_CHECK": "1",
+            "PIP_NO_INDEX": "1",
+            "PYTHONOPTIMIZE": "1",
+            "PYTHONPATH": os.pathsep.join([str(source), str(library)]),
+        },
     )
-    assert result.returncode == 0, result.stderr
-    version, export_count, mat_calls = result.stdout.splitlines()
-    assert version == _project_version(tool)
+    assert result.returncode == 1, result.stdout + result.stderr
+    report = json.loads(output.read_text(encoding="utf-8"))
+    assert report["passed"] is False
+    measurement: dict[str, Any] = report["install_measurement"]
+    return measurement
+
+
+def test_install_measurement_uses_base_install_and_records_diagnostics(tmp_path: Path) -> None:
+    """A failed installation keeps the end of what pip said and does not hide the other findings."""
+    measurement = _measured_install(tmp_path, _repo_root() / "src")
+    assert measurement["command"] == "python -m pip install <repo>"
+    assert measurement["install_returncode"] != 0
+    assert any("setuptools" in line for line in measurement["install_stderr_tail"])
+    assert 0 < len(measurement["install_stderr_tail"]) <= 12
+    assert measurement["smoke_returncode"] == 0, measurement["smoke_stderr_tail"]
+    version, export_count = measurement["smoke_stdout"]
+    assert version == _project_version(_load_tool())
     assert int(export_count) > 0
-    assert mat_calls == "MAT_CALLS [0.7]"
+    packages = {
+        package["name"]: package["version"] for package in measurement["installed_packages"]
+    }
+    assert "pip" in packages
+    assert packages["matplotlib"] == "0.0.1"
+    assert measurement["installed_package_count"] == len(measurement["installed_packages"])
+    assert measurement["heavy_optional_packages_installed"] == ["matplotlib"]
+    assert measurement["passed"] is False
+
+
+def test_the_smoke_refuses_an_impossible_spike_without_assertions(tmp_path: Path) -> None:
+    """A model that answers neither zero nor one fails the smoke although assertions are off."""
+    fault = "MATNeuron.step = lambda self, current: 7\n"
+    source = changed_installation(tmp_path / "damaged", "neurons/models/mat.py", fault)
+    measurement = _measured_install(tmp_path, source)
+    assert measurement["smoke_returncode"] == 1
+    assert measurement["smoke_stdout"] == []
+    assert measurement["smoke_stderr_tail"][-1] == "RuntimeError: Invalid MAT spike: 7"
+    assert len(measurement["smoke_stderr_tail"]) <= 12
 
 
 def test_conda_run_list_is_derived_from_project_metadata() -> None:

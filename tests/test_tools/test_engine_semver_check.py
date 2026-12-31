@@ -10,11 +10,11 @@
 
 from __future__ import annotations
 
-import io
 import json
+import os
 import subprocess
+import sys
 import tomllib
-import urllib.request
 from pathlib import Path
 from typing import Any
 
@@ -32,6 +32,8 @@ from tools.engine_semver_check import (
     published_versions,
     sparse_index_path,
 )
+from tests.loopback_https import PublicHosts, public_hosts
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[2]
 NAME, VERSION = crate_identity(ROOT / ENGINE_MANIFEST)
@@ -86,37 +88,35 @@ def test_yanked_versions_are_not_baselines_and_a_misread_index_refuses() -> None
         published_versions(_index(("4.2.0", False)) + "\n[1, 2]")
 
 
-def _never_open(request: Any, timeout: float) -> io.BytesIO:
-    raise AssertionError(f"opened {request.full_url!r} although the check should have refused it")
+def _run_gate(hosts: PublicHosts, commands: Path, program: Path) -> tuple[int, str, str]:
+    """Run the gate where the index answers through ``hosts`` and only ``commands`` has programs."""
+    commands.mkdir(exist_ok=True)
+    result = subprocess.run(
+        [sys.executable, str(program), "--repo", str(ROOT)],
+        capture_output=True,
+        text=True,
+        check=False,
+        env={**os.environ, **hosts.environment, "PATH": str(commands)},
+        timeout=time_limit(120),
+    )
+    return result.returncode, result.stdout, result.stderr
 
 
-def test_the_index_fetch_reads_the_crates_io_file_over_https(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The fetch opens exactly the crate's sparse-index file on index.crates.io, with its agent."""
-    opened: list[tuple[str, str | None, float]] = []
-
-    def fake_open(request: urllib.request.Request, timeout: float) -> io.BytesIO:
-        opened.append((request.full_url, request.get_header("User-agent"), timeout))
-        return io.BytesIO(_index(("4.2.0", False)).encode("utf-8"))
-
-    monkeypatch.setattr(urllib.request, "urlopen", fake_open)
-    assert fetch_sparse_index(NAME) == _index(("4.2.0", False))
-    assert opened == [
-        (
-            f"https://index.crates.io/{sparse_index_path(NAME)}",
-            "sc-neurocore-engine-semver-check",
-            60.0,
-        )
-    ]
+def test_the_index_fetch_reads_the_crates_io_file_over_https(tmp_path: Path) -> None:
+    """The gate reads exactly the crate's sparse-index file, with its agent, and takes its baseline."""
+    address = f"https://index.crates.io/{sparse_index_path(NAME)}"
+    index = _index((VERSION, False)).encode("utf-8")
+    with public_hosts(tmp_path, {address: (200, index)}) as hosts:
+        code, out, err = _run_gate(hosts, tmp_path / "bin", Path(engine_semver_check.__file__))
+    assert hosts.requests == [(address, "sc-neurocore-engine-semver-check")]
+    assert f"{NAME} {VERSION} is published: it is the baseline" in out
+    assert code == 1
+    assert "cargo semver-checks did not run" in err
 
 
 @pytest.mark.parametrize("name", ["../engine", "a/b", "", "-x", "x y", "été", "a?b=1"])
-def test_the_index_fetch_refuses_what_is_not_a_crate_name(
-    name: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A name outside Cargo's alphabet cannot steer the request to another path; nothing opens."""
-    monkeypatch.setattr(urllib.request, "urlopen", _never_open)
+def test_the_index_fetch_refuses_what_is_not_a_crate_name(name: str) -> None:
+    """A name outside Cargo's alphabet cannot steer the request to another path."""
     with pytest.raises(ValueError, match="not a crate name"):
         fetch_sparse_index(name)
 
@@ -131,25 +131,27 @@ def test_the_index_fetch_refuses_what_is_not_a_crate_name(
         "https://index.crates.io.example.org",
     ],
 )
-def test_the_index_fetch_opens_only_https_on_the_crates_io_index_host(
-    index: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Any other scheme or host is refused before anything opens (bandit B310)."""
-    monkeypatch.setattr(engine_semver_check, "SPARSE_INDEX", index)
-    monkeypatch.setattr(urllib.request, "urlopen", _never_open)
-    with pytest.raises(ValueError, match="only https://index.crates.io is read"):
-        fetch_sparse_index(NAME)
-
-
 def test_a_refused_index_address_stops_the_gate_before_any_check(
-    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path, index: str
 ) -> None:
-    """The gate's own fetch, refused, ends the run with 1 and never starts the comparison."""
-    monkeypatch.setattr(engine_semver_check, "SPARSE_INDEX", "file:///etc")
-    monkeypatch.setattr(urllib.request, "urlopen", _never_open)
-    calls, run = _recording_run(0)
-    assert main(["--repo", str(ROOT)], run=run) == 1
-    assert calls == []
+    """Any other scheme or host is refused before anything opens, and no comparison starts.
+
+    The gate of this case is a copy whose index address was changed.
+    """
+    text = Path(engine_semver_check.__file__).read_text(encoding="utf-8")
+    committed = 'SPARSE_INDEX = "https://index.crates.io"'
+    assert text.count(committed) == 1
+    program = tmp_path / "engine_semver_check.py"
+    program.write_text(text.replace(committed, f'SPARSE_INDEX = "{index}"'), encoding="utf-8")
+    answers = {
+        f"https://{host}/{sparse_index_path(NAME)}": (200, _index((VERSION, False)).encode())
+        for host in ("index.crates.io", "example.org", "index.crates.io.example.org")
+    }
+    with public_hosts(tmp_path, answers) as hosts:
+        code, out, err = _run_gate(hosts, tmp_path / "bin", program)
+    assert (code, out) == (1, "")
+    assert "only https://index.crates.io is read" in err
+    assert hosts.addresses == []
 
 
 def test_between_releases_the_published_version_is_the_baseline_and_breaks_are_refused(

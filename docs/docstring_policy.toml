@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7186
+expected_file_count = 7190
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -15057,6 +15057,18 @@ path = "tests/test_model_identity_registry.py"
 rationale = "Holds the identity of every model to the registry and refuses each table that contradicts it."
 
 [[file]]
+path = "tests/test_tools/test_pypi_downloads.py"
+rationale = "Holds the record of package downloads to its one address, its retries and the history it keeps."
+
+[[file]]
+path = "tests/verify_dois_support.py"
+rationale = "Loads the program that verifies the DOIs of the model descriptors for its tests."
+
+[[file]]
+path = "tests/loopback_https.py"
+rationale = "Answers public HTTPS addresses on this machine for the tests of tools that read them."
+
+[[file]]
 path = "tests/test_schema_validator_format_parity.py"
 rationale = "Holds the two formats of a schema to the same content."
 
@@ -15067,6 +15079,10 @@ rationale = "Holds the vectorised layer to its constructor, input, packed tail a
 [[file]]
 path = "tests/test_bridges/test_local_llm_provider_resolution.py"
 rationale = "Holds the local language model bridge to a provider that is resolved before anything is sent."
+
+[[file]]
+path = "tests/test_cargo_lib_test_fixture.py"
+rationale = "Holds the shared Cargo fixture to its skip without Cargo and to the diagnostics of a real failure."
 
 [[file]]
 path = "tests/test_fpga_aer_interconnect.py"

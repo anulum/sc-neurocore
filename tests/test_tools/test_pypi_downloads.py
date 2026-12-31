@@ -6,10 +6,15 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — PyPI metrics implementation and workflow contract tests
 
+"""Record the daily downloads of the package, with their history, from one public address."""
+
 from __future__ import annotations
 
 import importlib.util
 import json
+import os
+import subprocess
+import sys
 import urllib.error
 from email.message import Message
 from pathlib import Path
@@ -17,6 +22,8 @@ from typing import Any
 
 import pytest
 import yaml
+from tests.loopback_https import public_hosts
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[2]
 TOOL = ROOT / "tools" / "pypi_downloads.py"
@@ -37,32 +44,26 @@ SAMPLE = {
 
 
 def test_detect_package_reads_project_name() -> None:
+    """The package is the project of this repository."""
     assert dl.detect_package(ROOT / "pyproject.toml") == "sc-neurocore"
 
 
-class _FakeResponse:
-    def __enter__(self) -> _FakeResponse:
-        return self
-
-    def __exit__(self, *_args: object) -> None:
-        return None
-
-    def read(self) -> bytes:
-        return json.dumps(SAMPLE).encode()
-
-
-def test_http_get_accepts_only_the_quoted_fixed_api_url(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    calls: list[tuple[str, int]] = []
-
-    def fake_urlopen(url: str, *, timeout: int) -> _FakeResponse:
-        calls.append((url, timeout))
-        return _FakeResponse()
-
-    monkeypatch.setattr(dl.urllib.request, "urlopen", fake_urlopen)
-    assert dl.fetch_overall("sc/neurocore", dl._http_get) == SAMPLE
-    assert calls == [("https://pypistats.org/api/packages/sc%2Fneurocore/overall", 30)]
+def test_the_command_reads_only_the_quoted_fixed_api_url(tmp_path: Path) -> None:
+    """The name of the package becomes one quoted part of the one address that is read."""
+    address = "https://pypistats.org/api/packages/sc%2Fneurocore/overall"
+    history = tmp_path / "history.csv"
+    with public_hosts(tmp_path, {address: (200, json.dumps(SAMPLE).encode())}) as hosts:
+        result = subprocess.run(
+            [sys.executable, str(TOOL), "--package", "sc/neurocore", "--csv", str(history)],
+            capture_output=True,
+            text=True,
+            check=False,
+            env={**os.environ, **hosts.environment},
+            timeout=time_limit(120),
+        )
+    assert result.returncode == 0, result.stderr
+    assert hosts.addresses == [address]
+    assert dl.read_csv(history) == dl.daily_counts(SAMPLE)
 
 
 @pytest.mark.parametrize(
@@ -78,19 +79,14 @@ def test_http_get_accepts_only_the_quoted_fixed_api_url(
         "https://pypistats.org/not-the-api",
     ),
 )
-def test_http_get_rejects_untrusted_url_before_open(
-    url: str,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    def unexpected_urlopen(*_args: object, **_kwargs: object) -> None:
-        pytest.fail("urlopen must not run for an untrusted URL")
-
-    monkeypatch.setattr(dl.urllib.request, "urlopen", unexpected_urlopen)
+def test_http_get_rejects_untrusted_url_before_open(url: str) -> None:
+    """Every other address is refused for what it is, before anybody is asked."""
     with pytest.raises(ValueError, match="fixed HTTPS API"):
         dl._http_get(url)
 
 
 def test_daily_counts_ignores_malformed_rows() -> None:
+    """Rows of unknown categories, without a date or without a number are left out."""
     payload: dict[str, Any] = {
         "data": [
             *SAMPLE["data"],
@@ -106,6 +102,7 @@ def test_daily_counts_ignores_malformed_rows() -> None:
 
 
 def test_csv_roundtrip_and_upsert_preserve_old_history(tmp_path: Path) -> None:
+    """New days join the days that the service no longer lists."""
     path = tmp_path / "downloads" / "sc-neurocore.csv"
     old = {"2026-01-01": {"without_mirrors": 1, "with_mirrors": 2}}
     fresh = dl.daily_counts(SAMPLE)
@@ -115,6 +112,7 @@ def test_csv_roundtrip_and_upsert_preserve_old_history(tmp_path: Path) -> None:
 
 
 def _http_error(code: int, retry_after: str | None = None) -> urllib.error.HTTPError:
+    """Return the error that the service gives with a status and a wish to wait."""
     headers = Message()
     if retry_after is not None:
         headers["Retry-After"] = retry_after
@@ -122,6 +120,7 @@ def _http_error(code: int, retry_after: str | None = None) -> urllib.error.HTTPE
 
 
 def test_retry_recovers_and_honours_bounded_retry_after() -> None:
+    """The wish to wait is honoured up to a limit, and the next attempt succeeds."""
     attempts: list[int] = []
     waits: list[float] = []
 
@@ -137,6 +136,7 @@ def test_retry_recovers_and_honours_bounded_retry_after() -> None:
 
 
 def test_retry_exhaustion_is_a_clean_skip() -> None:
+    """A service that stays away gives no data and no error."""
     waits: list[float] = []
 
     def unavailable(_url: str) -> bytes:
@@ -149,6 +149,7 @@ def test_retry_exhaustion_is_a_clean_skip() -> None:
 def test_main_writes_history_and_summary(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """The command writes the history and says what it recorded."""
     path = tmp_path / "sc-neurocore.csv"
     rc = dl.main(
         ["--package", "sc-neurocore", "--csv", str(path)],
@@ -160,6 +161,7 @@ def test_main_writes_history_and_summary(
 
 
 def test_metrics_workflows_share_one_serialized_branch_writer() -> None:
+    """The two workflows that write the metrics branch never write it at the same time."""
     benchmark_text = (ROOT / ".github/workflows/benchmark.yml").read_text(encoding="utf-8")
     download_text = (ROOT / ".github/workflows/pypi-downloads.yml").read_text(encoding="utf-8")
     assert benchmark_text.count("group: metrics-branch-writer") == 1
@@ -170,6 +172,7 @@ def test_metrics_workflows_share_one_serialized_branch_writer() -> None:
 
 
 def test_download_workflow_uses_pinned_actions_and_write_is_job_scoped() -> None:
+    """The workflow runs pinned actions, and only its one job may write."""
     path = ROOT / ".github/workflows/pypi-downloads.yml"
     text = path.read_text(encoding="utf-8")
     workflow = yaml.safe_load(text)

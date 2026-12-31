@@ -25,6 +25,7 @@ import json
 import shutil
 import subprocess
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -318,7 +319,7 @@ class TestReadingEslintOutput:
 
     def test_a_clean_file_is_not_counted_as_a_file(self) -> None:
         """A file with no messages does not raise the number of affected files."""
-        report = [
+        report: list[dict[str, Any]] = [
             {"filePath": "/x/a.ts", "messages": []},
             {"filePath": "/x/b.ts", "messages": [{"ruleId": "jsdoc/require-jsdoc"}]},
         ]
@@ -382,51 +383,11 @@ def _rust_crate(root: Path) -> Path:
     return root
 
 
-def _completed(stdout: str = "", stderr: str = "") -> subprocess.CompletedProcess[str]:
-    """Return a finished process carrying the output a case wants read."""
-    return subprocess.CompletedProcess(args=["tool"], returncode=0, stdout=stdout, stderr=stderr)
-
-
 class TestTheRunnersAssembleWhatTheReadersReturn:
-    """The tools are exercised for real elsewhere; this is the wiring around them."""
+    """A runner reports what its tool found.
 
-    def test_typescript_reports_the_figure_eslint_gave(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """The entry carries the count, the files and the version the runner returned."""
-        (tmp_path / "studio" / "frontend").mkdir(parents=True)
-        (tmp_path / "studio" / "frontend" / "eslint.measure.js").write_text("", encoding="utf-8")
-        monkeypatch.setattr("tools.documentation_debt._version", lambda *_a, **_k: "v10.10.0")
-        monkeypatch.setattr(
-            "tools.documentation_debt._run",
-            lambda *_a, **_k: _completed(
-                stdout=json.dumps(
-                    [{"filePath": "/x/a.ts", "messages": [{"ruleId": "jsdoc/require-jsdoc"}]}]
-                )
-            ),
-        )
-
-        entry = measure_typescript(tmp_path, "eslint.measure.js")
-
-        assert entry.undocumented == 1
-        assert entry.files == 1
-        assert entry.tool_version == "v10.10.0"
-
-    def test_typescript_says_so_when_eslint_returns_nothing_parseable(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A crashed tool must not be read as a clean surface."""
-        (tmp_path / "studio" / "frontend").mkdir(parents=True)
-        (tmp_path / "studio" / "frontend" / "eslint.measure.js").write_text("", encoding="utf-8")
-        monkeypatch.setattr("tools.documentation_debt._version", lambda *_a, **_k: "v10.10.0")
-        monkeypatch.setattr(
-            "tools.documentation_debt._run", lambda *_a, **_k: _completed(stdout="boom")
-        )
-
-        entry = measure_typescript(tmp_path, "eslint.measure.js")
-
-        assert entry.undocumented is None
-        assert entry.not_measured_reason == "eslint produced no JSON report"
+    Ruff, ESLint and Go run in ``tests/test_tools/test_documentation_debt_native.py``, the four together as well.
+    """
 
     def test_rust_reports_the_figure_rustc_gave(self, tmp_path: Path) -> None:
         """The real compiler's count, files, version and provenance reach the entry."""
@@ -440,40 +401,6 @@ class TestTheRunnersAssembleWhatTheReadersReturn:
         assert entry.scopes == ["src/lib.rs"]
         assert entry.not_measured_reason == ""
         assert entry.to_public_dict()["provenance"]["undocumented"] == 1
-
-    def test_python_says_so_when_ruff_cannot_run(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Without an importable Ruff the entry states the reason and carries no figure."""
-        monkeypatch.setattr("tools.documentation_debt._version", lambda *_a, **_k: None)
-
-        entry = measure_python(tmp_path, ["src"])
-
-        assert entry.undocumented is None
-        assert entry.not_measured_reason == "ruff is not importable in this interpreter"
-
-    def test_a_tool_that_cannot_be_launched_has_no_version(
-        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-    ) -> None:
-        """A tool that cannot start yields no version instead of an exception."""
-        from tools.documentation_debt import _version
-
-        def raise_oserror(*_a: object, **_k: object) -> object:
-            raise OSError("no such tool")
-
-        monkeypatch.setattr("tools.documentation_debt._run", raise_oserror)
-
-        assert _version(["absent"], cwd=tmp_path) is None
-
-    def test_a_tool_that_prints_nothing_has_no_version(
-        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-    ) -> None:
-        """A tool that prints nothing yields no version."""
-        from tools.documentation_debt import _version
-
-        monkeypatch.setattr("tools.documentation_debt._run", lambda *_a, **_k: _completed())
-
-        assert _version(["quiet"], cwd=tmp_path) is None
 
 
 class TestTheRunPrintsWhatItFound:
@@ -502,73 +429,3 @@ class TestTheRunPrintsWhatItFound:
         for language in ("python", "typescript", "rust", "go", "julia", "mojo"):
             assert language in out
         assert "not measured" in out
-
-    def test_it_measures_each_language_when_nothing_is_skipped(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        """The wiring, not the tools: each measurement is reached and reported.
-
-        The toolchain-backed measurements are replaced here so the Python suite
-        does not acquire a dependency on node, cargo and go — a suite that skips
-        when a toolchain is absent reports green for a run that measured
-        nothing, which is the failure this whole tool exists to prevent. Go
-        joined them when it stopped being recorded as unmeasurable; its own
-        measurement is exercised against real Go in
-        ``tests/test_tools_go_doc_ratchet.py``.
-        """
-        target = tmp_path / "debt.json"
-        monkeypatch.setattr(
-            "tools.documentation_debt.measure_python",
-            lambda *_a, **_k: Measurement(
-                language="python",
-                tool="ruff",
-                tool_version="ruff 0.16.5",
-                argv=["ruff"],
-                undocumented=2,
-                files=1,
-                scopes=["src"],
-            ),
-        )
-        monkeypatch.setattr(
-            "tools.documentation_debt.measure_typescript",
-            lambda *_a, **_k: Measurement(
-                language="typescript",
-                tool="eslint",
-                tool_version="v10",
-                argv=["eslint"],
-                undocumented=3,
-                files=2,
-                scopes=["studio/frontend"],
-            ),
-        )
-        monkeypatch.setattr(
-            "tools.documentation_debt.measure_rust",
-            lambda *_a, **_k: Measurement(
-                language="rust",
-                tool="rustc",
-                tool_version="rustc 1.98.1",
-                argv=["cargo"],
-                undocumented=5,
-                files=4,
-                scopes=["engine/Cargo.toml"],
-            ),
-        )
-        monkeypatch.setattr(
-            "tools.documentation_debt.measure_go",
-            lambda *_a, **_k: Measurement(
-                language="go",
-                tool="go/parser via tools/godoc_coverage",
-                tool_version="go version go1.24.0 linux/amd64",
-                argv=["go", "run"],
-                undocumented=4,
-                files=3,
-                scopes=["*.go (tracked)"],
-            ),
-        )
-
-        assert main(["--repo", str(REPO_ROOT), "--output", str(target)]) == 0
-
-        report = json.loads(target.read_text(encoding="utf-8"))
-        assert report["summary"]["undocumented_total"] == 14
-        assert report["summary"]["languages_measured"] == 4
-        assert "undocumented in 1 files" in capsys.readouterr().out

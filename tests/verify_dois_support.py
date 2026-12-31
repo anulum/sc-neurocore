@@ -6,15 +6,16 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Support for former test_verify_dois.py
 
-from __future__ import annotations
-
 """Unit tests for the network-free logic of ``tools/provenance/verify_dois.py``.
 
 The diacritic folding and the author/year/verified classification are what keep
 the DOI gate both strict (a fabricated or wrong DOI cannot pass) and free of
 false positives (Llinás vs Llinas, a 2006/2007 book date). Registry routing is
-checked with the HTTP layer monkeypatched, so no test here touches the network.
+checked with registries that answer on this machine, so no test here touches the network.
 """
+
+from __future__ import annotations
+
 import sys
 from pathlib import Path
 from typing import Any

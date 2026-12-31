@@ -42,6 +42,17 @@ print(json.dumps(value.to_public_dict()))
 """
 
 
+def _environment(root: Path, search_path: str | None = None) -> dict[str, str]:
+    """Return the variables under which the tools write below ``root`` and ask no registry."""
+    env = os.environ.copy()
+    env["CARGO_TARGET_DIR"] = os.environ.get("CARGO_TARGET_DIR", str(root / "native-target"))
+    env["NPM_CONFIG_CACHE"] = str(root / "native-npm-cache")
+    env["NPM_CONFIG_OFFLINE"] = "true"
+    if search_path is not None:
+        env["PATH"] = search_path
+    return env
+
+
 def _measure(
     root: Path,
     language: str,
@@ -51,12 +62,6 @@ def _measure(
     interpreter: str | None = None,
 ) -> dict[str, object]:
     """Call the public measurement API through an isolated interpreter and real tools."""
-    env = os.environ.copy()
-    env["CARGO_TARGET_DIR"] = os.environ.get("CARGO_TARGET_DIR", str(root / "native-target"))
-    env["NPM_CONFIG_CACHE"] = str(root / "native-npm-cache")
-    env["NPM_CONFIG_OFFLINE"] = "true"
-    if search_path is not None:
-        env["PATH"] = search_path
     result = subprocess.run(
         [
             interpreter or sys.executable,
@@ -70,7 +75,7 @@ def _measure(
             json.dumps(["sample.py"] if scopes is None else scopes),
         ],
         cwd=root,
-        env=env,
+        env=_environment(root, search_path),
         capture_output=True,
         text=True,
         check=False,
@@ -132,13 +137,16 @@ def test_missing_ruff_is_unmeasured_in_an_actual_interpreter(tmp_path: Path) -> 
         "This native refusal lane requires an actual Ruff-free interpreter"
     )
     (tmp_path / "sample.py").write_text('"""Documented sample."""\n', encoding="utf-8")
-    _unmeasured(_measure(tmp_path, "python", interpreter=interpreter))
+    report = _measure(tmp_path, "python", interpreter=interpreter)
+    _unmeasured(report)
+    assert report["tool_version"] is None
+    assert report["not_measured_reason"] == "ruff is not importable in this interpreter"
 
 
 def _rust_project(root: Path, source: str) -> None:
     """Write a tiny actual Rust crate without dependencies or a simulated compiler."""
     assert shutil.which("cargo") is not None, "Actual Cargo is required for native validation"
-    (root / "src").mkdir()
+    (root / "src").mkdir(exist_ok=True)
     (root / "Cargo.toml").write_text(
         '[package]\nname = "measurement_fixture"\nversion = "0.0.0"\nedition = "2021"\n',
         encoding="utf-8",
@@ -222,7 +230,33 @@ def test_typescript_parse_failure_is_unmeasured(tmp_path: Path) -> None:
 def test_missing_eslint_launcher_is_unmeasured(tmp_path: Path) -> None:
     """Missing real npx on an empty PATH records unavailable ESLint without a number."""
     _typescript_project(tmp_path, "export function answer(): number { return 1; }\n")
-    _unmeasured(_measure(tmp_path, "typescript", search_path=""))
+    report = _measure(tmp_path, "typescript", search_path="")
+    _unmeasured(report)
+    assert report["tool_version"] is None
+
+
+def test_an_eslint_report_mixed_with_other_output_is_unmeasured(tmp_path: Path) -> None:
+    """A configuration that prints while ESLint loads it leaves no report that can be read."""
+    _typescript_project(tmp_path, "export function answer(): number { return 1; }\n")
+    config = tmp_path / "studio/frontend/eslint.measure.js"
+    config.write_text(
+        config.read_text(encoding="utf-8") + '\nconsole.log("loaded");\n', encoding="utf-8"
+    )
+    report = _measure(tmp_path, "typescript")
+    _unmeasured(report)
+    assert report["tool_version"]
+    assert report["not_measured_reason"] == "eslint produced no JSON report"
+
+
+def test_a_launcher_that_prints_nothing_names_no_version(tmp_path: Path) -> None:
+    """An empty program under the name of a tool succeeds without a word, and that is no version."""
+    commands = tmp_path / "commands"
+    commands.mkdir()
+    (commands / "go").write_text("#!/bin/sh\n", encoding="utf-8")
+    (commands / "go").chmod(0o755)
+    report = _measure(tmp_path, "go", search_path=str(commands))
+    _unmeasured(report)
+    assert report["tool_version"] is None
 
 
 @pytest.mark.parametrize("valid", [False, True])
@@ -280,3 +314,49 @@ def test_go_failed_source_revision_preserves_the_ceiling(tmp_path: Path) -> None
     assert result.returncode == 2, result.stdout + result.stderr
     assert "source revision" in result.stdout
     assert ceiling.read_bytes() == original
+
+
+def test_the_command_measures_every_language_that_it_does_not_skip(tmp_path: Path) -> None:
+    """One repository with a gap in each language gives four figures and their sum."""
+    _typescript_project(tmp_path, "export function answer(): number { return 1; }\n")
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src/sample.py").write_text(
+        '"""A sample."""\n\n\ndef one() -> int:\n    return 1\n\n\ndef two() -> int:\n    return 2\n',
+        encoding="utf-8",
+    )
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests/checks.py").write_text('"""Nothing is missing."""\n', encoding="utf-8")
+    (tmp_path / "sample.go").write_text(
+        "// Package sample is documented.\npackage sample\n\nfunc Answer() int { return 1 }\n",
+        encoding="utf-8",
+    )
+    shutil.copytree(REPO_ROOT / "tools/godoc_coverage", tmp_path / "tools/godoc_coverage")
+    _rust_project(tmp_path, "//! Rust fixture.\npub fn answer() -> u8 { 1 }\n")
+    target = tmp_path / "debt.json"
+    command = [sys.executable, "-B", "-m", "tools.documentation_debt", "--repo", str(tmp_path)]
+    result = subprocess.run(
+        [*command, "--rust-manifest", "Cargo.toml", "--output", str(target)],
+        cwd=REPO_ROOT,
+        env=_environment(tmp_path),
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=time_limit(600),
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    report = json.loads(target.read_text(encoding="utf-8"))
+    figures = {entry["language"]: entry["undocumented"] for entry in report["languages"]}
+    assert figures == {
+        "python": 2,
+        "typescript": 1,
+        "rust": 1,
+        "go": 1,
+        "julia": None,
+        "mojo": None,
+    }
+    assert report["summary"] == {
+        "languages_measured": 4,
+        "languages_not_measured": 2,
+        "undocumented_total": 5,
+    }
+    assert "2 undocumented in 1 files (ruff (D1xx))" in result.stdout

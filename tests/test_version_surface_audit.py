@@ -10,12 +10,17 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+import os
 import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
 import tools.version_surface_audit as audit
+from tools.host_limits import time_limit
 
 
 def test_source_version_surfaces_match_project_version() -> None:
@@ -42,59 +47,89 @@ def test_cli_reports_source_only_success(capsys: pytest.CaptureFixture[str]) -> 
     assert captured.out == ""
 
 
-def test_cli_reports_installed_metadata_mismatch(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
+def _distribution(site: Path, version: str) -> None:
+    """Write the metadata that an installation of ``version`` leaves in ``site``.
+
+    Parameters
+    ----------
+    site : Path
+        The folder of installed distributions.
+    version : str
+        The version.
+    """
+    folder = site / f"sc_neurocore-{version}.dist-info"
+    folder.mkdir(parents=True)
+    metadata = f"Metadata-Version: 2.1\nName: sc-neurocore\nVersion: {version}\n"
+    (folder / "METADATA").write_text(metadata, encoding="utf-8")
+
+
+def _run_audit(root: Path, *arguments: str, site: Path | None = None) -> tuple[int, str]:
+    """Run the audit command of a tree in an interpreter that has only ``site`` installed.
+
+    Parameters
+    ----------
+    root : Path
+        The tree, with a copy of the audit's own file.
+    *arguments : str
+        Command-line arguments.
+    site : Path or None
+        The folder of installed distributions.
+
+    Returns
+    -------
+    tuple[int, str]
+        The exit code and what was printed.
+    """
+    program = root / "tools/version_surface_audit.py"
+    program.parent.mkdir()
+    shutil.copyfile(audit.__file__, program)
+    environment = {name: value for name, value in os.environ.items() if name != "PYTHONPATH"}
+    if site is not None:
+        environment["PYTHONPATH"] = str(site)
+    result = subprocess.run(
+        [sys.executable, "-S", "-B", str(program), *arguments],
+        capture_output=True,
+        text=True,
+        check=False,
+        env=environment,
+        timeout=time_limit(120),
+    )
+    assert result.stderr == ""
+    return result.returncode, result.stdout
+
+
+def test_cli_reports_installed_metadata_mismatch(tmp_path: Path) -> None:
     """A stale installed distribution is named, with the reinstall as its only remedy.
 
     Parameters
     ----------
-    monkeypatch : pytest.MonkeyPatch
-        Replaces the installed distributions with a stale one.
-    capsys : pytest.CaptureFixture[str]
-        Captures the command's output.
+    tmp_path : Path
+        Holds the tree and the folder of installed distributions.
     """
-    monkeypatch.setattr(
-        audit,
-        "installed_surfaces",
-        lambda: [audit.VersionSurface("installed:sc-neurocore", "0.0.0")],
-    )
-
-    assert audit.main([]) == 1
-    captured = capsys.readouterr()
-    assert "installed:sc-neurocore has version 0.0.0" in captured.out
-    assert "Refresh the environment" in captured.out
-    assert "Edit each named file" not in captured.out
+    _version_tree(tmp_path / "tree")
+    _distribution(tmp_path / "site", "0.0.0")
+    code, out = _run_audit(tmp_path / "tree", site=tmp_path / "site")
+    assert code == 1
+    assert "installed:sc-neurocore:sc_neurocore-0.0.0.dist-info has version 0.0.0" in out
+    assert "Refresh the environment" in out
+    assert "Edit each named file" not in out
 
 
-def test_installed_surface_audit_reports_duplicate_stale_dist_info(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_installed_surface_audit_reports_duplicate_stale_dist_info(tmp_path: Path) -> None:
     """A stale ``.dist-info`` left beside the current one is named by its folder.
 
     Parameters
     ----------
-    monkeypatch : pytest.MonkeyPatch
-        Replaces the source and installed surfaces.
+    tmp_path : Path
+        Holds the tree and the folder of installed distributions.
     """
-    monkeypatch.setattr(
-        audit,
-        "source_surfaces",
-        lambda root=audit.ROOT: [audit.VersionSurface("pyproject.toml", "3.15.25")],
-    )
-    monkeypatch.setattr(
-        audit,
-        "installed_surfaces",
-        lambda: [
-            audit.VersionSurface(
-                "installed:sc-neurocore:sc_neurocore-3.15.25.dist-info", "3.15.25"
-            ),
-            audit.VersionSurface("installed:sc-neurocore:sc_neurocore-3.15.0.dist-info", "3.15.0"),
-        ],
-    )
-
-    assert audit.audit_versions(include_installed=True) == [
-        "installed:sc-neurocore:sc_neurocore-3.15.0.dist-info has version 3.15.0, expected 3.15.25"
+    _version_tree(tmp_path / "tree", "3.15.25")
+    _distribution(tmp_path / "site", "3.15.25")
+    _distribution(tmp_path / "site", "3.15.0")
+    code, out = _run_audit(tmp_path / "tree", site=tmp_path / "site")
+    assert code == 1
+    assert [line for line in out.splitlines() if line.startswith("- ")] == [
+        "- installed:sc-neurocore:sc_neurocore-3.15.0.dist-info has version 3.15.0, expected 3.15.25"
     ]
 
 
@@ -384,28 +419,17 @@ def test_a_package_root_that_cannot_be_parsed_is_refused(tmp_path: Path) -> None
         audit.audit_versions(include_installed=False, root=tmp_path)
 
 
-def test_a_stale_checked_in_file_is_told_to_edit_the_file(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_a_stale_checked_in_file_is_told_to_edit_the_file(tmp_path: Path) -> None:
     """A stale release metadata file is not answered with a reinstall, which cannot change it.
 
     Parameters
     ----------
-    monkeypatch : pytest.MonkeyPatch
-        Replaces the source surfaces with one whose ``CITATION.cff`` is left at 9.9.8.
-    capsys : pytest.CaptureFixture[str]
-        Captures the command's output.
+    tmp_path : Path
+        Holds a tree whose ``CITATION.cff`` is left at 9.9.8.
     """
-    monkeypatch.setattr(
-        audit,
-        "source_surfaces",
-        lambda root=audit.ROOT: [
-            audit.VersionSurface("pyproject.toml", "9.9.9"),
-            audit.VersionSurface("CITATION.cff", "9.9.8"),
-        ],
-    )
-    assert audit.main(["--source-only"]) == 1
-    out = capsys.readouterr().out
+    _version_tree(tmp_path, CITATION_cff="cff-version: 1.2.0\nversion: 9.9.8\n")
+    code, out = _run_audit(tmp_path, "--source-only")
+    assert code == 1
     assert "- CITATION.cff has version 9.9.8, expected 9.9.9" in out
     assert "Edit each named file to state the project version (pyproject.toml)" in out
     assert "Refresh the environment" not in out

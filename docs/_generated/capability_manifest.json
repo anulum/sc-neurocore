@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6156
+    "test_files": 6157
   },
   "documentation": {
     "public_pages": [
@@ -3606,6 +3606,7 @@
       "tests/layers/test_sc_conv_layer_geometry.py",
       "tests/layers/test_sc_conv_layer_validation.py",
       "tests/learning_advanced_support.py",
+      "tests/loopback_https.py",
       "tests/model_adex_support.py",
       "tests/model_ai_optimized_support.py",
       "tests/model_amari_field_support.py",
