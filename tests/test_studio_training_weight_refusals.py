@@ -8,6 +8,7 @@
 
 """Distinguish authored weight refusals from real ledger corruption over HTTP."""
 
+from contextlib import closing
 import hashlib
 import json
 import sqlite3
@@ -127,7 +128,7 @@ def test_actual_stored_checkpoint_refusal_is_authored(
 ) -> None:
     """All three routes preserve useful refusals without admitting a new job."""
     client, manager, source, target, root = experiment
-    with sqlite3.connect(root / "jobs" / LEDGER_FILENAME) as connection:
+    with closing(sqlite3.connect(root / "jobs" / LEDGER_FILENAME)) as connection, connection:
         original = connection.execute(
             "SELECT result FROM jobs WHERE job_id=?", (source,)
         ).fetchone()[0]
@@ -163,7 +164,7 @@ def test_actual_ledger_corruption_is_a_generic_server_failure(
     client, _, source, target, root = experiment
     artifact = root / "jobs" / source / "training" / "model_state.pt"
     original_hash = hashlib.sha256(artifact.read_bytes()).hexdigest()
-    with sqlite3.connect(root / "jobs" / LEDGER_FILENAME) as connection:
+    with closing(sqlite3.connect(root / "jobs" / LEDGER_FILENAME)) as connection, connection:
         original = connection.execute(
             "SELECT result FROM jobs WHERE job_id=?", (source,)
         ).fetchone()[0]

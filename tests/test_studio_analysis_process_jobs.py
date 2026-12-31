@@ -8,6 +8,7 @@
 
 """Named workers preserve the existing complete analysis output packets."""
 
+from contextlib import closing
 from pathlib import Path
 from datetime import datetime
 import json
@@ -144,7 +145,9 @@ def test_analysis_stop_reaps_worker_and_releases_shared_capacity(tmp_path: Path,
         job_id = str(submit_analysis_job(manager, request)["job_id"])
         deadline = time.monotonic() + time_limit(10)
         group_id = None
-        with sqlite3.connect(f"file:{manager.ledger_path}?mode=ro", uri=True) as connection:
+        with closing(
+            sqlite3.connect(f"file:{manager.ledger_path}?mode=ro", uri=True)
+        ) as connection:
             while time.monotonic() < deadline:
                 row = connection.execute(
                     "SELECT group_id FROM job_workers WHERE job_id=?", (job_id,)
@@ -282,7 +285,9 @@ threading.Event().wait(limit)
         )
         job_id = supervisor.stdout.readline().decode().strip()
         assert job_id.startswith("sj_"), job_id
-        with sqlite3.connect(f"file:{tmp_path / 'job_ledger.sqlite3'}?mode=ro", uri=True) as db:
+        with closing(
+            sqlite3.connect(f"file:{tmp_path / 'job_ledger.sqlite3'}?mode=ro", uri=True)
+        ) as db:
             deadline = time.monotonic() + time_limit(10)
             while time.monotonic() < deadline:
                 row = db.execute(

@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+from contextlib import closing
 import hashlib
 import json
 import math
@@ -323,7 +324,7 @@ def test_result_download_refuses_changed_receipts_and_changed_or_missing_bytes(
     route = submitted["status_route"] + "/result"
     original = client.get(route)
     assert original.status_code == 200
-    with sqlite3.connect(tmp_path / "jobs" / LEDGER_FILENAME) as connection:
+    with closing(sqlite3.connect(tmp_path / "jobs" / LEDGER_FILENAME)) as connection, connection:
         row = connection.execute(
             "SELECT result, admission FROM jobs WHERE job_id = ?", (record["job_id"],)
         ).fetchone()

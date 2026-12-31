@@ -8,6 +8,7 @@
 
 """Exercise two API managers against the same real event training authority."""
 
+from contextlib import closing
 from pathlib import Path
 import sqlite3
 import time
@@ -128,7 +129,7 @@ def test_two_api_managers_share_event_capacity_without_losing_snapshot_input(
 
         snapshot_root = tmp_path / "active-snapshot"
         snapshot_root.mkdir(mode=0o700)
-        with sqlite3.connect(snapshot_root / ledger.path.name) as destination:
+        with closing(sqlite3.connect(snapshot_root / ledger.path.name)) as destination:
             ledger.connection().backup(destination)
             assert destination.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         snapshot = StudioJobLedger(root=snapshot_root)

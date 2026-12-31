@@ -8,6 +8,7 @@
 
 """Preserve full event custody and checkpoint bytes in a quiescent archive copy."""
 
+from contextlib import closing
 from pathlib import Path
 import shutil
 import sqlite3
@@ -47,7 +48,7 @@ def test_restored_event_archive_serves_full_contract_and_identical_checkpoint(
     root.mkdir(mode=0o700)
     archive = root / "authority"
     archive.mkdir(mode=0o700)
-    with sqlite3.connect(archive / ledger.path.name) as destination:
+    with closing(sqlite3.connect(archive / ledger.path.name)) as destination:
         ledger.connection().backup(destination)
         assert destination.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
     shutil.copytree(ledger.path.parent / completed.job_id, archive / completed.job_id)
