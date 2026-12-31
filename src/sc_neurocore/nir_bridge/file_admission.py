@@ -122,7 +122,8 @@ def admit_nir_file(
     -----
     HDF5 itself finds the members, the chunks and the texts. The trees by which its oldest layout
     does so and the heaps of names and texts are followed to their end first, see
-    :mod:`sc_neurocore.nir_bridge.file_indexes`. Damage in any other part of the structure can
+    :mod:`sc_neurocore.nir_bridge.file_indexes`, and the ones of the newer layouts are compared
+    with what HDF5 writes, see :mod:`sc_neurocore.nir_bridge.file_newer_indexes`. Damage in any other part of the structure can
     still end the process inside HDF5; read a file from a stranger in a process of its own.
     """
     limit = min(host_memory_share(), sys.maxsize if max_bytes is None else max_bytes)

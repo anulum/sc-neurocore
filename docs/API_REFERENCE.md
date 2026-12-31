@@ -51463,7 +51463,8 @@ Notes
 -----
 HDF5 itself finds the members, the chunks and the texts. The trees by which its oldest layout
 does so and the heaps of names and texts are followed to their end first, see
-:mod:`sc_neurocore.nir_bridge.file_indexes`. Damage in any other part of the structure can
+:mod:`sc_neurocore.nir_bridge.file_indexes`, and the ones of the newer layouts are compared
+with what HDF5 writes, see :mod:`sc_neurocore.nir_bridge.file_newer_indexes`. Damage in any other part of the structure can
 still end the process inside HDF5; read a file from a stranger in a process of its own.
 
 ---
@@ -51498,6 +51499,57 @@ root : int
   - Return whether the file holds the text that fills a dataset where nothing was stored.
 - **hold**(references)
   - Return whether the file holds the texts that a stored block refers to.
+
+---
+
+## Module `nir_bridge.file_newer_indexes`
+
+### Class `DamagedIndex`
+An index or a heap names a place where no part of it can be.
+
+
+### Class `NewerIndexes`
+The indexes of the newer layouts in one file.
+
+Parameters
+----------
+part : Callable&#91;&#91;int, int&#93;, bytes&#93;
+    Returns the bytes at a place in a length, and raises :class:`DamagedIndex` when the parts
+    that were asked for are longer together than the file.
+place_bytes : int
+    Length of the number of a place in the file.
+length_bytes : int
+    Length of the number that states a length.
+
+- **__init__**(part, place_bytes, length_bytes)
+- **follow_members**(message)
+  - Compare the indexes of a group with many members.
+- **follow_attributes**(message)
+  - Compare the indexes of an object with many attributes.
+- **follow_chunks**(layout)
+  - Compare the tree of the chunks of a dataset, if it has such a tree.
+
+### Function `read_number(content, place, width)`
+Return a number that stands in a part of a file.
+
+Parameters
+----------
+content : bytes
+    Part of the file.
+place : int
+    Where the number starts in it.
+width : int
+    How many bytes the number has.
+
+Returns
+-------
+int
+    The number.
+
+Raises
+------
+DamagedIndex
+    The part ends before the number does.
 
 ---
 

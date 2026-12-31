@@ -173,6 +173,12 @@ ROM may hold.
       members:
         - FileIndexes
 
+::: sc_neurocore.nir_bridge.file_newer_indexes
+    options:
+      show_root_heading: true
+      members:
+        - NewerIndexes
+
 ::: sc_neurocore.nir_bridge.refusals
     options:
       show_root_heading: true
@@ -214,11 +220,15 @@ itself. A file is read if
 the reason. For a file that h5py cannot open, such as one that is not HDF5, it passes
 on the `OSError` of h5py; `from_nir()` raises a `ValueError` then.
 
-HDF5 itself opens the file and finds its members and blocks. Damage in any other
-part of the structure, such as the indexes of the newer layouts, can therefore
-still end the process that opens the file, and the check cannot prevent that. Open
-a file that you do not trust in a process of its own, as the Studio does for every
-upload.
+The newer layouts protect their trees and heaps with checksums, which whoever
+changes a file can count again. The check therefore compares the sizes in their
+headers with the ones that HDF5 writes, and the depth of a tree with the number of
+its records.
+
+HDF5 itself opens the file and finds its members and blocks. Damage in any
+other part of the structure can therefore still end the process that opens the
+file, and the check cannot prevent that. Open a file that you do not trust in a
+process of its own, as the Studio does for every upload.
 
 ### Recurrent Edge Handling
 

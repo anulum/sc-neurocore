@@ -24,8 +24,8 @@ A dataset can also lie in other files. HDF5 reads the list of those files when i
 dataset, and takes memory for as many entries as the list states. :class:`FileIndexes` tells from
 the header alone that there is such a list, so that nobody has to open the dataset.
 
-The newer layouts state the depth of an index once and protect it with a checksum. They are
-left to HDF5.
+The newer layouts have trees and heaps of another form. :mod:`file_newer_indexes` compares them
+with what HDF5 writes.
 """
 
 from __future__ import annotations
@@ -36,11 +36,13 @@ from typing import Any, BinaryIO
 
 import numpy as np
 
+from sc_neurocore.nir_bridge.file_newer_indexes import DamagedIndex, NewerIndexes, read_number
+
 _NAMES, _CHUNKS = 0, 1
 _CHUNKED, _VIRTUAL = 2, 3
 #: Messages in the header of an object.
-_OLD_FILL, _FILL, _OTHER_FILES = 0x04, 0x05, 0x07
-_LAYOUT, _CONTINUATION, _SYMBOL_TABLE = 0x08, 0x10, 0x11
+_MANY_MEMBERS, _OLD_FILL, _FILL, _OTHER_FILES = 0x02, 0x04, 0x05, 0x07
+_LAYOUT, _CONTINUATION, _SYMBOL_TABLE, _MANY_ATTRIBUTES = 0x08, 0x10, 0x11, 0x15
 #: Flag of a message whose content stands in a table for the whole file.
 _SHARED = 0x02
 #: Where the chain of the free parts of a heap ends: no part starts at an odd place.
@@ -51,20 +53,9 @@ _SHORTEST_COLLECTION_BYTES = 4096
 _SUPERBLOCK_BYTES, _PREFIX_BYTES = 256, 34
 
 
-class _DamagedIndex(ValueError):
-    """An index or a heap names a place where no part of it can be."""
-
-
 def _aligned(size: int) -> int:
     """Return the room that HDF5 takes for a part of a collection."""
     return -(-size // 8) * 8
-
-
-def _number(content: bytes, place: int, width: int) -> int:
-    part = content[place : place + width]
-    if len(part) < width:
-        raise _DamagedIndex
-    return int.from_bytes(part, "little")
 
 
 class FileIndexes:
@@ -99,7 +90,8 @@ class FileIndexes:
         else:
             self._place_bytes, self._length_bytes = block[9], block[10]
             root = 12 + 3 * self._place_bytes
-        self.root = _number(block, root, self._place_bytes)
+        self.root = read_number(block, root, self._place_bytes)
+        self._newer = NewerIndexes(self._part, self._place_bytes, self._length_bytes)
         self._fill_values: dict[int, list[bytes]] = {}
         self._sharing: set[int] = set()
         self._elsewhere: set[int] = set()
@@ -128,11 +120,19 @@ class FileIndexes:
                 elif message == _OTHER_FILES:
                     self._elsewhere.add(place)
                 elif message == _SYMBOL_TABLE:
-                    self._follow_free_parts(_number(content, self._place_bytes, self._place_bytes))
-                    self._follow(_NAMES, self._length_bytes, _number(content, 0, self._place_bytes))
+                    self._follow_free_parts(
+                        read_number(content, self._place_bytes, self._place_bytes)
+                    )
+                    self._follow(
+                        _NAMES, self._length_bytes, read_number(content, 0, self._place_bytes)
+                    )
                 elif message == _LAYOUT:
                     self._follow_chunks(place, content)
-        except _DamagedIndex:
+                elif message == _MANY_MEMBERS:
+                    self._newer.follow_members(content)
+                elif message == _MANY_ATTRIBUTES:
+                    self._newer.follow_attributes(content)
+        except DamagedIndex:
             return False
         return True
 
@@ -225,20 +225,20 @@ class FileIndexes:
                     return False
                 if (sizes[at] != stated).any():
                     return False
-        except _DamagedIndex:
+        except DamagedIndex:
             return False
         return True
 
     def _read(self, place: int, size: int) -> bytes:
         if self._start + place > self._file_bytes:
-            raise _DamagedIndex
+            raise DamagedIndex
         self._raw.seek(self._start + place)
         return self._raw.read(size)
 
     def _part(self, place: int, size: int) -> bytes:
         """Return a part of the file whose length the file states."""
         if not 0 <= size <= self._left:
-            raise _DamagedIndex
+            raise DamagedIndex
         self._left -= size
         return self._read(place, size)
 
@@ -246,27 +246,27 @@ class FileIndexes:
         """Yield kind, flags and content of every message in the header of an object."""
         start = self._read(place, _PREFIX_BYTES)
         if start.startswith(b"OHDR"):
-            flags = _number(start, 5, 1)
+            flags = read_number(start, 5, 1)
             before = 6 + 16 * (flags >> 5 & 1) + 4 * (flags >> 4 & 1)
             width = 1 << (flags & 3)
-            blocks = [(place + before + width, _number(start, before, width))]
+            blocks = [(place + before + width, read_number(start, before, width))]
             kind_bytes, head_bytes = 1, 4 + 2 * (flags >> 2 & 1)
             edge = 4  # A signature before the messages of a further block, a checksum behind.
         else:
-            blocks = [(place + 16, _number(start, 8, 4))]
+            blocks = [(place + 16, read_number(start, 8, 4))]
             kind_bytes, head_bytes, edge = 2, 8, 0
         while blocks:
             block_place, size = blocks.pop()
             block, at = self._part(block_place, size), 0
             while size - at >= head_bytes:
-                kind = _number(block, at, kind_bytes)
-                flags = _number(block, at + kind_bytes + 2, 1)
-                at, length = at + head_bytes, _number(block, at + kind_bytes, 2)
+                kind = read_number(block, at, kind_bytes)
+                flags = read_number(block, at + kind_bytes + 2, 1)
+                at, length = at + head_bytes, read_number(block, at + kind_bytes, 2)
                 content = block[at : at + length]
                 at += length
                 if kind == _CONTINUATION:
-                    next_place = _number(content, 0, self._place_bytes)
-                    next_size = _number(content, self._place_bytes, self._length_bytes)
+                    next_place = read_number(content, 0, self._place_bytes)
+                    next_size = read_number(content, self._place_bytes, self._length_bytes)
                     blocks.append((next_place + edge, next_size - 2 * edge))
                 yield kind, flags, content
 
@@ -277,16 +277,16 @@ class FileIndexes:
             return
         at = 0
         if message == _FILL:
-            if _number(content, 0, 1) > 2:
-                stated, at = _number(content, 1, 1) & 0x20, 2
+            if read_number(content, 0, 1) > 2:
+                stated, at = read_number(content, 1, 1) & 0x20, 2
             else:
-                stated, at = _number(content, 3, 1), 4
+                stated, at = read_number(content, 3, 1), 4
             if not stated:
                 return
-        size = _number(content, at, 4)
+        size = read_number(content, at, 4)
         value = content[at + 4 : at + 4 + size]
         if len(value) < size:
-            raise _DamagedIndex
+            raise DamagedIndex
         self._fill_values.setdefault(place, []).append(value)
 
     def _follow_free_parts(self, place: int) -> None:
@@ -294,43 +294,43 @@ class FileIndexes:
         numbers = self._length_bytes
         head = self._read(place, 8 + 2 * numbers + self._place_bytes)
         if not head.startswith(b"HEAP"):
-            raise _DamagedIndex
-        size, free = _number(head, 8, numbers), _number(head, 8 + numbers, numbers)
-        segment = self._part(_number(head, 8 + 2 * numbers, self._place_bytes), size)
+            raise DamagedIndex
+        size, free = read_number(head, 8, numbers), read_number(head, 8 + numbers, numbers)
+        segment = self._part(read_number(head, 8 + 2 * numbers, self._place_bytes), size)
         if len(segment) < size:
-            raise _DamagedIndex
+            raise DamagedIndex
         reached: set[int] = set()
         while free != _LAST_FREE:
-            if free in reached or _number(segment, free + numbers, numbers) > size - free:
-                raise _DamagedIndex
+            if free in reached or read_number(segment, free + numbers, numbers) > size - free:
+                raise DamagedIndex
             reached.add(free)
-            free = _number(segment, free, numbers)
+            free = read_number(segment, free, numbers)
 
     def _texts(self, place: int) -> tuple[Any, Any]:
         """Return the numbers of the texts in a collection, in order, and their lengths."""
         if place in self._collections:
             return self._collections[place]
         head = self._read(place, 8 + self._length_bytes)
-        size = _number(head, 8, self._length_bytes)
+        size = read_number(head, 8, self._length_bytes)
         if head[:5] != b"GCOL\x01" or size < _SHORTEST_COLLECTION_BYTES:
-            raise _DamagedIndex
+            raise DamagedIndex
         block = self._part(place, size)
         if len(block) < size:
-            raise _DamagedIndex
+            raise DamagedIndex
         head_bytes = _aligned(8 + self._length_bytes)
         at, texts = head_bytes, dict[int, int]()
         while size - at >= head_bytes:
-            number = _number(block, at, 2)
-            length = _number(block, at + 8, self._length_bytes)
+            number = read_number(block, at, 2)
+            length = read_number(block, at + 8, self._length_bytes)
             # The part without a number is free, and its length includes its own head.
             room = head_bytes + _aligned(length) if number else length
             if number in texts or not head_bytes <= room <= size - at:
-                raise _DamagedIndex
+                raise DamagedIndex
             texts[number] = length
             at += room
         # A rest that is too short for a head is the free part, of which there is only one.
         if at < size and 0 in texts:
-            raise _DamagedIndex
+            raise DamagedIndex
         texts.pop(0, None)
         known = np.array(sorted(texts), dtype=np.uint16)
         lengths = np.array([texts[number] for number in sorted(texts)], dtype=np.uint64)
@@ -339,15 +339,20 @@ class FileIndexes:
 
     def _follow_chunks(self, place: int, content: bytes) -> None:
         """Visit the tree of the chunks that a layout names, or note that it names other files."""
-        version = _number(content, 0, 1)
+        version = read_number(content, 0, 1)
         form, sides, at = (2, 1, 8) if version < 3 else (1, 2, 3)
-        kind = _number(content, form, 1)
+        kind = read_number(content, form, 1)
         if kind == _VIRTUAL:
             self._elsewhere.add(place)
-        if version > 3 or kind != _CHUNKED:
+        if kind != _CHUNKED:
+            return
+        if version > 3:
+            self._newer.follow_chunks(content)
             return
         self._follow(
-            _CHUNKS, 8 + 8 * _number(content, sides, 1), _number(content, at, self._place_bytes)
+            _CHUNKS,
+            8 + 8 * read_number(content, sides, 1),
+            read_number(content, at, self._place_bytes),
         )
 
     def _follow(self, kind: int, key_bytes: int, root: int) -> None:
@@ -360,18 +365,18 @@ class FileIndexes:
             place, expected = pending.pop()
             if place not in levels:
                 head = self._read(place, 8)
-                if not head.startswith(b"TREE") or _number(head, 4, 1) != kind:
-                    raise _DamagedIndex
-                levels[place] = level = _number(head, 5, 1)
+                if not head.startswith(b"TREE") or read_number(head, 4, 1) != kind:
+                    raise DamagedIndex
+                levels[place] = level = read_number(head, 5, 1)
                 if level:
                     each = key_bytes + self._place_bytes
-                    size = _number(head, 6, 2) * each
+                    size = read_number(head, 6, 2) * each
                     entries = self._part(place + 8 + 2 * self._place_bytes, size)
                     pending.extend(
-                        (_number(entries, at + key_bytes, self._place_bytes), level - 1)
+                        (read_number(entries, at + key_bytes, self._place_bytes), level - 1)
                         for at in range(0, size, each)
                     )
             elif kind == _NAMES:  # HDF5 would go through it once for every way that leads there.
-                raise _DamagedIndex
+                raise DamagedIndex
             if expected not in (None, levels[place]):
-                raise _DamagedIndex
+                raise DamagedIndex
