@@ -10,6 +10,9 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+from typing import Literal
+
 import numpy as np
 import pytest
 from sc_neurocore.neurons.models.morris_lecar import (
@@ -40,9 +43,53 @@ class TestMorrisLecarNeuronSimulate:
         max_diff = float(np.max(np.abs(tr_py - tr_rs)))
         assert max_diff < 1e-9
 
-    def test_simulate_rust_rejects_non_default(self) -> None:
-        """Simulate rust rejects non-default."""
+    @pytest.mark.parametrize(
+        "n",
+        [MorrisLecarNeuron(dt=0.02), MorrisLecarNeuron(integrator="baseline_euler")],
+        ids=["timestep", "integrator"],
+    )
+    def test_simulate_rust_rejects_non_default(self, n: MorrisLecarNeuron) -> None:
+        """The engine knows the factory settings only, and the automatic choice then takes Python."""
         require_engine()
-        n = MorrisLecarNeuron(dt=0.02)
+        before = repr(vars(n))
         with pytest.raises(RuntimeError, match="factory-default"):
             n.simulate(10, current=0.0, backend="rust")
+        assert repr(vars(n)) == before
+        reference = replace(n)
+        trace, spikes = n.simulate(10, current=80.0)
+        expected, expected_spikes = reference.simulate(10, current=80.0, backend="python")
+        np.testing.assert_array_equal(trace, expected)
+        assert spikes == expected_spikes
+
+    @pytest.mark.parametrize(
+        ("n_steps", "current", "backend", "refusal"),
+        [
+            (-1, 0.0, "auto", "n_steps must be non-negative"),
+            (3, 0.0, "mojo", "backend must be auto/python/rust, got 'mojo'"),
+            (3, np.inf, "auto", "current must be finite"),
+        ],
+    )
+    def test_a_batch_with_a_wrong_argument_is_refused(
+        self, n_steps: int, current: float, backend: str, refusal: str
+    ) -> None:
+        """A wrong count, lane or current changes nothing."""
+        n = MorrisLecarNeuron()
+        before = repr(vars(n))
+        with pytest.raises(ValueError, match=refusal):
+            n.simulate(n_steps, current=current, backend=backend)
+        assert repr(vars(n)) == before
+
+    @pytest.mark.parametrize("integrator", ["baseline_euler", "rk4"])
+    def test_a_refused_python_batch_leaves_the_state_from_before_it(
+        self, integrator: Literal["baseline_euler", "rk4"]
+    ) -> None:
+        """Two steps are accepted, the third is not, and the batch counts as a whole."""
+        n = MorrisLecarNeuron(integrator=integrator)
+        before = (n.v, n.w)
+        n.step(3.0e4)
+        n.step(3.0e4)
+        assert (n.v, n.w) != before
+        n.reset()
+        with pytest.raises(FloatingPointError, match=r"left \[0, 1\]"):
+            n.simulate(10, current=3.0e4, backend="python")
+        assert (n.v, n.w) == before

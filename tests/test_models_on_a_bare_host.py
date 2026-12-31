@@ -60,6 +60,19 @@ _MODELS = {
         ("mojo/kernels/libconnor_stevens.so",),
         {"mojo": "Mojo ConnorStevens backend requested but libconnor_stevens.so is not built"},
     ),
+    "hodgkin_huxley": _Model(
+        "HodgkinHuxleyNeuron",
+        ("mojo/kernels/libhodgkin_huxley.so",),
+        {
+            "rust": "Rust HodgkinHuxley backend requested but sc_neurocore_engine is unavailable",
+            "mojo": "Mojo HodgkinHuxley backend requested but libhodgkin_huxley.so is not built",
+        },
+    ),
+    "morris_lecar": _Model(
+        "MorrisLecarNeuron",
+        (),
+        {"rust": "Rust MorrisLecar backend requested but sc_neurocore_engine is unavailable"},
+    ),
 }
 _REPORT = """
 import importlib, json, sys

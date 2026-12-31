@@ -6,6 +6,8 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Brette et al. 2007 conductance-based LIF benchmark
 
+"""Conductance-based leaky integrate-and-fire neuron with exponential synapses and a refractory period."""
+
 from __future__ import annotations
 
 import math
@@ -94,6 +96,7 @@ class COBALIFNeuron:
     _G_MAX: ClassVar[float] = 1.0e9
 
     def __post_init__(self) -> None:
+        """Refuse parameters and a state outside their bounds."""
         self._validated_state()
 
     @staticmethod
@@ -208,7 +211,9 @@ class COBALIFNeuron:
         ):
             if not math.isfinite(value):
                 raise ValueError(f"{name} must be finite")
-        if not self._V_MIN <= v_candidate <= self._V_MAX:
+        # Named invariant (owner ruling 2026-12-31): a held voltage is the reset, whose bounds are checked
+        # with the state, and every other candidate is checked before the threshold.
+        if not self._V_MIN <= v_candidate <= self._V_MAX:  # pragma: no cover - named invariant
             raise ValueError("voltage candidate outside COBA LIF safety envelope")
         if g_e_candidate < 0.0 or g_i_candidate < 0.0:
             raise ValueError("conductance candidate must remain non-negative")
@@ -364,12 +369,17 @@ class COBALIFNeuron:
         delta_ge: float,
         delta_gi: float,
     ) -> _COBAResult:
-        """Run the maintained Python recurrence."""
+        """Run the maintained Python recurrence, or leave the state alone when a step refuses."""
+        before = (self.v, self.g_e, self.g_i, self.refractory_time)
         trace = np.empty(n_steps, dtype=np.float64)
         spikes = 0
-        for index in range(n_steps):
-            spikes += self.step(current, delta_ge, delta_gi)
-            trace[index] = self.v
+        try:
+            for index in range(n_steps):
+                spikes += self.step(current, delta_ge, delta_gi)
+                trace[index] = self.v
+        except Exception:
+            self.v, self.g_e, self.g_i, self.refractory_time = before
+            raise
         return trace, spikes, (self.v, self.g_e, self.g_i, self.refractory_time)
 
     def reset(self) -> None:

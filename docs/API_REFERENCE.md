@@ -45894,6 +45894,7 @@ review of tools and strategies*. Journal of Computational Neuroscience,
 23, 349--398. doi:10.1007/s10827-007-0038-6.
 
 - **__post_init__**()
+  - Refuse parameters and a state outside their bounds.
 - **step**(current, delta_ge, delta_gi)
   - Advance one candidate-first RK4 timestep.
 - **simulate**(n_steps, current, delta_ge, delta_gi, backend)
@@ -47931,10 +47932,13 @@ Integrator options:
   conductance equations
 
 - **__post_init__**()
+  - Refuse parameters and a state outside their bounds.
 - **step**(current)
+  - Advance one timestep, or refuse it and leave the state alone.
 - **simulate**(n_steps, current, backend)
   - Advance ``n_steps`` updates, returning ``(v_trace, spikes)``.
 - **reset**()
+  - Restore v = -60.0 and w = 0.0, and keep the parameters.
 
 ---
 

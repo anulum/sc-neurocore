@@ -303,66 +303,44 @@
    "path": "src/sc_neurocore/evo_substrate/replication.py",
    "function": "evolve_generation",
    "code_sha256": "8b89b9a8453ebc593c1c932291b1c8113843c4d0e313f0c9f9be0ddd16337ac5"
-  }
- ],
- "licences_pending": [
+  },
   {
    "path": "src/sc_neurocore/neurons/models/coba_lif.py",
    "function": "step",
-   "code_sha256": "6de59a411a2319b2c478aae3bb8ba31300345b935233aec0ee41bfa0cbb7a536",
-   "ruling": "Owner ruling 2026-12-31 17:01:20Z: the guards of COBA LIF, Hodgkin-Huxley and Morris-Lecar that no input reaches get an exception from the coverage when these models enter the measurement, one in each of the first two and five in the third; each keeps a pragma, a test of its reason and an entry on the coverage-debt page",
-   "ruled_at_utc": "2026-12-31T17:01:20Z",
-   "record": "maintainers' coordination record of 2026-12-31T17:01:20Z, kept outside the public tree"
+   "code_sha256": "6de59a411a2319b2c478aae3bb8ba31300345b935233aec0ee41bfa0cbb7a536"
   },
   {
    "path": "src/sc_neurocore/neurons/models/hodgkin_huxley.py",
    "function": "simulate",
-   "code_sha256": "f4e4fb60d2b6125df46328d9172c778990f27488542f49369d749f427c1f5354",
-   "ruling": "Owner ruling 2026-12-31 17:01:20Z: the guards of COBA LIF, Hodgkin-Huxley and Morris-Lecar that no input reaches get an exception from the coverage when these models enter the measurement, one in each of the first two and five in the third; each keeps a pragma, a test of its reason and an entry on the coverage-debt page",
-   "ruled_at_utc": "2026-12-31T17:01:20Z",
-   "record": "maintainers' coordination record of 2026-12-31T17:01:20Z, kept outside the public tree"
+   "code_sha256": "f4e4fb60d2b6125df46328d9172c778990f27488542f49369d749f427c1f5354"
   },
   {
    "path": "src/sc_neurocore/neurons/models/morris_lecar.py",
    "function": "_m_inf",
-   "code_sha256": "65b2f1c2fc72f291601cc66b915276d101a11911c7ab5cd2e221cfe52da45833",
-   "ruling": "Owner ruling 2026-12-31 17:01:20Z: the guards of COBA LIF, Hodgkin-Huxley and Morris-Lecar that no input reaches get an exception from the coverage when these models enter the measurement, one in each of the first two and five in the third; each keeps a pragma, a test of its reason and an entry on the coverage-debt page",
-   "ruled_at_utc": "2026-12-31T17:01:20Z",
-   "record": "maintainers' coordination record of 2026-12-31T17:01:20Z, kept outside the public tree"
+   "code_sha256": "65b2f1c2fc72f291601cc66b915276d101a11911c7ab5cd2e221cfe52da45833"
   },
   {
    "path": "src/sc_neurocore/neurons/models/morris_lecar.py",
    "function": "_w_inf",
-   "code_sha256": "25b22d4bb28dcec9932e2e1d5fba1d16c9ebb375b5c5cb42525051d1f595e4ce",
-   "ruling": "Owner ruling 2026-12-31 17:01:20Z: the guards of COBA LIF, Hodgkin-Huxley and Morris-Lecar that no input reaches get an exception from the coverage when these models enter the measurement, one in each of the first two and five in the third; each keeps a pragma, a test of its reason and an entry on the coverage-debt page",
-   "ruled_at_utc": "2026-12-31T17:01:20Z",
-   "record": "maintainers' coordination record of 2026-12-31T17:01:20Z, kept outside the public tree"
+   "code_sha256": "25b22d4bb28dcec9932e2e1d5fba1d16c9ebb375b5c5cb42525051d1f595e4ce"
   },
   {
    "path": "src/sc_neurocore/neurons/models/morris_lecar.py",
    "function": "_w_inf",
-   "code_sha256": "65b2f1c2fc72f291601cc66b915276d101a11911c7ab5cd2e221cfe52da45833",
-   "ruling": "Owner ruling 2026-12-31 17:01:20Z: the guards of COBA LIF, Hodgkin-Huxley and Morris-Lecar that no input reaches get an exception from the coverage when these models enter the measurement, one in each of the first two and five in the third; each keeps a pragma, a test of its reason and an entry on the coverage-debt page",
-   "ruled_at_utc": "2026-12-31T17:01:20Z",
-   "record": "maintainers' coordination record of 2026-12-31T17:01:20Z, kept outside the public tree"
+   "code_sha256": "65b2f1c2fc72f291601cc66b915276d101a11911c7ab5cd2e221cfe52da45833"
   },
   {
    "path": "src/sc_neurocore/neurons/models/morris_lecar.py",
    "function": "_lam",
-   "code_sha256": "25b22d4bb28dcec9932e2e1d5fba1d16c9ebb375b5c5cb42525051d1f595e4ce",
-   "ruling": "Owner ruling 2026-12-31 17:01:20Z: the guards of COBA LIF, Hodgkin-Huxley and Morris-Lecar that no input reaches get an exception from the coverage when these models enter the measurement, one in each of the first two and five in the third; each keeps a pragma, a test of its reason and an entry on the coverage-debt page",
-   "ruled_at_utc": "2026-12-31T17:01:20Z",
-   "record": "maintainers' coordination record of 2026-12-31T17:01:20Z, kept outside the public tree"
+   "code_sha256": "25b22d4bb28dcec9932e2e1d5fba1d16c9ebb375b5c5cb42525051d1f595e4ce"
   },
   {
    "path": "src/sc_neurocore/neurons/models/morris_lecar.py",
    "function": "simulate",
-   "code_sha256": "f4e4fb60d2b6125df46328d9172c778990f27488542f49369d749f427c1f5354",
-   "ruling": "Owner ruling 2026-12-31 17:01:20Z: the guards of COBA LIF, Hodgkin-Huxley and Morris-Lecar that no input reaches get an exception from the coverage when these models enter the measurement, one in each of the first two and five in the third; each keeps a pragma, a test of its reason and an entry on the coverage-debt page",
-   "ruled_at_utc": "2026-12-31T17:01:20Z",
-   "record": "maintainers' coordination record of 2026-12-31T17:01:20Z, kept outside the public tree"
+   "code_sha256": "f4e4fb60d2b6125df46328d9172c778990f27488542f49369d749f427c1f5354"
   }
  ],
+ "licences_pending": [],
  "omit_licences_pending": [],
  "pragmas": [
   {
@@ -519,6 +497,41 @@
    "path": "src/sc_neurocore/neurons/model_profile.py",
    "function": "_linear_relaxation",
    "code_sha256": "2800f23759c55b35f8f5adeabdccf21a5c66aa664178e4c98a86439c38399d9a"
+  },
+  {
+   "path": "src/sc_neurocore/neurons/models/coba_lif.py",
+   "function": "step",
+   "code_sha256": "6de59a411a2319b2c478aae3bb8ba31300345b935233aec0ee41bfa0cbb7a536"
+  },
+  {
+   "path": "src/sc_neurocore/neurons/models/hodgkin_huxley.py",
+   "function": "simulate",
+   "code_sha256": "f4e4fb60d2b6125df46328d9172c778990f27488542f49369d749f427c1f5354"
+  },
+  {
+   "path": "src/sc_neurocore/neurons/models/morris_lecar.py",
+   "function": "_m_inf",
+   "code_sha256": "65b2f1c2fc72f291601cc66b915276d101a11911c7ab5cd2e221cfe52da45833"
+  },
+  {
+   "path": "src/sc_neurocore/neurons/models/morris_lecar.py",
+   "function": "_w_inf",
+   "code_sha256": "25b22d4bb28dcec9932e2e1d5fba1d16c9ebb375b5c5cb42525051d1f595e4ce"
+  },
+  {
+   "path": "src/sc_neurocore/neurons/models/morris_lecar.py",
+   "function": "_w_inf",
+   "code_sha256": "65b2f1c2fc72f291601cc66b915276d101a11911c7ab5cd2e221cfe52da45833"
+  },
+  {
+   "path": "src/sc_neurocore/neurons/models/morris_lecar.py",
+   "function": "_lam",
+   "code_sha256": "25b22d4bb28dcec9932e2e1d5fba1d16c9ebb375b5c5cb42525051d1f595e4ce"
+  },
+  {
+   "path": "src/sc_neurocore/neurons/models/morris_lecar.py",
+   "function": "simulate",
+   "code_sha256": "f4e4fb60d2b6125df46328d9172c778990f27488542f49369d749f427c1f5354"
   },
   {
    "path": "src/sc_neurocore/neurons/models/pinsky_rinzel.py",
@@ -913,7 +926,6 @@
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/chay_keizer_minimal.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/chialvo_map.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/clif.py",
-  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/coba_lif.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/cochlear_hair_cell.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/compte_wm.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/connor_stevens.py",
@@ -939,7 +951,6 @@
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/hay_l5.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/hill_tononi.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/hindmarsh_rose.py",
-  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/hodgkin_huxley.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/ibarz_tanaka_map.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/izhikevich2007.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/jansen_rit.py",
@@ -952,7 +963,6 @@
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/mckean.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/medvedev_map.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/mihalas_niebur.py",
-  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/morris_lecar.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/motor_unit.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/multicompartment_mcn.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/neurogrid.py",

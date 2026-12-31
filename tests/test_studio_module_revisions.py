@@ -58,6 +58,20 @@ def test_the_recorded_places_are_all_that_changed(name: str) -> None:
 #: Runs that both files accept: the model, its settings, the input and the steps of a batch, or 0 for single steps.
 _ACCEPTED = [
     *[
+        ["coba_lif", "COBALIFNeuron", {}, inputs, 400]
+        for inputs in ([0.0], [250.0], [600.0], [0.0, 1.5, 0.0], [300.0, 0.5, 2.0], [-400.0])
+    ],
+    *[
+        ["hodgkin_huxley", "HodgkinHuxleyNeuron", {"integrator": integrator}, [current], 40]
+        for integrator in ("baseline_euler", "rk4", "rosenbrock")
+        for current in (-5.0, 0.0, 10.0, 120.0)
+    ],
+    *[
+        ["morris_lecar", "MorrisLecarNeuron", {"integrator": integrator}, [current], 400]
+        for integrator in ("baseline_euler", "rk4", "rosenbrock")
+        for current in (-50.0, 0.0, 80.0, 300.0)
+    ],
+    *[
         [module, neuron, settings, [current], 0]
         for module, neuron in (
             ("ih_neuron", "IhNeuron"),
@@ -124,7 +138,7 @@ def test_only_the_search_for_julia_changed(name: str) -> None:
 def test_the_table_and_its_record_name_the_same_models() -> None:
     """Every row has the digest of the unchanged rest or the places that changed, and not both."""
     assert len(RECORD["files"]) == 25
-    assert len(RECORD["passages"]) == 4
+    assert len(RECORD["passages"]) == 7
     assert sorted(FILES_OF_4_3_0) == sorted([*RECORD["files"], *RECORD["passages"]])
 
 

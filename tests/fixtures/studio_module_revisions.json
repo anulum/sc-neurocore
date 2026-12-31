@@ -30,6 +30,108 @@
   },
   "passages_of": "Places at which the installed file differs from the release, with the lines now and then",
   "passages": {
+    "coba_lif": [
+      {
+        "line": 8,
+        "now": [
+          "",
+          "\"\"\"Conductance-based leaky integrate-and-fire neuron with exponential synapses and a refractory period.\"\"\""
+        ],
+        "then": []
+      },
+      {
+        "line": 99,
+        "now": [
+          "        \"\"\"Refuse parameters and a state outside their bounds.\"\"\""
+        ],
+        "then": []
+      },
+      {
+        "line": 214,
+        "now": [
+          "        # Named invariant (owner ruling 2026-12-31): a held voltage is the reset, whose bounds are checked",
+          "        # with the state, and every other candidate is checked before the threshold.",
+          "        if not self._V_MIN <= v_candidate <= self._V_MAX:  # pragma: no cover - named invariant"
+        ],
+        "then": [
+          "        if not self._V_MIN <= v_candidate <= self._V_MAX:"
+        ]
+      },
+      {
+        "line": 372,
+        "now": [
+          "        \"\"\"Run the maintained Python recurrence, or leave the state alone when a step refuses.\"\"\"",
+          "        before = (self.v, self.g_e, self.g_i, self.refractory_time)"
+        ],
+        "then": [
+          "        \"\"\"Run the maintained Python recurrence.\"\"\""
+        ]
+      },
+      {
+        "line": 376,
+        "now": [
+          "        try:",
+          "            for index in range(n_steps):",
+          "                spikes += self.step(current, delta_ge, delta_gi)",
+          "                trace[index] = self.v",
+          "        except Exception:",
+          "            self.v, self.g_e, self.g_i, self.refractory_time = before",
+          "            raise"
+        ],
+        "then": [
+          "        for index in range(n_steps):",
+          "            spikes += self.step(current, delta_ge, delta_gi)",
+          "            trace[index] = self.v"
+        ]
+      }
+    ],
+    "hodgkin_huxley": [
+      {
+        "line": 208,
+        "now": [
+          "        except OverflowError as error:",
+          "            self.v, self.m, self.h, self.n = previous",
+          "            message = \"Hodgkin-Huxley candidate left finite physical bounds\"",
+          "            raise FloatingPointError(message) from error"
+        ],
+        "then": []
+      },
+      {
+        "line": 269,
+        "now": [
+          "            # Named invariant (owner ruling 2026-12-31): a request for Rust enters the branch above, which",
+          "            # refuses it when the engine is absent.",
+          "            if backend == \"rust\":  # pragma: no cover - named invariant"
+        ],
+        "then": [
+          "            if backend == \"rust\":"
+        ]
+      },
+      {
+        "line": 282,
+        "now": [
+          "        before = (self.v, self.m, self.h, self.n)"
+        ],
+        "then": []
+      },
+      {
+        "line": 285,
+        "now": [
+          "        try:",
+          "            for t in range(n_steps):",
+          "                spikes += self.step(current)",
+          "                trace[t] = self.v",
+          "        except Exception:",
+          "            self.v, self.m, self.h, self.n = before",
+          "            raise"
+        ],
+        "then": [
+          "        for t in range(n_steps):",
+          "            spikes += self.step(current)",
+          "            trace[t] = self.v"
+        ]
+      }
+    ],
     "ih_neuron": [
       {
         "line": 8,
@@ -100,6 +202,133 @@
         "line": 201,
         "now": [
           "        \"\"\"Restore v = -65.0, h = 0.6, n = 0.32 and r = 0.1, and keep the parameters.\"\"\""
+        ],
+        "then": []
+      }
+    ],
+    "morris_lecar": [
+      {
+        "line": 8,
+        "now": [
+          "",
+          "\"\"\"The calcium and potassium oscillator of Morris and Lecar with three integrators and a Rust lane.\"\"\""
+        ],
+        "then": []
+      },
+      {
+        "line": 106,
+        "now": [
+          "        \"\"\"Refuse parameters and a state outside their bounds.\"\"\""
+        ],
+        "then": []
+      },
+      {
+        "line": 137,
+        "now": [
+          "        # Named invariant (owner ruling 2026-12-31): the quotient of finite numbers with a positive divisor is",
+          "        # a number or infinite, and its hyperbolic tangent lies between -1 and 1.",
+          "        if not math.isfinite(out):  # pragma: no cover - named invariant"
+        ],
+        "then": [
+          "        if not math.isfinite(out):"
+        ]
+      },
+      {
+        "line": 144,
+        "now": [
+          "        # Named invariant (owner ruling 2026-12-31): both callers ask for the calcium activation first,",
+          "        # which refuses this voltage.",
+          "        if not math.isfinite(v):  # pragma: no cover - named invariant"
+        ],
+        "then": [
+          "        if not math.isfinite(v):"
+        ]
+      },
+      {
+        "line": 149,
+        "now": [
+          "        # Named invariant (owner ruling 2026-12-31): as in the calcium activation.",
+          "        if not math.isfinite(out):  # pragma: no cover - named invariant"
+        ],
+        "then": [
+          "        if not math.isfinite(out):"
+        ]
+      },
+      {
+        "line": 155,
+        "now": [
+          "        # Named invariant (owner ruling 2026-12-31): both callers ask for the calcium activation first,",
+          "        # which refuses this voltage.",
+          "        if not math.isfinite(v):  # pragma: no cover - named invariant"
+        ],
+        "then": [
+          "        if not math.isfinite(v):"
+        ]
+      },
+      {
+        "line": 176,
+        "now": [
+          "        \"\"\"Advance one timestep, or refuse it and leave the state alone.",
+          "",
+          "        Parameters",
+          "        ----------",
+          "        current : float",
+          "            Finite input current.",
+          "",
+          "        Returns",
+          "        -------",
+          "        int",
+          "            1 when the voltage crosses the threshold from below, otherwise 0.",
+          "",
+          "        Raises",
+          "        ------",
+          "        ValueError",
+          "            If the current, the state or a parameter is outside its bounds.",
+          "        FloatingPointError",
+          "            If the candidate leaves the number range or the potassium activation leaves [0, 1].",
+          "        \"\"\""
+        ],
+        "then": []
+      },
+      {
+        "line": 247,
+        "now": [
+          "            # Named invariant (owner ruling 2026-12-31): a request for Rust enters the branch above, which",
+          "            # refuses it when the engine is absent.",
+          "            if backend == \"rust\":  # pragma: no cover - named invariant"
+        ],
+        "then": [
+          "            if backend == \"rust\":"
+        ]
+      },
+      {
+        "line": 260,
+        "now": [
+          "        before = (self.v, self.w)"
+        ],
+        "then": []
+      },
+      {
+        "line": 263,
+        "now": [
+          "        try:",
+          "            for t in range(n_steps):",
+          "                spikes += self.step(current)",
+          "                trace[t] = self.v",
+          "        except Exception:",
+          "            self.v, self.w = before",
+          "            raise"
+        ],
+        "then": [
+          "        for t in range(n_steps):",
+          "            spikes += self.step(current)",
+          "            trace[t] = self.v"
+        ]
+      },
+      {
+        "line": 336,
+        "now": [
+          "        \"\"\"Restore v = -60.0 and w = 0.0, and keep the parameters.\"\"\""
         ],
         "then": []
       }

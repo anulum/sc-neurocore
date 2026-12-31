@@ -431,7 +431,8 @@ class TestNumericalFailure:
         assert failure.time_ms == pytest.approx(failure.step * 1.0)
         assert failure.diagnostic == "model step could not produce a finite result"
         assert isinstance(failure, RuntimeError)
-        assert isinstance(failure.__cause__, OverflowError)
+        assert isinstance(failure.__cause__, FloatingPointError)
+        assert isinstance(failure.__cause__.__cause__, OverflowError)
         detail = failure.to_public_detail()
         assert detail["error"] == "model_simulation_failed"
         assert detail["step"] == failure.step

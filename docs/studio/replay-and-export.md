@@ -211,7 +211,7 @@ then names both file digests in `descriptor_revision`, keeps the sealed
 
 The model revision also holds the digest of the Python file of the model. For 25
 models that file changed after release 4.3.0 only in the function that looks for
-Julia, which no run of the Studio uses. For four others it changed only in what
+Julia, which no run of the Studio uses. For seven others it changed only in what
 happens when a run is refused. `sc_neurocore.studio.module_revisions` lists the
 former digests of both. A pack with such a digest counts as drift too, reported as
 `model.module_sha256` with both digests in `module_revision`, and the comparison of

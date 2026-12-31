@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7249
+expected_file_count = 7252
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -12081,6 +12081,14 @@ path = "src/sc_neurocore/neurons/models/ibarz_tanaka_map.py"
 rationale = "Source-derived Ibarz analysis profile of the Shilnikov-Rulkov map."
 
 [[file]]
+path = "src/sc_neurocore/neurons/models/coba_lif.py"
+rationale = "Conductance-based integrate-and-fire neuron with refractory period: full state, four native lanes, unchanged after a refusal."
+
+[[file]]
+path = "src/sc_neurocore/neurons/models/morris_lecar.py"
+rationale = "Morris-Lecar oscillator with three integrators and a Rust lane: unchanged after a refused step or batch."
+
+[[file]]
 path = "src/sc_neurocore/neurons/models/izhikevich2007.py"
 rationale = "Izhikevich 2007 biophysical quadratic integrate-and-fire neuron."
 
@@ -15254,7 +15262,11 @@ rationale = "Holds the identity of every model to the registry and refuses each 
 
 [[file]]
 path = "tests/test_models_on_a_bare_host.py"
-rationale = "Runs four neuron models without any accelerated lane and asks each lane by its name."
+rationale = "Runs six neuron models without any accelerated lane and asks each lane by its name."
+
+[[file]]
+path = "tests/test_model_coba_lif.py"
+rationale = "Holds the conductance-based neuron to its source, its refractory period and an unchanged state after a refusal."
 
 [[file]]
 path = "tests/test_sc_upward_crossing_rulkov_map_backends.py"

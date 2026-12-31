@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+import itertools
+
 import numpy as np
 import pytest
 
@@ -298,3 +300,116 @@ def test_conductance_candidate_outside_safety_envelope_does_not_mutate() -> None
         neuron.step(0.0, delta_ge=1.1e9)
 
     assert _snapshot(neuron) == before
+
+
+def test_a_refused_python_batch_leaves_the_state_from_before_it() -> None:
+    """The conductance passes its bound in the third step, and the batch counts as a whole."""
+    neuron = COBALIFNeuron(g_e=1.0, g_i=2.0)
+    before = _snapshot(neuron)
+    held = COBALIFNeuron(v=-50.0, g_e=1.0, g_i=2.0, refractory_time=5.0)
+    held_before = _snapshot(held)
+    held.step(0.0, delta_ge=4.0e8)
+    assert _snapshot(held) != held_before
+    held = COBALIFNeuron(v=-50.0, g_e=1.0, g_i=2.0, refractory_time=5.0)
+
+    with pytest.raises(ValueError, match="conductance candidate outside"):
+        held.simulate(10, 0.0, delta_ge=4.0e8, backend="python")
+    with pytest.raises(ValueError, match="candidate"):
+        neuron.simulate(10, 0.0, delta_ge=4.0e8, backend="python")
+
+    assert _snapshot(held) == held_before
+    assert _snapshot(neuron) == before
+
+
+def test_a_refractory_period_shorter_than_a_step_is_refused() -> None:
+    """The hold is counted in whole steps, so it lasts at least one."""
+    assert COBALIFNeuron(refractory_period=0.1, dt=0.1).refractory_period == 0.1
+
+    with pytest.raises(ValueError, match="at least one timestep"):
+        COBALIFNeuron(refractory_period=0.05, dt=0.1)
+
+
+@pytest.mark.parametrize(
+    ("settings", "refusal"),
+    [
+        ({"g_e": 1.0, "tau_e": 1.0e-200}, "excitatory conductance candidate must be finite"),
+        ({"g_i": 1.0, "tau_i": 1.0e-200}, "inhibitory conductance candidate must be finite"),
+    ],
+)
+def test_a_decay_beyond_the_number_range_is_refused_during_the_hold(
+    settings: dict[str, float], refusal: str
+) -> None:
+    """While the voltage is held, a conductance that leaves the numbers still refuses the step."""
+    neuron = COBALIFNeuron(refractory_time=1.0, **settings)
+    before = _snapshot(neuron)
+
+    with pytest.raises(ValueError, match=refusal):
+        neuron.step(0.0)
+
+    assert _snapshot(neuron) == before
+
+
+@pytest.mark.parametrize(
+    ("n_steps", "backend", "refusal"),
+    [
+        (-1, "auto", "n_steps must be a non-negative integer"),
+        (True, "auto", "n_steps must be a non-negative integer"),
+        (3, "fortran", "backend must be auto/python/rust/julia/go/mojo, got 'fortran'"),
+    ],
+)
+def test_a_batch_of_no_valid_length_or_lane_is_refused(
+    n_steps: int, backend: str, refusal: str
+) -> None:
+    """A count that is none and a lane that does not exist change nothing."""
+    neuron = COBALIFNeuron(g_e=1.0, g_i=2.0)
+    before = _snapshot(neuron)
+
+    with pytest.raises(ValueError, match=refusal):
+        neuron.simulate(n_steps, 650.0, backend=backend)
+
+    assert _snapshot(neuron) == before
+
+
+@pytest.mark.parametrize("name", ["g_e", "g_i"])
+@pytest.mark.parametrize("hold", [0.0, 1.0])
+def test_a_conductance_that_rounds_below_zero_is_refused(name: str, hold: float) -> None:
+    """Seven of the smallest numbers leave less than nothing after a step of 1.8 time constants.
+
+    The exact decay is positive for every step. Only the rounding of numbers next to zero is not.
+    """
+    settings: dict[str, float] = {name: 7 * 5e-324, "tau_e": 5.0, "tau_i": 5.0, "dt": 9.0}
+    neuron = COBALIFNeuron(refractory_period=9.0, refractory_time=hold, **settings)
+    before = _snapshot(neuron)
+
+    with pytest.raises(ValueError, match="conductance candidate must remain non-negative"):
+        neuron.step(0.0)
+
+    assert _snapshot(neuron) == before
+
+
+def test_no_accepted_or_held_step_leaves_the_voltage_envelope() -> None:
+    """The held voltage is the reset, which was checked before, also where it is a bound itself.
+
+    Every other voltage is refused before the threshold is asked, so the last check of the
+    envelope finds nothing.
+    """
+    extremes = (1.0e-300, 1.0e-6, 0.03, 0.4, 1.0, 1.6, 2.8, 30.0, 1.0e6, 1.0e300)
+    voltages = set()
+    for ratio, reset, hold in itertools.product(extremes, (-200.0, -60.0, 100.0), (0, 1)):
+        neuron = COBALIFNeuron(
+            g_e=1.0,
+            tau_e=1.0 / ratio,
+            dt=1.0,
+            refractory_time=float(hold),
+            v_threshold=-61.0,
+            v_reset=reset,
+        )
+        try:
+            spike = neuron.step(0.0)
+        except ValueError as refusal:
+            assert hold == 0 or "must be finite" in str(refusal)
+            continue
+        assert -200.0 <= neuron.v <= 100.0
+        assert neuron.v == reset or not (hold or spike)
+        voltages.add(neuron.v)
+    assert {-200.0, -60.0, 100.0} <= voltages

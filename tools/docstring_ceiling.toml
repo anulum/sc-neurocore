@@ -428,7 +428,7 @@
 "src/sc_neurocore/neurons/models/chay_keizer_minimal.py" = { D100 = 1, D102 = 1, D202 = 1 }
 "src/sc_neurocore/neurons/models/chialvo_map.py" = { DOC105 = 1, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/neurons/models/clif.py" = { D100 = 1, D102 = 2, D105 = 1 }
-"src/sc_neurocore/neurons/models/coba_lif.py" = { D100 = 1, D105 = 1, DOC105 = 2, DOC109 = 2, DOC110 = 2, DOC203 = 1 }
+"src/sc_neurocore/neurons/models/coba_lif.py" = { DOC105 = 2, DOC109 = 2, DOC110 = 2, DOC203 = 1 }
 "src/sc_neurocore/neurons/models/cochlear_hair_cell.py" = { D105 = 1, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/neurons/models/compte_wm.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/neurons/models/dcn_neuron.py" = { D100 = 1, D102 = 2, D105 = 1 }
@@ -475,7 +475,6 @@
 "src/sc_neurocore/neurons/models/martinotti_neuron.py" = { D100 = 1, D105 = 1, DOC101 = 1, DOC103 = 1, DOC105 = 6, DOC109 = 7, DOC110 = 7, DOC203 = 4, DOC501 = 3, DOC503 = 3 }
 "src/sc_neurocore/neurons/models/mcculloch_pitts.py" = { DOC105 = 1, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/neurons/models/medvedev_map.py" = { DOC105 = 1, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
-"src/sc_neurocore/neurons/models/morris_lecar.py" = { D100 = 1, D102 = 2, D105 = 1 }
 "src/sc_neurocore/neurons/models/motor_unit.py" = { DOC105 = 1, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/neurons/models/multicompartment_mcn.py" = { D105 = 1, DOC101 = 3, DOC103 = 3, DOC105 = 7, DOC109 = 10, DOC110 = 10, DOC203 = 4, DOC501 = 3, DOC503 = 3, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/neurons/models/nagumo_sato_map_neuron.py" = { DOC601 = 1, DOC603 = 1 }

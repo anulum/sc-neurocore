@@ -250,7 +250,8 @@
             "src/sc_neurocore/accel/coba_lif.py",
             "src/sc_neurocore/accel/go/services/coba_lif_test.go",
             "src/sc_neurocore/neurons/model_schemas/coba_lif.json",
-            "src/sc_neurocore/neurons/model_schemas/coba_lif.toml"
+            "src/sc_neurocore/neurons/model_schemas/coba_lif.toml",
+            "src/sc_neurocore/neurons/models/coba_lif.py"
           ],
           "currency": "outdated",
           "name": "local_python_2026-06-18_coba_lif_rk4.json",
@@ -1320,7 +1321,8 @@
           "attribution": "bound_script",
           "changed": [
             "engine/Cargo.toml",
-            "src/sc_neurocore/accel/go/services/morris_lecar_test.go"
+            "src/sc_neurocore/accel/go/services/morris_lecar_test.go",
+            "src/sc_neurocore/neurons/models/morris_lecar.py"
           ],
           "currency": "outdated",
           "name": "local_python_2026-06-17_morris_lecar_rk4.json",

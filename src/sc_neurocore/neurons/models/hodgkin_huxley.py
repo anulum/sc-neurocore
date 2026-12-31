@@ -205,6 +205,10 @@ class HodgkinHuxleyNeuron:
                 self._step_rosenbrock(current)
             if not self._candidate_valid((self.v, self.m, self.h, self.n)):
                 raise FloatingPointError("Hodgkin-Huxley candidate left finite physical bounds")
+        except OverflowError as error:
+            self.v, self.m, self.h, self.n = previous
+            message = "Hodgkin-Huxley candidate left finite physical bounds"
+            raise FloatingPointError(message) from error
         except Exception:
             self.v, self.m, self.h, self.n = previous
             raise
@@ -262,7 +266,9 @@ class HodgkinHuxleyNeuron:
                 )
             trace, spikes, state = self._simulate_rust(n_steps, current)
         else:
-            if backend == "rust":
+            # Named invariant (owner ruling 2026-12-31): a request for Rust enters the branch above, which
+            # refuses it when the engine is absent.
+            if backend == "rust":  # pragma: no cover - named invariant
                 raise RuntimeError(
                     "Rust HodgkinHuxley backend requested but sc_neurocore_engine is unavailable."
                 )
@@ -273,11 +279,16 @@ class HodgkinHuxleyNeuron:
     def _simulate_python(
         self, n_steps: int, current: float
     ) -> tuple[npt.NDArray[np.float64], int, tuple[float, float, float, float]]:
+        before = (self.v, self.m, self.h, self.n)
         trace = np.empty(n_steps, dtype=np.float64)
         spikes = 0
-        for t in range(n_steps):
-            spikes += self.step(current)
-            trace[t] = self.v
+        try:
+            for t in range(n_steps):
+                spikes += self.step(current)
+                trace[t] = self.v
+        except Exception:
+            self.v, self.m, self.h, self.n = before
+            raise
         return trace, spikes, (self.v, self.m, self.h, self.n)
 
     def _simulate_rust(

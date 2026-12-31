@@ -1106,6 +1106,34 @@
         "tests/test_reference_brunel_wang.py"
       ]
     },
+    "src/sc_neurocore/neurons/models/coba_lif.py": {
+      "missing_lines": 0,
+      "percent": 100.0,
+      "statements": 190,
+      "tests": [
+        "tests/test_coba_lif_backend_loading.py",
+        "tests/test_coba_lif_backends.py",
+        "tests/test_coba_lif_engine_binding.py",
+        "tests/test_dispatcher_lanes.py",
+        "tests/test_dispatcher_results.py",
+        "tests/test_model_batch_refusals.py",
+        "tests/test_model_coba_lif.py"
+      ]
+    },
+    "src/sc_neurocore/neurons/models/hodgkin_huxley.py": {
+      "missing_lines": 0,
+      "percent": 100.0,
+      "statements": 233,
+      "tests": [
+        "tests/test_hodgkin_huxley_integrator_paths.py",
+        "tests/test_hodgkin_huxley_mojo.py",
+        "tests/test_model_hodgkin_huxley_hh_isolation.py",
+        "tests/test_model_hodgkin_huxley_hh_parameters.py",
+        "tests/test_model_hodgkin_huxley_hh_rate_functions.py",
+        "tests/test_model_hodgkin_huxley_hodgkin_huxley_neuron_simulate.py",
+        "tests/test_models_on_a_bare_host.py"
+      ]
+    },
     "src/sc_neurocore/neurons/models/mcculloch_pitts.py": {
       "missing_lines": 0,
       "percent": 100.0,
@@ -1115,6 +1143,19 @@
         "tests/test_model_mcculloch_pitts_batch_dispatch.py",
         "tests/test_model_mcculloch_pitts_hardware_encoding.py",
         "tests/test_model_mcculloch_pitts_validation.py"
+      ]
+    },
+    "src/sc_neurocore/neurons/models/morris_lecar.py": {
+      "missing_lines": 0,
+      "percent": 100.0,
+      "statements": 179,
+      "tests": [
+        "tests/test_model_morris_lecar_ml_analytical.py",
+        "tests/test_model_morris_lecar_ml_isolation.py",
+        "tests/test_model_morris_lecar_ml_parameters.py",
+        "tests/test_model_morris_lecar_morris_lecar_neuron_simulate.py",
+        "tests/test_models_on_a_bare_host.py",
+        "tests/test_morris_lecar_integrator_paths.py"
       ]
     }
   },

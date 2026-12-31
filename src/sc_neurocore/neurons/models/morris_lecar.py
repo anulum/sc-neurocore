@@ -6,6 +6,8 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Morris-Lecar 1981 — calcium-potassium oscillator
 
+"""The calcium and potassium oscillator of Morris and Lecar with three integrators and a Rust lane."""
+
 from __future__ import annotations
 
 import importlib as _importlib
@@ -101,6 +103,7 @@ class MorrisLecarNeuron:
     integrator: Literal["baseline_euler", "rk4", "rosenbrock"] = "rk4"
 
     def __post_init__(self) -> None:
+        """Refuse parameters and a state outside their bounds."""
         if self.integrator not in {"baseline_euler", "rk4", "rosenbrock"}:
             raise ValueError(f"Unsupported integrator for MorrisLecarNeuron: {self.integrator}")
         self._validate_configuration()
@@ -131,20 +134,27 @@ class MorrisLecarNeuron:
         if not math.isfinite(v):
             raise FloatingPointError("Morris-Lecar voltage became non-finite")
         out = 0.5 * (1.0 + math.tanh((v - self.v1) / self.v2))
-        if not math.isfinite(out):
+        # Named invariant (owner ruling 2026-12-31): the quotient of finite numbers with a positive divisor is
+        # a number or infinite, and its hyperbolic tangent lies between -1 and 1.
+        if not math.isfinite(out):  # pragma: no cover - named invariant
             raise FloatingPointError("Morris-Lecar calcium activation became non-finite")
         return out
 
     def _w_inf(self, v: float) -> float:
-        if not math.isfinite(v):
+        # Named invariant (owner ruling 2026-12-31): both callers ask for the calcium activation first,
+        # which refuses this voltage.
+        if not math.isfinite(v):  # pragma: no cover - named invariant
             raise FloatingPointError("Morris-Lecar voltage became non-finite")
         out = 0.5 * (1.0 + math.tanh((v - self.v3) / self.v4))
-        if not math.isfinite(out):
+        # Named invariant (owner ruling 2026-12-31): as in the calcium activation.
+        if not math.isfinite(out):  # pragma: no cover - named invariant
             raise FloatingPointError("Morris-Lecar potassium activation became non-finite")
         return out
 
     def _lam(self, v: float) -> float:
-        if not math.isfinite(v):
+        # Named invariant (owner ruling 2026-12-31): both callers ask for the calcium activation first,
+        # which refuses this voltage.
+        if not math.isfinite(v):  # pragma: no cover - named invariant
             raise FloatingPointError("Morris-Lecar voltage became non-finite")
         try:
             out = self.phi * math.cosh((v - self.v3) / (2.0 * self.v4))
@@ -163,6 +173,25 @@ class MorrisLecarNeuron:
         return float(v), float(w)
 
     def step(self, current: float) -> int:
+        """Advance one timestep, or refuse it and leave the state alone.
+
+        Parameters
+        ----------
+        current : float
+            Finite input current.
+
+        Returns
+        -------
+        int
+            1 when the voltage crosses the threshold from below, otherwise 0.
+
+        Raises
+        ------
+        ValueError
+            If the current, the state or a parameter is outside its bounds.
+        FloatingPointError
+            If the candidate leaves the number range or the potassium activation leaves [0, 1].
+        """
         if not isinstance(current, int | float) or not math.isfinite(float(current)):
             raise ValueError("current must be finite")
         current = float(current)
@@ -215,7 +244,9 @@ class MorrisLecarNeuron:
                 )
             trace, spikes, state = self._simulate_rust(n_steps, current)
         else:
-            if backend == "rust":
+            # Named invariant (owner ruling 2026-12-31): a request for Rust enters the branch above, which
+            # refuses it when the engine is absent.
+            if backend == "rust":  # pragma: no cover - named invariant
                 raise RuntimeError(
                     "Rust MorrisLecar backend requested but sc_neurocore_engine is unavailable."
                 )
@@ -226,11 +257,16 @@ class MorrisLecarNeuron:
     def _simulate_python(
         self, n_steps: int, current: float
     ) -> tuple[npt.NDArray[np.float64], int, tuple[float, float]]:
+        before = (self.v, self.w)
         trace = np.empty(n_steps, dtype=np.float64)
         spikes = 0
-        for t in range(n_steps):
-            spikes += self.step(current)
-            trace[t] = self.v
+        try:
+            for t in range(n_steps):
+                spikes += self.step(current)
+                trace[t] = self.v
+        except Exception:
+            self.v, self.w = before
+            raise
         return trace, spikes, (self.v, self.w)
 
     def _simulate_rust(
@@ -297,5 +333,6 @@ class MorrisLecarNeuron:
         self.v, self.w = self._validate_state(float(state[0]), float(state[1]))
 
     def reset(self) -> None:
+        """Restore v = -60.0 and w = 0.0, and keep the parameters."""
         self.v = -60.0
         self.w = 0.0
