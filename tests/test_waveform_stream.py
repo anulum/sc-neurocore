@@ -11,8 +11,6 @@
 from __future__ import annotations
 
 import struct
-import sys
-from pathlib import Path
 from typing import Any, SupportsIndex, cast
 
 import numpy as np
@@ -290,36 +288,10 @@ def test_configuration_and_window_refusals(backend: str) -> None:
     assert LosslessStreamDecoder(2, 16, 1, backend).decode(empty, 0).shape == (0, 2)
 
 
-def test_backend_selection(monkeypatch: pytest.MonkeyPatch) -> None:
-    """An absent engine permits auto; explicit selections require their entry point."""
+def test_an_unknown_backend_is_refused() -> None:
+    """Only the listed names choose a backend."""
     with pytest.raises(ValueError, match="backend must be one of"):
         LosslessStreamEncoder(1, backend="unknown")
-    monkeypatch.setitem(sys.modules, "sc_neurocore_engine.sc_neurocore_engine", None)
-    encoder = LosslessStreamEncoder(1, backend="auto")
-    assert encoder.backend == "python" and encoder.device is None
-    assert LosslessStreamDecoder(1, backend="auto").backend == "python"
-    with pytest.raises(ValueError, match="backend 'rust' needs"):
-        LosslessStreamDecoder(1, backend="rust")
-    with pytest.raises(ValueError, match="WaveformLosslessGpuEncoder"):
-        LosslessStreamEncoder(1, backend="gpu", gpu_max_samples=4)
-
-
-def test_auto_does_not_hide_loader_failures(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The real import mechanism propagates a dependency failure from a present engine."""
-    name = "sc_neurocore_engine"
-    package = tmp_path / name
-    package.mkdir()
-    (package / "__init__.py").write_text("", encoding="utf-8")
-    (package / f"{name}.py").write_text(
-        "import missing_waveform_codec_dependency\n", encoding="utf-8"
-    )
-    monkeypatch.syspath_prepend(str(tmp_path))
-    monkeypatch.delitem(sys.modules, name, raising=False)
-    monkeypatch.delitem(sys.modules, f"{name}.{name}", raising=False)
-    with pytest.raises(ModuleNotFoundError, match="missing_waveform_codec_dependency"):
-        LosslessStreamEncoder(1)
 
 
 def test_encoder_only_gpu_configuration() -> None:

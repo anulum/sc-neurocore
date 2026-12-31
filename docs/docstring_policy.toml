@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7223
+expected_file_count = 7224
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -26155,6 +26155,10 @@ rationale = "The packed kernels give the bits and the counts that are worked out
 [[file]]
 path = "tests/test_spike_codecs_without_the_engine.py"
 rationale = "Without the engine the codecs write the same packets and read them back."
+
+[[file]]
+path = "tests/test_waveform_codecs_without_the_engine.py"
+rationale = "Encodes one recording without the engine and the optional packages and compares the bytes with the engine."
 
 [[file]]
 path = "src/sc_neurocore/scpn/layers/l1_quantum.py"

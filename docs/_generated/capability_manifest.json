@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6167
+    "test_files": 6168
   },
   "documentation": {
     "public_pages": [
@@ -9483,6 +9483,7 @@
       "tests/test_waveform_codec_polyglot_contracts.py",
       "tests/test_waveform_codec_waveform_codec.py",
       "tests/test_waveform_codec_waveform_codec_mode.py",
+      "tests/test_waveform_codecs_without_the_engine.py",
       "tests/test_waveform_compression.py",
       "tests/test_waveform_container.py",
       "tests/test_waveform_engine_binding.py",

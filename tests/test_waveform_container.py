@@ -12,12 +12,10 @@ from __future__ import annotations
 
 import math
 import struct
-import sys
 import zlib
 from collections.abc import Callable
 from compression import zstd
 from dataclasses import asdict
-from pathlib import Path
 from typing import Any, cast
 
 import numpy as np
@@ -366,32 +364,6 @@ def test_automatic_dispatch_with_a_kernel_only_engine(monkeypatch: pytest.Monkey
         np.testing.assert_array_equal(decoded.waveform, reference.waveform)
         with pytest.raises(ValueError, match="complete WaveformCodec"):
             WaveformCodec.decompress(actual, backend="rust")
-
-
-def test_installed_dependency_errors_are_visible(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """Distinguish an absent package from a present package with a broken import."""
-    missing = "invalid_waveform_transitive_dependency"
-    packet_input = _recording(259, 3)
-    broken_optional = tmp_path / "zstandard.py"
-    broken_optional.write_text(f"import {missing}\n", encoding="utf-8")
-    with monkeypatch.context() as environment:
-        environment.syspath_prepend(str(tmp_path))
-        environment.delitem(sys.modules, "zstandard", raising=False)
-        with pytest.raises(ModuleNotFoundError, match=missing):
-            WaveformCodec(mode="full", backend="rust").compress(packet_input)
-
-    engine = tmp_path / "sc_neurocore_engine"
-    engine.mkdir()
-    (engine / "__init__.py").write_text("", encoding="utf-8")
-    (engine / "sc_neurocore_engine.py").write_text(f"import {missing}\n", encoding="utf-8")
-    with monkeypatch.context() as environment:
-        environment.syspath_prepend(str(tmp_path))
-        environment.delitem(sys.modules, "sc_neurocore_engine")
-        environment.delitem(sys.modules, "sc_neurocore_engine.sc_neurocore_engine")
-        with pytest.raises(ModuleNotFoundError, match=missing):
-            WaveformCodec(backend="auto")
 
 
 @pytest.mark.parametrize("backend", ("python", "rust"))

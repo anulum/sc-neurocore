@@ -10,13 +10,11 @@
 
 from __future__ import annotations
 
-import sys
 from typing import Any, cast
 
 import numpy as np
 import pytest
 
-from pathlib import Path
 
 from sc_neurocore.spike_codec import (
     SpikeEventDecoder,
@@ -336,15 +334,6 @@ def test_framing_errors_leave_the_decoder_unchanged(backend: str) -> None:
     assert decoder.decode(packet, 400).events.shape == (20, 2)
 
 
-def test_backend_selection(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Without the engine ``auto`` uses the reference and ``rust`` is refused."""
-    monkeypatch.setitem(sys.modules, "sc_neurocore_engine.sc_neurocore_engine", None)
-    assert SpikeEventEncoder(1, RATE).backend == "python"
-    assert SpikeEventDecoder(1, 20).backend == "python"
-    with pytest.raises(ValueError, match="backend 'rust' needs"):
-        SpikeEventDecoder(1, 20, backend="rust")
-
-
 @pytest.mark.parametrize("backend", BACKENDS)
 def test_reset_restarts_filters_epochs_and_recovers_decoder(backend: str) -> None:
     """Reset an encoder with a partial window and a decoder poisoned by invalid content."""
@@ -414,23 +403,6 @@ def test_invalid_adc_samples_leave_encoder_unchanged(backend: str) -> None:
         SpikeEventEncoder(cast(int, 2.5), RATE, backend=backend)
     with pytest.raises(ValueError, match="bin_samples must be an integer"):
         SpikeEventDecoder(1, cast(int, 20.5), backend=backend)
-
-
-def test_broken_installed_engine_is_not_treated_as_absent(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """Propagate missing transitive dependencies from an installed engine package."""
-    package = tmp_path / "sc_neurocore_engine"
-    package.mkdir()
-    (package / "__init__.py").write_text("", encoding="utf-8")
-    (package / "sc_neurocore_engine.py").write_text(
-        "import broken_spike_event_extension_dependency\n", encoding="utf-8"
-    )
-    monkeypatch.syspath_prepend(str(tmp_path))
-    monkeypatch.delitem(sys.modules, "sc_neurocore_engine", raising=False)
-    monkeypatch.delitem(sys.modules, "sc_neurocore_engine.sc_neurocore_engine", raising=False)
-    with pytest.raises(ModuleNotFoundError, match="broken_spike_event_extension_dependency"):
-        SpikeEventEncoder(1, RATE)
 
 
 @pytest.mark.parametrize("backend", BACKENDS)

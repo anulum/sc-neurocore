@@ -13,7 +13,6 @@ from __future__ import annotations
 import numpy as np
 import pytest
 import struct
-import sys
 from sc_neurocore.spike_codec.waveform_codec import (
     WaveformCodec,
 )
@@ -183,22 +182,6 @@ class TestWaveformCodec:
         offset += 4  # one float32 template scale per snippet (format WFC2)
         _, padded_flat_len = struct.unpack("!fI", encoded[offset : offset + 8])
         assert padded_flat_len == 4
-
-    def test_optional_compression_libraries_fall_back_to_zlib(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Snippet and background compression work without optional codecs."""
-        monkeypatch.setitem(sys.modules, "pywt", None)
-        monkeypatch.setitem(sys.modules, "zstandard", None)
-        codec = WaveformCodec()
-        templates = [np.array([1.0, -1.0, 0.5, -0.25], dtype=np.float32)]
-        residuals = [np.array([0.25, -0.25, 0.0, 0.125], dtype=np.float32)]
-
-        snippets = codec._compress_snippets(templates, [0], [1.0], residuals)
-        background = codec._compress_background(np.ones((16, 2), dtype=np.float32))
-
-        assert len(snippets) > 0
-        assert len(background) > 12
 
     @pytest.mark.parametrize("backend", ("python", "rust"))
     def test_compress_rejects_spike_count_header_overflow(self, backend: str) -> None:

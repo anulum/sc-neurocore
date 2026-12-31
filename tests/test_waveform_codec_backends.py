@@ -101,17 +101,13 @@ def test_rust_and_python_refuse_the_same_corrupted_lossless_section() -> None:
             WaveformCodec.decompress(broken, backend=backend)
 
 
-def test_backend_selection(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Auto prefers the installed kernels; a missing engine falls back or refuses explicitly."""
+def test_backend_selection() -> None:
+    """Auto prefers the installed kernels, and an unknown name is refused."""
     assert WaveformCodec(backend="rust")._native is not None
     assert WaveformCodec(backend="auto")._native is not None
     assert WaveformCodec(backend="python")._native is None
     with pytest.raises(ValueError, match="backend must be one of"):
         WaveformCodec(backend="gpu")
-    monkeypatch.setitem(sys.modules, "sc_neurocore_engine.sc_neurocore_engine", None)
-    assert WaveformCodec(backend="auto")._native is None
-    with pytest.raises(ValueError, match="backend 'rust' needs"):
-        WaveformCodec(backend="rust")
 
 
 @pytest.mark.parametrize("max_templates", [2, 4, 16])
