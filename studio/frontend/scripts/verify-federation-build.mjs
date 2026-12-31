@@ -69,6 +69,12 @@ assertContract(codicon && !editorStyle.includes("data:font/"),
 const iconFont = await readFile(join(editorRoot, codicon[2]));
 assertContract(createHash("sha256").update(iconFont).digest("hex") === codicon[3],
   "the packaged editor icon font does not match its filename digest");
+const lock = JSON.parse(await readFile(join(frontendRoot, "package-lock.json"), "utf8"));
+const sanitisers = (await Promise.all(files.filter((file) => /^vs[\\/][^\\/]+\.js$/.test(file)).map(
+  async (file) => [...(await readFile(join(distRoot, file), "utf8")).matchAll(/@license DOMPurify (\S+)/g)].map((match) => match[1]),
+))).flat();
+assertContract(sanitisers.length === 1 && sanitisers[0] === lock.packages["node_modules/dompurify"].version,
+  `the packaged editor must hold the locked DOMPurify once, not ${sanitisers.join(", ") || "none"}`);
 await access(join(distRoot, "vs", "LICENSE"));
 await access(join(distRoot, "vs", "ThirdPartyNotices.txt"));
 

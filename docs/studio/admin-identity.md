@@ -15,6 +15,8 @@ is a separate, unprotected configuration.
 The built frontend includes Monaco's editor assets and license under `vs/`;
 the standalone and federated entry points load that local runtime. The profile
 allows its local scripts and worker assets through Content-Security-Policy.
+The build exchanges the copy of DOMPurify inside Monaco's files for the release
+that `studio/frontend/package-lock.json` holds.
 
 Shared multi-process sessions, per-workspace multi-user job access, OIDC, and
 LAN or VPN exposure with TLS termination are outside this lab profile. Those

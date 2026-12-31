@@ -4,23 +4,27 @@
 // © Code 2020–2026 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
-// SC-NeuroCore — Build configuration: federation, editor notices and the bundled icon font
+// SC-NeuroCore — Build configuration: federation, editor notices, sanitiser and icon font
 
 import { federation } from "@module-federation/vite";
 import react from "@vitejs/plugin-react";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import type { Plugin } from "vite";
+import { replaceSanitiser } from "./scripts/monaco-sanitiser.ts";
 
 const editorPackage = new URL("./node_modules/monaco-editor/", import.meta.url);
 const editorStyle = "vs/editor/editor.main.css";
+const editorManifest = JSON.parse(readFileSync(new URL("package.json", editorPackage), "utf8")) as {
+  dependencies: { dompurify: string };
+};
 
-/** Package the editor's notices and serve its icon font from the application origin. */
+/** Package the editor's notices, serve its icon font from the application origin and renew its sanitiser. */
 const monacoDistribution: Plugin = {
   name: "studio-monaco-distribution",
-  /** Externalise the pinned distribution's codicon bytes without changing the font. */
+  /** Externalise the pinned distribution's codicon bytes, and exchange its copy of DOMPurify. */
   generateBundle() {
     const stylesheet = readFileSync(new URL(`min/${editorStyle}`, editorPackage), "utf8");
     const inlineFonts = [...stylesheet.matchAll(/@font-face\{font-family:codicon;[^{}]*?src:url\((["']?)(data:font\/ttf;base64,([A-Za-z0-9+/=]+))\1\)/g)];
@@ -35,6 +39,19 @@ const monacoDistribution: Plugin = {
     const fontName = `codicon-${createHash("sha256").update(font).digest("hex")}.ttf`;
     this.emitFile({ type: "asset", fileName: `vs/editor/${fontName}`, source: font });
     this.emitFile({ type: "asset", fileName: editorStyle, source: stylesheet.replace(url, `./${fontName}`) });
+    const embedded = editorManifest.dependencies.dompurify;
+    const sanitiser = readFileSync(new URL("../dompurify/dist/purify.min.js", editorPackage), "utf8");
+    const holders = readdirSync(new URL("min/vs/", editorPackage)).filter((name) => name.endsWith(".js")).flatMap((name) => {
+      const text = readFileSync(new URL(`min/vs/${name}`, editorPackage), "utf8");
+      return text.includes(`.version="${embedded}"`) ? [{ name, text }] : [];
+    });
+    const [holder] = holders;
+    if (holders.length !== 1 || holder === undefined) {
+      this.error(`Expected one built file of Monaco with DOMPurify ${embedded}.`);
+    }
+    this.emitFile({
+      type: "asset", fileName: `vs/${holder.name}`, source: replaceSanitiser(holder.text, embedded, sanitiser),
+    });
     for (const notice of ["LICENSE", "ThirdPartyNotices.txt"]) {
       this.emitFile({
         type: "asset", fileName: `vs/${notice}`, source: readFileSync(new URL(notice, editorPackage)),
