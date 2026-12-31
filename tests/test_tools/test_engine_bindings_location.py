@@ -10,7 +10,7 @@
 
 from __future__ import annotations
 
-import runpy
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 from tools import engine_bindings_location as rule
+from tools.host_limits import time_limit
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TOOL_PATH = REPO_ROOT / "tools" / "engine_bindings_location.py"
@@ -127,25 +128,31 @@ def test_a_directory_outside_git_is_refused_as_unavailable(
     assert "git ls-files failed" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize(
-    "error",
-    [
-        OSError("no git"),
-        subprocess.TimeoutExpired(cmd="git", timeout=60),  # expires: only a sample of the error
-    ],
-)
-def test_git_that_cannot_run_is_refused(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, error: Exception
-) -> None:
-    """A missing or hung Git raises the rule's own error."""
+def _command(*arguments: str, path: str, directory: Path) -> subprocess.CompletedProcess[str]:
+    """Run the tool as a program with a search path of its own."""
+    return subprocess.run(
+        [sys.executable, str(TOOL_PATH), "--check", *arguments],
+        cwd=directory,
+        env={**os.environ, "PATH": path},
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=time_limit(600),
+    )
 
-    def fail(*_args: object, **_kwargs: object) -> None:
-        """Raise the injected launch failure."""
-        raise error
 
-    monkeypatch.setattr(subprocess, "run", fail)
-    with pytest.raises(rule.BindingsLocationError, match="could not run"):
-        rule.tracked_engine_sources(tmp_path)
+@pytest.mark.parametrize("installed", [False, True], ids=["no-git", "git-that-cannot-start"])
+def test_git_that_cannot_run_is_refused(tmp_path: Path, installed: bool) -> None:
+    """Without a Git that starts, the sources are unknown, and the tool says so and exits two."""
+    programs = tmp_path / "programs"
+    programs.mkdir()
+    if installed:
+        git = programs / "git"
+        git.write_text("#!/no/such/interpreter\n", encoding="utf-8")
+        git.chmod(0o755)
+    run = _command("--repo", str(REPO_ROOT), path=str(programs), directory=tmp_path)
+    assert run.returncode == 2
+    assert "git ls-files could not run" in run.stderr
 
 
 @pytest.mark.parametrize(
@@ -172,12 +179,8 @@ def test_check_mode_is_required() -> None:
     assert raised.value.code == 2
 
 
-def test_script_entry_point_checks_the_working_directory(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Running the file as a script checks the current repository and exits zero."""
-    monkeypatch.chdir(REPO_ROOT)
-    monkeypatch.setattr(sys, "argv", [str(TOOL_PATH), "--check"])
-    with pytest.raises(SystemExit) as raised:
-        runpy.run_path(str(TOOL_PATH), run_name="__main__")
-    assert raised.value.code == 0
+def test_the_program_checks_the_directory_it_is_started_in() -> None:
+    """Without a repository named, the current one is checked."""
+    run = _command(path=os.environ["PATH"], directory=REPO_ROOT)
+    assert run.returncode == 0, run.stderr
+    assert "Engine bindings location accepted:" in run.stdout
