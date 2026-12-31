@@ -29,8 +29,8 @@ from PySide6.QtCore import (
     QEvent,
     QEventLoop,
     QObject,
-    QThread,
     Qt,
+    QThread,
     QTimer,
     QUrl,
 )
@@ -39,9 +39,10 @@ from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QLabel, QPushButton
 
-from sc_neurocore.studio.desktop.runtime import DesktopBackend
 from sc_neurocore.studio.desktop.configuration import DesktopConfiguration, write_configuration
+from sc_neurocore.studio.desktop.runtime import DesktopBackend
 from sc_neurocore.studio.desktop.window import StudioWindow
+from tests.studio_desktop_owner_support import backend_of
 from tools.host_limits import time_limit
 
 pytestmark = pytest.mark.usefixtures("application")
@@ -104,7 +105,7 @@ def _interface_loaded(window: StudioWindow) -> bool:
         panel = window.centralWidget()
         assert panel is not None
         messages = [label.text() for label in panel.findChildren(QLabel) if label.isVisible()]
-        assert messages == ["Starting Studio…"], "Studio startup failed: " + "; ".join(messages)
+        assert messages[0] == "Starting Studio…", "Studio startup failed: " + "; ".join(messages)
         return False
     values: list[object] = []
     window.view.page().runJavaScript(
@@ -373,6 +374,31 @@ def test_closing_during_startup_waits_for_process_custody_to_finish(
         if lock_path.exists():
             with lock_path.open("a+b") as lock:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
+def test_a_long_start_says_that_it_goes_on_and_then_opens(
+    desktop_backend: DesktopBackend,
+) -> None:
+    """Hold the real backend until the window tells the time, then let it finish.
+
+    Parameters
+    ----------
+    desktop_backend : DesktopBackend
+        Fresh owner whose child is found in the process table.
+    """
+    with _shown(desktop_backend) as window:
+        _wait(lambda: backend_of(os.getpid()) is not None)
+        child = backend_of(os.getpid())
+        assert child is not None
+        os.kill(child.pid, signal.SIGSTOP)
+        try:
+            assert not _message(window, "Still starting")
+            _wait(lambda: _message(window, "Still starting after "))
+            assert _message(window, "Starting Studio…")
+            assert _message(window, "Close ends the start.")
+        finally:
+            os.kill(child.pid, signal.SIGCONT)
+        _wait(lambda: _interface_loaded(window))
 
 
 def test_missing_page_is_visible_and_the_backend_remains_owned_until_close(

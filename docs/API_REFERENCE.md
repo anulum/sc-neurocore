@@ -66565,6 +66565,58 @@ Own one backend and retain custody across startup failure and window exit.
 
 ---
 
+## Module `studio.desktop.startup_progress`
+
+### Class `ProcessWork`
+What the operating system has counted for one process.
+
+Attributes
+----------
+state : str
+    One letter: ``R`` runs, ``S`` waits, ``D`` waits for a disk, ``T`` is stopped.
+ticks : int
+    Clock ticks of processor time.
+read_bytes : int
+    Bytes that had to come from a disk, 0 where the system does not tell.
+major_faults : int
+    Pages of memory that had to come from a disk.
+
+
+### Class `StartupProgress`
+Give a start as much time as it needs while its process gets on.
+
+Parameters
+----------
+pid : int
+    Process to watch, started just now.
+still_seconds : float
+    How long it may do nothing before the start is given up.
+
+- **__init__**(pid, still_seconds)
+- **still_seconds**()
+  - Return how long the process may do nothing.
+- **elapsed**()
+  - Return how many seconds the start has taken so far.
+- **remaining**()
+  - Look at the process and return how much longer it may stand still.
+- **describe**()
+  - Return what the process had done when it was looked at last, for the log.
+
+### Function `process_work(pid)`
+Read the counters of one process.
+
+Parameters
+----------
+pid : int
+    Process to look at.
+
+Returns
+-------
+ProcessWork | None
+    The counters now, or None when there is no such process.
+
+---
+
 ## Module `studio.desktop.webview`
 
 ### Class `DesktopRequestPolicy`

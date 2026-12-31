@@ -43,17 +43,25 @@ preserves the browser origin used by that profile's sessions.
 ### Desktop startup checks fail
 
 The desktop checks the backend's health and the exact interface bytes before
-showing the workbench. Keep the reported message and the installed build/version
-when asking the operator for help.
+showing the workbench. How long this takes depends on the computer: the first start
+after switching it on reads several hundred megabytes, and a disk that another program
+keeps busy makes it slower. Studio waits as long as its backend gets on. After ten
+seconds the window shows how long it has been starting, and **Close** ends the start.
+
+Keep the reported message and the installed build/version when asking the operator
+for help.
 
 | Message | Next step |
 |---|---|
-| Backend readiness deadline expired | Retry after checking available system resources; retain the startup log if the refusal repeats |
+| Backend did not become ready: it did nothing for 30 seconds | Check whether the disk still answers and whether something stopped the process; the desktop log tells how far the start came |
+| Backend ended with a status before it was ready | Read the end of the backend log, which holds the reason |
 | Backend did not report healthy startup | Check the backend's startup log and the installed build with the operator |
 | Served interface does not match this installation | Have the operator verify the backend and UI belong to the same build, then install that matching build |
 
-The startup log is normally `~/.local/state/sc-neurocore/studio/backend.log`,
-or beneath the configured `XDG_STATE_HOME`. Preserve configuration and projects
+The two logs are normally `backend.log` and `desktop.log` in
+`~/.local/state/sc-neurocore/studio`, or beneath the configured `XDG_STATE_HOME`. The
+desktop log also holds every start that took longer than 30 seconds, with the processor
+time and the data read from the disk. Preserve configuration and projects
 while resolving a build mismatch so the same profile can reopen its sessions.
 
 ## Simulation and analysis

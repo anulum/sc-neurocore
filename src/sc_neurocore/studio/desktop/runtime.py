@@ -12,7 +12,10 @@ from __future__ import annotations
 
 import fcntl
 import hashlib
+import http
+import http.client
 import json
+import logging
 import math
 import os
 import secrets
@@ -21,9 +24,8 @@ import socket
 import subprocess
 import sys
 import threading
-import time
-import urllib.request
 from collections.abc import Mapping
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO
@@ -36,9 +38,13 @@ from sc_neurocore.studio.desktop.configuration import (
     write_configuration,
 )
 from sc_neurocore.studio.desktop.paths import DesktopPaths
+from sc_neurocore.studio.desktop.startup_progress import StartupProgress
 from sc_neurocore.studio.platform.jobs_ledger_supervisor import supervisor_identity
 from sc_neurocore.studio.platform.jobs_reaper import ReapReport, reap_process_group
 from sc_neurocore.studio.project_paths import PROJECT_ROOT_ENV
+
+_LOGGER = logging.getLogger(__name__)
+_ANSWER_SECONDS = 2.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -99,7 +105,8 @@ class DesktopBackend:
         Parameters
         ----------
         timeout_seconds : float
-            Finite positive readiness deadline, including actual HTTP probes.
+            Finite positive time that the backend may stand still before the start is
+            given up. A backend that gets on, however slowly, keeps its start.
 
         Returns
         -------
@@ -110,15 +117,15 @@ class DesktopBackend:
         ------
         DesktopStartRefused
             The profile is busy, an existing port is occupied, the interface is
-            absent, or startup/readiness/configuration persistence fails.
+            absent, the backend ends or stands still, or readiness/configuration
+            persistence fails.
         ValueError
-            The deadline is not finite and positive or this owner already started.
+            The time is not finite and positive or this owner already started.
         """
         if not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
             raise ValueError("Desktop startup timeout must be finite and positive.")
         if self._process is not None or self._report is not None:
             raise ValueError("A desktop backend owner can only be started once.")
-        deadline = time.monotonic() + timeout_seconds
         from sc_neurocore.studio.frontend_resources import (
             studio_frontend_candidates,
             studio_frontend_dir,
@@ -191,8 +198,8 @@ class DesktopBackend:
                             stderr=log,
                         )
                         writer.close()
-                        self._admit(reader, nonce, digest, deadline)
-                        _probe(origin, digest, deadline)
+                        progress = StartupProgress(self._process.pid, timeout_seconds)
+                        self._await_ready(reader, nonce, digest, port, progress)
                         if self._cancelled.is_set():
                             raise DesktopStartRefused("Studio startup was cancelled.")
                         try:
@@ -257,20 +264,52 @@ class DesktopBackend:
         )
         return env
 
-    def _admit(self, stream: BinaryIO, nonce: str, digest: str, deadline: float) -> None:
+    def _await_ready(
+        self, stream: BinaryIO, nonce: str, digest: str, port: int, progress: StartupProgress
+    ) -> None:
+        """Wait for the record and the page, and log a start that failed or took long."""
+        try:
+            self._admit(stream, nonce, digest, progress)
+            self._probe(port, digest, progress)
+        except DesktopStartRefused as refusal:
+            if not self._cancelled.is_set():
+                _LOGGER.warning("%s It ended %s.", refusal, progress.describe())
+            raise
+        if progress.elapsed > progress.still_seconds:
+            _LOGGER.warning("Studio became ready %s.", progress.describe())
+
+    def _continue(self, progress: StartupProgress) -> float:
+        """Return how long the backend may still stand still, or refuse the start."""
+        if self._cancelled.is_set():
+            raise DesktopStartRefused("Studio startup was cancelled.")
+        remaining = progress.remaining()
+        if self.returncode is not None:
+            raise DesktopStartRefused(
+                f"The Studio backend ended with status {self.returncode} before it was ready. "
+                "The backend log tells why."
+            )
+        if remaining <= 0:
+            raise DesktopStartRefused(
+                "The Studio backend did not become ready: it did nothing for "
+                f"{progress.still_seconds:g} seconds. The desktop log tells how far it came."
+            )
+        return remaining
+
+    def _admit(self, stream: BinaryIO, nonce: str, digest: str, progress: StartupProgress) -> None:
         """Read one bounded private readiness record from the actual child."""
         payload = b""
         with selectors.DefaultSelector() as selector:
             selector.register(stream, selectors.EVENT_READ)
             while b"\n" not in payload:
-                if self._cancelled.is_set():
-                    raise DesktopStartRefused("Studio startup was cancelled.")
-                remaining = deadline - time.monotonic()
-                if remaining <= 0 or self.returncode is not None:
-                    raise DesktopStartRefused("The Studio backend did not become ready.")
-                if not selector.select(min(remaining, 0.1)):
+                if not selector.select(min(self._continue(progress), 0.1)):
                     continue
                 chunk = stream.read(4097 - len(payload))
+                if not chunk:
+                    # The process is ending. Its exit status tells more than the empty pipe.
+                    with suppress(subprocess.TimeoutExpired):
+                        assert self._process is not None
+                        self._process.wait(min(self._continue(progress), _ANSWER_SECONDS))
+                    self._continue(progress)
                 if not chunk or len(payload) + len(chunk) > 4096:
                     raise DesktopStartRefused(
                         "The Studio backend readiness record is missing or invalid."
@@ -298,30 +337,36 @@ class DesktopBackend:
                 "The Studio backend does not match this desktop installation."
             )
 
-
-def _probe(origin: str, digest: str, deadline: float) -> None:
-    """Match real health and served UI bytes without following environment proxies."""
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    try:
-        remaining = deadline - time.monotonic()
-        if remaining <= 0:
-            raise DesktopStartRefused("The Studio backend readiness deadline expired.")
-        with opener.open(origin + "/api/health", timeout=min(remaining, 2.0)) as response:
-            health = json.loads(response.read(4097))
-        if health != {"status": "ok"}:
-            raise DesktopStartRefused("The Studio backend did not report healthy startup.")
-        remaining = deadline - time.monotonic()
-        if remaining <= 0:
-            raise DesktopStartRefused("The Studio backend readiness deadline expired.")
-        with opener.open(
-            origin + "/studios/sc-neurocore/", timeout=min(remaining, 2.0)
-        ) as response:
-            page = response.read(1_048_577)
+    def _probe(self, port: int, digest: str, progress: StartupProgress) -> None:
+        """Match real health and served UI bytes without following environment proxies."""
+        try:
+            health = json.loads(self._answer(port, "/api/health", 4097, progress))
+            if health != {"status": "ok"}:
+                raise DesktopStartRefused("The Studio backend did not report healthy startup.")
+            page = self._answer(port, "/studios/sc-neurocore/", 1_048_577, progress)
+        except DesktopStartRefused:
+            raise
+        except (OSError, ValueError, http.client.HTTPException):
+            raise DesktopStartRefused("The Studio backend HTTP admission failed.") from None
         if hashlib.sha256(page).hexdigest() != digest:
             raise DesktopStartRefused(
                 "The served Studio interface does not match this installation."
             )
-    except DesktopStartRefused:
-        raise
-    except (OSError, ValueError):
-        raise DesktopStartRefused("The Studio backend HTTP admission failed.") from None
+
+    def _answer(self, port: int, path: str, limit: int, progress: StartupProgress) -> bytes:
+        """Ask the backend until it answers, as long as it gets on."""
+        while True:
+            pause = min(self._continue(progress), _ANSWER_SECONDS)
+            connection = http.client.HTTPConnection("127.0.0.1", port, timeout=pause)
+            try:
+                connection.request("GET", path)
+                response = connection.getresponse()
+                answer = response.read(limit)
+            except TimeoutError:
+                continue
+            finally:
+                connection.close()
+            self._continue(progress)
+            if response.status != http.HTTPStatus.OK:
+                raise http.client.HTTPException(f"{path} answered with {response.status}")
+            return answer

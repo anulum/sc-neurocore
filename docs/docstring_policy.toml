@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7213
+expected_file_count = 7215
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -800,6 +800,10 @@ path = "src/sc_neurocore/studio/behavior_probe.py"
 rationale = "Measured behaviour facet: probe a model across a current sweep."
 
 [[file]]
+path = "src/sc_neurocore/studio/desktop/startup_progress.py"
+rationale = "Public: what a starting desktop backend has done, and how long it may stand still."
+
+[[file]]
 path = "src/sc_neurocore/studio/event_detection.py"
 rationale = "One reader of the event rule for runs, analyses, the compiler and stored documents of Studio."
 
@@ -1236,6 +1240,10 @@ rationale = "Two metrics refuse absent, damaged and foreign backends by name and
 [[file]]
 path = "tests/test_studio_browser_session_limits.py"
 rationale = "Browser sign-in limits, account replacement, expiry, contention and admission audit in Studio."
+
+[[file]]
+path = "tests/test_studio_desktop_startup_progress.py"
+rationale = "Real processes, stopped and continued, that decide how long a desktop start may last."
 
 [[file]]
 path = "tests/test_studio_embedded_host_agreement.py"

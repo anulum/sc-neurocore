@@ -33,7 +33,7 @@ from tools.host_limits import time_limit
 # The profile hook replaces nothing. It suspends the process when the owner turns from the backend's own
 # record to its first request, as a machine that goes to sleep at that moment would.
 _OWNER = """
-import json, os, signal, socket, sys, threading, time
+import json, os, signal, socket, sys, threading
 from sc_neurocore.studio.desktop import DesktopStartRefused
 from sc_neurocore.studio.desktop.runtime import DesktopBackend
 
@@ -51,13 +51,13 @@ def answer():
 
 
 def suspend(frame, event, _argument):
-    if event == "call" and frame.f_code.co_name == "build_opener":
+    if event == "call" and frame.f_code.co_name == "connect":
         sys.setprofile(None)
         os.kill(os.getpid(), signal.SIGSTOP)
 
 
 threading.Thread(target=answer, daemon=True).start()
-control.send(str(time.monotonic()).encode())
+control.send(b"started")
 if sys.argv[3] == "suspend":
     sys.setprofile(suspend)
 try:
@@ -183,8 +183,6 @@ class DesktopOwner:
     ----------
     pid : int
         Process identifier of the owner.
-    deadline : float
-        Monotonic time at which the readiness deadline of the owner passes.
     """
 
     def __init__(
@@ -201,12 +199,12 @@ class DesktopOwner:
         environ : mapping of str to str
             Private user environment of the owner and its backend.
         timeout_seconds : float or None
-            Readiness deadline the owner passes to the public start, one that fits the host by
+            How long the backend may stand still during the start, a time that fits the host by
             default.
         suspend : bool
             Whether the owner is suspended before its first request to the backend.
         """
-        deadline = time_limit(300) if timeout_seconds is None else timeout_seconds
+        seconds = time_limit(300) if timeout_seconds is None else timeout_seconds
         self._control, remote = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
         self._control.settimeout(time_limit(300))
         with remote:
@@ -216,7 +214,7 @@ class DesktopOwner:
                     "-c",
                     _OWNER,
                     str(remote.fileno()),
-                    str(deadline),
+                    str(seconds),
                     "suspend" if suspend else "run",
                 ],
                 env=dict(environ),
@@ -227,7 +225,7 @@ class DesktopOwner:
         self.pid = self._process.pid
         self._stopped: list[int] = []
         # Monotonic time is shared by all processes of the machine.
-        self.deadline = float(self._control.recv(64)) + deadline
+        assert self._control.recv(64) == b"started"
 
     def __enter__(self) -> DesktopOwner:
         """Return the running owner."""

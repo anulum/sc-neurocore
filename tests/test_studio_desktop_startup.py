@@ -87,7 +87,7 @@ def test_incompatible_profile_refusal_preserves_user_data(
 
 @pytest.mark.parametrize("cancel", [False, True], ids=["deadline", "cancel"])
 def test_interrupted_admission_collects_its_actual_child_and_allows_restart(
-    tmp_path: Path, cancel: bool
+    tmp_path: Path, cancel: bool, caplog: pytest.LogCaptureFixture
 ) -> None:
     """Retain custody until a real stopped admission child can process termination.
 
@@ -96,7 +96,9 @@ def test_interrupted_admission_collects_its_actual_child_and_allows_restart(
     tmp_path : pathlib.Path
         Fresh persistent profile whose origin must remain unwritten on failure.
     cancel : bool
-        Request public cancellation, or let the short deadline expire.
+        Request public cancellation, or let the child stand still for too long.
+    caplog : pytest.LogCaptureFixture
+        What the desktop log receives.
     """
     env = _environment(tmp_path)
     retained = tmp_path / "home" / "retained.txt"
@@ -164,6 +166,7 @@ def test_interrupted_admission_collects_its_actual_child_and_allows_restart(
     (outcome,) = outcomes
     assert isinstance(outcome, DesktopStartRefused), outcome
     assert ("startup was cancelled" if cancel else "did not become ready") in str(outcome)
+    assert ("state T" in caplog.text) is not cancel
     assert backend.returncode is not None
     with pytest.raises(ChildProcessError):
         os.waitpid(pid, os.WNOHANG)

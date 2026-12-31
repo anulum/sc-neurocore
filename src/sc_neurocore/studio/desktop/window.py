@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from pathlib import Path
 
 from PySide6.QtCore import QStandardPaths, QThread, QTimer, QUrl, Signal
@@ -25,6 +26,7 @@ from sc_neurocore.studio.desktop.runtime import DesktopBackend, DesktopInstance
 from sc_neurocore.studio.desktop.webview import DesktopPage, DesktopRequestPolicy
 
 _LOGGER = logging.getLogger(__name__)
+_SLOW_START_SECONDS = 10.0
 
 
 class _StartThread(QThread):
@@ -93,7 +95,12 @@ class StudioWindow(QMainWindow):
         # screen makes Qt (6.4 and later) replace the native window, and the keys pressed until
         # then go to the discarded one. A hidden widget from the beginning keeps one window.
         QQuickWidget(self).hide()
-        self._message("Starting Studio…")
+        self._began = time.monotonic()
+        self._waiting = QTimer(self)
+        self._waiting.setInterval(1000)
+        self._waiting.timeout.connect(self._report_slow_start)
+        self._detail = self._message("Starting Studio…")
+        self._waiting.start()
         quit_action = QAction("Quit", self)
         quit_action.setShortcut(QKeySequence.StandardKey.Quit)
         quit_action.triggered.connect(self.close)
@@ -126,8 +133,19 @@ class StudioWindow(QMainWindow):
         if not self._startup.isRunning():
             self._begin_close()
 
-    def _message(self, text: str) -> None:
+    def _report_slow_start(self) -> None:
+        """Tell a user who waits that the start goes on and how to end it."""
+        elapsed = time.monotonic() - self._began
+        if elapsed >= _SLOW_START_SECONDS:
+            self._detail.setText(
+                f"Still starting after {elapsed:.0f} seconds. The first start after switching "
+                "the computer on reads a lot, and a busy disk makes it slower. "
+                "Close ends the start."
+            )
+
+    def _message(self, text: str) -> QLabel:
         """Display a real startup or process failure state with a close action."""
+        self._waiting.stop()
         if self.view is not None and self._profile is not None:
             # A renderer loss Chromium has not delivered yet must not replace this state.
             self.view.page().renderProcessTerminated.disconnect(self._renderer_stopped)
@@ -139,10 +157,14 @@ class StudioWindow(QMainWindow):
         label = QLabel(text, panel)
         label.setWordWrap(True)
         layout.addWidget(label)
+        detail = QLabel(panel)
+        detail.setWordWrap(True)
+        layout.addWidget(detail)
         button = QPushButton("Close", panel)
         button.clicked.connect(self.close)
         layout.addWidget(button)
         self.setCentralWidget(panel)
+        return detail
 
     def _ready(self, instance: DesktopInstance) -> None:
         """Mount the admitted UI with persistent storage and its own HTTP cache.
@@ -155,6 +177,7 @@ class StudioWindow(QMainWindow):
         self.instance = instance
         if self._closing:
             return
+        self._waiting.stop()
         profile = QWebEngineProfile("sc-neurocore-studio", self)
         profile.setPersistentStoragePath(str(self.backend.paths.data / "webengine"))
         profile.setCachePath(str(self.backend.paths.cache / "webengine" / instance.ui_sha256))
