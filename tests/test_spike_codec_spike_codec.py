@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+import struct
+
 import numpy as np
 import pytest
 from sc_neurocore.spike_codec import (
@@ -163,16 +165,19 @@ class TestSpikeCodec:
         with pytest.raises(TypeError):
             encode_varint(untyped)
 
-    def test_isi_encode_varint_matches_uint32_reader_and_rust_width(self) -> None:
-        """ISI packet varint encoding enforces uint32 parity with the Python and Rust readers."""
-        from sc_neurocore.spike_codec.isi_packet import _Reader, encode_varint
+    @pytest.mark.parametrize("backend", ["python", "auto"])
+    def test_a_packet_holds_numbers_up_to_uint32(self, backend: str) -> None:
+        """Both readers take the largest number for a count of events and refuse the next one."""
+        from sc_neurocore.spike_codec.isi_packet import encode_varint
 
-        max_u32 = (1 << 32) - 1
-        encoded = encode_varint(max_u32)
-        assert len(encoded) == 5
-        reader = _Reader(memoryview(encoded))
-        assert reader.varint() == max_u32
-        reader.finish()
+        largest = encode_varint((1 << 32) - 1)
+        assert largest == b"\xff\xff\xff\xff\x0f"
+        codec = SpikeCodec(entropy="varint", backend=backend)
+        header = struct.pack("!II", 8, 1)
+        with pytest.raises(ValueError, match="event count exceeds"):
+            codec.decompress(header + largest, 8, 1)
+        with pytest.raises(ValueError, match="varint exceeds uint32"):
+            codec.decompress(header + largest[:4] + b"\x10", 8, 1)
 
         for bad_value in (-1, True, False, 1 << 32):
             with pytest.raises(ValueError, match="uint32"):
