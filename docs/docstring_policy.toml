@@ -12862,7 +12862,7 @@ rationale = "Exercise the formal equivalence check case equivalence proof."
 
 [[file]]
 path = "tests/test_equivalence_check_formal_tools_available.py"
-rationale = "Exercise the formal equivalence check case formal tools available."
+rationale = "Refuses an equivalence proof whose tools are not on the search path."
 
 [[file]]
 path = "tests/test_equivalence_check_sby_generation.py"
@@ -12870,7 +12870,7 @@ rationale = "Exercise the formal equivalence check case sby generation."
 
 [[file]]
 path = "tests/test_equivalence_check_verdict_mapping.py"
-rationale = "Exercise the formal equivalence check case verdict mapping."
+rationale = "Reads a proof, a refutation and an open induction from real SymbiYosys runs."
 
 [[file]]
 path = "tests/test_equivalence_miter_build_equivalence_miter.py"
@@ -14602,7 +14602,7 @@ rationale = "Exercise the bridges: quantum annealing solvers backends dwave back
 
 [[file]]
 path = "tests/test_bridges/test_quantum_annealing_solvers_backends_native_solver.py"
-rationale = "Exercise the bridges: quantum annealing solvers backends native solver."
+rationale = "Compares the annealing solver with the engine and refuses its damaged replies."
 
 [[file]]
 path = "tests/test_bridges/test_quantum_annealing_solvers_backends_optional_imports.py"
@@ -16790,7 +16790,7 @@ rationale = "Exercise SC-NeuroCore: resilience fault result."
 
 [[file]]
 path = "tests/test_sby_runner_formal_tools_available.py"
-rationale = "Exercise SC-NeuroCore: sby runner formal tools available."
+rationale = "Asks for the formal tools on search paths that hold all, some or none of them."
 
 [[file]]
 path = "tests/test_sby_runner_is_inconclusive.py"
@@ -17098,7 +17098,7 @@ rationale = "Exercise SC-NeuroCore: sc forward accuracy."
 
 [[file]]
 path = "tests/test_sc_forward_backend_selector.py"
-rationale = "Exercise SC-NeuroCore: sc forward backend selector."
+rationale = "Chooses the backend of the stochastic forward pass, with and without the engine."
 
 [[file]]
 path = "tests/test_sc_forward_bit_identical.py"

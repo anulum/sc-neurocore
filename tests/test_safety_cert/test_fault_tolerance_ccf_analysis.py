@@ -90,15 +90,19 @@ class TestCCFAnalysis:
         ccf = CCFAnalysis()
         assert ccf.mark_implemented("NOPE") is False
 
-    def test_init_rejects_duplicate_default_defence_ids(self, monkeypatch: Any) -> None:
-        """Duplicate default defence ids are rejected."""
-        monkeypatch.setattr(
-            CCFAnalysis,
-            "DEFAULT_DEFENCES",
-            [CCFDefence("D1", "a", "separation", 0.01), CCFDefence("D1", "b", "diversity", 0.01)],
-        )
+    def test_init_rejects_duplicate_default_defence_ids(self) -> None:
+        """An analysis cannot bring two defences of its own under one id."""
+
+        class OwnDefences(CCFAnalysis):
+            """An analysis that lists two measures as D1."""
+
+            DEFAULT_DEFENCES = [
+                CCFDefence("D1", "a", "separation", 0.01),
+                CCFDefence("D1", "b", "diversity", 0.01),
+            ]
+
         with pytest.raises(ValueError, match="duplicate"):
-            CCFAnalysis()
+            OwnDefences()
 
     def test_mark_implemented_rejects_invalid_defence_id(self) -> None:
         """An invalid defence id is rejected."""

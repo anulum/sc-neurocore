@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+import math
+
 import pytest
 from sc_neurocore.safety_cert.safety_cert import (
     FailureCategory,
@@ -56,7 +58,7 @@ class TestBoundaryContracts:
         with pytest.raises(ValueError, match="component failure-rate totals"):
             fmeda.sff_by_component()
 
-    def test_fmeda_sil_threshold_boundaries(self, monkeypatch: Any) -> None:
+    def test_fmeda_sil_threshold_boundaries(self) -> None:
         """The SFF thresholds give SIL 4 and SIL 3."""
         sil4 = FMEDA()
         sil4.add_failure_mode(
@@ -76,9 +78,22 @@ class TestBoundaryContracts:
             FailureMode("F4", "core", "desc", FailureCategory.DANGEROUS_UNDETECTED, 1.0, 0.0)
         )
         assert sil1.max_achievable_sil() == SILLevel.SIL_1
-        monkeypatch.setattr(FMEDA, "safe_failure_fraction", property(lambda self: float("nan")))
-        with pytest.raises(ValueError, match="safe_failure_fraction"):
-            sil4.max_achievable_sil()
+
+    def test_a_failure_mode_with_its_own_share_is_held_to_the_range(self) -> None:
+        """A kind of failure mode that works out its safe share itself cannot bring in a non-number."""
+
+        class MeasuredMode(FailureMode):
+            """A failure mode whose safe share comes from a measurement without a sample."""
+
+            @property
+            def safe_failure_fraction(self) -> float:
+                """Return the share, which no sample supports."""
+                return math.nan
+
+        analysis = FMEDA()
+        analysis.add_failure_mode(MeasuredMode("F1", "core", "desc", FailureCategory.SAFE, 1.0))
+        with pytest.raises(ValueError, match="safe_failure_fraction must be a finite value"):
+            analysis.max_achievable_sil()
 
     @pytest.mark.parametrize(
         ("dangerous_undetected_fit", "expected"),

@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 from typing import Any
 
 import pytest
@@ -23,7 +25,7 @@ PAIRS = ([(0, 1), (1, 3)], [200.0, 400.0], [10.0, 25.0])
 ANALYSE = f"""
 import json
 from importlib.util import find_spec
-from sc_neurocore.optics import CrosstalkModel, _photonic_crosstalk as crosstalk
+from sc_neurocore.optics import CrosstalkModel, WaveguidePair, _photonic_crosstalk as crosstalk
 refusals = []
 for name in ("get_crosstalk_analyzer", "get_crosstalk_bank_analyzer", "get_crosstalk_pair_analyzer"):
     try:
@@ -31,12 +33,24 @@ for name in ("get_crosstalk_analyzer", "get_crosstalk_bank_analyzer", "get_cross
     except ImportError as error:
         refusals.append(str(error))
 model = CrosstalkModel()
+pair = WaveguidePair(gap_nm=220.0, coupling_length_um=15.0)
+model.add_pair(pair)
 print(json.dumps({{
     "engine": find_spec("sc_neurocore_engine") is not None,
     "complete": crosstalk.has_full_photonic_crosstalk_backend(),
     "refusals": refusals,
     "bank": model.analyze_bank(*{BANK!r}),
     "pairs": model.analyze_pairs(*{PAIRS!r}),
+    "released": {{
+        "props": [
+            pair.effective_index_diff,
+            pair.coupling_coefficient,
+            pair.coupling_ratio,
+            pair.isolation_db,
+        ],
+        "bank": model.analyze_bank(5, 220.0, 15.0),
+        "pairs": model.analyze_pairs([(0, 1), (1, 3)], [220.0, 440.0], [15.0, 20.0]),
+    }},
 }}))
 """
 
@@ -66,6 +80,20 @@ def test_python_works_out_the_crosstalk_without_the_engine(plain: dict[str, Any]
     assert bank["backend"] == pairs["backend"] == "python"
     assert (bank["num_near_pairs"], bank["num_far_pairs"]) == (3, 2)
     assert 0.0 < pairs["coupling_ratio"][1] < pairs["coupling_ratio"][0] < 1.0
+
+
+def test_the_numbers_of_python_are_the_released_ones(plain: dict[str, Any]) -> None:
+    """The crosstalk of Python keeps the bytes that it had before the module was divided.
+
+    Parameters
+    ----------
+    plain : dict[str, Any]
+        Answers of an interpreter without the engine.
+    """
+    payload = json.dumps(plain["released"], sort_keys=True, separators=(",", ":"))
+    assert hashlib.sha256(payload.encode("utf-8")).hexdigest() == (
+        "b7fa4265c39d04ee7e54ab2f3972f3c519c6761ca5348e66a9736dc5968e9180"
+    )
 
 
 def test_python_and_the_engine_give_the_same_crosstalk(plain: dict[str, Any]) -> None:

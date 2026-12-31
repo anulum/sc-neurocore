@@ -10,32 +10,55 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
-from sc_neurocore.bridges import (
-    annealing_backends as backends,
-)
 from sc_neurocore.bridges.quantum_annealing import (
     IsingModel,
     SimulatedAnnealer,
 )
 from tests.engine_requirement import require_engine
+from tests.studio_linked_installation import changed_installation, run_in_installation
 from tests.test_bridges.quantum_annealing_test_helpers import (
     spin_assignments,
-    unsafe,
 )
 
 
-def _valid_native_result(size: int) -> dict[str, object]:
-    """Return a complete two-sample native result."""
-    first = [1 if index % 2 == 0 else -1 for index in range(size)]
-    second = [-spin for spin in first]
-    return {
-        "best_spins": first,
-        "best_energy": -3.0,
-        "energies": [-3.0, -2.0],
-        "samples": [first, second],
-    }
+#: Replies that the engine never gives, each with the refusal that it must meet.
+_DAMAGED_REPLIES = [
+    ({"best_spins": "bad"}, "returned invalid best_spins"),
+    ({"best_spins": [1]}, "returned invalid best_spins"),
+    ({"samples": "bad"}, "returned invalid samples"),
+    ({"samples": [[0] * 12]}, "returned invalid samples[0]"),
+    ({"energies": "bad"}, "returned invalid energies"),
+    ({"energies": [1e999, -2.0]}, "returned non-finite energies[0]"),
+    ({"samples": [[1] * 12], "energies": [1.0, 2.0]}, "returned mismatched samples and energies"),
+    ({"best_energy": True}, "returned invalid best_energy"),
+]
+
+#: The seed, which is the last argument of the engine, chooses the damage of its reply.
+_FAULT = f"""
+_sound_annealer, _damage = _rust_simulated_annealing, {[reply for reply, _ in _DAMAGED_REPLIES]!r}
+
+
+def _rust_simulated_annealing(*arguments):
+    reply, seed = dict(_sound_annealer(*arguments)), arguments[-1]
+    return reply | (_damage[seed] if seed < len(_damage) else {{}})
+""".replace("[inf,", "[float('inf'),")
+
+_ANNEAL = """
+import json, sys
+from sc_neurocore.bridges.quantum_annealing import IsingModel, SimulatedAnnealer
+answers = []
+for seed in range(int(sys.argv[1])):
+    solver = SimulatedAnnealer(n_sweeps=3, seed=seed, backend="rust")
+    try:
+        answers.append(solver.solve_ising(IsingModel(h={0: 0.0}, n_qubits=12), 2)["backend"])
+    except RuntimeError as error:
+        answers.append(str(error))
+print(json.dumps({"answers": answers}))
+"""
 
 
 def _chain(qubits: int) -> IsingModel:
@@ -109,28 +132,10 @@ def test_an_energy_beyond_the_floats_is_refused() -> None:
         SimulatedAnnealer(n_sweeps=3, backend="rust").solve_ising(model, 2)
 
 
-@pytest.mark.parametrize(
-    ("mutation", "match"),
-    [
-        (lambda result: result.update(best_spins="bad"), "best_spins"),
-        (lambda result: result.update(best_spins=[1]), "best_spins"),
-        (lambda result: result.update(samples="bad"), "samples"),
-        (lambda result: result.update(samples=[[0] * 12]), "samples"),
-        (lambda result: result.update(energies="bad"), "energies"),
-        (lambda result: result.update(energies=[float("nan"), -2.0]), "non-finite"),
-        (lambda result: result.update(samples=[[1] * 12], energies=[1.0, 2.0]), "mismatched"),
-        (lambda result: result.update(best_energy=True), "best_energy"),
-    ],
-)
-def test_native_solver_rejects_malformed_results(
-    monkeypatch: pytest.MonkeyPatch,
-    mutation: object,
-    match: str,
-) -> None:
-    """Malformed native payloads cannot cross the Python boundary."""
-    result = _valid_native_result(12)
-    unsafe(mutation)(result)
-    monkeypatch.setattr(backends, "HAS_RUST_QA", True)
-    monkeypatch.setattr(backends, "_rust_simulated_annealing", lambda *args: result)
-    with pytest.raises(RuntimeError, match=match):
-        SimulatedAnnealer(backend="rust").solve_ising(IsingModel(h={0: 0.0}, n_qubits=12), 2)
+def test_a_damaged_reply_of_the_engine_is_refused(tmp_path: Path) -> None:
+    """A reply that is no list of states with finite energies never becomes a result."""
+    require_engine()
+    source = changed_installation(tmp_path, "bridges/annealing_backends.py", _FAULT)
+    seeds = len(_DAMAGED_REPLIES) + 1
+    answers = run_in_installation(source, _ANNEAL, str(seeds))["answers"]
+    assert answers == [f"native solver {refusal}" for _, refusal in _DAMAGED_REPLIES] + ["rust"]

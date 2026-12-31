@@ -4,14 +4,16 @@
 # Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestBackendSelector from former test_sc_forward.py
+# SC-NeuroCore - Choice of the backend of the stochastic forward pass
 
-"""Focused suite: TestBackendSelector from former test_sc_forward.py."""
+"""Choose the backend of the stochastic forward pass, with and without the engine."""
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import numpy as np
-import numpy.typing as nptyp
 import pytest
 from sc_neurocore.accel import (
     available_backends,
@@ -23,9 +25,29 @@ from sc_neurocore.accel.backend import (
     NumpyBackend,
     RustBackend,
 )
+from tests.engine_requirement import require_engine
 from tests.sc_forward_support import (
     _pack_weights,
 )
+from tests.studio_reduced_interpreter import reduced_interpreter, run_in_reduced_interpreter
+
+_WITHOUT_THE_ENGINE = """
+import json, sys
+import numpy as np
+from sc_neurocore.accel import available_backends, get_backend, sc_forward
+packed, rates = json.loads(sys.argv[1])
+try:
+    refusal = get_backend("rust").name
+except RuntimeError as error:
+    refusal = str(error)
+result = sc_forward(np.array(packed, dtype=np.uint64), np.array(rates), length=512)
+print(json.dumps({
+    "chosen": get_backend().name,
+    "status": available_backends(),
+    "refusal": refusal,
+    "result": result.tolist(),
+}))
+"""
 
 
 class TestBackendSelector:
@@ -62,16 +84,19 @@ class TestBackendSelector:
         out = sc_forward(packed, np.array([0.5]), length=256, backend=NumpyBackend())
         assert out.shape == (1,)
 
-    def test_auto_falls_back_to_numpy(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Without faster backends the automatic choice is NumPy."""
-        monkeypatch.setattr(backend_mod, "_probe", lambda name: None)
-        assert get_backend("auto").name == "numpy"
-
-    def test_probe_rust_handles_failure(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """A failing Rust probe reports no backend."""
-
-        def _boom(*_args: object, **_kwargs: object) -> nptyp.NDArray[np.float64]:
-            raise RuntimeError("engine missing")
-
-        monkeypatch.setattr(RustBackend, "sc_forward", _boom)
-        assert backend_mod._probe("rust") is None
+    def test_an_installation_without_the_engine_uses_numpy(self, tmp_path: Path) -> None:
+        """Where the engine is not installed, NumPy is chosen, reported and gives the same numbers."""
+        weights = np.array([[0.25, 0.75], [0.5, 1.0]])
+        rates = [0.5, 0.125]
+        packed = _pack_weights(weights, 512, seed=3)
+        python = reduced_interpreter(tmp_path / "plain", withheld=["sc-neurocore-engine"])
+        plain = run_in_reduced_interpreter(
+            python, _WITHOUT_THE_ENGINE, json.dumps([packed.tolist(), rates])
+        )
+        assert plain["chosen"] == "numpy"
+        assert plain["status"] == {name: name == "numpy" for name in backend_mod.PRIORITY}
+        assert plain["refusal"] == "backend 'rust' is not available in this environment"
+        require_engine()
+        assert get_backend().name == "rust"
+        native = sc_forward(packed, np.array(rates), length=512, backend=RustBackend())
+        assert plain["result"] == native.tolist()

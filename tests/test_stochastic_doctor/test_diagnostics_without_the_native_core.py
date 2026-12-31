@@ -37,7 +37,10 @@ print(json.dumps({
         "same": diagnostics.compute_scc(layer[0], layer[1]),
         "other": diagnostics.compute_scc(layer[2], layer[3]),
         "rare": diagnostics.compute_scc(*rare),
+        "opposite": diagnostics.compute_scc(layer[2], 1 - layer[2]),
+        "independent": diagnostics.compute_scc(*np.array([[1, 0, 1, 0], [1, 1, 0, 0]])),
         "precision": doctor.estimate_precision(np.array([1, 1, 1, 0], dtype=np.uint8)),
+        "nothing": doctor.estimate_precision(np.array([], dtype=np.uint8)),
         "histogram": doctor.compute_histogram(layer[2], word_size=32).tolist(),
         "report": json.loads(report.to_json()),
     },
@@ -66,7 +69,9 @@ def test_the_diagnostics_are_the_same_without_the_native_core(
     assert plain["core"] is False
     answers = plain["answers"]
     assert (answers["same"], answers["rare"]) == (1.0, -1.0)
+    assert (answers["opposite"], answers["independent"]) == (-1.0, 0.0)
     assert -1.0 < answers["other"] < 1.0
+    assert answers["nothing"] == [0.0, 0.0]
     assert answers["precision"] == pytest.approx([0.75, 0.75 * 0.25 / 4])
     assert (len(answers["histogram"]), sum(answers["histogram"])) == (33, 8)
     require_engine("sc_neurocore.stochastic_doctor.stochastic_doctor_core")

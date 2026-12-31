@@ -28,13 +28,16 @@ from typing import (
 class TestBoundaryContracts:
     """Edge cases of the fault tolerance checks."""
 
-    def test_common_cause_default_defence_contracts(self, monkeypatch: Any) -> None:
-        """The default common-cause defences are checked."""
-        original = CCFAnalysis.DEFAULT_DEFENCES
-        monkeypatch.setattr(CCFAnalysis, "DEFAULT_DEFENCES", ["bad"])
-        with pytest.raises(ValueError, match="DEFAULT_DEFENCES"):
-            CCFAnalysis()
-        monkeypatch.setattr(CCFAnalysis, "DEFAULT_DEFENCES", original)
+    def test_common_cause_default_defence_contracts(self) -> None:
+        """An analysis with its own list of defences is held to the same entries."""
+
+        class OwnDefences(CCFAnalysis):
+            """An analysis whose list holds a name instead of a defence."""
+
+            DEFAULT_DEFENCES = [_unsafe("separation")]
+
+        with pytest.raises(ValueError, match="DEFAULT_DEFENCES must contain CCFDefence entries"):
+            OwnDefences()
         ccf = CCFAnalysis()
         ccf.defences[0].beta_reduction = _unsafe(float("nan"))
         with pytest.raises(ValueError, match="beta_reduction"):

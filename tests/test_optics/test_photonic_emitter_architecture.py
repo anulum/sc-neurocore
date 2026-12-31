@@ -20,7 +20,6 @@ import pickle
 from typing import Any
 
 import numpy as np
-import pytest
 
 import sc_neurocore.optics.photonic_emitter as facade
 from sc_neurocore.optics.photonic_emitter import (
@@ -31,7 +30,6 @@ from sc_neurocore.optics.photonic_emitter import (
     PhotonicCompiler,
     PhotonicEmitter,
     PhotonicTarget,
-    WaveguidePair,
 )
 
 _REPOSITORY = Path(__file__).resolve().parents[2]
@@ -138,9 +136,7 @@ def test_responsibility_modules_have_one_way_imports_and_a_definition_free_facad
     )
 
 
-def test_valid_outputs_remain_byte_exact_after_responsibility_split(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_valid_outputs_remain_byte_exact_after_responsibility_split() -> None:
     """Pin every deterministic valid-output family to its pre-split payload."""
     bits = np.array([1, 0, 1, 1, 0, 0, 1], dtype=np.uint8)
     expected_conversions = {
@@ -196,23 +192,6 @@ def test_valid_outputs_remain_byte_exact_after_responsibility_split(
     )
     assert two_d.field_energy() == 0.01806380172177048
 
-    monkeypatch.setattr(facade, "_HAS_RUST_PH", False)
-    pair = WaveguidePair(gap_nm=220.0, coupling_length_um=15.0)
-    model = CrosstalkModel()
-    model.add_pair(pair)
-    crosstalk = {
-        "props": [
-            pair.effective_index_diff,
-            pair.coupling_coefficient,
-            pair.coupling_ratio,
-            pair.isolation_db,
-        ],
-        "bank": model.analyze_bank(5, 220.0, 15.0),
-        "pairs": model.analyze_pairs([(0, 1), (1, 3)], [220.0, 440.0], [15.0, 20.0]),
-    }
-    assert _json_digest(crosstalk) == (
-        "b7fa4265c39d04ee7e54ab2f3972f3c519c6761ca5348e66a9736dc5968e9180"
-    )
     compiler = PhotonicCompiler(PhotonicTarget.lightmatter())
     assert _json_digest(compiler.generate_mzi_verilog(12)) == (
         "dcd838cfa22ca3e6175038747a3c4d3d3b6d66147b38e382ff85c4196ac8c372"

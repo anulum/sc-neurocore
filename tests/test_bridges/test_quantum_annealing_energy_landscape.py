@@ -12,18 +12,40 @@ from __future__ import annotations
 
 import math
 from itertools import product
+from pathlib import Path
 
 import numpy as np
 import pytest
 
-from sc_neurocore.bridges import annealing_backends as backends
 from sc_neurocore.bridges.annealing_models import BackendChoice
 from sc_neurocore.bridges.quantum_annealing import (
     EnergyLandscape,
     IsingModel,
 )
 from tests.engine_requirement import require_engine
+from tests.studio_linked_installation import changed_installation, run_in_installation
 from tests.test_bridges.quantum_annealing_test_helpers import simple_ising, unsafe
+
+
+#: An engine whose answer lacks the energy of the last state.
+_LOST_ENERGY = """
+_sound_batch = _rust_batch_energy
+
+
+def _rust_batch_energy(*arguments):
+    return _sound_batch(*arguments)[:-1]
+"""
+
+_ANALYSE = """
+import json
+from sc_neurocore.bridges.quantum_annealing import EnergyLandscape, IsingModel
+model = IsingModel(h={0: 0.5}, J={(0, 1): -1.0}, n_qubits=2)
+try:
+    answer = EnergyLandscape(backend="rust").analyze(model, [{}, {0: -1}])
+except RuntimeError as error:
+    answer = {"refused": str(error)}
+print(json.dumps(answer))
+"""
 
 
 def test_energy_landscape_exhaustive_and_supplied_samples() -> None:
@@ -115,12 +137,12 @@ def test_equal_energies_make_one_level_without_a_gap() -> None:
     assert result["spectral_gap"] == 0.0
 
 
-def test_energy_landscape_rejects_bad_native_count(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Native batch results must align one-to-one with samples."""
-    monkeypatch.setattr(backends, "HAS_RUST_QA", True)
-    monkeypatch.setattr(backends, "_rust_batch_energy", lambda *args: [0.0])
-    with pytest.raises(RuntimeError, match="wrong energy count"):
-        EnergyLandscape(backend="rust").analyze(simple_ising(), [{}, {}])
+def test_a_lost_energy_of_the_engine_is_noticed(tmp_path: Path) -> None:
+    """The engine answers each state with one energy; a shorter answer is refused."""
+    require_engine()
+    source = changed_installation(tmp_path, "bridges/annealing_backends.py", _LOST_ENERGY)
+    answer = run_in_installation(source, _ANALYSE)
+    assert answer == {"refused": "native batch backend returned the wrong energy count"}
 
 
 @pytest.mark.parametrize(

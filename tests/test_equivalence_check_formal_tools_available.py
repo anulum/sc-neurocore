@@ -4,57 +4,49 @@
 # Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestFormalToolsAvailable from former test_equivalence_check.py
+# SC-NeuroCore - Equivalence proof without its tools
 
-"""Focused suite: TestFormalToolsAvailable from former test_equivalence_check.py."""
+"""Refuse an equivalence proof where the formal tools are not on the search path."""
 
 from __future__ import annotations
 
-import pytest
-from sc_neurocore.compiler.equivalence_check import (
-    formal_tools_available,
-    prove_equivalence,
-)
-from tests.equivalence_check_support import (
-    _TINY_DUT,
-    _TINY_PORTS,
-    _TINY_REF,
-)
+from pathlib import Path
 
+from tests.studio_linked_installation import REPOSITORY, run_in_installation
 
-class TestFormalToolsAvailable:
-    """Probe whether the formal toolchain and a chosen SMT solver are on PATH."""
-
-    def test_returns_bool(self) -> None:
-        """The tool probe answers with a boolean."""
-        assert isinstance(formal_tools_available(), bool)
-
-    def test_false_when_sby_missing(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Without sby on the path the formal tools are reported absent."""
-        monkeypatch.setattr(
-            "sc_neurocore.compiler._sby_runner.shutil.which",
-            lambda name: None if name == "sby" else "/usr/bin/x",
+_REFUSED = """
+import json, sys
+from pathlib import Path
+from sc_neurocore.compiler.equivalence_check import prove_equivalence
+from tests.equivalence_check_support import _TINY_DUT, _TINY_PORTS, _TINY_REF
+work = Path(sys.argv[1])
+refusals = []
+for options in ({}, {"engine": "boolector"}, {"abc_bmc": True}):
+    try:
+        prove_equivalence(
+            _TINY_DUT, _TINY_REF, _TINY_PORTS, dut_top="tiny_dut", ref_top="tiny_ref", workdir=work, **options
         )
-        assert formal_tools_available() is False
+    except RuntimeError as error:
+        refusals.append(str(error))
+print(json.dumps({"refusals": refusals, "written": work.exists()}))
+"""
 
-    def test_false_when_solver_missing(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """A missing SMT solver makes only that solver unavailable."""
-        # sby + yosys present but the SMT solver absent (the CI-image case).
-        monkeypatch.setattr(
-            "sc_neurocore.compiler._sby_runner.shutil.which",
-            lambda name: None if name == "z3" else "/usr/bin/x",
-        )
-        assert formal_tools_available("z3") is False
-        assert formal_tools_available("boolector") is True
 
-    def test_raises_when_tools_absent(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """A proof without the formal tools raises and names the PATH requirement."""
-        monkeypatch.setattr("sc_neurocore.compiler._sby_runner.shutil.which", lambda name: None)
-        with pytest.raises(RuntimeError, match="must be on PATH"):
-            prove_equivalence(
-                _TINY_DUT,
-                _TINY_REF,
-                _TINY_PORTS,
-                dut_top="tiny_dut",
-                ref_top="tiny_ref",
+def test_a_proof_without_its_tools_is_refused_before_anything_is_written(tmp_path: Path) -> None:
+    """The refusal names the three programs that the chosen engine needs."""
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    answer = run_in_installation(
+        REPOSITORY / "src", _REFUSED, str(tmp_path / "work"), environment={"PATH": str(empty)}
+    )
+    assert answer == {
+        "refusals": [
+            f"SymbiYosys ('sby'), Yosys ('yosys') and the '{program}' {kind} must be on PATH"
+            for program, kind in (
+                ("z3", "SMT solver"),
+                ("boolector", "SMT solver"),
+                ("yosys-abc", "solver"),
             )
+        ],
+        "written": False,
+    }
