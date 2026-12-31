@@ -161,8 +161,8 @@ def test_each_module_defines_exactly_its_owned_classes_and_the_facade_none() -> 
 def test_false_certification_mirrors_are_absent_but_monitor_chain_remains() -> None:
     """Non-functional mirrors must stay removed without monitor damage.
 
-    The report mirrors and the Julia and Mojo transcripts of the monitor are removed; the Rust
-    and Go monitors are its implementations.
+    The report mirrors, the Julia and Mojo transcripts of the monitor and the empty functions in Go
+    are removed; the Rust monitor is its native implementation.
     """
     removed = (
         "src/sc_neurocore/accel/rust/safety/safety_cert.rs",
@@ -172,12 +172,9 @@ def test_false_certification_mirrors_are_absent_but_monitor_chain_remains() -> N
         "src/sc_neurocore/accel/mojo/kernels/safety_cert.mojo",
         "src/sc_neurocore/accel/julia/safety_cert/safety_monitor.jl",
         "src/sc_neurocore/accel/mojo/kernels/safety_monitor.mojo",
-    )
-    retained = (
-        "src/sc_neurocore/accel/rust/safety/safety_monitor.rs",
         "src/sc_neurocore/accel/go/services/safety_monitor/safety_monitor.go",
     )
     assert all(not (_REPO_ROOT / relative).exists() for relative in removed)
-    assert all((_REPO_ROOT / relative).is_file() for relative in retained)
+    assert (_REPO_ROOT / "src/sc_neurocore/accel/rust/safety/safety_monitor.rs").is_file()
     registry = _REPO_ROOT / "src" / "sc_neurocore" / "accel" / "rust" / "safety" / "lib.rs"
     assert "pub mod safety_cert;" not in registry.read_text(encoding="utf-8")

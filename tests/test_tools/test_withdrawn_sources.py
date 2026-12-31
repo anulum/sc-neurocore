@@ -17,6 +17,84 @@ import pytest
 from tools.withdrawn_sources import REGISTER, WithdrawnSourceError, withdrawn_sources
 
 ROOT = Path(__file__).resolve().parents[2]
+_GO_SERVICES = "src/sc_neurocore/accel/go/services"
+#: Folders below them whose source of the same name held nothing but empty functions.
+_EMPTY_GO_SERVICES = [
+    "adaptive_loop",
+    "aer_router",
+    "analog_bridge",
+    "analyzer",
+    "app",
+    "bci",
+    "bci_studio",
+    "bitstreams",
+    "ccw_bridge",
+    "checkpoint",
+    "chip_spec",
+    "cli",
+    "compiler_export",
+    "configs",
+    "decoder",
+    "delay_linear",
+    "demonstration_convergence",
+    "diagnose",
+    "diagnostics",
+    "director",
+    "dvs",
+    "engine",
+    "estimator",
+    "evs_engine",
+    "federated_sc",
+    "hypervisor",
+    "l15_meta",
+    "l16_meta",
+    "l7_symbolic",
+    "l7_symbolic_coupling",
+    "loaders",
+    "logging",
+    "meta_plasticity",
+    "metrics",
+    "mlir_emitter",
+    "monitor",
+    "mpi_runner",
+    "network",
+    "neuroml",
+    "node_map",
+    "onnx_export",
+    "onnx_exporter",
+    "orchestrator",
+    "parser",
+    "photonic_noc",
+    "pipeline",
+    "plots",
+    "progress",
+    "project",
+    "projection",
+    "psn",
+    "quantization",
+    "registry",
+    "safety_monitor",
+    "sc_runtime",
+    "server",
+    "simulator",
+    "sleep_stage_detector",
+    "snn_modules",
+    "spatial_generative_demo",
+    "spike_predictor",
+    "streaming_codec",
+    "substrate",
+    "svg_export",
+    "synthesis",
+    "tcbo_demo_engine",
+    "telemetry",
+    "three_d_gen",
+    "training",
+    "twinsync",
+    "utils",
+    "uvm_gen",
+    "verify_hardware_link",
+    "web_viz",
+]
 _ENTRY = (
     '[[source]]\npath = "native/old.go"\ndecided = "2026-12-31"\nreason = "It returned nothing."\n'
 )
@@ -32,7 +110,7 @@ def _register(root: Path, text: str) -> Path:
 def test_the_repository_withdrew_exactly_what_its_owner_decided() -> None:
     """Another entry needs another decision of the project owner, and then a change here."""
     assert withdrawn_sources(ROOT, ".go") == {
-        "src/sc_neurocore/accel/go/services/real_world/real_world.go"
+        f"{_GO_SERVICES}/{name}/{name}.go" for name in ("real_world", *_EMPTY_GO_SERVICES)
     }
     assert withdrawn_sources(ROOT, ".rs") == {"src/sc_neurocore/accel/rust/safety/real_world.rs"}
 

@@ -12,9 +12,379 @@
 # test_withdrawn_sources.py holds this list to those decisions.
 
 [[source]]
+path = "src/sc_neurocore/accel/go/services/adaptive_loop/adaptive_loop.go"
+decided = "2026-12-31"
+reason = "3 empty functions with names from control/adaptive_loop.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/aer_router/aer_router.go"
+decided = "2026-12-31"
+reason = "11 empty functions with names from bridges/aer_router.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/analog_bridge/analog_bridge.go"
+decided = "2026-12-31"
+reason = "9 empty functions with names from analog_bridge/analog_bridge.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/analyzer/analyzer.go"
+decided = "2026-12-31"
+reason = "2 empty functions with names from topology/analyzer.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/app/app.go"
+decided = "2026-12-31"
+reason = "76 empty functions with names from studio/app.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/bci/bci.go"
+decided = "2026-12-31"
+reason = "4 empty functions with names from interfaces/bci.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/bci_studio/bci_studio.go"
+decided = "2026-12-31"
+reason = "19 empty functions with names from bci_studio/bci_studio.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/bitstreams/bitstreams.go"
+decided = "2026-12-31"
+reason = "15 empty functions with names from utils/bitstreams.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/ccw_bridge/ccw_bridge.go"
+decided = "2026-12-31"
+reason = "8 empty functions with names from interfaces/ccw_bridge.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/checkpoint/checkpoint.go"
+decided = "2026-12-31"
+reason = "4 empty functions with names from transfer/checkpoint.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/chip_spec/chip_spec.go"
+decided = "2026-12-31"
+reason = "5 empty functions with names from chip_compiler/chip_spec.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/cli/cli.go"
+decided = "2026-12-31"
+reason = "1 empty function with names from cli.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/compiler_export/compiler_export.go"
+decided = "2026-12-31"
+reason = "4 empty functions with names from export/compiler_export.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/configs/configs.go"
+decided = "2026-12-31"
+reason = "10 empty functions with names from model_zoo/configs.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/decoder/decoder.go"
+decided = "2026-12-31"
+reason = "4 empty functions with names from identity/decoder.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/delay_linear/delay_linear.go"
+decided = "2026-12-31"
+reason = "5 empty functions with names from training/delay_linear.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/demonstration_convergence/demonstration_convergence.go"
+decided = "2026-12-31"
+reason = "1 empty function with names from experiments/demonstration_convergence.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/diagnose/diagnose.go"
+decided = "2026-12-31"
+reason = "4 empty functions with names from doctor/diagnose.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/diagnostics/diagnostics.go"
+decided = "2026-12-31"
+reason = "10 empty functions with names from stochastic_doctor/diagnostics.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/director/director.go"
+decided = "2026-12-31"
+reason = "4 empty functions with names from identity/director.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/dvs/dvs.go"
+decided = "2026-12-31"
+reason = "5 empty functions with names from sensors/dvs.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/engine/engine.go"
+decided = "2026-12-31"
+reason = "7 empty functions with names from continual/engine.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/estimator/estimator.go"
+decided = "2026-12-31"
+reason = "2 empty functions with names from energy/estimator.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/evs_engine/evs_engine.go"
+decided = "2026-12-31"
+reason = "8 empty functions with names from audio/evs_engine.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/federated_sc/federated_sc.go"
+decided = "2026-12-31"
+reason = "47 empty functions with names from federated/federated_sc.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/hypervisor/hypervisor.go"
+decided = "2026-12-31"
+reason = "55 empty functions with names from hypervisor/hypervisor.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/l15_meta/l15_meta.go"
+decided = "2026-12-31"
+reason = "2 empty functions with names from scpn/layers/l15_meta.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/l16_meta/l16_meta.go"
+decided = "2026-12-31"
+reason = "4 empty functions with names from adapters/holonomic/l16_meta.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/l7_symbolic/l7_symbolic.go"
+decided = "2026-12-31"
+reason = "5 empty functions with names from scpn/layers/l7_symbolic.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/l7_symbolic_coupling/l7_symbolic_coupling.go"
+decided = "2026-12-31"
+reason = "2 empty functions with names from experiments/l7_symbolic_coupling.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/loaders/loaders.go"
+decided = "2026-12-31"
+reason = "2 empty functions with names from datasets/loaders.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/logging/logging.go"
+decided = "2026-12-31"
+reason = "2 empty functions with names from utils/logging.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/meta_plasticity/meta_plasticity.go"
+decided = "2026-12-31"
+reason = "55 empty functions with names from meta_plasticity/meta_plasticity.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/metrics/metrics.go"
+decided = "2026-12-31"
+reason = "3 empty functions with names from benchmarks/metrics.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/mlir_emitter/mlir_emitter.go"
+decided = "2026-12-31"
+reason = "6 empty functions with names from compiler/mlir_emitter.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/monitor/monitor.go"
+decided = "2026-12-31"
+reason = "15 empty functions with names from network/monitor.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/mpi_runner/mpi_runner.go"
+decided = "2026-12-31"
+reason = "1 empty function with names from network/mpi_runner.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/network/network.go"
+decided = "2026-12-31"
+reason = "2 empty functions with names from network/network.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/neuroml/neuroml.go"
+decided = "2026-12-31"
+reason = "2 empty functions with names from adapters/neuroml.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/node_map/node_map.go"
+decided = "2026-12-31"
+reason = "42 empty functions with names from nir_bridge/node_map.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/onnx_export/onnx_export.go"
+decided = "2026-12-31"
+reason = "5 empty functions with names from export/onnx_export.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/onnx_exporter/onnx_exporter.go"
+decided = "2026-12-31"
+reason = "1 empty function with names from export/onnx_exporter.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/orchestrator/orchestrator.go"
+decided = "2026-12-31"
+reason = "3 empty functions with names from ensembles/orchestrator.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/parser/parser.go"
+decided = "2026-12-31"
+reason = "17 empty functions with names from nir_bridge/parser.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/photonic_noc/photonic_noc.go"
+decided = "2026-12-31"
+reason = "11 empty functions with names from bridges/photonic_noc.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/pipeline/pipeline.go"
+decided = "2026-12-31"
+reason = "3 empty functions with names from compiler/pipeline.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/plots/plots.go"
+decided = "2026-12-31"
+reason = "12 empty functions with names from viz/plots.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/progress/progress.go"
+decided = "2026-12-31"
+reason = "2 empty functions with names from studio/progress.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/project/project.go"
+decided = "2026-12-31"
+reason = "5 empty functions with names from studio/project.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/projection/projection.go"
+decided = "2026-12-31"
+reason = "5 empty functions with names from network/projection.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/psn/psn.go"
+decided = "2026-12-31"
+reason = "2 empty functions with names from neurons/models/psn.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/quantization/quantization.go"
+decided = "2026-12-31"
+reason = "2 empty functions with names from compression/quantization.py; nothing called them."
+
+[[source]]
 path = "src/sc_neurocore/accel/go/services/real_world/real_world.go"
 decided = "2026-12-31"
 reason = "Empty functions for LSLBridge and ROS2Node, which were removed because they returned random samples and sent nothing."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/registry/registry.go"
+decided = "2026-12-31"
+reason = "3 empty functions with names from spike_codec/registry.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/safety_monitor/safety_monitor.go"
+decided = "2026-12-31"
+reason = "3 empty functions with names from safety_cert/safety_monitor.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/sc_runtime/sc_runtime.go"
+decided = "2026-12-31"
+reason = "25 empty functions with names from control/sc_runtime.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/server/server.go"
+decided = "2026-12-31"
+reason = "6 empty functions with names from serve/server.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/simulator/simulator.go"
+decided = "2026-12-31"
+reason = "5 empty functions with names from event_driven/simulator.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/sleep_stage_detector/sleep_stage_detector.go"
+decided = "2026-12-31"
+reason = "5 empty functions with names from sleep/sleep_stage_detector.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/snn_modules/snn_modules.go"
+decided = "2026-12-31"
+reason = "28 empty functions with names from training/snn_modules.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/spatial_generative_demo/spatial_generative_demo.go"
+decided = "2026-12-31"
+reason = "1 empty function with names from experiments/spatial_generative_demo.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/spike_predictor/spike_predictor.go"
+decided = "2026-12-31"
+reason = "6 empty functions with names from world_model/spike_predictor.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/streaming_codec/streaming_codec.go"
+decided = "2026-12-31"
+reason = "4 empty functions with names from spike_codec/streaming_codec.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/substrate/substrate.go"
+decided = "2026-12-31"
+reason = "7 empty functions with names from identity/substrate.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/svg_export/svg_export.go"
+decided = "2026-12-31"
+reason = "3 empty functions with names from studio/svg_export.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/synthesis/synthesis.go"
+decided = "2026-12-31"
+reason = "5 empty functions with names from studio/synthesis.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/tcbo_demo_engine/tcbo_demo_engine.go"
+decided = "2026-12-31"
+reason = "20 empty functions with names from experiments/tcbo_demo_engine.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/telemetry/telemetry.go"
+decided = "2026-12-31"
+reason = "12 empty functions with names from edge/telemetry.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/three_d_gen/three_d_gen.go"
+decided = "2026-12-31"
+reason = "6 empty functions with names from generative/three_d_gen.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/training/training.go"
+decided = "2026-12-31"
+reason = "9 empty functions with names from studio/training.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/twinsync/twinsync.go"
+decided = "2026-12-31"
+reason = "65 empty functions with names from digital_twin/twinsync.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/utils/utils.go"
+decided = "2026-12-31"
+reason = "8 empty functions with names from training/utils.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/uvm_gen/uvm_gen.go"
+decided = "2026-12-31"
+reason = "14 empty functions with names from uvm_gen/uvm_gen.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/verify_hardware_link/verify_hardware_link.go"
+decided = "2026-12-31"
+reason = "1 empty function with names from drivers/verify_hardware_link.py; nothing called them."
+
+[[source]]
+path = "src/sc_neurocore/accel/go/services/web_viz/web_viz.go"
+decided = "2026-12-31"
+reason = "1 empty function with names from viz/web_viz.py; nothing called them."
 
 [[source]]
 path = "src/sc_neurocore/accel/rust/safety/real_world.rs"
