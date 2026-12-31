@@ -62,8 +62,10 @@ def test_a_repeated_assignment_writes_nothing(store: WorkspaceStore) -> None:
     head = store.workspace_dir("study") / "head.json"
     written = head.stat().st_mtime_ns
 
-    again = assign_workspace_owner(store, "study", "alice", before_write=pytest.fail)
+    announced: list[str | None] = []
+    again = assign_workspace_owner(store, "study", "alice", before_write=announced.append)
 
+    assert announced == []
     assert again == OwnerAssignment("study", "alice", "alice", changed=False)
     assert head.stat().st_mtime_ns == written
 

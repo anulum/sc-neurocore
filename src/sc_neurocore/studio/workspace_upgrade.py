@@ -158,8 +158,12 @@ def keep_projects_before_owners(root: Path) -> Path | None:
             partial = root / f"{COPY_DIR}{_PARTIAL_SUFFIX}"
             if partial.exists():
                 shutil.rmtree(partial)
-            _copy(store, _earlier_projects(store), partial)
-            partial.rename(kept)
+            try:
+                _copy(store, _earlier_projects(store), partial)
+                partial.rename(kept)
+            finally:
+                # On a full disk a half copy would keep the space that the next start needs.
+                shutil.rmtree(partial, ignore_errors=True)
     except OSError as exc:
         raise ProjectCopyRefused(
             "The projects stored before projects had owners could not be copied "

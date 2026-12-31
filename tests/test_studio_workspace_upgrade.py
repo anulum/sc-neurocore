@@ -177,6 +177,7 @@ def test_a_copy_that_fails_refuses_the_start_and_can_be_repeated(root: Path) -> 
     with pytest.raises(ProjectCopyRefused, match=r"\(Permission denied\), so Studio did not start"):
         keep_projects_before_owners(root)
     assert not (root / COPY_DIR).exists()
+    assert not (root / f"{COPY_DIR}.partial").exists()
     unreadable.chmod(0o600)
 
     assert keep_projects_before_owners(root) == root / COPY_DIR
