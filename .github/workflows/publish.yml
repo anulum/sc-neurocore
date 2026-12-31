@@ -129,6 +129,9 @@ jobs:
         run: python tools/build_release_payload.py --output dist
         env:
           SC_NEUROCORE_STUDIO_UI: required
+      # The upload skips a file that PyPI holds, so other bytes under its name stop the run here.
+      - name: Compare the built files with the ones on PyPI
+        run: python tools/pypi_release_digests.py dist
       - name: Download the matching native wheel for Studio acceptance
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
@@ -361,6 +364,7 @@ jobs:
             tools/installed_simulation_recording.py
             tools/installed_codec_wire.py
             tools/installed_codec_wire_v4_3.json
+            tools/pypi_release_digests.py
           sparse-checkout-cone-mode: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -369,6 +373,8 @@ jobs:
         with:
           name: engine-wheel-${{ matrix.target.artifact }}-py${{ matrix.python-version }}
           path: dist-engine/
+      - name: Compare the built wheel with the one on PyPI
+        run: python tools/pypi_release_digests.py dist-engine
       - name: Download the base distribution for codec acceptance
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:

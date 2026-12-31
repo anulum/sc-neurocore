@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6172
+    "test_files": 6173
   },
   "documentation": {
     "public_pages": [
@@ -9201,6 +9201,7 @@
       "tests/test_tools/test_preflight_native_requirements.py",
       "tests/test_tools/test_preflight_range_gates.py",
       "tests/test_tools/test_pypi_downloads.py",
+      "tests/test_tools/test_pypi_release_digests.py",
       "tests/test_tools/test_pyright_gate.py",
       "tests/test_tools/test_pytest_plugin_policy.py",
       "tests/test_tools/test_pytest_shard_plan.py",

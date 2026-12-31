@@ -90,6 +90,26 @@ def test_pypi_publish_steps_are_idempotent_for_tag_retries() -> None:
         assert publish_step["with"]["skip-existing"] is True
 
 
+def test_no_upload_skips_a_file_whose_bytes_were_not_compared() -> None:
+    """Each uploaded file passed a job that compares it with the file PyPI may hold.
+
+    The uploads skip an existing file by its name alone, so the job that hands the files
+    over has to refuse a rebuilt one that differs.
+    """
+    jobs = _workflow()["jobs"]
+    for upload, producer, folder in (
+        ("publish-python-pypi", "build-python-dist", "dist"),
+        ("publish-engine-pypi", "smoke-engine-wheels", "dist-engine"),
+    ):
+        assert producer in jobs[upload]["needs"]
+        steps = jobs[producer]["steps"]
+        compared = [step for step in steps if "pypi_release_digests.py" in step.get("run", "")]
+        assert [step["run"] for step in compared] == [
+            f"python tools/pypi_release_digests.py {folder}"
+        ]
+        assert "if" not in compared[0] and not compared[0].get("continue-on-error")
+
+
 _CRATE_STATUS = "python3 tools/crates_io_release_status.py engine/Cargo.toml"
 
 
@@ -306,6 +326,7 @@ def test_every_uploaded_engine_wheel_is_smoke_tested_on_its_own_platform() -> No
         "tools/installed_simulation_recording.py",
         "tools/installed_codec_wire.py",
         "tools/installed_codec_wire_v4_3.json",
+        "tools/pypi_release_digests.py",
     ]
     run = install["run"]
     assert 'tomllib.loads(Path("pyproject.toml")' in run

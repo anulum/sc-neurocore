@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7253
+expected_file_count = 7255
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -1335,6 +1335,10 @@ rationale = "The costs of the estimates follow from their records, and each meas
 [[file]]
 path = "tests/test_tools/test_frontend_packages.py"
 rationale = "Tests of the comparison of installed page packages with their npm lock"
+
+[[file]]
+path = "tests/test_tools/test_pypi_release_digests.py"
+rationale = "Real loopback index: equal, new and differing files, and every answer that is no comparison."
 
 [[file]]
 path = "tests/test_tools/test_shd_recording_bundle.py"
@@ -2687,6 +2691,10 @@ rationale = "Resolve every neuron-descriptor provenance DOI at its registry and 
 [[file]]
 path = "tools/pypi_downloads.py"
 rationale = "Fetch and record the package's PyPI download counts for maintainers."
+
+[[file]]
+path = "tools/pypi_release_digests.py"
+rationale = "The comparison that keeps a rebuilt file from being skipped by the upload to PyPI."
 
 [[file]]
 path = "tools/python_next.py"
