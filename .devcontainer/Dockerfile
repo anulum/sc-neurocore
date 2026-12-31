@@ -15,7 +15,7 @@ FROM python:${PYTHON_VERSION}-slim@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a7
 # A pipeline fails when any of its commands fails, so a failed download never reaches its checksum.
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
-ARG RUST_VERSION=1.100.1
+ARG RUST_VERSION=1.101.0
 ARG RUSTUP_VERSION=1.29.4
 ARG RUSTUP_SHA256=dd881cd289f588cae10e098b675fe77e2dc66cba7246a2ef2381f33a0f363c13
 ARG NODE_VERSION=26.15.1

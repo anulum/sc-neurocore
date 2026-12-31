@@ -398,7 +398,7 @@ channel and a file that is not UTF-8 text are refused. The pin file is a
 measured input. A crate without a pin is measured with the caller's
 toolchain, and the measurement record states the pin or its absence.
 
-The `rust-documentation` CI job pins Rust 1.100.1, runs the native parser's
+The `rust-documentation` CI job pins Rust 1.101.0, runs the native parser's
 format/build/Clippy checks, strict adapter checks and real native contracts.
 It then builds the crates the engine needs, with the profile and the compiler of
 the measurement but without its time limit, and runs the original engine

@@ -185,7 +185,7 @@ def test_the_scan_finds_every_kind_of_declaration() -> None:
         ),
         (
             "engine/rust-toolchain.toml",
-            'channel = "1.100.1"',
+            'channel = "1.101.0"',
             'channel = "1.99.1"',
             "rust-stable '1.99.1'",
         ),
@@ -522,7 +522,7 @@ def test_a_go_module_cache_below_src_is_not_a_declaration(repo: Path) -> None:
 
 def test_an_unreadable_rust_toolchain_file_is_reported(repo: Path) -> None:
     """Two toolchain files in one directory are a problem, not a crash."""
-    (repo / "engine" / "rust-toolchain").write_text("1.100.1\n", encoding="utf-8")
+    (repo / "engine" / "rust-toolchain").write_text("1.101.0\n", encoding="utf-8")
     assert any("rust-stable 'unreadable" in p for p in _problems(repo))
 
 
@@ -654,7 +654,7 @@ def test_the_host_check_runs_each_tool_and_compares_its_line(tmp_path: Path) -> 
     tools.mkdir()
     answers = {
         "python": "echo 'Python 3.14.11'",
-        "rustc": "echo 'rustc 1.100.1 (20ddd0171 2026-11-25)'",
+        "rustc": "echo 'rustc 1.101.0 (4fe83d837 2026-12-22)'",
         "go": "echo 'go version go1.27.5 linux/amd64'",
         "node": "echo v26.15.1",
         "npm": "echo 12.2.3",
