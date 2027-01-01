@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# © Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Bounded O(1) online learning contracts
@@ -312,20 +312,17 @@ def _require_integral_range(*, name: str, value: object, lower: int, upper: int)
 
 
 def _decay_unsigned(value: int, shift: int, max_value: int) -> int:
-    """Apply bounded unsigned trace decay with saturating totality."""
-    if shift == 0:
-        return _saturate(value, 0, max_value)
-    return _saturate(value - (value >> shift), 0, max_value)
+    """Take the share 2**-shift off a trace, at least one until it is zero; none for shift 0."""
+    return _saturate(_decay_signed(value, shift), 0, max_value)
 
 
 def _decay_signed(value: int, shift: int) -> int:
-    """Apply arithmetic-magnitude decay to a signed eligibility trace."""
-    if shift == 0:
+    """Take the share 2**-shift off the magnitude of a trace, at least one until it is zero."""
+    if shift == 0 or value == 0:
         return value
-    if value >= 0:
-        return value - (value >> shift)
-    magnitude = -value
-    return -(magnitude - (magnitude >> shift))
+    magnitude = abs(value)
+    magnitude -= max(1, magnitude >> shift)
+    return magnitude if value > 0 else -magnitude
 
 
 def _saturate(value: int, lower: int, upper: int) -> int:

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — What one step of the fixed-point learning rule does
@@ -52,27 +52,30 @@ def test_a_pair_in_one_step_counts_as_pre_right_before_post() -> None:
     assert together.eligibility > 0
 
 
-def test_a_trace_stops_below_the_power_of_its_shift() -> None:
-    """The traces and the eligibility stay at a small value instead of reaching zero."""
-    synapse = OnlineO1Synapse(CONFIG)
-    synapse.step(pre_spike=True, post_spike=True, reward=0)
-    for _ in range(200):
-        settled = synapse.step(pre_spike=False, post_spike=False, reward=0)
+@pytest.mark.parametrize("first", [(True, True), (True, False)])
+def test_a_pair_is_forgotten(first: tuple[bool, bool]) -> None:
+    """Traces and eligibility of either sign reach zero, after which a reward changes nothing."""
+    synapse = OnlineO1Synapse(CONFIG, initial_weight=40000)
+    synapse.step(pre_spike=first[0], post_spike=first[1], reward=0)
+    sizes = [synapse.step(pre_spike=first[1], post_spike=first[0], reward=0)]
+    while (now := synapse.step(pre_spike=False, post_spike=False, reward=0)) != sizes[-1]:
+        sizes.append(now)
 
-    limit = 2**CONFIG.trace_decay_shift
-    assert 0 < settled.pre_trace < limit
-    assert 0 < settled.post_trace < limit
-    assert 0 < settled.eligibility < limit
-    assert synapse.step(pre_spike=False, post_spike=False, reward=0) == settled
+    assert (now.pre_trace, now.post_trace, now.eligibility) == (0, 0, 0)
+    assert len(sizes) < 60
+    magnitudes = [abs(size.eligibility) for size in sizes]
+    assert magnitudes == sorted(magnitudes, reverse=True)
+    rewarded = synapse.step(pre_spike=False, post_spike=False, reward=CONFIG.max_reward)
+    assert rewarded.weight == 40000
 
 
-@pytest.mark.parametrize(("reward", "change"), [(3, 5), (-3, -6)])
+@pytest.mark.parametrize(("reward", "change"), [(3, 3), (-3, -4)])
 def test_the_weight_moves_by_the_shifted_product(reward: int, change: int) -> None:
     """The product of reward and eligibility is shifted right, towards minus infinity."""
     synapse = OnlineO1Synapse(CONFIG, initial_weight=1000)
-    synapse.step(pre_spike=True, post_spike=True, reward=0)
-    for _ in range(200):
-        settled = synapse.step(pre_spike=False, post_spike=False, reward=0)
+    state = synapse.step(pre_spike=True, post_spike=True, reward=0)
+    while state.eligibility > 6:
+        state = synapse.step(pre_spike=False, post_spike=False, reward=0)
 
-    assert settled.eligibility == 7
-    assert synapse.step(pre_spike=False, post_spike=False, reward=reward).weight == 1000 + change
+    moved = synapse.step(pre_spike=False, post_spike=False, reward=reward)
+    assert (moved.eligibility, moved.weight) == (5, 1000 + change)

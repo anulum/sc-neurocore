@@ -549,22 +549,21 @@ impl OnlineO1Synapse {
     }
 }
 
+/// Takes the share 2^-shift off a trace, at least one until it is zero; none for shift 0.
 fn decay_unsigned(value: u32, shift: u8, max_value: u32) -> u32 {
     if shift == 0 {
         return value.min(max_value);
     }
-    value.saturating_sub(value >> shift).min(max_value)
+    value.saturating_sub((value >> shift).max(1)).min(max_value)
 }
 
+/// Does the same with the magnitude of a signed trace.
 fn decay_signed(value: i32, shift: u8) -> i32 {
-    if shift == 0 {
-        return value;
-    }
-    if value >= 0 {
-        value - (value >> shift)
+    let magnitude = decay_unsigned(value.unsigned_abs(), shift, i32::MAX as u32) as i32;
+    if value < 0 {
+        -magnitude
     } else {
-        let magnitude = -value;
-        -(magnitude - (magnitude >> shift))
+        magnitude
     }
 }
 
@@ -2231,6 +2230,23 @@ mod tests {
         rule.reset();
         assert_eq!(rule.pre_trace, 0.0);
         assert_eq!(rule.post_trace, 0.0);
+    }
+
+    #[test]
+    fn a_trace_of_either_sign_reaches_zero() {
+        for start in [i32::MIN + 1, -4096, -9, -1, 0, 1, 9, 4095, i32::MAX] {
+            let mut value = start;
+            for _ in 0..400 {
+                let next = decay_signed(value, 4);
+                assert!(next.unsigned_abs() < value.unsigned_abs() || value == 0);
+                assert!(next.signum() == value.signum() || next == 0);
+                value = next;
+            }
+            assert_eq!(value, 0);
+            assert_eq!(decay_signed(start, 0), start);
+        }
+        assert_eq!(decay_unsigned(4095, 4, 4095), 3840);
+        assert_eq!(decay_unsigned(5000, 0, 4095), 4095);
     }
 
     #[test]

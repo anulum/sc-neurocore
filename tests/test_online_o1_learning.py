@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# © Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Tests for O(1) online learning contracts
+
+"""Contracts of the bounded online learning rule and its memory proof."""
 
 from __future__ import annotations
 
@@ -20,6 +22,7 @@ from sc_neurocore.learning.online_o1 import (
 
 
 def test_online_o1_synapse_uses_bounded_state_and_saturating_reward_updates() -> None:
+    """Rewarded pairs raise the weight to its bound and every state stays in its width."""
     config = OnlineO1Config(
         weight_bits=8,
         trace_bits=6,
@@ -30,8 +33,10 @@ def test_online_o1_synapse_uses_bounded_state_and_saturating_reward_updates() ->
     synapse = OnlineO1Synapse(config=config, initial_weight=120)
 
     weights = []
-    for _ in range(64):
-        snapshot = synapse.step(pre_spike=True, post_spike=True, reward=7)
+    for step in range(64):
+        # Two silent steps after each pair, so that the next one is causal again.
+        pair = step % 3 == 0
+        snapshot = synapse.step(pre_spike=pair, post_spike=pair, reward=7)
         weights.append(snapshot.weight)
         assert 0 <= snapshot.weight <= 255
         assert 0 <= snapshot.pre_trace <= 63
@@ -44,6 +49,7 @@ def test_online_o1_synapse_uses_bounded_state_and_saturating_reward_updates() ->
 
 
 def test_online_o1_synapse_depresses_with_negative_reward_and_preserves_bounds() -> None:
+    """A punishment after causal pairs takes the weight to zero."""
     config = OnlineO1Config(weight_bits=8, trace_bits=7, reward_bits=4, learning_shift=3)
     synapse = OnlineO1Synapse(config=config, initial_weight=120)
 
@@ -62,6 +68,7 @@ def test_online_o1_synapse_depresses_with_negative_reward_and_preserves_bounds()
 
 
 def test_online_o1_memory_proof_is_independent_of_sequence_length() -> None:
+    """The state of a synapse is the same for a short and a long sequence."""
     config = OnlineO1Config(weight_bits=10, trace_bits=8, reward_bits=5)
 
     short = build_online_o1_memory_proof(n_synapses=12, config=config, sequence_length=8)
@@ -78,6 +85,7 @@ def test_online_o1_memory_proof_is_independent_of_sequence_length() -> None:
 
 
 def test_online_o1_config_rejects_non_hardware_bounded_parameters() -> None:
+    """Widths and shifts outside the hardware's range are refused by name."""
     with pytest.raises(ValueError, match="weight_bits"):
         OnlineO1Config(weight_bits=0)
     with pytest.raises(ValueError, match="weight_bits"):
@@ -113,11 +121,13 @@ def test_online_o1_config_rejects_non_hardware_bounded_parameters() -> None:
 def test_online_o1_config_rejects_bool_and_non_integral_domains(
     kwargs: dict[str, Any],
 ) -> None:
+    """A width or shift has to be an integer."""
     with pytest.raises(TypeError):
         OnlineO1Config(**kwargs)
 
 
 def test_online_o1_synapse_rejects_non_integral_state_inputs() -> None:
+    """Weight, configuration and reward of another type are refused."""
     config = OnlineO1Config(weight_bits=8, trace_bits=6, reward_bits=4)
 
     with pytest.raises(TypeError, match="initial_weight"):
@@ -140,6 +150,7 @@ def test_online_o1_synapse_rejects_non_integral_state_inputs() -> None:
 
 
 def test_online_o1_scnir_annotation_is_deterministic_and_claim_bounded() -> None:
+    """The annotation holds the configuration and its derived sizes."""
     config = OnlineO1Config(weight_bits=9, trace_bits=7, reward_bits=4)
 
     annotation = config.to_scnir_annotation(rule_id="reward_stdp_o1")
@@ -162,6 +173,7 @@ def test_online_o1_scnir_annotation_is_deterministic_and_claim_bounded() -> None
 
 
 def test_online_o1_rejects_unknown_rule_family_and_empty_annotation_id() -> None:
+    """There is one rule family, and an annotation needs a name."""
     invalid_rule_family: Any = "not-supported"
     with pytest.raises(ValueError, match="rule_family"):
         OnlineO1Config(rule_family=invalid_rule_family)
@@ -171,6 +183,7 @@ def test_online_o1_rejects_unknown_rule_family_and_empty_annotation_id() -> None
 
 
 def test_online_o1_zero_decay_shift_preserves_traces_and_eligibility() -> None:
+    """A shift of zero switches the decay off."""
     config = OnlineO1Config(
         weight_bits=8,
         trace_bits=6,
@@ -202,6 +215,7 @@ def test_online_o1_zero_decay_shift_preserves_traces_and_eligibility() -> None:
 def test_online_o1_memory_proof_rejects_negative_domains(
     n_synapses: int, sequence_length: int | None
 ) -> None:
+    """A negative number of synapses or steps is refused."""
     config = OnlineO1Config()
     with pytest.raises(ValueError):
         build_online_o1_memory_proof(
@@ -222,6 +236,7 @@ def test_online_o1_memory_proof_rejects_bool_and_non_integral_domains(
     n_synapses: Any,
     sequence_length: Any,
 ) -> None:
+    """The numbers of synapses and steps have to be integers."""
     config = OnlineO1Config()
     with pytest.raises(TypeError):
         build_online_o1_memory_proof(
