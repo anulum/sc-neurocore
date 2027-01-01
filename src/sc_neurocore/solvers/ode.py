@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — ODE Solver Suite
@@ -301,7 +301,29 @@ class DormandPrinceSolver(ODESolver):
         t_span: tuple[float, float],
         dt0: float = 0.01,
     ) -> tuple[Vector, Vector]:
-        """Integrate over [t0, tf]. Returns (t_array, y_array)."""
+        """Integrate from the start of a span to exactly its end.
+
+        Parameters
+        ----------
+        f : Callable[[float, Vector], Vector]
+            Derivative of the state at a time and a state.
+        y0 : Vector
+            State at the start.
+        t_span : tuple[float, float]
+            Start and end of the integration.
+        dt0 : float, default=0.01
+            First trial step.
+
+        Returns
+        -------
+        tuple[Vector, Vector]
+            Times of the accepted steps, both ends included, and the state at each.
+
+        Raises
+        ------
+        ValueError
+            If a time or the first step is not finite, or the end lies before the start.
+        """
         t0, tf = t_span
         if not np.isfinite(t0) or not np.isfinite(tf) or tf < t0:
             raise ValueError("t_span must contain finite, nondecreasing times")
@@ -315,9 +337,13 @@ class DormandPrinceSolver(ODESolver):
         ys = [y.copy()]
 
         while t < tf:
-            dt = min(dt, tf - t)
+            rest = tf - t
+            # A rest that is too short for a step of its own goes into this step.
+            if rest - dt < self.min_dt:
+                dt = rest
             y_new, dt_used, dt_next = self.step(f, y, t, dt)
-            t += dt_used
+            # The sum of the time and the rest can miss the end by one rounding.
+            t = tf if dt_used == rest else t + dt_used
             y = y_new
             dt = dt_next
             ts.append(t)

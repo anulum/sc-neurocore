@@ -61843,7 +61843,7 @@ Reference: Dormand, J.R. & Prince, P.J. (1980). J. Comput. Appl. Math. 6:19–26
 - **step**(f, y, t, dt)
   - Return ``(y_new, dt_used, dt_next)`` for a bounded adaptive RK45 step.
 - **integrate**(f, y0, t_span, dt0)
-  - Integrate over &#91;t0, tf&#93;. Returns (t_array, y_array).
+  - Integrate from the start of a span to exactly its end.
 
 ### Class `ExponentialEuler`
 Exponential Euler for linear ODEs: dy/dt = A*y + b.
