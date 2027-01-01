@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — WaveformCodec Rust and NumPy backends write identical streams
@@ -10,7 +10,7 @@
 
 from __future__ import annotations
 
-import sys
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -18,6 +18,7 @@ import pytest
 
 from sc_neurocore.spike_codec import waveform_codec as wc
 from sc_neurocore.spike_codec.waveform_codec import WaveformCodec
+from tests.studio_reduced_interpreter import reduced_interpreter, run_in_reduced_interpreter
 from tests.waveform_codec_support import _make_waveform
 
 BACKENDS = ("python", "rust")
@@ -140,18 +141,33 @@ def test_template_match_is_identical_including_float64_scales(
     np.testing.assert_array_equal(np.stack(python[3]), np.stack(rust[3]))
 
 
-def test_background_ties_round_half_to_even(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Exact half-step deltas are rounded half to even by both quantisers."""
-    monkeypatch.setitem(sys.modules, "pywt", None)
+def test_background_ties_round_half_to_even(tmp_path: Path) -> None:
+    """Exact half-step deltas are rounded half to even by both quantisers.
+
+    The interpreter has no wavelet package, so nothing is filtered out of the background.
+    """
     # Largest delta 2 with quantize_bits=2 gives step 2, so a delta of 1 is exactly half a step.
-    deltas = np.array([0.0, 1.0, 1.0, -1.0, 2.0, 1.0, -1.0, -2.0, 1.0], dtype=np.float32)
-    background = np.cumsum(deltas).astype(np.float32).reshape(-1, 1)
-    assert float(wc._background_step(2.0, 2)) == 2.0
-    streams = {
-        backend: WaveformCodec(quantize_bits=2, backend=backend)._compress_background(background)
-        for backend in BACKENDS
-    }
-    assert streams["python"] == streams["rust"]
+    script = """
+import json
+from importlib.util import find_spec
+import numpy as np
+from sc_neurocore.spike_codec import waveform_codec as wc
+deltas = np.array([0.0, 1.0, 1.0, -1.0, 2.0, 1.0, -1.0, -2.0, 1.0], dtype=np.float32)
+background = np.cumsum(deltas).astype(np.float32).reshape(-1, 1)
+streams = {
+    backend: wc.WaveformCodec(quantize_bits=2, backend=backend)._compress_background(background)
+    for backend in ("python", "rust")
+}
+print(json.dumps({
+    "wavelets": find_spec("pywt") is not None,
+    "step": float(wc._background_step(2.0, 2)),
+    "streams": {backend: stream.hex() for backend, stream in streams.items()},
+}))
+"""
+    python = reduced_interpreter(tmp_path / "plain", withheld=["PyWavelets"])
+    answer = run_in_reduced_interpreter(python, script)
+    assert (answer["wavelets"], answer["step"]) == (False, 2.0)
+    assert answer["streams"]["python"] == answer["streams"]["rust"] != ""
 
 
 def test_rice_parameter_ties_choose_the_smallest() -> None:

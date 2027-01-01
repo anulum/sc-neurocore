@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7358
+expected_file_count = 7359
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -10947,6 +10947,10 @@ rationale = "Run the reference Julia fusion-solver script and log its run and fa
 [[file]]
 path = "tests/test_accel/test_mojo_runner_branches.py"
 rationale = "Exercise the Mojo runner against real stand-in pixi executables and its logged failures."
+
+[[file]]
+path = "tests/test_accel_gpu_backend_contracts.py"
+rationale = "Packs, moves and counts words on NumPy in an interpreter without CuPy."
 
 [[file]]
 path = "tests/test_edge/test_aer_router_daemon.py"

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Installed vendor-fix advisory proof contracts
@@ -29,7 +29,6 @@ from datetime import datetime, timedelta, timezone
 import hashlib
 import http.client
 import http.server
-import io
 import json
 from pathlib import Path
 import re
@@ -42,6 +41,8 @@ import urllib.request
 
 import pytest
 
+from tests.loopback_https import public_hosts
+from tests.studio_linked_installation import REPOSITORY, run_in_installation
 from tests.test_tools.test_pixi_audit_cli import LOCK, ROOT
 from tools.security_scan.conda_dependency_audit import _refusal_summary
 from tools.security_scan.advisory_exceptions import (
@@ -804,44 +805,32 @@ def test_read_url_keeps_the_size_limit() -> None:
         assert server.requests == 2
 
 
-class _HeldResponse(io.BytesIO):
-    """A response body whose length the server did not declare, usable as a context manager."""
-
-    length = None
-
-    def __enter__(self) -> _HeldResponse:
-        return self
-
-    def __exit__(self, *exc: object) -> None:
-        self.close()
-
-
-def test_the_channel_index_waits_longer_than_a_vendor_source(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_the_channel_index_waits_longer_than_a_vendor_source(tmp_path: Path) -> None:
     """The per-request generated channel index gets its own wait; vendor sources keep the short one.
 
     On 2026-11-18 the index took 74 s to its first byte while uncached, more than the 30 s every
-    read had, so three attempts timed out and the audit stopped.
-
-    Parameters
-    ----------
-    monkeypatch : pytest.MonkeyPatch
-        Replaces the network opener with one that records each address and wait.
+    read had, so three attempts timed out and the audit stopped. Both addresses are answered by
+    this host, and the opener of the network is watched for the wait that it is given.
     """
-    seen: list[tuple[str, float]] = []
-
-    def urlopen(url: str, timeout: float) -> _HeldResponse:
-        seen.append((url, timeout))
-        return _HeldResponse(b"{}")
-
-    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
-    assert read_url(CONDA_FORGE_PYTHON_INDEX, 8, delays=()) == b"{}"
-    assert read_url(UNRELEASED_SOURCE, 8, delays=()) == b"{}"
-    assert seen == [
-        (CONDA_FORGE_PYTHON_INDEX, CHANNEL_INDEX_TIMEOUT_SECONDS),
-        (UNRELEASED_SOURCE, SOURCE_TIMEOUT_SECONDS),
+    addresses = [CONDA_FORGE_PYTHON_INDEX, UNRELEASED_SOURCE]
+    script = """
+import json, sys, urllib.request
+from tests.studio_code_observer import code_starts
+from tools.security_scan.advisory_exceptions import read_url
+with code_starts(urllib.request.urlopen, arguments=("url", "timeout")) as starts:
+    bodies = [read_url(address, 8, delays=()).decode() for address in sys.argv[1:]]
+print(json.dumps({"bodies": bodies, "starts": [[s["url"], s["timeout"]] for s in starts]}))
+"""
+    with public_hosts(tmp_path, {address: (200, b"{}") for address in addresses}) as hosts:
+        answer = run_in_installation(
+            REPOSITORY / "src", script, *addresses, environment=hosts.environment
+        )
+    assert answer["bodies"] == ["{}", "{}"]
+    assert answer["starts"] == [
+        [CONDA_FORGE_PYTHON_INDEX, CHANNEL_INDEX_TIMEOUT_SECONDS],
+        [UNRELEASED_SOURCE, SOURCE_TIMEOUT_SECONDS],
     ]
+    assert hosts.addresses == addresses
     assert CHANNEL_INDEX_TIMEOUT_SECONDS >= 2 * 74 and SOURCE_TIMEOUT_SECONDS == 30
 
 
