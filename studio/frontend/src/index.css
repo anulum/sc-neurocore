@@ -1,3 +1,13 @@
+/*
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ * Commercial license available
+ * © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+ * © Code 2020–2027 Miroslav Šotek. All rights reserved.
+ * ORCID: 0009-0009-3560-0851
+ * Contact: www.anulum.li | protoscience@anulum.li
+ * SC-NeuroCore — Studio workbench layout and controls
+ */
+
 :root {
   --bg-primary: #0d1117;
   --bg-secondary: #161b22;
@@ -612,6 +622,8 @@ div.auth-control {
  */
 .header {
   --header-pad-x: 16px;
+  /* Keep a wide template from setting the minimum width of the page grid. */
+  min-width: 0;
   flex-direction: column;
   align-items: stretch;
   gap: 8px;
@@ -620,9 +632,18 @@ div.auth-control {
 
 .header-row {
   display: flex;
+  /* A wrapping column can otherwise size this row to the longest option. */
+  max-width: 100%;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 12px;
+}
+
+/* The longest equation description sets the native selector's preferred
+   width. Let it shrink with the header while keeping the menu intact. */
+.header-row > select {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .header-actions { gap: 6px 0; }

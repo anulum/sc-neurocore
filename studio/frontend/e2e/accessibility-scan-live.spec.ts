@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Commercial license available
-// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+// © Code 2020–2027 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Live accessibility checks for the Studio workbench views and dialogues
@@ -236,6 +236,52 @@ test("the named ODE template selector runs the selected template", async ({ page
   const result = await response.json() as SimulateResponse;
   expect(result.n_steps).toBe(2000);
   expect(result.spike_count).toBeGreaterThan(0);
+});
+
+test("ODE templates fit a 320 pixel page before and after a keyboard selection", async ({ page }, info) => {
+  await page.setViewportSize({ width: 320, height: 540 });
+  await page.goto("./");
+  await expect(page.getByRole("dialog", { name: "Welcome to SC-NeuroCore Studio" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("img", { name: /^Trace of / })).toBeVisible();
+  await page.getByRole("button", { name: "ODE", exact: true }).press("Enter");
+  const templates = page.getByRole("combobox", { name: "ODE templates", exact: true });
+  await expect(templates.getByRole("option", { name: /^Leaky Integrate-and-Fire/ })).toHaveCount(1);
+  await page.keyboard.press("Tab");
+  await expect(templates).toBeFocused();
+
+  const measure = () => templates.evaluate((control) => {
+    const { left, right } = control.getBoundingClientRect();
+    return { left, right, pageWidth: document.documentElement.scrollWidth, bodyWidth: document.body.scrollWidth };
+  });
+  const before = await measure();
+  const simulation = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/simulate" && response.request().method() === "POST"
+      && response.request().postData()?.includes("E_L") === true);
+  await page.keyboard.press("Home");
+  await expect(templates).toHaveValue("lif");
+  const response = await simulation;
+  expect(response.ok(), await response.text()).toBe(true);
+  expect(response.request().postDataJSON()).toMatchObject({
+    equations: ["dv/dt = -(v - E_L) / tau_m + I / C"],
+    dt: 0.1,
+    duration: 100,
+    current: 10,
+  });
+  const result = await response.json() as SimulateResponse;
+  expect(result.n_steps).toBe(1000);
+  expect(result.spike_count).toBeGreaterThan(0);
+  await expect(page.getByRole("img", { name: /^Trace of v over 100 ms / })).toBeVisible();
+  const after = await measure();
+  await info.attach("template-layout", { body: JSON.stringify({ before, after }), contentType: "application/json" });
+  for (const geometry of [before, after]) {
+    expect(geometry.pageWidth).toBe(320);
+    expect(geometry.bodyWidth).toBe(320);
+    expect(geometry.left).toBeGreaterThanOrEqual(0);
+    expect(geometry.right).toBeLessThanOrEqual(320);
+  }
+  await expect(templates).toBeInViewport({ ratio: 1 });
+  await minimumPointerBox(templates);
 });
 
 /**
