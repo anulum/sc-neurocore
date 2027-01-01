@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — FPGA mismatch simulation for hardware-aware training
@@ -16,6 +16,7 @@ from one another. The defaults are examples, not measurements of a device.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from operator import index
 from typing import Any
 
 import numpy as np
@@ -57,18 +58,41 @@ class FPGAMismatchModel:
         Parameters
         ----------
         values : np.ndarray[Any, Any]
-            Numbers of any size.
+            Finite real weights or thresholds, in the units of the layer.
 
         Returns
         -------
         np.ndarray[Any, Any]
-            The nearest numbers that the format holds.
+            Nearest representable values, with ties rounded to the even
+            code. The result uses a wider floating type when necessary.
+
+        Raises
+        ------
+        ValueError
+            If the grid exceeds the precision of this host, has no sign
+            bit or the input contains non-finite or non-real values.
         """
-        scale = 1 << (self.quantization_bits // 2)
-        largest = (1 << (self.quantization_bits - 1)) - 1
-        quantized: np.ndarray[Any, Any] = (
-            np.clip(np.round(values * scale), -largest - 1, largest) / scale
+        bits = index(self.quantization_bits)
+        # A signed b-bit code needs b - 1 significant bits, including the leading one.
+        widest = np.finfo(np.longdouble).nmant + 2
+        if not 1 <= bits <= widest:
+            raise ValueError(f"quantization_bits must be between 1 and {widest}")
+        if values.dtype.kind not in "biuf" or not np.isfinite(values).all():
+            raise ValueError("quantisation requires finite real values")
+
+        dtype = values.dtype if values.dtype.kind == "f" else np.dtype(np.float64)
+        if bits > np.finfo(dtype).nmant + 2:
+            dtype = np.dtype(
+                np.float64 if bits <= np.finfo(np.float64).nmant + 2 else np.longdouble
+            )
+        scale = dtype.type(1 << (bits // 2))
+        limit = 1 << (bits - 1)
+        bounded = np.clip(
+            values.astype(dtype, copy=False),
+            -dtype.type(limit) / scale,
+            dtype.type(limit - 1) / scale,
         )
+        quantized: np.ndarray[Any, Any] = np.rint(bounded * scale) / scale
         return quantized
 
     def perturb_weights(self, weights: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
