@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7424
+expected_file_count = 7425
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -1527,6 +1527,10 @@ rationale = "Hold the tables of module tiers to the packages that the build puts
 [[file]]
 path = "tests/test_equation_map_time_step.py"
 rationale = "State when a map stores a time step in each target."
+
+[[file]]
+path = "tests/test_evo_substrate/test_development.py"
+rationale = "Weights that a pattern-producing network generates from coordinates, with hidden nodes and refused circles."
 
 [[file]]
 path = "tests/test_experiments_demo_programs.py"

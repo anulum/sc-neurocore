@@ -222,7 +222,9 @@ prevents a single dominant lineage from erasing weaker but diverse niches.
 
 Instead of storing weights directly, :class:`CPPNGenome` stores a small
 network of CPPN nodes with activations drawn from
-$\{\sin,\, \tanh,\, \text{Gaussian},\, \text{sigmoid}\}$. The connection
+$\{\sin,\, \text{Gaussian},\, \text{linear},\, \text{sigmoid},\, \text{step}\}$.
+Nodes 0 and 1 hold the two coordinates and node 2 is the output; further nodes are
+hidden and work before the nodes that they feed. The connection
 weight between post-synaptic neuron at coordinate $\mathbf{x}$ and
 pre-synaptic neuron at coordinate $\mathbf{y}$ is obtained by a forward
 pass $w = \mathrm{CPPN}(\mathbf{x}, \mathbf{y})$. This matches Stanley's
@@ -492,7 +494,7 @@ selection.
 
 | Symbol                  | Purpose                                                               |
 | ----------------------- | --------------------------------------------------------------------- |
-| :class:`ActivationFunc` | `SINE`, `TANH`, `GAUSSIAN`, `SIGMOID`                                 |
+| :class:`ActivationFunc` | `SIN`, `GAUSS`, `LINEAR`, `SIGMOID`, `STEP`                           |
 | :class:`CPPNNode`       | one activation node                                                   |
 | :class:`CPPNEdge`       | one weighted edge                                                     |
 | :class:`CPPNGenome`     | NEAT-like CPPN; expands to weight matrix via forward pass             |

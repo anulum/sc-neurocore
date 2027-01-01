@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — CPPN developmental genome encoding
@@ -12,7 +12,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any, List
+from graphlib import TopologicalSorter
+from typing import Any, Dict, List, Tuple
 
 import numpy as np
 
@@ -61,13 +62,46 @@ class CPPNGenome:
         ]
 
     def query(self, x: float, y: float) -> float:
-        """Query the CPPN at coordinates (x, y)."""
-        values = {0: x, 1: y}
-        for node in self.nodes[2:]:
-            total = node.bias
-            for edge in self.edges:
-                if edge.dst == node.node_id and edge.enabled and edge.src in values:
-                    total += edge.weight * values[edge.src]
+        """Return the output at the coordinates ``(x, y)``.
+
+        Nodes 0 and 1 hold the coordinates and node 2 is the output. Every other node is
+        hidden and works before the nodes that it feeds, whatever its place in ``nodes``.
+
+        Parameters
+        ----------
+        x : float
+            Value of node 0.
+        y : float
+            Value of node 1.
+
+        Returns
+        -------
+        float
+            Value of node 2.
+
+        Notes
+        -----
+        Nodes that feed each other in a circle have no order and raise
+        ``graphlib.CycleError``, a ``ValueError``.
+        """
+        return self._run(self._plan(), x, y)
+
+    def _plan(self) -> List[Tuple[CPPNNode, List[CPPNEdge]]]:
+        """Order the nodes behind the inputs so that each follows the nodes that feed it."""
+        nodes = {node.node_id: node for node in self.nodes[2:]}
+        incoming: Dict[int, List[CPPNEdge]] = {node_id: [] for node_id in nodes}
+        for edge in self.edges:
+            if edge.enabled and edge.dst in nodes and (edge.src in nodes or edge.src in (0, 1)):
+                incoming[edge.dst].append(edge)
+        feeds = {node_id: {edge.src for edge in edges} for node_id, edges in incoming.items()}
+        order = [n for n in TopologicalSorter(feeds).static_order() if n in nodes]
+        return [(nodes[node_id], incoming[node_id]) for node_id in order]
+
+    def _run(self, plan: List[Tuple[CPPNNode, List[CPPNEdge]]], x: float, y: float) -> float:
+        """Compute the output of an ordered network."""
+        values: Dict[int, float] = {0: x, 1: y}
+        for node, edges in plan:
+            total = node.bias + sum(edge.weight * values[edge.src] for edge in edges)
             values[node.node_id] = self._activate(total, node.activation)
         return values.get(2, 0.0)
 
@@ -84,13 +118,27 @@ class CPPNGenome:
         return float(x)  # LINEAR
 
     def generate_weight_matrix(self, rows: int, cols: int) -> np.ndarray[Any, Any]:
-        """Generate a weight matrix by querying CPPN at grid positions."""
+        """Return the outputs on a grid that spans -1 to 1 in both directions.
+
+        Parameters
+        ----------
+        rows : int
+            Places of the first coordinate.
+        cols : int
+            Places of the second coordinate.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            One weight for each pair of places.
+        """
+        plan = self._plan()
         w = np.zeros((rows, cols))
         for r in range(rows):
             for c in range(cols):
                 x = 2.0 * r / max(1, rows - 1) - 1.0
                 y = 2.0 * c / max(1, cols - 1) - 1.0
-                w[r, c] = self.query(x, y)
+                w[r, c] = self._run(plan, x, y)
         return w
 
     @property

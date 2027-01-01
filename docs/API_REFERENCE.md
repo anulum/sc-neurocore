@@ -32037,9 +32037,9 @@ Compositional Pattern Producing Network for developmental encoding.
 
 - **__init__**()
 - **query**(x, y)
-  - Query the CPPN at coordinates (x, y).
+  - Return the output at the coordinates ``(x, y)``.
 - **generate_weight_matrix**(rows, cols)
-  - Generate a weight matrix by querying CPPN at grid positions.
+  - Return the outputs on a grid that spans -1 to 1 in both directions.
 - **num_nodes**()
   - Return the number of nodes in the CPPN graph.
 - **num_edges**()
