@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7444
+expected_file_count = 7446
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -25339,6 +25339,14 @@ rationale = "Bitstream synapse: its example compares a NumPy scalar through bool
 [[file]]
 path = "tests/test_nir_bridge_package_paths.py"
 rationale = "Describe how the NIR bridge package entry points behave with and without the optional NIR library."
+
+[[file]]
+path = "tests/test_stochastic_backprop_benchmark.py"
+rationale = "Reads the evidence of the benchmark and its refusals through the public functions."
+
+[[file]]
+path = "tests/test_scpn_l14_integration_contracts.py"
+rationale = "Asks the integration layer for its refusals through its public step."
 
 [[file]]
 path = "tools/python_api_check.py"

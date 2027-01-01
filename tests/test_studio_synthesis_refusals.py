@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio synthesis refusals: inputs, evidence, tools and netlist reads
@@ -33,7 +33,7 @@ from sc_neurocore.studio.synthesis import (
     run_synthesis,
     run_synthesis_terminal,
 )
-from sc_neurocore.studio.synthesis_profiles import _TARGETS
+from tests.studio_linked_installation import REPOSITORY, run_in_installation
 from tests.test_studio_synthesis_terminal import selected_request
 from tests.traced_interpreter import NO_TRACER, TRACER, run_with_a_pause
 
@@ -53,24 +53,41 @@ def _netlist(tmp_path: Path) -> Path:
     return path
 
 
-def test_a_target_naming_an_unlisted_tool_is_refused(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"pnr": "unlisted-tool"}, "Unsupported EDA tool: unlisted-tool"),
+        ({"device": None}, "PnR target device is not configured."),
+    ],
+    ids=["a tool nobody allowed", "a router without a device"],
+)
+def test_a_damaged_target_profile_is_refused_before_any_launch(
+    tmp_path: Path, change: dict[str, object], message: str
 ) -> None:
-    """Only allowlisted executables are resolved, whatever a target profile names."""
-    monkeypatch.setitem(_TARGETS, "probe", dict(_TARGETS["ice40"], pnr="unlisted-tool"))
-    with pytest.raises(ValueError, match="Unsupported EDA tool: unlisted-tool"):
-        run_pnr(str(_netlist(tmp_path)), "probe")
+    """Only allowlisted executables are resolved, and a router needs a device.
 
-
-def test_a_target_without_a_device_cannot_build_a_command(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A profile that names a router but no device is refused before any launch."""
-    monkeypatch.setitem(_TARGETS, "probe", dict(_TARGETS["ice40"], device=None))
+    The table of the new process has one profile more, which is damaged in one field. The router
+    it would start is on the path and answers to everything, so only the refusal can stop it.
+    """
     (tmp_path / "nextpnr-ice40").symlink_to(sys.executable)
-    monkeypatch.setenv("PATH", str(tmp_path))
-    with pytest.raises(ValueError, match="PnR target device is not configured"):
-        run_pnr(str(_netlist(tmp_path)), "probe")
+    answer = run_in_installation(
+        REPOSITORY / "src",
+        """
+import json, sys
+from sc_neurocore.studio.synthesis import run_pnr
+from sc_neurocore.studio.synthesis_profiles import _TARGETS
+_TARGETS["probe"] = {**_TARGETS["ice40"], **json.loads(sys.argv[2])}
+try:
+    answer = {"result": run_pnr(sys.argv[1], "probe")}
+except ValueError as error:
+    answer = {"refused": str(error)}
+print(json.dumps(answer))
+""",
+        str(_netlist(tmp_path)),
+        json.dumps(change),
+        environment={"PATH": str(tmp_path)},
+    )
+    assert answer == {"refused": message}
 
 
 @pytest.mark.skipif(

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# Copyright (c) Concepts 1996-2027 Miroslav Sotek. All rights reserved.
+# Copyright (c) Code 2020-2027 Miroslav Sotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Studio synthesis run
@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 import shutil
@@ -19,8 +20,8 @@ from typing import Any, cast
 import pytest
 
 from sc_neurocore.studio import synthesis
-from sc_neurocore.studio.synthesis_profiles import _TARGETS
 from tests.resource_limits_support import file_size_limit
+from tests.studio_linked_installation import REPOSITORY, run_in_installation
 from tests.studio_synthesis_support import run_synthesis
 from tests.test_studio_synthesis_terminal import selected_request
 
@@ -77,43 +78,53 @@ def test_a_display_and_an_assertion_are_no_hardware(target: str) -> None:
     assert result["resources"]["ffs"] == 1
 
 
-def test_failed_yosys_discards_written_netlist(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_failed_yosys_discards_written_netlist(tmp_path: Path) -> None:
     """A complete netlist written before a fatal Yosys error must never reach routing.
 
-    Exception to the real-test rule (CEO_DIRECTIVES section 8), stated here and in
-    the review record: the production script ends with ``write_json``, so no source
-    and no host condition can make a real Yosys run finish the netlist and then
-    fail. The test therefore appends one failing Yosys command, ``hierarchy -top
-    missing_top``, after a second, complete ``write_json`` in the real script; the
-    real Yosys writes the whole netlist and then exits with its own error. The
-    nearest real case, a netlist the kernel cuts short, is
+    The production script ends with ``write_json``, so no source and no host condition can make a
+    real Yosys run finish the netlist and then fail. The profiles of the new process therefore have
+    a script that goes on: after a second, complete ``write_json`` it asks for a module that
+    does not exist. The real Yosys writes the whole netlist and then exits with its own error. The
+    nearest case without a changed profile, a netlist the kernel cuts short, is
     ``test_a_netlist_cut_short_by_the_file_size_limit_never_reaches_routing``.
     """
     request = selected_request()
-    target = request["target"]
-    profile = _TARGETS[target]
-    # Emit a complete result first, then fail a final design check in Yosys itself.
-    monkeypatch.setitem(
-        profile,
-        "synth_cmd",
-        f"{profile['synth_cmd']}; write_json design.json; hierarchy -top missing_top",
+    asked = tmp_path / "request.json"
+    asked.write_text(json.dumps(request), encoding="utf-8")
+    answer = run_in_installation(
+        REPOSITORY / "src",
+        """
+import json, sys
+from pathlib import Path
+from sc_neurocore.studio.synthesis import run_synthesis, run_synthesis_terminal
+from sc_neurocore.studio.synthesis_profiles import _TARGETS
+for profile in _TARGETS.values():
+    profile["synth_cmd"] += "; write_json design.json; hierarchy -top missing_top"
+request = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+verilog, target = request["verilog"], request["target"]
+execution = run_synthesis_terminal(
+    verilog,
+    target,
+    compile_traceability=request["compile_traceability"],
+    cosim_parity=request["cosim_parity"],
+)
+print(json.dumps({
+    "result": run_synthesis(verilog, target, tool_status={}),
+    "report": execution.report,
+    "kept": [name for name in ("netlist_json", "routed_design") if getattr(execution, name) is not None],
+}))
+""",
+        str(asked),
     )
-    result = run_synthesis(request["verilog"], target, tool_status={})
+    result, report = answer["result"], answer["report"]
     assert result["success"] is False
     assert "missing_top" in result["error"]
     assert "resources" not in result
-
-    execution = synthesis.run_synthesis_terminal(
-        request["verilog"],
-        target,
-        compile_traceability=request["compile_traceability"],
-        cosim_parity=request["cosim_parity"],
-    )
-    assert execution.report["status"] == "failed"
-    assert "missing_top" in execution.report["synthesis"]["error"]
-    assert execution.report["place_and_route"] is None
-    assert execution.netlist_json is execution.routed_design is None
-    assert execution.report["artifacts"] == {"netlist_sha256": None, "routed_design_sha256": None}
+    assert report["status"] == "failed"
+    assert "missing_top" in report["synthesis"]["error"]
+    assert report["place_and_route"] is None
+    assert answer["kept"] == []
+    assert report["artifacts"] == {"netlist_sha256": None, "routed_design_sha256": None}
 
 
 def test_a_netlist_cut_short_by_the_file_size_limit_never_reaches_routing() -> None:

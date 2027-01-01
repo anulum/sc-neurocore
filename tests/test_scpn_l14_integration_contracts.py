@@ -1,13 +1,16 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Contract tests for SCPN L14 integration layer
 
+"""Check the integration layer: its seed, its weights, its bridge input and its refusals."""
+
 from __future__ import annotations
 
+import math
 from typing import Any, cast
 
 import numpy as np
@@ -17,9 +20,11 @@ from sc_neurocore.scpn.layers.l14_integration import (
     L14_IntegrationLayer,
     L14_StochasticParameters,
 )
+from tests.another_actor import another_actor
 
 
 def test_l14_seed_scopes_output_bitstreams() -> None:
+    """Two layers with one seed give the same streams step by step, and no step repeats the last."""
     params = L14_StochasticParameters(n_dimensions=4, bitstream_length=128, rng_seed=123)
     layer_a = L14_IntegrationLayer(params)
     layer_b = L14_IntegrationLayer(params)
@@ -36,6 +41,7 @@ def test_l14_seed_scopes_output_bitstreams() -> None:
 
 
 def test_l14_umo_weights_are_normalised_and_resonance_lock_is_reported() -> None:
+    """Weights count by their share of the sum, and equal metrics lock the resonance."""
     params = L14_StochasticParameters(
         n_dimensions=3,
         bitstream_length=16,
@@ -55,6 +61,7 @@ def test_l14_umo_weights_are_normalised_and_resonance_lock_is_reported() -> None
 
 
 def test_l14_temporal_coupling_uses_validated_l13_signal() -> None:
+    """A full source field of the layer below raises the coherence when the coupling is on."""
     params = L14_StochasticParameters(
         n_dimensions=3,
         bitstream_length=16,
@@ -75,6 +82,7 @@ def test_l14_temporal_coupling_uses_validated_l13_signal() -> None:
 
 
 def test_l14_rejects_invalid_parameters_and_inputs() -> None:
+    """Each parameter and each input of a step is refused by name when it is out of its domain."""
     with pytest.raises(ValueError, match="n_dimensions"):
         L14_IntegrationLayer(L14_StochasticParameters(n_dimensions=0))
     with pytest.raises(ValueError, match="bitstream_length"):
@@ -109,19 +117,28 @@ def test_l14_rejects_invalid_parameters_and_inputs() -> None:
         layer.step(0.01, {"l1": 0.2}, l13_input={"source_field": np.array([0.5, np.nan])})
 
 
-def test_l14_requires_initialised_integration_weights(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_l14_requires_initialised_integration_weights() -> None:
+    """Weights that are gone are refused, also when they go while the parameters are checked.
+
+    The check reads the weights first and then asks whether each number is finite. Somebody takes
+    the weights away at the first of these questions, so the layer itself has to notice.
+    """
     params = L14_StochasticParameters(n_dimensions=4, bitstream_length=16, rng_seed=1)
-    params.integration_weights = None
-    # _validate_params also rejects a null matrix, so suppress it to reach the
-    # layer's own defensive None-narrowing guard before _normalised_weights.
-    monkeypatch.setattr(L14_IntegrationLayer, "_validate_params", staticmethod(lambda _p: None))
-    with pytest.raises(ValueError, match="integration_weights must be initialised"):
+
+    def take_away() -> None:
+        params.integration_weights = None
+
+    with (
+        another_actor(take_away, at=math.isfinite),
+        pytest.raises(ValueError, match="integration_weights must be initialised"),
+    ):
+        L14_IntegrationLayer(params)
+    with pytest.raises(ValueError, match="integration_weights must contain one value"):
         L14_IntegrationLayer(params)
 
 
 def test_l14_get_global_metric_and_negative_seed() -> None:
+    """The global metric is the coherence of the last step, and a negative seed is refused."""
     layer = L14_IntegrationLayer(
         L14_StochasticParameters(n_dimensions=4, bitstream_length=16, rng_seed=2)
     )
@@ -131,22 +148,19 @@ def test_l14_get_global_metric_and_negative_seed() -> None:
         L14_IntegrationLayer(L14_StochasticParameters(rng_seed=-1))
 
 
-def test_l14_metric_vector_rejects_out_of_range() -> None:
+def test_l14_rejects_a_metric_above_one() -> None:
+    """A metric of a layer is a share, so a step refuses one above one."""
     with pytest.raises(ValueError, match=r"layer_metrics must be within \[0, 1\]"):
-        L14_IntegrationLayer._metric_vector({"a": 1.5}, 10)
+        L14_IntegrationLayer().step(0.01, {"a": 1.5})
 
 
 def test_l14_bridge_effect_and_context_neutral_branches() -> None:
-    # No source signal/field yields a zero bridge drive.
-    effect = L14_IntegrationLayer._l13_bridge_effect({})
-    assert effect["bridge_drive"] == 0.0
+    """A bridge that says nothing drives nothing, and terminals need the name of their context."""
+    layer = L14_IntegrationLayer()
+    assert layer.step(0.01, l13_input={})["transdimensional_bridge_drive"] == 0.0
     # A null context id with no terminals yields the empty bridge context.
-    empty = L14_IntegrationLayer._bridge_context(
-        {"boundary_context_id": None, "boundary_terminals": ()}
-    )
+    empty = layer.step(0.01, l13_input={"boundary_context_id": None, "boundary_terminals": ()})
     assert empty["boundary_context_id"] is None
     # A blank context id paired with terminals is rejected.
     with pytest.raises(ValueError, match="boundary_context_id must be non-empty"):
-        L14_IntegrationLayer._bridge_context(
-            {"boundary_context_id": "", "boundary_terminals": ("T2",)}
-        )
+        layer.step(0.01, l13_input={"boundary_context_id": "", "boundary_terminals": ("T2",)})
