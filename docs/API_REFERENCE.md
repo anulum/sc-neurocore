@@ -63814,22 +63814,35 @@ shift_error_rate : float, default=1e-05
 ### Class `SkyrmionHallCorrector`
 Corrects skyrmion trajectory for the skyrmion Hall effect.
 
-Skyrmions drift at an angle θ_H to the applied current direction. The
-code computes θ_H = arctan(4π |Q| α) with Q the topological charge and α
-the damping. This is not the Thiele form arctan(4πQ / (α 𝒟)), in which the
-damping divides; ``dmi_strength`` is stored and not used.
+A skyrmion drifts at an angle to the direction in which the current drives it. For a
+rigid skyrmion the Thiele equation gives tan θ = |Q| / (α η), so the drift grows as the
+damping falls. η = (R / w + w / R) / 2 follows from the profile with radius R and wall
+width w, which depend on the material (Wang, Yuan and Wang, Communications Physics 1, 31,
+2018): w = π D / (4 K) and R = π D √(A / (16 A K² - π² D² K)).
 
 Attributes
 ----------
 topological_charge : int, default=1
-    Topological charge Q; its sign is ignored.
+    Topological charge Q. Its sign is the side to which the skyrmion drifts.
 damping_alpha : float, default=0.015
     Gilbert damping α.
 dmi_strength : float, default=0.0035
-    DMI strength in J/m²; not used.
+    DMI strength D in J/m².
+anisotropy_j_m3 : float, default=600000.0
+    Perpendicular anisotropy K in J/m³.
+exchange_stiffness_j_m : float, default=1.5e-11
+    Exchange stiffness A in J/m.
 
+- **__post_init__**()
+  - Refuse a material that holds no single skyrmion.
+- **from_material**(material, topological_charge)
+  - Return the corrector of a material.
+- **wall_width_nm**()
+  - Width of the wall around the skyrmion in nanometres.
+- **radius_nm**()
+  - Radius of the skyrmion in nanometres.
 - **hall_angle_deg**()
-  - The drift angle in degrees, arctan(4π |Q| α).
+  - The drift angle in degrees, arctan(|Q| / (α η)).
 - **corrected_position**(x_drive, track_width_nm)
   - Return the position a skyrmion reaches after a drive along the track.
 - **needs_confinement**()

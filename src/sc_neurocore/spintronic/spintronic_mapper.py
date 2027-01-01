@@ -1109,30 +1109,86 @@ class RacetrackShiftRegister:
 class SkyrmionHallCorrector:
     """Corrects skyrmion trajectory for the skyrmion Hall effect.
 
-    Skyrmions drift at an angle θ_H to the applied current direction. The
-    code computes θ_H = arctan(4π |Q| α) with Q the topological charge and α
-    the damping. This is not the Thiele form arctan(4πQ / (α 𝒟)), in which the
-    damping divides; ``dmi_strength`` is stored and not used.
+    A skyrmion drifts at an angle to the direction in which the current drives it. For a
+    rigid skyrmion the Thiele equation gives tan θ = |Q| / (α η), so the drift grows as the
+    damping falls. η = (R / w + w / R) / 2 follows from the profile with radius R and wall
+    width w, which depend on the material (Wang, Yuan and Wang, Communications Physics 1, 31,
+    2018): w = π D / (4 K) and R = π D √(A / (16 A K² - π² D² K)).
 
     Attributes
     ----------
     topological_charge : int, default=1
-        Topological charge Q; its sign is ignored.
+        Topological charge Q. Its sign is the side to which the skyrmion drifts.
     damping_alpha : float, default=0.015
         Gilbert damping α.
     dmi_strength : float, default=0.0035
-        DMI strength in J/m²; not used.
+        DMI strength D in J/m².
+    anisotropy_j_m3 : float, default=600000.0
+        Perpendicular anisotropy K in J/m³.
+    exchange_stiffness_j_m : float, default=1.5e-11
+        Exchange stiffness A in J/m.
     """
 
     topological_charge: int = 1
     damping_alpha: float = 0.015
     dmi_strength: float = 3.5e-3
+    anisotropy_j_m3: float = 6e5
+    exchange_stiffness_j_m: float = 1.5e-11
+
+    def __post_init__(self) -> None:
+        """Refuse a material that holds no single skyrmion."""
+        if self.damping_alpha <= 0 or self.anisotropy_j_m3 <= 0 or self.exchange_stiffness_j_m <= 0:
+            raise ValueError("damping, anisotropy and exchange stiffness must be positive")
+        critical = 4 * math.sqrt(self.exchange_stiffness_j_m * self.anisotropy_j_m3) / math.pi
+        if not 0 < self.dmi_strength < critical:
+            raise ValueError(
+                f"a single skyrmion needs a DMI strength between 0 and {critical:.3g} J/m², "
+                f"got {self.dmi_strength:.3g}"
+            )
+
+    @classmethod
+    def from_material(
+        cls, material: MaterialParams, topological_charge: int = 1
+    ) -> SkyrmionHallCorrector:
+        """Return the corrector of a material.
+
+        Parameters
+        ----------
+        material : MaterialParams
+            Gives the damping, DMI strength, anisotropy and exchange stiffness.
+        topological_charge : int, default=1
+            Topological charge of the skyrmion.
+
+        Returns
+        -------
+        SkyrmionHallCorrector
+            The corrector.
+        """
+        return cls(
+            topological_charge,
+            material.damping_alpha,
+            material.dmi_strength_j_m2,
+            material.perpendicular_anisotropy_j_m3,
+            material.exchange_stiffness_j_m,
+        )
+
+    @property
+    def wall_width_nm(self) -> float:
+        """Width of the wall around the skyrmion in nanometres."""
+        return 1e9 * math.pi * self.dmi_strength / (4 * self.anisotropy_j_m3)
+
+    @property
+    def radius_nm(self) -> float:
+        """Radius of the skyrmion in nanometres."""
+        a, k, d = self.exchange_stiffness_j_m, self.anisotropy_j_m3, math.pi * self.dmi_strength
+        return 1e9 * d * math.sqrt(a / (16 * a * k**2 - d**2 * k))
 
     @property
     def hall_angle_deg(self) -> float:
-        """The drift angle in degrees, arctan(4π |Q| α)."""
-        ratio = 4 * math.pi * abs(self.topological_charge) * self.damping_alpha
-        return math.degrees(math.atan(ratio))
+        """The drift angle in degrees, arctan(|Q| / (α η))."""
+        shape = self.radius_nm / self.wall_width_nm
+        eta = (shape + 1 / shape) / 2
+        return math.degrees(math.atan2(abs(self.topological_charge), self.damping_alpha * eta))
 
     def corrected_position(self, x_drive: float, track_width_nm: float) -> Tuple[float, float]:
         """Return the position a skyrmion reaches after a drive along the track.
@@ -1147,11 +1203,11 @@ class SkyrmionHallCorrector:
         Returns
         -------
         Tuple[float, float]
-            ``(x_drive, y)`` with y = x_drive × tan(θ_H), clamped to
-            ±track_width_nm / 2.
+            ``(x_drive, y)`` with y = ±x_drive × tan(θ), clamped to
+            ±track_width_nm / 2. The sign is the one of the topological charge.
         """
         theta = math.radians(self.hall_angle_deg)
-        y_drift = x_drive * math.tan(theta)
+        y_drift = math.copysign(math.tan(theta), self.topological_charge) * x_drive
         y_clamped = max(-track_width_nm / 2, min(track_width_nm / 2, y_drift))
         return (x_drive, y_clamped)
 
