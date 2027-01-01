@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Tests of the parallel rule layer in the compiled library
@@ -38,6 +38,31 @@ for name, count in {"host": host_memory_share() // 80 + 1, "process": 40_000_000
         bridge.RustRuleLayer(count)
     except Exception as refusal:
         answers[name] = [type(refusal).__name__, str(refusal)]
+print(json.dumps(answers))
+"""
+
+
+#: A layer steps on worker threads. Here none can start, as each asks for more than all addresses.
+NO_THREADS = """
+import json
+from sc_neurocore._native import learning_bridge as bridge
+events = ([True] * 3, [False] * 3, [0.0] * 3)
+answers = {}
+with bridge.RustRuleLayer(3) as layer, bridge.RustPlasticityRule(weight=0.25) as rule:
+    for name, call in {
+        "step": lambda: layer.step(*events),
+        "again": lambda: layer.step(*events),
+        "odds": lambda: layer.step_analog(*events, seed=1),
+        "weights": layer.get_weights,
+        "state": layer.get_state_dict,
+        "reset": layer.reset,
+    }.items():
+        try:
+            call()
+        except Exception as failure:
+            answers[name] = [type(failure).__name__, str(failure).partition(" or ")[0]]
+    rule.step(True, False)
+    answers["rule"] = rule.weight
 print(json.dumps(answers))
 """
 
@@ -93,6 +118,33 @@ def test_a_layer_refuses_a_wrong_step_and_stays_as_it_was(
         with pytest.raises(ValueError, match=match):
             layer.step(*event)
         assert layer.get_state_dict() == before
+
+
+def test_a_layer_refuses_a_byte_that_is_no_boolean(learning: ModuleType) -> None:
+    """Numpy takes a buffer as booleans without a look at its bytes; the library looks."""
+    wrong, right = np.frombuffer(b"\x01\x02\x00", dtype=np.bool_), [True, False, True]
+    with learning.RustRuleLayer(3) as layer:
+        before = layer.get_state_dict()
+        for pre, post in ((wrong, right), (right, wrong)):
+            with pytest.raises(ValueError, match="refused the arguments of step_rule_layer"):
+                layer.step(pre, post, [0.0] * 3)
+        assert layer.get_state_dict() == before
+
+
+def test_a_failure_inside_the_library_leaves_the_interpreter_alive() -> None:
+    """The layer says that it failed, from then on in every call, and another object goes on."""
+    inside = "libautonomous_learning failed in "
+    assert run_in_installation(
+        REPOSITORY / "src", NO_THREADS, environment={"RUST_MIN_STACK": str(1 << 47)}
+    ) == {
+        "step": ["RuntimeError", f"{inside}step_rule_layer"],
+        "again": ["RuntimeError", f"{inside}step_rule_layer"],
+        "odds": ["RuntimeError", f"{inside}step_rule_layer_analog"],
+        "weights": ["RuntimeError", f"{inside}get_rule_layer_weights"],
+        "state": ["RuntimeError", "Rust rule-layer state size query failed"],
+        "reset": ["RuntimeError", f"{inside}reset_rule_layer"],
+        "rule": 0.25,
+    }
 
 
 @pytest.mark.parametrize(

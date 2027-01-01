@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Commercial license available
-// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+// © Code 2020–2027 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Go Cgo bridge for autonomous_learning Rust C-FFI
@@ -14,20 +14,22 @@ package autonomous_learning
 // #include <stdbool.h>
 // #include <stdint.h>
 //
+// uint32_t learning_abi_version(void);
+//
 // void* create_rule(uint32_t rule_type, float weight, float param_a, float param_b);
-// void step_rule(void* ptr, bool pre_spike, bool post_spike, float reward, float dt);
+// uint32_t step_rule(void* ptr, bool pre_spike, bool post_spike, float reward, float dt);
 // float get_rule_weight(void* ptr);
-// void reset_rule(void* ptr);
-// void destroy_rule(void* ptr);
+// uint32_t reset_rule(void* ptr);
+// uint32_t destroy_rule(void* ptr);
 //
 // void* create_learner(float threshold, float target_rate, float weight);
-// void step_learner(void* ptr, bool fired, bool pre_spike, float global_reward, float dt);
-// void destroy_learner(void* ptr);
+// uint32_t step_learner(void* ptr, bool fired, bool pre_spike, float global_reward, float dt);
+// uint32_t destroy_learner(void* ptr);
 //
 // void* create_rule_layer(size_t count, uint32_t rule_type, float weight, float param_a, float param_b);
-// void step_rule_layer(void* layer_ptr, const bool* pre_spikes, const bool* post_spikes, const float* rewards, float dt);
-// void get_rule_layer_weights(const void* layer_ptr, float* out_weights);
-// void destroy_rule_layer(void* layer_ptr);
+// uint32_t step_rule_layer(void* layer_ptr, const uint8_t* pre_spikes, const uint8_t* post_spikes, const float* rewards, float dt);
+// uint32_t get_rule_layer_weights(const void* layer_ptr, float* out_weights);
+// uint32_t destroy_rule_layer(void* layer_ptr);
 import "C"
 import (
 	"errors"
@@ -47,6 +49,9 @@ const (
 // DefaultDt matches the Python bridge default timestep for one-step helpers.
 const DefaultDt float32 = 0.001
 
+// abiVersion is the version of the C interface that the declarations above describe.
+const abiVersion = 2
+
 var (
 	// ErrClosed reports use of a nil or already destroyed native handle.
 	ErrClosed = errors.New("autonomous-learning handle is closed")
@@ -56,7 +61,29 @@ var (
 	ErrInvalidReward = errors.New("learning reward must be finite")
 	// ErrLengthMismatch reports buffers that do not match the layer count.
 	ErrLengthMismatch = errors.New("learning-layer slice size mismatch")
+	// ErrRefused reports arguments that the library did not take. Nothing has changed then.
+	ErrRefused = errors.New("autonomous-learning library refused the arguments")
+	// ErrFailed reports a failure inside the library, in this call or an earlier one on the same
+	// object. A rule is of use again after Reset; every object can be destroyed.
+	ErrFailed = errors.New("autonomous-learning library failed on this object")
 )
+
+// done turns the status of a library function into an error.
+func done(status C.uint32_t) error {
+	switch status {
+	case 0:
+		return nil
+	case 1:
+		return ErrRefused
+	default:
+		return fmt.Errorf("%w: status %d", ErrFailed, uint32(status))
+	}
+}
+
+// compatible reports whether the library answers with a status, as this package expects.
+func compatible() bool {
+	return C.learning_abi_version() == abiVersion
+}
 
 func finite(value float32) bool {
 	converted := float64(value)
@@ -92,7 +119,7 @@ type PlasticityRule struct {
 
 // NewPlasticityRule creates a new rule instance safely.
 func NewPlasticityRule(ruleType uint32, weight, paramA, paramB float32) *PlasticityRule {
-	if !validRuleType(ruleType) || !validWeight(weight) || !finite(paramA) || paramA < 0 || !finite(paramB) || paramB < 0 {
+	if !compatible() || !validRuleType(ruleType) || !validWeight(weight) || !finite(paramA) || paramA < 0 || !finite(paramB) || paramB < 0 {
 		return nil
 	}
 	ptr := C.create_rule(C.uint32_t(ruleType), C.float(weight), C.float(paramA), C.float(paramB))
@@ -118,16 +145,19 @@ func (r *PlasticityRule) StepDt(preSpike, postSpike bool, reward, dt float32) er
 	if err := validateTimestep(dt); err != nil {
 		return err
 	}
-	C.step_rule(r.ptr, C.bool(preSpike), C.bool(postSpike), C.float(reward), C.float(dt))
-	return nil
+	return done(C.step_rule(r.ptr, C.bool(preSpike), C.bool(postSpike), C.float(reward), C.float(dt)))
 }
 
-// TryWeight gets the current computed weight or reports a closed handle.
+// TryWeight gets the current computed weight or reports a closed handle or a failed rule.
 func (r *PlasticityRule) TryWeight() (float32, error) {
 	if r == nil || r.ptr == nil {
 		return 0, ErrClosed
 	}
-	return float32(C.get_rule_weight(r.ptr)), nil
+	weight := float32(C.get_rule_weight(r.ptr))
+	if !finite(weight) {
+		return 0, ErrFailed
+	}
+	return weight, nil
 }
 
 // Weight gets the current computed weight, panicking only for legacy callers
@@ -145,8 +175,7 @@ func (r *PlasticityRule) Reset() error {
 	if r == nil || r.ptr == nil {
 		return ErrClosed
 	}
-	C.reset_rule(r.ptr)
-	return nil
+	return done(C.reset_rule(r.ptr))
 }
 
 // Destroy frees the memory on the Rust side.
@@ -164,7 +193,7 @@ type EligentLearner struct {
 
 // NewEligentLearner creates a new learner instance safely.
 func NewEligentLearner(threshold, targetRate, weight float32) *EligentLearner {
-	if !finite(threshold) || threshold <= 0 || !finite(targetRate) || targetRate < 0 || !validWeight(weight) {
+	if !compatible() || !finite(threshold) || threshold <= 0 || !finite(targetRate) || targetRate < 0 || !validWeight(weight) {
 		return nil
 	}
 	ptr := C.create_learner(C.float(threshold), C.float(targetRate), C.float(weight))
@@ -190,8 +219,7 @@ func (l *EligentLearner) StepDt(fired, preSpike bool, globalReward, dt float32) 
 	if err := validateTimestep(dt); err != nil {
 		return err
 	}
-	C.step_learner(l.ptr, C.bool(fired), C.bool(preSpike), C.float(globalReward), C.float(dt))
-	return nil
+	return done(C.step_learner(l.ptr, C.bool(fired), C.bool(preSpike), C.float(globalReward), C.float(dt)))
 }
 
 // Destroy frees the memory on the Rust side.
@@ -210,7 +238,7 @@ type RuleLayer struct {
 
 // NewRuleLayer creates an array of rules natively.
 func NewRuleLayer(count int, ruleType uint32, weight, paramA, paramB float32) *RuleLayer {
-	if count <= 0 || uint64(count) > uint64(^uint32(0)) || !validRuleType(ruleType) || !validWeight(weight) || !finite(paramA) || paramA < 0 || !finite(paramB) || paramB < 0 {
+	if !compatible() || count <= 0 || uint64(count) > uint64(^uint32(0)) || !validRuleType(ruleType) || !validWeight(weight) || !finite(paramA) || paramA < 0 || !finite(paramB) || paramB < 0 {
 		return nil
 	}
 	ptr := C.create_rule_layer(C.size_t(count), C.uint32_t(ruleType), C.float(weight), C.float(paramA), C.float(paramB))
@@ -248,26 +276,24 @@ func (l *RuleLayer) StepDt(preSpikes, postSpikes []bool, rewards []float32, dt f
 			return err
 		}
 	}
-	C.step_rule_layer(
+	return done(C.step_rule_layer(
 		l.ptr,
-		(*C.bool)(unsafe.Pointer(&preSpikes[0])),
-		(*C.bool)(unsafe.Pointer(&postSpikes[0])),
+		(*C.uint8_t)(unsafe.Pointer(&preSpikes[0])),
+		(*C.uint8_t)(unsafe.Pointer(&postSpikes[0])),
 		(*C.float)(unsafe.Pointer(&rewards[0])),
 		C.float(dt),
-	)
-	return nil
+	))
 }
 
-// TryGetWeights retrieves all concurrent weights or reports a closed handle.
+// TryGetWeights retrieves all concurrent weights or reports a closed handle or a failed layer.
 func (l *RuleLayer) TryGetWeights() ([]float32, error) {
 	if l == nil || l.ptr == nil {
 		return nil, ErrClosed
 	}
 	out := make([]float32, l.count)
-	C.get_rule_layer_weights(
-		l.ptr,
-		(*C.float)(unsafe.Pointer(&out[0])),
-	)
+	if err := done(C.get_rule_layer_weights(l.ptr, (*C.float)(unsafe.Pointer(&out[0])))); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 

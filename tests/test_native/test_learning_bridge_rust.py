@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Tests of the scalar learning rules in the compiled library
@@ -18,7 +18,7 @@ from types import ModuleType
 
 import numpy as np
 import pytest
-from learning_bridge_support import NOTHING, faulty_library
+from learning_bridge_support import NOTHING, STATUS_ONLY, faulty_library
 
 Beside = Callable[[Path | None], ModuleType]
 
@@ -27,11 +27,12 @@ LISTENING = """
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <stdbool.h>
+#include <stdint.h>
 static float seen[4];
-typedef void (*step)(void *, bool, bool, float, float);
-void step_learner(void *learner, bool fired, bool pre, float reward, float dt) {
+typedef uint32_t (*step)(void *, bool, bool, float, float);
+uint32_t step_learner(void *learner, bool fired, bool pre, float reward, float dt) {
     seen[0] = fired; seen[1] = pre; seen[2] = reward; seen[3] = dt;
-    ((step)dlsym(RTLD_NEXT, "step_learner"))(learner, fired, pre, reward, dt);
+    return ((step)dlsym(RTLD_NEXT, "step_learner"))(learner, fired, pre, reward, dt);
 }
 const float *last_step(void) { return seen; }
 """
@@ -180,6 +181,52 @@ def test_a_rule_refuses_wrong_steps_and_stays_as_it_was(learning: ModuleType) ->
                 call()
         rule.step(False, True, dt=2.0)
         assert rule.weight == pytest.approx(0.5 + 0.1 * math.exp(-0.1), abs=1e-6)
+
+
+def test_a_batch_with_a_byte_that_is_no_boolean_is_refused(learning: ModuleType) -> None:
+    """Numpy takes a buffer as booleans without a look at its bytes; the library looks."""
+    wrong = np.frombuffer(b"\x01\x02", dtype=np.bool_)
+    right = [False, True]
+    with learning.RustPlasticityRule(weight=0.5, param_a=0.1) as rule:
+        for pre, post in ((wrong, right), (right, wrong)):
+            with pytest.raises(ValueError, match="refused the arguments of step_rule_batched"):
+                rule.step_batched(pre, post, [0.0, 0.0], dt=2.0)
+        rule.step(False, True, dt=2.0)
+        assert rule.weight == 0.5
+    with learning.RustEligentLearner() as learner:
+        for fired, pre in ((wrong, right), (right, wrong)):
+            with pytest.raises(ValueError, match="refused the arguments of step_learner_batched"):
+                learner.step_batched(fired, pre, [0.0, 0.0], dt=2.0)
+
+
+@pytest.mark.parametrize(
+    ("status", "refusal", "match"),
+    [
+        (1, ValueError, "refused the arguments of {}"),
+        (2, RuntimeError, "failed in {} or in an earlier call on the same object"),
+    ],
+)
+def test_a_call_that_did_no_work_is_reported(
+    learning_with: Beside,
+    learning_library: Path,
+    tmp_path: Path,
+    status: int,
+    refusal: type[Exception],
+    match: str,
+) -> None:
+    """What the library answers instead of 0 becomes an error with the name of the function."""
+    fault = f"#define STATUS {status}\n{STATUS_ONLY}"
+    bridge = learning_with(faulty_library(learning_library, tmp_path, fault))
+    with bridge.RustPlasticityRule() as rule, bridge.RustEligentLearner() as learner:
+        for name, call in (
+            ("step_rule", lambda: rule.step(True, True)),
+            ("reset_rule", rule.reset),
+            ("step_learner", lambda: learner.step(True, True)),
+        ):
+            with pytest.raises(refusal, match=match.format(name)):
+                call()
+        with pytest.raises(RuntimeError, match="failed in get_rule_weight"):
+            _ = rule.weight
 
 
 def test_a_learner_hands_its_step_to_the_library_in_order(

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Commercial license available
-// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+// © Code 2020–2027 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Autonomous learning WGPU backend
@@ -444,7 +444,16 @@ impl WgpuRuleLayer {
         self.seed_offset = seed;
     }
 
-    pub fn step(&mut self, pre_probs: &[f32], post_probs: &[f32], rewards: &[f32], dt: f32) {
+    /// Advance every rule by one step.
+    ///
+    /// The answer is `false` when an argument was refused; nothing has changed then.
+    pub fn step(
+        &mut self,
+        pre_probs: &[f32],
+        post_probs: &[f32],
+        rewards: &[f32],
+        dt: f32,
+    ) -> bool {
         let count = self.count as usize;
         let invalid_prob = |value: &f32| !value.is_finite() || !(0.0..=1.0).contains(value);
         if !dt.is_finite()
@@ -456,7 +465,7 @@ impl WgpuRuleLayer {
             || post_probs.iter().any(invalid_prob)
             || rewards.iter().any(|reward| !reward.is_finite())
         {
-            return;
+            return false;
         }
         self.queue
             .write_buffer(&self.pre_probs_buf, 0, bytemuck::cast_slice(pre_probs));
@@ -514,6 +523,7 @@ impl WgpuRuleLayer {
 
         // Wait for execution to finish
         let _ = self.device.poll(wgpu::PollType::wait_indefinitely());
+        true
     }
 
     /// Zero the plasticity traces without changing the learned weights.

@@ -41,6 +41,13 @@ non-positive timesteps. The library computes with 32-bit numbers, so a number
 that would become infinite or a timestep that would become zero there is
 rejected by name as well.
 
+A step, reset or reading that fails inside the library raises a `RuntimeError`
+that names the function, and the interpreter goes on. The object may be half
+advanced then, so it refuses every further call until `reset()`, or
+`load_state_dict()` for a `RustRuleLayer`. A Boolean array over foreign memory
+whose bytes are neither 0 nor 1 is rejected with a `ValueError` before any rule
+moves.
+
 Use `RustRuleLayer` for an equal-length vector updated by Rayon and
 `RustWgpuRuleLayer` for the optional WGPU backend. Both expose `get_weights()`,
 `reset()`, explicit `close()`, and context-manager ownership. After `close()`
@@ -106,7 +113,8 @@ if err != nil {
 
 Go constructors return `nil` for invalid configurations. Step/reset methods
 return sentinel-compatible errors for closed handles, invalid timesteps,
-non-finite rewards, and length mismatches. `TryWeight()` and
+non-finite rewards, and length mismatches, `ErrRefused` for arguments that the
+library itself did not take, and `ErrFailed` after a failure inside it. `TryWeight()` and
 `TryGetWeights()` are the non-panicking read APIs; `Weight()` and
 `GetWeights()` retain legacy panic semantics only for already-closed handles.
 Explicit `Destroy()` prevents live native objects from leaking.
@@ -128,7 +136,9 @@ LearningBridgeAccel.destroy_rule(rule)
 Set `SC_NEUROCORE_LIB_PATH` before Julia starts to select the same exact
 artefact used by Python and Go. Julia rejects invalid configuration domains,
 null construction, closed handles, non-finite values, non-positive timesteps,
-and unequal or empty batch vectors.
+and unequal or empty batch vectors. A step that the library refuses raises an
+`ArgumentError`, and a failure inside the library raises an error that names the
+function.
 
 ## Hardware Notes
 

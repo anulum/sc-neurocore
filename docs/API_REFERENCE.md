@@ -232,6 +232,21 @@ Return whether the loaded library exposes ``name``.
 ### Function `require_symbol(name)`
 Return a typed dynamic symbol or raise for an incompatible library.
 
+### Function `failure(name, status)`
+Return the error for a function that did not do its work.
+
+Parameters
+----------
+name : str
+    The function of the library.
+status : int
+    What it answered instead of 0.
+
+Returns
+-------
+Exception
+    ``ValueError`` for arguments that the library refused, otherwise ``RuntimeError``.
+
 ### Function `destroy_noexcept(symbol, pointer)`
 Destroy a native handle without leaking exceptions from finalizers.
 

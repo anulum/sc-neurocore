@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Julia autonomous-learning parity tests
@@ -46,6 +46,22 @@ try
 catch error
     println(error isa DimensionMismatch ? "SAFE_BATCH_REJECTED" : "WRONG_BATCH_ERROR")
 end
+
+# Memory that another program filled: a byte that is no Bool, in an array that says it is one.
+learner = LearningBridgeAccel.RustEligentLearner()
+memory = UInt8[0x02]
+unclear = unsafe_wrap(Array, Ptr{Bool}(pointer(memory)), 1)
+for (object, name) in ((rule, "step_rule_batched"), (learner, "step_learner_batched"))
+    try
+        GC.@preserve memory LearningBridgeAccel.step_batched(
+            object, unclear, Bool[true], Float32[0.0]
+        )
+        println("UNSAFE_BATCH_ACCEPTED")
+    catch error
+        println(error isa ArgumentError && occursin(name, error.msg) ? "UNCLEAR_BYTE_REJECTED" : "WRONG_BATCH_ERROR")
+    end
+end
+LearningBridgeAccel.destroy_learner(learner)
 
 println(LearningBridgeAccel.weight(rule))
 LearningBridgeAccel.destroy_rule(rule)
@@ -150,5 +166,7 @@ def test_julia_python_learning_parity() -> None:
     rule = RustPlasticityRule(rule_type=RULE_STDP, weight=0.5, param_a=0.1, param_b=0.05)
     rule.step(True, False)
     rule.step(False, True)
-    julia_weight = _julia_weight(_run_julia())
+    answer = _run_julia()
+    julia_weight = _julia_weight(answer)
+    assert answer.stdout.splitlines().count("UNCLEAR_BYTE_REJECTED") == 2
     assert math.isclose(rule.weight, julia_weight, rel_tol=1e-5)

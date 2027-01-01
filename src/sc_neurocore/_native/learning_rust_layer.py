@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Rayon autonomous-learning layer wrapper
@@ -208,13 +208,14 @@ class RustRuleLayer(_NativeOwner):
         pre = as_bool_vector(pre_spikes, name="pre_spikes", length=self._count)
         post = as_bool_vector(post_spikes, name="post_spikes", length=self._count)
         reward = as_float_vector(rewards, name="rewards", length=self._count)
-        runtime.require_symbol("step_rule_layer")(
+        if status := runtime.require_symbol("step_rule_layer")(
             self._handle,
-            pre.ctypes.data_as(ct.POINTER(ct.c_bool)),
-            post.ctypes.data_as(ct.POINTER(ct.c_bool)),
+            pre.ctypes.data_as(ct.POINTER(ct.c_uint8)),
+            post.ctypes.data_as(ct.POINTER(ct.c_uint8)),
             reward.ctypes.data_as(ct.POINTER(ct.c_float)),
             ct.c_float(require_positive_float(name="dt", value=dt)),
-        )
+        ):
+            raise runtime.failure("step_rule_layer", status)
 
     def step_analog(
         self,
@@ -244,22 +245,24 @@ class RustRuleLayer(_NativeOwner):
             # For a fixed base, the bijective finaliser maps every counter to
             # a distinct u64 batch seed until counter wraparound (2**64 steps).
             actual_seed = self._mix_u64(base_seed ^ self._analog_seed_counter)
-        runtime.require_symbol("step_rule_layer_analog")(
+        if status := runtime.require_symbol("step_rule_layer_analog")(
             self._handle,
             pre.ctypes.data_as(ct.POINTER(ct.c_float)),
             post.ctypes.data_as(ct.POINTER(ct.c_float)),
             reward.ctypes.data_as(ct.POINTER(ct.c_float)),
             ct.c_uint64(actual_seed),
             ct.c_float(step_dt),
-        )
+        ):
+            raise runtime.failure("step_rule_layer_analog", status)
         self._analog_seed_counter = (self._analog_seed_counter + 1) & MAX_U64
 
     def get_weights(self) -> np.ndarray[Any, Any]:
         """Return a detached copy of every native rule weight."""
         result = np.empty(self._count, dtype=np.float32)
-        runtime.require_symbol("get_rule_layer_weights")(
+        if status := runtime.require_symbol("get_rule_layer_weights")(
             self._handle, result.ctypes.data_as(ct.POINTER(ct.c_float))
-        )
+        ):
+            raise runtime.failure("get_rule_layer_weights", status)
         return result
 
     def save(self, path: str) -> bool:
@@ -276,4 +279,5 @@ class RustRuleLayer(_NativeOwner):
 
     def reset(self) -> None:
         """Clear every rule trace while preserving learned weights."""
-        runtime.require_symbol("reset_rule_layer")(self._handle)
+        if status := runtime.require_symbol("reset_rule_layer")(self._handle):
+            raise runtime.failure("reset_rule_layer", status)

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Commercial license available
-// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+// © Code 2020–2027 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Go Cgo bridge test for autonomous_learning Rust C-FFI
@@ -11,8 +11,16 @@ package autonomous_learning
 import (
 	"errors"
 	"math"
+	"os"
+	"os/exec"
+	"strings"
 	"testing"
+	"unsafe"
 )
+
+// withoutThreads names the variable that tells a run of this test program to be the inner one of
+// TestLayerThatFailsInside.
+const withoutThreads = "AUTONOMOUS_LEARNING_TEST_WITHOUT_THREADS"
 
 func requirePanic(t *testing.T, operation func()) {
 	t.Helper()
@@ -192,4 +200,49 @@ func TestLayerRejectsShortAndInvalidBuffers(t *testing.T) {
 		t.Fatalf("expected closed handle error, got %v", err)
 	}
 	requirePanic(t, func() { layer.GetWeights() })
+}
+
+// TestLayerRefusesAByteThatIsNoBool hands over memory that says bool and holds a 2. It skips without
+// the library.
+func TestLayerRefusesAByteThatIsNoBool(t *testing.T) {
+	layer := NewRuleLayer(1, RuleStdp, 0.5, 0.1, 0.05)
+	if layer == nil {
+		t.Skip("C-FFI Library not found, skipping integration test.")
+	}
+	defer layer.Destroy()
+	memory := []byte{2}
+	unclear := unsafe.Slice((*bool)(unsafe.Pointer(&memory[0])), 1)
+	if err := layer.Step(unclear, []bool{true}, []float32{0}); !errors.Is(err, ErrRefused) {
+		t.Fatalf("expected refused arguments, got %v", err)
+	}
+	if weights, err := layer.TryGetWeights(); err != nil || weights[0] != 0.5 {
+		t.Fatalf("expected the weight as it was, got %v and %v", weights, err)
+	}
+}
+
+// TestLayerThatFailsInside runs this program once more where the library can start no thread. The
+// layer reports the failure in every call from then on, and the program lives.
+func TestLayerThatFailsInside(t *testing.T) {
+	if os.Getenv(withoutThreads) == "" {
+		inner := exec.Command(os.Args[0], "-test.run=^TestLayerThatFailsInside$", "-test.v")
+		inner.Env = append(os.Environ(), withoutThreads+"=1", "RUST_MIN_STACK=140737488355328")
+		output, err := inner.CombinedOutput()
+		if err != nil || !strings.Contains(string(output), "--- PASS: TestLayerThatFailsInside") {
+			t.Fatalf("the inner program ended with %v:\n%s", err, output)
+		}
+		return
+	}
+	layer := NewRuleLayer(1, RuleStdp, 0.5, 0.1, 0.05)
+	if layer == nil {
+		t.Fatal("no layer")
+	}
+	defer layer.Destroy()
+	for range 2 {
+		if err := layer.Step([]bool{true}, []bool{true}, []float32{0}); !errors.Is(err, ErrFailed) {
+			t.Fatalf("expected a failure inside the library, got %v", err)
+		}
+	}
+	if _, err := layer.TryGetWeights(); !errors.Is(err, ErrFailed) {
+		t.Fatalf("expected a failed layer, got %v", err)
+	}
 }

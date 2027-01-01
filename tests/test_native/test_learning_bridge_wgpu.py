@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Tests of the graphics-processor rule layer in the compiled library
@@ -24,6 +24,7 @@ import pytest
 from learning_bridge_support import (
     NO_WEIGHTS_TAKEN,
     SOFTWARE_VARIABLE,
+    STATUS_ONLY,
     faulty_library,
     library_without,
 )
@@ -216,6 +217,37 @@ def test_weights_that_the_library_does_not_take_are_reported(
     refused = pytest.raises(RuntimeError, match="WGPU weight restoration failed")
     with bridge.RustWgpuRuleLayer(3) as layer, refused:
         layer.load_state_dict({"weights": [0.1, 0.2, 0.3]})
+
+
+@pytest.mark.parametrize(
+    ("status", "refusal", "match"),
+    [
+        (1, ValueError, "refused the arguments of {}"),
+        (2, RuntimeError, "failed in {} or in an earlier call on the same object"),
+        (3, RuntimeError, "the graphics adapter gave no weights for {}"),
+    ],
+)
+def test_a_call_that_did_no_work_is_reported(
+    learning_with: Beside,
+    learning_library: Path,
+    tmp_path: Path,
+    status: int,
+    refusal: type[Exception],
+    match: str,
+) -> None:
+    """No step, seed, reset or copy of the weights is taken for granted."""
+    fault = f"#define STATUS {status}\n{STATUS_ONLY}"
+    bridge = learning_with(faulty_library(learning_library, tmp_path, fault))
+    zeros = [0.0] * 3
+    with bridge.RustWgpuRuleLayer(3) as layer:
+        for name, call in (
+            ("step_wgpu_layer", lambda: layer.step(zeros, zeros)),
+            ("set_wgpu_layer_seed", lambda: layer.step_analog(zeros, zeros, zeros, seed=1)),
+            ("get_wgpu_weights", layer.get_weights),
+            ("reset_wgpu_layer", layer.reset),
+        ):
+            with pytest.raises(refusal, match=match.format(name)):
+                call()
 
 
 def test_a_software_driver_is_taken_only_when_it_is_asked_for(learning_library: Path) -> None:

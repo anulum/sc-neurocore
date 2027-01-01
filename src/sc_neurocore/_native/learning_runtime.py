@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Autonomous-learning dynamic-library runtime
@@ -23,6 +23,11 @@ _HAS_LEARNING = False
 _lib: ct.CDLL | None = None
 _DETERMINISTIC_SEED: int | None = None
 _LOAD_LOCK = RLock()
+
+#: What a function without a value answers; 0 means that it did its work.
+STATUS_REFUSED = 1
+STATUS_PANICKED = 2
+STATUS_UNAVAILABLE = 3
 
 
 class OnlineO1SnapshotFFI(ct.Structure):
@@ -66,50 +71,58 @@ def _bind_optional(lib: ct.CDLL, name: str, arguments: list[Any], result: Any) -
     function.restype = result
 
 
+def _status_type(lib: ct.CDLL) -> Any:
+    """Return the type of a status, or ``None`` for an older library that answers nothing."""
+    return ct.c_uint32 if hasattr(lib, "learning_abi_version") else None
+
+
 def _bind_rule_api(lib: ct.CDLL) -> None:
     """Attach ctypes signatures for scalar and batched rule functions."""
+    status = _status_type(lib)
     lib.create_rule.argtypes = [ct.c_uint32, ct.c_float, ct.c_float, ct.c_float]
     lib.create_rule.restype = ct.c_void_p
     lib.step_rule.argtypes = [ct.c_void_p, ct.c_bool, ct.c_bool, ct.c_float, ct.c_float]
-    lib.step_rule.restype = None
+    lib.step_rule.restype = status
     lib.get_rule_weight.argtypes = [ct.c_void_p]
     lib.get_rule_weight.restype = ct.c_float
     lib.reset_rule.argtypes = [ct.c_void_p]
-    lib.reset_rule.restype = None
+    lib.reset_rule.restype = status
     lib.destroy_rule.argtypes = [ct.c_void_p]
-    lib.destroy_rule.restype = None
+    lib.destroy_rule.restype = status
     lib.step_rule_batched.argtypes = [
         ct.c_void_p,
-        ct.POINTER(ct.c_bool),
-        ct.POINTER(ct.c_bool),
+        ct.POINTER(ct.c_uint8),
+        ct.POINTER(ct.c_uint8),
         ct.POINTER(ct.c_float),
         ct.c_size_t,
         ct.c_float,
     ]
-    lib.step_rule_batched.restype = None
+    lib.step_rule_batched.restype = status
 
 
 def _bind_learner_api(lib: ct.CDLL) -> None:
     """Attach ctypes signatures for the legacy ELIGENT learner."""
+    status = _status_type(lib)
     lib.create_learner.argtypes = [ct.c_float, ct.c_float, ct.c_float]
     lib.create_learner.restype = ct.c_void_p
     lib.step_learner.argtypes = [ct.c_void_p, ct.c_bool, ct.c_bool, ct.c_float, ct.c_float]
-    lib.step_learner.restype = None
+    lib.step_learner.restype = status
     lib.destroy_learner.argtypes = [ct.c_void_p]
-    lib.destroy_learner.restype = None
+    lib.destroy_learner.restype = status
     lib.step_learner_batched.argtypes = [
         ct.c_void_p,
-        ct.POINTER(ct.c_bool),
-        ct.POINTER(ct.c_bool),
+        ct.POINTER(ct.c_uint8),
+        ct.POINTER(ct.c_uint8),
         ct.POINTER(ct.c_float),
         ct.c_size_t,
         ct.c_float,
     ]
-    lib.step_learner_batched.restype = None
+    lib.step_learner_batched.restype = status
 
 
 def _bind_layer_api(lib: ct.CDLL) -> None:
     """Attach ctypes signatures for Rayon layers and state transport."""
+    status = _status_type(lib)
     lib.create_rule_layer.argtypes = [
         ct.c_size_t,
         ct.c_uint32,
@@ -120,12 +133,12 @@ def _bind_layer_api(lib: ct.CDLL) -> None:
     lib.create_rule_layer.restype = ct.c_void_p
     lib.step_rule_layer.argtypes = [
         ct.c_void_p,
-        ct.POINTER(ct.c_bool),
-        ct.POINTER(ct.c_bool),
+        ct.POINTER(ct.c_uint8),
+        ct.POINTER(ct.c_uint8),
         ct.POINTER(ct.c_float),
         ct.c_float,
     ]
-    lib.step_rule_layer.restype = None
+    lib.step_rule_layer.restype = status
     lib.step_rule_layer_analog.argtypes = [
         ct.c_void_p,
         ct.POINTER(ct.c_float),
@@ -134,13 +147,13 @@ def _bind_layer_api(lib: ct.CDLL) -> None:
         ct.c_uint64,
         ct.c_float,
     ]
-    lib.step_rule_layer_analog.restype = None
+    lib.step_rule_layer_analog.restype = status
     lib.get_rule_layer_weights.argtypes = [ct.c_void_p, ct.POINTER(ct.c_float)]
-    lib.get_rule_layer_weights.restype = None
+    lib.get_rule_layer_weights.restype = status
     lib.destroy_rule_layer.argtypes = [ct.c_void_p]
-    lib.destroy_rule_layer.restype = None
+    lib.destroy_rule_layer.restype = status
     lib.reset_rule_layer.argtypes = [ct.c_void_p]
-    lib.reset_rule_layer.restype = None
+    lib.reset_rule_layer.restype = status
     lib.save_rule_layer_batched.argtypes = [ct.c_void_p, ct.c_char_p]
     lib.save_rule_layer_batched.restype = ct.c_bool
     lib.load_rule_layer_batched.argtypes = [ct.c_void_p, ct.c_char_p]
@@ -161,6 +174,7 @@ def _bind_layer_api(lib: ct.CDLL) -> None:
 
 def _bind_wgpu_api(lib: ct.CDLL) -> None:
     """Attach ctypes signatures for the optional WGPU implementation."""
+    status = _status_type(lib)
     lib.create_wgpu_layer.argtypes = [
         ct.c_size_t,
         ct.c_uint32,
@@ -179,15 +193,15 @@ def _bind_wgpu_api(lib: ct.CDLL) -> None:
         ct.POINTER(ct.c_float),
         ct.c_float,
     ]
-    lib.step_wgpu_layer.restype = None
+    lib.step_wgpu_layer.restype = status
     lib.get_wgpu_weights.argtypes = [ct.c_void_p, ct.POINTER(ct.c_float)]
-    lib.get_wgpu_weights.restype = None
+    lib.get_wgpu_weights.restype = status
     lib.set_wgpu_layer_seed.argtypes = [ct.c_void_p, ct.c_uint32]
-    lib.set_wgpu_layer_seed.restype = None
+    lib.set_wgpu_layer_seed.restype = status
     lib.free_wgpu_layer.argtypes = [ct.c_void_p]
-    lib.free_wgpu_layer.restype = None
+    lib.free_wgpu_layer.restype = status
     lib.reset_wgpu_layer.argtypes = [ct.c_void_p]
-    lib.reset_wgpu_layer.restype = None
+    lib.reset_wgpu_layer.restype = status
     _bind_optional(lib, "wgpu_storage_bytes", [], ct.c_uint64)
     _bind_optional(
         lib,
@@ -210,7 +224,7 @@ def _bind_online_o1_api(lib: ct.CDLL) -> None:
         OnlineO1SnapshotFFI,
     )
     _bind_optional(lib, "online_o1_per_synapse_state_bits", [ct.c_void_p], ct.c_uint32)
-    _bind_optional(lib, "destroy_online_o1_synapse", [ct.c_void_p], None)
+    _bind_optional(lib, "destroy_online_o1_synapse", [ct.c_void_p], _status_type(lib))
 
 
 def _load_native_library() -> bool:
@@ -265,6 +279,31 @@ def require_symbol(name: str) -> Any:
         return getattr(lib, name)
     except AttributeError as exc:
         raise RuntimeError(f"libautonomous_learning lacks required symbol {name}") from exc
+
+
+def failure(name: str, status: int) -> Exception:
+    """Return the error for a function that did not do its work.
+
+    Parameters
+    ----------
+    name : str
+        The function of the library.
+    status : int
+        What it answered instead of 0.
+
+    Returns
+    -------
+    Exception
+        ``ValueError`` for arguments that the library refused, otherwise ``RuntimeError``.
+    """
+    if status == STATUS_REFUSED:
+        return ValueError(f"libautonomous_learning refused the arguments of {name}")
+    if status == STATUS_UNAVAILABLE:
+        return RuntimeError(f"the graphics adapter gave no weights for {name}")
+    return RuntimeError(
+        f"libautonomous_learning failed in {name} or in an earlier call on the same object; "
+        "reset or close the object"
+    )
 
 
 def destroy_noexcept(symbol: str, pointer: object) -> None:

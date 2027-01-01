@@ -2578,7 +2578,8 @@
         "src/sc_neurocore/_native/learning_torch_autograd.py",
         "src/sc_neurocore/_native/learning_validation.py",
         "src/sc_neurocore/_native/learning_wgpu.py",
-        "src/sc_neurocore/accel/go/autonomous_learning/learning_bridge.go"
+        "src/sc_neurocore/accel/go/autonomous_learning/learning_bridge.go",
+        "src/sc_neurocore/accel/julia/_native/learning_bridge.jl"
       ],
       "currency": "outdated",
       "name": "bench_learning_bridge.json"

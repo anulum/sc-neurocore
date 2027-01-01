@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Public docstring policy
@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7275
+expected_file_count = 7276
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -23631,6 +23631,10 @@ rationale = "End-to-end co-simulation of the ``sc.kuramoto_step`` IR lowering."
 [[file]]
 path = "tests/test_larter_breakspear_native_parity.py"
 rationale = "Executed Julia and Mojo parity of the Larter-Breakspear neuron and its SC identity."
+
+[[file]]
+path = "tests/test_learning/test_learning_go_parity.py"
+rationale = "Source contracts and live parity for the Go autonomous-learning bridge."
 
 [[file]]
 path = "tests/test_learning/test_learning_julia_parity.py"

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Learning-bridge architecture tests
@@ -113,6 +113,7 @@ _OWNED_DEFINITIONS: dict[str, frozenset[str]] = {
             "OnlineO1SnapshotFFI",
             "_library_path",
             "_bind_optional",
+            "_status_type",
             "_bind_rule_api",
             "_bind_learner_api",
             "_bind_layer_api",
@@ -123,6 +124,7 @@ _OWNED_DEFINITIONS: dict[str, frozenset[str]] = {
             "is_available",
             "has_symbol",
             "require_symbol",
+            "failure",
             "destroy_noexcept",
             "set_deterministic_mode",
             "deterministic_seed",

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Tests of the learning runtime beside real, damaged and older libraries
@@ -15,7 +15,7 @@ from pathlib import Path
 from types import ModuleType
 
 import pytest
-from learning_bridge_support import LIBRARY, library_without
+from learning_bridge_support import LIBRARY, STATUS_ONLY, faulty_library, library_without
 
 from tests.studio_linked_installation import REPOSITORY, run_in_installation
 
@@ -116,6 +116,23 @@ def test_an_older_library_lacks_only_its_newer_functions(
     with bridge.RustRuleLayer(3, weight=0.25) as layer:
         with pytest.raises(RuntimeError, match=f"lacks required symbol {missing}"):
             refused(bridge, layer)
+        assert layer.get_weights().tolist() == [0.25] * 3
+
+
+def test_a_library_that_answers_no_status_is_taken(
+    learning_with: Beside, learning_library: Path, tmp_path: Path
+) -> None:
+    """Such a library leaves any number behind where a status would be, and nobody reads it."""
+    older = faulty_library(
+        library_without(learning_library, tmp_path, "learning_abi_version"),
+        tmp_path,
+        f"#define STATUS 7\n{STATUS_ONLY}",
+    )
+    bridge = learning_with(older)
+    with bridge.RustPlasticityRule() as rule, bridge.RustRuleLayer(3, weight=0.25) as layer:
+        rule.step(True, True)
+        rule.reset()
+        layer.step([True] * 3, [False] * 3, [0.0] * 3)
         assert layer.get_weights().tolist() == [0.25] * 3
 
 

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — WGPU autonomous-learning wrapper
@@ -105,9 +105,10 @@ class RustWgpuRuleLayer(_NativeOwner):
 
     def _set_seed(self, seed: object) -> None:
         """Apply one validated deterministic seed to the native layer."""
-        runtime.require_symbol("set_wgpu_layer_seed")(
+        if status := runtime.require_symbol("set_wgpu_layer_seed")(
             self._handle, ct.c_uint32(require_u32_seed(name="seed", value=seed))
-        )
+        ):
+            raise runtime.failure("set_wgpu_layer_seed", status)
 
     def step(
         self,
@@ -125,13 +126,14 @@ class RustWgpuRuleLayer(_NativeOwner):
             else as_float_vector(rewards, name="rewards", length=self._count)
         )
         reward_pointer = None if reward is None else reward.ctypes.data_as(ct.POINTER(ct.c_float))
-        runtime.require_symbol("step_wgpu_layer")(
+        if status := runtime.require_symbol("step_wgpu_layer")(
             self._handle,
             pre.ctypes.data_as(ct.POINTER(ct.c_float)),
             post.ctypes.data_as(ct.POINTER(ct.c_float)),
             reward_pointer,
             ct.c_float(require_positive_float(name="dt", value=dt)),
-        )
+        ):
+            raise runtime.failure("step_wgpu_layer", status)
 
     def step_analog(
         self,
@@ -152,9 +154,10 @@ class RustWgpuRuleLayer(_NativeOwner):
     def get_weights(self) -> np.ndarray[Any, Any]:
         """Return a detached copy of all WGPU-managed weights."""
         result = np.empty(self._count, dtype=np.float32)
-        runtime.require_symbol("get_wgpu_weights")(
+        if status := runtime.require_symbol("get_wgpu_weights")(
             self._handle, result.ctypes.data_as(ct.POINTER(ct.c_float))
-        )
+        ):
+            raise runtime.failure("get_wgpu_weights", status)
         return result
 
     def get_state_dict(self) -> dict[str, Any]:
@@ -178,4 +181,5 @@ class RustWgpuRuleLayer(_NativeOwner):
 
     def reset(self) -> None:
         """Clear WGPU plasticity traces while preserving weights."""
-        runtime.require_symbol("reset_wgpu_layer")(self._handle)
+        if status := runtime.require_symbol("reset_wgpu_layer")(self._handle):
+            raise runtime.failure("reset_wgpu_layer", status)

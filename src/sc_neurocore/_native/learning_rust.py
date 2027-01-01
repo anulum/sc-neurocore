@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Scalar autonomous-learning Rust wrappers
@@ -16,6 +16,7 @@ context-manager boundaries in addition to best-effort finalisation.
 from __future__ import annotations
 
 import ctypes as ct
+import math
 from types import TracebackType
 from typing import Any, Self
 
@@ -189,13 +190,14 @@ class RustPlasticityRule(_NativeOwner):
         reward: float = 0.0,
     ) -> None:
         """Advance one scalar plasticity timestep through the Rust ABI."""
-        self._step_rule(
+        if status := self._step_rule(
             self._handle,
             require_bool(name="pre_spike", value=pre_spike),
             require_bool(name="post_spike", value=post_spike),
             ct.c_float(require_finite_float(name="reward", value=reward)),
             ct.c_float(require_positive_float(name="dt", value=dt)),
-        )
+        ):
+            raise runtime.failure("step_rule", status)
 
     def step_batched(
         self,
@@ -208,23 +210,28 @@ class RustPlasticityRule(_NativeOwner):
         pre = as_bool_vector(pre_spikes, name="pre_spikes")
         post = as_bool_vector(post_spikes, name="post_spikes", length=pre.size)
         reward = as_float_vector(rewards, name="rewards", length=pre.size)
-        runtime.require_symbol("step_rule_batched")(
+        if status := runtime.require_symbol("step_rule_batched")(
             self._handle,
-            pre.ctypes.data_as(ct.POINTER(ct.c_bool)),
-            post.ctypes.data_as(ct.POINTER(ct.c_bool)),
+            pre.ctypes.data_as(ct.POINTER(ct.c_uint8)),
+            post.ctypes.data_as(ct.POINTER(ct.c_uint8)),
             reward.ctypes.data_as(ct.POINTER(ct.c_float)),
             ct.c_size_t(pre.size),
             ct.c_float(require_positive_float(name="dt", value=dt)),
-        )
+        ):
+            raise runtime.failure("step_rule_batched", status)
 
     @property
     def weight(self) -> float:
         """Return the current Rust-managed rule weight."""
-        return float(self._get_rule_weight(self._handle))
+        weight = float(self._get_rule_weight(self._handle))
+        if math.isnan(weight):
+            raise runtime.failure("get_rule_weight", runtime.STATUS_PANICKED)
+        return weight
 
     def reset(self) -> None:
         """Clear rule traces while retaining the learned weight."""
-        self._reset_rule(self._handle)
+        if status := self._reset_rule(self._handle):
+            raise runtime.failure("reset_rule", status)
 
 
 class RustEligentLearner(_NativeOwner):
@@ -256,13 +263,14 @@ class RustEligentLearner(_NativeOwner):
         dt: float = 0.001,
     ) -> None:
         """Advance one scalar ELIGENT timestep through the Rust ABI."""
-        runtime.require_symbol("step_learner")(
+        if status := runtime.require_symbol("step_learner")(
             self._handle,
             require_bool(name="fired", value=fired),
             require_bool(name="pre_spike", value=pre_spike),
             ct.c_float(require_finite_float(name="global_reward", value=global_reward)),
             ct.c_float(require_positive_float(name="dt", value=dt)),
-        )
+        ):
+            raise runtime.failure("step_learner", status)
 
     def step_batched(
         self,
@@ -275,11 +283,12 @@ class RustEligentLearner(_NativeOwner):
         fired = as_bool_vector(fired_slice, name="fired_slice")
         pre = as_bool_vector(pre_spikes, name="pre_spikes", length=fired.size)
         reward = as_float_vector(rewards, name="rewards", length=fired.size)
-        runtime.require_symbol("step_learner_batched")(
+        if status := runtime.require_symbol("step_learner_batched")(
             self._handle,
-            fired.ctypes.data_as(ct.POINTER(ct.c_bool)),
-            pre.ctypes.data_as(ct.POINTER(ct.c_bool)),
+            fired.ctypes.data_as(ct.POINTER(ct.c_uint8)),
+            pre.ctypes.data_as(ct.POINTER(ct.c_uint8)),
             reward.ctypes.data_as(ct.POINTER(ct.c_float)),
             ct.c_size_t(fired.size),
             ct.c_float(require_positive_float(name="dt", value=dt)),
-        )
+        ):
+            raise runtime.failure("step_learner_batched", status)

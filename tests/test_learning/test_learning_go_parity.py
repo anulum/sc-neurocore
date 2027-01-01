@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Go CGO autonomous-learning parity tests
@@ -133,7 +133,7 @@ def test_go_bridge_passes_default_timestep_to_rust_ffi() -> None:
     source = GO_BRIDGE_SOURCE.read_text(encoding="utf-8")
     assert "const DefaultDt float32 = 0.001" in source
     assert (
-        "void step_rule(void* ptr, bool pre_spike, bool post_spike, float reward, float dt);"
+        "uint32_t step_rule(void* ptr, bool pre_spike, bool post_spike, float reward, float dt);"
         in source
     )
     assert (
@@ -141,11 +141,11 @@ def test_go_bridge_passes_default_timestep_to_rust_ffi() -> None:
         in source
     )
     assert (
-        "void step_learner(void* ptr, bool fired, bool pre_spike, float global_reward, float dt);"
+        "uint32_t step_learner(void* ptr, bool fired, bool pre_spike, float global_reward, float dt);"
         in source
     )
     assert (
-        "void step_rule_layer(void* layer_ptr, const bool* pre_spikes, const bool* post_spikes, const float* rewards, float dt);"
+        "uint32_t step_rule_layer(void* layer_ptr, const uint8_t* pre_spikes, const uint8_t* post_spikes, const float* rewards, float dt);"
         in source
     )
 
@@ -153,7 +153,7 @@ def test_go_bridge_passes_default_timestep_to_rust_ffi() -> None:
 def test_go_bridge_guards_native_pointer_and_slice_domains() -> None:
     """Lock zero-length, non-finite, and closed-handle checks ahead of CGO."""
     source = GO_BRIDGE_SOURCE.read_text(encoding="utf-8")
-    assert "if count <= 0" in source
+    assert "if !compatible() || count <= 0" in source
     assert "len(preSpikes) != l.count" in source
     assert "learning reward must be finite" in source
     assert "learning timestep must be finite and positive" in source
@@ -229,6 +229,7 @@ def test_run_go_script_reports_missing_toolchain(
     """Check the optional-toolchain boundary when Go is unavailable."""
 
     def missing_go(*_args: object, **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        """Answer as the system does where no Go is installed."""
         raise FileNotFoundError("go")
 
     monkeypatch.setattr(subprocess, "run", missing_go)

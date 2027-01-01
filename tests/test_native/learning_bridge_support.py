@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Learning bridges beside real, damaged and incomplete native libraries
@@ -74,6 +74,33 @@ bool set_wgpu_weights(void *layer, const float *weights, size_t count) {
     (void)layer; (void)weights; (void)count;
     return false;
 }
+"""
+
+#: Every function without a value answers with ``STATUS``, and a rule has no weight.
+STATUS_ONLY = """
+#include <math.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+float get_rule_weight(const void *rule) { (void)rule; return NAN; }
+uint32_t reset_rule(void *rule) { (void)rule; return STATUS; }
+uint32_t step_rule(void *rule, bool pre, bool post, float reward, float dt) {
+    (void)rule; (void)pre; (void)post; (void)reward; (void)dt;
+    return STATUS;
+}
+uint32_t step_learner(void *learner, bool fired, bool pre, float reward, float dt) {
+    (void)learner; (void)fired; (void)pre; (void)reward; (void)dt;
+    return STATUS;
+}
+uint32_t set_wgpu_layer_seed(void *layer, uint32_t seed) { (void)layer; (void)seed; return STATUS; }
+uint32_t step_wgpu_layer(
+    void *layer, const float *pre, const float *post, const float *rewards, float dt
+) {
+    (void)layer; (void)pre; (void)post; (void)rewards; (void)dt;
+    return STATUS;
+}
+uint32_t get_wgpu_weights(void *layer, float *out) { (void)layer; (void)out; return STATUS; }
+uint32_t reset_wgpu_layer(void *layer) { (void)layer; return STATUS; }
 """
 
 _numbers = count()

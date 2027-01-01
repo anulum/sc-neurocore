@@ -174,6 +174,28 @@ state. The legacy length-less symbol remains ABI-compatible but is not used by
 the maintained Python restore path. WGPU weights are restored through the
 length-aware `set_wgpu_weights` ABI rather than a warn-and-ignore placeholder.
 
+A function of this library without a value of its own answers with a status:
+
+| Status | Meaning | Python | Go |
+|---|---|---|---|
+| 0 | The call did its work. | returns | `nil` |
+| 1 | An argument was refused, and nothing changed. | `ValueError` | `ErrRefused` |
+| 2 | This call or an earlier one on the object failed inside the library. | `RuntimeError` | `ErrFailed` |
+| 3 | The graphics adapter returned no weights. | `RuntimeError` | not used |
+
+A Rust panic does not cross the C border, where it would end the calling
+interpreter. The library catches it, for example when the system can start no
+worker thread. An object that the call was changing may be half advanced, so
+every later call on it answers with status 2 until it is reset; it can always be
+destroyed. A failure while reading leaves the object in use. A function with a value gives its refusal value
+instead: no number for `get_rule_weight`, 0 for a size and `false` for a state.
+
+Spike arrays cross the border as bytes, and each byte has to be 0 or 1. The
+library refuses the whole batch before a rule moves when one byte is something
+else. `learning_abi_version()` returns 2 for this interface. Python still loads
+an older library, which has no such function, and then reads no status from it;
+the Go and Julia bridges need version 2.
+
 The Python import side treats optional engine submodules as optional
 accelerators. The LGSSM loader prefers `sc_neurocore_engine.world_model` and
 then checks the root extension export, so either supported wheel layout works.
