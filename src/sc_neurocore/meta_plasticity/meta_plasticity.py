@@ -240,6 +240,8 @@ class PlasticityRuleSet:
         Generation of the evolver that made the set.
     fitness : float, default=0.0
         The last fitness assigned to the set.
+    evaluated : bool, default=False
+        Whether ``fitness`` was measured with these rules.
     """
 
     stdp: STDPParams = field(default_factory=STDPParams)
@@ -248,6 +250,7 @@ class PlasticityRuleSet:
     bitstream: BitstreamParams = field(default_factory=BitstreamParams)
     generation: int = 0
     fitness: float = 0.0
+    evaluated: bool = False
 
     def to_vector(self) -> np.ndarray[Any, Any]:
         """Serialise all mutable params to a flat vector.
@@ -568,14 +571,13 @@ class RuleEvolver:
         Fitness = GCI × max(stability, 0) - 0.3 × surprise - 0.2 × rate
         penalty, with stability 1 - ``gci_std`` and the rate penalty
         |``mean_rate_hz`` - target rate| / 10 capped at 1. Missing keys read as
-        GCI 0.5, ``gci_std`` 0.1, surprise 0.0 and rate 5 Hz. Only the rule
-        set's target rate enters, so under one set of metrics the candidates
-        differ in fitness by their target rates alone.
+        GCI 0.5, ``gci_std`` 0.1, surprise 0.0 and rate 5 Hz. The metrics must
+        come from a network that ran with these rules.
 
         Parameters
         ----------
         rules : PlasticityRuleSet
-            The candidate; its ``fitness`` is set.
+            The candidate; its ``fitness`` is set and it counts as evaluated.
         metrics : Dict[str, float]
             ``gci``, ``gci_std``, ``mean_surprise`` and ``mean_rate_hz``.
 
@@ -592,6 +594,7 @@ class RuleEvolver:
 
         fitness = gci * max(stability, 0.0) - 0.3 * surprise_penalty - 0.2 * rate_pen
         rules.fitness = fitness
+        rules.evaluated = True
         return fitness
 
     def select_parents(self) -> Tuple[PlasticityRuleSet, PlasticityRuleSet]:
@@ -687,13 +690,14 @@ class RuleEvolver:
 
     @property
     def best(self) -> PlasticityRuleSet:
-        """The population's member with the highest stored fitness."""
-        return max(self.population, key=lambda r: r.fitness)
+        """The member with the highest fitness, an evaluated one when there is any."""
+        return max(self.population, key=lambda r: (r.evaluated, r.fitness))
 
     @property
     def mean_fitness(self) -> float:
-        """Mean stored fitness of the population; new children count 0.0."""
-        return float(np.mean([r.fitness for r in self.population]))
+        """Mean fitness of the evaluated members, of all when none is evaluated."""
+        measured = [r.fitness for r in self.population if r.evaluated]
+        return float(np.mean(measured or [r.fitness for r in self.population]))
 
 
 # ── Neuromodulatory State ────────────────────────────────────────────
@@ -802,11 +806,11 @@ class EngineConfig:
     meta_interval : int, default=50
         Steps between controller decisions.
     evolve_interval : int, default=500
-        Steps between evolution rounds.
+        Steps for which each rule set of the evolver is tried.
     enable_neuromodulation : bool, default=True
-        Whether each step scales the learning rate by the neuromodulators.
+        Whether the neuromodulators scale the learning rate and the time constants.
     enable_evolution : bool, default=True
-        Whether evolution rounds run.
+        Whether rule sets are tried and evolved.
     """
 
     num_neurons: int = 16
@@ -820,8 +824,11 @@ class EngineConfig:
 class MetaPlasticityEngine:
     """Top-level orchestrator for self-evolving meta-plasticity.
 
-    Steps the meta-controller, the neuromodulatory scaling of the learning
-    rate and the rule evolver on one rule set; it holds no neurons.
+    The engine holds no neurons. The caller runs a network with the parameters of
+    :meth:`effective_stdp` and the other values of ``rules``, and reports in every step how the
+    network does. The rule sets of the evolver take turns: each is active for
+    ``evolve_interval`` steps, in which the controller may change it, and its fitness follows
+    from the metrics of these steps. When all have had their turn, a new generation is made.
 
     Attributes
     ----------
@@ -840,7 +847,7 @@ class MetaPlasticityEngine:
     rule_changes : int, default=0
         Signals other than ``NO_OP`` applied.
     evolution_events : int, default=0
-        Times the evolver's best replaced the active rule set.
+        Times another rule set became active.
     performance_log : List[Dict[str, float]], default=field(default_factory=list)
         One entry per step, never trimmed.
     """
@@ -855,28 +862,96 @@ class MetaPlasticityEngine:
     evolution_events: int = 0
     performance_log: List[Dict[str, float]] = field(default_factory=list)
 
+    def __post_init__(self) -> None:
+        """Begin the turn of the first rule set."""
+        self._turn: List[Dict[str, float]] = []
+        self._turn_start = self.rules.to_vector()
+
+    def effective_stdp(self) -> STDPParams:
+        """Return the STDP parameters with which the network should learn now.
+
+        Returns
+        -------
+        STDPParams
+            The parameters of the active rules. With neuromodulation the learning rate is
+            multiplied by the ``"lr"`` factor, up to 0.1, and both time constants by the
+            ``"tau"`` factor; the rules themselves keep their values.
+        """
+        stdp = copy.copy(self.rules.stdp)
+        if self.config.enable_neuromodulation:
+            stdp.lr = min(0.1, stdp.lr * self.neuromod.modulation_factor("lr"))
+            tau = self.neuromod.modulation_factor("tau")
+            stdp.tau_plus *= tau
+            stdp.tau_minus *= tau
+        return stdp
+
+    def adopt_best(self) -> PlasticityRuleSet:
+        """Make a copy of the evolver's best rule set the active one.
+
+        Returns
+        -------
+        PlasticityRuleSet
+            The active rule set. Further steps go on with the turns when evolution is on.
+        """
+        self._activate(self.evolver.best.copy())
+        return self.rules
+
+    def _activate(self, rules: PlasticityRuleSet) -> None:
+        """Begin the turn of a rule set."""
+        self.rules = rules
+        self._turn.clear()
+        self._turn_start = rules.to_vector()
+
+    def _end_turn(self) -> bool:
+        """Evaluate the active rules, activate the next ones and tell whether a generation ended."""
+        metrics = {
+            name: float(np.mean([m[name] for m in self._turn if name in m]))
+            for name in {name for m in self._turn for name in m}
+        }
+        if "surprise" in metrics:
+            metrics.setdefault("mean_surprise", metrics["surprise"])
+        if "gci" in metrics:
+            metrics.setdefault(
+                "gci_std", float(np.std([m["gci"] for m in self._turn if "gci" in m]))
+            )
+        self.evolver.evaluate_fitness(self.rules, metrics)
+        population = self.evolver.population
+        if not any(member is self.rules for member in population):
+            population[-1] = self.rules
+        for k, member in enumerate(population):
+            # Equal rule sets need no turn of their own.
+            if not member.evaluated and np.array_equal(member.to_vector(), self._turn_start):
+                population[k] = self.rules.copy()
+        generation_ended = all(member.evaluated for member in population)
+        if generation_ended:
+            population = self.evolver.evolve()
+        waiting = [member for member in population if not member.evaluated]
+        self._activate(waiting[0] if waiting else self.evolver.best)
+        self.evolution_events += 1
+        return generation_ended
+
     def step(self, metrics: Dict[str, float]) -> Dict[str, Any]:
         """Process one timestep of meta-plasticity.
 
         1. Observe metrics
         2. Every meta_interval: run meta-controller
-        3. With neuromodulation on: update the levels and multiply the
-           learning rate by the ``"lr"`` factor (0.5 to 1.8), capped at 0.1
-           with no lower limit, so low tone shrinks it step after step
-        4. Every evolve_interval (with evolution on): give every candidate
-           this step's fitness, evolve one generation, and adopt a copy of
-           the best when its fitness exceeds the active set's
+        3. Adapt the homeostatic gain to ``mean_rate_hz``, when it is given, and
+           update the neuromodulator levels
+        4. Every evolve_interval (with evolution on): give the active rules the
+           fitness of their turn and make the next rule set active, of a new
+           generation when all have been evaluated
 
         Parameters
         ----------
         metrics : Dict[str, float]
-            The step's metrics.
+            The step's metrics, of a network that runs with the active rules: ``novelty``,
+            ``surprise``, ``gci`` and ``mean_rate_hz``.
 
         Returns
         -------
         Dict[str, Any]
-            The step number, the emitted signal names, whether evolution ran,
-            and the logged entry (learning rate, ``tau_plus``, gain, fitness).
+            The step number, the emitted signal names, whether a new generation was made, and
+            the logged entry (effective learning rate and ``tau_plus``, gain, fitness).
         """
         self.step_count += 1
         result: Dict[str, Any] = {"step": self.step_count, "signals": [], "evolved": False}
@@ -891,32 +966,28 @@ class MetaPlasticityEngine:
             self.rule_changes += sum(1 for s in signals if s.signal_type != MetaSignalType.NO_OP)
             result["signals"] = [s.signal_type.value for s in signals]
 
-        # 3. Neuromodulation
+        # 3. Homeostasis and neuromodulation
+        if "mean_rate_hz" in metrics:
+            self.rules.homeostatic.adapt(metrics["mean_rate_hz"])
         if self.config.enable_neuromodulation:
             self.neuromod.update(
                 metrics.get("novelty", 0.5),
                 metrics.get("surprise", 0.0),
                 metrics.get("gci", 0.5),
             )
-            lr_mod = self.neuromod.modulation_factor("lr")
-            self.rules.stdp.lr = min(0.1, self.rules.stdp.lr * lr_mod)
 
         # 4. Evolution
-        if self.config.enable_evolution and self.step_count % self.config.evolve_interval == 0:
-            for candidate in self.evolver.population:
-                self.evolver.evaluate_fitness(candidate, metrics)
-            self.evolver.evolve()
-            best = self.evolver.best
-            if best.fitness > self.rules.fitness:
-                self.rules = best.copy()
-                self.evolution_events += 1
-            result["evolved"] = True
+        if self.config.enable_evolution:
+            self._turn.append(metrics)
+            if self.step_count % self.config.evolve_interval == 0:
+                result["evolved"] = self._end_turn()
 
         # 5. Log
+        stdp = self.effective_stdp()
         entry = {
             "step": self.step_count,
-            "stdp_lr": self.rules.stdp.lr,
-            "stdp_tau_plus": self.rules.stdp.tau_plus,
+            "stdp_lr": stdp.lr,
+            "stdp_tau_plus": stdp.tau_plus,
             "homeostatic_gain": self.rules.homeostatic.current_gain,
             "fitness": self.rules.fitness,
         }
@@ -932,9 +1003,10 @@ class MetaPlasticityEngine:
         -------
         Dict[str, Any]
             Steps, rule changes, evolution events, the evolver's generation,
-            mean and best fitness, the learning rate, ``tau_plus`` and the
-            dopamine and serotonin levels.
+            mean and best fitness, the effective learning rate and ``tau_plus``
+            and the dopamine and serotonin levels.
         """
+        stdp = self.effective_stdp()
         return {
             "step": self.step_count,
             "rule_changes": self.rule_changes,
@@ -942,8 +1014,8 @@ class MetaPlasticityEngine:
             "evolver_generation": self.evolver.generation,
             "evolver_mean_fitness": self.evolver.mean_fitness,
             "best_fitness": self.evolver.best.fitness,
-            "current_stdp_lr": self.rules.stdp.lr,
-            "current_tau_plus": self.rules.stdp.tau_plus,
+            "current_stdp_lr": stdp.lr,
+            "current_tau_plus": stdp.tau_plus,
             "neuromod_dopamine": self.neuromod.levels[NeuromodulatorType.DOPAMINE],
             "neuromod_serotonin": self.neuromod.levels[NeuromodulatorType.SEROTONIN],
         }
@@ -1424,29 +1496,21 @@ def population_diversity(evolver: RuleEvolver) -> float:
 def inject_diversity(evolver: RuleEvolver, n_random: int = 2) -> None:
     """Replace worst individuals with fresh random rule sets.
 
-    Each new set is the default vector plus 0.1 × a Gaussian vector whose
-    first five entries are |N(0, 1)| × 10 + 1, so its STDP time constants,
-    amplitudes and learning rate grow by 0.1 or more: every new learning rate
-    is at least 0.11, above the 0.1 that :class:`RuleConstraints` allows. The
-    population is left in the order of the fitness before the replacement, the
-    new sets (fitness 0.0) in the places of the least fit.
+    Every parameter of a fresh set is the default times a log-normal factor, two thirds of the
+    factors lie between 0.6 and 1.65.
 
     Parameters
     ----------
     evolver : RuleEvolver
-        The evolver to change; its generator draws the vectors.
+        The evolver, whose population is changed.
     n_random : int, default=2
-        How many of the least fit to replace.
+        Number of members to replace.
     """
-    sorted_pop = sorted(evolver.population, key=lambda r: r.fitness)
-    for i in range(min(n_random, len(sorted_pop))):
-        v = evolver.rng.normal(0, 1, size=sorted_pop[i].vector_dim)
-        v[:5] = np.abs(v[:5]) * 10 + 1  # keep STDP params positive
-        sorted_pop[i] = PlasticityRuleSet.from_vector(
-            PlasticityRuleSet().to_vector() + v * 0.1,
-            gen=evolver.generation,
-        )
-    evolver.population = sorted_pop
+    evolver.population = sorted(evolver.population, key=lambda r: (r.evaluated, r.fitness))
+    default = PlasticityRuleSet().to_vector()
+    for i in range(min(n_random, len(evolver.population))):
+        vector = default * np.exp(evolver.rng.normal(0.0, 0.5, len(default)))
+        evolver.population[i] = PlasticityRuleSet.from_vector(vector, gen=evolver.generation)
 
 
 # ── Context-Dependent Rule Switching (Gap 8) ─────────────────────────

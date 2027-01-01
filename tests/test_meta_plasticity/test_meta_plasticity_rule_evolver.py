@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestRuleEvolver from former test_meta_plasticity.py
@@ -75,3 +75,12 @@ class TestRuleEvolver:
         for i, r in enumerate(ev.population):
             r.fitness = float(i) / 3.0
         assert 0.0 < ev.mean_fitness < 1.0
+
+    def test_children_without_a_trial_are_not_the_best(self) -> None:
+        """A measured fitness below zero counts more than the zero of a new child."""
+        ev = RuleEvolver(population_size=4, elite_count=1)
+        for surprise, member in enumerate(ev.population, start=2):
+            ev.evaluate_fitness(member, {"mean_surprise": float(surprise)})
+        ev.evolve()
+        assert ev.best.evaluated
+        assert ev.best.fitness == ev.mean_fitness < 0.0

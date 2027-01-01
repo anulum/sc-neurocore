@@ -40656,6 +40656,8 @@ generation : int, default=0
     Generation of the evolver that made the set.
 fitness : float, default=0.0
     The last fitness assigned to the set.
+evaluated : bool, default=False
+    Whether ``fitness`` was measured with these rules.
 
 - **to_vector**()
   - Serialise all mutable params to a flat vector.
@@ -40759,9 +40761,9 @@ generation : int, default=0
 - **evolve**()
   - Run one generation of evolution.
 - **best**()
-  - The population's member with the highest stored fitness.
+  - The member with the highest fitness, an evaluated one when there is any.
 - **mean_fitness**()
-  - Mean stored fitness of the population; new children count 0.0.
+  - Mean fitness of the evaluated members, of all when none is evaluated.
 
 ### Class `NeuromodulatorType`
 The four modelled neuromodulators.
@@ -40795,18 +40797,21 @@ num_neurons : int, default=16
 meta_interval : int, default=50
     Steps between controller decisions.
 evolve_interval : int, default=500
-    Steps between evolution rounds.
+    Steps for which each rule set of the evolver is tried.
 enable_neuromodulation : bool, default=True
-    Whether each step scales the learning rate by the neuromodulators.
+    Whether the neuromodulators scale the learning rate and the time constants.
 enable_evolution : bool, default=True
-    Whether evolution rounds run.
+    Whether rule sets are tried and evolved.
 
 
 ### Class `MetaPlasticityEngine`
 Top-level orchestrator for self-evolving meta-plasticity.
 
-Steps the meta-controller, the neuromodulatory scaling of the learning
-rate and the rule evolver on one rule set; it holds no neurons.
+The engine holds no neurons. The caller runs a network with the parameters of
+:meth:`effective_stdp` and the other values of ``rules``, and reports in every step how the
+network does. The rule sets of the evolver take turns: each is active for
+``evolve_interval`` steps, in which the controller may change it, and its fitness follows
+from the metrics of these steps. When all have had their turn, a new generation is made.
 
 Attributes
 ----------
@@ -40825,10 +40830,16 @@ step_count : int, default=0
 rule_changes : int, default=0
     Signals other than ``NO_OP`` applied.
 evolution_events : int, default=0
-    Times the evolver's best replaced the active rule set.
+    Times another rule set became active.
 performance_log : List&#91;Dict&#91;str, float&#93;&#93;, default=field(default_factory=list)
     One entry per step, never trimmed.
 
+- **__post_init__**()
+  - Begin the turn of the first rule set.
+- **effective_stdp**()
+  - Return the STDP parameters with which the network should learn now.
+- **adopt_best**()
+  - Make a copy of the evolver's best rule set the active one.
 - **step**(metrics)
   - Process one timestep of meta-plasticity.
 - **status**()
@@ -41087,19 +41098,15 @@ float
 ### Function `inject_diversity(evolver, n_random)`
 Replace worst individuals with fresh random rule sets.
 
-Each new set is the default vector plus 0.1 × a Gaussian vector whose
-first five entries are |N(0, 1)| × 10 + 1, so its STDP time constants,
-amplitudes and learning rate grow by 0.1 or more: every new learning rate
-is at least 0.11, above the 0.1 that :class:`RuleConstraints` allows. The
-population is left in the order of the fitness before the replacement, the
-new sets (fitness 0.0) in the places of the least fit.
+Every parameter of a fresh set is the default times a log-normal factor, two thirds of the
+factors lie between 0.6 and 1.65.
 
 Parameters
 ----------
 evolver : RuleEvolver
-    The evolver to change; its generator draws the vectors.
+    The evolver, whose population is changed.
 n_random : int, default=2
-    How many of the least fit to replace.
+    Number of members to replace.
 
 ---
 
