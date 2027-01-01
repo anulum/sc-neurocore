@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Automated Safety & Regulatory Certification Generator
@@ -15,7 +15,7 @@ import json
 import math
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 from sc_neurocore.safety_cert.standards import SILLevel
 
@@ -258,11 +258,26 @@ class ProofTestCoverage:
         return proven / len(asserts)
 
     @staticmethod
-    def dc_to_sil(dc: float) -> SILLevel:
+    def dc_to_sil(dc: float) -> Optional[SILLevel]:
         """Return the legacy DC-only screening label.
 
         Diagnostic coverage alone is insufficient to establish a SIL. This
         compatibility method is a triage heuristic, not a certification result.
+
+        Parameters
+        ----------
+        dc : float
+            Diagnostic coverage, from 0 to 1.
+
+        Returns
+        -------
+        Optional[SILLevel]
+            The label, or ``None`` below a coverage of 60 %.
+
+        Raises
+        ------
+        ValueError
+            If ``dc`` is not a number from 0 to 1.
         """
         if isinstance(dc, bool) or not isinstance(dc, int | float):
             raise ValueError("dc must be a finite value in [0, 1]")
@@ -277,7 +292,7 @@ class ProofTestCoverage:
             return SILLevel.SIL_2
         if value >= 0.60:
             return SILLevel.SIL_1
-        return SILLevel.SIL_1
+        return None
 
     @staticmethod
     def uncovered_modules(properties: List[FormalProperty], all_modules: List[str]) -> List[str]:

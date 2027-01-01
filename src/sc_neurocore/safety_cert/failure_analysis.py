@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Automated Safety & Regulatory Certification Generator
@@ -13,7 +13,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from enum import Enum
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 from sc_neurocore.safety_cert.standards import SILLevel
 
@@ -249,8 +249,19 @@ class FMEDA:
             result[comp] = safe / total if total > 0 else 0.0
         return result
 
-    def max_achievable_sil(self) -> SILLevel:
-        """Return a legacy SFF/DC screening label, not a SIL determination."""
+    def max_achievable_sil(self) -> Optional[SILLevel]:
+        """Return a legacy SFF/DC screening label, not a SIL determination.
+
+        Returns
+        -------
+        Optional[SILLevel]
+            The label, or ``None`` below a safe failure fraction of 60 %.
+
+        Raises
+        ------
+        ValueError
+            If a fraction is not a number from 0 to 1.
+        """
         sff = self.safe_failure_fraction
         dc = self.diagnostic_coverage
         for value, name in ((sff, "safe_failure_fraction"), (dc, "diagnostic_coverage")):
@@ -264,7 +275,7 @@ class FMEDA:
             return SILLevel.SIL_2
         if sff >= 0.60:
             return SILLevel.SIL_1
-        return SILLevel.SIL_1
+        return None
 
     def generate_report(self) -> str:
         """Render the supplied FMEDA arithmetic and its provenance warning."""
@@ -276,13 +287,14 @@ class FMEDA:
                 "# FMEDA Report\n\n"
                 "Status: not assessed. No caller-supplied failure modes or FIT data were provided."
             )
+        sil = self.max_achievable_sil()
         lines = [
             "# FMEDA Report",
             "Input provenance: caller supplied; independent review required.",
             f"Total failure rate: {self.total_failure_rate:.1f} FIT",
             f"Safe Failure Fraction: {self.safe_failure_fraction:.1%}",
             f"Diagnostic Coverage: {self.diagnostic_coverage:.1%}",
-            f"Max achievable SIL: SIL {self.max_achievable_sil().value}",
+            f"Max achievable SIL: {f'SIL {sil.value}' if sil else 'none'}",
             "",
             "| FM ID | Component | Category | Rate (FIT) | DC | Mitigation |",
             "|-------|-----------|----------|------------|-----|------------|",
@@ -340,18 +352,24 @@ class ReliabilityMetrics:
         return self.dangerous_undetected_fit / 1e9
 
     @property
-    def pfh_sil(self) -> SILLevel:
-        """Return the legacy PFH-only screening label, not a SIL determination."""
+    def pfh_sil(self) -> Optional[SILLevel]:
+        """The legacy PFH-only screening label, not a SIL determination.
+
+        Each level begins below its limit: SIL 4 below 1e-8 dangerous failures per hour, SIL 3
+        below 1e-7, SIL 2 below 1e-6 and SIL 1 below 1e-5. From there on it is ``None``.
+        """
         pfh = self.pfh_d
         if not math.isfinite(float(pfh)) or float(pfh) < 0.0:
             raise ValueError("pfh_d must be a finite non-negative number")
-        if pfh <= 1e-8:
-            return SILLevel.SIL_4
-        if pfh <= 1e-7:
-            return SILLevel.SIL_3
-        if pfh <= 1e-6:
-            return SILLevel.SIL_2
-        return SILLevel.SIL_1
+        for limit, level in (
+            (1e-8, SILLevel.SIL_4),
+            (1e-7, SILLevel.SIL_3),
+            (1e-6, SILLevel.SIL_2),
+            (1e-5, SILLevel.SIL_1),
+        ):
+            if pfh < limit:
+                return level
+        return None
 
     @staticmethod
     def from_fmeda(fmeda: FMEDA) -> ReliabilityMetrics:

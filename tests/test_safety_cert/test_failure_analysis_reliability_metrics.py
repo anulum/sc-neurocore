@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestReliabilityMetrics from former test_failure_analysis.py
@@ -14,6 +14,7 @@ import pytest
 from sc_neurocore.safety_cert.safety_cert import (
     FMEDA,
     ReliabilityMetrics,
+    SILLevel,
 )
 from tests.test_safety_cert.failure_analysis_support import (
     _unsafe,
@@ -38,9 +39,9 @@ class TestReliabilityMetrics:
         assert rm.pfh_d > 0
 
     def test_pfh_sil(self) -> None:
-        """The PFH gives at least SIL 1."""
+        """Five dangerous failures in 1e9 hours carry the label SIL 4."""
         rm = ReliabilityMetrics(total_fit=100.0, dangerous_undetected_fit=5.0)
-        assert rm.pfh_sil.value >= 1
+        assert rm.pfh_sil is SILLevel.SIL_4
 
     def test_pfh_sil_rejects_corrupted_pfh_state(self) -> None:
         """A corrupted PFH is rejected."""

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Functions above the complexity limit, each with the ceiling it may not exceed
@@ -245,7 +245,6 @@ max_complexity = 10
 "src/sc_neurocore/safety_cert/evidence_packet.py::export_evidence_packet" = 15
 "src/sc_neurocore/safety_cert/evidence_packet.py::verify_evidence_packet" = 34
 "src/sc_neurocore/safety_cert/evidence_toolchain.py::run_formal_job" = 13
-"src/sc_neurocore/safety_cert/fault_tolerance.py::HFTAssessment.required_hft" = 12
 "src/sc_neurocore/safety_cert/formal_evidence.py::FormalProofCertificate._canonical_bytes" = 12
 "src/sc_neurocore/safety_cert/formal_evidence.py::FormalPropertyGapDetector.detect" = 16
 "src/sc_neurocore/safety_cert/formal_evidence.py::ProofTestCoverage.uncovered_modules" = 12

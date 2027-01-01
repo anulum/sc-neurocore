@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestProofTestCoverage from former test_formal_evidence.py
@@ -57,9 +57,9 @@ class TestProofTestCoverage:
 
     def test_dc_to_sil(self) -> None:
         """Diagnostic coverage maps to its SIL."""
-        assert ProofTestCoverage.dc_to_sil(0.99).value >= 3
+        assert ProofTestCoverage.dc_to_sil(0.99) == SILLevel.SIL_4
         assert ProofTestCoverage.dc_to_sil(0.97) == SILLevel.SIL_3
-        assert ProofTestCoverage.dc_to_sil(0.5) == SILLevel.SIL_1
+        assert ProofTestCoverage.dc_to_sil(0.5) is None
 
     @pytest.mark.parametrize("dc", [-0.1, 1.1, float("nan"), float("inf"), True, "0.9"])
     def test_dc_to_sil_rejects_invalid_contracts(self, dc: Any) -> None:

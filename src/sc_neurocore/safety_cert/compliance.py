@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Automated Safety & Regulatory Certification Generator
@@ -205,8 +205,8 @@ class IEC62304Assessment:
 
     @property
     def requires_architectural_design(self) -> bool:
-        """Return whether the legacy class screen calls for architecture evidence."""
-        return self.sw_class == SWClass.CLASS_C
+        """Whether the class screen calls for architecture evidence, as it does for B and C."""
+        return self.sw_class in (SWClass.CLASS_B, SWClass.CLASS_C)
 
     @staticmethod
     def from_sil(sil: SILLevel) -> IEC62304Assessment:

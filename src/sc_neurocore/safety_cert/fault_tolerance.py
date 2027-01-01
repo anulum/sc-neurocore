@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Automated Safety & Regulatory Certification Generator
@@ -13,7 +13,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from enum import Enum
-from typing import List
+from typing import List, Optional
 
 from sc_neurocore.safety_cert.standards import SILLevel
 
@@ -147,7 +147,15 @@ class HFTLevel(Enum):
 
 @dataclass
 class HFTAssessment:
-    """Hardware Fault Tolerance assessment per IEC 61508 Table 2."""
+    """Hardware fault tolerance that the table for type B elements in IEC 61508-2 asks for.
+
+    Attributes
+    ----------
+    sff : float
+        Safe failure fraction, from 0 to 1.
+    target_sil : SILLevel
+        The level that the safety function is to reach.
+    """
 
     sff: float
     target_sil: SILLevel
@@ -162,32 +170,28 @@ class HFTAssessment:
             raise ValueError("target_sil must be a SILLevel")
 
     @property
-    def required_hft(self) -> HFTLevel:
-        """Determine required HFT from SFF and target SIL."""
+    def required_hft(self) -> Optional[HFTLevel]:
+        """The faults that the hardware has to tolerate, from the SFF and the target SIL.
+
+        ``None`` when the table allows no architecture with up to two faults for this target.
+        """
         if not isinstance(self.target_sil, SILLevel):
             raise ValueError("target_sil must be a SILLevel")
         if not math.isfinite(float(self.sff)) or float(self.sff) < 0.0 or float(self.sff) > 1.0:
             raise ValueError("sff must be a finite value in [0, 1]")
+        # Highest SIL without, with one and with two tolerated faults
         if self.sff >= 0.99:
-            if self.target_sil.value <= 3:
-                return HFTLevel.HFT_0
-            return HFTLevel.HFT_1
+            highest = (3, 4, 4)
         elif self.sff >= 0.90:
-            if self.target_sil.value <= 2:
-                return HFTLevel.HFT_0
-            elif self.target_sil.value == 3:
-                return HFTLevel.HFT_1
-            return HFTLevel.HFT_2
+            highest = (2, 3, 4)
         elif self.sff >= 0.60:
-            if self.target_sil.value <= 1:
-                return HFTLevel.HFT_0
-            elif self.target_sil.value == 2:
-                return HFTLevel.HFT_1
-            return HFTLevel.HFT_2
+            highest = (1, 2, 3)
         else:
-            if self.target_sil.value <= 1:
-                return HFTLevel.HFT_1
-            return HFTLevel.HFT_2
+            highest = (0, 1, 2)
+        for level, sil in zip(HFTLevel, highest):
+            if self.target_sil.value <= sil:
+                return level
+        return None
 
     @property
     def is_simplex_ok(self) -> bool:

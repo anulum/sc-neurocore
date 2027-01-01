@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestHFTAssessment from former test_fault_tolerance.py
@@ -34,9 +34,9 @@ class TestHFTAssessment:
         assert hft.is_simplex_ok
 
     def test_low_sff_high_sil(self) -> None:
-        """A low SFF at high SIL needs fault tolerance 2."""
+        """A low SFF allows no architecture at a high SIL."""
         hft = HFTAssessment(sff=0.5, target_sil=SILLevel.SIL_3)
-        assert hft.required_hft == HFTLevel.HFT_2
+        assert hft.required_hft is None
         assert not hft.is_simplex_ok
 
     def test_mid_sff(self) -> None:

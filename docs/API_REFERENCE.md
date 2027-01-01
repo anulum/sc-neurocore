@@ -58414,7 +58414,7 @@ IEC 62304 software safety classification for medical devices.
 - **requires_unit_testing**()
   - Return whether the legacy class screen calls for unit-test evidence.
 - **requires_architectural_design**()
-  - Return whether the legacy class screen calls for architecture evidence.
+  - Whether the class screen calls for architecture evidence, as it does for B and C.
 - **from_sil**(sil)
   - Return the legacy, non-normative SIL-to-software-class crosswalk.
 
@@ -59241,7 +59241,7 @@ System-level reliability from FMEDA data.
 - **pfh_d**()
   - Probability of dangerous failure per hour.
 - **pfh_sil**()
-  - Return the legacy PFH-only screening label, not a SIL determination.
+  - The legacy PFH-only screening label, not a SIL determination.
 - **from_fmeda**(fmeda)
   - Build metrics from explicitly populated FMEDA arithmetic.
 
@@ -59276,12 +59276,19 @@ Hardware-fault-tolerance screening labels.
 
 
 ### Class `HFTAssessment`
-Hardware Fault Tolerance assessment per IEC 61508 Table 2.
+Hardware fault tolerance that the table for type B elements in IEC 61508-2 asks for.
+
+Attributes
+----------
+sff : float
+    Safe failure fraction, from 0 to 1.
+target_sil : SILLevel
+    The level that the safety function is to reach.
 
 - **__post_init__**()
   - Validate screening inputs.
 - **required_hft**()
-  - Determine required HFT from SFF and target SIL.
+  - The faults that the hardware has to tolerate, from the SFF and the target SIL.
 - **is_simplex_ok**()
   - Return whether the legacy table screen yields HFT zero.
 

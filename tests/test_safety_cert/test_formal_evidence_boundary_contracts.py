@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestBoundaryContracts from former test_formal_evidence.py
@@ -46,6 +46,7 @@ class TestBoundaryContracts:
         )
         assert ProofTestCoverage.dc_to_sil(0.9) == SILLevel.SIL_2
         assert ProofTestCoverage.dc_to_sil(0.6) == SILLevel.SIL_1
+        assert ProofTestCoverage.dc_to_sil(0.59) is None
 
     def test_property_gap_rejects_boolean_proven_count(self) -> None:
         """A boolean proven count is rejected."""

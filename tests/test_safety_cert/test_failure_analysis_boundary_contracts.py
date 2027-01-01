@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestBoundaryContracts from former test_failure_analysis.py
@@ -73,11 +73,14 @@ class TestBoundaryContracts:
             FailureMode("F3", "core", "desc", FailureCategory.DANGEROUS_UNDETECTED, 0.0102, 0.0)
         )
         assert sil3.max_achievable_sil() == SILLevel.SIL_3
-        sil1 = FMEDA()
-        sil1.add_failure_mode(
+        none = FMEDA()
+        none.add_failure_mode(
             FailureMode("F4", "core", "desc", FailureCategory.DANGEROUS_UNDETECTED, 1.0, 0.0)
         )
-        assert sil1.max_achievable_sil() == SILLevel.SIL_1
+        assert none.max_achievable_sil() is None
+        assert "Max achievable SIL: none" in none.generate_report()
+        none.add_failure_mode(FailureMode("F5", "core", "desc", FailureCategory.SAFE, 1.5))
+        assert none.max_achievable_sil() == SILLevel.SIL_1
 
     def test_a_failure_mode_with_its_own_share_is_held_to_the_range(self) -> None:
         """A kind of failure mode that works out its safe share itself cannot bring in a non-number."""
@@ -98,10 +101,12 @@ class TestBoundaryContracts:
     @pytest.mark.parametrize(
         ("dangerous_undetected_fit", "expected"),
         [
-            (10.0, SILLevel.SIL_4),
-            (100.0, SILLevel.SIL_3),
-            (1000.0, SILLevel.SIL_2),
-            (2000.0, SILLevel.SIL_1),
+            (9.9, SILLevel.SIL_4),
+            (10.0, SILLevel.SIL_3),
+            (100.0, SILLevel.SIL_2),
+            (1000.0, SILLevel.SIL_1),
+            (9999.0, SILLevel.SIL_1),
+            (10000.0, None),
         ],
     )
     def test_reliability_pfh_sil_thresholds(

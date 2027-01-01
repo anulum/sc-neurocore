@@ -226,7 +226,8 @@ Several APIs predate the fail-closed package writer:
 - CCFAnalysis and HFTAssessment;
 - IEC62304Assessment.from_sil.
 
-They return coarse screening labels for compatibility. No single metric or
+They return coarse screening labels for compatibility, and `None` where a value is
+too low for any label or no architecture fits. No single metric or
 crosswalk establishes SIL, ASIL, software class, regulatory applicability, or
 certification.
 

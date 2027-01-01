@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestBoundaryContracts from former test_fault_tolerance.py
@@ -53,7 +53,10 @@ class TestBoundaryContracts:
             (0.6, SILLevel.SIL_1, HFTLevel.HFT_0),
             (0.6, SILLevel.SIL_2, HFTLevel.HFT_1),
             (0.6, SILLevel.SIL_3, HFTLevel.HFT_2),
+            (0.6, SILLevel.SIL_4, None),
             (0.59, SILLevel.SIL_1, HFTLevel.HFT_1),
+            (0.59, SILLevel.SIL_2, HFTLevel.HFT_2),
+            (0.59, SILLevel.SIL_3, None),
         ],
     )
     def test_hft_threshold_boundaries(self, sff: Any, target: Any, expected: Any) -> None:
