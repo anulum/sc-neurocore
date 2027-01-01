@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Development dependencies
@@ -17,7 +17,7 @@ hypothesis>=6.167.0
 mypy==2.5.0
 ruff==0.17.8
 bandit>=1.7
-pydoclint==0.12.1
+pydoclint==0.13.0
 nbclient==0.11.0
 ipykernel==7.4.0
 syrupy==8.0.2

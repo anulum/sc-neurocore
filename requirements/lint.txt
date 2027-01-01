@@ -348,9 +348,9 @@ pathspec==1.1.1 \
     --hash=sha256:17db5ecd524104a120e173814c90367a96a98d07c45b2e10c2f3919fff91bf5a \
     --hash=sha256:a00ce642f577bf7f473932318056212bc4f8bfdf53128c78bbd5af0b9b20b189
     # via mypy
-pydoclint==0.12.1 \
-    --hash=sha256:57db9d1cb6adcca5abc861b56bb0acefbf4fe49346ef15b28f9dfff3e641bc9e \
-    --hash=sha256:b4db1244f981ca5ea4658d7969861dd8090a5ea0fd7a72bcff0bd9c15095fdcf
+pydoclint==0.13.0 \
+    --hash=sha256:65357ac2dbde0a3544c1b27669ffb6c2639215d3200b4c30b40492ce07214b7b \
+    --hash=sha256:de0d8bfbf734e416960f61387e4fcc542c48c564ec180d02a92510f790c4c053
     # via -r requirements/lint.in
 pygments==2.21.1 \
     --hash=sha256:25abec17e464ad42ce80606a0f2f9d9097c59868e168ec41f28620c1d74f15e6 \

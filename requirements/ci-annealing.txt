@@ -1035,9 +1035,9 @@ pycparser==3.12 ; implementation_name == 'pypy' \
     --hash=sha256:a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e \
     --hash=sha256:f03387877eab82ce01bbdfd0ba7252ee55a90b1c708d5129e2ce915475cf1db6
     # via cffi
-pydoclint==0.12.1 \
-    --hash=sha256:57db9d1cb6adcca5abc861b56bb0acefbf4fe49346ef15b28f9dfff3e641bc9e \
-    --hash=sha256:b4db1244f981ca5ea4658d7969861dd8090a5ea0fd7a72bcff0bd9c15095fdcf
+pydoclint==0.13.0 \
+    --hash=sha256:65357ac2dbde0a3544c1b27669ffb6c2639215d3200b4c30b40492ce07214b7b \
+    --hash=sha256:de0d8bfbf734e416960f61387e4fcc542c48c564ec180d02a92510f790c4c053
     # via sc-neurocore (pyproject.toml)
 pygments==2.21.1 \
     --hash=sha256:25abec17e464ad42ce80606a0f2f9d9097c59868e168ec41f28620c1d74f15e6 \

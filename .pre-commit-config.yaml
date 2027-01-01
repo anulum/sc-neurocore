@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Pre-commit hooks
@@ -39,7 +39,7 @@ repos:
         exclude: '^data/'
 
   - repo: https://github.com/crate-ci/typos
-    rev: 530a344fe896d73d3051f14d9985d10463c95fba  # v1.53.0
+    rev: 83ad6785b516791a8063232fa0d4d45a9a58dabb  # v1.54.0
     hooks:
       - id: typos
         args: ['--config', '.typos.toml']

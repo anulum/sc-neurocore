@@ -1,4 +1,4 @@
 coverage==7.18.1
 pre-commit==4.7.0
 ruff==0.17.8
-pydoclint==0.12.1
+pydoclint==0.13.0

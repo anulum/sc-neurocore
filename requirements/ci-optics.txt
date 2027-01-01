@@ -2244,9 +2244,9 @@ pydantic-settings==2.16.4 \
     # via
     #   gdsfactory
     #   kfactory
-pydoclint==0.12.1 \
-    --hash=sha256:57db9d1cb6adcca5abc861b56bb0acefbf4fe49346ef15b28f9dfff3e641bc9e \
-    --hash=sha256:b4db1244f981ca5ea4658d7969861dd8090a5ea0fd7a72bcff0bd9c15095fdcf
+pydoclint==0.13.0 \
+    --hash=sha256:65357ac2dbde0a3544c1b27669ffb6c2639215d3200b4c30b40492ce07214b7b \
+    --hash=sha256:de0d8bfbf734e416960f61387e4fcc542c48c564ec180d02a92510f790c4c053
     # via sc-neurocore (pyproject.toml)
 pygit2==1.21.1 \
     --hash=sha256:04852f35c4ad2f58dd5e70104af1a2709126c280287c3b0db3e0ffaf9f3f598a \
