@@ -399,7 +399,9 @@ class Projection:
         sources = np.repeat(np.arange(self.source.n), np.diff(self.indptr))
         steps = np.broadcast_to(np.asarray(self.delay_steps) + 1, sources.shape)
         rows = np.column_stack((sources, self.indices, steps)).astype(np.int64)
-        return rows[np.abs(self.data) > max(self.weight_threshold, 0.0)]
+        carrying: np.ndarray[Any, Any] = np.abs(self.data) > max(self.weight_threshold, 0.0)
+        active: np.ndarray[Any, Any] = rows[carrying]
+        return active
 
     @property
     def max_delay(self) -> int:
