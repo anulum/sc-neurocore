@@ -186,6 +186,11 @@ def inner(svg_text: str) -> tuple[str, str]:
     -------
     tuple[str, str]
         The ``viewBox`` value and the markup between the root tags.
+
+    Raises
+    ------
+    ValueError
+        If the document states no viewBox.
     """
     view_box = re.search(r'viewBox="([^"]+)"', svg_text)
     if view_box is None:
@@ -517,6 +522,11 @@ def rights_header() -> list[str]:
     -------
     list[str]
         The first six comment lines of this file, without their ``# `` prefix.
+
+    Raises
+    ------
+    RuntimeError
+        If the header is not six comment lines or does not start with the licence identifier.
     """
     lines = Path(__file__).read_text(encoding="utf-8").splitlines()[:6]
     if not all(line.startswith("# ") for line in lines):

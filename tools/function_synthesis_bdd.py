@@ -302,13 +302,12 @@ def _completed(
 class CompleteBddMappingProof:
     """Hold actual original mapping and complete native proof artifact identities.
 
-    Parameters
+    Attributes
     ----------
-    artifact_sha256 : tuple of (str, str)
+    artifact_sha256 : tuple[tuple[str, str], ...]
         Every original mapping/export/proof artifact, relative to the measurement.
-    method : {"complete-bdd", "complete-bdd-shannon"}, optional
+    method : Literal["complete-bdd", "complete-bdd-shannon"], default="complete-bdd"
         Distinguish one global BDD from a complete Shannon-partitioned native proof.
-
     """
 
     artifact_sha256: tuple[tuple[str, str], ...]
@@ -338,9 +337,12 @@ def read_complete_bdd_mapping(
 
     Raises
     ------
-    OSError, ValueError
+    ValueError
         For missing, linked, corrupt, stale, incomplete or inconclusive evidence.
 
+    Notes
+    -----
+    A called function may raise ``OSError`` for the same reasons.
     """
     path = root / _DIRECTORY / _RECORD
     if root.is_symlink() or path.parent.is_symlink() or path.is_symlink() or not path.is_file():
@@ -392,11 +394,14 @@ def prove_complete_bdd_mapping(
 
     Raises
     ------
-    OSError, ValueError
+    ValueError
         For changed sources, malformed geometry or a nonzero/incomplete native result.
     SynthesisToolError
         If a native command fails or reaches its unchanged deadline.
 
+    Notes
+    -----
+    A called function may raise ``OSError`` for the same reasons.
     """
     if isinstance(timeout, bool) or not math.isfinite(timeout) or not 0 < timeout <= 90:
         raise ValueError("Complete BDD proofs require an admitted finite native deadline")

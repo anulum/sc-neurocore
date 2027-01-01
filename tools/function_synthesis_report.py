@@ -152,8 +152,12 @@ def build_function_synthesis_report(
     measure_missing : bool, default=False
         Execute missing mappings when True. The default only reads retained
         successes and creates no native attempt for a missing measurement.
-    synthesis_timeout, proof_timeout, lock_timeout : float, optional
-        Native command and same-key writer deadlines, passed to the cache.
+    synthesis_timeout : float, default=240.0
+        Seconds for a mapping, passed to the cache.
+    proof_timeout : float, default=90.0
+        Seconds for a proof, passed to the cache.
+    lock_timeout : float, default=600.0
+        Seconds to wait for another writer of the same entry, passed to the cache.
 
     Returns
     -------
@@ -169,8 +173,6 @@ def build_function_synthesis_report(
     ------
     ValueError
         For an empty or duplicate selection, or a changing source checkout.
-    OSError
-        If owning provenance cannot be read.
 
     Notes
     -----
@@ -180,6 +182,7 @@ def build_function_synthesis_report(
     Mapping area is for xc7 without I/O or clock buffers. Logical table bits are
     source declarations, not physical BRAM counts or measured timing.
 
+    A called function raises ``OSError`` if owning provenance cannot be read.
     """
     selected = synthesis_cases() if cases is None else tuple(cases)
     if not selected or len({case.key for case in selected}) != len(selected):

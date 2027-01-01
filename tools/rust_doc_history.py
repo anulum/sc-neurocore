@@ -122,6 +122,8 @@ def _private_folder(image: Path) -> int | None:
     RustMeasurementError
         If the folder is a link or not a directory, or, on POSIX, if another
         account owns it or group or others can write it.
+    OSError
+        If the folder cannot be made, opened or read.
     """
     image.parent.mkdir(parents=True, exist_ok=True)
     try:

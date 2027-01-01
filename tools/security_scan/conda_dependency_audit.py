@@ -56,13 +56,15 @@ def run_conda_audit(repo_root: Path, relative: str, directory: Path) -> bool:
 
     Raises
     ------
-    OSError, ValueError
+    ValueError
         Installation, scanner, artifact custody or advisory proof is unavailable.
 
     Notes
     -----
     Conda advisories use Grype's generated CPE identities and NVD matching.
     Complete package inventory is not proof of complete vulnerability coverage.
+
+    A called function may raise ``OSError`` for the same reasons.
     """
     lock = repo_root / relative
     raw = lock.read_bytes()

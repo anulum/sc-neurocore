@@ -251,14 +251,13 @@ def _completed_record(
 class CompositionalMappingProof:
     """Retain the complete qualified mapping proof artifact closure.
 
-    Parameters
+    Attributes
     ----------
-    artifact_sha256 : tuple of (str, str)
+    artifact_sha256 : tuple[tuple[str, str], ...]
         Complete used original, checkpoint, native command and proof-file identities,
         relative to the original measurement directory.
-    word_work : tuple of dict, optional
+    word_work : tuple[dict[str, object], ...], default=field(default=(), compare=False)
         Actual current grouped reader work, kept separate from artifact identity.
-
     """
 
     artifact_sha256: tuple[tuple[str, str], ...]
@@ -328,10 +327,13 @@ def read_compositional_mapping_proof(
 
     Raises
     ------
-    OSError, ValueError
+    ValueError
         For changed source, tools, exports, component inputs, incomplete interfaces
         or any component without its actual positive qualified result.
 
+    Notes
+    -----
+    A called function may raise ``OSError`` for the same reasons.
     """
     deadline = time.monotonic() + 3300
     if tools.cohort_deadline is not None:
@@ -375,12 +377,16 @@ def prove_compositional_mapping(
 
     Raises
     ------
-    OSError, ValueError
+    ValueError
         For changed inputs, unsupported operators, state, incomplete or negative
         components. Failed native acquisitions remain available for diagnosis.
-    SynthesisToolError
-        If an actual command fails or reaches its unchanged native ceiling.
 
+    Notes
+    -----
+    A called function may raise ``OSError`` for the same reasons.
+
+    A called function raises ``SynthesisToolError`` if an actual command fails or reaches its
+    unchanged native ceiling.
     """
     if isinstance(timeout, bool) or not math.isfinite(timeout) or timeout <= 0:
         raise ValueError("A compositional proof requires a finite positive native deadline")

@@ -195,9 +195,11 @@ def align_dsp_ports(word: Netlist, physical: Netlist) -> tuple[Netlist, dict[str
 
     Parameters
     ----------
-    word, physical : Netlist
-        Complete original post-DSP and physical modules. Neither is modified.
-        The caller separately validates their complete original primary interface.
+    word : Netlist
+        Complete original module after the DSP mapping. It is not modified; the caller checks its
+        primary interface.
+    physical : Netlist
+        Complete physical module. It is not modified either.
 
     Returns
     -------
@@ -211,7 +213,6 @@ def align_dsp_ports(word: Netlist, physical: Netlist) -> tuple[Netlist, dict[str
     ValueError
         For unknown configurations, changed existing pins or any added output
         observed by a primary port, another driver or any actual cell input.
-
     """
     observed = {bit for port in physical.ports.values() for bit in port.bits}
     observed.update(
@@ -309,8 +310,10 @@ def read_dsp_port_alignment(word: Netlist, physical: Netlist, directory: Path) -
 
     Parameters
     ----------
-    word, physical : Netlist
-        Actual complete original source and physical modules.
+    word : Netlist
+        Complete original source module.
+    physical : Netlist
+        Complete physical module.
     directory : Path
         Native residual proof directory containing the derived record and clone.
 
@@ -321,9 +324,12 @@ def read_dsp_port_alignment(word: Netlist, physical: Netlist, directory: Path) -
 
     Raises
     ------
-    OSError, ValueError
+    ValueError
         For missing, linked, oversized, corrupt or changed alignment artifacts.
 
+    Notes
+    -----
+    A called function may raise ``OSError`` for the same reasons.
     """
     record = directory / "native-port-alignment.json"
     source = directory / "aligned-word.json"

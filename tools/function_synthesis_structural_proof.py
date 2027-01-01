@@ -23,10 +23,15 @@ _UNARY = frozenset({"$neg", "$logic_not", "$reduce_bool"})
 
 
 class UnsupportedStructuralOperation(ValueError):
-    """Identify an operation requiring a separate complete native proof."""
+    """Identify an operation requiring a separate complete native proof.
+
+    Parameters
+    ----------
+    operation : str
+        Name of the operation.
+    """
 
     def __init__(self, operation: str) -> None:
-        """Retain the actual unqualified operation without treating it as equivalent."""
         super().__init__("An original operation has no supported exact structural interpretation")
         self.operation = operation
 
@@ -35,16 +40,17 @@ class UnsupportedStructuralOperation(ValueError):
 class StructuralComparison:
     """Retain complete output-root identities from an exact expression comparison.
 
-    Parameters
+    Attributes
     ----------
     matches : bool
         True only when every original output has exactly the same function key.
         False is structural mismatch, not a mathematical counterexample.
     node_count : int
         Number of exact canonical expressions interned in the shared table.
-    original_roots, mapped_roots : tuple of int
-        Function identities of all original output bits, in their actual order.
-
+    original_roots : tuple[int, ...]
+        Identity of each output bit of the original, in order.
+    mapped_roots : tuple[int, ...]
+        Identity of each output bit of the mapping, in order.
     """
 
     matches: bool
@@ -108,7 +114,6 @@ class _Expressions:
     """Intern complete immutable function keys and retain their actual dependencies."""
 
     def __init__(self) -> None:
-        """Create an empty exact expression table with a finite node budget."""
         self.keys: dict[tuple[object, ...], int] = {}
         self.definitions: list[tuple[object, ...]] = []
         self.children: list[tuple[int, ...]] = []
@@ -243,8 +248,10 @@ def compare_word_structure(
 
     Parameters
     ----------
-    original, mapped : Netlist
-        Normalized actual original and reference-checkpoint modules.
+    original : Netlist
+        Normalised module of the original.
+    mapped : Netlist
+        Normalised module of the reference checkpoint.
     input_widths : Mapping[str, int]
         Every independent original argument port and its complete width.
     output_width : int
@@ -259,12 +266,11 @@ def compare_word_structure(
         Exact equality or structural mismatch. A mismatch requires a separate
         native complete-domain proof; it does not prove different behavior.
 
-    Raises
-    ------
-    OSError, ValueError
-        For unsupported or malformed operations, changed primary geometry,
-        cycles, unknown output dependencies or exceeded finite expression budget.
-
+    Notes
+    -----
+    A called function raises ``OSError`` or ``ValueError`` for unsupported or malformed operations,
+    changed primary geometry, cycles, unknown output dependencies or exceeded finite expression
+    budget.
     """
     expressions = _Expressions()
     left = expressions.outputs(original, input_widths, output_width, "original")

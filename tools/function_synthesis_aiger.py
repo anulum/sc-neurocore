@@ -28,12 +28,12 @@ def digest(path: Path) -> str:
 class AigerInterface:
     """Describe a complete named combinational proof domain.
 
-    Parameters
+    Attributes
     ----------
-    inputs, outputs : frozenset of str
-        Every unique actual primary bit name. All original function bits remain
-        present; a primitive comparison may add universally independent values.
-
+    inputs : frozenset[str]
+        Names of all primary input bits. A comparison of primitives may add independent ones.
+    outputs : frozenset[str]
+        Names of all primary output bits.
     """
 
     inputs: frozenset[str]
@@ -64,9 +64,12 @@ def check_aiger_header(path: Path, interface: AigerInterface) -> None:
 
     Raises
     ------
-    OSError, ValueError
+    ValueError
         For missing, linked, malformed, stateful or narrowed exports.
 
+    Notes
+    -----
+    A called function may raise ``OSError`` for the same reasons.
     """
     if path.is_symlink() or not path.is_file():
         raise ValueError("An AIGER proof export must be a regular artifact")
@@ -108,9 +111,12 @@ def read_aiger_port_order(
 
     Raises
     ------
-    OSError, ValueError
+    ValueError
         If a name is absent, repeated, substituted or associated with state.
 
+    Notes
+    -----
+    A called function may raise ``OSError`` for the same reasons.
     """
     text = log.read_text(encoding="utf-8")
     orders: list[tuple[str, ...]] = []
@@ -146,11 +152,10 @@ def check_aiger_names(log: Path, interface: AigerInterface) -> None:
     interface : AigerInterface
         Every expected independent input and compared output bit name.
 
-    Raises
-    ------
-    OSError, ValueError
-        For missing, repeated, substituted or stateful native interface identities.
-
+    Notes
+    -----
+    A called function raises ``OSError`` or ``ValueError`` for missing, repeated, substituted or
+    stateful native interface identities.
     """
     read_aiger_port_order(log, interface)
 
@@ -165,10 +170,13 @@ def check_equivalent_verdict(log: Path) -> None:
 
     Raises
     ------
-    OSError, ValueError
+    ValueError
         For a negative, absent, inconclusive, conflicting or errored verdict,
         including native commands which returned zero without proving equality.
 
+    Notes
+    -----
+    A called function may raise ``OSError`` for the same reasons.
     """
     text = log.read_text(encoding="utf-8")
     verdicts = [line for line in text.splitlines() if line.startswith("Networks are ")]
@@ -197,8 +205,10 @@ def prove_aiger_equivalence(
 
     Parameters
     ----------
-    reference, candidate : pathlib.Path
-        Actual binary exports located directly in the comparison directory.
+    reference : Path
+        Export of the original function, directly in the comparison directory.
+    candidate : Path
+        Export of the mapped function, directly in the comparison directory.
     interface : AigerInterface
         Every independent input and compared output bit.
     tools : SynthesisToolchain
@@ -211,12 +221,16 @@ def prove_aiger_equivalence(
 
     Raises
     ------
-    OSError, ValueError
+    ValueError
         For altered exports, unsupported matching behavior, narrowed interfaces
         or any result without a decisive positive native proof.
-    SynthesisToolError
-        If a real native command fails or reaches its deadline.
 
+    Notes
+    -----
+    A called function may raise ``OSError`` for the same reasons.
+
+    A called function raises ``SynthesisToolError`` if a real native command fails or reaches its
+    deadline.
     """
     if (
         isinstance(timeout, bool)

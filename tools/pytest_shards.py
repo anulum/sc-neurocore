@@ -33,6 +33,12 @@ def read_timings(path: Path | None) -> dict[str, float]:
     -------
     dict[str, float]
         Positive seconds keyed by repository-relative test module.
+
+    Raises
+    ------
+    ValueError
+        If the file is no manifest of this form or holds a duration that is not a positive finite
+        number.
     """
     if path is None or not path.exists():
         return {}
@@ -74,6 +80,11 @@ def partition(files: list[str], count: int, timings: dict[str, float]) -> list[l
     -------
     list[list[str]]
         Deterministic sorted module lists, one per shard.
+
+    Raises
+    ------
+    ValueError
+        If the number of shards is below one or above the number of modules.
     """
     if not 1 <= count <= len(files) or len(set(files)) != len(files) or not all(files):
         raise ValueError("Shard count must fit the unique discovered module list")
@@ -112,6 +123,12 @@ def record_timings(
         With a prefix, read only top-level artefact directories for that lane.
     tests_root : Path, default=Path("tests")
         Repository-relative directory whose test modules the reports describe.
+
+    Raises
+    ------
+    ValueError
+        If a report cannot be read, holds a negative or infinite duration, or no report names a
+        module that exists.
     """
     # This parser refuses expansion of entity declarations in downloaded JUnit artefacts.
     from defusedxml import ElementTree as ET
@@ -166,6 +183,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     -------
     int
         Zero for a complete selection or measurement; two for invalid inputs.
+
+    Raises
+    ------
+    ValueError
+        If the shard is not of the form K/N, or the list of modules does not end with a NUL.
     """
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)

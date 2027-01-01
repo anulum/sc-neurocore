@@ -227,7 +227,7 @@ def audit_osv_queries(
 
     Raises
     ------
-    OSError, ValueError
+    ValueError
         HTTP, JSON, response cardinality or pagination custody is incomplete.
         Findings of every severity block; no reachability filter is applied.
 
@@ -237,6 +237,8 @@ def audit_osv_queries(
     failures retain exception types without exception text or response headers.
     A transient failure is retried within `send_osv_page`'s bound, and every
     retried attempt stays in the page's receipt.
+
+    A called function may raise ``OSError`` for the same reasons.
     """
     if not queries:
         raise ValueError("An OSV audit requires exact package identities.")

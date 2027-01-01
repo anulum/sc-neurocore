@@ -92,6 +92,13 @@ def main(argv: list[str] | None = None) -> int:
         setup/output error, and three for an unexpected internal failure.
         argparse also exits two for invalid arguments.
 
+    Raises
+    ------
+    FileExistsError
+        If the report exists already.
+    ValueError
+        If the source of the command changed during the measurement.
+
     Notes
     -----
     JSON uses no private host paths. A report creation time is distinct from
@@ -99,7 +106,6 @@ def main(argv: list[str] | None = None) -> int:
     refused before any synthesis. Only explicit --measure-missing starts new
     measurements for the full matrix. Single-case diagnostics never assert
     matrix completion.
-
     """
     args = _parser().parse_args(argv, namespace=_Arguments())
     try:

@@ -88,6 +88,16 @@ def compare(measured: int, ceiling: int, *, language: str) -> Verdict:
 def read_ceiling(path: Path) -> int:
     """Return the committed ceiling.
 
+    Parameters
+    ----------
+    path : Path
+        The record.
+
+    Returns
+    -------
+    int
+        The largest number of findings that is allowed.
+
     Raises
     ------
     RatchetError
@@ -108,6 +118,16 @@ def source_revision(root: Path) -> str:
 
     The revision identifies repository history. It does not independently bind
     uncommitted source bytes, the measured cohort or all native producer inputs.
+
+    Parameters
+    ----------
+    root : Path
+        Root of the repository.
+
+    Returns
+    -------
+    str
+        The commit id of ``HEAD``.
 
     Raises
     ------

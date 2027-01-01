@@ -44,8 +44,12 @@ def conda_lock_artifacts(lock_raw: bytes) -> dict[str, tuple[str, str, str, str]
 
     Raises
     ------
-    ValueError, yaml.YAMLError
+    ValueError
         Format, selection, archive identity or digest is incomplete.
+
+    Notes
+    -----
+    A called function may raise ``yaml.YAMLError`` for the same reasons.
     """
     lock = yaml.safe_load(lock_raw)
     if not isinstance(lock, dict) or not isinstance(lock.get("packages"), list):
@@ -118,9 +122,13 @@ def syft_lock_inventory(
 
     Raises
     ------
-    ValueError, yaml.YAMLError
+    ValueError
         Scanner identity, source, package identity or lock coverage is invalid.
         Additional environments, platforms or PyPI records require an adapter.
+
+    Notes
+    -----
+    A called function may raise ``yaml.YAMLError`` for the same reasons.
     """
     expected = conda_lock_artifacts(lock_raw)
     if not isinstance(payload, dict):

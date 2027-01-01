@@ -81,8 +81,6 @@ def module_json_flow(filename: str, module: str = "function_unit") -> str:
     ------
     ValueError
         If a name cannot be represented as a safe local native command token.
-    TypeError
-        If either argument is not a string.
 
     Notes
     -----
@@ -92,6 +90,7 @@ def module_json_flow(filename: str, module: str = "function_unit") -> str:
     explicit selection includes blackbox and whitebox cell models on both
     legacy and current Yosys releases.
 
+    A called function raises ``TypeError`` if either argument is not a string.
     """
     if (
         re.fullmatch(r"[a-z][a-z0-9_-]*[.]json", filename) is None
@@ -300,9 +299,12 @@ def validate_complete_aiger_exports(
 
     Raises
     ------
-    OSError, ValueError
+    ValueError
         For linked artifacts, changed canonical source, physical graph or export flow.
 
+    Notes
+    -----
+    A called function may raise ``OSError`` for the same reasons.
     """
     tools.verify()
     if directory.is_symlink() or any(
@@ -342,18 +344,20 @@ def export_complete_aigers(
     timeout : float
         Finite positive native deadline, capped at ninety seconds.
 
+    Raises
+    ------
+    ValueError
+        For invalid budgets, existing artifacts or changed native export inputs.
+
     Notes
     -----
     DSP-bearing functions use compositional proofs without this whole-DSP expansion.
     Actual complete native equality remains a separate checker responsibility.
 
-    Raises
-    ------
-    OSError, ValueError
-        For invalid budgets, existing artifacts or changed native export inputs.
-    SynthesisToolError
-        If the actual native export fails or reaches its unchanged command ceiling.
+    A called function may raise ``OSError`` for the same reasons.
 
+    A called function raises ``SynthesisToolError`` if the actual native export fails or reaches its
+    unchanged command ceiling.
     """
     if isinstance(timeout, bool) or not math.isfinite(timeout) or timeout <= 0:
         raise ValueError("Complete native exports require a finite positive deadline")

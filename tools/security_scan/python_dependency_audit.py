@@ -149,6 +149,11 @@ def run_dependency_audit(
         ``tools/security_scan/python_advisory_exceptions.toml`` accepts it under the
         rules of :mod:`tools.security_scan.python_advisory_exceptions`; an invalid or
         stale record blocks too. No package is installed or upgraded.
+
+    Raises
+    ------
+    ValueError
+        If a lock changed while the inventory was made.
     """
     security = output_dir / "security"
     security.mkdir(parents=True, exist_ok=True)

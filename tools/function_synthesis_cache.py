@@ -106,11 +106,9 @@ class FunctionSynthesisAttemptError(SynthesisToolError):
         Private attempt container with request.json and native measurement files.
     error : SynthesisToolError
         Actual native return status and explicit elapsed-deadline evidence.
-
     """
 
     def __init__(self, directory: Path, error: SynthesisToolError) -> None:
-        """Preserve native status without exposing caught exception text."""
         super().__init__(error.returncode, error.timed_out)
         self.directory = directory
 
@@ -119,11 +117,11 @@ class FunctionSynthesisAttemptError(SynthesisToolError):
 class CachedFunctionSynthesis:
     """Describe a retained successful measurement and whether it was reused.
 
-    Parameters
+    Attributes
     ----------
     measurement : FunctionSynthesisMeasurement
         Actual mapped counts with complete successful historical proof.
-    directory : pathlib.Path
+    directory : Path
         Exact retained source, command, netlist, statistics and proof artifacts.
         Published entries reside in the successful directory under the cache root.
     identity : str
@@ -131,9 +129,8 @@ class CachedFunctionSynthesis:
     reused : bool
         True only when an existing successful entry was admitted again.
         Reuse does not claim that a new native mapping or proof was executed.
-    recorded_at : datetime.datetime
+    recorded_at : datetime
         Original UTC qualification time, retained unchanged on reuse.
-
     """
 
     measurement: FunctionSynthesisMeasurement
@@ -165,10 +162,15 @@ class FunctionSynthesisCache:
     Parameters
     ----------
     directory : Path
-        Private cache root. Unsuccessful fresh attempts remain under attempts;
-        only fully admitted records enter successful.
+        Private cache root. Unsuccessful fresh attempts remain under attempts; only fully admitted
+        records enter successful.
     tools : SynthesisToolchain
         Inspected existing synthesis and proof executables and libraries.
+
+    Raises
+    ------
+    ValueError
+        If a source file is missing, or the compiler and the tools come from different checkouts.
 
     Notes
     -----
@@ -178,15 +180,10 @@ class FunctionSynthesisCache:
     Cache custody detects stale or damaged evidence, not malicious replacement
     of an entire owner-controlled store with coherently forged records.
 
-    Raises
-    ------
-    OSError, ValueError
-        For missing source files or compiler/tooling from different checkouts.
-
+    A called function may raise ``OSError`` for the same reasons.
     """
 
     def __init__(self, directory: Path, tools: SynthesisToolchain) -> None:
-        """Freeze owning source bindings without creating a measurement."""
         self.directory = directory.resolve()
         self.tools = tools
         self._source_root = Path(__file__).resolve().parents[1]
@@ -278,11 +275,10 @@ class FunctionSynthesisCache:
             Exact admitted historical evidence, or None if no successful entry
             exists. An in-progress attempt is not a published success.
 
-        Raises
-        ------
-        OSError, ValueError
-            For unsupported cases, altered sources or damaged retained entries.
-
+        Notes
+        -----
+        A called function raises ``OSError`` or ``ValueError`` for unsupported cases, altered
+        sources or damaged retained entries.
         """
         binding = self._binding(case)
         identity = hashlib.sha256(_encoded(binding).encode("utf-8")).hexdigest()
@@ -305,8 +301,10 @@ class FunctionSynthesisCache:
         ----------
         case : SynthesisCase
             Supported canonical function and complete input/output geometry.
-        synthesis_timeout, proof_timeout : float, optional
-            Finite positive deadlines for the actual native mapping/proof calls.
+        synthesis_timeout : float, default=240.0
+            Positive number of seconds for the mapping.
+        proof_timeout : float, default=90.0
+            Positive number of seconds for the proof.
         lock_timeout : float, default=600.0
             Finite positive wait for another writer of this exact content key.
 
@@ -319,15 +317,19 @@ class FunctionSynthesisCache:
 
         Raises
         ------
-        OSError, ValueError
+        ValueError
             For invalid budgets, changed sources, damaged cache data or artifacts.
             Existing invalid entries are preserved rather than overwritten.
-        filelock.Timeout
-            If another same-key writer exceeds the explicit lease-wait budget.
         FunctionSynthesisAttemptError
             If a native tool fails or times out. The fresh attempt remains
             available; no successful entry is created.
 
+        Notes
+        -----
+        A called function may raise ``OSError`` for the same reasons.
+
+        A called function raises ``filelock.Timeout`` if another same-key writer exceeds the
+        explicit lease-wait budget.
         """
         for seconds in (synthesis_timeout, proof_timeout, lock_timeout):
             if isinstance(seconds, bool) or not math.isfinite(seconds) or seconds <= 0:

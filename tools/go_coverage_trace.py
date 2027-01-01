@@ -37,6 +37,11 @@ def expected_sources(repository: Path) -> dict[str, str]:
     -------
     dict[str, str]
         Repository-relative source names and complete SHA256 digests.
+
+    Raises
+    ------
+    ValueError
+        If one of the Python sources of the gate is missing.
     """
     paths = [
         *repository.joinpath("tools").glob("go*coverage*.py"),

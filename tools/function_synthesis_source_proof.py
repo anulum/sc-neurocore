@@ -79,18 +79,19 @@ def read_native_equivalence(
     ----------
     directory : Path
         Retained complete native proof artifacts.
-    reference, candidate : str
-        Original local AIGER export names.
+    reference : str
+        Name of the AIGER export of the original.
+    candidate : str
+        Name of the AIGER export of the mapping.
     interface : AigerInterface
         All independently driven original input and complete output names.
     tools : SynthesisToolchain
         Inspected native executables and technology libraries.
 
-    Raises
-    ------
-    OSError, ValueError
-        For changed geometry, names or artifacts, or a missing decisive proof.
-
+    Notes
+    -----
+    A called function raises ``OSError`` or ``ValueError`` for changed geometry, names or artifacts,
+    or a missing decisive proof.
     """
     for name, label in [(reference, "reference"), (candidate, "candidate")]:
         check_aiger_header(directory / name, interface)
@@ -122,12 +123,16 @@ def prove_source_normalization(
 
     Raises
     ------
-    OSError, ValueError
+    ValueError
         For malformed graphs, exceeded structural budgets or an unproved native
         fallback. Unsupported structure alone never becomes positive evidence.
-    SynthesisToolError
-        For an actual failed or bounded-out native command.
 
+    Notes
+    -----
+    A called function may raise ``OSError`` for the same reasons.
+
+    A called function raises ``SynthesisToolError`` for an actual failed or bounded-out native
+    command.
     """
     if isinstance(timeout, bool) or not math.isfinite(timeout) or not 0 < timeout <= 90:
         raise ValueError("A source proof requires a finite native deadline at most ninety seconds")
@@ -209,10 +214,13 @@ def read_source_normalization(
 
     Raises
     ------
-    OSError, ValueError
+    ValueError
         For incomplete structural admission, changed original checkpoint data,
         or a native fallback without its actual positive full-domain result.
 
+    Notes
+    -----
+    A called function may raise ``OSError`` for the same reasons.
     """
     record = directory / "source-structure/structural-comparison.json"
     if record.is_symlink():

@@ -9,7 +9,6 @@
 # Written by `python -m tools.docstring_ratchet --update`; a figure falls and never rises.
 
 [files]
-"scripts/generate_header.py" = { DOC501 = 2, DOC503 = 2 }
 "src/sc_neurocore/accel/dvs_native.py" = { DOC503 = 1 }
 "src/sc_neurocore/accel/go/services/aer_router/__init__.py" = { D104 = 1 }
 "src/sc_neurocore/accel/go/services/loaders/__init__.py" = { D104 = 1 }
@@ -772,113 +771,35 @@
 "src/sc_neurocore/world_model/_predictive_world_model.py" = { DOC105 = 4, DOC203 = 4, DOC601 = 1, DOC603 = 1 }
 "src/scpn_neurocore/bridge.py" = { D105 = 1 }
 "src/scpn_neurocore/receiver.py" = { DOC503 = 1 }
-"tools/accel_stub_triage.py" = { DOC101 = 1, DOC103 = 1 }
 "tools/acquire_posner_external_data.py" = { D103 = 1 }
 "tools/benchmark_quantum_cognition.py" = { D103 = 5 }
-"tools/benchmark_variant_source_hashes.py" = { DOC201 = 3, DOC203 = 3 }
-"tools/capability_manifest.py" = { DOC101 = 1, DOC103 = 1, DOC201 = 1, DOC203 = 1 }
 "tools/check_github_app_token_compat.py" = { D100 = 1, D103 = 1 }
-"tools/check_ir_circt.py" = { DOC503 = 1, DOC601 = 1, DOC603 = 1 }
-"tools/check_secrets.py" = { DOC101 = 1, DOC103 = 1 }
-"tools/ci_install_common.py" = { DOC501 = 1, DOC503 = 1 }
-"tools/commit_subject_check.py" = { DOC501 = 1, DOC503 = 1 }
 "tools/compare_experimental_suites.py" = { D103 = 2 }
 "tools/cosim_dcls_q88_vs_pytorch.py" = { D100 = 1, D103 = 6 }
-"tools/cosim_shd_event_axi.py" = { DOC501 = 2, DOC503 = 2 }
 "tools/cosim_shd_top_verilog.py" = { D101 = 1, D103 = 7 }
-"tools/coverage_exclusion_ratchet.py" = { DOC101 = 3, DOC103 = 3, DOC201 = 2, DOC203 = 2 }
-"tools/doc_debt_ceiling.py" = { DOC101 = 2, DOC103 = 2, DOC201 = 2, DOC203 = 2 }
 "tools/engine_abi_contracts.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC203 = 2 }
 "tools/engine_abi_inventory.py" = { DOC105 = 1, DOC203 = 3, DOC501 = 1, DOC503 = 1 }
-"tools/engine_bindings_location.py" = { DOC601 = 1, DOC603 = 1 }
 "tools/extract_shd_weights_support.py" = { D100 = 1 }
 "tools/facet_receipt.py" = { DOC105 = 4, DOC201 = 1, DOC203 = 2, DOC503 = 1 }
 "tools/facet_receipt_evidence.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2, DOC203 = 1, DOC503 = 1, DOC605 = 1 }
 "tools/formal_assertion_enables.py" = { DOC105 = 1, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
-"tools/formal_evidence_validation.py" = { DOC601 = 1, DOC603 = 1 }
-"tools/formal_job_inputs.py" = { DOC601 = 1, DOC603 = 1 }
 "tools/formal_log_normalization.py" = { DOC105 = 2 }
 "tools/formal_nonvacuity.py" = { DOC203 = 3 }
-"tools/formal_resource_policy.py" = { DOC601 = 1, DOC603 = 1 }
 "tools/fpga_deploy.py" = { D103 = 3 }
-"tools/function_synthesis.py" = { DOC501 = 1, DOC503 = 1 }
-"tools/function_synthesis_aiger.py" = { DOC101 = 1, DOC103 = 1, DOC503 = 4, DOC601 = 1, DOC603 = 1 }
-"tools/function_synthesis_bdd.py" = { DOC503 = 2, DOC601 = 1, DOC603 = 1 }
-"tools/function_synthesis_cache.py" = { DOC101 = 1, DOC103 = 1, DOC301 = 2, DOC503 = 2, DOC601 = 1, DOC603 = 1 }
-"tools/function_synthesis_checkpoints.py" = { DOC503 = 2 }
-"tools/function_synthesis_dsp_contracts.py" = { DOC503 = 2, DOC601 = 1, DOC603 = 1 }
-"tools/function_synthesis_dsp_ports.py" = { DOC101 = 2, DOC103 = 2, DOC503 = 1 }
-"tools/function_synthesis_dsp_proof.py" = { DOC101 = 2, DOC103 = 2, DOC503 = 2, DOC601 = 1, DOC603 = 1 }
-"tools/function_synthesis_exports.py" = { DOC503 = 2 }
-"tools/function_synthesis_gia.py" = { DOC101 = 2, DOC103 = 2, DOC503 = 2 }
-"tools/function_synthesis_gia_partition.py" = { DOC101 = 1, DOC103 = 1, DOC503 = 1 }
-"tools/function_synthesis_gia_protocol.py" = { DOC503 = 1 }
-"tools/function_synthesis_json.py" = { DOC503 = 2 }
-"tools/function_synthesis_mapping_stages.py" = { DOC101 = 2, DOC103 = 2 }
-"tools/function_synthesis_netlist.py" = { DOC503 = 1, DOC601 = 3, DOC603 = 3 }
-"tools/function_synthesis_partition.py" = { DOC503 = 2 }
-"tools/function_synthesis_polynomial.py" = { DOC301 = 1, DOC601 = 1, DOC603 = 1 }
-"tools/function_synthesis_proof.py" = { DOC503 = 2, DOC601 = 1, DOC603 = 1 }
-"tools/function_synthesis_records.py" = { DOC601 = 2, DOC603 = 2 }
-"tools/function_synthesis_report.py" = { DOC101 = 1, DOC103 = 1 }
-"tools/function_synthesis_retention.py" = { DOC503 = 2 }
-"tools/function_synthesis_source_proof.py" = { DOC101 = 1, DOC103 = 1, DOC503 = 2 }
-"tools/function_synthesis_structural_proof.py" = { DOC101 = 1, DOC103 = 1, DOC301 = 2, DOC601 = 1, DOC603 = 1 }
-"tools/function_synthesis_toolchain.py" = { DOC101 = 1, DOC103 = 1, DOC301 = 1, DOC503 = 2, DOC601 = 1, DOC603 = 1 }
-"tools/function_synthesis_word_graph.py" = { DOC301 = 1, DOC501 = 1, DOC503 = 1 }
-"tools/function_synthesis_word_groups.py" = { DOC101 = 1, DOC103 = 1, DOC503 = 1, DOC601 = 1, DOC603 = 1 }
-"tools/function_synthesis_word_proof.py" = { DOC101 = 1, DOC103 = 1, DOC503 = 1, DOC601 = 1, DOC603 = 1 }
-"tools/function_synthesis_yosys.py" = { DOC101 = 1, DOC103 = 1, DOC503 = 3, DOC601 = 1, DOC603 = 1 }
-"tools/go_coverage_budget.py" = { DOC101 = 1, DOC103 = 1, DOC503 = 3 }
-"tools/go_coverage_consumer_inputs.py" = { DOC301 = 1 }
-"tools/go_coverage_images.py" = { DOC301 = 1 }
-"tools/go_coverage_records.py" = { DOC503 = 1 }
-"tools/go_coverage_trace.py" = { DOC501 = 1, DOC503 = 1 }
-"tools/go_doc_findings.py" = { DOC201 = 1, DOC203 = 1 }
-"tools/go_doc_measurement.py" = { DOC101 = 1, DOC103 = 1, DOC201 = 1, DOC203 = 1 }
-"tools/go_doc_ratchet.py" = { DOC101 = 2, DOC103 = 2, DOC201 = 1, DOC203 = 1 }
-"tools/go_mat_coverage_build.py" = { DOC301 = 1, DOC503 = 1 }
-"tools/ice40_up5k_calibration.py" = { DOC101 = 3, DOC103 = 3 }
-"tools/julia_lane_inventory.py" = { DOC101 = 2, DOC103 = 2, DOC201 = 1, DOC203 = 1 }
 "tools/mlperf_sc_report.py" = { D103 = 1 }
 "tools/mlperf_sc_run.py" = { D103 = 1 }
 "tools/online_o1_adaptation_benchmark.py" = { D103 = 1 }
 "tools/optimise_sc_design.py" = { D103 = 2 }
 "tools/posner_extended.py" = { D406 = 1, D407 = 1 }
-"tools/pytest_shard_plan.py" = { DOC501 = 1, DOC503 = 1 }
-"tools/pytest_shards.py" = { DOC501 = 4, DOC503 = 4 }
-"tools/python_api_check.py" = { DOC501 = 2, DOC503 = 2 }
 "tools/quantum/extract_orca_nmr.py" = { D103 = 1 }
 "tools/quantum/extract_orca_params.py" = { D103 = 1, D406 = 2, D407 = 2 }
-"tools/readiness_evidence_index.py" = { DOC101 = 1, DOC103 = 1 }
-"tools/record_readiness_receipt.py" = { DOC501 = 1, DOC503 = 1 }
 "tools/run_experimental_path.py" = { D103 = 1 }
 "tools/run_experimental_suite.py" = { D103 = 2 }
 "tools/run_kuramoto_rtl_error_report.py" = { D103 = 1 }
-"tools/runtime_state_conformance.py" = { DOC501 = 2, DOC503 = 2 }
-"tools/rust_doc_history.py" = { DOC503 = 1 }
-"tools/rust_doc_ratchet.py" = { DOC101 = 2, DOC103 = 2, DOC201 = 1, DOC203 = 1 }
-"tools/rust_doc_symbols.py" = { DOC101 = 1, DOC103 = 1, DOC201 = 1, DOC203 = 1 }
-"tools/sc_nc_import_gate.py" = { DOC501 = 2, DOC503 = 2 }
-"tools/security_scan/advisory_exceptions.py" = { DOC503 = 2 }
-"tools/security_scan/conda_dependency_audit.py" = { DOC503 = 1 }
-"tools/security_scan/conda_dependency_reports.py" = { DOC503 = 2 }
-"tools/security_scan/locked_dependency_audit.py" = { DOC501 = 1, DOC503 = 1 }
-"tools/security_scan/locked_dependency_inventory.py" = { DOC503 = 4 }
-"tools/security_scan/locked_dependency_reports.py" = { DOC503 = 1 }
-"tools/security_scan/locked_native_process.py" = { DOC503 = 1 }
-"tools/security_scan/npm_advisory_exceptions.py" = { DOC101 = 3, DOC103 = 3, DOC201 = 2, DOC203 = 2, DOC503 = 2 }
-"tools/security_scan/python_dependency_audit.py" = { DOC501 = 1, DOC503 = 1 }
 "tools/security_scan/run_benchmark_regression_scanners.py" = { D103 = 3 }
-"tools/security_scan/run_typing_scanners.py" = { DOC101 = 1, DOC103 = 1 }
 "tools/side_channel_benchmark.py" = { D103 = 1 }
 "tools/side_channel_hdl_emit.py" = { D103 = 1 }
-"tools/source_code_equivalence.py" = { DOC101 = 1, DOC103 = 1, DOC201 = 5, DOC203 = 5 }
 "tools/stochastic_backprop_benchmark.py" = { D103 = 1 }
-"tools/studio_desktop_assembly_process.py" = { DOC503 = 1 }
-"tools/studio_desktop_wheel_catalog.py" = { DOC101 = 1, DOC103 = 1, DOC601 = 2, DOC603 = 2 }
-"tools/studio_desktop_wheel_destination.py" = { DOC101 = 2, DOC103 = 2 }
-"tools/studio_evidence_verify.py" = { DOC501 = 2, DOC503 = 2 }
 "tools/validate_experimental_reports.py" = { D101 = 1, D102 = 1, D103 = 2 }
 "tools/verify_ibm_heron.py" = { D103 = 7 }
 "tools/vivado_report.py" = { D103 = 1 }

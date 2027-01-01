@@ -215,6 +215,11 @@ def check_gia_equivalent_verdict(log: Path) -> None:
     log : Path
         Actual native checker output for the already validated singleton miter.
 
+    Raises
+    ------
+    ValueError
+        For errors, negative, incomplete, contradictory or unrecognized transcripts.
+
     Notes
     -----
     This ABC version can reduce the entire miter to a constant, report its new
@@ -222,11 +227,7 @@ def check_gia_equivalent_verdict(log: Path) -> None:
     transcript is admitted only with explicit empty-reduction and zero-node
     final checks. The existing single-verdict CEC admission remains unchanged.
 
-    Raises
-    ------
-    OSError, ValueError
-        For errors, negative, incomplete, contradictory or unrecognized transcripts.
-
+    A called function may raise ``OSError`` for the same reasons.
     """
     try:
         check_equivalent_verdict(log)

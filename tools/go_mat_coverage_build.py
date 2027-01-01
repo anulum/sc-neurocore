@@ -49,7 +49,32 @@ def digest(path: Path) -> str:
 
 
 class NativeGo:
-    """Retain each real command and native artifact in separate exclusive namespaces."""
+    """Retain each real command and native artifact in separate exclusive namespaces.
+
+    Parameters
+    ----------
+    job : Path
+        New folder of the run.
+    repository : Path
+        Root of the repository.
+    go : Path
+        The Go program.
+    deadline : float
+        Reading of the monotonic clock at which every command has to be finished.
+    jobs : int
+        Number of parallel processes, at least one.
+    environment : dict[str, str]
+        Environment of the commands.
+    stop_seconds : float
+        Seconds that a command has to end after it was told to.
+    python_coverage_config : Path
+        Configuration of the Python measurement.
+
+    Raises
+    ------
+    ValueError
+        If the number of processes, the time left or the time to stop is not positive.
+    """
 
     def __init__(
         self,
@@ -62,7 +87,6 @@ class NativeGo:
         stop_seconds: float,
         python_coverage_config: Path,
     ) -> None:
-        """Bind the explicit producer inputs without inferring a host resource grant."""
         if (
             jobs < 1
             or not math.isfinite(deadline)
@@ -135,8 +159,16 @@ class NativeGo:
 
         Raises
         ------
-        ValueError, TimeoutError, OSError
+        ValueError
             Inputs collide, the deadline expires or process creation fails.
+        TimeoutError
+            Inputs collide, the deadline expires or process creation fails.
+        BaseException
+            If the run is interrupted; the child is ended first.
+
+        Notes
+        -----
+        A called function may raise ``OSError`` for the same reasons.
         """
         if re.fullmatch(r"[a-z][a-z0-9_-]*", label) is None:
             raise ValueError("Invalid native command label")

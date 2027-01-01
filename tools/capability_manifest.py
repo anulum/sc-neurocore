@@ -448,10 +448,14 @@ def bind_document_counts(text: str, counts: dict[str, int], *, source: str) -> s
     source : str
         The page's repository path, named when a binding is refused.
 
-    Raises
-    ------
-    RuntimeError
-        If a binding names a count the manifest does not have.
+    Returns
+    -------
+    str
+        The page with the present counts.
+
+    Notes
+    -----
+    A called function raises ``RuntimeError`` if a binding names a count the manifest does not have.
     """
 
     def bound(match: re.Match[str]) -> str:
@@ -465,6 +469,13 @@ def bind_document_counts(text: str, counts: dict[str, int], *, source: str) -> s
 
 def stale_document_counts(repo: Path, manifest: dict[str, Any]) -> list[tuple[Path, str]]:
     """Return each public page whose bound counts differ from the manifest, rebound.
+
+    Parameters
+    ----------
+    repo : Path
+        Root of the repository.
+    manifest : dict[str, Any]
+        The manifest, whose ``documentation`` names the public pages.
 
     Returns
     -------

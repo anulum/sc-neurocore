@@ -58,9 +58,13 @@ def inventory_locks(repo_root: Path) -> tuple[LockInput, ...]:
 
     Raises
     ------
-    OSError, ValueError, subprocess.SubprocessError
+    ValueError
         Git discovery, lock custody or a maintained profile is unavailable.
         An additional lock format requires an audit implementation first.
+
+    Notes
+    -----
+    A called function may raise ``OSError`` or ``subprocess.SubprocessError`` for the same reasons.
     """
     result = subprocess.run(
         ["git", "ls-files", "-z"],
@@ -211,9 +215,13 @@ def pixi_package_count(raw: bytes) -> int:
 
     Raises
     ------
-    ValueError, yaml.YAMLError
+    ValueError
         The lock is not readable YAML or has no package record list.
         Such a lock cannot bound the coverage of any scanner report.
+
+    Notes
+    -----
+    A called function may raise ``yaml.YAMLError`` for the same reasons.
     """
     payload = yaml.safe_load(raw)
     packages = payload.get("packages") if isinstance(payload, dict) else None
@@ -240,9 +248,13 @@ def cargo_audit_configuration(repo_root: Path, cargo_home: Path) -> dict[str, st
 
     Raises
     ------
-    OSError, ValueError
+    ValueError
         Configuration custody is unavailable or database settings disable
         refresh, admit a stale database or override the reviewed source/cache.
+
+    Notes
+    -----
+    A called function may raise ``OSError`` for the same reasons.
     """
     configuration = repo_root / ".cargo/audit.toml"
     if not configuration.exists():
@@ -281,9 +293,13 @@ def require_cargo_audit_configuration(
 
     Raises
     ------
-    OSError, ValueError
+    ValueError
         The effective configuration appeared, disappeared, changed its bytes or
         became unqualified, so the report cannot be bound to reviewed settings.
+
+    Notes
+    -----
+    A called function may raise ``OSError`` for the same reasons.
     """
     if cargo_audit_configuration(repo_root, cargo_home) != expected:
         raise ValueError("Cargo audit settings changed during advisory execution.")

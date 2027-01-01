@@ -50,12 +50,17 @@ def run_assembly_command(
     ------
     ValueError
         Arguments or execution deadline are invalid.
-    subprocess.SubprocessError
-        The command fails or times out; original output and cleanup are retained.
     RuntimeError
         The scoped process custodian cannot verify complete group cleanup.
-    OSError
-        Creating receipts or starting the actual executable fails.
+    subprocess.TimeoutExpired
+        If the command does not end in time; its output is part of the exception.
+
+    Notes
+    -----
+    A called function raises ``subprocess.SubprocessError``: the command fails or times out;
+    original output and cleanup are retained.
+
+    A called function raises ``OSError``: creating receipts or starting the actual executable fails.
     """
     if not argv or not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
         raise ValueError("Assembly commands need arguments and a finite positive deadline.")

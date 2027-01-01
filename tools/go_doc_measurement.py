@@ -205,6 +205,18 @@ def capture_source(root: Path, paths: Sequence[str]) -> SourceSnapshot:
 def validate_summary(raw: str, *, files: int) -> dict[str, object]:
     """Validate the native JSON protocol against the exact submitted file count.
 
+    Parameters
+    ----------
+    raw : str
+        Output of the tool.
+    files : int
+        Number of files that were handed to it.
+
+    Returns
+    -------
+    dict[str, object]
+        The decoded summary.
+
     Raises
     ------
     GoMeasurementError

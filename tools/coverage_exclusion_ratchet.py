@@ -348,10 +348,10 @@ def pending_licences(document: Mapping[str, Any], origin: str) -> list[dict[str,
     list[dict[str, str]]
         Each licence of ``licences_pending``, as :func:`_licences` reads it.
 
-    Raises
-    ------
-    RatchetInputError
-        If a licence cannot be read exactly, as :func:`_licences` refuses it.
+    Notes
+    -----
+    A called function raises ``RatchetInputError`` if a licence cannot be read exactly, as
+    :func:`_licences` refuses it.
     """
     return _licences(document, origin, PENDING)
 
@@ -371,10 +371,10 @@ def pending_omit_licences(document: Mapping[str, Any], origin: str) -> list[dict
     list[dict[str, str]]
         Each licence of ``omit_licences_pending``, as :func:`_licences` reads it.
 
-    Raises
-    ------
-    RatchetInputError
-        If a licence cannot be read exactly, as :func:`_licences` refuses it.
+    Notes
+    -----
+    A called function raises ``RatchetInputError`` if a licence cannot be read exactly, as
+    :func:`_licences` refuses it.
     """
     return _licences(document, origin, OMIT_PENDING)
 
@@ -445,10 +445,10 @@ def pending_licence_problems(
         One message per problem, pragma licences first, then in licence order; empty when
         every licence stands.
 
-    Raises
-    ------
-    RatchetInputError
-        If a licence is malformed, as :func:`_licences` refuses it.
+    Notes
+    -----
+    A called function raises ``RatchetInputError`` if a licence is malformed, as :func:`_licences`
+    refuses it.
     """
     rulings = document.get("rulings", [])
     pragmas = [json.dumps(row, sort_keys=True) for row in document.get("pragmas", [])]
@@ -517,6 +517,20 @@ def _matching_lines(root: Path, licence: Mapping[str, str]) -> int:
 def _base_file(root: Path, commit: str, path: str) -> str:
     """Return a file's text at the base commit.
 
+    Parameters
+    ----------
+    root : Path
+        Root of the repository.
+    commit : str
+        The base commit.
+    path : str
+        Path of the file in the repository.
+
+    Returns
+    -------
+    str
+        The text.
+
     Raises
     ------
     RatchetInputError
@@ -530,6 +544,18 @@ def _base_file(root: Path, commit: str, path: str) -> str:
 
 def _candidate_file(root: Path, path: str) -> str:
     """Return a file's text in the working tree.
+
+    Parameters
+    ----------
+    root : Path
+        Root of the working tree.
+    path : str
+        Path of the file in the repository.
+
+    Returns
+    -------
+    str
+        The text.
 
     Raises
     ------
@@ -553,6 +579,13 @@ def _string_list(value: object, name: str, origin: str, *, required: bool) -> li
 
 def _coverage_settings(text: str, origin: str) -> dict[str, list[str]]:
     """Return the exclusion lists of a ``pyproject.toml``.
+
+    Parameters
+    ----------
+    text : str
+        The document.
+    origin : str
+        Where it came from, for messages.
 
     Returns
     -------

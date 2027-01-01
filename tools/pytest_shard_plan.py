@@ -204,6 +204,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     -------
     int
         Zero on success or two for an invalid plan, selection or receipt.
+
+    Raises
+    ------
+    ValueError
+        If the plan has no lane for the coverage run.
     """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tests-root", type=PurePosixPath, default=PurePosixPath("tests"))

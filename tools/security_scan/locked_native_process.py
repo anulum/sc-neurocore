@@ -59,10 +59,18 @@ def execute_command(
 
     Raises
     ------
-    OSError, ValueError, subprocess.SubprocessError
+    OSError
         Process creation, output decoding or bounded completion failed. Original
         output bytes remain in the packet when decoding fails. A failed spawn
         records the OS exception and empty native streams before propagating it.
+    ValueError
+        Process creation, output decoding or bounded completion failed. Original
+        output bytes remain in the packet when decoding fails. A failed spawn
+        records the OS exception and empty native streams before propagating it.
+
+    Notes
+    -----
+    A called function may raise ``subprocess.SubprocessError`` for the same reasons.
     """
     if timeout is None:
         timeout = time_limit(REFERENCE_SECONDS)

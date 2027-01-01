@@ -414,6 +414,22 @@ class _Evaluator:
     ) -> object:
         """Return the value of one expression under the path rules.
 
+        Parameters
+        ----------
+        node : ast.expr
+            The expression.
+        module : _Module
+            The module that holds it.
+        scope : dict[str, object]
+            Values of the local names.
+        depth : int, default=0
+            Number of expressions around this one; a deep nesting is refused.
+
+        Returns
+        -------
+        object
+            The value, which is a text or a path in most cases.
+
         Raises
         ------
         _Unresolved
@@ -891,8 +907,12 @@ def classify(authoritative: bool, loaded: bool, mirror: bool) -> str:
 
     Parameters
     ----------
-    authoritative, loaded, mirror : bool
-        The file's flags.
+    authoritative : bool
+        Whether the file is a source of its own.
+    loaded : bool
+        Whether a program loads it.
+    mirror : bool
+        Whether it copies a Python module.
 
     Returns
     -------

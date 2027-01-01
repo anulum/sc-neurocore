@@ -332,6 +332,14 @@ def simulate_axi(
     -------
     list[AxiSampleResult]
         One result per entry of ``samples``.
+
+    Raises
+    ------
+    ValueError
+        If the time limit is not positive, or a frame holds another value than 0 and 1 in the mode
+        for binary spikes.
+    RuntimeError
+        If the testbench does not write one result for each sample.
     """
     if timeout_seconds <= 0:
         raise ValueError("timeout_seconds must be positive")
@@ -417,6 +425,11 @@ def run_negative_protocol_suite(
     bool
         ``True`` when the RTL negative protocol suite completes and emits
         ``PASS_NEGATIVE_SUITE``.
+
+    Raises
+    ------
+    ValueError
+        If the time limit is not positive.
     """
     if timeout_seconds <= 0:
         raise ValueError("timeout_seconds must be positive")

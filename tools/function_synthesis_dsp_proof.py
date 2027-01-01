@@ -165,7 +165,7 @@ def _primitive_order(
 class PrimitiveResidualProof:
     """Retain the actual primitive comparison domain and its acyclic composition.
 
-    Parameters
+    Attributes
     ----------
     primitive_count : int
         DSP count in the unchanged physical candidate, never a proof-clone count.
@@ -173,11 +173,15 @@ class PrimitiveResidualProof:
         Universally independent actual primitive-output alias classes.
     primitive_input_bits : int
         Every connected input bit of every matched primitive, including controls.
-    original_input_bits, original_output_bits : int
-        Complete original function geometry, including all independent arguments.
-    word_order, physical_order : dict of str to object
-        Actual dependency edges, induction orders and proved-unobserved extra cells.
-
+    original_input_bits : int
+        Input bits of the original function, all independent arguments included.
+    original_output_bits : int
+        Output bits of the original function.
+    word_order : dict[str, object]
+        Dependencies and order of induction in the source graph.
+    physical_order : dict[str, object]
+        Dependencies and order of induction in the mapped graph, with the extra cells that no output
+        sees.
     """
 
     primitive_count: int
@@ -329,8 +333,10 @@ def read_primitive_residual(
 
     Parameters
     ----------
-    word, physical : Netlist
-        Original complete source and mapped modules, never modified by this reader.
+    word : Netlist
+        Complete source module, which is not modified.
+    physical : Netlist
+        Complete mapped module, which is not modified.
     input_widths : Mapping[str, int]
         Every independent original argument and its complete width.
     output_width : int
@@ -347,10 +353,13 @@ def read_primitive_residual(
 
     Raises
     ------
-    OSError, ValueError
+    ValueError
         For altered source cuts, aliases, controls, flows, interfaces, libraries,
         engine labels or missing decisive native evidence.
 
+    Notes
+    -----
+    A called function may raise ``OSError`` for the same reasons.
     """
     proof, interface, artifacts, exports = _residual_artifacts(
         word, physical, input_widths, output_width
@@ -406,9 +415,11 @@ def prove_primitive_residual(
 
     Parameters
     ----------
-    word, physical : Netlist or pathlib.Path
-        Actual post-DSP checkpoint and unchanged physical mapped function module.
-        Paths allow parsed graphs to be released before native children start.
+    word : Netlist | Path
+        Checkpoint after the DSP mapping. With a path the parsed graph is released before a native
+        process starts.
+    physical : Netlist | Path
+        Unchanged physical module of the mapped function, as a graph or a path.
     input_widths : Mapping[str, int]
         All independently driven original argument ports and complete widths.
     output_width : int
@@ -429,12 +440,16 @@ def prove_primitive_residual(
 
     Raises
     ------
-    OSError, ValueError
+    ValueError
         For changed parameters, missing edges, aliases, state, observable unmatched
         primitives, unknown functional data or any unproved complete native comparison.
-    SynthesisToolError
-        If a native command fails or reaches its unchanged deadline.
 
+    Notes
+    -----
+    A called function may raise ``OSError`` for the same reasons.
+
+    A called function raises ``SynthesisToolError`` if a native command fails or reaches its
+    unchanged deadline.
     """
     if isinstance(timeout, bool) or not math.isfinite(timeout) or timeout <= 0:
         raise ValueError("A residual proof requires a finite positive native deadline")

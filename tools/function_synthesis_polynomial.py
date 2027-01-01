@@ -24,7 +24,22 @@ AtomKey: TypeAlias = tuple[Literal["bit"], str] | tuple[Literal["floor"], int, P
 
 
 class ExactWordPolynomials:
-    """Normalize universal integer identities; refuse unsupported complexity."""
+    """Normalize universal integer identities; refuse unsupported complexity.
+
+    Parameters
+    ----------
+    maximum_terms : int, default=100000
+        Maximum terms in one expression, between one and 100000.
+    observer : Callable[[str, int], None] | None, default=None
+        Receive each completed operation's name and result cardinality. It may refuse an exhausted
+        enclosing deadline; it never receives mutable expressions or changes their mathematical
+        interpretation.
+
+    Raises
+    ------
+    ValueError
+        If the limit lies outside 1 to 100000.
+    """
 
     def __init__(
         self,
@@ -32,17 +47,6 @@ class ExactWordPolynomials:
         *,
         observer: Callable[[str, int], None] | None = None,
     ) -> None:
-        """Retain the expression-size guard and optional materialised-work observer.
-
-        Parameters
-        ----------
-        maximum_terms : int, default=100000
-            Maximum terms in one expression, between one and 100000.
-        observer : Callable[[str, int], None] | None, default=None
-            Receive each completed operation's name and result cardinality.
-            It may refuse an exhausted enclosing deadline; it never receives
-            mutable expressions or changes their mathematical interpretation.
-        """
         if isinstance(maximum_terms, bool) or not 1 <= maximum_terms <= 100_000:
             raise ValueError("The exact word term budget must lie between one and 100000")
         self.maximum_terms = maximum_terms
@@ -265,10 +269,18 @@ class ExactWordPolynomials:
 class WordProofWork:
     """Measure materialised algebra work under one inherited wall deadline.
 
-    Parameters
+    Attributes
     ----------
     deadline : float
         Absolute monotonic enclosing case deadline, never extended by a reader.
+    began : float, default=field(default_factory=time.monotonic, init=False)
+        Reading of the monotonic clock at the start.
+    calls : Counter[str], default=field(default_factory=Counter, init=False)
+        Number of calls of each operation.
+    terms : Counter[str], default=field(default_factory=Counter, init=False)
+        Number of terms that each operation made.
+    peak : int, default=field(default=0, init=False)
+        Largest number of terms in one expression.
     """
 
     deadline: float
@@ -292,10 +304,10 @@ class WordProofWork:
         terms : int
             Actual cardinality of its materialised expression.
 
-        Raises
-        ------
-        ValueError
-            If this computation exhausted its inherited wall-clock allowance.
+        Notes
+        -----
+        A called function raises ``ValueError`` if this computation exhausted its inherited
+        wall-clock allowance.
         """
         self.calls[operation] += 1
         self.terms[operation] += terms

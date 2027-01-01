@@ -33,12 +33,16 @@ class GeneratedBytecode:
 
     Attributes
     ----------
-    path, record_hash : str
-        Original cache member path and its complete wheel RECORD hash.
+    path : str
+        Path of the cache member in the wheel.
+    record_hash : str
+        Hash of this member in the RECORD of the wheel.
     size_bytes : int
         Original cache payload byte length.
-    source_path, source_record_hash : str
-        Required original Python source companion and its complete RECORD hash.
+    source_path : str
+        Path of the Python source that belongs to it.
+    source_record_hash : str
+        Hash of this source in the RECORD of the wheel.
     source_size_bytes : int
         Original source companion byte length.
     """
@@ -59,8 +63,10 @@ class WheelInput:
     ----------
     path : Path
         Regular archive next to its catalog, never a symbolic link.
-    name, version : str
-        Normalised distribution identity verified against wheel metadata.
+    name : str
+        Normalised name of the distribution, compared with the metadata of the wheel.
+    version : str
+        Version of the distribution, compared with the metadata of the wheel.
     sha256 : str
         Complete archive SHA-256, as declared by the selected source channel.
     size_bytes : int
@@ -145,8 +151,10 @@ def plan_shared_payloads(
     ValueError
         Original ownership differs in hash, size or mode, a shared script would
         require generation, or a member escapes its declared installation scheme.
-    OSError
-        An original selected archive cannot be read.
+
+    Notes
+    -----
+    A called function raises ``OSError``: an original selected archive cannot be read.
     """
     owners: dict[Path, SharedWheelPayload] = {}
     library_owners: set[Path] = set()
@@ -219,8 +227,10 @@ def verify_wheel_input(wheel: WheelInput) -> tuple[GeneratedBytecode, ...]:
     ------
     ValueError
         The archive kind, byte length, SHA-256 or original wheel RECORD differs.
-    OSError
-        The original archive cannot be read.
+
+    Notes
+    -----
+    A called function raises ``OSError``: the original archive cannot be read.
     """
     if wheel.path.is_symlink() or not wheel.path.is_file():
         raise ValueError("A catalog wheel must be a regular file, not a symbolic link.")
@@ -404,12 +414,12 @@ def read_catalog(path: Path) -> WheelCatalog:
     WheelCatalog
         Exact complete input declarations, with the original archives' RECORD files checked.
 
-    Raises
-    ------
-    ValueError
-        The schema, runtime declaration or wheel closure is invalid.
-    OSError
-        The catalog or a selected archive cannot be read.
+    Notes
+    -----
+    A called function raises ``ValueError``: the schema, runtime declaration or wheel closure is
+    invalid.
+
+    A called function raises ``OSError``: the catalog or a selected archive cannot be read.
     """
     value: object = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique_object)
     return _catalog(value, path.resolve().parent)
@@ -455,8 +465,10 @@ def create_catalog(directory: Path, path: Path, python_version: str, platform: s
         This command does not resolve, download or establish source provenance.
     path : Path
         New catalog path in that same directory. Existing files are refused.
-    python_version, platform : str
-        Actual standalone interpreter version and Linux installation platform.
+    python_version : str
+        Version of the standalone interpreter.
+    platform : str
+        Linux platform that the installation is made for.
 
     Returns
     -------
@@ -467,8 +479,11 @@ def create_catalog(directory: Path, path: Path, python_version: str, platform: s
     ------
     ValueError
         Placement, runtime or any selected archive declaration is invalid.
-    OSError
-        Inputs cannot be read or the new catalog cannot be created.
+
+    Notes
+    -----
+    A called function raises ``OSError``: inputs cannot be read or the new catalog cannot be
+    created.
     """
     directory = directory.resolve(strict=True)
     if not directory.is_dir() or path.parent.resolve(strict=True) != directory:

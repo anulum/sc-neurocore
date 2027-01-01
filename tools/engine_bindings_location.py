@@ -52,7 +52,7 @@ class BindingsLocationError(RuntimeError):
 class MisplacedBinding:
     """One ``#[pyfunction]`` attribute found outside a binding module.
 
-    Parameters
+    Attributes
     ----------
     path : str
         Repository-relative POSIX path of the Rust file.

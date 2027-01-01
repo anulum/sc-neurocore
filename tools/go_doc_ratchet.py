@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Go documentation debt may fall, never rise
@@ -69,11 +69,10 @@ def write_ceiling(
 ) -> None:
     """Write the Go ceiling record, refusing to raise an existing one.
 
-    Raises
-    ------
-    RatchetError
-        The new figure is above the recorded one. Lowering is the tool's job;
-        raising is a decision, and it belongs in a diff somebody signed.
+    Notes
+    -----
+    A called function raises ``RatchetError``: the new figure is above the recorded one. Lowering is
+    the tool's job; raising is a decision, and it belongs in a diff somebody signed.
     """
     _write_ceiling(
         path,
@@ -90,12 +89,11 @@ def write_ceiling(
 def measure(root: Path) -> tuple[int, int, str]:
     """Run the coverage tool and return the count, the file count and the version.
 
-    Raises
-    ------
-    RatchetError
-        Go is not installed, or the tool could not read its scope. A check that
-        cannot run must say so rather than report zero: an unreadable scope and
-        a documented one are the same number and opposite facts.
+    Notes
+    -----
+    A called function raises ``RatchetError``: Go is not installed, or the tool could not read its
+    scope. A check that cannot run must say so rather than report zero: an unreadable scope and a
+    documented one are the same number and opposite facts.
     """
     qualified = _measurement(root)
     return qualified.undocumented, qualified.files, qualified.version

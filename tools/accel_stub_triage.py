@@ -484,8 +484,10 @@ def lane_stubs(
     ----------
     root : Path
         The repository root.
-    mojo, julia : dict
-        The two committed lane inventories.
+    mojo : dict[str, Any]
+        The committed inventory of the Mojo files.
+    julia : dict[str, Any]
+        The committed inventory of the Julia files.
 
     Returns
     -------

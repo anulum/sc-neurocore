@@ -35,9 +35,9 @@ _ARITHMETIC = frozenset({"$add", "$sub", "$mul"})
 class GroupedWordComposition:
     """Keep joint identities distinct from individual product proofs.
 
-    Parameters
+    Attributes
     ----------
-    record : dict of str to object
+    record : dict[str, object]
         Deterministic complete graph, frontier, root and observability certificate.
     work : WordProofWork
         Actual measured work; never used as a deterministic identity field.
@@ -64,8 +64,10 @@ def prove_grouped_word_composition(
 
     Parameters
     ----------
-    original, mapped : Netlist
-        Actual complete checkpoints, with immutable external raw custody bindings.
+    original : Netlist
+        Complete checkpoint before the DSP mapping, bound to its original bytes.
+    mapped : Netlist
+        Complete checkpoint after the DSP mapping, bound to its original bytes.
     input_widths : Mapping[str, int]
         Every independent original primary input and its complete width.
     output_width : int
@@ -76,6 +78,17 @@ def prove_grouped_word_composition(
     deadline : float | None, default=None
         Inherited absolute monotonic case deadline. No invocation extends it;
         standalone work is capped at the existing 3300-second allowance.
+
+    Returns
+    -------
+    GroupedWordComposition
+        Joint complete-word identities, structural induction and global accounting.
+
+    Raises
+    ------
+    ValueError
+        For incomplete, changed, stateful, cyclic or non-equivalent graphs, or
+        explicit expression-size or shared-wall budget exhaustion.
 
     Notes
     -----
@@ -95,16 +108,7 @@ def prove_grouped_word_composition(
     ``Netlist.read`` already ties each named port to its declared connections,
     so the final port comparison also validates its shared output name.
 
-    Returns
-    -------
-    GroupedWordComposition
-        Joint complete-word identities, structural induction and global accounting.
-
-    Raises
-    ------
-    OSError, ValueError
-        For incomplete, changed, stateful, cyclic or non-equivalent graphs, or
-        explicit expression-size or shared-wall budget exhaustion.
+    A called function may raise ``OSError`` for the same reasons.
     """
     now = time.monotonic()
     if deadline is not None and (isinstance(deadline, bool) or not math.isfinite(deadline)):

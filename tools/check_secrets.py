@@ -196,6 +196,13 @@ def scan_repo(repo_root: Path, scan_history: bool = True) -> list[dict[str, str]
     2. Shannon entropy analysis (high-entropy strings > 4.5 bits)
     3. Git history scan (deleted sensitive files)
 
+    Parameters
+    ----------
+    repo_root : Path
+        Root of the repository.
+    scan_history : bool, default=True
+        Whether the whole Git history is searched too.
+
     Returns
     -------
     list[dict[str, str]]

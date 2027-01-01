@@ -180,10 +180,15 @@ def check_partitioned_outputs(
 
     Parameters
     ----------
-    reference, candidate : pathlib.Path
-        Original complete normalised AIGER models with an independently checked named order.
-    input_order, output_order : tuple of str
-        The unchanged ordered primary interface of both native models.
+    reference : Path
+        Complete normalised AIGER model of the original, with an independently checked order of
+        names.
+    candidate : Path
+        Complete normalised AIGER model of the mapping, in the same order.
+    input_order : tuple[str, ...]
+        Order of the primary inputs of both models.
+    output_order : tuple[str, ...]
+        Order of the primary outputs of both models.
     tools : SynthesisToolchain
         Inspected native commands with any inherited complete-proof deadline.
     directory : Path
@@ -200,9 +205,12 @@ def check_partitioned_outputs(
 
     Raises
     ------
-    OSError, ValueError, SynthesisToolError
+    ValueError
         If any original output or sign case is unproved, changed or outside the original bounds.
 
+    Notes
+    -----
+    A called function may raise ``OSError`` or ``SynthesisToolError`` for the same reasons.
     """
     if isinstance(timeout, bool) or not math.isfinite(timeout) or not 0 < timeout <= 90:
         raise ValueError("A native output comparison requires a finite original deadline")

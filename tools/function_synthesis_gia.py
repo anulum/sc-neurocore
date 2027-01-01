@@ -204,8 +204,10 @@ def read_gia_equivalence(
 
     Parameters
     ----------
-    reference, candidate : pathlib.Path
-        Original distinct complete AIG models directly in directory.
+    reference : Path
+        Complete original AIG, directly in the directory.
+    candidate : Path
+        Another complete AIG, directly in the directory.
     interface : AigerInterface
         Every actual original input and compared output name.
     tools : SynthesisToolchain
@@ -220,9 +222,12 @@ def read_gia_equivalence(
 
     Raises
     ------
-    OSError, ValueError
+    ValueError
         For altered, linked, narrowed, stale or unqualified retained evidence.
 
+    Notes
+    -----
+    A called function may raise ``OSError`` for the same reasons.
     """
     tools.verify()
     _paths(reference, candidate, directory)
@@ -265,8 +270,10 @@ def prove_gia_equivalence(
 
     Parameters
     ----------
-    reference, candidate : pathlib.Path
-        Existing actual complete AIG exports directly in directory.
+    reference : Path
+        Complete original AIG, directly in the directory.
+    candidate : Path
+        Another complete AIG, directly in the directory.
     interface : AigerInterface
         Full original independent inputs and every compared output.
     tools : SynthesisToolchain
@@ -287,6 +294,13 @@ def prove_gia_equivalence(
     str
         Actual native engine after complete original-record validation.
 
+    Raises
+    ------
+    ValueError
+        For invalid budgets, mismatched orders or incomplete/unproved evidence.
+    SynthesisToolError
+        If an actual native command fails or reaches its unchanged deadline.
+
     Notes
     -----
     Native by-order normalisation is admitted only after exact named-order
@@ -301,13 +315,7 @@ def prove_gia_equivalence(
     Negative or malformed verdicts cannot select another strategy.
     Failed native attempts remain intact and receive no successful record.
 
-    Raises
-    ------
-    OSError, ValueError
-        For invalid budgets, mismatched orders or incomplete/unproved evidence.
-    SynthesisToolError
-        If an actual native command fails or reaches its unchanged deadline.
-
+    A called function may raise ``OSError`` for the same reasons.
     """
     if isinstance(timeout, bool) or not math.isfinite(timeout) or not 0 < timeout <= 90:
         raise ValueError("A complete GIA proof requires an admitted finite native deadline")

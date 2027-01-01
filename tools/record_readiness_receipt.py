@@ -38,6 +38,11 @@ def main(argv: list[str] | None = None) -> int:
         Zero after a creditable receipt and refreshed views, one after an
         uncreditable receipt and refreshed views, or two on refusal or a
         publication failure. Existing receipts are never removed on failure.
+
+    Raises
+    ------
+    ReadinessArtifactError
+        If the run did not record exactly one new receipt.
     """
     sys.path.insert(0, str(REPO_ROOT))
     sys.path.insert(0, str(REPO_ROOT / "src"))

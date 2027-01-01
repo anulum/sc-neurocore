@@ -70,6 +70,16 @@ _FIELDS = frozenset(
 def _final(version: str) -> tuple[int, int, int] | None:
     """Return the numeric triple of a final release, or None for a prerelease.
 
+    Parameters
+    ----------
+    version : str
+        The version.
+
+    Returns
+    -------
+    tuple[int, int, int] | None
+        Major, minor and patch number, or None for a prerelease.
+
     Raises
     ------
     ValueError
@@ -213,6 +223,16 @@ def load_npm_exceptions(raw: bytes, today: date) -> tuple[dict[str, str], ...]:
 def _advisories(payload: dict[str, Any]) -> list[dict[str, Any]]:
     """Collect every advisory object of an npm audit report whose findings all rest on one.
 
+    Parameters
+    ----------
+    payload : dict[str, Any]
+        The report.
+
+    Returns
+    -------
+    list[dict[str, Any]]
+        The advisories.
+
     Raises
     ------
     ValueError
@@ -259,6 +279,15 @@ def _record_evidence(
     record: dict[str, str], packages: dict[str, Any], read: ReadUrl
 ) -> tuple[bool, dict[str, Any]]:
     """Check one record against the lock's installations and the registry's releases.
+
+    Parameters
+    ----------
+    record : dict[str, str]
+        One row of the exception table.
+    packages : dict[str, Any]
+        The packages of the lock.
+    read : ReadUrl
+        Reader of the npm registry.
 
     Returns
     -------
@@ -316,9 +345,13 @@ def npm_lock_decision(
 
     Raises
     ------
-    OSError, ValueError
+    ValueError
         The table, the lock, the report or a registry document is unavailable
         or invalid.
+
+    Notes
+    -----
+    A called function may raise ``OSError`` for the same reasons.
     """
     day = today or datetime.now(timezone.utc).date()
     raw = (repo_root / EXCEPTION_FILE).read_bytes()
@@ -410,10 +443,10 @@ def npm_audit_passed(
         True for a clean report, or for findings that every one stem from a named,
         verified exception while every record of this lock is used.
 
-    Raises
-    ------
-    OSError, ValueError
-        The report is incomplete, or the exception evidence is unavailable.
+    Notes
+    -----
+    A called function raises ``OSError`` or ``ValueError``: the report is incomplete, or the
+    exception evidence is unavailable.
     """
     if npm_report_passed(payload, len(npm_lock_packages(lock_raw))):
         return rc == 0
@@ -488,9 +521,13 @@ def osv_npm_decision(
 
     Raises
     ------
-    OSError, ValueError
+    ValueError
         The table, a lock or a registry document is unavailable or invalid, or the
         table changed during the decision.
+
+    Notes
+    -----
+    A called function may raise ``OSError`` for the same reasons.
     """
     day = today or datetime.now(timezone.utc).date()
     raw = (repo_root / EXCEPTION_FILE).read_bytes()

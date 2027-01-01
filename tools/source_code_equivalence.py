@@ -63,6 +63,11 @@ def _python_form(text: str) -> str | None:
     ----------
     text : str
         The module's source.
+
+    Returns
+    -------
+    str | None
+        The dump, or None.
     """
     try:
         tree = ast.parse(text)
@@ -92,6 +97,11 @@ def _quoted_end(text: str, start: int, quote: str) -> int:
         The index of the opening quote.
     quote : str
         The quote character; a backslash escapes the next character.
+
+    Returns
+    -------
+    int
+        The index, or -1 when the literal never ends.
     """
     index = start + 1
     while index < len(text):
@@ -113,6 +123,11 @@ def _block_comment_end(text: str, start: int) -> int:
         The source.
     start : int
         The index of the opening ``/*``.
+
+    Returns
+    -------
+    int
+        The index, or -1 when the comment never ends.
     """
     depth, index = 1, start + 2
     while index < len(text) and depth:
@@ -134,6 +149,11 @@ def _raw_string_end(text: str, index: int) -> int | None:
         The source.
     index : int
         The index of a possible ``r``.
+
+    Returns
+    -------
+    int | None
+        The index, -1 or None.
     """
     opening = _RAW_OPENING.match(text, index)
     if opening is None:
@@ -158,6 +178,11 @@ def _rust_form(text: str) -> str | None:
     ----------
     text : str
         The file's source.
+
+    Returns
+    -------
+    str | None
+        The tokens as one text, or None.
     """
     pieces: list[str] = []
     space = False
@@ -276,8 +301,10 @@ def same_code(path: str, old: bytes, new: bytes) -> bool:
     ----------
     path : str
         The file's path; its suffix picks the language.
-    old, new : bytes
-        The two versions.
+    old : bytes
+        The older version.
+    new : bytes
+        The newer version.
 
     Returns
     -------

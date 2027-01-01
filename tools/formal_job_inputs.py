@@ -24,7 +24,7 @@ import sys
 class FormalJobInputs:
     """Retain the admitted job, working directory and complete copied sources.
 
-    Parameters
+    Attributes
     ----------
     repository : Path
         Resolved repository root containing every admitted input.
@@ -32,7 +32,7 @@ class FormalJobInputs:
         Resolved SymbiYosys configuration file.
     directory : Path
         Directory from which its existing source references resolve.
-    sources : tuple of Path
+    sources : tuple[Path, ...]
         Unique configuration and copied source files, in sorted order.
     """
 
@@ -78,10 +78,13 @@ def resolve_job(repository: Path, job: Path) -> FormalJobInputs:
     ValueError
         If the job is missing, escapes the checkout, has no external sources,
         or its sources are missing, outside the checkout or ambiguous.
-    OSError
-        If the checkout or SymbiYosys executable is unavailable.
-    subprocess.SubprocessError
-        If SymbiYosys cannot parse the actual job within thirty seconds.
+
+    Notes
+    -----
+    A called function raises ``OSError`` if the checkout or SymbiYosys executable is unavailable.
+
+    A called function raises ``subprocess.SubprocessError`` if SymbiYosys cannot parse the actual
+    job within thirty seconds.
     """
     repository = repository.resolve(strict=True)
     job = (repository / job).resolve()

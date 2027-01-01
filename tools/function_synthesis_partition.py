@@ -364,9 +364,12 @@ def read_partitioned_bdd(
 
     Raises
     ------
-    OSError, ValueError
+    ValueError
         For incomplete, stale, altered, linked or unproved native evidence.
 
+    Notes
+    -----
+    A called function may raise ``OSError`` for the same reasons.
     """
     path = directory / _DIRECTORY / _RECORD
     if directory.is_symlink() or path.parent.is_symlink() or path.is_symlink():
@@ -415,10 +418,16 @@ def prove_partitioned_bdd(
 
     Raises
     ------
-    OSError, ValueError, SynthesisToolError
+    ValueError
+        For incomplete domain coverage, a nonzero difference, changed inputs,
+        unrecognized native failure or exhaustion of the original finite caps.
+    SynthesisToolError
         For incomplete domain coverage, a nonzero difference, changed inputs,
         unrecognized native failure or exhaustion of the original finite caps.
 
+    Notes
+    -----
+    A called function may raise ``OSError`` for the same reasons.
     """
     _width(input_bits)
     if isinstance(timeout, bool) or not math.isfinite(timeout) or not 0 < timeout <= 90:

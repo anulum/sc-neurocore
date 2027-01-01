@@ -191,17 +191,18 @@ def _check_unsatisfiable(path: Path) -> None:
 class NativeDspContract:
     """Bind one complete configured arithmetic proof to its real source and tool bytes.
 
-    Parameters
+    Attributes
     ----------
-    configuration : tuple of str
+    configuration : MacroConfiguration
         Actual OPMODE, A_INPUT and B_INPUT selection.
     recorded_at : str
         Original canonical UTC qualification timestamp, unchanged by retained reads.
-    toolchain_identity, specification_identity : str
-        Actual tool/library manifest and current contract-generator source digests.
-    artifacts : tuple of (str, str)
+    toolchain_identity : str
+        Digest of the tools and libraries.
+    specification_identity : str
+        Digest of the source that generates the contract.
+    artifacts : tuple[tuple[str, str], ...]
         Every original source, full export, command and native proof log digest.
-
     """
 
     configuration: MacroConfiguration
@@ -250,9 +251,12 @@ def read_dsp_contract(
 
     Raises
     ------
-    OSError, ValueError
+    ValueError
         For linked, damaged, changed, unsupported or inconclusive proof artifacts.
 
+    Notes
+    -----
+    A called function may raise ``OSError`` for the same reasons.
     """
     tools.verify()
     if directory.is_symlink() or any(
@@ -323,12 +327,16 @@ def prove_dsp_contract(
 
     Raises
     ------
-    OSError, ValueError
+    ValueError
         For unsupported configurations, changed sources, invalid interfaces or a
         result without a decisive complete native UNSAT proof.
-    SynthesisToolError
-        If an actual command fails or reaches its unchanged deadline.
 
+    Notes
+    -----
+    A called function may raise ``OSError`` for the same reasons.
+
+    A called function raises ``SynthesisToolError`` if an actual command fails or reaches its
+    unchanged deadline.
     """
     if isinstance(timeout, bool) or not 0 < timeout <= 90:
         raise ValueError("A native DSP contract requires an admitted finite deadline")

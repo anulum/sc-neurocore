@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Complete original ABI collection and execution custody
@@ -105,10 +105,19 @@ def validate_complete_execution(result: ABIExecution) -> None:
 
 
 class Membership:
-    """Observe actual full collection and every completed or refused framework report."""
+    """Observe actual full collection and every completed or refused framework report.
+
+    Parameters
+    ----------
+    job : Path
+        Folder of the run, which holds the declared collection.
+    copied : Path
+        Folder of the copied source that the tests must come from.
+    collect_only : bool
+        Whether the tests are only collected, so that no declaration exists yet.
+    """
 
     def __init__(self, job: Path, copied: Path, collect_only: bool) -> None:
-        """Start without predeclared successful calls or fabricated framework metadata."""
         self.job = job
         self.copied = copied
         self.collect_only = collect_only

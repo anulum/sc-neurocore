@@ -36,19 +36,18 @@ def _write(path: Path, value: object) -> None:
 class WordComposition:
     """Retain the checked original graph and all universal product identities.
 
-    Parameters
+    Attributes
     ----------
     product_count : int
         Actual original multiplications proved over their complete result words.
     non_multiplier_count : int
         Original cells with identical functions and all corresponding edges.
-    wire_bindings : tuple of (int, int or str)
+    wire_bindings : tuple[tuple[int, Bit], ...]
         Complete checked reference-to-candidate wire correspondence.
-    original_order : tuple of str
+    original_order : tuple[str, ...]
         Acyclic original function order from complete result dependencies.
-    covered_product_cells : tuple of str
+    covered_product_cells : tuple[str, ...]
         Actual DSP and adder cells used by the universal product identities.
-
     """
 
     product_count: int
@@ -128,8 +127,10 @@ def prove_word_composition(
 
     Parameters
     ----------
-    original, mapped : Netlist
-        Actual checkpoints before and after DSP mapping of the same complete unit.
+    original : Netlist
+        Checkpoint before the DSP mapping.
+    mapped : Netlist
+        Checkpoint after the DSP mapping of the same unit.
     input_widths : Mapping[str, int]
         Every independently driven original argument port and full width.
     output_width : int
@@ -148,10 +149,13 @@ def prove_word_composition(
 
     Raises
     ------
-    OSError, ValueError
+    ValueError
         For unsupported words, changed functions, edges, memories or any nonzero
         exact product residue. No incomplete identity becomes an accepted component.
 
+    Notes
+    -----
+    A called function may raise ``OSError`` for the same reasons.
     """
     now = time.monotonic()
     if deadline is not None and (isinstance(deadline, bool) or not math.isfinite(deadline)):

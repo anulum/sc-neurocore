@@ -249,6 +249,13 @@ def coverage(
 ) -> tuple[list[str], dict[tuple[str, str], dict[str, float]]]:
     """Check every in-domain design against its bound.
 
+    Parameters
+    ----------
+    model : dict[str, Any]
+        The fitted bounds.
+    designs : list[dict[str, Any]]
+        Measured designs, one dictionary for each.
+
     Returns
     -------
     tuple[list[str], dict[tuple[str, str], dict[str, float]]]
@@ -289,6 +296,13 @@ def probe_failures(model: dict[str, Any], probes: list[dict[str, Any]]) -> list[
     no more logic cells than any other probe, every probe with some zero codes
     no more than any all-non-zero probe, and every all-non-zero probe inside the
     domain must be within the dense bound.
+
+    Parameters
+    ----------
+    model : dict[str, Any]
+        The fitted bounds.
+    probes : list[dict[str, Any]]
+        Measured weight probes, one dictionary for each.
 
     Returns
     -------
@@ -379,6 +393,13 @@ def dense_path_selection(
     smallest mean bound/measured ratio, then the fewest regressors. ``held4``
     is reported beside it; the regressors were chosen after its margins had
     been seen, so every candidate's held4 result is printed too.
+
+    Parameters
+    ----------
+    designs : list[dict[str, Any]]
+        Measured designs, one dictionary for each.
+    spread : float
+        Relative spread that the bound adds to the fitted path.
 
     Returns
     -------

@@ -322,11 +322,14 @@ def normalize_native_netlist(directory: Path) -> None:
 
     Raises
     ------
-    OSError, ValueError
+    ValueError
         For linked, malformed, changing or already-normalized inputs, or a
         compact representation exceeding the unchanged 64 MiB parser budget.
         Failed attempts retain their original acquisition and partial output.
 
+    Notes
+    -----
+    A called function may raise ``OSError`` for the same reasons.
     """
     if directory.is_symlink():
         raise ValueError("Native JSON normalization must not follow a directory link")
@@ -366,9 +369,12 @@ def native_netlist_artifacts(directory: Path) -> tuple[str, ...]:
 
     Raises
     ------
-    OSError, ValueError
+    ValueError
         For linked, incomplete, oversized or changed normalization evidence.
 
+    Notes
+    -----
+    A called function may raise ``OSError`` for the same reasons.
     """
     if directory.is_symlink():
         raise ValueError("Native JSON normalization must not follow a directory link")

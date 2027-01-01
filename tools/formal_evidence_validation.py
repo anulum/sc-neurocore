@@ -25,20 +25,20 @@ REFERENCE_HOST_PROFILE = "ML350"
 class EvidencePolicy:
     """Identify an explicitly admitted host profile and its measurement limits.
 
-    Parameters
+    Attributes
     ----------
     host_profile : str
         Attestation identity supplied by the trusted admitting policy.
         The receipt cannot select its expected profile.
-    memory_bytes : int
+    memory_bytes : int, default=64 * 1024 ** 3
         Exact admitted cgroup memory limit.
-    timeout_seconds : int
+    timeout_seconds : int, default=7200
         Exact admitted primary-service runtime ceiling.
-    label : str
+    label : str, default="ML350"
         Display name; focused tests identify their local qualification explicitly.
-    audit_memory_bytes : int
+    audit_memory_bytes : int, default=8 * 1024 ** 3
         Separate assertion-enable audit's admitted cgroup memory limit.
-    audit_timeout_seconds : int
+    audit_timeout_seconds : int, default=1800
         Separate assertion-enable audit's admitted runtime ceiling.
     """
 
@@ -193,10 +193,9 @@ def source_pins(provenance: str) -> dict[str, str]:
     dict[str, str]
         Yosys and SymbiYosys source commits.
 
-    Raises
-    ------
-    ValueError
-        If either source identity is missing or ambiguous.
+    Notes
+    -----
+    A called function raises ``ValueError`` if either source identity is missing or ambiguous.
     """
     result = {}
     for name, pattern in (
@@ -228,10 +227,10 @@ def validate_measurement(
     tuple[float, int]
         Actual wall seconds and true cgroup peak bytes.
 
-    Raises
-    ------
-    ValueError
-        If execution, accounting, resource limits or closure do not qualify.
+    Notes
+    -----
+    A called function raises ``ValueError`` if execution, accounting, resource limits or closure do
+    not qualify.
     """
     measurement = object_fields(receipt.get("measurement"))
     require("hostname" not in measurement, "Private hostname is not public measurement data.")

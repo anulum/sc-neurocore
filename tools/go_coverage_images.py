@@ -84,7 +84,17 @@ _OWNER: CounterObserver | None = None
 
 
 class CounterObserver:
-    """Hold per-process load observations and collect actual Go counter snapshots."""
+    """Hold per-process load observations and collect actual Go counter snapshots.
+
+    Parameters
+    ----------
+    job : Path
+        Folder of the run, which receives the records.
+    images : dict[Path, Image]
+        The instrumented libraries by their path.
+    phase : str
+        Name of the phase, which is the name of the folder of its records.
+    """
 
     __cantrace__: bool = True
 
@@ -93,7 +103,6 @@ class CounterObserver:
         self.audit(event, arguments)
 
     def __init__(self, job: Path, images: dict[Path, Image], phase: str) -> None:
-        """Create a fresh PID record before registering any runtime hooks."""
         self.images = images
         self.job = job
         self.phase = phase

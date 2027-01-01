@@ -96,13 +96,12 @@ def parameter_integer(parameters: Mapping[str, str], name: str) -> int:
 class NetlistPort:
     """Retain the direction and actual ordered bits of a module port.
 
-    Parameters
+    Attributes
     ----------
-    direction : {'input', 'output'}
+    direction : Direction
         Actual direction declared by Yosys.
-    bits : tuple of int or str
+    bits : tuple[Bit, ...]
         Wire identifiers or exact four-state constant literals, least bit first.
-
     """
 
     direction: Direction
@@ -113,17 +112,16 @@ class NetlistPort:
 class NetlistCell:
     """Retain exact cell semantics and all ordered port connections.
 
-    Parameters
+    Attributes
     ----------
     kind : str
         Actual Yosys cell or mapped primitive type.
-    parameters : dict of str to str
+    parameters : dict[str, str]
         Complete unmodified parameter representation.
-    directions : dict of str to {'input', 'output'}
+    directions : dict[str, Direction]
         Actual direction of every connected port.
-    connections : dict of str to tuple of int or str
+    connections : dict[str, tuple[Bit, ...]]
         Actual least-bit-first connection vectors; no port may be omitted.
-
     """
 
     kind: str
@@ -155,21 +153,20 @@ class NetlistCell:
 class Netlist:
     """Bind one actual function module to its typed graph and original JSON.
 
-    Parameters
+    Attributes
     ----------
-    ports : dict of str to NetlistPort
+    ports : dict[str, NetlistPort]
         Complete original primary interface.
-    cells : dict of str to NetlistCell
+    cells : dict[str, NetlistCell]
         Actual mapped or word-level functions.
-    names : dict of str to tuple of int or str
+    names : dict[str, tuple[Bit, ...]]
         Actual named wire vectors, used only as checked correspondence anchors.
-    offsets : dict of str to int
+    offsets : dict[str, int]
         Original vector offsets, separately checked when matching named vectors.
     memory_identity : str
         Canonical JSON representation of retained memory declarations.
-    raw : dict of str to object
+    raw : dict[str, object]
         Original module record for exporting proof clones without rewriting cells.
-
     """
 
     ports: dict[str, NetlistPort]
@@ -195,9 +192,12 @@ class Netlist:
 
         Raises
         ------
-        OSError, ValueError
+        ValueError
             For unavailable, linked, oversized, malformed or incomplete records.
 
+        Notes
+        -----
+        A called function may raise ``OSError`` for the same reasons.
         """
         if path.is_symlink() or not path.is_file() or path.stat().st_size > MAX_NETLIST_BYTES:
             raise ValueError("A function netlist must be a bounded regular artifact")

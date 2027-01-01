@@ -175,7 +175,9 @@ def read_url(url: str, limit: int, *, delays: tuple[float, ...] = RETRY_DELAYS) 
 
     Raises
     ------
-    OSError, http.client.HTTPException
+    OSError
+        The address cannot be read after every permitted request.
+    http.client.HTTPException
         The address cannot be read after every permitted request.
     """
     for delay in delays:
@@ -426,9 +428,13 @@ def conda_lock_decision(
 
     Raises
     ------
-    OSError, ValueError
+    ValueError
         The table, installed proof, immutable vendor source or channel index is
         unavailable.
+
+    Notes
+    -----
+    A called function may raise ``OSError`` for the same reasons.
     """
     raw = (repo_root / EXCEPTION_FILE).read_bytes()
     records = load_exceptions(raw)

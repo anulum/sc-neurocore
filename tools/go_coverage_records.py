@@ -220,8 +220,12 @@ def validate_process_header(
 
     Raises
     ------
-    RuntimeError, ValueError
+    RuntimeError
         Process identity, child ancestry or the complete closed declaration differs.
+
+    Notes
+    -----
+    A called function may raise ``ValueError`` for the same reasons.
     """
     pid = cast(int, rows[0]["pid"])
     if pid in seen_pids or rows[0].get("interpreter") != scope.interpreter:

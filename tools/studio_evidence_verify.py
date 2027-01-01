@@ -167,6 +167,11 @@ def compare_with_recorded(pack: Path, report: EvidenceChainReport) -> list[str]:
     list[str]
         Empty when the recorded chain document agrees with this run, or when
         the pack carries no chain document to compare against.
+
+    Raises
+    ------
+    EvidencePackError
+        If a chain file of the pack holds no JSON object.
     """
     chain_path = pack / CHAIN_RELATIVE_PATH
     if not chain_path.is_file():
@@ -209,12 +214,11 @@ def verify_pack(pack: Path) -> dict[str, object]:
         ``verified``, the per-subject chain report, and the digest and
         agreement problems found.
 
-    Raises
-    ------
-    EvidencePackError
-        If the pack cannot be read at all.
-    EvidenceReceiptError
-        If a receipt in the pack is malformed.
+    Notes
+    -----
+    A called function raises ``EvidencePackError`` if the pack cannot be read at all.
+
+    A called function raises ``EvidenceReceiptError`` if a receipt in the pack is malformed.
     """
     manifest = load_manifest(pack)
     digest_problems = check_digests(pack, manifest)
@@ -247,6 +251,11 @@ def render_report(finding: Mapping[str, object]) -> str:
     str
         A report naming the counts, every problem, and every subject that did
         not verify.
+
+    Raises
+    ------
+    TypeError
+        If the finding does not have the form that this tool writes.
     """
     chain = finding["chain"]
     if not isinstance(chain, Mapping):

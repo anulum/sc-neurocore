@@ -124,6 +124,18 @@ def _hash(path: Path) -> str:
 def source_pins(root: Path, paths: Sequence[str]) -> dict[str, str]:
     """Hash normalized, unique, regular Rust source paths inside the physical root.
 
+    Parameters
+    ----------
+    root : Path
+        Root of the repository.
+    paths : Sequence[str]
+        Paths of the sources in it.
+
+    Returns
+    -------
+    dict[str, str]
+        SHA-256 of each source by its path.
+
     Raises
     ------
     RustSymbolError

@@ -35,8 +35,10 @@ class CircuitResult:
         Corpus directory identifying the native-generated circuit.
     observations : int
         Exact ordered reference samples, including those before a requested fatal.
-    mlir_sha256, verilog_sha256 : str
-        Digests of the actual compiler input and exported SystemVerilog.
+    mlir_sha256 : str
+        Digest of the compiler input.
+    verilog_sha256 : str
+        Digest of the exported SystemVerilog.
     expected_runtime_failure : str | None, default=None
         Fixed diagnostic proved with Icarus exit one; None requires exit zero.
     synthesis_observations : int | None, default=None
@@ -130,13 +132,18 @@ def check_circuit(case: Path, circt_opt: str = "circt-opt") -> CircuitResult:
 
     Raises
     ------
-    OSError
-        Required inputs or tool executables are unavailable.
-    ValueError
-        Failure metadata or the complete observed trace differs from its contract.
-    RuntimeError
-        Compilation fails, an unexpected runtime error occurs or a requested
-        fatal does not occur. A signal exit cannot satisfy a requested fatal.
+    FileNotFoundError
+        If an input of the circuit is missing.
+
+    Notes
+    -----
+    A called function raises ``OSError``: required inputs or tool executables are unavailable.
+
+    A called function raises ``ValueError``: failure metadata or the complete observed trace differs
+    from its contract.
+
+    A called function raises ``RuntimeError``: compilation fails, an unexpected runtime error occurs
+    or a requested fatal does not occur. A signal exit cannot satisfy a requested fatal.
     """
     for name in ("graph.mlir", "tb.sv", "expected.txt"):
         if not (case / name).is_file():

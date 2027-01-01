@@ -70,11 +70,10 @@ def compare(measured: int, ceiling: int) -> Verdict:
 def write_ceiling(path: Path, *, undocumented: int, files: int, provenance: dict[str, str]) -> None:
     """Write the crate's ceiling record, refusing to raise an existing one.
 
-    Raises
-    ------
-    RatchetError
-        The new figure is above the recorded one. Lowering is the tool's job;
-        raising is a decision, and it belongs in a diff somebody signed.
+    Notes
+    -----
+    A called function raises ``RatchetError``: the new figure is above the recorded one. Lowering is
+    the tool's job; raising is a decision, and it belongs in a diff somebody signed.
     """
     _write_ceiling(
         path,
@@ -163,6 +162,18 @@ def _write_record(
 
 def measure(root: Path, manifest: str) -> tuple[int, int, str]:
     """Run the lint and return the count, the file count and the rustc version.
+
+    Parameters
+    ----------
+    root : Path
+        Root of the repository.
+    manifest : str
+        Path of the crate's ``Cargo.toml`` in it.
+
+    Returns
+    -------
+    tuple[int, int, str]
+        Undocumented items, files and the version of rustc.
 
     Raises
     ------

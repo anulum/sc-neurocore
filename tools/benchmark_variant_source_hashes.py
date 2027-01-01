@@ -42,6 +42,11 @@ def variant_revision(variant: Mapping[str, Any]) -> str | None:
     ----------
     variant : Mapping[str, Any]
         One entry of a record's ``variants``.
+
+    Returns
+    -------
+    str | None
+        The commit, or None when the variant names none.
     """
     for field in ("git_head", "source_ref"):
         value = variant.get(field)
@@ -124,6 +129,11 @@ def _resolve(
         A revision name, full or abbreviated.
     git_bytes : Callable[..., bytes | None]
         The Git runner.
+
+    Returns
+    -------
+    str | None
+        The full commit id, or None when the name does not resolve.
     """
     if name is None:
         return None
@@ -148,6 +158,11 @@ def _source_bytes(
         The source path, relative to the root.
     git_bytes : Callable[..., bytes | None]
         The Git runner.
+
+    Returns
+    -------
+    bytes | None
+        The bytes, or None when the file does not exist there.
     """
     if revision is not None:
         return git_bytes(repo_root, "show", f"{revision}:{path}")

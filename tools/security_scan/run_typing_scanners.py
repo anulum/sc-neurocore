@@ -190,8 +190,10 @@ def run_typing_scanners(
         Process executor, defaulting to the actual subprocess implementation.
     paths : tuple[str, ...], default=()
         Explicit paths for a scoped run; empty retains each tool's original scope.
-    pyright_timeout, mypy_timeout : float
-        Positive finite process budgets, including version checks.
+    pyright_timeout : float, default=300
+        Positive number of seconds for Pyright, its version check included.
+    mypy_timeout : float, default=600
+        Positive number of seconds for mypy, its version check included.
 
     Returns
     -------
@@ -203,8 +205,11 @@ def run_typing_scanners(
     ------
     ValueError
         A timeout is not positive and finite.
-    OSError
-        The output cannot be written; tool startup failures remain in the report.
+
+    Notes
+    -----
+    A called function raises ``OSError``: the output cannot be written; tool startup failures remain
+    in the report.
     """
     if any(not math.isfinite(t) or t <= 0 for t in (pyright_timeout, mypy_timeout)):
         raise ValueError("Typing process budgets must be positive and finite.")

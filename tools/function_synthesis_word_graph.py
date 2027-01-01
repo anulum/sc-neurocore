@@ -45,6 +45,12 @@ class WordGraph:
     retained_multiplication : str | None, default=None
         The one native $mul whose complete port correspondence was independently checked.
 
+    Raises
+    ------
+    ValueError
+        If an input, a boundary or a driver does not allow an exact reading: a constrained primary
+        input, an empty or crossing boundary, a word that drives a constant, or a net with several
+        drivers or none.
     """
 
     def __init__(
@@ -59,7 +65,6 @@ class WordGraph:
         reference_multiplication: bool = False,
         retained_multiplication: str | None = None,
     ) -> None:
-        """Validate the complete interface, aliases, drivers and local boundaries."""
         self.module, self.algebra = module, algebra
         self.reference_multiplication = reference_multiplication
         self.retained_multiplication = retained_multiplication

@@ -197,6 +197,11 @@ def render_summary(matrix: dict[str, object]) -> str:
         drops — first across the whole catalogue, then restricted to the models
         that lane can actually be selected for, which is the question an
         operator asks about a run rather than about the catalogue.
+
+    Raises
+    ------
+    TypeError
+        If the matrix does not have the form that this tool writes.
     """
     summary = matrix["summary"]
     if not isinstance(summary, dict):
@@ -263,6 +268,11 @@ def ceiling_verdicts(matrix: Mapping[str, Any], ceiling: Mapping[str, Any]) -> l
     list[str]
         Human-readable regressions, empty when every lane is at or better than
         its ceiling.
+
+    Raises
+    ------
+    RuntimeStateCeilingError
+        If the ceiling holds no table of lanes.
     """
     summary = matrix["summary"]
     assert isinstance(summary, Mapping)

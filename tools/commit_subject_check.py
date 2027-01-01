@@ -152,6 +152,11 @@ def range_commits(base: str, head: str) -> list[tuple[str, int, str]]:
         Each commit's identifier, parent count and subject. Without a readable
         base only ``head`` itself is returned, so a new branch or a forced push
         still has its tip checked.
+
+    Raises
+    ------
+    SystemExit
+        If Git cannot read the range.
     """
     readable = (
         base not in ("", NO_COMMIT) and _git("cat-file", "-e", f"{base}^{{commit}}") is not None

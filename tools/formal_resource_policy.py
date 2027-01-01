@@ -29,13 +29,13 @@ AMARI_JOB = "hdl/formal/catalogue/sc_amari_field.sby"
 class ResourceContract:
     """Bind an explicit contract identifier to a solver and fixed limits.
 
-    Parameters
+    Attributes
     ----------
     solver : str
         Required current SDK solver executable name.
     memory_bytes : int
         Admitted cgroup cap, independent of the observed memory peak.
-    timeout_seconds : int
+    timeout_seconds : int, default=7200
         Admitted primary-service runtime ceiling.
     """
 
@@ -91,11 +91,10 @@ def select_contract(
     ResourceContract
         Registered immutable solver and production resource limits.
 
-    Raises
-    ------
-    ValueError
-        If the contract is absent, unknown, unreviewed or the historical
-        exception is applied to any other receipt or job.
+    Notes
+    -----
+    A called function raises ``ValueError`` if the contract is absent, unknown, unreviewed or the
+    historical exception is applied to any other receipt or job.
     """
     name = entry.get("resource_contract")
     require(isinstance(name, str) and name in CONTRACTS, "Missing or unknown resource contract.")
@@ -132,11 +131,10 @@ def next_attempt(attempts: Sequence[tuple[str, str]]) -> str | None:
         model-specific non-vacuity, independent review and an indexed
         UNPROVEN-RESOURCE entry; it never establishes PASS.
 
-    Raises
-    ------
-    ValueError
-        If an attempt is repeated, out of order, follows a terminal result,
-        has an unrecognised outcome or reports FAIL, ERROR or UNKNOWN.
+    Notes
+    -----
+    A called function raises ``ValueError`` if an attempt is repeated, out of order, follows a
+    terminal result, has an unrecognised outcome or reports FAIL, ERROR or UNKNOWN.
     """
     expected: str | None = PRIMARY
     for contract, outcome in attempts:

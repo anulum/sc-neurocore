@@ -245,12 +245,15 @@ def check_mapped_equivalence(
 
     Raises
     ------
-    OSError, ValueError
+    ValueError
         For changed source/export bytes, malformed ports or any non-positive,
         conflicting, missing or inconclusive equivalence verdict.
     SynthesisToolError
         If a native command fails or reaches its elapsed deadline.
 
+    Notes
+    -----
+    A called function may raise ``OSError`` for the same reasons.
     """
     if isinstance(timeout, bool) or not math.isfinite(timeout) or timeout <= 0:
         raise ValueError("A mapped proof requires a finite positive native deadline")
@@ -337,7 +340,7 @@ def check_mapped_equivalence(
 class FunctionSynthesisMeasurement:
     """Hold one actual, source-bound mapping with a successful complete proof.
 
-    Parameters
+    Attributes
     ----------
     case : SynthesisCase
         Function, lowering and signed numerical format.
@@ -347,14 +350,13 @@ class FunctionSynthesisMeasurement:
         Declared source table bits, separately from physical resource counts.
     toolchain_identity : str
         Canonical executable/library manifest digest.
-    artifact_sha256 : tuple of (str, str)
+    artifact_sha256 : tuple[tuple[str, str], ...]
         Exact input, flow, netlist, interface and proof-file digests.
-    proof_method : str, optional
+    proof_method : _ProofMethod, default="complete-aiger"
         Actual complete proof path used for this measurement. Compositional
         proofs retain native checkpoint, arithmetic-contract and residual evidence.
         Complete BDD proofs compare the whole original function directly, without
         auxiliary primitive cuts.
-
     """
 
     case: SynthesisCase
@@ -419,9 +421,12 @@ def read_function_synthesis_measurement(
 
     Raises
     ------
-    OSError, ValueError
+    ValueError
         For missing, linked, changed or unqualified inputs and tool artifacts.
 
+    Notes
+    -----
+    A called function may raise ``OSError`` for the same reasons.
     """
     tools.verify()
     if any((directory / name).is_symlink() for name in _ARTIFACTS):
@@ -489,9 +494,11 @@ def run_function_synthesis(
         attempt. The caller supplies the CPU and memory containment envelope.
     tools : SynthesisToolchain
         Existing inspected and source-bound tools.
-    synthesis_timeout, proof_timeout : float, optional
-        Finite positive native-command deadlines in seconds. Native proof
-        commands are capped at ninety seconds, including larger caller budgets.
+    synthesis_timeout : float, default=240.0
+        Positive number of seconds for the mapping.
+    proof_timeout : float, default=90.0
+        Positive number of seconds for the proof; a native proof command never gets more than
+        ninety.
 
     Returns
     -------
@@ -501,12 +508,16 @@ def run_function_synthesis(
 
     Raises
     ------
-    OSError, ValueError
+    ValueError
         For unsupported functions, existing directories, invalid artifacts,
         source changes or an unproved mapping.
-    SynthesisToolError
-        If a tool fails or a command reaches its deadline.
 
+    Notes
+    -----
+    A called function may raise ``OSError`` for the same reasons.
+
+    A called function raises ``SynthesisToolError`` if a tool fails or a command reaches its
+    deadline.
     """
     if not case.supported:
         raise ValueError(f"Unsupported function synthesis case: {case.key}")

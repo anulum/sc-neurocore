@@ -207,10 +207,9 @@ def imported_packages(
     list[tuple[int, str]]
         ``(line, name)`` for each import of ``sc_neurocore`` or ``sc_neurocore.<name>``.
 
-    Raises
-    ------
-    SyntaxError
-        If the source does not parse.
+    Notes
+    -----
+    A called function raises ``SyntaxError`` if the source does not parse.
     """
     # src/sc_neurocore/a/b.py is module sc_neurocore.a.b in package sc_neurocore.a;
     # an __init__.py is its package, so the containing package is the same slice.
@@ -285,6 +284,11 @@ def evaluate(root: Path, split: SplitMap, blocking: list[str]) -> dict[str, Any]
     -------
     dict[str, Any]
         The report: findings, unmapped and stale names, counts and status.
+
+    Raises
+    ------
+    MapError
+        If a tracked file cannot be read or parsed.
     """
     known = set(split.packages) | split.facade | set(split.circuit_side)
     findings: list[dict[str, Any]] = []
@@ -363,6 +367,11 @@ def main(argv: list[str] | None = None) -> int:
     int
         0 for a report or a clean blocking check, 1 for blocking findings, 2 for a
         malformed map or a root that tracks no Python file under ``src/sc_neurocore``.
+
+    Raises
+    ------
+    MapError
+        If ``--blocking`` names a destination that the map does not have.
     """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path("."), help="repository root")

@@ -32,13 +32,11 @@ class SynthesisToolError(RuntimeError):
     returncode : int
         Actual native exit status.
     deadline_elapsed : bool, default=False
-        Whether the retained GNU timeout diagnostic explicitly reports its
-        deadline signal. A status of 124 or 137 alone is not this evidence.
-
+        Whether the retained GNU timeout diagnostic explicitly reports its deadline signal. A status
+        of 124 or 137 alone is not this evidence.
     """
 
     def __init__(self, returncode: int, deadline_elapsed: bool = False) -> None:
-        """Retain the native status without exposing private command paths."""
         self.returncode = returncode
         self.deadline_elapsed = deadline_elapsed
         super().__init__(f"Synthesis tool command exited with status {returncode}")
@@ -197,23 +195,27 @@ def _fingerprints(
 class SynthesisToolchain:
     """Bind real executables, observed versions and the installed Yosys data tree.
 
-    Parameters
+    Attributes
     ----------
-    yosys, abc, deadline, limits : pathlib.Path
-        Resolved Yosys, its sibling yosys-abc, GNU timeout and prlimit binaries.
-        The same ABC binary is used by mapping and explicit equivalence checks.
-    data_directory : pathlib.Path
+    yosys : Path
+        The Yosys binary.
+    abc : Path
+        The ``yosys-abc`` beside it, which the mapping and the equivalence checks share.
+    deadline : Path
+        The ``timeout`` of GNU.
+    limits : Path
+        The ``prlimit`` program.
+    data_directory : Path
         Library root identified by an actual Yosys library-read command.
-    fingerprints : tuple of (str, str)
+    fingerprints : tuple[tuple[str, str], ...]
         SHA-256 of all four executables and every installed data file. The caches in
         ``__pycache__`` are left out: another program that imports a Python helper of the
         data tree writes them, and neither Yosys nor ABC reads them.
-    versions : tuple of (str, str)
+    versions : tuple[tuple[str, str], ...]
         Version strings observed from the inspected executables.
-    cohort_deadline : float or None, optional
+    cohort_deadline : float | None, default=None
         Absolute monotonic deadline shared by commands in one proof attempt.
         Runtime admission context; excluded from the installed tool identity.
-
     """
 
     yosys: Path
@@ -251,10 +253,13 @@ class SynthesisToolchain:
         ----------
         directory : Path
             New private directory retaining the commands and actual output.
-        yosys, deadline, limits : str, optional
-            Existing executable names or paths. An actual Yosys child identifies
-            its running parent through Linux procfs, including behind launchers.
-            ABC is taken from that native binary's directory, matching mapping.
+        yosys : str, default="yosys"
+            Name or path of Yosys. A Yosys child names its running parent through Linux procfs, also
+            behind a launcher, and ABC is taken from the folder of that binary.
+        deadline : str, default="timeout"
+            Name or path of the tool that ends a command at its deadline.
+        limits : str, default="prlimit"
+            Name or path of the tool that limits the memory of a command.
         timeout : float, default=30.0
             Finite positive deadline for each inspection command.
 
@@ -265,14 +270,17 @@ class SynthesisToolchain:
 
         Raises
         ------
-        OSError
-            For missing tools, libraries or an already existing receipt directory.
         ValueError
             For invalid deadlines, ambiguous executable or library output,
             or empty versions.
-        SynthesisToolError
-            If an actual inspection command fails or reaches its deadline.
 
+        Notes
+        -----
+        A called function raises ``OSError`` for missing tools, libraries or an already existing
+        receipt directory.
+
+        A called function raises ``SynthesisToolError`` if an actual inspection command fails or
+        reaches its deadline.
         """
         requested = _executable(yosys)
         deadline_path, limits_path = _executable(deadline), _executable(limits)
@@ -347,11 +355,12 @@ class SynthesisToolchain:
 
         Raises
         ------
-        OSError
-            If a bound file is no longer available.
         ValueError
             If any executable, library byte or data-file inventory has changed.
 
+        Notes
+        -----
+        A called function raises ``OSError`` if a bound file is no longer available.
         """
         if _fingerprints(self.executables, self.data_directory) != self.fingerprints:
             raise ValueError("Synthesis toolchain changed after inspection")
@@ -366,9 +375,12 @@ class SynthesisToolchain:
 
         Raises
         ------
-        OSError, ValueError
+        ValueError
             If the output cannot identify the exact inspected library root.
 
+        Notes
+        -----
+        A called function may raise ``OSError`` for the same reasons.
         """
         if _data_root(log) != self.data_directory:
             raise ValueError("Mapping used a different Yosys technology library")
@@ -399,11 +411,15 @@ class SynthesisToolchain:
 
         Raises
         ------
-        OSError, ValueError
+        ValueError
             If paths, deadlines, executable identity or file bindings are invalid.
-        SynthesisToolError
-            If the tool fails or its elapsed deadline is reached.
 
+        Notes
+        -----
+        A called function may raise ``OSError`` for the same reasons.
+
+        A called function raises ``SynthesisToolError`` if the tool fails or its elapsed deadline is
+        reached.
         """
         if not command or Path(command[0]).resolve() not in (self.yosys, self.abc):
             raise ValueError("Only inspected Yosys or ABC executables may run")

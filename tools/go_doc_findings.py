@@ -91,6 +91,11 @@ def parse_findings(
     check_totals : bool, default=True
         Compare debt totals; disable only for the full retained declaration array.
 
+    Returns
+    -------
+    frozenset[DebtCase]
+        Every item without documentation.
+
     Raises
     ------
     GoMeasurementError

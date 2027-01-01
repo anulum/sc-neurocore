@@ -34,8 +34,12 @@ def prove_mapping_stages(
 
     Parameters
     ----------
-    post, intermediate, physical : pathlib.Path
-        Actual post-DSP, generic pre-LUT and unchanged physical checkpoints.
+    post : Path
+        Checkpoint after the DSP mapping.
+    intermediate : Path
+        Generic checkpoint before the mapping to lookup tables.
+    physical : Path
+        Unchanged physical checkpoint.
     input_widths : Mapping[str, int]
         Every independent original argument and its complete width.
     output_width : int
@@ -47,20 +51,18 @@ def prove_mapping_stages(
     timeout : float
         Native command allowance, clamped by each component to ninety seconds.
 
-    Raises
-    ------
-    OSError, ValueError
-        For altered primitives, observed unmatched cells, incomplete ports or
-        any unproved component. Actual acquisitions remain for diagnosis.
-    SynthesisToolError
-        If a native export or complete equivalence query fails or times out.
-
     Notes
     -----
     Each component proves its entire original function by primitive induction.
     Both workers use the same immutable intermediate checkpoint and inherited
     deadline. Their native files are written to separate directories.
 
+    A called function raises ``OSError`` or ``ValueError`` for altered primitives, observed
+    unmatched cells, incomplete ports or any unproved component. Actual acquisitions remain for
+    diagnosis.
+
+    A called function raises ``SynthesisToolError`` if a native export or complete equivalence query
+    fails or times out.
     """
     with ThreadPoolExecutor(max_workers=2) as workers:
         proofs = [
@@ -96,9 +98,12 @@ def read_mapping_stages(
 
     Parameters
     ----------
-    post, intermediate, physical : Netlist
-        Actual complete checkpoints; the identical intermediate object binds
-        the result of the first proof to the source of the second.
+    post : Netlist
+        Checkpoint after the DSP mapping.
+    intermediate : Netlist
+        Checkpoint at which the first proof ends and the second one starts.
+    physical : Netlist
+        Unchanged physical checkpoint.
     input_widths : Mapping[str, int]
         Every independent original argument and its complete width.
     output_width : int
@@ -113,12 +118,11 @@ def read_mapping_stages(
     dict[str, object]
         Both complete primitive domains and their qualified native engines.
 
-    Raises
-    ------
-    OSError, ValueError
-        For altered intermediate functions, missing source edges, changed cuts,
-        source flows or native evidence without a complete positive verdict.
-
+    Notes
+    -----
+    A called function raises ``OSError`` or ``ValueError`` for altered intermediate functions,
+    missing source edges, changed cuts, source flows or native evidence without a complete positive
+    verdict.
     """
     return {
         key: read_primitive_residual(

@@ -56,8 +56,10 @@ class RelocatableWheelDestination(SchemeDictionaryDestination):
 
         Parameters
         ----------
-        scheme, path : str
-            Standard installation scheme and original relative member path.
+        scheme : Scheme
+            Installation scheme of the wheel format.
+        path : str
+            Path of the member relative to the scheme.
         stream : BinaryIO
             Binary stream.
             Original payload, or the declared transformed script bytes.
@@ -74,10 +76,13 @@ class RelocatableWheelDestination(SchemeDictionaryDestination):
         ------
         ValueError
             Overwriting was requested, or shared bytes, mode or inode changed.
-        FileExistsError
-            An existing file was not created under this exact shared ownership plan.
-        OSError
-            A payload cannot be written or checked.
+
+        Notes
+        -----
+        A called function raises ``FileExistsError``: an existing file was not created under this
+        exact shared ownership plan.
+
+        A called function raises ``OSError``: a payload cannot be written or checked.
         """
         if self.overwrite_existing:
             raise ValueError("Desktop assembly never permits overwriting existing files.")
@@ -136,8 +141,12 @@ class RelocatableWheelDestination(SchemeDictionaryDestination):
 
         Parameters
         ----------
-        name, module, attr : str
-            Original wheel entry-point name, module and callable attribute.
+        name : str
+            Name of the entry point.
+        module : str
+            Module that holds its function.
+        attr : str
+            Name of the function.
         section : Literal["console", "gui"]
             Wheel entry-point kind, either console or GUI.
 
@@ -146,12 +155,12 @@ class RelocatableWheelDestination(SchemeDictionaryDestination):
         RecordEntry
             Actual generated launcher path, hash and length for final RECORD.
 
-        Raises
-        ------
-        ValueError
-            The destination platform or bundled interpreter name is unsupported.
-        OSError
-            The installer cannot write the target script.
+        Notes
+        -----
+        A called function raises ``ValueError``: the destination platform or bundled interpreter
+        name is unsupported.
+
+        A called function raises ``OSError``: the installer cannot write the target script.
         """
         script_name, generated = Script(name, module, attr, section).generate("/python", "posix")
         _, _, body = generated.partition(b"\n")
@@ -184,14 +193,15 @@ class RelocatableWheelDestination(SchemeDictionaryDestination):
         RecordEntry
             Actual installed bytes for the standard installer's RECORD writer.
 
-        Raises
-        ------
-        ValueError
-            A Python script requests an unsupported destination or interpreter.
-        SyntaxError
-            A generic Python script declares an invalid source encoding.
-        OSError
-            Reading or writing the actual wheel member fails.
+        Notes
+        -----
+        A called function raises ``ValueError``: a Python script requests an unsupported destination
+        or interpreter.
+
+        A called function raises ``SyntaxError``: a generic Python script declares an invalid source
+        encoding.
+
+        A called function raises ``OSError``: reading or writing the actual wheel member fails.
         """
         if scheme != "scripts":
             return self.write_to_fs(scheme, os.fspath(path), stream, is_executable)

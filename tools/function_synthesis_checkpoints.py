@@ -341,9 +341,12 @@ def read_checkpoint_aigers(
 
     Raises
     ------
-    OSError, ValueError
+    ValueError
         For changed, linked, truncated, oversized or incomplete native evidence.
 
+    Notes
+    -----
+    A called function may raise ``OSError`` for the same reasons.
     """
     tools.verify()
     path = directory / _RECORD
@@ -386,11 +389,14 @@ def export_checkpoint_aigers(
 
     Raises
     ------
-    OSError, ValueError
+    ValueError
         For invalid inputs, existing output, changed sources or incomplete exports.
     SynthesisToolError
         If a native transformation fails or reaches its unchanged deadline.
 
+    Notes
+    -----
+    A called function may raise ``OSError`` for the same reasons.
     """
     if isinstance(timeout, bool) or not math.isfinite(timeout) or not 0 < timeout <= 90:
         raise ValueError("Native checkpoint exports require an admitted finite deadline")

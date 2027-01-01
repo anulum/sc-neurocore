@@ -131,6 +131,11 @@ def run_locked_audit(repo_root: Path, output_dir: Path, ecosystem: str) -> dict[
     dict[str, Any]
         Input hashes, per-lock decisions and an aggregate blocking result.
         Scanner errors and unanswered packages fail without suppressions.
+
+    Raises
+    ------
+    ValueError
+        If the ecosystem is unknown, has no lock, or its locks changed during the audit.
     """
     output_dir.mkdir(parents=True, exist_ok=False)
     report: dict[str, Any] = {

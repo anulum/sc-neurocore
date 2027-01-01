@@ -37,16 +37,17 @@ MATRIX_FORMATS: tuple[tuple[int, int], ...] = (
 class SynthesisCase:
     """Identify one canonical function, lowering and signed fixed-point format.
 
-    Parameters
+    Attributes
     ----------
     function : str
         Canonical function name; aliases are not separate measurements.
-    data_width, fraction : int
-        Word width and fractional bits, using existing function-unit admission.
-    lowering : str, optional
+    data_width : int
+        Width of the word in bits.
+    fraction : int
+        Number of fractional bits.
+    lowering : str, default="v2"
         'v2' or 'lut-v1'. Unsupported legacy cases remain identifiable
         so that a complete report cannot silently omit them.
-
     """
 
     function: str
@@ -134,17 +135,16 @@ def declared_table_bits(case: SynthesisCase) -> int:
 class SynthesisResources:
     """Hold statistics from the actual mapped top module.
 
-    Parameters
+    Attributes
     ----------
     total_cells : int
         Total mapped cells and primitive module instances in the standalone
         module; a direct wire may use zero.
-    cell_types : tuple of (str, int)
+    cell_types : tuple[tuple[str, int], ...]
         Sorted counts by the actual Yosys cell type.
     remaining_memory_bits : int
         Bits still represented as Yosys memories after mapping. Primitive
         RAM capacity is not inferred from this count.
-
     """
 
     total_cells: int
@@ -206,12 +206,13 @@ def read_synthesis_resources(path: Path) -> SynthesisResources:
 
     Raises
     ------
-    OSError
-        If the report cannot be read.
     ValueError
         For invalid JSON, duplicate keys, non-finite values, missing top
         module, unresolved processes or inconsistent resource counts.
 
+    Notes
+    -----
+    A called function raises ``OSError`` if the report cannot be read.
     """
     payload = decode_native_json(path.read_text(encoding="utf-8"))
     report = _object(payload, "Yosys statistics")

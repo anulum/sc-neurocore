@@ -55,6 +55,11 @@ def parse_version(text: str) -> Version:
     -------
     Version
         The three numbers.
+
+    Raises
+    ------
+    ValueError
+        If the text is no such version.
     """
     match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", text)
     if match is None:
@@ -104,6 +109,11 @@ def baseline(version: Version, tags: Sequence[Version]) -> tuple[Version, bool]:
     -------
     tuple[Version, bool]
         The baseline version, and True only for a major bump over it.
+
+    Raises
+    ------
+    ValueError
+        If no release tag lies below the version.
     """
     if version in tags:
         return version, False

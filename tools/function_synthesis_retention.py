@@ -268,11 +268,14 @@ def retain_artifacts(directory: Path, *, byte_budget: int = _MAX_BYTES) -> None:
 
     Raises
     ------
-    OSError, ValueError
+    ValueError
         For linked, changing, already-retained or oversized data. Failed packing
         remains an unpublished attempt; original bytes survive in plain or
         verified lossless form, and are never removed before round-trip checks.
 
+    Notes
+    -----
+    A called function may raise ``OSError`` for the same reasons.
     """
     if type(byte_budget) is not int or not 0 < byte_budget <= _MAX_BYTES:
         raise ValueError(
@@ -347,11 +350,14 @@ def materialize_artifacts(directory: Path, *, temporary_root: Path | None = None
 
     Raises
     ------
-    OSError, ValueError
+    ValueError
         For corrupt storage, unqualified paths, changed metadata or bounded-out
         restoration. This format validates custody; the caller must still run
         all source, toolchain, geometry and complete native proof checks.
 
+    Notes
+    -----
+    A called function may raise ``OSError`` for the same reasons.
     """
     _inventory(directory)
     if not (directory / _MANIFEST).exists():

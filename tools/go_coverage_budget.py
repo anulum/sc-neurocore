@@ -114,8 +114,12 @@ def resolve_cgroup_membership(root: Path, membership: str) -> Path:
 
     Raises
     ------
-    RuntimeError, OSError
+    RuntimeError
         The controller declaration or one absolute unified membership is absent.
+
+    Notes
+    -----
+    A called function may raise ``OSError`` for the same reasons.
     """
     if not (root / "cgroup.controllers").is_file():
         raise RuntimeError("The live runner does not expose a qualified cgroup-v2 hierarchy")
@@ -174,9 +178,13 @@ def parse_memory_headroom(memory: str, disk_free: int) -> int:
 
     Raises
     ------
-    RuntimeError, ValueError
+    RuntimeError
         Available memory is absent, ambiguous, malformed or nonpositive, or the
         allocation has no observed free disk bytes.
+
+    Notes
+    -----
+    A called function may raise ``ValueError`` for the same reasons.
     """
     available = [
         line.split()[1:] for line in memory.splitlines() if line.startswith("MemAvailable:")
@@ -206,8 +214,10 @@ def derive_profile(
         Recorded wall-clock start of that enclosing job, before toolchain setup.
     allocation : Path
         Existing admitted output parent used for the actual disk-free observation.
-    runtime_fraction, stop_fraction : float
-        Reviewed policy fractions; neither value is a hardware-capacity constant.
+    runtime_fraction : float
+        Share of the memory for the running tests, by policy and not by the host.
+    stop_fraction : float
+        Share of the memory at which the run is stopped, by policy and not by the host.
 
     Returns
     -------
@@ -217,9 +227,16 @@ def derive_profile(
 
     Raises
     ------
-    ValueError, RuntimeError, OSError
+    ValueError
         Inputs or live capacity are invalid, time is exhausted, or Linux cgroup-v2
         membership cannot be resolved without guessing.
+    RuntimeError
+        Inputs or live capacity are invalid, time is exhausted, or Linux cgroup-v2
+        membership cannot be resolved without guessing.
+
+    Notes
+    -----
+    A called function may raise ``OSError`` for the same reasons.
     """
     now = time.time()
     if (
