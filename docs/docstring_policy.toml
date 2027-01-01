@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7437
+expected_file_count = 7439
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -1619,6 +1619,14 @@ rationale = "MLIR text of the emitter and the bundle that a CIRCT tool completes
 [[file]]
 path = "tests/test_descriptor_and_equation_refusals.py"
 rationale = "Refusals of stochastic thresholds, equation neurons and the descriptor generator."
+
+[[file]]
+path = "tests/test_mlperf_sc_schema.py"
+rationale = "Tests of the benchmark result schema: which results, evidence classes and files it accepts."
+
+[[file]]
+path = "tests/test_mlperf_sc_schema_edges.py"
+rationale = "Tests of the limits of the benchmark result schema: malformed fields, evidence rules and changed evidence files."
 
 [[file]]
 path = "tests/test_neuro_symbolic/test_agent.py"

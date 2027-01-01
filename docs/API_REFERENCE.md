@@ -10858,6 +10858,24 @@ Typed MLPerf-SC benchmark result.
 ### Function `validate_mlperf_sc_result(payload, *, artifact_root)`
 Validate a decoded MLPerf-SC result and return a typed result.
 
+Parameters
+----------
+payload : Mapping&#91;str, Any&#93;
+    The decoded result.
+artifact_root : str | Path | None, default=None
+    Folder that holds the evidence files. With it every file has to exist there and to
+    have the SHA-256 that the result names for it.
+
+Returns
+-------
+MLPerfSCResult
+    The result with the types of the schema.
+
+Raises
+------
+MLPerfSCValidationError
+    If the result breaks the schema or an evidence file is absent or changed.
+
 ### Function `mlperf_sc_result_to_dict(result)`
 Serialise a typed MLPerf-SC result to the canonical dictionary shape.
 

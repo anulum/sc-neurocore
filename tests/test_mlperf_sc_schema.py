@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# © Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Tests for MLPerf-SC result schema validation
@@ -10,8 +10,10 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -23,7 +25,13 @@ from sc_neurocore.benchmarks import (
 )
 
 
-def _simulation_payload() -> dict[str, object]:
+def _sha256(text: str) -> str:
+    """Return the digest of an evidence file with this text."""
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _simulation_payload() -> dict[str, Any]:
+    """Return a valid result of a simulation whose raw file holds an empty object."""
     return {
         "schema_version": MLPERF_SC_RESULT_SCHEMA_VERSION,
         "run": {
@@ -64,7 +72,7 @@ def _simulation_payload() -> dict[str, object]:
                 {
                     "kind": "raw_results",
                     "path": "runs/shd-simulation-seed17.json",
-                    "sha256": "a" * 64,
+                    "sha256": _sha256("{}"),
                 }
             ],
         },
@@ -72,6 +80,7 @@ def _simulation_payload() -> dict[str, object]:
 
 
 def test_mlperf_sc_accepts_valid_simulation_payload(tmp_path: Path) -> None:
+    """A complete simulation result survives the way into the types and back."""
     artifact = tmp_path / "runs" / "shd-simulation-seed17.json"
     artifact.parent.mkdir()
     artifact.write_text("{}", encoding="utf-8")
@@ -85,6 +94,7 @@ def test_mlperf_sc_accepts_valid_simulation_payload(tmp_path: Path) -> None:
 
 
 def test_mlperf_sc_schema_resource_matches_runtime_version() -> None:
+    """The published JSON schema names the version and the sections of the code."""
     schema_path = Path("schemas/mlperf_sc/mlperf_sc_result.schema.json")
 
     payload = json.loads(schema_path.read_text(encoding="utf-8"))
@@ -102,6 +112,7 @@ def test_mlperf_sc_schema_resource_matches_runtime_version() -> None:
 def test_mlperf_sc_accepts_board_measurement_only_with_raw_artifacts(
     tmp_path: Path,
 ) -> None:
+    """A board measurement is accepted with its log and its power trace."""
     payload = _simulation_payload()
     payload["evidence"] = {
         "evidence_class": "board_measurement",
@@ -110,17 +121,17 @@ def test_mlperf_sc_accepts_board_measurement_only_with_raw_artifacts(
             {
                 "kind": "board_log",
                 "path": "board/run.log",
-                "sha256": "b" * 64,
+                "sha256": _sha256("measured\n"),
             },
             {
                 "kind": "power_trace",
                 "path": "board/power.csv",
-                "sha256": "c" * 64,
+                "sha256": _sha256("measured\n"),
             },
         ],
     }
     payload["metrics"] = {
-        **payload["metrics"],  # type: ignore[arg-type]
+        **payload["metrics"],
         "energy_j_per_inference": 1.8e-6,
         "power_w": 0.42,
     }
@@ -139,6 +150,7 @@ def test_mlperf_sc_accepts_board_measurement_only_with_raw_artifacts(
 
 
 def test_mlperf_sc_rejects_physical_claim_without_raw_artifact(tmp_path: Path) -> None:
+    """A summary alone does not prove an energy measured on a board."""
     payload = _simulation_payload()
     payload["evidence"] = {
         "evidence_class": "board_measurement",
@@ -147,12 +159,12 @@ def test_mlperf_sc_rejects_physical_claim_without_raw_artifact(tmp_path: Path) -
             {
                 "kind": "summary_report",
                 "path": "board/summary.json",
-                "sha256": "d" * 64,
+                "sha256": _sha256("{}"),
             }
         ],
     }
     payload["metrics"] = {
-        **payload["metrics"],  # type: ignore[arg-type]
+        **payload["metrics"],
         "energy_j_per_inference": 1.8e-6,
     }
     (tmp_path / "board").mkdir()
@@ -165,9 +177,10 @@ def test_mlperf_sc_rejects_physical_claim_without_raw_artifact(tmp_path: Path) -
 def test_mlperf_sc_rejects_bad_metrics_evidence_class_and_path_escape(
     tmp_path: Path,
 ) -> None:
+    """An accuracy above one, an unknown class and a path outside are refused."""
     invalid_metric = _simulation_payload()
     invalid_metric["metrics"] = {
-        **invalid_metric["metrics"],  # type: ignore[arg-type]
+        **invalid_metric["metrics"],
         "accuracy": 1.5,
     }
     with pytest.raises(MLPerfSCValidationError, match="accuracy"):

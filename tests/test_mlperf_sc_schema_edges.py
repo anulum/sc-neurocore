@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Tests for MLPerf-SC result schema validation edges
@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import math
 from collections.abc import Callable
 from pathlib import Path
@@ -25,7 +26,7 @@ from sc_neurocore.benchmarks import (
 
 
 def _simulation_payload() -> dict[str, Any]:
-    """A valid simulation-class MLPerf-SC payload with a relative artifact path."""
+    """Return a valid simulation-class payload with a relative artifact path."""
     return {
         "schema_version": MLPERF_SC_RESULT_SCHEMA_VERSION,
         "run": {
@@ -169,3 +170,21 @@ def test_validate_rejects_symlink_escape_from_artifact_root(tmp_path: Path) -> N
 
     with pytest.raises(MLPerfSCValidationError, match="escapes artifact_root"):
         validate_mlperf_sc_result(payload, artifact_root=root)
+
+
+def test_an_evidence_file_has_to_be_the_one_of_the_result(tmp_path: Path) -> None:
+    """The file is accepted with its digest and refused once a byte of it has changed."""
+    raw = tmp_path / "runs/shd-simulation-seed17.json"
+    raw.parent.mkdir()
+    raw.write_text('{"correct": 869}\n', encoding="utf-8")
+    payload = _simulation_payload()
+    artifact = payload["evidence"]["artifacts"][0]
+    artifact["sha256"] = hashlib.sha256(raw.read_bytes()).hexdigest()
+    result = validate_mlperf_sc_result(payload, artifact_root=tmp_path)
+    assert result.evidence.artifacts[0].sha256 == artifact["sha256"]
+
+    raw.write_text('{"correct": 969}\n', encoding="utf-8")
+    with pytest.raises(MLPerfSCValidationError, match="is not the one of the result"):
+        validate_mlperf_sc_result(payload, artifact_root=tmp_path)
+    artifact["sha256"] = None  # A result may leave the digest out.
+    assert validate_mlperf_sc_result(payload, artifact_root=tmp_path).evidence.artifacts

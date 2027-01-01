@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import hashlib
 import math
 from pathlib import Path
 import re
@@ -154,7 +155,26 @@ def validate_mlperf_sc_result(
     *,
     artifact_root: str | Path | None = None,
 ) -> MLPerfSCResult:
-    """Validate a decoded MLPerf-SC result and return a typed result."""
+    """Validate a decoded MLPerf-SC result and return a typed result.
+
+    Parameters
+    ----------
+    payload : Mapping[str, Any]
+        The decoded result.
+    artifact_root : str | Path | None, default=None
+        Folder that holds the evidence files. With it every file has to exist there and to
+        have the SHA-256 that the result names for it.
+
+    Returns
+    -------
+    MLPerfSCResult
+        The result with the types of the schema.
+
+    Raises
+    ------
+    MLPerfSCValidationError
+        If the result breaks the schema or an evidence file is absent or changed.
+    """
     _expect_keys(payload, {"schema_version", "run", "execution", "metrics", "evidence"}, "result")
     if payload["schema_version"] != MLPERF_SC_RESULT_SCHEMA_VERSION:
         raise MLPerfSCValidationError(f"schema_version must be {MLPERF_SC_RESULT_SCHEMA_VERSION!r}")
@@ -350,26 +370,31 @@ def _artifact_from_mapping(
     if kind not in _ARTIFACT_KINDS:
         raise MLPerfSCValidationError("evidence.artifact.kind has unsupported value")
     path = _expect_non_empty_string(payload["path"], "evidence.artifact.path")
-    _validate_relative_artifact_path(path, artifact_root=artifact_root)
+    file = _artifact_file(path, artifact_root=artifact_root)
     sha256 = payload["sha256"]
     if sha256 is not None:
         sha256 = _expect_non_empty_string(sha256, "evidence.artifact.sha256")
         if _HEX_SHA256_RE.fullmatch(sha256) is None:
             raise MLPerfSCValidationError("evidence.artifact.sha256 must be 64 lowercase hex chars")
+        if file is not None and hashlib.sha256(file.read_bytes()).hexdigest() != sha256:
+            raise MLPerfSCValidationError(f"evidence artifact {path} is not the one of the result")
     return MLPerfSCArtifact(kind=kind, path=path, sha256=sha256)
 
 
-def _validate_relative_artifact_path(path: str, *, artifact_root: Path | None) -> None:
+def _artifact_file(path: str, *, artifact_root: Path | None) -> Path | None:
+    """Return the evidence file of a contained path, or None when no folder is given."""
     artifact_path = Path(path)
     if artifact_path.is_absolute() or ".." in artifact_path.parts:
         raise MLPerfSCValidationError("evidence artifact path must be relative and contained")
-    if artifact_root is not None:
-        root = artifact_root.resolve()
-        resolved = (root / artifact_path).resolve()
-        if root != resolved and root not in resolved.parents:
-            raise MLPerfSCValidationError("evidence artifact path escapes artifact_root")
-        if not resolved.is_file():
-            raise MLPerfSCValidationError(f"evidence artifact path does not exist: {path}")
+    if artifact_root is None:
+        return None
+    root = artifact_root.resolve()
+    resolved = (root / artifact_path).resolve()
+    if root != resolved and root not in resolved.parents:
+        raise MLPerfSCValidationError("evidence artifact path escapes artifact_root")
+    if not resolved.is_file():
+        raise MLPerfSCValidationError(f"evidence artifact path does not exist: {path}")
+    return resolved
 
 
 def _validate_evidence_metrics(
