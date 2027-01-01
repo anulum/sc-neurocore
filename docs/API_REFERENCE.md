@@ -61846,14 +61846,22 @@ Reference: Dormand, J.R. & Prince, P.J. (1980). J. Comput. Appl. Math. 6:19–26
   - Integrate from the start of a span to exactly its end.
 
 ### Class `ExponentialEuler`
-Exponential Euler for linear ODEs: dy/dt = A*y + b.
+Exponential Euler for a leaky membrane: ``tau dy/dt = y_rest - y + r_m I``.
 
-Exact solution: y(t+dt) = exp(A*dt) * y(t) + (exp(A*dt) - I) * A^{-1} * b
+The step is exact while the current ``I`` is constant:
+``y(t+dt) = y_rest + (y(t) - y_rest) exp(-dt/tau) + r_m I (1 - exp(-dt/tau))``.
 
-For scalar diagonal systems (like LIF):
-y(t+dt) = y_rest + (y(t) - y_rest) * exp(-dt/tau) + R*I * (1 - exp(-dt/tau))
+The function given to :meth:`step` returns the current ``I``, and not the derivative that the
+other solvers ask for: the solver knows the leak from ``tau`` and ``y_rest``.
 
-The callable f must return A*y + b; the solver extracts the decay constant.
+Parameters
+----------
+tau : float, default=20.0
+    Time constant of the membrane, in the unit of the time.
+y_rest : float, default=-65.0
+    Value at rest.
+r_m : float, default=1.0
+    Resistance that turns the current into a shift of the steady value.
 
 - **__init__**(tau, y_rest, r_m)
 - **step**(f, y, t, dt)

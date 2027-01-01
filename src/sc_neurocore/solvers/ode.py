@@ -353,14 +353,22 @@ class DormandPrinceSolver(ODESolver):
 
 
 class ExponentialEuler(ODESolver):
-    """Exponential Euler for linear ODEs: dy/dt = A*y + b.
+    """Exponential Euler for a leaky membrane: ``tau dy/dt = y_rest - y + r_m I``.
 
-    Exact solution: y(t+dt) = exp(A*dt) * y(t) + (exp(A*dt) - I) * A^{-1} * b
+    The step is exact while the current ``I`` is constant:
+    ``y(t+dt) = y_rest + (y(t) - y_rest) exp(-dt/tau) + r_m I (1 - exp(-dt/tau))``.
 
-    For scalar diagonal systems (like LIF):
-    y(t+dt) = y_rest + (y(t) - y_rest) * exp(-dt/tau) + R*I * (1 - exp(-dt/tau))
+    The function given to :meth:`step` returns the current ``I``, and not the derivative that the
+    other solvers ask for: the solver knows the leak from ``tau`` and ``y_rest``.
 
-    The callable f must return A*y + b; the solver extracts the decay constant.
+    Parameters
+    ----------
+    tau : float, default=20.0
+        Time constant of the membrane, in the unit of the time.
+    y_rest : float, default=-65.0
+        Value at rest.
+    r_m : float, default=1.0
+        Resistance that turns the current into a shift of the steady value.
     """
 
     def __init__(self, tau: float = 20.0, y_rest: float = -65.0, r_m: float = 1.0) -> None:
@@ -375,9 +383,25 @@ class ExponentialEuler(ODESolver):
         t: float,
         dt: float,
     ) -> tuple[Vector, float]:
-        """Advance one exponential-Euler step; return ``(y_new, dt_used)``."""
+        """Advance one exponential-Euler step; return ``(y_new, dt_used)``.
+
+        Parameters
+        ----------
+        f : Callable[[float, Vector], Vector]
+            Input current at a time and a state.
+        y : Vector
+            State at the start of the step.
+        t : float
+            Time at the start of the step.
+        dt : float
+            Length of the step.
+
+        Returns
+        -------
+        tuple[Vector, float]
+            The state after the step and the length of the step.
+        """
         decay = np.exp(-dt / self.tau)
-        # f is expected to return current only (scalar)
         current = f(t, y)
         # Same arithmetic shape either way: scalar or ndarray `current`
         # both broadcast against (y - self.y_rest) * decay.
