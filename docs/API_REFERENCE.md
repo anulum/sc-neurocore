@@ -54958,14 +54958,24 @@ Single optical pulse with phase and amplitude.
 ## Module `optics.photonic_layer`
 
 ### Class `PhotonicBitstreamLayer`
-Simulate a Photonic Stochastic Computing Layer.
+Photonic source of stochastic bitstreams.
 
-Uses Phase Noise (Laser Interference) to generate bitstreams.
+Two balanced beams with a random phase between them interfere, and a comparator turns
+the intensity into a bit.
 
+Attributes
+----------
+n_channels : int
+    Number of independent channels.
+laser_power : float, default=1.0
+    Largest intensity. The comparator is set in proportion, so the bits do not depend on it.
+
+- **__post_init__**()
+  - Refuse a laser without power.
 - **simulate_interference**(length)
-  - Simulate the interference of two laser beams with phase noise.
+  - Simulate the interference of two laser beams with a random phase.
 - **forward**(input_probs, length)
-  - Generate bitstreams where '1' occurs if interference intensity < input_prob.
+  - Generate bitstreams whose share of ones is the input probability.
 
 ---
 

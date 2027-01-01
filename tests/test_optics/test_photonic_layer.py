@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Tests for PhotonicBitstreamLayer behavior
@@ -103,3 +103,22 @@ def test_photonic_perf_small():
     assert_load_tolerant_throughput(
         label="photonic-layer run", observed_per_second=1.0 / elapsed, strict_minimum_per_second=0.5
     )
+
+
+def test_the_share_of_ones_is_the_probability() -> None:
+    """The comparator follows the distribution of the intensity at any laser power."""
+    np.random.seed(5)
+    probabilities = np.array([0.0, 0.1, 0.25, 0.5, 0.9, 1.0])
+    for power in (1.0, 0.02):
+        layer = PhotonicBitstreamLayer(n_channels=6, laser_power=power)
+        share = layer.forward(probabilities, length=40_000).mean(axis=1)
+        np.testing.assert_allclose(share, probabilities, atol=0.01)
+        assert share[0] == 0.0 and share[-1] == 1.0
+        assert layer.simulate_interference(1000).max() <= power
+
+
+@pytest.mark.parametrize("power", [0.0, -1.0, float("inf"), float("nan")])
+def test_a_laser_without_power_is_refused(power: float) -> None:
+    """There is no interference without light."""
+    with pytest.raises(ValueError, match="laser_power must be positive"):
+        PhotonicBitstreamLayer(n_channels=1, laser_power=power)

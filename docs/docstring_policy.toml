@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7418
+expected_file_count = 7419
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -1623,6 +1623,10 @@ rationale = "Holds the refusals of malformed photonic inputs."
 [[file]]
 path = "tests/test_optics/test_photonic_emitter_branches.py"
 rationale = "Holds the photonic compiler, its conversions and solvers to small known results."
+
+[[file]]
+path = "tests/test_optics/test_photonic_layer.py"
+rationale = "Tests of the photonic source of bitstreams."
 
 [[file]]
 path = "tests/test_optics/test_photonic_meep_requests.py"

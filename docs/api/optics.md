@@ -42,12 +42,18 @@ $$
 I_\text{norm}(\varphi) = \tfrac{1}{2}\!\left(1 + \cos\varphi\right).
 $$
 
-A bit is emitted as $1$ if $I_\text{norm} < p$ (the input probability),
-else $0$. Since $\cos\varphi$ is uniformly distributed,
-$I_\text{norm}$ is distributed as $U = (1 + \cos\varphi)/2$; its
-CDF at $p$ is exactly $p$, so $\Pr[\text{bit} = 1] = p$ — the
-photodetector + comparator pair produces a bitstream with mean
-activity equal to the input probability.
+The phase is uniform, its cosine is not: $I_\text{norm}$ lies near 0 and 1
+more often than in the middle. Its distribution function is
+
+$$
+\Pr[I_\text{norm} < x] = \tfrac{2}{\pi}\arcsin\sqrt{x}.
+$$
+
+For the input probability $p$ the comparator therefore stands at
+$x = \sin^2(\pi p/2)$, where the function is exactly $p$: a bit is $1$
+if $I_\text{norm} < \sin^2(\pi p/2)$, else $0$, and
+$\Pr[\text{bit} = 1] = p$. A comparator at $p$ itself would give 20 %
+ones for $p = 0.1$.
 
 ### 1.2 Coupled-mode theory for parallel waveguides
 
