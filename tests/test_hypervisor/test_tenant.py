@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Hypervisor tenant-domain contracts
@@ -67,7 +67,31 @@ def test_restore_rejects_tampered_spike_queue() -> None:
     assert state.spike_queues is not None
     state.spike_queues[1] = 1
 
-    assert MigrationEngine().restore(Tenant("tenant", "Tenant"), state) is False
+    engine, tenant = MigrationEngine(), Tenant("tenant", "Tenant")
+    assert [engine.restore(tenant, state) for _ in range(3)] == [False, False, False]
+    assert tenant.state is None
+    state.compute_checksum()
+    assert engine.restore(tenant, state) is True
+
+
+def test_the_fingerprint_tells_states_apart() -> None:
+    """Field, type and shape of the same bytes count, and large numbers have a fingerprint."""
+    ones = np.ones(4)
+    states = [
+        TenantState(),
+        TenantState(neuron_voltages=ones),
+        TenantState(synapse_weights=ones),
+        TenantState(spike_queues=ones),
+        TenantState(neuron_voltages=ones, synapse_weights=ones),
+        TenantState(neuron_voltages=np.ones(8)),
+        TenantState(neuron_voltages=ones.reshape(2, 2)),
+        TenantState(neuron_voltages=ones.view(np.int64)),
+        TenantState(neuron_voltages=np.ones(0)),
+        TenantState(timestep=1 << 40),
+        TenantState(lfsr_state=1 << 40),
+    ]
+    assert len({state.fingerprint() for state in states}) == len(states)
+    assert all(state.checksum == "" and not state.is_intact() for state in states)
 
 
 def test_tenant_defaults_use_independent_qos_policies() -> None:

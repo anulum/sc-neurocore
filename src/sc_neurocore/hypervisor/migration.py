@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Hypervisor live migration
@@ -65,12 +65,24 @@ class MigrationEngine:
         return tenant.state
 
     def restore(self, tenant: Tenant, state: TenantState) -> bool:
-        """Restore a sealed checkpointed state to a tenant."""
-        verify = state.checksum
-        if not verify:
-            return False
-        recomputed = state.compute_checksum()
-        if verify != recomputed:
+        """Restore a sealed checkpointed state to a tenant.
+
+        A state that was never sealed or has changed since is refused, and
+        refused again at each later attempt, until it is sealed anew.
+
+        Parameters
+        ----------
+        tenant : Tenant
+            The tenant that receives the state.
+        state : TenantState
+            The sealed state.
+
+        Returns
+        -------
+        bool
+            Whether the tenant has the state now.
+        """
+        if not state.is_intact():
             return False
         tenant.state = state
         return True

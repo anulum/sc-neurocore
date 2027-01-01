@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Hypervisor tenant domain
@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Optional
@@ -19,6 +20,8 @@ import numpy as np
 
 
 class TenantPriority(Enum):
+    """Priority of a tenant; a lower number goes first."""
+
     REALTIME = 0
     HIGH = 1
     NORMAL = 2
@@ -39,7 +42,23 @@ class QoSPolicy:
 
 @dataclass
 class TenantState:
-    """Checkpointable state for live migration."""
+    """Checkpointable state for live migration.
+
+    Attributes
+    ----------
+    neuron_voltages : Optional[np.ndarray[Any, Any]], default=None
+        Membrane potentials.
+    synapse_weights : Optional[np.ndarray[Any, Any]], default=None
+        Weights.
+    spike_queues : Optional[np.ndarray[Any, Any]], default=None
+        Spikes that have not been delivered.
+    lfsr_state : int, default=0
+        Register of the random source.
+    timestep : int, default=0
+        Number of the next step.
+    checksum : str, default=""
+        Fingerprint from the last seal; empty before the first one.
+    """
 
     neuron_voltages: Optional[np.ndarray[Any, Any]] = None
     synapse_weights: Optional[np.ndarray[Any, Any]] = None
@@ -48,18 +67,33 @@ class TenantState:
     timestep: int = 0
     checksum: str = ""
 
-    def compute_checksum(self) -> str:
+    def fingerprint(self) -> str:
+        """Return the fingerprint of the present state without keeping it.
+
+        It covers the type, the shape and the content of each array, and which
+        of them are there.
+
+        Returns
+        -------
+        str
+            The first 16 hexadecimal digits of a SHA-256 digest.
+        """
         h = hashlib.sha256()
-        if self.neuron_voltages is not None:
-            h.update(self.neuron_voltages.tobytes())
-        if self.synapse_weights is not None:
-            h.update(self.synapse_weights.tobytes())
-        if self.spike_queues is not None:
-            h.update(self.spike_queues.tobytes())
-        h.update(self.lfsr_state.to_bytes(4, "little"))
-        h.update(self.timestep.to_bytes(4, "little"))
-        self.checksum = h.hexdigest()[:16]
+        for array in (self.neuron_voltages, self.synapse_weights, self.spike_queues):
+            head = None if array is None else [array.dtype.str, *array.shape]
+            h.update(json.dumps(head).encode())
+            h.update(b"" if array is None else array.tobytes())
+        h.update(json.dumps([int(self.lfsr_state), int(self.timestep)]).encode())
+        return h.hexdigest()[:16]
+
+    def compute_checksum(self) -> str:
+        """Seal the present state: keep its fingerprint as ``checksum`` and return it."""
+        self.checksum = self.fingerprint()
         return self.checksum
+
+    def is_intact(self) -> bool:
+        """Tell whether the state was sealed and has not changed since."""
+        return self.checksum != "" and self.checksum == self.fingerprint()
 
 
 @dataclass

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Hypervisor resource accounting
@@ -17,7 +17,19 @@ from typing import Dict, List
 
 @dataclass
 class UsageRecord:
-    """One billing record."""
+    """One billing record.
+
+    Attributes
+    ----------
+    tenant_id : str
+        The tenant.
+    cycles_used : int
+        Cycles of the run.
+    spikes_processed : int
+        Spikes of the run.
+    timestamp_ns : int
+        Time of the record, in nanoseconds since 1970.
+    """
 
     tenant_id: str
     cycles_used: int
@@ -33,6 +45,17 @@ class ResourceAccounting:
         self._totals: Dict[str, Dict[str, int]] = {}
 
     def record(self, tenant_id: str, cycles: int, spikes: int) -> None:
+        """Add the cycles and spikes of one run to the account of a tenant.
+
+        Parameters
+        ----------
+        tenant_id : str
+            The tenant.
+        cycles : int
+            Cycles that it used.
+        spikes : int
+            Spikes that it processed.
+        """
         r = UsageRecord(tenant_id, cycles, spikes, time.time_ns())
         self.records.append(r)
         if tenant_id not in self._totals:
@@ -41,9 +64,11 @@ class ResourceAccounting:
         self._totals[tenant_id]["spikes"] += spikes
 
     def total_cycles(self, tenant_id: str) -> int:
+        """Return all cycles of a tenant; 0 for an unknown one."""
         return self._totals.get(tenant_id, {}).get("cycles", 0)
 
     def total_spikes(self, tenant_id: str) -> int:
+        """Return all spikes of a tenant; 0 for an unknown one."""
         return self._totals.get(tenant_id, {}).get("spikes", 0)
 
     def invoice(self, tenant_id: str, cost_per_cycle: float = 1e-6) -> float:

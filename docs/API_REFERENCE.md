@@ -37788,14 +37788,28 @@ Write a local Docker Compose hub bundle and return generated paths.
 ### Class `UsageRecord`
 One billing record.
 
+Attributes
+----------
+tenant_id : str
+    The tenant.
+cycles_used : int
+    Cycles of the run.
+spikes_processed : int
+    Spikes of the run.
+timestamp_ns : int
+    Time of the record, in nanoseconds since 1970.
+
 
 ### Class `ResourceAccounting`
 Tracks per-tenant resource usage for metered billing.
 
 - **__init__**()
 - **record**(tenant_id, cycles, spikes)
+  - Add the cycles and spikes of one run to the account of a tenant.
 - **total_cycles**(tenant_id)
+  - Return all cycles of a tenant; 0 for an unknown one.
 - **total_spikes**(tenant_id)
+  - Return all spikes of a tenant; 0 for an unknown one.
 - **invoice**(tenant_id, cost_per_cycle)
   - Compute billing amount.
 
@@ -37804,18 +37818,38 @@ Tracks per-tenant resource usage for metered billing.
 ## Module `hypervisor.audit`
 
 ### Class `AuditEventType`
+Kinds of events that the log records.
+
 
 ### Class `AuditEntry`
+One event of the log.
+
+Attributes
+----------
+event_type : AuditEventType
+    Kind of the event.
+tenant_id : str
+    The tenant that it concerns.
+details : str
+    What happened.
+timestamp_ns : int, default=0
+    Time in nanoseconds since 1970; 0 stands for the present one.
+
 - **__post_init__**()
+  - Set the time of an entry that has none.
 
 ### Class `SecurityAuditLog`
 Structured, append-only audit trail for compliance.
 
 - **__init__**(max_entries)
 - **log**(event)
+  - Append an event; a full log loses its oldest one.
 - **query**(event_type, tenant_id)
+  - Return the events of one kind, of one tenant or of both, oldest first.
 - **count**()
+  - Number of events in the log.
 - **checksum**()
+  - Return a fingerprint of all events, of their details too.
 
 ---
 
@@ -38124,6 +38158,8 @@ where the next window begins. A window that is refused does not count.
 ## Module `hypervisor.tenant`
 
 ### Class `TenantPriority`
+Priority of a tenant; a lower number goes first.
+
 
 ### Class `QoSPolicy`
 Quality-of-Service policy for a tenant.
@@ -38132,7 +38168,27 @@ Quality-of-Service policy for a tenant.
 ### Class `TenantState`
 Checkpointable state for live migration.
 
+Attributes
+----------
+neuron_voltages : Optional&#91;np.ndarray&#91;Any, Any&#93;&#93;, default=None
+    Membrane potentials.
+synapse_weights : Optional&#91;np.ndarray&#91;Any, Any&#93;&#93;, default=None
+    Weights.
+spike_queues : Optional&#91;np.ndarray&#91;Any, Any&#93;&#93;, default=None
+    Spikes that have not been delivered.
+lfsr_state : int, default=0
+    Register of the random source.
+timestep : int, default=0
+    Number of the next step.
+checksum : str, default=""
+    Fingerprint from the last seal; empty before the first one.
+
+- **fingerprint**()
+  - Return the fingerprint of the present state without keeping it.
 - **compute_checksum**()
+  - Seal the present state: keep its fingerprint as ``checksum`` and return it.
+- **is_intact**()
+  - Tell whether the state was sealed and has not changed since.
 
 ### Class `Tenant`
 One SC network tenant on the hypervisor.

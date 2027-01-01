@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Hypervisor preemption contracts
@@ -38,7 +38,10 @@ def _tenant(
 
 
 class TestPreemptionManager:
+    """Take a region from one tenant for another and give its state back."""
+
     def test_preempt(self) -> None:
+        """The preemptor gets the region, and the victim's state is kept."""
         pm = PreemptionManager()
         victim = _tenant("v")
         victim.active = True
@@ -53,6 +56,7 @@ class TestPreemptionManager:
         assert preemptor.region_id == 0
 
     def test_restore_preempted(self) -> None:
+        """A kept state goes back to its tenant once."""
         pm = PreemptionManager()
         victim = _tenant("v")
         victim.state = TenantState(lfsr_state=99)
@@ -60,15 +64,33 @@ class TestPreemptionManager:
         region = _region(0)
         pm.preempt(victim, preemptor, region, cycle=0)
         assert pm.restore_preempted(victim) is True
+        assert pm.restore_preempted(victim) is False
+
+    def test_a_changed_state_is_not_restored(self) -> None:
+        """A saved state that changed is refused each time until it has its old content."""
+        pm = PreemptionManager()
+        victim, preemptor = _tenant("alpha"), _tenant("beta")
+        victim.state = TenantState(lfsr_state=99)
+        pm.preempt(victim, preemptor, _region(), cycle=50)
+        saved = pm.saved_states["alpha"]
+        saved.lfsr_state = 98
+        victim.state = None
+        assert [pm.restore_preempted(victim) for _ in range(2)] == [False, False]
+        assert victim.state is None
+        saved.lfsr_state = 99
+        assert pm.restore_preempted(victim) is True
+        assert victim.state is saved
         assert victim.state.lfsr_state == 99
 
     def test_restore_missing(self) -> None:
+        """A tenant that lost nothing gets nothing."""
         pm = PreemptionManager()
         t = _tenant("x")
         assert pm.restore_preempted(t) is False
 
 
 def test_preempt_without_runtime_state_records_unsaved_handoff() -> None:
+    """A victim that never ran has no state to keep."""
     manager = PreemptionManager()
     victim = _tenant("victim")
     victim.active = True
@@ -90,11 +112,13 @@ def test_preempt_without_runtime_state_records_unsaved_handoff() -> None:
 
 
 def test_historical_surface_reexports_owner_objects_without_wrappers() -> None:
+    """The older module gives the same classes, not copies."""
     assert compatibility_surface.PreemptionEvent is preemption_owner.PreemptionEvent
     assert compatibility_surface.PreemptionManager is preemption_owner.PreemptionManager
 
 
 def test_preemption_definitions_have_one_owner() -> None:
+    """Only the module of the preemption defines its classes."""
     facade_tree = ast.parse(Path(compatibility_surface.__file__).read_text(encoding="utf-8"))
     owner_tree = ast.parse(Path(preemption_owner.__file__).read_text(encoding="utf-8"))
 

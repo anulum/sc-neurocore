@@ -28,6 +28,13 @@ from sc_neurocore.hypervisor.hypervisor import (
 - `remove_tenant` also drops the state saved at a preemption and every firewall
   rule of the tenant, also those outside the region it lost, so a later tenant
   with the same id cannot restore the state or use the rules.
+- A saved or checkpointed state is sealed: `TenantState.compute_checksum` keeps a
+  fingerprint of every field, and `MigrationEngine.restore` and
+  `PreemptionManager.restore_preempted` refuse a state that changed since, at
+  each attempt. Seal it again to accept a change. The checksum of
+  `SecurityAuditLog` covers the details of each event too. Both are the first
+  64 bits of a SHA-256 digest without a key: they show an accidental change,
+  not one by somebody who can seal anew.
 - The rule moves through `PreemptionManager.preempt(..., firewall=...)`: every
   victim rule that shares any address with the region is removed whole, and
   the preemptor gets one rule for the region. A victim rule that reaches across

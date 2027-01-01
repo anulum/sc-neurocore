@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Hypervisor tenant preemption
@@ -97,8 +97,21 @@ class PreemptionManager:
         self.saved_states.pop(tenant_id, None)
 
     def restore_preempted(self, tenant: Tenant) -> bool:
-        """Restore a previously preempted tenant's state."""
-        if tenant.tenant_id not in self.saved_states:
+        """Restore a previously preempted tenant's state.
+
+        Parameters
+        ----------
+        tenant : Tenant
+            The tenant that lost its region.
+
+        Returns
+        -------
+        bool
+            Whether the tenant has its state back. It is False when nothing was
+            saved, or when the saved state has changed since.
+        """
+        saved = self.saved_states.get(tenant.tenant_id)
+        if saved is None or not saved.is_intact():
             return False
         tenant.state = self.saved_states.pop(tenant.tenant_id)
         return True

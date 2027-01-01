@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Hypervisor compliance-audit contracts
@@ -52,6 +52,23 @@ class TestSecurityAuditLog:
         log.log(AuditEntry(AuditEventType.MIGRATION, "t0", "x"))
         cs = log.checksum()
         assert len(cs) == 16
+
+    def test_the_checksum_covers_every_field(self) -> None:
+        """A changed kind, tenant, detail or time gives another checksum."""
+        entries = [
+            AuditEntry(AuditEventType.MIGRATION, "alpha", "x", 1),
+            AuditEntry(AuditEventType.PREEMPTION, "alpha", "x", 1),
+            AuditEntry(AuditEventType.MIGRATION, "beta", "x", 1),
+            AuditEntry(AuditEventType.MIGRATION, "alpha", "y", 1),
+            AuditEntry(AuditEventType.MIGRATION, "alpha", "x", 2),
+            AuditEntry(AuditEventType.MIGRATION, "alpha:x", "", 1),
+        ]
+        sums = set()
+        for entry in entries:
+            log = SecurityAuditLog()
+            log.log(entry)
+            sums.add(log.checksum())
+        assert len(sums) == len(entries)
 
 
 def test_explicit_timestamp_is_preserved() -> None:
