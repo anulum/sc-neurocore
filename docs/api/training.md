@@ -674,6 +674,8 @@ Each neuron fires once. First clamp the input to `[1e-6, 1]`, then
 take step `floor(tau * (1 - x))` or the last step if the window is
 shorter. An input of one always fires in step zero. Any finite positive
 `tau` is valid, including a spread longer than the recording window.
+For example, `tau=10**20` and `tau=1e20` give the same spike times.
+In a window of one step every input fires in step zero.
 
 ```python
 from sc_neurocore.training import latency_encode

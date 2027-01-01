@@ -87,6 +87,18 @@ def test_a_finite_spread_keeps_one_spike_per_input(dtype: torch.dtype, steps: in
     assert spikes.argmax(0).tolist() == [[0, steps - 1], [steps - 1, 0]]
 
 
+@pytest.mark.parametrize("dtype", [torch.float32, torch.float64])
+def test_a_spread_in_whole_steps_agrees_with_its_float_value(dtype: torch.dtype) -> None:
+    """A long positive spread has the same unit and spike times in either notation."""
+    values = torch.tensor([[1.0, 0.75], [0.0, 0.25]], dtype=dtype)
+    reference = latency_encode(values, 7, tau=1e20)
+    actual = latency_encode(values, 7, tau=10**20)
+
+    assert torch.equal(actual, reference)
+    assert actual.sum(0).tolist() == [[1.0, 1.0], [1.0, 1.0]]
+    assert actual.argmax(0).tolist() == [[0, 6], [6, 6]]
+
+
 def test_the_last_step_survives_rounding_of_a_long_window() -> None:
     """The last valid index rounds up to the window length in single precision."""
     steps = 2**24 + 4

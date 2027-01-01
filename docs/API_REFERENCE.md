@@ -86583,7 +86583,8 @@ x : torch.Tensor
 n_timesteps : int
     Number of time steps, at least 1.
 tau : float, default=5.0
-    Number of steps over which the values are spread, positive and finite.
+    Positive, finite spread in steps. Whole and fractional steps use
+    the same scale, even beyond the range of a 64-bit integer.
 
 Returns
 -------

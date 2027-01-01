@@ -56,7 +56,8 @@ def latency_encode(x: torch.Tensor, n_timesteps: int, tau: float = 5.0) -> torch
     n_timesteps : int
         Number of time steps, at least 1.
     tau : float, default=5.0
-        Number of steps over which the values are spread, positive and finite.
+        Positive, finite spread in steps. Whole and fractional steps use
+        the same scale, even beyond the range of a 64-bit integer.
 
     Returns
     -------
@@ -71,14 +72,20 @@ def latency_encode(x: torch.Tensor, n_timesteps: int, tau: float = 5.0) -> torch
     """
     if not 0.0 < tau < math.inf:
         raise ValueError(f"tau must be positive and finite, got {tau}")
-    values = _finite_values(x, n_timesteps).clamp(1e-6, 1.0)
-    # Beyond the type's range, even the nearest value below one misses any tensor window.
-    spread = min(tau, torch.finfo(values.dtype).max)
-    delay = spread * (1.0 - values)
-    overflow = delay >= torch.iinfo(torch.int64).max
-    spike_step = delay.masked_fill(overflow, 0).long()
-    # The last index need not be representable in the input's floating type.
-    spike_step.masked_fill_(overflow, n_timesteps - 1).clamp_max_(n_timesteps - 1)
+    values = _finite_values(x, n_timesteps)
+    if n_timesteps == 1:
+        return torch.ones_like(values.unsqueeze(0), dtype=torch.float32)
+
+    # A whole number of steps may exceed both a tensor integer and the input's range.
+    spread = float(min(tau, torch.finfo(values.dtype).max))
+    delay = spread * (1.0 - values.clamp(1e-6, 1.0))
+    if spread <= n_timesteps:
+        spike_step = delay.long()
+    else:
+        overflow = delay >= torch.iinfo(torch.int64).max
+        spike_step = delay.masked_fill(overflow, 0).long()
+        # The last index need not be representable in the input's floating type.
+        spike_step.masked_fill_(overflow, n_timesteps - 1).clamp_max_(n_timesteps - 1)
     spikes = torch.zeros((n_timesteps, *x.shape), device=x.device, dtype=torch.float32)
     return spikes.scatter_(0, spike_step.unsqueeze(0), 1.0)
 
