@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7414
+expected_file_count = 7415
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -1419,6 +1419,10 @@ rationale = "State how blocks join under a top module and which names they may h
 [[file]]
 path = "tests/test_asic_flow/test_texts_of_the_caller.py"
 rationale = "Exercise the checks of names, words and paths in every generator of the ASIC flow."
+
+[[file]]
+path = "tests/test_audio_ssgf_mapping_contracts.py"
+rationale = "Audio values of small oscillator networks and the coupling they are configured with."
 
 [[file]]
 path = "tests/test_bench_fault_injection.py"

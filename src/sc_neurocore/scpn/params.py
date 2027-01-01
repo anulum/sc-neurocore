@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Canonical SCPN physical constants
@@ -66,22 +66,44 @@ CROSS_BOOSTS = {
 }
 
 
-def build_knm_matrix(n_layers: int = N_LAYERS) -> np.ndarray[Any, Any]:
-    """
-    Build the Knm inter-layer coupling matrix.
+def build_knm_matrix(
+    n_layers: int = N_LAYERS, base: float = K_BASE, decay: float = DECAY_ALPHA
+) -> np.ndarray[Any, Any]:
+    """Build the Knm inter-layer coupling matrix.
 
     Construction: exponential decay baseline, calibration anchor overrides,
     cross-hierarchy boosts, symmetrisation, zero diagonal.
+
+    Parameters
+    ----------
+    n_layers : int, default=N_LAYERS
+        Rows and columns.
+    base : float, default=K_BASE
+        Coupling that the decay starts from.
+    decay : float, default=DECAY_ALPHA
+        Decay of the coupling for each layer between two layers.
+
+    Returns
+    -------
+    np.ndarray[Any, Any]
+        The symmetric matrix. The anchors and the boosts do not follow ``base`` and ``decay``.
+
+    Raises
+    ------
+    ValueError
+        If ``n_layers`` is no positive integer, or ``base`` or ``decay`` is not finite.
     """
     if not isinstance(n_layers, int) or isinstance(n_layers, bool) or n_layers <= 0:
         raise ValueError("n_layers must be a positive integer")
+    if not (np.isfinite(base) and np.isfinite(decay)):
+        raise ValueError(f"base and decay must be finite, got {base} and {decay}")
 
     K = np.zeros((n_layers, n_layers), dtype=np.float64)
 
     for n in range(n_layers):
         for m in range(n_layers):
             if n != m:
-                K[n, m] = K_BASE * np.exp(-DECAY_ALPHA * abs(n - m))
+                K[n, m] = base * np.exp(-decay * abs(n - m))
 
     for (i, j), val in CALIBRATION_ANCHORS.items():
         if i <= n_layers and j <= n_layers:

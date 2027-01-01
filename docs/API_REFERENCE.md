@@ -10328,11 +10328,10 @@ dt : float, default=0.001
 noise : float, default=0.2
     Standard deviation of phase noise injected during each micro-step.
 K_base : float, default=0.45
-    Baseline Kuramoto coupling retained for compatibility with profile
-    tuning surfaces.
+    Coupling of the oscillators before its decay with their distance. The measured
+    couplings of neighbouring layers and the boosts do not follow it.
 K_alpha : float, default=0.3
-    Adaptive coupling multiplier retained for compatibility with profile
-    tuning surfaces.
+    Decay of the coupling for each place between two oscillators.
 field_pressure : float, default=0.1
     Cosine field pressure applied as a global steering term.
 seed : int, default=42
@@ -60137,11 +60136,30 @@ Hopfield associative memory with stochastic bitstream encoding.
 
 ## Module `scpn.params`
 
-### Function `build_knm_matrix(n_layers)`
+### Function `build_knm_matrix(n_layers, base, decay)`
 Build the Knm inter-layer coupling matrix.
 
 Construction: exponential decay baseline, calibration anchor overrides,
 cross-hierarchy boosts, symmetrisation, zero diagonal.
+
+Parameters
+----------
+n_layers : int, default=N_LAYERS
+    Rows and columns.
+base : float, default=K_BASE
+    Coupling that the decay starts from.
+decay : float, default=DECAY_ALPHA
+    Decay of the coupling for each layer between two layers.
+
+Returns
+-------
+np.ndarray&#91;Any, Any&#93;
+    The symmetric matrix. The anchors and the boosts do not follow ``base`` and ``decay``.
+
+Raises
+------
+ValueError
+    If ``n_layers`` is no positive integer, or ``base`` or ``decay`` is not finite.
 
 ---
 

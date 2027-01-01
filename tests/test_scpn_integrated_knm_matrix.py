@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestKnmMatrix from former test_scpn_integrated.py
@@ -51,6 +51,18 @@ class TestKnmMatrix:
         """A layer count that is not a positive integer is rejected."""
         with pytest.raises(ValueError, match="n_layers"):
             build_knm_matrix(n_layers)
+
+    def test_base_and_decay_shape_the_couplings_that_are_not_measured(self) -> None:
+        """Layers without an anchor or a boost follow the exponential."""
+        K = build_knm_matrix(16, base=2.0, decay=0.5)
+        assert K[7, 10] == pytest.approx(2.0 * np.exp(-1.5))
+        assert K[0, 1] == build_knm_matrix(16)[0, 1]
+
+    @pytest.mark.parametrize("values", [{"base": float("nan")}, {"decay": float("inf")}])
+    def test_rejects_a_coupling_that_is_not_finite(self, values: dict[str, float]) -> None:
+        """A coupling needs finite numbers."""
+        with pytest.raises(ValueError, match="base and decay must be finite"):
+            build_knm_matrix(8, **values)
 
     def test_adjacent_layers_coupled(self) -> None:
         """Adjacent layers should have nonzero coupling."""

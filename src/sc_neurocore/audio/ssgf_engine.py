@@ -58,11 +58,10 @@ class SSGFConfig:
     noise : float, default=0.2
         Standard deviation of phase noise injected during each micro-step.
     K_base : float, default=0.45
-        Baseline Kuramoto coupling retained for compatibility with profile
-        tuning surfaces.
+        Coupling of the oscillators before its decay with their distance. The measured
+        couplings of neighbouring layers and the boosts do not follow it.
     K_alpha : float, default=0.3
-        Adaptive coupling multiplier retained for compatibility with profile
-        tuning surfaces.
+        Decay of the coupling for each place between two oscillators.
     field_pressure : float, default=0.1
         Cosine field pressure applied as a global steering term.
     seed : int, default=42
@@ -119,7 +118,7 @@ class SSGFEngine:
         self.theta = self._rng.uniform(0, 2 * np.pi, c.N)
 
         # Coupling
-        self.K = build_knm_matrix(c.N)
+        self.K = build_knm_matrix(c.N, base=c.K_base, decay=c.K_alpha)
 
         # Latent geometry
         self.z = self._rng.randn(c.z_dim).astype(np.float64) * 0.1
