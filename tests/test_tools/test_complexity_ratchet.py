@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Tests of the complexity ratchet, on real repositories measured by Ruff
@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 from tools import complexity_ratchet as ratchet
+from tools.header_year import settled_text
 from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -282,10 +283,11 @@ with open("p"):
 
 def test_this_repository_holds_its_ceilings() -> None:
     """The committed ledger is what Ruff measures now, written as ``--update`` writes it."""
-    text = (ROOT / ratchet.LEDGER).read_text(encoding="utf-8")
+    ledger = ROOT / ratchet.LEDGER
+    text = ledger.read_text(encoding="utf-8")
     scores = ratchet.measure(ROOT)
     assert ratchet.differences(ratchet.parse_ledger(text), scores) == []
-    assert ratchet.render_ledger(scores) == text
+    assert settled_text(ratchet.render_ledger(scores), ledger) == text
 
 
 def test_the_hosted_hook_job_installs_the_ruff_the_hook_runs() -> None:
