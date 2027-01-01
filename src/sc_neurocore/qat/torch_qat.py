@@ -95,10 +95,9 @@ def ste_quantize(x: torch.Tensor, n_bits: int, symmetric: bool = True) -> torch.
     torch.Tensor
         The rounded values. Their gradient goes to ``x`` unchanged.
 
-    Raises
-    ------
-    ValueError
-        If the bit width is outside 2 to 24.
+    Notes
+    -----
+    A called function raises ``ValueError`` if the bit width is outside 2 to 24.
     """
     values = x.detach()
     if symmetric:
@@ -116,23 +115,23 @@ class QuantizedLinear(nn.Module):
 
     Parameters
     ----------
-    in_features, out_features : int
+    in_features : int
+        Layer dimensions.
+    out_features : int
         Layer dimensions.
     n_bits : int, default=8
         Weight bit width from 2 to 24.
     bias : bool, default=True
         Whether to include a full-precision bias.
 
-    Raises
-    ------
-    ValueError
-        If the bit width is outside 2 to 24.
+    Notes
+    -----
+    A called function raises ``ValueError`` if the bit width is outside 2 to 24.
     """
 
     def __init__(
         self, in_features: int, out_features: int, n_bits: int = 8, bias: bool = True
     ) -> None:
-        """Check the grid and draw the weights."""
         super().__init__()
         integer_bounds(n_bits)
         self.linear = nn.Linear(in_features, out_features, bias=bias)
@@ -164,10 +163,9 @@ class QuantizedLinear(nn.Module):
             the bit width, ``scale``, ``n_bits`` and, if the layer has one, a copy of its
             ``bias``. ``weight_int * scale`` are the weights of :meth:`forward`.
 
-        Raises
-        ------
-        ValueError
-            If a weight or a bias is not finite.
+        Notes
+        -----
+        A called function raises ``ValueError`` if a weight or a bias is not finite.
         """
         codes, scale = _symmetric_codes(finite_copy(self.linear.weight), self.n_bits)
         dtype = torch.int32 if self.n_bits > 16 else torch.int16 if self.n_bits > 8 else torch.int8
@@ -191,7 +189,9 @@ class SCAwareLinear(nn.Module):
 
     Parameters
     ----------
-    in_features, out_features : int
+    in_features : int
+        Layer dimensions.
+    out_features : int
         Layer dimensions.
     bitstream_length : int, default=256
         Bits of the stream that carries a weight.
@@ -207,7 +207,6 @@ class SCAwareLinear(nn.Module):
     def __init__(
         self, in_features: int, out_features: int, bitstream_length: int = 256, bias: bool = True
     ) -> None:
-        """Draw the weights and limit them to the bipolar range."""
         super().__init__()
         if bitstream_length < 1:
             raise ValueError(f"bitstream_length must be at least 1, got {bitstream_length}")
@@ -315,10 +314,10 @@ class QuantizedLIFNet(_FeedforwardLIF, nn.Module):
     surrogate_fn : Callable[..., torch.Tensor], default=atan_surrogate
         Surrogate gradient of every cell.
 
-    Raises
-    ------
-    ValueError
-        If the bit width is outside 2 to 24, or if the widths are not those of a network.
+    Notes
+    -----
+    A called function raises ``ValueError`` if the bit width is outside 2 to 24, or if the widths
+    are not those of a network.
 
     Examples
     --------
@@ -339,7 +338,6 @@ class QuantizedLIFNet(_FeedforwardLIF, nn.Module):
         beta: float = 0.9,
         surrogate_fn: Callable[..., torch.Tensor] = atan_surrogate,
     ) -> None:
-        """Build the layers and their cells."""
         super().__init__(
             [n_input, *_hidden_layer_widths(n_hidden, n_layers), n_output],
             lambda width, outputs: QuantizedLinear(width, outputs, n_bits=n_bits),
@@ -356,10 +354,9 @@ class QuantizedLIFNet(_FeedforwardLIF, nn.Module):
         list[dict[str, Any]]
             The result of :meth:`QuantizedLinear.export_quantized` for each layer.
 
-        Raises
-        ------
-        ValueError
-            If a weight or a bias is not finite.
+        Notes
+        -----
+        A called function raises ``ValueError`` if a weight or a bias is not finite.
         """
         return [cast(QuantizedLinear, layer).export_quantized() for layer in self.linears]
 
@@ -397,10 +394,10 @@ class SCAwareLIFNet(_FeedforwardLIF, nn.Module):
     surrogate_fn : Callable[..., torch.Tensor], default=atan_surrogate
         Surrogate gradient of every cell.
 
-    Raises
-    ------
-    ValueError
-        If the bitstream has no bits, or if the widths are not those of a network.
+    Notes
+    -----
+    A called function raises ``ValueError`` if the bitstream has no bits, or if the widths are not
+    those of a network.
 
     Examples
     --------
@@ -421,7 +418,6 @@ class SCAwareLIFNet(_FeedforwardLIF, nn.Module):
         beta: float = 0.9,
         surrogate_fn: Callable[..., torch.Tensor] = atan_surrogate,
     ) -> None:
-        """Build the layers and their cells."""
         super().__init__(
             [n_input, *_hidden_layer_widths(n_hidden, n_layers), n_output],
             lambda width, outputs: SCAwareLinear(width, outputs, bitstream_length),
@@ -439,10 +435,9 @@ class SCAwareLIFNet(_FeedforwardLIF, nn.Module):
             For each layer ``weight``, limited to ``[-1, 1]``, and ``bias``, both as NumPy
             arrays that further training does not change.
 
-        Raises
-        ------
-        ValueError
-            If a weight or a bias is not finite.
+        Notes
+        -----
+        A called function raises ``ValueError`` if a weight or a bias is not finite.
         """
         return [
             {
@@ -486,10 +481,10 @@ class LSQPACTLIFNet(_FeedforwardLIF, nn.Module):
     per_channel : bool, default=True
         Learn a per-output-neuron weight step (default) or a single scalar step.
 
-    Raises
-    ------
-    ValueError
-        If a bit width is outside 2 to 24, or if the widths are not those of a network.
+    Notes
+    -----
+    A called function raises ``ValueError`` if a bit width is outside 2 to 24, or if the widths are
+    not those of a network.
 
     Examples
     --------
@@ -512,7 +507,6 @@ class LSQPACTLIFNet(_FeedforwardLIF, nn.Module):
         surrogate_fn: Callable[..., torch.Tensor] = atan_surrogate,
         per_channel: bool = True,
     ) -> None:
-        """Build the input quantiser, the layers and their cells."""
         super().__init__(
             [n_input, *_hidden_layer_widths(n_hidden, n_layers), n_output],
             lambda width, outputs: LSQLinear(
@@ -538,10 +532,10 @@ class LSQPACTLIFNet(_FeedforwardLIF, nn.Module):
             ``layers`` (per-layer LSQ export dicts), ``input_scale`` (the PACT
             activation step), and ``act_bits``.
 
-        Raises
-        ------
-        ValueError
-            If a weight, a step, a bias or the bound of the input is not finite.
+        Notes
+        -----
+        A called function raises ``ValueError`` if a weight, a step, a bias or the bound of the
+        input is not finite.
         """
         _, input_scale = self.input_quant.quantize(torch.zeros(1))
         return {

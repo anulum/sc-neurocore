@@ -83,8 +83,10 @@ class ParameterDomain:
     ----------
     name : str
         A parameter of the model's schema.
-    low, high:
-        Finite bounds, ``low < high``.
+    low : float
+        Lower bound, finite.
+    high : float
+        Upper bound, finite and above the lower one.
     scale : Scale, default="linear"
         ``log`` searches the logarithm (bounds must be positive), for a
         parameter whose plausible values span decades.
@@ -235,11 +237,10 @@ class FitProblem:
 def problem_from_dict(document: Mapping[str, Any]) -> FitProblem:
     """Rebuild a problem from its exported form.
 
-    Raises
-    ------
-    ValueError
-        When the document is another version or its fields do not form a
-        valid problem.
+    Notes
+    -----
+    A called function raises ``ValueError`` when the document is another version or its fields do
+    not form a valid problem.
     """
     if document.get("schema_version") not in (FIT_SCHEMA_VERSION, "sc-neurocore.fit.v2"):
         raise LaboratoryRefusal(f"unsupported fit document {document.get('schema_version')!r}")
@@ -285,6 +286,17 @@ def simulate(
     current: Sequence[float],
 ) -> NDArray[np.float64] | None:
     """Run the model with ``parameters`` under ``current`` and return the observable.
+
+    Parameters
+    ----------
+    schema : Mapping[str, Any]
+        Equations of the model in the form of the universal neuron.
+    observable : str
+        Name of the state variable that is returned.
+    parameters : Mapping[str, float]
+        Values that replace those of the schema.
+    current : Sequence[float]
+        Input current of each step.
 
     Returns
     -------

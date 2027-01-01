@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Evolutionary selection and survivor regulation
@@ -58,6 +58,18 @@ class TournamentSelector:
 
     def select(self, population: List[Organism], rng: np.random.Generator) -> Organism:
         """Return the highest-fitness member of one random tournament.
+
+        Parameters
+        ----------
+        population : List[Organism]
+            The organisms, at least one.
+        rng : np.random.Generator
+            Generator that draws the members of the tournament.
+
+        Returns
+        -------
+        Organism
+            The winner; an organism without a fitness counts as 0.
 
         Raises
         ------

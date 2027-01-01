@@ -388,8 +388,10 @@ def ollivier_ricci_curvature(
     knm : np.ndarray[Any, Any]
         Shape (N, N).
         Coupling matrix (non-negative, not necessarily symmetric).
-    i, j : int
-        Node indices.
+    i : int
+        Index of the first node.
+    j : int
+        Index of the second node.
     backend : str, default="auto"
         One of "auto", "rust", "julia", "go", "mojo", "python".
         Acceleration backend selector. ``auto`` prefers Rust when the
@@ -402,6 +404,13 @@ def ollivier_ricci_curvature(
     -------
     float
         Ollivier-Ricci curvature. Returns 0.0 for self or disconnected pairs.
+
+    Raises
+    ------
+    ValueError
+        If the backend is unknown.
+    RuntimeError
+        If the backend that was asked for is not installed or not built.
     """
     if backend not in ("auto", "rust", "julia", "go", "mojo", "python"):
         raise ValueError(f"backend must be auto/rust/julia/go/mojo/python, got {backend!r}")

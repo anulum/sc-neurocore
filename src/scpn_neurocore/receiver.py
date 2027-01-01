@@ -81,10 +81,15 @@ def decode_datastream_payload(
 
     Raises
     ------
-    ValueError
-        If the packet or either stream is invalid, exceeds the sample budget
-        or disagrees with the mode, dimensions, event counts, compression metrics
-        or rolling telemetry of the single recorded layer.
+    DatastreamValidationError
+        If ``max_samples`` is no positive integer or exceeded, a stream is missing, or the two
+        streams disagree with their metadata or with each other.
+
+    Notes
+    -----
+    A called function raises ``ValueError`` if the packet or either stream is invalid, exceeds the
+    sample budget or disagrees with the mode, dimensions, event counts, compression metrics or
+    rolling telemetry of the single recorded layer.
     """
     if isinstance(max_samples, bool) or not isinstance(max_samples, int) or max_samples <= 0:
         raise DatastreamValidationError("max_samples must be a positive integer")

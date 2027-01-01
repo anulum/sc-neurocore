@@ -554,8 +554,14 @@ class RegulatoryMetadata:
 
     Attributes
     ----------
-    device_class, risk_level, intended_use, software_version : str
-        Device classification, risk level, intended use and software version.
+    device_class : str, default="Class II"
+        Class of the device.
+    risk_level : str, default="moderate"
+        Level of risk.
+    intended_use : str, default=""
+        What the device is meant for.
+    software_version : str, default=""
+        Version of the software.
     udi : str, default=""
         Unique device identifier.
     sudi_hash : str, default=""
@@ -655,10 +661,14 @@ class SensitivityResult:
     ----------
     neuron_id : str
         Name of the neuron.
-    original_threshold, perturbed_threshold : int
-        Threshold count before and after the change.
-    original_decision, perturbed_decision : SpikeDecision
-        Decision before and after the change.
+    original_threshold : int
+        Threshold count before the change.
+    perturbed_threshold : int
+        Threshold count after the change.
+    original_decision : SpikeDecision
+        Decision before the change.
+    perturbed_decision : SpikeDecision
+        Decision after the change.
     flipped : bool
         Whether the two decisions differ.
     """
@@ -809,8 +819,10 @@ class DiffEntry:
     ----------
     field : str
         Name of the field.
-    value_a, value_b : Any
-        The field's value in the first and the second node.
+    value_a : Any
+        Value of the field in the first node.
+    value_b : Any
+        Value of the field in the second node.
     """
 
     field: str
@@ -831,8 +843,10 @@ class ExplanationDiff:
 
         Parameters
         ----------
-        a, b : DecisionNode
-            The two nodes.
+        a : DecisionNode
+            The first node.
+        b : DecisionNode
+            The second node.
 
         Returns
         -------
@@ -1252,10 +1266,10 @@ class ExplainabilityEngine:
         DecisionNode
             The recorded decision.
 
-        Raises
-        ------
-        ValueError
-            If a parameter is outside its range; nothing is recorded then.
+        Notes
+        -----
+        A called function raises ``ValueError`` if a parameter is outside its range; nothing is
+        recorded then.
         """
         _validate_replay_parameters(
             threshold_q16=threshold_q16,
@@ -1388,10 +1402,9 @@ class ExplainabilityEngine:
         np.ndarray[Any, Any]
             The bits as uint8; nothing is recorded.
 
-        Raises
-        ------
-        ValueError
-            If a parameter is outside its range.
+        Notes
+        -----
+        A called function raises ``ValueError`` if a parameter is outside its range.
         """
         _validate_replay_parameters(
             threshold_q16=threshold_q16,

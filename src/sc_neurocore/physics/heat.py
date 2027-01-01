@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — 1D heat equation via Feynman-Kac (Brownian motion expectation)
@@ -28,10 +28,6 @@ reflected at the boundaries ``0`` and ``L``.
 This is **not** the same as a discrete random walk on an integer
 lattice — the diffusion coefficient α MUST drive the per-step
 variance, otherwise the discretisation simulates a different PDE.
-The previous Antigravity implementation used integer steps
-with `p=[0.25, 0.5, 0.25]` and never read `self.alpha` — that was
-not Feynman-Kac and was replaced 2026-04-17 per
-`feedback_sophisticated_from_start.md`.
 """
 
 from __future__ import annotations
@@ -56,22 +52,22 @@ class FeynmanKacHeatSolver:
     where ``X_t`` is reflected Brownian motion on ``[0, L]`` with
     variance ``2α t``.
 
-    Parameters
+    Attributes
     ----------
-    length : float
+    length : float, default=1.0
         Domain extent L (same units as the diffusion coefficient
         squared per unit time). Defaults to a 1.0-unit interval.
-    diffusivity : float
+    diffusivity : float, default=1.0
         α — the heat-equation diffusion coefficient (m²/s in SI;
         units are caller's responsibility).
-    num_walkers : int
+    num_walkers : int, default=10000
         Number of Monte Carlo walkers; estimator variance scales
         as 1/sqrt(N).
-    dt : float
+    dt : float, default=0.001
         Time step for the Euler-Maruyama integration of the
         Brownian motion. Must be small enough that
         ``sqrt(2 α dt) << L`` so reflection is well-resolved.
-    seed : int
+    seed : int, default=42
         RNG seed for reproducibility.
     """
 
@@ -82,6 +78,7 @@ class FeynmanKacHeatSolver:
     seed: int = 42
 
     def __post_init__(self) -> None:
+        """Refuse values that describe no heat equation or no set of paths."""
         if isinstance(self.length, bool) or not isinstance(self.length, int | float):
             raise ValueError("length must be a finite positive number")
         if not math.isfinite(float(self.length)) or float(self.length) <= 0.0:

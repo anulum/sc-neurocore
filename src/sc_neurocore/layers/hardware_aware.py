@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Hardware-aware training with defect injection
@@ -37,19 +37,19 @@ class HardwareAwareSCLayer:
     and stay with the device. The first weights and the bit streams come from NumPy's global
     generator.
 
-    Parameters
+    Attributes
     ----------
     n_inputs : int
         Number of input channels.
     n_neurons : int
         Number of output neurons.
-    length : int
+    length : int, default=1024
         Bitstream length.
-    stuck_rate : float
+    stuck_rate : float, default=0.05
         Fraction of synapses with stuck-at faults (0 or 1). Default 0.05.
-    variability : float
+    variability : float, default=0.02
         Standard deviation of the additive error of a device. Default 0.02.
-    seed : int
+    seed : int, default=42
         Random seed for defect generation.
     """
 

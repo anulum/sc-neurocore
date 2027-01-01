@@ -258,9 +258,14 @@ class AnalysisWindow:
     ----------
     window_size : int, default=64
         Number of most recent samples kept.
-    densities, popcounts, effective_bits, timestamps : collections.deque
-        The kept samples' values, oldest first; rebuilt with
-        ``window_size`` as their length at construction.
+    densities : Deque[float], default=field(default_factory=lambda: deque(maxlen=64))
+        Densities of the kept samples, oldest first.
+    popcounts : Deque[int], default=field(default_factory=lambda: deque(maxlen=64))
+        Numbers of ones of the kept samples, oldest first.
+    effective_bits : Deque[float], default=field(default_factory=lambda: deque(maxlen=64))
+        Effective bits of the kept samples, oldest first.
+    timestamps : Deque[int], default=field(default_factory=lambda: deque(maxlen=64))
+        Times of the kept samples, oldest first.
     """
 
     window_size: int = 64
@@ -343,10 +348,11 @@ def compute_scc(a: np.ndarray[Any, Any], b: np.ndarray[Any, Any]) -> float:
 
     Parameters
     ----------
-    a, b : numpy.ndarray
-        The two bitstreams as 32-bit words; the native path needs them
-        C-contiguous and reads two words as one 64-bit word, which assumes a
-        little-endian host.
+    a : np.ndarray[Any, Any]
+        First bitstream as 32-bit words. The native path needs it contiguous and reads two words as
+        one of 64 bits, as on a little-endian host.
+    b : np.ndarray[Any, Any]
+        Second bitstream in the same form.
 
     Returns
     -------

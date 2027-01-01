@@ -73,21 +73,21 @@ _CHRONOTYPE_WEIGHTS: dict[Chronotype, dict[str, float]] = {
 class UserProfile:
     """Per-user preference and adaptation model.
 
-    Parameters
+    Attributes
     ----------
-    user_id : str
+    user_id : str, default="anonymous"
         Unique user identifier.
-    chronotype : Chronotype
+    chronotype : Chronotype, default=Chronotype.BEAR
         Sleep chronotype.
-    baseline_band_powers : dict
+    baseline_band_powers : dict[str, float], default=field(default_factory=dict)
         Resting-state EEG band powers (populated after first baseline).
-    preferred_cost_weights : dict
+    preferred_cost_weights : dict[str, float], default=field(default_factory=dict)
         SSGF cost weights tuned to this user.
-    sensitivity_map : dict
+    sensitivity_map : dict[str, float], default=field(default_factory=dict)
         Per-band sensitivity multipliers (e.g. {"alpha": 1.2}).
-    session_count : int
+    session_count : int, default=0
         Total completed sessions.
-    preferred_target_hz : float, optional
+    preferred_target_hz : float | None, default=None
         Explicitly set target frequency (overrides chronotype default).
     """
 

@@ -51,10 +51,16 @@ def measure_stochastic_product(
 
     Parameters
     ----------
-    left, right, output : sequence of int
-        Aligned binary input streams and the actual circuit output.
-    left_probability, right_probability : float
-        The two requested probabilities in [0, 1].
+    left : Sequence[int]
+        Bits of the first input.
+    right : Sequence[int]
+        Bits of the second input, aligned with the first.
+    output : Sequence[int]
+        Bits that the circuit put out for them.
+    left_probability : float
+        Probability requested for the first input, in [0, 1].
+    right_probability : float
+        Probability requested for the second input, in [0, 1].
 
     Returns
     -------
@@ -104,8 +110,10 @@ def seed_mean_interval(
     observations : Sequence[float]
         One workload statistic per independent seed-tuple draw. Cycles
         within a bitstream are never treated as independent observations.
-    low, high : float
-        Known range of the workload statistic.
+    low : float
+        Smallest value that the statistic can have.
+    high : float
+        Largest value that the statistic can have.
     confidence : float
         Per-interval confidence level for the seed-sampling model.
 

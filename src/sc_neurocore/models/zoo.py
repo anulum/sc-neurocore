@@ -19,7 +19,6 @@ class SCDigitClassifier:
     """Classify digit images with stochastic convolution and a dense output layer."""
 
     def __init__(self) -> None:
-        """Build the four-filter convolution and ten-output dense classifier."""
         # 1. Convolutional Front-End (Feature Extraction)
         # Input: 28x28, 1 Channel
         self.conv = SCConv2DLayer(
@@ -74,16 +73,14 @@ class SCKeywordSpotter:
     Classifies a fixed-length 16-dimensional MFCC feature vector with a single
     vectorized SC dense layer. This is the feed-forward baseline; a recurrent
     variant for variable-length audio sequences is not yet implemented.
+
+    Parameters
+    ----------
+    n_keywords : int, default=2
+        Number of keyword output neurons.
     """
 
     def __init__(self, n_keywords: int = 2) -> None:
-        """Build a dense classifier over sixteen MFCC inputs.
-
-        Parameters
-        ----------
-        n_keywords : int, default=2
-            Number of keyword output neurons.
-        """
         self.classifier = VectorizedSCLayer(n_inputs=16, n_neurons=n_keywords)
 
     def predict(self, mfcc_features: np.ndarray[Any, Any]) -> int:

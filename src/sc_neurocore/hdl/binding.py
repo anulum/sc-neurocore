@@ -87,6 +87,12 @@ def emit_rtl_bundle(graph: _RtlGraph, *, target: str, clock_mhz: int | None) -> 
     -------
     RtlBundle
         Candidate for independent replay before use as evidence.
+
+    Raises
+    ------
+    ValueError
+        If the graph is not verified, the name of the top is invalid, the emitter cannot be read, or
+        the target, part or clock is not supported or not what the emitter reports.
     """
     from sc_neurocore_engine.ir import ScGraph
 
@@ -191,6 +197,12 @@ def replay_rtl_bundle(
     -------
     bytes
         Verified assembly in source order.
+
+    Raises
+    ------
+    ValueError
+        If the digest of the manifest is another one, the text of the graph is not in its normal
+        form, or the new emission differs from the bundle.
     """
     from sc_neurocore_engine.ir import parse_ir
 
@@ -231,6 +243,11 @@ def verification_source(verilog: str, replay: RtlReplay | None = None) -> str:
     -------
     str
         Assembled verification input.
+
+    Raises
+    ------
+    ValueError
+        If a device is named without a bundle, or the source differs from the bound one.
     """
     from .assembly import assemble
 

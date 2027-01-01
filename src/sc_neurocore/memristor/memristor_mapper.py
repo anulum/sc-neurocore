@@ -777,6 +777,11 @@ class MonteCarloSimulator:
         inputs : np.ndarray[Any, Any]
             Shape (N,).
             Input vector in [0, 1].
+
+        Returns
+        -------
+        MonteCarloReport
+            Errors of the outputs over all trials, and the yield.
         """
         ideal_out = weights @ inputs
 

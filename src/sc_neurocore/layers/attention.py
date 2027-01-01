@@ -33,8 +33,17 @@ class StochasticAttention:
     - ``forward()`` — row-sum normalised (SC-native, no exp). Matches Rust engine ``forward()``.
     - ``forward_softmax()`` — proper softmax with temperature scaling.
 
-    Example
-    -------
+    Attributes
+    ----------
+    dim_k : int
+        Number of features of a query and a key, positive.
+    temperature : float, default=1.0
+        Divisor of the scores in :meth:`forward_softmax`, positive.
+    sc_mode : SCMode, default="unipolar"
+        "unipolar" for values in [0, 1], "bipolar" for values in [-1, 1].
+
+    Examples
+    --------
     >>> Q = np.random.default_rng(0).uniform(0, 1, (4, 8))
     >>> K = np.random.default_rng(1).uniform(0, 1, (6, 8))
     >>> V = np.random.default_rng(2).uniform(0, 1, (6, 5))

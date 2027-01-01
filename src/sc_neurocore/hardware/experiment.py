@@ -58,6 +58,13 @@ _ENERGY_SOURCE = "instrument"
 class HardwareExperimentError(ValueError):
     """Raised when a protocol or its observations cannot be admitted as evidence.
 
+    Parameters
+    ----------
+    field : str
+        Name of the field that is refused.
+    reason : str
+        Why it is refused.
+
     Attributes
     ----------
     field : str
@@ -144,8 +151,10 @@ class Protocol:
         ``vendor``, ``model``, ``serial`` and optional ``firmware``.
     image : dict[str, str]
         ``kind`` (one of :data:`IMAGE_KINDS`) and ``sha256`` of what executes.
-    network_sha256, data_sha256 : str
-        Digests of the converted network and of the evaluation data.
+    network_sha256 : str
+        Digest of the converted network.
+    data_sha256 : str
+        Digest of the evaluation data.
     samples : int
         Evaluation samples per measured run.
     latency : dict[str, Any]
@@ -530,11 +539,10 @@ def seal_receipt(protocol: Protocol, observations: Mapping[str, Any]) -> dict[st
         accuracy, nearest-rank latency percentiles and energy, the verdict of
         every preregistered criterion, and ``sha256`` over all of it.
 
-    Raises
-    ------
-    HardwareExperimentError
-        An observation that does not belong to this protocol, or energy that
-        was not measured by its declared, calibrated instrument.
+    Notes
+    -----
+    A called function raises ``HardwareExperimentError``: an observation that does not belong to
+    this protocol, or energy that was not measured by its declared, calibrated instrument.
     """
     body = {
         "schema_version": RECEIPT_SCHEMA_VERSION,

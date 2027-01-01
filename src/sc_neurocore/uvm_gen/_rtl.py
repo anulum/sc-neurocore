@@ -602,6 +602,11 @@ class RTLModule:
         -------
         RTLModule
             Parsed module metadata with concrete packed and unpacked widths.
+
+        Raises
+        ------
+        ValueError
+            If the source declares no module, or a port in a form that is not read.
         """
         cleaned = _preprocess_verilog(source, frozenset(defines))
         name_match = re.search(r"\bmodule\s+([A-Za-z_]\w*)", cleaned)

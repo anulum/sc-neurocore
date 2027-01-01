@@ -36,15 +36,15 @@ class SpikeDrivenAttention:
     All operations reduce to AND gates on binary spikes —
     zero multiplications, pure SC-compatible logic.
 
-    Parameters
+    Attributes
     ----------
     embed_dim : int
         Embedding dimension.
-    num_heads : int
+    num_heads : int, default=1
         Number of attention heads.
-    T : int
+    T : int, default=8
         Number of simulation timesteps.
-    threshold : float
+    threshold : float, default=1.0
         Spike threshold for Q/K projections.
     """
 
@@ -143,15 +143,15 @@ class SpikyStateSpace:
     Runs in O(1) memory per timestep (no BPTT unrolling needed).
     Reference: SpikySpace (2025).
 
-    Parameters
+    Attributes
     ----------
     d_model : int
         Input/output dimension.
-    d_state : int
+    d_state : int, default=64
         Hidden state dimension.
-    threshold : float
+    threshold : float, default=1.0
         Spiking threshold.
-    dt : float
+    dt : float, default=0.01
         Discretisation timestep.
     """
 
@@ -232,11 +232,11 @@ class CPGPositionalEncoding:
     CPG oscillators. Each dimension has a different frequency and phase,
     generating spike-compatible temporal position signals.
 
-    Parameters
+    Attributes
     ----------
     d_model : int
         Encoding dimension.
-    max_len : int
+    max_len : int, default=1024
         Maximum sequence length.
     """
 
@@ -251,6 +251,11 @@ class CPGPositionalEncoding:
 
     def encode(self, seq_len: int) -> np.ndarray[Any, Any]:
         """Generate positional encoding.
+
+        Parameters
+        ----------
+        seq_len : int
+            Number of positions.
 
         Returns
         -------
@@ -267,6 +272,13 @@ class CPGPositionalEncoding:
         self, seq_len: int, rng: np.random.RandomState | None = None
     ) -> np.ndarray[Any, Any]:
         """Generate spike-encoded positional encoding.
+
+        Parameters
+        ----------
+        seq_len : int
+            Number of positions.
+        rng : np.random.RandomState | None, default=None
+            Generator of the spikes; one with seed 0 without it.
 
         Returns
         -------

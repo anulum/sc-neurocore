@@ -99,6 +99,13 @@ def replace_relu_with_qcfs(
     -------
     nn.Module
         The same ``model`` instance, returned for chaining.
+
+    Raises
+    ------
+    ImportError
+        If PyTorch is not installed.
+    TypeError
+        If the model is no PyTorch module.
     """
     if not HAS_TORCH:
         raise ImportError("PyTorch required for ANN-to-SNN conversion")
@@ -150,7 +157,6 @@ def convert(
         ReLU route defaults to 16.
     percentile : float, default=99.9
         Activation percentile for threshold normalization on the ReLU route.
-
     max_working_bytes : int, default=DEFAULT_WORKING_BYTES
         Numeric storage budget for source copying and exported snapshots.
 
@@ -158,6 +164,15 @@ def convert(
     -------
     ConvertedSNN
         Converted spiking network ready to run.
+
+    Raises
+    ------
+    ImportError
+        If PyTorch is not installed.
+    TypeError
+        If the model is no PyTorch module, or the calibration data is no tensor.
+    ValueError
+        If the QCFS stages have different numbers of steps and ``T`` is not given.
     """
     if not HAS_TORCH:
         raise ImportError("PyTorch required for ANN-to-SNN conversion")

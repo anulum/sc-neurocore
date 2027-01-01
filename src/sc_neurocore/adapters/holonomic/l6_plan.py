@@ -33,19 +33,19 @@ from ._jax_compat import jnp, make_rng, maybe_jit, split_rng, uniform
 class L6_HolonomicParameters:
     """Configuration for the Layer 6 Gaia-field adapter.
 
-    Parameters
+    Attributes
     ----------
-    n_regions:
+    n_regions : int, default=100
         Number of regional planetary field nodes.
-    bitstream_length:
+    bitstream_length : int, default=1024
         Number of stochastic bits emitted per region.
-    f_schumann:
+    f_schumann : float, default=7.83
         Positive finite Schumann resonance frequency in hertz.
-    q_factor:
+    q_factor : float, default=4.0
         Positive finite cavity quality factor.
-    alpha_gaia:
+    alpha_gaia : float, default=0.05
         Positive finite regional-to-planetary coupling strength.
-    p_percolation:
+    p_percolation : float, default=0.592
         Critical percolation threshold in the open interval ``(0, 1)``.
     """
 
@@ -62,24 +62,23 @@ class L6_HolonomicParameters:
 
 
 class L6_PlanetaryAdapter(BaseStochasticAdapter):
-    """JAX-traceable adapter for the SCPN planetary-biospheric layer."""
+    """JAX-traceable adapter for the SCPN planetary-biospheric layer.
+
+    Parameters
+    ----------
+    params : Optional[L6_HolonomicParameters], default=None
+        Optional Gaia-field configuration. Defaults keep the historical 100-region, 1024-bitstream
+        contract.
+    seed : int, default=46
+        Random seed forwarded to the JAX or NumPy compatibility RNG.
+
+    Notes
+    -----
+    A called function raises ``ValueError`` if configuration values cannot produce bounded finite
+    dynamics.
+    """
 
     def __init__(self, params: Optional[L6_HolonomicParameters] = None, seed: int = 46) -> None:
-        """Initialise the Layer 6 planetary adapter.
-
-        Parameters
-        ----------
-        params : Optional[L6_HolonomicParameters], default=None
-            Optional Gaia-field configuration. Defaults keep the historical
-            100-region, 1024-bitstream contract.
-        seed : int, default=46
-            Random seed forwarded to the JAX or NumPy compatibility RNG.
-
-        Raises
-        ------
-        ValueError
-            If configuration values cannot produce bounded finite dynamics.
-        """
         self.params = params or L6_HolonomicParameters()
         self._validate_params(self.params)
         self.rng_key = make_rng(seed)
@@ -229,10 +228,10 @@ class L6_PlanetaryAdapter(BaseStochasticAdapter):
         jnp.ndarray
             Output bitstreams with shape ``(n_regions, bitstream_length)``.
 
-        Raises
-        ------
-        ValueError
-            If ``dt`` or ``inputs`` violates the bounded adapter contract.
+        Notes
+        -----
+        A called function raises ``ValueError`` if ``dt`` or ``inputs`` violates the bounded adapter
+        contract.
         """
         self._validate_dt(dt)
         sync_drive = self._project_sync_drive(inputs)

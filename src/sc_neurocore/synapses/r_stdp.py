@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Reward-modulated STDP synapse (Izhikevich, Cerebral
@@ -23,8 +23,17 @@ class RewardModulatedSTDPSynapse(StochasticSTDPSynapse):
     Eligibility trace accumulates Hebbian coincidences; weight update
     fires only when a global reward signal arrives.
 
-    Example
-    -------
+    Attributes
+    ----------
+    eligibility_trace : float, default=0.0
+        Coincidences so far, decaying with time.
+    trace_decay : float, default=RSTDP_TRACE_DECAY
+        Factor of the trace in each step.
+    anti_hebbian_scale : float, default=RSTDP_ANTI_HEBBIAN_SCALE
+        Share of a coincidence that a lone input spike takes away.
+
+    Examples
+    --------
     >>> syn = RewardModulatedSTDPSynapse(w_min=0.0, w_max=1.0, w=0.5, length=64)
     >>> for _ in range(20):
     ...     _ = syn.process_step(pre_bit=1, post_bit=1)

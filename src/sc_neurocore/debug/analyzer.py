@@ -82,6 +82,13 @@ def spike_diff(
 ) -> dict[str, Any]:
     """Summary of spike differences between two traces.
 
+    Parameters
+    ----------
+    trace_a : ExecutionTrace
+        The first trace.
+    trace_b : ExecutionTrace
+        The second trace.
+
     Returns
     -------
     dict[str, Any]

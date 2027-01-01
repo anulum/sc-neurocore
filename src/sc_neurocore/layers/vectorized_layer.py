@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Packed stochastic multiply-accumulate layers
@@ -94,8 +94,29 @@ class VectorizedSCLayer:
     Uses GPU (CuPy) when available, otherwise pure NumPy.
     Optional sparse connectivity via ``scipy.sparse``.
 
-    Example
-    -------
+    Attributes
+    ----------
+    n_inputs : int
+        Number of inputs.
+    n_neurons : int
+        Number of outputs.
+    length : int, default=LAYER_DEFAULT_LENGTH
+        Length of the bitstreams, at least 1.
+    use_gpu : bool, default=True
+        Whether CuPy is used when it is there; only in unipolar mode.
+    sparse : bool, default=False
+        Whether the weights are kept as a SciPy matrix in compressed rows.
+    connectivity : float, default=1.0
+        Share of the weights that a sparse layer keeps, in (0, 1].
+    sc_mode : str, default="unipolar"
+        "unipolar" or "bipolar".
+    seed : int | None, default=None
+        Seed of the bitstreams and the weights; None for a random one.
+    bias : Sequence[float] | None, default=None
+        Value that is added to each output; none without it.
+
+    Examples
+    --------
     >>> import numpy as np
     >>> layer = VectorizedSCLayer(n_inputs=8, n_neurons=4, length=512)
     >>> out = layer.forward(np.random.rand(8))

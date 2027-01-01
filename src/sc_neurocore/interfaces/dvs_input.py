@@ -48,14 +48,18 @@ def _probability_surface(surface: Float32Array) -> Float32Array:
 class DVSInputLayer:
     """Convert Dynamic Vision Sensor AER events into stochastic bitstreams.
 
-    Parameters
+    Attributes
     ----------
-    height:
+    height : int
         Positive number of pixel rows in the event-camera frame.
-    width:
+    width : int
         Positive number of pixel columns in the event-camera frame.
-    decay_tau:
+    decay_tau : float, default=100.0
         Positive finite exponential-decay time constant in milliseconds.
+    surface : Float32Array, default=field(init=False, repr=False)
+        Present value of each pixel, decaying with time.
+    last_update_time : float, default=field(init=False, default=0.0)
+        Time of the last event in milliseconds.
     """
 
     height: int
@@ -95,12 +99,10 @@ class DVSInputLayer:
         Float32Array
             ``height x width`` probability frame in ``[0, 1]``.
 
-        Raises
-        ------
-        ValueError
-            If an event has a malformed address, non-finite or non-monotonic
-            timestamp, timestamp earlier than the layer clock, or unsupported
-            polarity.
+        Notes
+        -----
+        A called function raises ``ValueError`` if an event has a malformed address, non-finite or
+        non-monotonic timestamp, timestamp earlier than the layer clock, or unsupported polarity.
         """
         if not events:
             return _probability_surface(self.surface)
@@ -165,10 +167,9 @@ class DVSInputLayer:
         UInt8Array
             ``height x width x length`` uint8 tensor containing only 0 and 1.
 
-        Raises
-        ------
-        ValueError
-            If ``length`` is not a positive integer.
+        Notes
+        -----
+        A called function raises ``ValueError`` if ``length`` is not a positive integer.
         """
         bitstream_length = _positive_integer(length, "length must be a positive integer")
         probs = _probability_surface(self.surface)

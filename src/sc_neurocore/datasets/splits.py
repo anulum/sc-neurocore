@@ -120,9 +120,15 @@ def group_split(
 
     Raises
     ------
-    ValueError
-        On shares that are not positive or do not sum to one, an unknown
-        source split, or fewer groups than requested splits.
+    DatasetRefusal
+        If fewer than two parts are asked for, a share is not positive and finite, the shares do not
+        add up to 1, the manifest has no samples of this split, or there are fewer groups than
+        parts.
+
+    Notes
+    -----
+    A called function raises ``ValueError`` on shares that are not positive or do not sum to one, an
+    unknown source split, or fewer groups than requested splits.
     """
     names = list(fractions)
     shares = [float(fractions[name]) for name in names]
@@ -192,8 +198,12 @@ def leaked_groups(manifest: EventDatasetManifest, plan: SplitPlan) -> tuple[str,
 
     Raises
     ------
-    ValueError
-        When the plan was drawn from another manifest.
+    DatasetRefusal
+        If the plan belongs to another manifest.
+
+    Notes
+    -----
+    A called function raises ``ValueError`` when the plan was drawn from another manifest.
     """
     if plan.manifest_digest != manifest.digest:
         raise DatasetRefusal("the plan was drawn from another manifest")
@@ -242,9 +252,13 @@ def split_plan_from_dict(data: Mapping[str, Any]) -> SplitPlan:
 
     Raises
     ------
-    ValueError
-        On another schema, missing or unknown fields, invalid types, duplicate
-        positions, or inconsistent split names. Values are never coerced.
+    DatasetRefusal
+        If a field is missing or unknown, or a value does not have the form of a plan.
+
+    Notes
+    -----
+    A called function raises ``ValueError`` on another schema, missing or unknown fields, invalid
+    types, duplicate positions, or inconsistent split names. Values are never coerced.
     """
     keys = {
         "schema",
@@ -305,14 +319,17 @@ def validate_split_plan(manifest: EventDatasetManifest, plan: SplitPlan) -> None
 
     Raises
     ------
-    ValueError
-        If the schema, manifest digest, source split, sample membership,
-        coverage, group declarations or separation is invalid.
+    DatasetRefusal
+        If the plan belongs to another manifest, misses or repeats a sample, divides a group, has an
+        empty part, or declares other groups than its samples have.
 
     Notes
     -----
     Requested fractions are allocation goals, not an exact sample-count
     constraint: indivisible groups can prevent exact fraction matching.
+
+    A called function raises ``ValueError`` if the schema, manifest digest, source split, sample
+    membership, coverage, group declarations or separation is invalid.
     """
     checked = split_plan_from_dict(plan.to_dict())
     if checked.manifest_digest != manifest.digest:

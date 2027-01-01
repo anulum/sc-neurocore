@@ -33,17 +33,17 @@ from ._jax_compat import jnp, make_rng, maybe_jit, split_rng, uniform
 class L13_HolonomicParameters:
     """Configuration for the Layer 13 source-field adapter.
 
-    Parameters
+    Attributes
     ----------
-    n_vacuum_nodes:
+    n_vacuum_nodes : int, default=256
         Number of nodes in the one-dimensional vacuum lattice.
-    bitstream_length:
+    bitstream_length : int, default=1024
         Number of stochastic bits emitted per vacuum node.
-    j_primordial_coupling:
+    j_primordial_coupling : float, default=1.0
         Finite nearest-neighbour primordial lattice coupling.
-    h_potential_bias:
+    h_potential_bias : float, default=0.01
         Finite scalar source-field bias applied to each node.
-    lambda_scission:
+    lambda_scission : float, default=0.1
         Finite non-negative symmetry-breaking drive.
     """
 
@@ -57,24 +57,23 @@ class L13_HolonomicParameters:
 
 
 class L13_SourceAdapter(BaseStochasticAdapter):
-    """JAX-traceable adapter for the SCPN source-field layer."""
+    """JAX-traceable adapter for the SCPN source-field layer.
+
+    Parameters
+    ----------
+    params : Optional[L13_HolonomicParameters], default=None
+        Optional vacuum-lattice configuration. Defaults preserve the historical 256-node,
+        1024-bitstream contract.
+    seed : int, default=413
+        Random seed forwarded to the JAX or NumPy compatibility RNG.
+
+    Notes
+    -----
+    A called function raises ``ValueError`` if configuration values cannot produce finite bounded
+    dynamics.
+    """
 
     def __init__(self, params: Optional[L13_HolonomicParameters] = None, seed: int = 413) -> None:
-        """Initialise the Layer 13 source-field adapter.
-
-        Parameters
-        ----------
-        params : Optional[L13_HolonomicParameters], default=None
-            Optional vacuum-lattice configuration. Defaults preserve the
-            historical 256-node, 1024-bitstream contract.
-        seed : int, default=413
-            Random seed forwarded to the JAX or NumPy compatibility RNG.
-
-        Raises
-        ------
-        ValueError
-            If configuration values cannot produce finite bounded dynamics.
-        """
         self.params = params or L13_HolonomicParameters()
         self._validate_params(self.params)
         self.rng_key = make_rng(seed)
@@ -222,10 +221,10 @@ class L13_SourceAdapter(BaseStochasticAdapter):
         jnp.ndarray
             Output bitstreams with shape ``(n_vacuum_nodes, bitstream_length)``.
 
-        Raises
-        ------
-        ValueError
-            If ``dt`` or ``inputs`` violates the bounded adapter contract.
+        Notes
+        -----
+        A called function raises ``ValueError`` if ``dt`` or ``inputs`` violates the bounded adapter
+        contract.
         """
         self._validate_dt(dt)
 

@@ -86,8 +86,13 @@ class HebbianFewShot:
     n_classes : int
         Number of class slots stored by the associative memory.
     lr_hebbian : float, default=0.1
-        Non-negative multiplier applied when support patterns are accumulated
-        into their class memory rows.
+        Non-negative multiplier applied when support patterns are accumulated into their class
+        memory rows.
+
+    Raises
+    ------
+    ValueError
+        If ``lr_hebbian`` is negative or not finite.
     """
 
     def __init__(self, n_features: int, n_classes: int, lr_hebbian: float = 0.1) -> None:
@@ -112,11 +117,10 @@ class HebbianFewShot:
         label : int
             Class slot to update.
 
-        Raises
-        ------
-        ValueError
-            If the label is out of range or the pattern cannot be resolved to a
-            finite feature vector.
+        Notes
+        -----
+        A called function raises ``ValueError`` if the label is out of range or the pattern cannot
+        be resolved to a finite feature vector.
         """
         class_index = _validate_label(label, self.n_classes)
         pattern = _as_feature_vector(spike_pattern, self.n_features, name="spike_pattern")
@@ -222,14 +226,16 @@ class HebbianFewShot:
 class SpikePrototypeNet:
     """Nearest-prototype classifier for spike-rate few-shot episodes.
 
-    Parameters
+    Attributes
     ----------
     n_features : int
         Number of features per vector after temporal averaging.
-    metric : {"cosine", "euclidean", "hamming"}, default="cosine"
+    metric : Metric, default="cosine"
         Distance or similarity metric used to score queries against support-set
         prototypes. ``hamming`` thresholds vectors at zero and scores by negative
         normalised bit disagreement.
+    prototypes : dict[int, FloatArray], default=field(default_factory=dict, init=False)
+        Mean vector of each class that was learned.
     """
 
     n_features: int
@@ -264,11 +270,10 @@ class SpikePrototypeNet:
         list[int]
             Predicted class labels.
 
-        Raises
-        ------
-        ValueError
-            If support inputs are empty, labels are mismatched, or any pattern
-            cannot be resolved to a finite feature vector.
+        Notes
+        -----
+        A called function raises ``ValueError`` if support inputs are empty, labels are mismatched,
+        or any pattern cannot be resolved to a finite feature vector.
         """
         self.prototypes = self._build_prototypes(support_x, support_y)
         classes = sorted(self.prototypes)

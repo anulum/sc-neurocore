@@ -66,8 +66,10 @@ class EventBinning:
         Step length in milliseconds.
     n_steps : int
         Number of steps in the window.
-    width, height:
-        Sensor geometry in pixels.
+    width : int
+        Width of the sensor in pixels.
+    height : int
+        Height of the sensor in pixels.
     polarity : Literal["separate", "merge"], default="separate"
         ``"separate"`` or ``"merge"``.
     """
@@ -131,9 +133,14 @@ class EventBinning:
 
         Raises
         ------
-        ValueError
-            On a malformed array, an event outside the sensor, a polarity
-            other than 0 or 1, or a negative or non-finite time.
+        DatasetRefusal
+            If the events are no finite table of four columns, or hold an address outside the sensor
+            or no whole number, another polarity than 0 and 1, or a negative time.
+
+        Notes
+        -----
+        A called function raises ``ValueError`` on a malformed array, an event outside the sensor, a
+        polarity other than 0 or 1, or a negative or non-finite time.
         """
         array = np.asarray(events, dtype=np.float64)
         if array.ndim != 2 or array.shape[1] != 4:
@@ -271,9 +278,14 @@ def encoder_from_declaration(declaration: dict[str, Any]) -> InputEncoder:
 
     Raises
     ------
-    ValueError
-        On another schema, an unknown encoder, or a declaration that is not
-        exactly what the rebuilt encoder declares.
+    DatasetRefusal
+        If the encoder or the form of its declaration is unknown, or this version encodes in another
+        way than the declaration says.
+
+    Notes
+    -----
+    A called function raises ``ValueError`` on another schema, an unknown encoder, or a declaration
+    that is not exactly what the rebuilt encoder declares.
     """
     if declaration.get("schema") != ENCODER_SCHEMA:
         raise DatasetRefusal(

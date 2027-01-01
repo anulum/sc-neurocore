@@ -17,10 +17,17 @@ from .source_graph import SourcePlan
 
 
 class ActivationMeasurement(fx.Interpreter):
-    """Retain independent observed tensors for the requested source invocations."""
+    """Retain independent observed tensors for the requested source invocations.
+
+    Parameters
+    ----------
+    graph : fx.GraphModule
+        The traced network.
+    names : set[str]
+        Names of the nodes whose tensors are kept.
+    """
 
     def __init__(self, graph: fx.GraphModule, names: set[str]) -> None:
-        """Initialize actual graph execution and an empty observation map."""
         super().__init__(graph)
         self.names = names
         self.observed: dict[str, torch.Tensor] = {}

@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Feynman-Kac heat diffusion physics contracts
+
+"""Tests of the stochastic heat solver against closed solutions."""
 
 from __future__ import annotations
 
@@ -18,7 +20,7 @@ def test_diffusivity_drives_spread() -> None:
     """Higher α MUST produce wider spread at the same final time.
 
     Variance of a free Brownian motion at time T is `2αT`.
-    A solver that ignores α (the Antigravity bug) would give
+    A solver that ignores α would give
     the same spread for any α — this test catches that regression.
     """
     final_t = 0.05  # short time so reflection is negligible

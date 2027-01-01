@@ -27,10 +27,17 @@ def _address(value: object) -> int:
 
 
 class JuliaInterface:
-    """Keep the configured Julia module rooted while managing pointer calls and shutdown."""
+    """Keep the configured Julia module rooted while managing pointer calls and shutdown.
+
+    Parameters
+    ----------
+    runtime : JuliaRuntime
+        The running Julia, which has to live as long as this object.
+    module : JuliaNativeModule
+        The loaded module with the kernels.
+    """
 
     def __init__(self, runtime: JuliaRuntime, module: JuliaNativeModule) -> None:
-        """Retain the supplying managed runtime and forbid calls once its exit hook is pending."""
         self.runtime = runtime
         self.module = module
         self.closed = False
@@ -45,8 +52,10 @@ class JuliaInterface:
 
         Parameters
         ----------
-        request, result : ctypes pointer arguments
-            Borrowed live request and exclusive writable result metadata.
+        request : object
+            The live request, which is only borrowed.
+        result : object
+            Result metadata that the call alone writes.
 
         Returns
         -------
@@ -67,10 +76,14 @@ class JuliaInterface:
 
         Parameters
         ----------
-        handle, view : ctypes pointer arguments
-            Live owner and exclusive writable result view.
-        kind, index : int
-            ABI buffer selector and zero-based layer index.
+        handle : object
+            The live owner.
+        kind : int
+            Which buffer of the interface.
+        index : int
+            Index of the layer, from 0.
+        view : object
+            The view that the call alone writes.
 
         Returns
         -------
@@ -111,8 +124,10 @@ def admitted_julia_runtime(executable: str, project: str, label: str) -> JuliaRu
 
     Parameters
     ----------
-    executable, project : str
-        Resolved configured Julia executable and locked project.
+    executable : str
+        The configured Julia program, resolved.
+    project : str
+        The locked project.
     label : str
         Runtime user named in refusals, such as ``"Julia IF"``.
 
@@ -126,8 +141,10 @@ def admitted_julia_runtime(executable: str, project: str, label: str) -> JuliaRu
     RuntimeError
         JuliaCall started with another executable, project, thread count or
         signal setting.
-    ImportError
-        JuliaCall is not installed.
+
+    Notes
+    -----
+    A called function raises ``ImportError``: JuliaCall is not installed.
     """
     runtime = cast(JuliaRuntime, importlib.import_module("juliacall"))
     if Path(cast(str, runtime.CONFIG["exepath"])).resolve() != Path(executable) or Path(

@@ -34,15 +34,15 @@ class BCIEncoder:
     Replaces the old BCIDecoder (misleading name — it encodes, not decodes).
     Uses seeded RNG for deterministic, reproducible encoding.
 
-    Parameters
+    Attributes
     ----------
     n_channels : int
         Number of recording channels.
-    sampling_rate : int
+    sampling_rate : int, default=20000
         Input signal sampling rate (Hz).
-    window_ms : float
+    window_ms : float, default=1.0
         Encoding window duration in milliseconds.
-    seed : int
+    seed : int, default=42
         RNG seed for reproducibility.
     """
 

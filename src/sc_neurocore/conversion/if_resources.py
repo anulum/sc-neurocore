@@ -25,8 +25,10 @@ def admit_parameter_storage(
 
     Parameters
     ----------
-    weights, biases : sequence of array_like
-        Coefficients whose metadata is inspected before owned float64 copies.
+    weights : Sequence[npt.ArrayLike]
+        Weights, whose metadata is read before they are copied to float64.
+    biases : Sequence[npt.ArrayLike | None]
+        Biases, whose metadata is read before they are copied to float64.
     max_working_bytes : int
         Positive addressable byte budget. Caller-owned storage and interpreter
         overhead are excluded; two complete coefficient copies are reserved.
@@ -65,12 +67,16 @@ def admit_replay_buffers(
 
     Parameters
     ----------
-    weights, biases : sequence of ndarray
-        Checked connected dense coefficients.
+    weights : Sequence[npt.NDArray[np.float64]]
+        Checked weights of the connected dense layers.
+    biases : Sequence[npt.NDArray[np.float64] | None]
+        Checked biases of these layers.
     shape : tuple[int, int, int]
         Time, batch and input-neuron dimensions.
-    trace, linear : bool
-        Trace retention and final linear-integrator mode.
+    trace : bool
+        Whether the trace is kept.
+    linear : bool
+        Whether the last layer only integrates.
     max_working_bytes : int
         Operator-selected positive addressable byte budget.
 

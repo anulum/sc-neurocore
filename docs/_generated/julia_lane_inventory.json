@@ -9106,7 +9106,7 @@
     },
     {
       "python": "src/sc_neurocore/accel/dvs_native.py",
-      "line": 93,
+      "line": 95,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/datasets/dvs_cli.jl"
     },
@@ -9406,13 +9406,13 @@
     },
     {
       "python": "src/sc_neurocore/conversion/if_julia.py",
-      "line": 155,
+      "line": 172,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/conversion/ann_to_snn_native.jl"
     },
     {
       "python": "src/sc_neurocore/conversion/qcfs_native.py",
-      "line": 190,
+      "line": 209,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/conversion/qcfs.jl"
     },

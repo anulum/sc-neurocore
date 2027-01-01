@@ -67,8 +67,8 @@ def read_native_recording(
     ------
     RuntimeError
         Native refusal, timeout, incomplete frame, invalid shape or oversized result.
-    OSError
-        The declared executable cannot be started.
+    BaseException
+        If the reading is interrupted; the command is ended first.
 
     Notes
     -----
@@ -79,6 +79,8 @@ def read_native_recording(
     additional memory; the result budget is not an aggregate memory limit.
     Julia uses optimization level zero because each recording pays the
     full startup and compilation cost in a fresh process.
+
+    A called function raises ``OSError``: the declared executable cannot be started.
     """
     label = {"go": "Go", "rust": "Rust", "julia": "Julia", "mojo": "Mojo"}[backend]
     command = [str(executable)]

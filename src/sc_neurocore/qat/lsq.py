@@ -80,14 +80,12 @@ class LSQQuantizer(nn.Module):
     Parameters
     ----------
     n_bits : int, default=8
-        Quantiser bit width from 2 to 24. The signed grid is
-        ``[-2**(n_bits-1), 2**(n_bits-1) - 1]``.
+        Quantiser bit width from 2 to 24. The signed grid is ``[-2**(n_bits-1), 2**(n_bits-1) -
+        1]``.
     per_channel : bool, default=False
-        Learn one step per channel along ``ch_axis`` instead of a single
-        scalar step.
+        Learn one step per channel along ``ch_axis`` instead of a single scalar step.
     ch_axis : int, default=0
-        Channel axis used when ``per_channel`` is set; a negative one counts
-        from the end.
+        Channel axis used when ``per_channel`` is set; a negative one counts from the end.
     num_channels : int | None, default=None
         Channel count; required when ``per_channel`` is set.
 
@@ -95,8 +93,10 @@ class LSQQuantizer(nn.Module):
     ----------
     step : nn.Parameter
         The learned step size(s), set from the first input.
-    qmin, qmax : int
-        The smallest and the largest code of the grid.
+    qmin : int
+        Smallest code of the grid.
+    qmax : int
+        Largest code of the grid.
 
     Raises
     ------
@@ -118,7 +118,6 @@ class LSQQuantizer(nn.Module):
         ch_axis: int = 0,
         num_channels: int | None = None,
     ) -> None:
-        """Initialise the learned-step quantiser and its lazy calibration state."""
         super().__init__()
         self.qmin, self.qmax = integer_bounds(n_bits)
         self.n_bits = n_bits
@@ -172,11 +171,10 @@ class LSQQuantizer(nn.Module):
             The quantised-dequantised weights, differentiable in both ``x`` and
             the step size.
 
-        Raises
-        ------
-        ValueError
-            If ``x`` has another number of channels than the quantiser, or if it is to
-            set a step size and is empty or not finite.
+        Notes
+        -----
+        A called function raises ``ValueError`` if ``x`` has another number of channels than the
+        quantiser, or if it is to set a step size and is empty or not finite.
         """
         step = self._step_for(x)
         n_elements = max(x.numel() // self.step.numel(), 1)
@@ -223,7 +221,9 @@ class LSQLinear(nn.Module):
 
     Parameters
     ----------
-    in_features, out_features : int
+    in_features : int
+        Layer dimensions.
+    out_features : int
         Layer dimensions.
     n_bits : int, default=8
         Weight quantiser bit width from 2 to 24.
@@ -242,7 +242,6 @@ class LSQLinear(nn.Module):
         per_channel: bool = True,
         bias: bool = True,
     ) -> None:
-        """Construct a linear layer with scalar or per-output learned quantisation."""
         super().__init__()
         self.linear = nn.Linear(in_features, out_features, bias=bias)
         self.weight_quant = LSQQuantizer(
@@ -277,10 +276,9 @@ class LSQLinear(nn.Module):
             ``weight_int`` (int32 codes), ``step`` (per-tensor or per-channel),
             ``n_bits``, ``per_channel``, and optionally ``bias``, a copy of the trained one.
 
-        Raises
-        ------
-        ValueError
-            If a weight, a step or a bias is not finite.
+        Notes
+        -----
+        A called function raises ``ValueError`` if a weight, a step or a bias is not finite.
         """
         codes, step = self.weight_quant.integer_weights(self.linear.weight)
         result: dict[str, Any] = {

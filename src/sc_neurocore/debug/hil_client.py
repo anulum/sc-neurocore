@@ -292,8 +292,10 @@ class EventFilter:
     ----------
     layer_id : str, default=""
         Layer an event must belong to; empty matches every layer.
-    min_neuron, max_neuron : int
-        Inclusive neuron range, used only when ``has_neuron`` is set.
+    min_neuron : int, default=0
+        First neuron that passes, used only when ``has_neuron`` is set.
+    max_neuron : int, default=0
+        Last neuron that passes, used only when ``has_neuron`` is set.
     has_neuron : bool, default=False
         Whether the neuron range applies.
     """
@@ -425,6 +427,11 @@ class RateLimiter:
 
     def refill(self, n: int) -> None:
         """Add ``n`` tokens, up to the capacity.
+
+        Parameters
+        ----------
+        n : int
+            Number of tokens, not negative.
 
         Raises
         ------

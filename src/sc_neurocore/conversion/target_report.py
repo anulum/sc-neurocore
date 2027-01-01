@@ -75,8 +75,10 @@ class LayerCalibration:
         Number of weights.
     zeroed_weights : int
         Non-zero weights that round to zero.
-    weight_max_abs_error, weight_rms_error : float
-        Rounding error of the weights in normalised units.
+    weight_max_abs_error : float
+        Largest rounding error of a weight, in normalised units.
+    weight_rms_error : float
+        Root mean square of the rounding errors of the weights, in normalised units.
     bias_max_abs_error : float
         Rounding error of the bias; zero without a bias.
     preload_exact : bool
@@ -118,8 +120,10 @@ class TargetReport:
         Why the network is not compatible; empty when it is.
     layers : list[LayerCalibration]
         One entry per layer.
-    samples, timesteps : int
-        Calibration samples and the network's timestep budget.
+    samples : int
+        Number of calibration samples.
+    timesteps : int
+        Time steps of the network.
     input_mode : str
         ``constant``: every sample drives the first layer as a current.
     backend : str
@@ -128,13 +132,19 @@ class TargetReport:
         Fraction of samples on which both networks predict the same class.
     output_max_abs_difference : float
         Largest decoded-output difference between the two networks.
-    float_accuracy, quantized_accuracy, accuracy_drop : float or None
-        Present when labels were given.
+    float_accuracy : float | None
+        Accuracy before rounding; None without labels.
+    quantized_accuracy : float | None
+        Accuracy after rounding; None without labels.
+    accuracy_drop : float | None
+        Difference of the two; None without labels.
     exact_accumulation : bool
         Whether spike-driven layers' replay equals integer accumulation: the
         format is at most 53 bits wide and their preloads lie on the grid.
-    converted_sha256, data_sha256 : str
-        Digests of the unrounded network and of the calibration samples.
+    converted_sha256 : str
+        Digest of the network before rounding.
+    data_sha256 : str
+        Digest of the calibration samples.
     arithmetic : str
         What the measurement emulates and what it does not.
     """

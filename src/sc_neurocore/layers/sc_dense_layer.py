@@ -45,8 +45,40 @@ class SCDenseLayer:
     length ``n_inputs`` or a dense matrix shaped ``(n_neurons, n_inputs)``.
     Software-only but fully SC-driven at the input/synapse level.
 
-    Example
-    -------
+    Attributes
+    ----------
+    n_neurons : int
+        Number of neurons.
+    x_inputs : Sequence[float]
+        The input values.
+    weight_values : Sequence[float] | Sequence[Sequence[float]]
+        One weight for each input, or one row of them for each neuron.
+    x_min : float
+        Input that is encoded as a stream without ones.
+    x_max : float
+        Input that is encoded as a stream of ones.
+    w_min : float
+        Weight that is encoded as a stream without ones.
+    w_max : float
+        Weight that is encoded as a stream of ones.
+    length : int, default=DENSE_LAYER_LENGTH
+        Length of the bitstreams.
+    y_min : float, default=DENSE_Y_MIN
+        Current for a result of 0.
+    y_max : float, default=DENSE_Y_MAX
+        Current for a result of 1.
+    dt_ms : float, default=LIF_DT
+        Time step of the neurons in milliseconds, positive.
+    neuron_params : Optional[Dict[str, Any]], default=None
+        Values of the neurons that replace the default ones: ``v_rest``, ``v_reset``,
+        ``v_threshold``, ``tau_mem``, ``noise_std`` and ``resistance``.
+    base_seed : Optional[int], default=None
+        Seed from which the sources and the neurons take theirs; None for a random one.
+    sc_mode : str, default="unipolar"
+        "unipolar" or "bipolar".
+
+    Examples
+    --------
     >>> layer = SCDenseLayer(
     ...     n_neurons=4, x_inputs=[0.5, 0.3], weight_values=[0.8, 0.6],
     ...     x_min=0.0, x_max=1.0, w_min=0.0, w_max=1.0, length=256,

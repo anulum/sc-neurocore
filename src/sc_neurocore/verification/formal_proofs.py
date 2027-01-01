@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Interval arithmetic checker for stochastic probability
@@ -25,6 +25,13 @@ logger = logging.getLogger(__name__)
 @dataclass
 class Interval:
     """A closed interval ``[min_val, max_val]`` with finite ends and ``min_val <= max_val``.
+
+    Attributes
+    ----------
+    min_val : float
+        Lower end.
+    max_val : float
+        Upper end.
 
     Raises
     ------
@@ -82,8 +89,10 @@ class FormalVerifier:
 
         Parameters
         ----------
-        input_interval, weight_interval : Interval
-            The input and weight probability intervals.
+        input_interval : Interval
+            Interval of the input probability.
+        weight_interval : Interval
+            Interval of the weight probability.
 
         Returns
         -------

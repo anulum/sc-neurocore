@@ -103,6 +103,11 @@ class QuasiRandomEmitter:
         Override the default module name.
     seed : int, default=0
         Seed for Sobol (ignored for Halton).
+
+    Raises
+    ------
+    ValueError
+        If the method is unknown.
     """
 
     METHODS = {"sobol", "halton"}

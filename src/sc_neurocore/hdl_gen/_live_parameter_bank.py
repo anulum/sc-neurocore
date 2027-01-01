@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — AXI4-Lite live parameter-bank renderer
@@ -77,6 +77,13 @@ def render_axi_live_parameter_bank(
     -------
     str
         Complete SystemVerilog source for the AXI4-Lite parameter bank.
+
+    Raises
+    ------
+    ValueError
+        If the data bus has not 32 bits, a write does not cover the whole word, the flags do not fit
+        one word, the address has fewer than 8 or more than 64 bits, or the threshold of the block
+        memory is not positive.
     """
     if bus_data_width != 32:
         raise ValueError("live parameter-bank RTL currently requires a 32-bit AXI data bus")

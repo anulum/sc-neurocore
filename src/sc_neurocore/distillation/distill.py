@@ -109,13 +109,13 @@ class SelfDistiller:
     Run the same model at T_teacher timesteps (more accurate) to
     generate soft targets for training at T_student timesteps (faster).
 
-    Parameters
+    Attributes
     ----------
-    T_teacher : int
+    T_teacher : int, default=32
         Timesteps for teacher forward pass.
-    T_student : int
+    T_student : int, default=8
         Timesteps for student forward pass.
-    temperature : float
+    temperature : float, default=3.0
     """
 
     T_teacher: int = 32

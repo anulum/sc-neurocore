@@ -35,16 +35,20 @@ import math
 class BCMSynapse:
     """BCM synapse with sliding modification threshold.
 
-    Parameters
+    Attributes
     ----------
-    eta : float
+    eta : float, default=0.01
         Learning rate.
-    tau_theta : float
+    tau_theta : float, default=1000.0
         Time constant for sliding threshold (ms).
-    theta_init : float
+    theta_init : float, default=0.1
         Initial threshold value.
-    w_min, w_max : float
-        Weight bounds.
+    w_min : float, default=0.0
+        Lowest weight.
+    w_max : float, default=1.0
+        Highest weight.
+    weight : float, default=0.5
+        Present weight, between the two bounds.
     """
 
     eta: float = 0.01
@@ -89,6 +93,11 @@ class BCMSynapse:
         -------
         float
             Updated weight.
+
+        Raises
+        ------
+        ValueError
+            If a rate is negative or not finite, or ``dt`` is not positive and finite.
         """
         if not math.isfinite(pre_rate) or pre_rate < 0.0:
             raise ValueError("pre_rate must be finite and non-negative")

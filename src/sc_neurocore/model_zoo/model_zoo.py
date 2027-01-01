@@ -188,10 +188,10 @@ class NeuronPlugin(ABC):
         Tuple[np.ndarray[Any, Any], List[int]]
             Membrane-voltage trace and spike indices.
 
-        Raises
-        ------
-        ValueError
-            If the current trace, timestep, or parameter mapping is malformed.
+        Notes
+        -----
+        A called function raises ``ValueError`` if the current trace, timestep, or parameter mapping
+        is malformed.
         """
         step = _validate_simulation_timestep(dt)
         trace = _validate_current_trace(current_trace)
@@ -569,7 +569,6 @@ class PluginRegistry:
     """Discovers and manages neuron model plugins."""
 
     def __init__(self) -> None:
-        """Create an empty plugin registry."""
         self._plugins: Dict[str, NeuronPlugin] = {}
 
     def register(self, plugin: NeuronPlugin) -> None:
@@ -617,7 +616,6 @@ class VerilogGenerator:
     """
 
     def __init__(self, bit_width: int = 16, frac_bits: int = 8) -> None:
-        """Configure the fixed-point format of the generated circuits."""
         self.bit_width = bit_width
         self.frac_bits = frac_bits
 

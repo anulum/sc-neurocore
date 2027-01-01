@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Native dense IF request layouts and owned result lifetime
@@ -81,10 +81,17 @@ class _FinalizerControl(Protocol):
 
 
 class NativeOwner:
-    """Release native storage only after all arrays retaining this owner have expired."""
+    """Release native storage only after all arrays retaining this owner have expired.
+
+    Parameters
+    ----------
+    api : NativeAPI
+        The library that made the allocation and releases it.
+    handle : ctypes.c_void_p
+        The allocation.
+    """
 
     def __init__(self, api: NativeAPI, handle: ctypes.c_void_p) -> None:
-        """Bind one successful native allocation to automatic final-owner cleanup."""
         self.api = api
         self.handle = handle
         self.finalizer = weakref.finalize(self, _release, api, handle)

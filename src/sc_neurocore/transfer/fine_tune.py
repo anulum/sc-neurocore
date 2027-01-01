@@ -26,14 +26,14 @@ from .checkpoint import SNNCheckpoint
 class TransferConfig:
     """Configuration for checkpoint-based SNN transfer learning.
 
-    Parameters
+    Attributes
     ----------
-    freeze_until:
+    freeze_until : str | int, default=-1
         Freeze all layers up to and including this layer name or index. ``-1``
         means do not add frozen layers.
-    lr_backbone:
+    lr_backbone : float, default=0.0
         Learning rate for frozen backbone layers, usually zero or a small value.
-    lr_head:
+    lr_head : float, default=0.01
         Learning rate for unfrozen task-head layers.
     """
 
@@ -145,6 +145,11 @@ def apply_transfer_config(
     -------
     tuple[SNNCheckpoint, list[float]]
         The mutated checkpoint and one learning rate per layer.
+
+    Raises
+    ------
+    ValueError
+        If the checkpoint has no layer of the name ``freeze_until``.
     """
     if isinstance(config.freeze_until, int) and config.freeze_until >= 0:
         freeze_layers(checkpoint, until_index=config.freeze_until)

@@ -29,11 +29,11 @@ SCPN_OPSET_VERSION = 1
 class ONNXTensorType:
     """Tensor element type and static shape for the JSON ONNX model.
 
-    Parameters
+    Attributes
     ----------
-    elem_type:
+    elem_type : int
         ONNX tensor element type id.
-    shape:
+    shape : tuple[int, ...]
         Static tensor dimensions.
     """
 
@@ -52,19 +52,19 @@ class ONNXTensorType:
 class ONNXNode:
     """Custom-domain ONNX node for a lowered stochastic-computing operation.
 
-    Parameters
+    Attributes
     ----------
-    op_type:
+    op_type : str
         ONNX operator type.
-    domain:
+    domain : str
         Operator domain.
-    inputs:
+    inputs : list[str]
         Input tensor names.
-    outputs:
+    outputs : list[str]
         Output tensor names.
-    name:
+    name : str
         Stable node name.
-    attributes:
+    attributes : dict[str, Any], default=field(default_factory=dict)
         Optional scalar operator attributes.
     """
 
@@ -96,17 +96,17 @@ class ONNXNode:
 class ONNXGraph:
     """JSON-serializable ONNX model envelope.
 
-    Parameters
+    Attributes
     ----------
-    name:
+    name : str
         ONNX graph name.
-    nodes:
+    nodes : list[ONNXNode], default=field(default_factory=list)
         Lowered ONNX nodes.
-    inputs:
+    inputs : list[tuple[str, ONNXTensorType]], default=field(default_factory=list)
         Named graph inputs and tensor types.
-    outputs:
+    outputs : list[tuple[str, ONNXTensorType]], default=field(default_factory=list)
         Named graph outputs and tensor types.
-    metadata:
+    metadata : dict[str, str], default=field(default_factory=dict)
         String metadata entries attached to the model.
     """
 
@@ -205,10 +205,10 @@ class ONNXExporter:
         ONNXGraph
             JSON-serializable ONNX graph envelope.
 
-        Raises
-        ------
-        ValueError
-            If a mapped SC-IR operator has no shape inference rule.
+        Notes
+        -----
+        A called function raises ``ValueError`` if a mapped SC-IR operator has no shape inference
+        rule.
         """
         from sc_neurocore.export.compiler_export import CompilerExporter
 

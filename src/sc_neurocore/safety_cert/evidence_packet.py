@@ -568,10 +568,16 @@ def export_evidence_packet(
     ValueError
         The text is not valid IR, fails verification, contains an unsupported operation,
         or ``out_dir`` exists and is not an empty directory.
-    sc_neurocore.safety_cert.dense_cosim.SimulatorUnavailableError
-        Icarus Verilog is not installed.
-    sc_neurocore.safety_cert.dense_cosim.CosimError
-        The simulator fails, or top-level evidence demonstrates a mismatch.
+    UnsupportedDesignError
+        If the design cannot be described by a packet.
+
+    Notes
+    -----
+    A called function raises ``sc_neurocore.safety_cert.dense_cosim.SimulatorUnavailableError``:
+    icarus Verilog is not installed.
+
+    A called function raises ``sc_neurocore.safety_cert.dense_cosim.CosimError``: the simulator
+    fails, or top-level evidence demonstrates a mismatch.
     """
     from sc_neurocore_engine import parse_ir
 

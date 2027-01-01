@@ -43,8 +43,17 @@ class FitnessResult:
 
         Parameters
         ----------
-        w_acc, w_energy, w_latency
-            Weights for accuracy, energy, and latency scores.
+        w_acc : float, default=0.5
+            Weight of the accuracy.
+        w_energy : float, default=0.3
+            Weight of the energy.
+        w_latency : float, default=0.2
+            Weight of the latency.
+
+        Returns
+        -------
+        float
+            The weighted sum, which is stored in ``composite`` too.
         """
         self.composite = (
             w_acc * self.accuracy + w_energy * self.energy_score + w_latency * self.latency_score
@@ -67,6 +76,11 @@ class FitnessEvaluator:
             Genome whose topology determines energy and latency proxies.
         metrics : Dict[str, float]
             Simulation metrics; the optional accuracy key is in [0, 1].
+
+        Returns
+        -------
+        FitnessResult
+            The scores of the genome with their weighted sum.
         """
         result = FitnessResult(genome_id=genome.genome_id)
         result.accuracy = metrics.get("accuracy", 0.0)

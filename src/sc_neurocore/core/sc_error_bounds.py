@@ -151,8 +151,10 @@ def multiply_variance(value_a: float, value_b: float, length: int) -> float:
 
     Parameters
     ----------
-    value_a, value_b : float
-        Encoded probabilities in :math:`[0, 1]`.
+    value_a : float
+        Probability that the first stream encodes, in :math:`[0, 1]`.
+    value_b : float
+        Probability that the second stream encodes, in :math:`[0, 1]`.
     length : int
         Bitstream length :math:`N` (positive).
 
@@ -185,8 +187,10 @@ def multiply_correlation_bias(value_a: float, value_b: float, scc: float) -> flo
 
     Parameters
     ----------
-    value_a, value_b : float
-        Encoded probabilities in :math:`[0, 1]`.
+    value_a : float
+        Probability that the first stream encodes, in :math:`[0, 1]`.
+    value_b : float
+        Probability that the second stream encodes, in :math:`[0, 1]`.
     scc : float
         Stochastic cross-correlation :math:`\rho \in [-1, 1]`.
 
@@ -213,8 +217,10 @@ def mux_add_variance(value_a: float, value_b: float, length: int) -> float:
 
     Parameters
     ----------
-    value_a, value_b : float
-        Encoded probabilities in :math:`[0, 1]`.
+    value_a : float
+        Probability that the first stream encodes, in :math:`[0, 1]`.
+    value_b : float
+        Probability that the second stream encodes, in :math:`[0, 1]`.
     length : int
         Bitstream length :math:`N` (positive).
 
@@ -265,8 +271,10 @@ def dot_product_variance(values_a: list[float], values_b: list[float], length: i
 
     Parameters
     ----------
-    values_a, values_b : list of float
-        Equal-length vectors of probabilities in :math:`[0, 1]`.
+    values_a : list[float]
+        Probabilities of the first vector, in :math:`[0, 1]`.
+    values_b : list[float]
+        Probabilities of the second vector, as many as in the first.
     length : int
         Bitstream length :math:`N` (positive).
 
@@ -299,8 +307,10 @@ def mux_dot_product_variance(values_a: list[float], values_b: list[float], lengt
 
     Parameters
     ----------
-    values_a, values_b : list of float
-        Equal-length vectors of probabilities in :math:`[0, 1]`.
+    values_a : list[float]
+        Probabilities of the first vector, in :math:`[0, 1]`.
+    values_b : list[float]
+        Probabilities of the second vector, as many as in the first.
     length : int
         Length :math:`N` of the multiplexer's output stream (positive).
 
@@ -335,8 +345,10 @@ def interleaved_dot_product_variance(
 
     Parameters
     ----------
-    values_a, values_b : list of float
-        Equal-length vectors of probabilities in :math:`[0, 1]`.
+    values_a : list[float]
+        Probabilities of the first vector, in :math:`[0, 1]`.
+    values_b : list[float]
+        Probabilities of the second vector, as many as in the first.
     length : int
         Length :math:`N` of the multiplexer's output stream; a positive
         multiple of the number of terms.
@@ -473,6 +485,11 @@ def hoeffding_confidence(length: int, epsilon: float) -> float:
     -------
     float
         The confidence lower bound in :math:`[0, 1]`.
+
+    Raises
+    ------
+    ValueError
+        If ``epsilon`` lies outside (0, 1].
     """
     _validate_length(length)
     eps = float(epsilon)
@@ -498,6 +515,11 @@ def hoeffding_min_length(epsilon: float, confidence: float) -> int:
     -------
     int
         The minimum distribution-free bitstream length.
+
+    Raises
+    ------
+    ValueError
+        If ``epsilon`` lies outside (0, 1], or ``confidence`` outside [0, 1).
     """
     eps = float(epsilon)
     if not math.isfinite(eps) or eps <= 0.0 or eps > 1.0:
@@ -528,6 +550,11 @@ def min_length_for_std_error(value: float, target_std: float, *, bipolar: bool =
     -------
     int
         The minimum bitstream length (at least 1).
+
+    Raises
+    ------
+    ValueError
+        If ``target_std`` is not positive.
     """
     sigma = float(target_std)
     if not math.isfinite(sigma) or sigma <= 0.0:

@@ -34,13 +34,13 @@ except (ImportError, AttributeError):
 class QuantumHardwareLayer:
     """Sample each input mean with output-one probability equal to that mean.
 
-    Parameters
+    Attributes
     ----------
     n_qubits : int
         Positive number of input streams and measured qubits.
-    length : int, default 1024
+    length : int, default=1024
         Positive input width and number of measurement shots.
-    backend_type : str, default "aer_simulator"
+    backend_type : str, default="aer_simulator"
         Either "aer_simulator" or "pennylane.default.qubit"; "qiskit" and
         "pennylane" are accepted compatibility aliases.
     """

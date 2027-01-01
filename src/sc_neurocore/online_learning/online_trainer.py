@@ -26,15 +26,22 @@ import numpy as np
 class OnlineLIFLayer:
     """Single LIF layer with online (eligibility-based) learning.
 
-    Parameters
+    Attributes
     ----------
     n_inputs : int
+        Number of inputs.
     n_neurons : int
-    tau_mem : float
-        Membrane time constant.
-    threshold : float
-    lr : float
-        Learning rate for local weight updates.
+        Number of neurons.
+    tau_mem : float, default=20.0
+        Time constant of the membrane, in the unit of ``dt``.
+    threshold : float, default=1.0
+        Membrane value at which a neuron fires.
+    lr : float, default=0.01
+        Rate of the local weight updates.
+    dt : float, default=1.0
+        Time step.
+    W : np.ndarray[Any, Any], default=field(init=False, repr=False)
+        Weights, one row for each neuron.
     """
 
     n_inputs: int
@@ -92,13 +99,18 @@ class OnlineLIFLayer:
 class OnlineTrainer:
     """Feedforward online trainer: stacks OnlineLIFLayers with eligibility learning.
 
-    Parameters
+    Attributes
     ----------
-    layer_sizes : list of int
-        [n_input, n_hidden1, ..., n_output]
-    tau_mem : float
-    threshold : float
-    lr : float
+    layer_sizes : list[int]
+        Number of inputs, then the neurons of each layer.
+    tau_mem : float, default=20.0
+        Time constant of the membrane, in the unit of ``dt``.
+    threshold : float, default=1.0
+        Membrane value at which a neuron fires.
+    lr : float, default=0.01
+        Rate of the local weight updates.
+    layers : list[OnlineLIFLayer], default=field(init=False, repr=False)
+        The layers, from input to output.
     """
 
     layer_sizes: list[int]

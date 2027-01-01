@@ -41,16 +41,19 @@ class ConvertedSNN:
     output_scale : float, default=1.0
         Positive finite source activation units per unit of decoded rate.
     output_mode : OutputMode, default="spikes"
-        One of "spikes", "linear".
-        IF spike-count output or integrated signed linear readout. A linear
-        final layer has no threshold/reset events and starts at zero.
+        One of "spikes", "linear". IF spike-count output or integrated signed linear readout. A
+        linear final layer has no threshold/reset events and starts at zero.
     max_working_bytes : int, default=DEFAULT_WORKING_BYTES
-        Numeric buffer budget for constructor coefficient snapshots. Runtime
-        calls accept their own budget; each defaults to 256 MiB.
-
+        Numeric buffer budget for constructor coefficient snapshots. Runtime calls accept their own
+        budget; each defaults to 256 MiB.
     layer_membrane_fractions : Sequence[float] | None, default=None
-        Per-layer preloads for mixed activation routes. None uses the global
-        fraction; the final linear integrator always starts at zero.
+        Per-layer preloads for mixed activation routes. None uses the global fraction; the final
+        linear integrator always starts at zero.
+
+    Raises
+    ------
+    ValueError
+        If ``T`` is no integer from 1 to ``2**53``, or ``output_scale`` is not positive and finite.
 
     Notes
     -----
@@ -82,7 +85,6 @@ class ConvertedSNN:
         max_working_bytes: int = DEFAULT_WORKING_BYTES,
         layer_membrane_fractions: Sequence[float] | None = None,
     ) -> None:
-        """Copy and validate all coupled parameters before exposing the network."""
         if type(T) is not int or not 0 < T <= 2**53:
             raise ValueError("T must be a positive integer no greater than 2**53")
         output_scale = float(output_scale)
@@ -191,7 +193,6 @@ class ConvertedSNN:
             The legacy default uses seed 42 and the same row-major uniform stream.
         seed : int, default=42
             Unsigned 32-bit MT19937 seed used by Poisson event encoding.
-
         max_working_bytes : int, default=DEFAULT_WORKING_BYTES
             Positive numeric buffer budget; excludes caller storage and runtime overhead.
         backend : ReplayBackend, default="auto"
@@ -205,10 +206,10 @@ class ConvertedSNN:
             Accumulated final-layer response, retaining the input batch shape.
             Spiking output is a count; linear output is an integrated current.
 
-        Raises
-        ------
-        ValueError
-            If encoding, seed, input geometry or domains are invalid.
+        Notes
+        -----
+        A called function raises ``ValueError`` if encoding, seed, input geometry or domains are
+        invalid.
         """
         return simulate_encoded(
             self._parameters(max_working_bytes),
@@ -239,7 +240,6 @@ class ConvertedSNN:
             Declared input encoding passed to :meth:`run`.
         seed : int, default=42
             MT19937 seed for Poisson input encoding.
-
         max_working_bytes : int, default=DEFAULT_WORKING_BYTES
             Positive numeric buffer budget; excludes caller storage and runtime overhead.
         backend : ReplayBackend, default="auto"
@@ -251,6 +251,11 @@ class ConvertedSNN:
         -------
         FloatArray
             Mean output response rescaled to the source ANN's activation units.
+
+        Raises
+        ------
+        ValueError
+            If the output scale is not positive and finite any more.
         """
         if not np.isfinite(self.output_scale) or self.output_scale <= 0:
             raise ValueError("output scale must be finite and positive")

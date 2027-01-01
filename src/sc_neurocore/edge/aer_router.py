@@ -36,8 +36,8 @@ class AERRoutingDaemon:
     port : int, default=9000
         UDP listen port passed to the router process.
     router_dir : Path | None, default=None
-        Directory holding the router's ``main.go`` and its ``aer_router``
-        binary; the router shipped with the package when omitted.
+        Directory holding the router's ``main.go`` and its ``aer_router`` binary; the router shipped
+        with the package when omitted.
     routes : Mapping[int, str] | None, default=None
         Destination neuron IDs mapped to UDP host and port addresses.
     """
@@ -49,7 +49,6 @@ class AERRoutingDaemon:
         *,
         routes: Mapping[int, str] | None = None,
     ) -> None:
-        """Store the port, paths and initial routes for the child process."""
         self._router_dir = _PACKAGE_ROUTER_DIR if router_dir is None else router_dir
         self._port = port
         self._routes = dict(routes) if routes is not None else {}
@@ -65,12 +64,14 @@ class AERRoutingDaemon:
 
         Raises
         ------
-        subprocess.CalledProcessError
-            The Go build fails.
-        OSError
-            The router binary cannot be started.
         RuntimeError
             The child exits during startup.
+
+        Notes
+        -----
+        A called function raises ``subprocess.CalledProcessError``: the Go build fails.
+
+        A called function raises ``OSError``: the router binary cannot be started.
         """
         if self._process is not None and self._process.poll() is None:
             return

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Hypervisor runtime QoS monitoring
@@ -40,6 +40,15 @@ class BandwidthMeter:
         before this window's base can never be read again; they are dropped
         here, and a tenant's history stays within one window and its base.
         ``window_cycles`` is therefore set before recording, not enlarged later.
+
+        Parameters
+        ----------
+        tenant_id : str
+            Name of the tenant.
+        spike_count : int
+            Spikes in the interval.
+        cycle : int
+            Cycle at which the interval ends, later than the last one of this tenant.
 
         Raises
         ------
@@ -128,8 +137,15 @@ class BandwidthMeter:
             Metered tenant.
         max_mbps : float
             Quota; finite and zero or more, not a bool.
-        bits_per_spike, clock_hz
-            As for :meth:`throughput_mbps`.
+        bits_per_spike : int
+            Bits that one spike takes, as for :meth:`throughput_mbps`.
+        clock_hz : float
+            Clock frequency, as for :meth:`throughput_mbps`.
+
+        Returns
+        -------
+        bool
+            True when the throughput is above ``max_mbps``, not when it is equal.
 
         Raises
         ------

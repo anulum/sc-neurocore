@@ -83,8 +83,10 @@ def estimate_scc(bits_a: Any, bits_b: Any) -> float:
 
     Parameters
     ----------
-    bits_a, bits_b : array-like of {0, 1}
-        Equal-length observed SC bitstreams.
+    bits_a : Any
+        First observed bitstream.
+    bits_b : Any
+        Second observed bitstream, as long as the first.
 
     Returns
     -------
@@ -114,8 +116,10 @@ def observed_and_bias(bits_a: Any, bits_b: Any) -> float:
 
     Parameters
     ----------
-    bits_a, bits_b : array-like of {0, 1}
-        Equal-length observed SC bitstreams.
+    bits_a : Any
+        First observed bitstream.
+    bits_b : Any
+        Second observed bitstream, as long as the first.
 
     Returns
     -------
@@ -145,8 +149,10 @@ class CorrelationDiagnostic:
 
     Attributes
     ----------
-    value_a, value_b : float
-        Decoded one-probabilities of the two streams.
+    value_a : float
+        Share of ones in the first stream.
+    value_b : float
+        Share of ones in the second stream.
     scc : float
         Estimated stochastic cross-correlation in [-1, 1].
     predicted_and_bias : float
@@ -177,8 +183,10 @@ def correlation_diagnostic(
 
     Parameters
     ----------
-    bits_a, bits_b : array-like of {0, 1}
-        Equal-length observed SC bitstreams.
+    bits_a : Any
+        First observed bitstream.
+    bits_b : Any
+        Second observed bitstream, as long as the first.
     bias_threshold : float, default=0.01
         Absolute predicted-bias magnitude above which the pair is flagged
         (default ``0.01``). Must be non-negative.

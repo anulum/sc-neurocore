@@ -463,6 +463,12 @@ def validate_scnir_compatibility_matrix(evidence_root: str | Path | None = None)
     evidence_root : str | Path | None, default=None
         Optional repository root used to verify that every ``audit_evidence``
         path in the matrix resolves to an existing file.
+
+    Raises
+    ------
+    ValueError
+        If a primitive of the parser has no row, a row is stale or double, hardware support is
+        claimed without stream metadata, or the evidence of a row is missing.
     """
     from sc_neurocore.nir_bridge.node_map import NODE_MAP
 

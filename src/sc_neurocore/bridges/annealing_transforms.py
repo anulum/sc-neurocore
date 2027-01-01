@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Annealing schedules, gauges, and SC precision encodings
@@ -31,7 +31,6 @@ class AnnealingSchedule:
     """Build validated linear, pause, and reverse annealing schedules."""
 
     def __init__(self) -> None:
-        """Create an empty schedule."""
         self._points: list[tuple[float, float]] = []
 
     def linear(self, duration_us: float = 20.0) -> AnnealingSchedule:
@@ -106,10 +105,22 @@ class AnnealingSchedule:
 
 
 class GaugeTransform:
-    """Generate deterministic random spin-reversal transformations."""
+    """Generate deterministic random spin-reversal transformations.
+
+    Parameters
+    ----------
+    n_gauges : int, default=10
+        Number of transformations, positive.
+    seed : int, default=42
+        Seed of the random numbers, an integer.
+
+    Raises
+    ------
+    ValueError
+        If ``n_gauges`` is no positive integer, or ``seed`` is no integer.
+    """
 
     def __init__(self, n_gauges: int = 10, seed: int = 42) -> None:
-        """Configure a positive transform count and deterministic seed."""
         if isinstance(n_gauges, bool) or not isinstance(n_gauges, int) or n_gauges <= 0:
             raise ValueError("n_gauges must be a positive integer")
         if isinstance(seed, bool) or not isinstance(seed, int):
@@ -155,10 +166,22 @@ class GaugeTransform:
 
 
 class SCPrecisionEncoder:
-    """Encode unit-interval SC values as binary, unary, or one-hot qubits."""
+    """Encode unit-interval SC values as binary, unary, or one-hot qubits.
+
+    Parameters
+    ----------
+    encoding : str, default="binary"
+        "binary", "unary" or "one_hot".
+    n_bits : int, default=8
+        Number of qubits for one value, positive.
+
+    Raises
+    ------
+    ValueError
+        If the encoding is unknown, or ``n_bits`` is no positive integer.
+    """
 
     def __init__(self, encoding: str = "binary", n_bits: int = 8) -> None:
-        """Select a supported encoding and positive qubit count."""
         if encoding not in {"binary", "unary", "one_hot"}:
             raise ValueError(f"Unknown encoding: {encoding}")
         if isinstance(n_bits, bool) or not isinstance(n_bits, int) or n_bits <= 0:

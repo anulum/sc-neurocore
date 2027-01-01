@@ -59,6 +59,15 @@ def check_plastic_connection(
     spiking population (not external, analogue or graded), and the connection
     may carry no delay and no NIR threshold.
 
+    Parameters
+    ----------
+    conn : ConnectionSpec
+        The connection.
+    pop_by_name : dict[str, NeuronSpec]
+        All populations by their name.
+    graded : set[str]
+        Names of the populations whose output is no spike.
+
     Raises
     ------
     NirRefusal

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SSA Compiler Export
@@ -105,10 +105,20 @@ class ShapeInference:
 
 
 class CompilerExporter:
-    """Export SC-IR graph-like objects to strict SSA MLIR text."""
+    """Export SC-IR graph-like objects to strict SSA MLIR text.
+
+    Parameters
+    ----------
+    target : str, default="mlir"
+        Name of the compiler target.
+
+    Raises
+    ------
+    ValueError
+        If the target is not supported.
+    """
 
     def __init__(self, target: str = "mlir") -> None:
-        """Create an exporter for a supported compiler backend target."""
         if target not in _SUPPORTED_TARGETS:
             supported = ", ".join(sorted(_SUPPORTED_TARGETS))
             raise ValueError(

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7353
+expected_file_count = 7357
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -681,6 +681,10 @@ path = "src/sc_neurocore/edge/lfsr.py"
 rationale = "Deterministic LFSR-16 encoder for tinysc_riscv::edge::Lfsr16."
 
 [[file]]
+path = "src/sc_neurocore/edge/power_estimator.py"
+rationale = "Estimates of energy and memory for small boards."
+
+[[file]]
 path = "src/sc_neurocore/edge/weights.py"
 rationale = "Packed connection masks for SC networks."
 
@@ -731,6 +735,10 @@ rationale = "Draw words of a vocabulary from probability distributions."
 [[file]]
 path = "src/sc_neurocore/hardware/resource_estimator.py"
 rationale = "Estimate neuromorphic hardware resources needed for a given network."
+
+[[file]]
+path = "src/sc_neurocore/hdl_gen/kuramoto_emitter.py"
+rationale = "Emitter of a fixed-point Kuramoto phase core."
 
 [[file]]
 path = "src/sc_neurocore/hdl_gen/quasirandom_emitter.py"
@@ -847,6 +855,10 @@ rationale = "Layers and a trainer that learn at every step without stored activa
 [[file]]
 path = "src/sc_neurocore/optics/photonic_layer.py"
 rationale = "Make bitstreams from the simulated interference of two laser beams."
+
+[[file]]
+path = "src/sc_neurocore/physics/heat.py"
+rationale = "Heat equation in one dimension, solved with Brownian paths."
 
 [[file]]
 path = "src/sc_neurocore/pipeline/training.py"
@@ -1483,6 +1495,10 @@ rationale = "Phi* refuses absent, damaged and foreign backends by name and uses 
 [[file]]
 path = "tests/test_phi_estimation_exports.py"
 rationale = "The Phi estimators as exports of the analysis package."
+
+[[file]]
+path = "tests/test_physics/test_heat_diffusion_physics.py"
+rationale = "Tests of the heat solver against closed solutions."
 
 [[file]]
 path = "tests/test_predictive_spike_codec_python_route.py"

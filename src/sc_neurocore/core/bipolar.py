@@ -122,6 +122,11 @@ def bipolar_mac(
     -------
     FloatArray
         Shape (M,), the dot products, each a sum of N bipolar products.
+
+    Raises
+    ------
+    ValueError
+        If the inputs are no vector, the weights are no matrix, or their sizes do not fit together.
     """
     _validate_bitstream_length(L)
     inputs = _as_float_array(inputs, "inputs")
@@ -179,6 +184,8 @@ def bipolar_sc_layer(
         Shape (M,) or None.
     L : int
         Length of the bitstreams.
+    seed : int, default=42
+        Seed of the bitstreams.
     activation : str, default="relu"
         One of "relu", "none", "tanh".
 
@@ -186,6 +193,11 @@ def bipolar_sc_layer(
     -------
     FloatArray
         Shape (M,), the output of the layer in [-1, 1].
+
+    Raises
+    ------
+    ValueError
+        If the activation is unknown, or the bias does not fit the output or is not finite.
     """
     if activation not in {"relu", "none", "tanh"}:
         raise ValueError("activation must be 'relu', 'none', or 'tanh'")

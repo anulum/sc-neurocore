@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Annealer hardware and embedding utilities
@@ -62,7 +62,20 @@ def _validated_physical_samples(
 
 
 class HardwareGraph:
-    """Capacity model for Chimera, Pegasus, and Zephyr topologies."""
+    """Capacity model for Chimera, Pegasus, and Zephyr topologies.
+
+    Parameters
+    ----------
+    topology : str, default="pegasus"
+        "chimera", "pegasus" or "zephyr".
+    size : int, default=16
+        Size of the grid, positive; at least 2 for Pegasus.
+
+    Raises
+    ------
+    ValueError
+        If the topology is unknown, or the size is no positive integer or too small for it.
+    """
 
     _TOPOLOGIES: ClassVar[dict[str, dict[str, int]]] = {
         "chimera": {"connectivity": 6, "base_qubits_per_cell": 8},
@@ -71,7 +84,6 @@ class HardwareGraph:
     }
 
     def __init__(self, topology: str = "pegasus", size: int = 16) -> None:
-        """Select a topology and a valid positive size parameter."""
         if topology not in self._TOPOLOGIES:
             raise ValueError(f"Unknown topology: {topology}")
         if isinstance(size, bool) or not isinstance(size, int) or size <= 0:
@@ -122,10 +134,20 @@ class HardwareGraph:
 
 
 class ChainBreakResolver:
-    """Resolve embedded-chain disagreement by vote or local energy search."""
+    """Resolve embedded-chain disagreement by vote or local energy search.
+
+    Parameters
+    ----------
+    method : str, default="majority_vote"
+        "majority_vote" or "minimize_energy".
+
+    Raises
+    ------
+    ValueError
+        If the method is unknown.
+    """
 
     def __init__(self, method: str = "majority_vote") -> None:
-        """Select a supported deterministic resolution method."""
         if method not in {"majority_vote", "minimize_energy"}:
             raise ValueError(f"Unknown method: {method}")
         self._method = method

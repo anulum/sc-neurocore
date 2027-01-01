@@ -128,6 +128,14 @@ class ImportedCell:
 
     Attributes
     ----------
+    cell_id : str
+        Name of the cell in the document.
+    cell_type : str
+        Kind of the cell in the document.
+    params : dict[str, Any]
+        Parameters for the SC-NeuroCore model.
+    source_tag : str
+        Name of the element that the cell was read from.
     notes : tuple[str, ...], default=()
         What the mapping to the SC-NeuroCore model assumed, approximated or
         could not carry, in words a user can check against the document.

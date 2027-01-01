@@ -235,11 +235,12 @@ def fit_parameters(
     ----------
     problem : FitProblem
         The model, domains and split cohort.
+    generations : int, default=40
+        Largest number of generations of the differential evolution.
+    population : int, default=12
+        Members of a generation for each fitted parameter.
     progress : Callable[[dict[str, Any]], None] | None, default=None
         Optional generation-event sink; it may raise to cancel a background job.
-    generations, population:
-        Differential-evolution size: at most ``generations`` generations of
-        ``population`` members per fitted parameter.
 
     Returns
     -------
@@ -247,6 +248,11 @@ def fit_parameters(
         The problem as given, the fitted values, training and hold-out error per
         recording, the optimiser history and trial counts, the identifiability
         diagnosis, the uncertainty, provenance, and the digest binding them.
+
+    Raises
+    ------
+    LaboratoryRefusal
+        If ``generations`` is below 1 or ``population`` below 4.
     """
     import scipy
     from scipy.optimize import NonlinearConstraint, differential_evolution
@@ -366,6 +372,11 @@ def fit_parameters(
 
 def replay_fit(result: Mapping[str, Any]) -> dict[str, Any]:
     """Run an exported fit again and say whether it reproduced.
+
+    Parameters
+    ----------
+    result : Mapping[str, Any]
+        The exported result, with its problem and its provenance.
 
     Returns
     -------

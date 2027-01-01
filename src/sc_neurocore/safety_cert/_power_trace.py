@@ -151,6 +151,12 @@ def integrate_busy_windows(
     -------
     list[WindowEnergy]
         Gross rail energy per transaction in acquisition order.
+
+    Raises
+    ------
+    ValueError
+        If the trace holds another number of pulses than there were transactions, or a pulse has no
+        clear start or end.
     """
     samples = _read_samples(data, limits)
     edges = [

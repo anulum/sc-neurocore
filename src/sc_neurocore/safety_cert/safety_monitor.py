@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Software safety monitor (ported from neuro_safe_monitor.sv)
@@ -91,10 +91,10 @@ class SafetyMonitor:
 
         Violation flags are sticky — once set, only ``reset()`` clears them.
 
-        Raises
-        ------
-        ValueError
-            If a value lies outside its 16-bit probe range (NaN and infinity included); nothing changes then.
+        Notes
+        -----
+        A called function raises ``ValueError`` if a value lies outside its 16-bit probe range (NaN
+        and infinity included); nothing changes then.
         """
         lo, hi = UNSIGNED_PROBE_RANGE
         if not (

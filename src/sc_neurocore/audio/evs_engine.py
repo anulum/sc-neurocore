@@ -159,8 +159,13 @@ class EVSSnapshot:
 class EVSEngine:
     """FFT-based Entrainment Verification Score engine.
 
-    Workflow
-    --------
+    Parameters
+    ----------
+    cfg : EVSConfig | None, default=None
+        Optional FFT and baseline configuration. Defaults to ``EVSConfig`` when omitted.
+
+    Notes
+    -----
     1. ``start_baseline()`` -- begin collecting baseline EEG
     2. ``add_sample(voltage)`` -- feed raw EEG samples one at a time
     3. After baseline_duration_s, baseline finalises automatically
@@ -169,14 +174,6 @@ class EVSEngine:
     """
 
     def __init__(self, cfg: EVSConfig | None = None) -> None:
-        """Initialise the EVS ring buffer and scoring state.
-
-        Parameters
-        ----------
-        cfg : EVSConfig | None, default=None
-            Optional FFT and baseline configuration. Defaults to ``EVSConfig``
-            when omitted.
-        """
         self.cfg = cfg or EVSConfig()
         c = self.cfg
 

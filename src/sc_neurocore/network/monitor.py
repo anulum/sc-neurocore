@@ -21,10 +21,17 @@ if TYPE_CHECKING:
 
 
 class SpikeMonitor:
-    """Records (neuron_idx, timestep) pairs from a population."""
+    """Records (neuron_idx, timestep) pairs from a population.
+
+    Parameters
+    ----------
+    population : Population
+        The population whose spikes are recorded.
+    label : str | None, default=None
+        Name of the monitor.
+    """
 
     def __init__(self, population: Population, label: str | None = None) -> None:
-        """Initialise spike event storage for ``population``."""
         self._population = population
         self._source_revision = 0
         self.label = label or f"spikes_{population.label}"

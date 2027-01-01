@@ -16,10 +16,19 @@ import numpy as np
 
 
 class _RatePredictor:
-    """Per-channel EMA rate predictor (legacy, kept for reference)."""
+    """Per-channel EMA rate predictor (legacy, kept for reference).
+
+    Parameters
+    ----------
+    n_channels : int
+        Number of channels.
+    alpha : float, default=0.005
+        Share of a new sample in the running rate.
+    threshold : float, default=0.5
+        Rate above which a spike is predicted.
+    """
 
     def __init__(self, n_channels: int, alpha: float = 0.005, threshold: float = 0.5) -> None:
-        """Initialise per-channel rates and threshold parameters."""
         self.n_channels = n_channels
         self.alpha = alpha
         self.threshold = threshold
@@ -192,10 +201,16 @@ def _predict_and_xor_lfsr(
     spikes : np.ndarray[Any, Any]
         Shape (T, N), int8.
     N : int
+        Number of channels.
     alpha_q8 : int
         Q8.8 smoothing factor. 1 = 1/256 ≈ 0.004.
     seed : int
         LFSR seed (non-zero, 16-bit).
+
+    Returns
+    -------
+    tuple[np.ndarray[Any, Any], int]
+        The errors in the shape of ``spikes``, and the number of right predictions.
     """
     T = spikes.shape[0]
     # Per-channel Q8.8 rate estimates (0-255 maps to 0.0-~1.0)

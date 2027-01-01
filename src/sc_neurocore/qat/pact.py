@@ -74,8 +74,8 @@ class PACTActivation(nn.Module):
     Parameters
     ----------
     n_bits : int, default=8
-        Activation quantiser bit width from 2 to 24. The activation grid has
-        ``2**n_bits - 1`` positive levels over ``[0, alpha]``.
+        Activation quantiser bit width from 2 to 24. The activation grid has ``2**n_bits - 1``
+        positive levels over ``[0, alpha]``.
     alpha_init : float, default=6.0
         Initial clipping bound.
 
@@ -93,7 +93,6 @@ class PACTActivation(nn.Module):
     """
 
     def __init__(self, n_bits: int = 8, alpha_init: float = 6.0) -> None:
-        """Check the grid and the bound."""
         super().__init__()
         self.n_levels = integer_bounds(n_bits, unsigned=True)[1]
         if not 0.0 < alpha_init < math.inf:

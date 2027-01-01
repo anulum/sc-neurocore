@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — 3D Generation Module
@@ -347,16 +347,24 @@ class SC3DGenerator:
     def generate_surface_mesh(
         self, voxel_grid: np.ndarray[Any, Any], iso_level: float | None = None
     ) -> dict[str, Any]:
-        """
-        Generate a surface mesh from a voxel grid using Marching Cubes.
+        """Generate a surface mesh from a voxel grid using Marching Cubes.
 
-        Args:
-            voxel_grid: 3D numpy array of scalar values
-            iso_level: Isosurface threshold (default: self.iso_level)
+        Parameters
+        ----------
+        voxel_grid : np.ndarray[Any, Any]
+            Scalar values in three dimensions.
+        iso_level : float | None, default=None
+            Threshold of the surface; ``self.iso_level`` without it.
 
         Returns
         -------
-            Dict with 'vertices', 'faces', 'normals'
+        dict[str, Any]
+            Dict with 'vertices', 'faces', 'normals'.
+
+        Raises
+        ------
+        ValueError
+            If the grid does not have three dimensions.
         """
         if iso_level is None:
             iso_level = self.iso_level
@@ -566,16 +574,19 @@ class SC3DGenerator:
     def bitstream_to_voxels(
         self, bitstreams: np.ndarray[Any, Any], grid_size: tuple[int, int, int] = (16, 16, 16)
     ) -> np.ndarray[Any, Any]:
-        """
-        Convert bitstream outputs to a voxel grid.
+        """Convert bitstream outputs to a voxel grid.
 
-        Args:
-            bitstreams: 2D array of bitstreams (n_units, length)
-            grid_size: Output voxel grid dimensions
+        Parameters
+        ----------
+        bitstreams : np.ndarray[Any, Any]
+            One stream for each unit, shape ``(n_units, length)``.
+        grid_size : tuple[int, int, int], default=(16, 16, 16)
+            Dimensions of the voxel grid.
 
         Returns
         -------
-            3D voxel grid with probability-based values
+        np.ndarray[Any, Any]
+            Voxel grid whose values are the probabilities of the streams.
         """
         n_voxels = np.prod(grid_size)
         n_units = len(bitstreams)
@@ -600,16 +611,19 @@ class SC3DGenerator:
     def generate_from_scpn(
         self, scpn_outputs: dict[str, Any], grid_size: tuple[int, int, int] = (16, 16, 16)
     ) -> dict[str, Any]:
-        """
-        Generate 3D mesh directly from SCPN layer outputs.
+        """Generate 3D mesh directly from SCPN layer outputs.
 
-        Args:
-            scpn_outputs: Output from run_integrated_step()
-            grid_size: Voxel grid dimensions
+        Parameters
+        ----------
+        scpn_outputs : dict[str, Any]
+            Output from ``run_integrated_step()``.
+        grid_size : tuple[int, int, int], default=(16, 16, 16)
+            Dimensions of the voxel grid.
 
         Returns
         -------
-            Mesh dict from generate_surface_mesh()
+        dict[str, Any]
+            Mesh from :meth:`generate_surface_mesh`.
         """
         # Collect all bitstreams from SCPN layers
         all_bitstreams = []

@@ -86,8 +86,10 @@ def host_level(
     ----------
     cpuinfo : Path, default=CPUINFO
         The file to read; the running host's ``/proc/cpuinfo`` unless a test names another.
-    machine, system : str, optional
-        The machine and operating system names; :func:`platform.machine` and :func:`platform.system` when omitted.
+    machine : str | None, default=None
+        Name of the machine; :func:`platform.machine` without it.
+    system : str | None, default=None
+        Name of the operating system; :func:`platform.system` without it.
 
     Returns
     -------

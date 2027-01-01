@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — AXI4-Lite and Wishbone B4 neuron bus-wrapper renderers
@@ -40,6 +40,11 @@ def register_stride(bus_data_width: int) -> int:
     -------
     int
         4 for 8-, 16- and 32-bit buses, 8 for a 64-bit bus.
+
+    Raises
+    ------
+    ValueError
+        If the width is none of 8, 16, 32 and 64 bits.
     """
     bdw = _require_int(bus_data_width, "bus_data_width")
     if bdw not in _SUPPORTED_BUS_WIDTHS:

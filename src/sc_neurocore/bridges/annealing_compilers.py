@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SC-to-annealing problem compilers
@@ -47,14 +47,21 @@ def _labels(node_labels: Sequence[str] | None, size: int) -> list[str]:
 
 
 class SCToIsing:
-    """Compile an SC adjacency matrix into an Ising model."""
+    """Compile an SC adjacency matrix into an Ising model.
+
+    Parameters
+    ----------
+    coupling_scale : float, default=1.0
+        Factor from a weight to a coupling, finite.
+    field_scale : float, default=0.1
+        Factor of the local fields, finite.
+    """
 
     def __init__(
         self,
         coupling_scale: float = 1.0,
         field_scale: float = 0.1,
     ) -> None:
-        """Configure finite coupling and local-field scales."""
         self._coupling_scale = finite_real("coupling_scale", coupling_scale)
         self._field_scale = finite_real("field_scale", field_scale)
 
@@ -103,10 +110,15 @@ class SCToIsing:
 
 
 class SCToQUBO:
-    """Compile an SC adjacency matrix into a QUBO model."""
+    """Compile an SC adjacency matrix into a QUBO model.
+
+    Parameters
+    ----------
+    penalty : float, default=2.0
+        Weight of a broken constraint, positive.
+    """
 
     def __init__(self, penalty: float = 2.0) -> None:
-        """Configure a positive constraint penalty."""
         self._penalty = positive_real("penalty", penalty)
 
     def compile(
@@ -139,10 +151,15 @@ class SCToQUBO:
 
 
 class SCBitstreamQUBO:
-    """Build QUBOs for SC weight selection and connection pruning."""
+    """Build QUBOs for SC weight selection and connection pruning.
+
+    Parameters
+    ----------
+    penalty : float, default=5.0
+        Weight of a broken constraint, positive.
+    """
 
     def __init__(self, penalty: float = 5.0) -> None:
-        """Configure a positive constraint penalty."""
         self._penalty = positive_real("penalty", penalty)
 
     def weight_optimization(

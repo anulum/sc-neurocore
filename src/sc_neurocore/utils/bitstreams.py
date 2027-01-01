@@ -147,10 +147,10 @@ def bitstream_to_probability(bitstream: np.ndarray[Any, Any]) -> float:
     float
         Sample mean ``(# of ones) / length``.
 
-    Raises
-    ------
-    SCEncodingError
-        If ``bitstream`` is empty or contains non-finite values.
+    Notes
+    -----
+    A called function raises ``SCEncodingError`` if ``bitstream`` is empty or contains non-finite
+    values.
     """
     arr = _require_finite_bitstream(bitstream)
     return float(arr.mean())
@@ -206,10 +206,10 @@ def bipolar_to_value(bitstream: np.ndarray[Any, Any]) -> float:
     float
         Decoded bipolar estimate ``2 * mean(bits) - 1``.
 
-    Raises
-    ------
-    SCEncodingError
-        If ``bitstream`` is empty or contains non-finite values.
+    Notes
+    -----
+    A called function raises ``SCEncodingError`` if ``bitstream`` is empty or contains non-finite
+    values.
     """
     arr = _require_finite_bitstream(bitstream)
     return float(2.0 * arr.mean() - 1.0)
@@ -482,7 +482,7 @@ def sc_divide(
 class BitstreamEncoder:
     """Encode continuous finite scalar values into stochastic bitstreams.
 
-    Parameters
+    Attributes
     ----------
     x_min : float, default=0.0
         Finite lower bound of the scalar input domain.
@@ -490,9 +490,9 @@ class BitstreamEncoder:
         Finite upper bound of the scalar input domain (``x_min < x_max``).
     length : int, default=256
         Positive number of bits per encoded stream.
-    seed : int, optional
+    seed : Optional[int], default=None
         Optional PRNG seed.
-    mode : str, default='bernoulli'
+    mode : str, default="bernoulli"
         Encoding backend: ``"bernoulli"``, ``"sobol"``, ``"bipolar"``, or
         ``"chaotic"``.
     """
@@ -582,6 +582,11 @@ class BitstreamEncoder:
         -------
         float
             Decoded scalar in ``[x_min, x_max]``.
+
+        Raises
+        ------
+        SCEncodingError
+            If ``x_min`` is not below ``x_max``.
         """
         lo = _require_finite_encoding_scalar(self.x_min, "x_min")
         hi = _require_finite_encoding_scalar(self.x_max, "x_max")
@@ -598,7 +603,7 @@ class BitstreamEncoder:
 class BitstreamAverager:
     """Sliding-window probability estimator for bitstreams.
 
-    Parameters
+    Attributes
     ----------
     window : int
         Positive number of samples retained in the sliding window.

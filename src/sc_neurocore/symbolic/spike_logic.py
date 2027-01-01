@@ -31,7 +31,7 @@ from sc_neurocore.core.bit_input import as_bit_array
 class SpikeGate:
     """Spike-based logic gate.
 
-    Parameters
+    Attributes
     ----------
     gate_type : str
         'AND', 'OR', 'NOT', 'NAND', 'XOR'

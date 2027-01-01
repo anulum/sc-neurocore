@@ -126,6 +126,11 @@ class EPNetwork:
             Nudging strength (0 = free phase, >0 = nudged phase).
         target : np.ndarray[Any, Any] | None, default=None
             Target output (required when beta > 0).
+
+        Returns
+        -------
+        list[np.ndarray[Any, Any]]
+            State of each layer, the input first.
         """
         # Initialise states
         states: list[np.ndarray[Any, Any]] = [x.copy()]

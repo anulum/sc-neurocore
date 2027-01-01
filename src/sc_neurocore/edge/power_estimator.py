@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Edge power estimation (ported from tinysc_riscv/power.rs)
@@ -48,6 +48,20 @@ class PowerProfile:
 
     @classmethod
     def for_board(cls, board: Board, clock_mhz: int = 160) -> PowerProfile:
+        """Scale the active power of a board from 160 MHz to a clock.
+
+        Parameters
+        ----------
+        board : Board
+            The board with its reference power.
+        clock_mhz : int, default=160
+            Clock frequency in MHz.
+
+        Returns
+        -------
+        PowerProfile
+            Active and sleep power in microwatts.
+        """
         scaled = board._active_uw_ref * clock_mhz // 160
         return cls(board=board, clock_mhz=clock_mhz, active_uw=scaled, sleep_uw=board._sleep_uw)
 
@@ -82,6 +96,11 @@ class MemoryFootprint:
             Bitstream words per neuron.
         board : Board
             Target board.
+
+        Returns
+        -------
+        MemoryFootprint
+            The estimate, with the answer whether it fits the board.
         """
         neuron_size = 12
         layer_size = neuron_size * neurons_per_layer + 32

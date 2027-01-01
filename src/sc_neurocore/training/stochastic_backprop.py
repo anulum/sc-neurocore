@@ -98,10 +98,9 @@ class SCResourceProxy:
     def __post_init__(self) -> None:
         """Check the proxy values.
 
-        Raises
-        ------
-        ValueError
-            If a value is negative or not finite.
+        Notes
+        -----
+        A called function raises ``ValueError`` if a value is negative or not finite.
         """
         for field_name in ("lut", "power_mw", "latency_cycles"):
             _require_finite_nonnegative(field_name, getattr(self, field_name))
@@ -159,8 +158,10 @@ class SCBackpropDesignSpace:
         Lengths to choose from, strictly increasing.
     encodings : tuple[SCEncoding, ...], default=("bipolar",)
         Encodings to choose from; the cost of a choice grows with its position.
-    min_correlation, max_correlation : float
-        Range of the trained correlation, inside -1 to 1.
+    min_correlation : float, default=-0.25
+        Lowest trained correlation, not below -1.
+    max_correlation : float, default=0.25
+        Highest trained correlation, not above 1.
     """
 
     bitstream_lengths: tuple[int, ...] = (64, 128, 256)
@@ -212,8 +213,10 @@ class SCBackpropJointReport:
         Discrete design the logits select now.
     expected_bitstream_length : torch.Tensor
         Mean length under ``length_probabilities``.
-    length_probabilities, encoding_probabilities : torch.Tensor
-        Probability of each choice.
+    length_probabilities : torch.Tensor
+        Probability of each stream length.
+    encoding_probabilities : torch.Tensor
+        Probability of each encoding.
     selected_encoding : SCEncoding
         Most probable encoding.
     selected_bitstream_length : int
@@ -416,8 +419,10 @@ def stochastic_backprop_joint_objective(
         hyperbolic tangent, or their sigmoid in the unipolar encoding.
     bias : torch.Tensor | None
         Offsets shaped ``(out_features,)``.
-    length_logits, encoding_logits : torch.Tensor
-        One number for each choice of the design space.
+    length_logits : torch.Tensor
+        One number for each stream length of the design space.
+    encoding_logits : torch.Tensor
+        One number for each encoding of the design space.
     correlation_logit : torch.Tensor
         One number; its sigmoid places the correlation in the range of the design space.
     base_config : DifferentiableSCConfig

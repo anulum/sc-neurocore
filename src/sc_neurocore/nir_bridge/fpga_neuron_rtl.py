@@ -253,6 +253,11 @@ def check_shared_templates(pops: Sequence[NeuronSpec]) -> None:
     Populations of one type share one RTL module (one PE in the folded network), so
     a second definition under the same type name would silently run the first one.
 
+    Parameters
+    ----------
+    pops : Sequence[NeuronSpec]
+        The populations of the network.
+
     Raises
     ------
     NirRefusal
@@ -541,11 +546,10 @@ def build_neuron_module(
     str
         Synthesisable Verilog module source.
 
-    Raises
-    ------
-    ValueError
-        If the neuron type or one of its parameters has no canonical FPGA
-        template contract.
+    Notes
+    -----
+    A called function raises ``ValueError`` if the neuron type or one of its parameters has no
+    canonical FPGA template contract.
     """
     neuron = _population_neuron(neuron_type, pop)
     effective_key = neuron_type if module_key is None else module_key

@@ -40,6 +40,11 @@ def require_positive_int(value: object, name: str) -> int:
     -------
     int
         Validated positive integer.
+
+    Raises
+    ------
+    ValueError
+        If the value is no positive integer.
     """
     if isinstance(value, bool) or not isinstance(value, Integral) or int(value) <= 0:
         raise ValueError(f"{name} must be a positive integer")
@@ -145,8 +150,10 @@ def validate_dense_layer_params(layer_name: str, params: object) -> None:
     ValueError
         If a parameter is missing, not an integer, out of range or not honoured by the bound
         module.
-    TypeError
-        If ``params`` is not a mapping.
+
+    Notes
+    -----
+    A called function raises ``TypeError`` if ``params`` is not a mapping.
     """
     checked = _require_params_mapping(params, layer_name)
     if "n_neurons" not in checked:
@@ -286,6 +293,12 @@ def compute_dense_layer_widths(
     -------
     list[tuple[int, int]]
         Ordered ``(input_width, output_width)`` pairs for ``Dense`` layers.
+
+    Raises
+    ------
+    ValueError
+        If two layers have one name, or the output of a layer does not fit the input of the next
+        one.
     """
     widths: list[tuple[int, int]] = []
     previous_width: int | None = None
@@ -351,6 +364,11 @@ def render_dense_layer_instance(
     -------
     str
         Indented Verilog instantiation block.
+
+    Raises
+    ------
+    ValueError
+        If the weights are no list or tuple, or not one for each input.
     """
     matrix = dense_weight_matrix(params)
     if matrix is not None:
@@ -544,18 +562,16 @@ class AEREmitter:
     seeds and current range). The final spike vector is wrapped in a 4-phase AER-style
     request/acknowledge interface. It is not a quasi-delay-insensitive asynchronous network
     replacement.
+
+    Parameters
+    ----------
+    module_name : str, default="sc_network_async_aer"
+        Sanitised Verilog module identifier.
+    bus_width : int, default=8
+        Default top-level input bus width in bits.
     """
 
     def __init__(self, module_name: str = "sc_network_async_aer", bus_width: int = 8) -> None:
-        """Initialise an AER wrapper emitter.
-
-        Parameters
-        ----------
-        module_name : str, default="sc_network_async_aer"
-            Sanitised Verilog module identifier.
-        bus_width : int, default=8
-            Default top-level input bus width in bits.
-        """
         self.module_name = sanitize_ident(module_name, context="module name")
         self.bus_width = require_positive_int(bus_width, "bus_width")
         self.layers: list[dict[str, Any]] = []

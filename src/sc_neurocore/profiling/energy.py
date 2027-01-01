@@ -42,13 +42,21 @@ class EnergyMetrics:
 
     Attributes
     ----------
-    E_AND, E_XOR, E_ADD : float
-        Energy in joules attributed to one gate operation at a 45 nm CMOS
-        equivalent. Assumed values; see the module docstring on provenance.
+    E_AND : float, default=1e-16
+        Energy of one AND gate in joules, for 45 nm CMOS. The value is assumed; see the module
+        docstring.
+    E_XOR : float, default=1.5e-16
+        Energy of one XOR gate in joules, assumed in the same way.
+    E_ADD : float, default=5e-16
+        Energy of one adder in joules, assumed in the same way.
     E_MEM : float, default=5e-15
         Energy in joules attributed to reading one bit of memory, same basis.
-    total_ops_and, total_ops_xor, total_bits_mem : int
-        Counts accumulated since the last :meth:`reset`.
+    total_ops_and : int, default=0
+        AND operations since the last :meth:`reset`.
+    total_ops_xor : int, default=0
+        XOR operations since the last :meth:`reset`.
+    total_bits_mem : int, default=0
+        Bits read or written since the last :meth:`reset`.
     """
 
     # 45nm CMOS technology estimates (joules). Assumed, not measured.

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — PCIe live parameter-bank adapter renderer
@@ -47,6 +47,11 @@ def render_pcie_live_parameter_bank(
     -------
     str
         PCIe adapter source followed by its generated AXI4-Lite core.
+
+    Raises
+    ------
+    ValueError
+        If the address has fewer than 8 or more than 64 bits, or the data bus has not 32 bits.
     """
     module = _validate_sv_identifier(module_name, "module_name")
     adw = spec.address_width_bits if addr_width is None else addr_width

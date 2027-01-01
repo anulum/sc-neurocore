@@ -26,13 +26,13 @@ import numpy as np
 class BitstreamSpikeRecorder:
     """Record a binary spike train and compute basic spike statistics.
 
-    Parameters
+    Attributes
     ----------
-    dt_ms:
+    dt_ms : float, default=1.0
         Duration represented by one recorded sample in milliseconds. A value of
         ``0.0`` is accepted for legacy zero-duration dry runs and produces a
         firing rate of ``0.0``; NaN and infinity are refused.
-    spikes:
+    spikes : list[int], default=field(default_factory=list)
         Existing spike samples to seed the recorder with. Values must be binary
         integers where ``1`` means a spike occurred at that sample.
     """
@@ -65,10 +65,9 @@ class BitstreamSpikeRecorder:
             Binary sample to record. ``1`` represents a spike and ``0``
             represents silence for the current sample.
 
-        Raises
-        ------
-        ValueError
-            If ``spike`` is not ``0`` or ``1``.
+        Notes
+        -----
+        A called function raises ``ValueError`` if ``spike`` is not ``0`` or ``1``.
         """
         self._validate_spike(spike)
         self.spikes.append(spike)

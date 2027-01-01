@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Typed graph builder for sweep datapaths
@@ -14,10 +14,15 @@ from collections.abc import Sequence
 
 
 class DotGraph:
-    """Append typed operations and render an explicit ordered output interface."""
+    """Append typed operations and render an explicit ordered output interface.
+
+    Parameters
+    ----------
+    name : str
+        Name of the graph.
+    """
 
     def __init__(self, name: str) -> None:
-        """Start a named graph before any SSA values exist."""
         self._lines = [f"sc.graph @{name} {{"]
 
     def append(self, expression: str, type_name: str) -> int:

@@ -35,8 +35,26 @@ class SCConv2DLayer:
     probability-product accumulation. ``sc_mode="bipolar"`` accepts signed
     values in ``[-1, 1]`` and uses signed XNOR-equivalent products.
 
-    Example
-    -------
+    Attributes
+    ----------
+    in_channels : int
+        Number of input channels.
+    out_channels : int
+        Number of output channels.
+    kernel_size : int
+        Side of the square kernel.
+    stride : int, default=1
+        Step of the kernel, positive.
+    padding : int, default=0
+        Zeros that are added at each side, not negative.
+    length : int, default=LAYER_CONV_LENGTH
+        Length of the bitstreams. It is checked, but :meth:`forward` multiplies the probabilities
+        themselves and does not use it.
+    sc_mode : SCMode, default="unipolar"
+        "unipolar" or "bipolar", see above.
+
+    Examples
+    --------
     >>> import numpy as np
     >>> conv = SCConv2DLayer(in_channels=1, out_channels=2, kernel_size=3, padding=1)
     >>> img = np.random.rand(1, 8, 8)
@@ -117,13 +135,13 @@ class SCConv2DLayer:
             Accumulated convolution rates shaped
             ``(out_channels, height_out, width_out)``.
 
-        Raises
-        ------
-        ValueError
-            If the input rank, numeric domain, spatial dimensions, or output
-            geometry is invalid.
-        IndexError
-            If the input channel count does not match ``in_channels``.
+        Notes
+        -----
+        A called function raises ``ValueError`` if the input rank, numeric domain, spatial
+        dimensions, or output geometry is invalid.
+
+        A called function raises ``IndexError`` if the input channel count does not match
+        ``in_channels``.
         """
         input_array = np.asarray(input_image, dtype=np.float64)
         self._validate_input(input_array)

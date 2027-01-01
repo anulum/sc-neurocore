@@ -106,10 +106,10 @@ def _json_payload(data: dict[str, Any]) -> bytes:
     bytes
         The answer as JSON in UTF-8.
 
-    Raises
-    ------
-    ValueError
-        If the answer holds NaN or an infinity, which JSON does not know.
+    Notes
+    -----
+    A called function raises ``ValueError`` if the answer holds NaN or an infinity, which JSON does
+    not know.
     """
     return json.dumps(data, allow_nan=False).encode("utf-8")
 
@@ -159,8 +159,8 @@ class SpikeServer:
     Parameters
     ----------
     network : Any
-        The SNN to run: an object with ``step``, or a population network without projections
-        whose populations carry unique non-empty string labels.
+        The SNN to run: an object with ``step``, or a population network without projections whose
+        populations carry unique non-empty string labels.
     host : str, default="127.0.0.1"
         Bind address.
     port : int, default=8001
@@ -192,7 +192,6 @@ class SpikeServer:
         request_timeout: float = DEFAULT_REQUEST_TIMEOUT_SECONDS,
         auth_token: str | None = None,
     ) -> None:
-        """Validate the served network and configure the HTTP listener state."""
         if not hasattr(network, "step") and hasattr(network, "populations"):
             if getattr(network, "projections", None):
                 raise ServeRefusal(

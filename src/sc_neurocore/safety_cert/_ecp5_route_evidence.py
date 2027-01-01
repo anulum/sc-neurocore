@@ -332,8 +332,13 @@ def run_ecp5_feedback(
 
     Raises
     ------
-    FileExistsError
-        If retention is requested and the target RTL or replay directory exists.
+    ValueError
+        If the clock or the time limit is not positive and finite.
+
+    Notes
+    -----
+    A called function raises ``FileExistsError`` if retention is requested and the target RTL or
+    replay directory exists.
     """
     if clock_mhz <= 0 or not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
         raise ValueError("ECP5 clock and timeout must be positive and finite")

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# © Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — O(1) online-learning HDL emitter
@@ -59,7 +59,15 @@ class OnlineO1ResourceEstimate:
 
 
 class OnlineO1LearningEmitter:
-    """Emit a synthesisable reward-modulated STDP state machine."""
+    """Emit a synthesisable reward-modulated STDP state machine.
+
+    Parameters
+    ----------
+    module_name : str, default="sc_online_o1_reward_stdp"
+        Name of the Verilog module.
+    config : OnlineO1Config | None, default=None
+        Fixed-point parameters of the rule; the default ones without it.
+    """
 
     def __init__(
         self,
@@ -67,7 +75,6 @@ class OnlineO1LearningEmitter:
         module_name: str = "sc_online_o1_reward_stdp",
         config: OnlineO1Config | None = None,
     ) -> None:
-        """Bind a valid module name and the supplied or default fixed-point configuration."""
         self.module_name = sanitize_ident(module_name, context="module name")
         self.config = config if config is not None else OnlineO1Config()
 

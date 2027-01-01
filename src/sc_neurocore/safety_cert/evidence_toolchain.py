@@ -123,6 +123,20 @@ def _job_sources(repository: Path, job: Path, files: Sequence[str]) -> tuple[Pat
     resolve inside the checkout. The two supported working directories are the
     job's parent and the repository root.
 
+    Parameters
+    ----------
+    repository : Path
+        Root of the checkout.
+    job : Path
+        Path of the job.
+    files : Sequence[str]
+        The lines of its ``[files]`` section.
+
+    Returns
+    -------
+    tuple[Path, list[Path]]
+        The common folder, and the path of each file in it.
+
     Raises
     ------
     ValueError
@@ -220,8 +234,11 @@ def run_formal_job(
     ValueError
         The scratch directory lies inside the checkout, where a run would write into
         the committed job tree.
-    FileExistsError
-        The output already holds the retained inputs for this job.
+
+    Notes
+    -----
+    A called function raises ``FileExistsError``: the output already holds the retained inputs for
+    this job.
     """
     record: dict[str, Any] = {"module": target.module, "job": target.job, "origin": target.origin}
     if target.summary is not None:
@@ -523,10 +540,9 @@ def tool_versions() -> dict[str, Any]:
         ``tools`` (availability and first version line of each of :data:`TOOLS`),
         ``python``, ``sc_neurocore`` and ``sc_neurocore_engine``.
 
-    Raises
-    ------
-    ImportError
-        The ``sc_neurocore_engine`` package is not installed.
+    Notes
+    -----
+    A called function raises ``ImportError``: the ``sc_neurocore_engine`` package is not installed.
     """
     from sc_neurocore._version import VERSION
     from sc_neurocore.studio.bit_true_execution import native_tool_version

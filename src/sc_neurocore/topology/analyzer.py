@@ -143,6 +143,11 @@ class TopologyAnalyzer:
         float
             Modularity Q in roughly [-0.5, 1.0]. Higher = stronger
             community structure.
+
+        Raises
+        ------
+        ValueError
+            If there is not one community for each node.
         """
         A = self.adj if not self.directed else np.maximum(self.adj, self.adj.T)
 

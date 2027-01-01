@@ -33,11 +33,11 @@ class PrivacyAccountant:
     Adds the epsilons of the steps (basic composition). The sum holds for the unit the steps protect:
     one spike for ``SpikeLevelDP.per_step_epsilon``.
 
-    Parameters
+    Attributes
     ----------
-    target_epsilon : float
+    target_epsilon : float, default=1.0
         Privacy budget limit.
-    target_delta : float
+    target_delta : float, default=1e-05
         Failure probability.
     """
 
@@ -88,8 +88,13 @@ class SpikeLevelDP:
     mechanism : str, default="randomized_response"
         ``"randomized_response"`` or ``"subsampling"``.
     seed : int | None, default=42
-        Seed of the noise. Whoever knows it can draw the same noise and take it away, so a fixed seed
-        is for tests and simulations only. ``None`` takes the seed from the operating system.
+        Seed of the noise. Whoever knows it can draw the same noise and take it away, so a fixed
+        seed is for tests and simulations only. ``None`` takes the seed from the operating system.
+
+    Raises
+    ------
+    ValueError
+        If the mechanism is unknown.
     """
 
     def __init__(
@@ -127,10 +132,10 @@ class SpikeLevelDP:
             Same shape.
             Spikes with noise.
 
-        Raises
-        ------
-        ValueError
-            If ``spikes`` holds something else than zeros and ones.
+        Notes
+        -----
+        A called function raises ``ValueError`` if ``spikes`` holds something else than zeros and
+        ones.
         """
         bits = as_bit_array(spikes, "spikes", allow_empty=True)
         if self.mechanism == "randomized_response":

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Native QCFS array libraries and managed Julia module
@@ -35,13 +35,13 @@ BackwardCall = Callable[[int, float, int, int, int, int, int], int]
 class QCFSNativeAPI:
     """A loaded provider root and its forward and backward array entry points.
 
-    Parameters
+    Attributes
     ----------
     library : object
         Loaded library or managed Julia interface kept alive by this record.
-    forward : callable
+    forward : ForwardCall
         ``(steps, theta, x, count, output) -> status`` over integer addresses.
-    backward : callable
+    backward : BackwardCall
         ``(steps, theta, x, upstream, count, input_gradient, threshold_gradient)
         -> status`` over integer addresses.
     """
@@ -104,10 +104,15 @@ def load_qcfs_library(path: str) -> QCFSNativeAPI:
 
 
 class QCFSJulia:
-    """Keep the Julia QCFS module rooted and refuse calls once shutdown begins."""
+    """Keep the Julia QCFS module rooted and refuse calls once shutdown begins.
+
+    Parameters
+    ----------
+    module : QCFSJuliaModule
+        The loaded Julia module with both functions.
+    """
 
     def __init__(self, module: QCFSJuliaModule) -> None:
-        """Retain the module and its bound functions; stop calls once exit is pending."""
         self.module = module
         self._forward = module.sc_qcfs_forward
         self._backward = module.sc_qcfs_backward
@@ -123,10 +128,16 @@ class QCFSJulia:
 
         Parameters
         ----------
-        steps, theta : int, float
-            Admitted grid and threshold.
-        x, count, output : int
-            Input address, element count and output address.
+        steps : int
+            Number of steps, already checked.
+        theta : float
+            Threshold, already checked.
+        x : int
+            Address of the input.
+        count : int
+            Number of elements.
+        output : int
+            Address of the output.
 
         Returns
         -------
@@ -156,12 +167,20 @@ class QCFSJulia:
 
         Parameters
         ----------
-        steps, theta : int, float
-            Admitted grid and threshold.
-        x, upstream, count : int
-            Input and upstream addresses and the element count.
-        inputs, thresholds : int
-            Non-overlapping derivative output addresses.
+        steps : int
+            Number of steps, already checked.
+        theta : float
+            Threshold, already checked.
+        x : int
+            Address of the input.
+        upstream : int
+            Address of the gradients from the next layer.
+        count : int
+            Number of elements.
+        inputs : int
+            Address of the derivatives by the input, apart from the other addresses.
+        thresholds : int
+            Address of the derivatives by the threshold, apart from the other addresses.
 
         Returns
         -------

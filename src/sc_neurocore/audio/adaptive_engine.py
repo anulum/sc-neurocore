@@ -192,6 +192,11 @@ class AdaptiveAudioEngine:
         This is the main feedback loop entry point.  Call it each time
         a new EVSSnapshot is available (~every 500 ms).
 
+        Parameters
+        ----------
+        snapshot : EVSSnapshot
+            The new scores.
+
         Returns
         -------
         dict[str, float]

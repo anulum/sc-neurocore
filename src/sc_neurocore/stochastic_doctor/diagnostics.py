@@ -107,6 +107,16 @@ class BitstreamAuditReport:
     def to_json(self, indent: int = 2) -> str:
         """Serialise to a JSON string per RFC 8259.
 
+        Parameters
+        ----------
+        indent : int, default=2
+            Spaces of one level.
+
+        Returns
+        -------
+        str
+            The report as JSON.
+
         Raises
         ------
         ValueError
@@ -135,6 +145,13 @@ def _binary_stream(stream: ArrayLike, name: str) -> np.ndarray[Any, Any]:
     non-contiguous view is refused for its layout. The values are then checked
     as given, before any cast to bytes, so floats, negatives and values above
     255 cannot be truncated or wrapped into 0 or 1.
+
+    Parameters
+    ----------
+    stream : ArrayLike
+        The values.
+    name : str
+        Name of the argument for messages.
 
     Raises
     ------
@@ -180,9 +197,11 @@ def compute_scc(a: ArrayLike, b: ArrayLike) -> float:
 
     Parameters
     ----------
-    a, b : array_like
-        One-dimensional, non-empty bitstreams of equal length holding only 0
-        and 1 (booleans or any numeric dtype).
+    a : ArrayLike
+        First bitstream, one-dimensional and not empty, of 0 and 1 in any numeric type or of
+        booleans.
+    b : ArrayLike
+        Second bitstream, as long as the first.
 
     Returns
     -------
@@ -295,11 +314,10 @@ class StochasticDoctor:
         tuple[float, float]
             The probability and the bound of its variance.
 
-        Raises
-        ------
-        ValueError
-            If the stream is not one-dimensional or holds a value other than 0
-            and 1.
+        Notes
+        -----
+        A called function raises ``ValueError`` if the stream is not one-dimensional or holds a
+        value other than 0 and 1.
         """
         bs = _binary_stream(bitstream, "bitstream")
         if _HAS_PYO3 and _sdc_rust is not None:
@@ -338,8 +356,10 @@ class StochasticDoctor:
             If ``word_size`` is not a positive integer or has more bins than an
             array can have, or the stream is not a one-dimensional stream of
             zeros and ones.
-        MemoryError
-            If the memory cannot hold ``word_size + 1`` counts.
+
+        Notes
+        -----
+        A called function raises ``MemoryError`` if the memory cannot hold ``word_size + 1`` counts.
         """
         if isinstance(word_size, bool) or not isinstance(word_size, (int, np.integer)):
             raise ValueError(f"word_size must be a positive integer, got {word_size!r}")

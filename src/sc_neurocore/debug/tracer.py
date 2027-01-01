@@ -93,8 +93,13 @@ class SpikeTracer:
     Wraps a Network and intercepts step_all to record spikes,
     voltages, and currents at every timestep.
 
-    Example
-    -------
+    Parameters
+    ----------
+    network : Any
+        The network whose steps are recorded.
+
+    Examples
+    --------
     Two runs of identically seeded networks record the same spikes:
 
     >>> from sc_neurocore.debug.analyzer import find_divergence

@@ -240,9 +240,10 @@ class TwinEvent:
         Tie-breaker between events of the same virtual time.
     event_type : EventType, default=field(compare=False, default=EventType.SPIKE)
         What the event is.
-    source_node, target_node : int
-        Sending and receiving node; -1 as source marks the physical world or a
-        global barrier.
+    source_node : int, default=field(compare=False, default=0)
+        The sending node; -1 means the physical world or a global barrier.
+    target_node : int, default=field(compare=False, default=0)
+        The receiving node.
     payload : Dict[str, Any], default=field(compare=False, default_factory=dict)
         Event data, for example the neuron id of a sensor event.
     lamport_ts : int, default=field(compare=False, default=0)
@@ -283,8 +284,10 @@ class Checkpoint:
         Virtual time of the snapshot in nanoseconds.
     node_id : int
         Node whose state was saved.
-    neuron_state, synapse_state : numpy.ndarray or None
-        Copies of the saved state arrays.
+    neuron_state : Optional[np.ndarray[Any, Any]], default=None
+        Copy of the state of the neurons.
+    synapse_state : Optional[np.ndarray[Any, Any]], default=None
+        Copy of the state of the synapses.
     lfsr_state : int, default=0
         Saved random-number-generator state.
     identity_deep : float, default=0.0
@@ -325,10 +328,10 @@ class Checkpoint:
             The first 16 hexadecimal characters of the digest, also stored in
             :attr:`checksum`.
 
-        Raises
-        ------
-        OverflowError
-            If a field is negative or does not fit its byte width.
+        Notes
+        -----
+        A called function raises ``OverflowError`` if a field is negative or does not fit its byte
+        width.
         """
         h = hashlib.sha256()
         h.update(self.checkpoint_id.to_bytes(4, "little"))
@@ -387,8 +390,10 @@ class CheckpointManager:
             Node whose state is saved.
         virtual_time_ns : int
             Virtual time of the snapshot.
-        neuron_state, synapse_state : numpy.ndarray or None
-            State arrays to copy.
+        neuron_state : Optional[np.ndarray[Any, Any]], default=None
+            State of the neurons, which is copied.
+        synapse_state : Optional[np.ndarray[Any, Any]], default=None
+            State of the synapses, which is copied.
         lfsr_state : int, default=0
             Random-number-generator state.
         identity_deep : float, default=0.0
@@ -1185,10 +1190,9 @@ class NullMessageOptimizer:
             The smallest guarantee among the other nodes (last null message plus
             lookahead), or the node's own when it has no peers.
 
-        Raises
-        ------
-        KeyError
-            If the node has no configuration and no peers.
+        Notes
+        -----
+        A called function raises ``KeyError`` if the node has no configuration and no peers.
         """
         peers = [c for nid, c in self.configs.items() if nid != node_id]
         if not peers:
@@ -1217,8 +1221,10 @@ class DeltaCheckpoint:
 
     Attributes
     ----------
-    base_checkpoint_id, checkpoint_id : int
-        The checkpoint the diff starts from and the one it describes.
+    base_checkpoint_id : int
+        Number of the checkpoint that the difference starts from.
+    checkpoint_id : int
+        Number of the checkpoint that it describes.
     virtual_time_ns : int
         Virtual time of the described state.
     node_id : int
@@ -1260,10 +1266,14 @@ class DeltaCheckpoint:
 
         Parameters
         ----------
-        base_state, new_state : numpy.ndarray
-            The earlier and the later state; compared element by element.
-        base_id, new_id : int
-            Checkpoint ids of the two states.
+        base_state : np.ndarray[Any, Any]
+            The earlier state.
+        new_state : np.ndarray[Any, Any]
+            The later state, compared element by element.
+        base_id : int
+            Number of the earlier checkpoint.
+        new_id : int
+            Number of the later checkpoint.
         virtual_time_ns : int
             Virtual time of the later state.
         node_id : int
@@ -1455,8 +1465,10 @@ class DriftAutoCorrector:
 
         Parameters
         ----------
-        physical_time_ns, digital_time_ns : int
-            The subject's and the twin's current times.
+        physical_time_ns : int
+            Present time of the physical system.
+        digital_time_ns : int
+            Present time of the twin.
         node_id : int, default=0
             The node concerned.
 
@@ -1865,8 +1877,10 @@ class AdaptiveCheckpointInterval:
     ----------
     base_interval : int, default=1000
         The starting interval.
-    min_interval, max_interval : int
-        Bounds the interval is kept within when it changes.
+    min_interval : int, default=100
+        Shortest interval.
+    max_interval : int, default=10000
+        Longest interval.
     """
 
     def __init__(

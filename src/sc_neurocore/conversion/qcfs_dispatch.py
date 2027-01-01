@@ -118,12 +118,14 @@ def qcfs_forward(
 
     Raises
     ------
-    ValueError
-        Step count, threshold or backend name invalid.
-    TypeError
-        Non-real activations.
     RuntimeError
         Selected runtime unavailable or a provider refused admitted input.
+
+    Notes
+    -----
+    A called function raises ``ValueError``: step count, threshold or backend name invalid.
+
+    A called function raises ``TypeError``: non-real activations.
     """
     steps, theta = checked_qcfs_parameters(steps, theta)
     values = qcfs_values(x, "x")
@@ -149,8 +151,10 @@ def qcfs_backward(
 
     Parameters
     ----------
-    x, upstream : array_like
-        Real activations and upstream gradients of one shape.
+    x : npt.ArrayLike
+        Real activations.
+    upstream : npt.ArrayLike
+        Gradients from the next layer, in the shape of ``x``.
     steps : int, default=8
         Simulation steps, ``1 <= steps <= 2**32 - 1``.
     theta : float, default=1.0
@@ -170,10 +174,12 @@ def qcfs_backward(
     ------
     ValueError
         Step count, threshold, backend name or shape mismatch.
-    TypeError
-        Non-real activations or gradients.
     RuntimeError
         Selected runtime unavailable or a provider refused admitted input.
+
+    Notes
+    -----
+    A called function raises ``TypeError``: non-real activations or gradients.
     """
     steps, theta = checked_qcfs_parameters(steps, theta)
     values = qcfs_values(x, "x")

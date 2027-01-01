@@ -161,8 +161,12 @@ class SpintronicDeviceConfig:
         Device technology.
     material : MaterialParams, default=field(default_factory=MaterialParams.cofeb_mgo)
         Material stack of the free layer.
-    width_nm, length_nm, thickness_nm : float
-        Free-layer dimensions in nanometres; each must be positive.
+    width_nm : float, default=80.0
+        Width of the free layer in nanometres, positive.
+    length_nm : float, default=200.0
+        Length of the free layer in nanometres, positive.
+    thickness_nm : float, default=1.2
+        Thickness of the free layer in nanometres, positive.
     switching_current_ua : float, default=50.0
         Write current in microamperes; must be positive.
     switching_time_ns : float, default=1.0
@@ -345,11 +349,18 @@ class VariabilityModel:
 
     Attributes
     ----------
-    width_sigma_pct, length_sigma_pct : float
-        Standard deviation of the width and the length, in per cent.
-    ku_sigma_pct, dmi_sigma_pct, damping_sigma_pct, ms_sigma_pct : float
-        Standard deviation of the anisotropy, the DMI strength, the damping
-        and the saturation magnetisation, in per cent.
+    width_sigma_pct : float, default=3.0
+        Standard deviation of the width in per cent.
+    length_sigma_pct : float, default=3.0
+        Standard deviation of the length in per cent.
+    ku_sigma_pct : float, default=5.0
+        Standard deviation of the anisotropy in per cent.
+    dmi_sigma_pct : float, default=8.0
+        Standard deviation of the DMI strength in per cent.
+    damping_sigma_pct : float, default=10.0
+        Standard deviation of the damping in per cent.
+    ms_sigma_pct : float, default=2.0
+        Standard deviation of the saturation magnetisation in per cent.
     """
 
     width_sigma_pct: float = 3.0
@@ -404,8 +415,10 @@ class SpintronicCell:
 
     Attributes
     ----------
-    row, col : int
-        Position of the cell in its array.
+    row : int
+        Row of the cell.
+    col : int
+        Column of the cell.
     device : SpintronicDeviceConfig
         The cell's own, possibly varied, device.
     state : int, default=0
@@ -571,8 +584,10 @@ class MappingResult:
 
     Attributes
     ----------
-    array_rows, array_cols : int
-        Dimensions of the array, those of the weight matrix.
+    array_rows : int
+        Rows of the array, as many as the weight matrix has.
+    array_cols : int
+        Columns of the array, as many as the weight matrix has.
     tech : SpintronicTech
         Technology of the array.
     total_area_um2 : float
@@ -711,10 +726,9 @@ class SpintronicMapper:
         float
             The fraction of passing trials, 1.0 for such weights.
 
-        Raises
-        ------
-        ZeroDivisionError
-            If ``n_trials`` is 0.
+        Notes
+        -----
+        A called function raises ``ZeroDivisionError`` if ``n_trials`` is 0.
         """
         passing = 0
         for _ in range(n_trials):
@@ -866,8 +880,10 @@ class SpintronicVerilogGenerator:
         ----------
         array_name : str
             Name of the module.
-        rows, cols : int
-            Defaults of the ``ROWS`` and ``COLS`` parameters.
+        rows : int
+            Default of the parameter ``ROWS``.
+        cols : int
+            Default of the parameter ``COLS``.
         tech : SpintronicTech
             Technology named in the header comment.
 
@@ -974,10 +990,10 @@ class RacetrackShiftRegister:
         data : np.ndarray[Any, Any]
             The bits to store, converted to int8.
 
-        Raises
-        ------
-        ValueError
-            If the bits to store hold something else than zeros and ones.
+        Notes
+        -----
+        A called function raises ``ValueError`` if the bits to store hold something else than zeros
+        and ones.
         """
         stored = as_bit_array(data[: self.n_positions], "data", allow_empty=True)
         self.bits = stored.astype(np.int8)
@@ -1489,8 +1505,10 @@ class DefectEntry:
 
     Attributes
     ----------
-    row, col : int
-        Position of the cell.
+    row : int
+        Row of the cell.
+    col : int
+        Column of the cell.
     defect_type : str
         Kind of defect, free text; the module uses no list of kinds.
     """
@@ -1520,8 +1538,10 @@ class DefectMap:
 
         Parameters
         ----------
-        row, col : int
-            Position of the cell.
+        row : int
+            Row of the cell.
+        col : int
+            Column of the cell.
         defect_type : str
             Kind of defect, free text.
         """
@@ -1566,8 +1586,10 @@ class DefectMap:
 
         Parameters
         ----------
-        row, col : int
-            Position of the cell.
+        row : int
+            Row of the cell.
+        col : int
+            Column of the cell.
 
         Returns
         -------
@@ -1581,8 +1603,10 @@ class DefectMap:
 
         Parameters
         ----------
-        row, col : int
-            Position of the cell.
+        row : int
+            Row of the cell.
+        col : int
+            Column of the cell.
 
         Returns
         -------
@@ -1602,8 +1626,12 @@ class MuMax3Result:
 
     Attributes
     ----------
-    final_mx, final_my, final_mz : float
-        Average reduced magnetisation components of the last table row.
+    final_mx : float, default=0.0
+        Mean reduced magnetisation along x in the last row of the table.
+    final_my : float, default=0.0
+        Mean reduced magnetisation along y in the last row of the table.
+    final_mz : float, default=0.0
+        Mean reduced magnetisation along z in the last row of the table.
     switched : bool, default=False
         Whether the last row's z component is negative.
     energy_j : float, default=0.0

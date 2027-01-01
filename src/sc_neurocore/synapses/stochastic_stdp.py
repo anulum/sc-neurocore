@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Stochastic synapse with spike-timing-dependent plasticity
@@ -32,8 +32,17 @@ class StochasticSTDPSynapse(BitstreamSynapse):
     longer consume random draws. Saturation limits the linear drift at bounds.
     Asymmetry ratio from Bi & Poo, J. Neurosci. 18(24), 1998.
 
-    Example
-    -------
+    Attributes
+    ----------
+    learning_rate : float, default=STDP_LEARNING_RATE
+        Step of a weight, as a share of its range.
+    window_size : int, default=STDP_WINDOW_SIZE
+        Number of steps in which an input spike counts.
+    ltd_ratio : float, default=STDP_LTD_RATIO
+        Size of a depression compared with a potentiation.
+
+    Examples
+    --------
     >>> syn = StochasticSTDPSynapse(w_min=0.0, w_max=1.0, w=0.5, length=64)
     >>> for _ in range(100):
     ...     _ = syn.process_step(pre_bit=1, post_bit=1)  # correlated activity → LTP

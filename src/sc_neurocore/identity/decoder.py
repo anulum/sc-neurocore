@@ -36,7 +36,6 @@ class StateDecoder:
     """
 
     def __init__(self, substrate: IdentitySubstrate) -> None:
-        """Initialise the decoder around ``substrate``."""
         self.substrate = substrate
 
     def _recent_trains(self, n_neurons: int = 50, window: int = 1000) -> list[np.ndarray[Any, Any]]:

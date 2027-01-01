@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Quantum-annealing analysis and metrics
@@ -54,7 +54,22 @@ def _state(sample: Mapping[int, int], n_qubits: int) -> int:
 
 
 class EnergyLandscape:
-    """Compute energy statistics and spectral gaps for an Ising model."""
+    """Compute energy statistics and spectral gaps for an Ising model.
+
+    Parameters
+    ----------
+    backend : BackendChoice, default="auto"
+        Implementation that computes the energies; "auto" takes the best one that is there.
+    random_sample_count : int, default=10000
+        Number of spin states that are drawn when a model is too large to visit all of them.
+    seed : int, default=42
+        Seed of the random numbers, an integer.
+
+    Raises
+    ------
+    ValueError
+        If ``random_sample_count`` is not a positive integer, or ``seed`` is no integer.
+    """
 
     def __init__(
         self,
@@ -63,7 +78,6 @@ class EnergyLandscape:
         random_sample_count: int = 10_000,
         seed: int = 42,
     ) -> None:
-        """Configure deterministic large-model sampling and backend choice."""
         self._backend = validate_backend_choice(backend)
         if (
             isinstance(random_sample_count, bool)

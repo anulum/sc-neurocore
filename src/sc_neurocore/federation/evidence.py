@@ -90,20 +90,20 @@ def _require_source_recheck(bit_exact: bool, freshness: Freshness | None) -> Non
 class ScInferenceResult:
     """A path-free stochastic-computing inference result.
 
-    Parameters
+    Attributes
     ----------
-    active_backend
+    active_backend : str
         The accelerated backend that produced the result (e.g. ``"rust"``).
-    reference_backend
+    reference_backend : str
         The bit-true reference backend (the NumPy floor).
-    max_abs_error
+    max_abs_error : float
         Maximum absolute difference between the active and reference outputs for
         the fixed seed; ``0.0`` means bit-identical.
-    bitstream_length
+    bitstream_length : int
         The stochastic bitstream length used.
-    input_digest
+    input_digest : str
         SHA-256 of the weights/inputs/seed.
-    result_digest
+    result_digest : str
         SHA-256 of the output firing rates.
 
     Raises
@@ -141,20 +141,22 @@ class FpgaDeploymentResult:
 
     Target device identity and synthesis reports do not attest physical execution.
 
-    Parameters
+    Attributes
     ----------
-    device
+    device : str
         The target device (e.g. ``"xc7z020-1clg400"``).
-    cosim_bit_exact
+    cosim_bit_exact : bool
         Whether the synthesised RTL co-simulation matched the Q8.8 fixed-point
         reference bit-for-bit.
-    lut_used, ff_used
+    lut_used : int
         Look-up tables and flip-flops consumed by the synthesised design.
-    worst_negative_slack_ns
+    ff_used : int
+        Look-up tables and flip-flops consumed by the synthesised design.
+    worst_negative_slack_ns : float
         Worst negative slack at the target clock; ``>= 0`` means timing closed.
-    clock_mhz
+    clock_mhz : float
         The synthesis target clock frequency, in MHz.
-    result_digest
+    result_digest : str
         SHA-256 of the bitstream / synthesis report.
 
     Raises
@@ -211,8 +213,10 @@ def sc_inference_evidence(
         Opaque identity of the operator/tenant.
     studio_version : str
         Version of the SC-NeuroCore studio that produced the result.
-    started, ended
-        ISO-8601 start/end timestamps (passed in; no hidden clock).
+    started : str
+        Start as an ISO 8601 time; no clock is read here.
+    ended : str
+        End as an ISO 8601 time; no clock is read here.
     host : str | None, default=None
         Optional host descriptor the run executed on.
     freshness : Freshness | None, default=None
@@ -227,10 +231,10 @@ def sc_inference_evidence(
         to the NumPy floor. The comparison establishes implementation parity,
         without physical or independent scientific validation of the model.
 
-    Raises
-    ------
-    ValueError
-        If a bit-identical result lacks a verified-at-source re-check.
+    Notes
+    -----
+    A called function raises ``ValueError`` if a bit-identical result lacks a verified-at-source
+    re-check.
     """
     bit_identical = result.max_abs_error == 0.0
     _require_source_recheck(bit_identical, freshness)
@@ -292,8 +296,10 @@ def fpga_deployment_evidence(
         Opaque identity of the operator/tenant.
     studio_version : str
         Version of the SC-NeuroCore studio that produced the result.
-    started, ended
-        ISO-8601 start/end timestamps (passed in; no hidden clock).
+    started : str
+        Start as an ISO 8601 time; no clock is read here.
+    ended : str
+        End as an ISO 8601 time; no clock is read here.
     host : str | None, default=None
         Optional host descriptor the synthesis ran on.
     freshness : Freshness | None, default=None
@@ -305,10 +311,10 @@ def fpga_deployment_evidence(
     EvidenceBundle
         A ``measured`` bundle on the ``simulator`` substrate, without a board claim.
 
-    Raises
-    ------
-    ValueError
-        If a bit-exact co-simulation lacks a verified-at-source re-check.
+    Notes
+    -----
+    A called function raises ``ValueError`` if a bit-exact co-simulation lacks a verified-at-source
+    re-check.
     """
     _require_source_recheck(result.cosim_bit_exact, freshness)
     entity = ProvEntity(

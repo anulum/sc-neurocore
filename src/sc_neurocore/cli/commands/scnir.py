@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SC-NIR document command
@@ -62,6 +62,11 @@ def run_scnir(args: argparse.Namespace) -> int:
     -------
     int
         Zero on success, otherwise one for invalid input or evidence.
+
+    Raises
+    ------
+    ValueError
+        If the document is no JSON object.
     """
     from sc_neurocore.ir import (
         SCNIRConversionConfig,

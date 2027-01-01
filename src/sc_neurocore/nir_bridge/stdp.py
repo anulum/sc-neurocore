@@ -48,16 +48,18 @@ __all__ = ["QuantisedSTDP", "STDPRule", "stdp_tick"]
 class STDPRule:
     """Pair STDP with exponential traces on one connection.
 
-    Parameters
+    Attributes
     ----------
-    a_plus : float
+    a_plus : float, default=0.01
         Potentiation amplitude per post spike, times the pre trace; at least 0.
-    a_minus : float
+    a_minus : float, default=0.012
         Depression amplitude per pre spike, times the post trace; at least 0.
-    tau : float
+    tau : float, default=20.0
         Trace time constant in ticks; positive.
-    w_min, w_max : float
-        Weight bounds, ``w_min <= w_max``.
+    w_min : float, default=0.0
+        Lowest weight.
+    w_max : float, default=1.0
+        Highest weight, not below the lowest.
 
     Raises
     ------
@@ -92,8 +94,10 @@ class STDPRule:
 
         Parameters
         ----------
-        data_width, fraction : int
-            The network's fixed-point format.
+        data_width : int
+            Width of the words of the network.
+        fraction : int
+            Fractional bits of these words.
 
         Returns
         -------
@@ -144,14 +148,18 @@ class STDPRule:
 class QuantisedSTDP:
     """An :class:`STDPRule` as the words the hardware holds.
 
-    Parameters
+    Attributes
     ----------
     decay : int
         ``round(exp(-1/tau) * 2**fraction)``.
-    a_plus, a_minus : int
-        The amplitudes as words.
-    w_min, w_max : int
-        The weight bounds as words.
+    a_plus : int
+        Amplitude of the potentiation as a word.
+    a_minus : int
+        Amplitude of the depression as a word.
+    w_min : int
+        Lowest weight as a word.
+    w_max : int
+        Highest weight as a word.
     one : int
         ``2**fraction``, a spike's contribution to a trace.
     fraction : int
@@ -187,10 +195,14 @@ def stdp_tick(
         Weight words, ``weights[j][i]`` for target ``j`` and source ``i``.
     mask : Sequence[Sequence[bool]]
         Which entries are synapses (non-zero at the start).
-    pre_trace, post_trace : sequence of int
-        Trace words before this tick.
-    pre_spikes, post_spikes : sequence of int
-        This tick's spikes (0 or 1) of the source and target neurons.
+    pre_trace : Sequence[int]
+        Trace words of the source neurons before this tick.
+    post_trace : Sequence[int]
+        Trace words of the target neurons before this tick.
+    pre_spikes : Sequence[int]
+        Spikes of the source neurons in this tick, 0 or 1.
+    post_spikes : Sequence[int]
+        Spikes of the target neurons in this tick, 0 or 1.
     rule : QuantisedSTDP
         The rule's words.
 

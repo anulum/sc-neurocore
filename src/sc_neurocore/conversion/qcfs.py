@@ -38,16 +38,20 @@ class QCFSActivation(nn.Module):
     Parameters
     ----------
     T : int, default=8
-        Number of simulation timesteps, ``1 <= T <= 2**32 - 1``: the step
-        domain every native counterpart shares.
+        Number of simulation timesteps, ``1 <= T <= 2**32 - 1``: the step domain every native
+        counterpart shares.
     theta : float, default=1.0
         Firing threshold (default 1.0).
     learn_theta : bool, default=False
         Make threshold trainable (default False).
+
+    Raises
+    ------
+    ValueError
+        If ``T`` is no integer from 1 to ``2**32 - 1``, or ``theta`` is not positive and finite.
     """
 
     def __init__(self, T: int = 8, theta: float = 1.0, learn_theta: bool = False) -> None:
-        """Create a positive finite threshold and positive integer rate grid."""
         super().__init__()
         if type(T) is not int or not 1 <= T <= QCFS_STEP_LIMIT:
             raise ValueError("QCFS T must be a positive integer no larger than 2**32 - 1")
@@ -76,6 +80,11 @@ class QCFSActivation(nn.Module):
             The two clipping endpoints use zero input derivative. Saturated values
             have zero input derivative, and upper saturation differentiates to
             one with respect to the learned threshold.
+
+        Raises
+        ------
+        ValueError
+            If the threshold is not positive and finite any more.
         """
         if not bool(torch.isfinite(self.theta) & (self.theta > 0)):
             raise ValueError("QCFS theta must be finite and positive")

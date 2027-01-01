@@ -73,6 +73,18 @@ class VerificationResult:
 def _steps(spikes: np.ndarray[Any, Any], *neuron_ids: int) -> int:
     """Return the trace length after checking the raster's shape and the neuron ids.
 
+    Parameters
+    ----------
+    spikes : np.ndarray[Any, Any]
+        Shape (T, N).
+    *neuron_ids : int
+        Numbers of the neurons that are asked about.
+
+    Returns
+    -------
+    int
+        The number of time steps.
+
     Raises
     ------
     ValueError
@@ -177,6 +189,11 @@ def mutual_exclusion(
         Shape (T, N).
     neuron_set : list[int]
         Neuron IDs that should never co-fire.
+
+    Returns
+    -------
+    VerificationResult
+        ``VIOLATED`` with the first step at which two of them fire, otherwise ``VERIFIED``.
     """
     T = _steps(spikes, *neuron_set)
     for t in range(T):
@@ -215,12 +232,19 @@ def rate_bound(
     spikes : np.ndarray[Any, Any]
         Shape (T, N).
     neuron_id : int
+        Number of the neuron.
     max_rate : float
         Maximum allowed firing rate (spikes per step).
     window_size : int
         Sliding window size in timesteps, at least 1. When the trace is shorter than one window, the bound is
         ``VIOLATED`` if the whole trace already exceeds it (every window holding the trace would too) and
         ``UNKNOWN`` otherwise.
+
+    Returns
+    -------
+    VerificationResult
+        ``VIOLATED`` with the first window above the bound, ``UNKNOWN`` for a short trace, otherwise
+        ``VERIFIED``.
     """
     T = _steps(spikes, neuron_id)
     _window(window_size)
@@ -271,8 +295,14 @@ def refractory_guarantee(
     spikes : np.ndarray[Any, Any]
         Shape (T, N).
     neuron_id : int
+        Number of the neuron.
     min_gap : int
         Minimum required gap between consecutive spikes (timesteps).
+
+    Returns
+    -------
+    VerificationResult
+        ``VIOLATED`` with the first pair of spikes that is too close, otherwise ``VERIFIED``.
     """
     T = _steps(spikes, neuron_id)
     spike_times = np.where(spikes[:, neuron_id] > 0)[0]
@@ -315,7 +345,10 @@ def causal_order(
     ----------
     spikes : np.ndarray[Any, Any]
         Shape (T, N).
-    neuron_a, neuron_b : int
+    neuron_a : int
+        Number of the neuron that has to fire first.
+    neuron_b : int
+        Number of the neuron that follows.
     max_delay : int
         Largest allowed lag of B behind A, non-negative.
 
@@ -325,6 +358,11 @@ def causal_order(
         ``VIOLATED`` when a B spike's whole window ``[t - max_delay, t)`` lies inside the trace without an A spike;
         otherwise ``UNKNOWN`` when a B spike's window starts before ``t = 0`` and its recorded part holds no A spike
         (the cause may precede the recording); otherwise ``VERIFIED``.
+
+    Raises
+    ------
+    ValueError
+        If ``max_delay`` is negative.
     """
     T = _steps(spikes, neuron_a, neuron_b)
     if max_delay < 0:
@@ -385,10 +423,18 @@ def bounded_activity(
     spikes : np.ndarray[Any, Any]
         Shape (T, N).
     neuron_set : list[int]
+        Numbers of the neurons that are counted together.
     window_size : int
         Window size in timesteps, at least 1; a trace shorter than one window is judged as in
         :func:`rate_bound`.
     max_total_spikes : int
+        Largest number of spikes in one window.
+
+    Returns
+    -------
+    VerificationResult
+        ``VIOLATED`` with the first window above the bound, ``UNKNOWN`` for a short trace, otherwise
+        ``VERIFIED``.
     """
     T = _steps(spikes, *neuron_set)
     _window(window_size)

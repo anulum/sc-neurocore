@@ -72,10 +72,14 @@ class STDPParams:
 
     Attributes
     ----------
-    tau_plus, tau_minus : float
-        Potentiation and depression time constants in milliseconds.
-    a_plus, a_minus : float
-        Potentiation and depression amplitudes.
+    tau_plus : float, default=20.0
+        Time constant of the potentiation in milliseconds.
+    tau_minus : float, default=20.0
+        Time constant of the depression in milliseconds.
+    a_plus : float, default=0.01
+        Amplitude of the potentiation.
+    a_minus : float, default=0.012
+        Amplitude of the depression.
     lr : float, default=0.01
         Learning rate.
     """
@@ -595,10 +599,9 @@ class RuleEvolver:
         Tuple[PlasticityRuleSet, PlasticityRuleSet]
             The fittest and the second fittest of the four.
 
-        Raises
-        ------
-        ValueError
-            If the population has fewer than four members.
+        Notes
+        -----
+        A called function raises ``ValueError`` if the population has fewer than four members.
         """
         candidates = self.rng.choice(len(self.population), size=4, replace=False)
         sorted_c = sorted(candidates, key=lambda i: self.population[i].fitness, reverse=True)
@@ -612,8 +615,10 @@ class RuleEvolver:
 
         Parameters
         ----------
-        p1, p2 : PlasticityRuleSet
-            The parents.
+        p1 : PlasticityRuleSet
+            The first parent.
+        p2 : PlasticityRuleSet
+            The second parent.
 
         Returns
         -------
@@ -734,8 +739,12 @@ class NeuromodulatorState:
 
         Parameters
         ----------
-        novelty, surprise, gci : float
-            The current metrics.
+        novelty : float
+            Present novelty.
+        surprise : float
+            Present surprise.
+        gci : float
+            Present coherence index.
         """
         self.levels[NeuromodulatorType.DOPAMINE] += 0.1 * (surprise - 0.5) - self.decay_rate
         self.levels[NeuromodulatorType.SEROTONIN] += 0.05 * (gci - 0.5) - self.decay_rate
@@ -1074,6 +1083,11 @@ class EWCProtection:
     def penalty(self, rules: PlasticityRuleSet) -> float:
         """Compute EWC penalty for deviating from anchor.
 
+        Parameters
+        ----------
+        rules : PlasticityRuleSet
+            The present rules.
+
         Returns
         -------
         float
@@ -1176,8 +1190,10 @@ class MetaLearningRate:
     ----------
     meta_lr : float, default=0.01
         The current rate.
-    min_meta_lr, max_meta_lr : float
-        Its limits.
+    min_meta_lr : float, default=0.0001
+        Lowest learning rate.
+    max_meta_lr : float, default=0.5
+        Highest learning rate.
     improvement_history : List[float], default=field(default_factory=list)
         Every reported fitness change.
     """

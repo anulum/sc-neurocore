@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Quantum and classical annealing solvers
@@ -52,7 +52,26 @@ def _spin_sequence(name: str, value: object, size: int) -> list[int]:
 
 
 class SimulatedAnnealer:
-    """Metropolis simulated annealer with explicit backend selection."""
+    """Metropolis simulated annealer with explicit backend selection.
+
+    Parameters
+    ----------
+    n_sweeps : int, default=1000
+        Number of sweeps over all spins, positive.
+    beta_start : float, default=0.1
+        Inverse temperature at the start, positive.
+    beta_end : float, default=10.0
+        Inverse temperature at the end, not below the one at the start.
+    seed : int, default=42
+        Seed of the random numbers, an integer.
+    backend : BackendChoice, default="auto"
+        Implementation that anneals; "auto" takes the best one that is there.
+
+    Raises
+    ------
+    ValueError
+        If ``beta_end`` is below ``beta_start``, or ``seed`` is no integer.
+    """
 
     def __init__(
         self,
@@ -63,7 +82,6 @@ class SimulatedAnnealer:
         *,
         backend: BackendChoice = "auto",
     ) -> None:
-        """Configure a deterministic annealer."""
         self._n_sweeps = positive_int("n_sweeps", n_sweeps)
         self._beta_start = positive_real("beta_start", beta_start)
         self._beta_end = positive_real("beta_end", beta_end)
@@ -199,7 +217,17 @@ class SimulatedAnnealer:
 
 
 class DWaveInterface:
-    """Submit validated Ising models to D-Wave or use a local fallback."""
+    """Submit validated Ising models to D-Wave or use a local fallback.
+
+    Parameters
+    ----------
+    chain_strength : float, default=_DEFAULT_CHAIN_STRENGTH
+        Coupling that holds the qubits of a chain together, positive.
+    num_reads : int, default=_DEFAULT_NUM_READS
+        Number of samples of one request, positive.
+    annealing_time_us : float, default=_DEFAULT_ANNEALING_TIME_US
+        Duration of one anneal in microseconds, positive.
+    """
 
     def __init__(
         self,
@@ -207,7 +235,6 @@ class DWaveInterface:
         num_reads: int = _DEFAULT_NUM_READS,
         annealing_time_us: float = _DEFAULT_ANNEALING_TIME_US,
     ) -> None:
-        """Configure QPU sampling parameters."""
         self._chain_strength = positive_real("chain_strength", chain_strength)
         self._num_reads = positive_int("num_reads", num_reads)
         self._annealing_time_us = positive_real("annealing_time_us", annealing_time_us)

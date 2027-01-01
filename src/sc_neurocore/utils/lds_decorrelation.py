@@ -58,6 +58,11 @@ def generate_decorrelated_bitstreams(
     -------
     np.ndarray[Any, Any]
         Shape (*probabilities.shape, length), dtype uint8.
+
+    Raises
+    ------
+    ValueError
+        If the method is unknown.
     """
     probs = np.asarray(probabilities, dtype=np.float64)
     flat_probs = probs.flatten()

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — GPU/CPU dual-path array module for SC-NeuroCore
@@ -169,16 +169,18 @@ def _numpy_popcount(packed: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
 
 
 def gpu_pack_bitstream(bits: BackendArray) -> BackendArray:
-    """
-    Pack uint8 {0,1} array into uint64 words.
+    """Pack uint8 {0,1} array into uint64 words.
 
     Works on both CuPy and NumPy arrays.
 
-    Args:
-        bits: Shape ``(N,)`` or ``(B, N)`` of uint8.
+    Parameters
+    ----------
+    bits : BackendArray
+        Shape ``(N,)`` or ``(B, N)`` of uint8.
 
     Returns
     -------
+    BackendArray
         Packed uint64 array, shape ``(ceil(N/64),)`` or ``(B, ceil(N/64))``.
 
     Raises
@@ -261,15 +263,18 @@ def gpu_vec_mac(
     packed_weights: BackendArray,
     packed_inputs: BackendArray,
 ) -> BackendArray:
-    """
-    GPU-accelerated multiply-accumulate for a dense SC layer.
+    """Multiply and accumulate the streams of a dense SC layer on the GPU.
 
-    Args:
-        packed_weights: ``(n_neurons, n_inputs, n_words)`` uint64
-        packed_inputs:  ``(n_inputs, n_words)`` uint64
+    Parameters
+    ----------
+    packed_weights : BackendArray
+        ``(n_neurons, n_inputs, n_words)`` uint64.
+    packed_inputs : BackendArray
+        ``(n_inputs, n_words)`` uint64.
 
     Returns
     -------
+    BackendArray
         ``(n_neurons,)`` total bit counts (= SC dot products).
     """
     if _gpu_enabled():  # pragma: no cover

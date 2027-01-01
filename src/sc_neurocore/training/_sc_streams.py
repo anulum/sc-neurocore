@@ -126,8 +126,10 @@ def lfsr_phases_are_independent(first: int, second: int, polynomial: str) -> boo
 
     Parameters
     ----------
-    first, second : int
-        States the two streams start from.
+    first : int
+        State that the first stream starts from.
+    second : int
+        State that the second stream starts from.
     polynomial : str
         Feedback polynomial of the register.
 
@@ -159,8 +161,10 @@ def generated_lfsr_seeds_are_independent(first: int, second: int) -> bool:
 
     Parameters
     ----------
-    first, second : int
-        Non-zero sixteen-bit seeds of the two registers.
+    first : int
+        Seed of the first register, 16 bits and not zero.
+    second : int
+        Seed of the second register, 16 bits and not zero.
 
     Returns
     -------
@@ -182,8 +186,10 @@ def paired_seeds(
 
     Parameters
     ----------
-    input_seed, weight_seed : int
-        Seeds of the first product.
+    input_seed : int
+        Seed of the input of the first product.
+    weight_seed : int
+        Seed of the weight of the first product.
     generator : SCGenerator
         Name of the generator.
     polynomial : str | None
@@ -301,8 +307,10 @@ def sample_pair(
 
     Parameters
     ----------
-    input_probability, weight_probability : float
-        Probability of a one in each stream.
+    input_probability : float
+        Probability of a one in the stream of the input.
+    weight_probability : float
+        Probability of a one in the stream of the weight.
     both_probability : float
         Probability that both streams are one in the same cycle.
     length : int

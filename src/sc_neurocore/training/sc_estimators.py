@@ -63,9 +63,11 @@ class DifferentiableSCConfig:
     estimator : SCEstimator, default="pathwise_relaxation"
         One of "pathwise_relaxation", "straight_through", "score_function".
         Gradient estimator the training step uses.
-    input_seed, weight_seed : int
-        Seeds of the two sources of a product. They must start the generator in two
-        states whose streams multiply correctly.
+    input_seed : int, default=1
+        Seed of the source of the input.
+    weight_seed : int, default=2
+        Seed of the source of the weight. Both must start the generator in two states whose streams
+        multiply correctly.
     correlation : float, default=0.0
         Pearson correlation asked between the two streams of a product, from -1 to 1.
         Two streams of given rates reach only a part of that range; beyond it the
@@ -224,13 +226,16 @@ class SampledSCProduct:
     ----------
     value : torch.Tensor
         Product decoded from the streams.
-    input_sample, weight_sample : SCBitstreamSample
-        Streams of the two operands, one pair for each product, in the shape of the
-        product.
+    input_sample : SCBitstreamSample
+        Streams of the input, one for each product, in the shape of the product.
+    weight_sample : SCBitstreamSample
+        Streams of the weight, one for each product, in the shape of the product.
     product_bits : torch.Tensor
         Streams of the product.
-    input_statistics, weight_statistics : SCBitstreamStatistics
-        Evidence about the streams of each operand.
+    input_statistics : SCBitstreamStatistics
+        Evidence about the streams of the input.
+    weight_statistics : SCBitstreamStatistics
+        Evidence about the streams of the weight.
     """
 
     value: torch.Tensor
@@ -264,8 +269,10 @@ def bernoulli_product_expectation(
 
     Parameters
     ----------
-    input_probability, weight_probability : torch.Tensor
-        Rates of the two streams, from 0 to 1 and broadcast-compatible.
+    input_probability : torch.Tensor
+        Rate of the stream of the input, from 0 to 1.
+    weight_probability : torch.Tensor
+        Rate of the stream of the weight, from 0 to 1, broadcast with the input.
     correlation : torch.Tensor | float
         Pearson correlation of the two streams, one number from -1 to 1.
 
@@ -305,8 +312,10 @@ def expected_sc_product(
 
     Parameters
     ----------
-    input_value, weight_value : torch.Tensor
-        Operands in the range of the encoding, broadcast-compatible.
+    input_value : torch.Tensor
+        Input in the range of the encoding.
+    weight_value : torch.Tensor
+        Weight in the range of the encoding, broadcast with the input.
     encoding : SCEncoding
         One of "unipolar", "bipolar".
         Range of the values.
@@ -319,10 +328,10 @@ def expected_sc_product(
         Expected product, differentiable in the operands and in a tensor
         ``correlation``.
 
-    Raises
-    ------
-    ValueError
-        If an operand is empty, holds a value that is not finite, or leaves the range.
+    Notes
+    -----
+    A called function raises ``ValueError`` if an operand is empty, holds a value that is not
+    finite, or leaves the range.
     """
     lower = 0.0 if encoding == "unipolar" else -1.0
     _require_domain(f"{encoding} input_value", input_value, lower, 1.0)
@@ -487,8 +496,10 @@ def relaxed_sc_multiply(
 
     Parameters
     ----------
-    input_value, weight_value : torch.Tensor
-        Operands in the range of ``config.encoding``, broadcast-compatible.
+    input_value : torch.Tensor
+        Input in the range of ``config.encoding``.
+    weight_value : torch.Tensor
+        Weight in the range of ``config.encoding``, broadcast with the input.
     config : DifferentiableSCConfig
         Encoding and correlation of the streams.
 
@@ -497,10 +508,10 @@ def relaxed_sc_multiply(
     RelaxedSCProduct
         Expected product with the settings it was computed under.
 
-    Raises
-    ------
-    ValueError
-        If the shapes do not broadcast or an operand leaves its range.
+    Notes
+    -----
+    A called function raises ``ValueError`` if the shapes do not broadcast or an operand leaves its
+    range.
     """
     _require_broadcastable(input_value, weight_value)
     return RelaxedSCProduct(
@@ -527,8 +538,10 @@ def sampled_sc_multiply(
 
     Parameters
     ----------
-    input_value, weight_value : torch.Tensor
-        Operands in the range of ``config.encoding``, broadcast-compatible.
+    input_value : torch.Tensor
+        Input in the range of ``config.encoding``.
+    weight_value : torch.Tensor
+        Weight in the range of ``config.encoding``, broadcast with the input.
     config : DifferentiableSCConfig
         Length, encoding, generator, seeds and correlation of the streams.
 
@@ -537,11 +550,10 @@ def sampled_sc_multiply(
     SampledSCProduct
         Decoded product, the streams of both operands and evidence about them.
 
-    Raises
-    ------
-    ValueError
-        If the shapes do not broadcast, an operand leaves its range, or the streams
-        have fewer than two cycles.
+    Notes
+    -----
+    A called function raises ``ValueError`` if the shapes do not broadcast, an operand leaves its
+    range, or the streams have fewer than two cycles.
     """
     _require_broadcastable(input_value, weight_value)
     input_probabilities, weight_probabilities = torch.broadcast_tensors(
@@ -601,8 +613,10 @@ def finite_difference_gradients(
 
     Parameters
     ----------
-    input_value, weight_value : float
-        Operands; both stay in their range when ``epsilon`` is added or taken away.
+    input_value : float
+        Input, which stays in its range when ``epsilon`` is added or taken away.
+    weight_value : float
+        Weight, which stays in its range when ``epsilon`` is added or taken away.
     config : DifferentiableSCConfig
         Encoding and correlation of the streams.
     epsilon : float, default=0.0001

@@ -142,6 +142,13 @@ def compare_power_frontier(sweep_path: Path, campaign_path: Path) -> dict[str, o
         the fixed-point reference, and the undominated stochastic indices.
         Across instrument captures, any reused programming image digest
         must refer to the same wrapper RTL.
+
+    Raises
+    ------
+    ValueError
+        If the campaign has another version or belongs to another sweep, there is not exactly one
+        capture for each passing point, the binary reference did not pass, or the points differ in
+        their setup or share an acquisition.
     """
     sweep_bytes, campaign_bytes = sweep_path.read_bytes(), campaign_path.read_bytes()
     sweep = _object(json.loads(sweep_bytes), "sweep")

@@ -193,10 +193,10 @@ def scale_free(n: int, m: int, weight: float, seed: int = 42) -> CSR:
     CSR
         CSR ``(indptr, indices, data)`` arrays for the symmetric adjacency.
 
-    Raises
-    ------
-    ValueError
-        If ``n``, ``m``, or ``weight`` falls outside the Barabasi-Albert domain.
+    Notes
+    -----
+    A called function raises ``ValueError`` if ``n``, ``m``, or ``weight`` falls outside the
+    Barabasi-Albert domain.
     """
     n, m, weight = _validate_scale_free_parameters(n, m, weight)
     rng = np.random.default_rng(seed)
@@ -285,8 +285,10 @@ def grid_topology(rows_count: int, cols_count: int, radius: int, weight: float) 
 
     Parameters
     ----------
-    rows_count, cols_count : int
-        Lattice shape.
+    rows_count : int
+        Rows of the lattice.
+    cols_count : int
+        Columns of the lattice.
     radius : int
         Chebyshev radius; 0 gives no connections.
     weight : float

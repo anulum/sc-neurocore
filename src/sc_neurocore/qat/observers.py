@@ -102,8 +102,10 @@ def fake_quantize(
     ----------
     x : torch.Tensor
         Tensor to fake-quantise.
-    scale, zero_point : torch.Tensor
-        Quantiser parameters, broadcastable to ``x``.
+    scale : torch.Tensor
+        Step of the grid, broadcast to the shape of ``x``.
+    zero_point : torch.Tensor
+        Code of the value 0, broadcast to the shape of ``x``.
     n_bits : int
         Quantiser bit width from 2 to 24.
     unsigned : bool
@@ -136,21 +138,22 @@ class MinMaxObserver(nn.Module):
     symmetric : bool, default=True
         Use a symmetric (zero-centred) mapping — the default for weights.
     unsigned : bool, default=False
-        Target an unsigned integer grid (e.g. non-negative activations). Together with
-        ``symmetric`` the grid starts at zero, and a negative value in the range is
-        refused.
+        Target an unsigned integer grid (e.g. non-negative activations). Together with ``symmetric``
+        the grid starts at zero, and a negative value in the range is refused.
     eps : float, default=1e-08
         Smallest width of a range; it keeps the scale of a tensor of zeros above zero.
 
     Attributes
     ----------
-    min_val, max_val : torch.Tensor
-        The range observed so far.
+    min_val : torch.Tensor
+        Smallest value so far.
+    max_val : torch.Tensor
+        Largest value so far.
 
-    Raises
-    ------
-    ValueError
-        If the bit width is outside 2 to 24, or if ``eps`` is not positive and finite.
+    Notes
+    -----
+    A called function raises ``ValueError`` if the bit width is outside 2 to 24, or if ``eps`` is
+    not positive and finite.
     """
 
     min_val: torch.Tensor
@@ -164,7 +167,6 @@ class MinMaxObserver(nn.Module):
         unsigned: bool = False,
         eps: float = 1e-8,
     ) -> None:
-        """Check the grid and start with an empty range."""
         super().__init__()
         integer_bounds(n_bits, unsigned=unsigned)
         self.n_bits = n_bits
@@ -187,10 +189,10 @@ class MinMaxObserver(nn.Module):
         torch.Tensor
             ``x`` unchanged, so the observer can be dropped into a forward pass.
 
-        Raises
-        ------
-        ValueError
-            If ``x`` is empty or holds a value that is not finite.
+        Notes
+        -----
+        A called function raises ``ValueError`` if ``x`` is empty or holds a value that is not
+        finite.
         """
         observed = _checked(x)
         self.min_val = torch.minimum(self.min_val, observed.min())
@@ -209,8 +211,11 @@ class MinMaxObserver(nn.Module):
         ------
         RuntimeError
             If no tensor has been observed yet.
-        ValueError
-            If a symmetric unsigned grid would have to hold negative values.
+
+        Notes
+        -----
+        A called function raises ``ValueError`` if a symmetric unsigned grid would have to hold
+        negative values.
         """
         if bool(self.min_val > self.max_val):
             raise RuntimeError("MinMaxObserver.calculate_qparams called before any observation")
@@ -236,10 +241,9 @@ class MinMaxObserver(nn.Module):
         torch.Tensor
             ``x`` on the integer grid, in its own units.
 
-        Raises
-        ------
-        RuntimeError
-            If no tensor has been observed yet.
+        Notes
+        -----
+        A called function raises ``RuntimeError`` if no tensor has been observed yet.
         """
         scale, zero_point = self.calculate_qparams()
         return fake_quantize(x, scale, zero_point, n_bits=self.n_bits, unsigned=self.unsigned)
@@ -262,20 +266,22 @@ class PerChannelMinMaxObserver(nn.Module):
     symmetric : bool, default=True
         Use a symmetric (zero-centred) mapping — the default for weights.
     unsigned : bool, default=False
-        Target an unsigned integer grid. Together with ``symmetric`` the grid starts at
-        zero, and a negative value in the range is refused.
+        Target an unsigned integer grid. Together with ``symmetric`` the grid starts at zero, and a
+        negative value in the range is refused.
     eps : float, default=1e-08
         Smallest width of a range; it keeps the scale of a channel of zeros above zero.
 
     Attributes
     ----------
-    min_vals, max_vals : torch.Tensor
-        The range of each channel observed so far; empty before the first tensor.
+    min_vals : torch.Tensor
+        Smallest value of each channel so far; empty before the first tensor.
+    max_vals : torch.Tensor
+        Largest value of each channel so far; empty before the first tensor.
 
-    Raises
-    ------
-    ValueError
-        If the bit width is outside 2 to 24, or if ``eps`` is not positive and finite.
+    Notes
+    -----
+    A called function raises ``ValueError`` if the bit width is outside 2 to 24, or if ``eps`` is
+    not positive and finite.
     """
 
     min_vals: torch.Tensor
@@ -290,7 +296,6 @@ class PerChannelMinMaxObserver(nn.Module):
         unsigned: bool = False,
         eps: float = 1e-8,
     ) -> None:
-        """Check the grid and start with an empty range."""
         super().__init__()
         integer_bounds(n_bits, unsigned=unsigned)
         self.n_bits = n_bits
@@ -324,11 +329,10 @@ class PerChannelMinMaxObserver(nn.Module):
         torch.Tensor
             ``x`` unchanged.
 
-        Raises
-        ------
-        ValueError
-            If ``x`` is empty, holds a value that is not finite, or has another number of
-            channels than the tensors before it.
+        Notes
+        -----
+        A called function raises ``ValueError`` if ``x`` is empty, holds a value that is not finite,
+        or has another number of channels than the tensors before it.
         """
         channels = _checked(x).movedim(self.ch_axis, 0).reshape(x.shape[self.ch_axis], -1)
         low, high = channels.amin(dim=1), channels.amax(dim=1)
@@ -359,8 +363,11 @@ class PerChannelMinMaxObserver(nn.Module):
         ------
         RuntimeError
             If no tensor has been observed yet.
-        ValueError
-            If a symmetric unsigned grid would have to hold negative values.
+
+        Notes
+        -----
+        A called function raises ``ValueError`` if a symmetric unsigned grid would have to hold
+        negative values.
         """
         if self.min_vals.numel() == 0:
             raise RuntimeError(
@@ -388,12 +395,12 @@ class PerChannelMinMaxObserver(nn.Module):
         torch.Tensor
             ``x`` on the integer grid of each channel, in its own units.
 
-        Raises
-        ------
-        RuntimeError
-            If no tensor has been observed yet.
-        ValueError
-            If ``x`` has another number of channels than the observed tensors.
+        Notes
+        -----
+        A called function raises ``RuntimeError`` if no tensor has been observed yet.
+
+        A called function raises ``ValueError`` if ``x`` has another number of channels than the
+        observed tensors.
         """
         scale, zero_point = self.calculate_qparams()
         self._check_channels(x.shape[self.ch_axis])

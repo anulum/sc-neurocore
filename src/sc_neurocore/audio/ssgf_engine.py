@@ -93,17 +93,15 @@ class SSGFEngine:
     gradient of the cost that its own micro-cycle reached, so the geometry
     follows the global coherence R.  Audio-mapping observables are derived
     from the resulting phase dynamics and spectral properties of W.
+
+    Parameters
+    ----------
+    cfg : SSGFConfig | None, default=None
+        Optional engine configuration. When omitted, ``SSGFConfig`` supplies the default oscillator
+        count, integration constants, and seed.
     """
 
     def __init__(self, cfg: SSGFConfig | None = None) -> None:
-        """Initialise the SSGF state from a deterministic configuration.
-
-        Parameters
-        ----------
-        cfg : SSGFConfig | None, default=None
-            Optional engine configuration. When omitted, ``SSGFConfig`` supplies
-            the default oscillator count, integration constants, and seed.
-        """
         self.cfg = cfg or SSGFConfig()
         c = self.cfg
         self._rng = np.random.RandomState(c.seed)

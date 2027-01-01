@@ -62,10 +62,12 @@ def build_qcfs_classifier(
 
     Parameters
     ----------
-    n_inputs, n_outputs : int
-        Flattened input width and class count.
+    n_inputs : int
+        Width of the flattened input.
     hidden : tuple[int, ...]
         Hidden widths in order; empty for a direct input-to-output layer.
+    n_outputs : int
+        Number of classes.
     steps : int
         QCFS step budget of every activation.
 

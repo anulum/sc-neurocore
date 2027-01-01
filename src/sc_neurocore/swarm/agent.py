@@ -133,6 +133,11 @@ class SwarmAgent:
         Neuron and network parameters.
     agent_id : int, default=0
         Unique identifier within the swarm.
+
+    Raises
+    ------
+    ValueError
+        If ``agent_id`` is no integer or negative.
     """
 
     def __init__(self, cfg: AgentConfig, agent_id: int = 0) -> None:
@@ -222,6 +227,11 @@ class SwarmAgent:
         -------
         speed : float  in [0, max_speed]
         turn  : float  in [-pi, pi]
+
+        Raises
+        ------
+        ValueError
+            If the input leads to a state that is not finite; the agent keeps its former one.
         """
         c = self.cfg
         inp = _validate_sensory_vector(sensory, c.n_sensory)

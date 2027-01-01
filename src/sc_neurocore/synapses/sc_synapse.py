@@ -30,8 +30,21 @@ class BitstreamSynapse:
     Each synapse has a weight w in [w_min, w_max].
     SC multiplication via bitwise AND: P(out=1) ~ P(pre=1) * P(w=1).
 
-    Example
-    -------
+    Attributes
+    ----------
+    w_min : float
+        Lowest weight.
+    w_max : float
+        Highest weight.
+    length : int, default=SYNAPSE_DEFAULT_LENGTH
+        Length of the bitstreams.
+    w : float, default=SYNAPSE_DEFAULT_WEIGHT
+        The weight, between the two bounds.
+    seed : Optional[int], default=None
+        Seed of the stream of the weight; None for a random one.
+
+    Examples
+    --------
     >>> import numpy as np
     >>> syn = BitstreamSynapse(w_min=0.0, w_max=1.0, w=0.5, length=1024, seed=42)
     >>> pre = np.ones(1024, dtype=np.uint8)  # all-ones input
@@ -90,6 +103,12 @@ class BitstreamSynapse:
         -------
         np.ndarray[Any, Any]
             Post-synaptic bitstream of shape (length,).
+
+        Raises
+        ------
+        ValueError
+            If the input is no one-dimensional array of 0 and 1 with the length of the weight's
+            stream.
         """
         if not isinstance(pre_bits, np.ndarray):
             raise ValueError("pre_bits must be a numpy array")

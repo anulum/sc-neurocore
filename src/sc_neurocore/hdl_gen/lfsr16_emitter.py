@@ -29,11 +29,15 @@ class Lfsr16Emitter:
     seed : int, default=44257
         Initial state, masked to sixteen bits; zero becomes 0xACE1.
     tap_mask : int, default=46080
-        Polynomial coefficients: bit ``degree - 1`` selects ``x**degree``;
-        the constant term is one. The degree-sixteen bit is required.
-        A coefficient at degree ``d`` selects state bit ``16 - d`` in the
-        right-shifting Fibonacci recurrence. No maximal-period claim is made
-        for arbitrary accepted masks.
+        Polynomial coefficients: bit ``degree - 1`` selects ``x**degree``; the constant term is one.
+        The degree-sixteen bit is required. A coefficient at degree ``d`` selects state bit ``16 -
+        d`` in the right-shifting Fibonacci recurrence. No maximal-period claim is made for
+        arbitrary accepted masks.
+
+    Raises
+    ------
+    ValueError
+        If ``tap_mask`` is no integer of sixteen bits with the highest one set.
     """
 
     def __init__(

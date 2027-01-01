@@ -189,28 +189,40 @@ class DenseDesign:
     ----------
     name : str
         Graph name, which is the emitted module name.
-    input_name, output_name : str
-        Names of the top-level input and output ports.
-    n_inputs, n_neurons : int
-        Matrix geometry.
+    input_name : str
+        Name of the input port.
+    output_name : str
+        Name of the output port.
+    n_inputs : int
+        Columns of the matrix.
+    n_neurons : int
+        Rows of the matrix.
     data_width : int
         Width of the signed Q8 state, current, leak and gain words.
     stream_length : int
         Run length of the layer's step controller.
-    input_seed_base, weight_seed_base : int
-        Seed bases of the input and weight encoders.
-    y_min, y_max : int
-        Current endpoints, as raw signed Q8 words.
+    input_seed_base : int
+        First seed of the input encoders.
+    weight_seed_base : int
+        First seed of the weight encoders.
+    y_min : int
+        Lowest current as a raw signed Q8 word.
+    y_max : int
+        Highest current as a raw signed Q8 word.
     input_format : ScalarFormat
         Layout of each input element (``rate``, signed Q8.8).
     weight_format : ScalarFormat
         Layout of each weight element.
     weight_words : tuple[int, ...]
         Raw signed weight words in row-major order, ``W[j][i]`` at ``j * n_inputs + i``.
-    leak, gain : int
-        Raw signed leak and gain words.
-    leak_format, gain_format : ScalarFormat
-        Layouts of the leak and gain constants.
+    leak : int
+        Leak as a raw signed word.
+    gain : int
+        Gain as a raw signed word.
+    leak_format : ScalarFormat
+        Layout of the leak constant.
+    gain_format : ScalarFormat
+        Layout of the gain constant.
     """
 
     name: str
@@ -479,6 +491,11 @@ def _scalar_format(text: str) -> ScalarFormat:
     signed 16-bit word with 8 fraction bits, ``fixed<W,F>`` a signed W-bit word with F
     fraction bits, and ``iW`` a signed W-bit integer.
 
+    Parameters
+    ----------
+    text : str
+        The type as the IR writes it.
+
     Raises
     ------
     UnsupportedDesignError
@@ -600,8 +617,10 @@ def dotproduct_current(count: int, n_inputs: int, y_min: int, y_max: int, width:
         Number of set post-synaptic bits.
     n_inputs : int
         ``N_INPUTS``.
-    y_min, y_max : int
-        Raw signed current endpoints.
+    y_min : int
+        Lowest current as a raw signed word.
+    y_max : int
+        Highest current as a raw signed word.
     width : int
         ``DATA_WIDTH``.
 
@@ -628,8 +647,12 @@ def lif_step(v: int, current: int, leak: int, gain: int, width: int) -> tuple[in
     ----------
     v : int
         Signed membrane word before the edge.
-    current, leak, gain : int
-        Signed current, leak and gain words.
+    current : int
+        Current as a signed word.
+    leak : int
+        Leak as a signed word.
+    gain : int
+        Gain as a signed word.
     width : int
         ``DATA_WIDTH``.
 
@@ -941,6 +964,11 @@ def generate_testbench(design: DenseDesign, stimulus: Sequence[Sequence[int]]) -
 def _simulator() -> tuple[str, str]:
     """Return the paths of ``iverilog`` and ``vvp``.
 
+    Returns
+    -------
+    tuple[str, str]
+        The two paths.
+
     Raises
     ------
     SimulatorUnavailableError
@@ -956,6 +984,18 @@ def _simulator() -> tuple[str, str]:
 
 def _parse_rows(output: str, n_neurons: int) -> tuple[TraceRow, ...]:
     """Read the rows a testbench printed.
+
+    Parameters
+    ----------
+    output : str
+        What the testbench printed.
+    n_neurons : int
+        Number of neurons, and of values in a row.
+
+    Returns
+    -------
+    tuple[TraceRow, ...]
+        One row for each time step.
 
     Raises
     ------
@@ -1004,10 +1044,13 @@ def run_rtl(
 
     Raises
     ------
-    SimulatorUnavailableError
-        ``iverilog`` or ``vvp`` is not installed.
     CosimError
         Compilation or simulation fails or prints a malformed row.
+
+    Notes
+    -----
+    A called function raises ``SimulatorUnavailableError``: ``iverilog`` or ``vvp`` is not
+    installed.
     """
     iverilog, vvp = _simulator()
     bench = generate_testbench(design, stimulus)
@@ -1047,8 +1090,10 @@ def first_difference(
 
     Parameters
     ----------
-    reference, rtl : Sequence[TraceRow]
-        The two traces.
+    reference : Sequence[TraceRow]
+        Trace of the reference.
+    rtl : Sequence[TraceRow]
+        Trace of the circuit.
     cycles : int
         Number of cycles both should cover; a missing row is a difference.
 
@@ -1094,12 +1139,15 @@ def cosimulate(
 
     Raises
     ------
-    SimulatorUnavailableError
-        ``iverilog`` or ``vvp`` is not installed.
-    CosimError
-        Compilation or simulation fails.
     ValueError
         The stimulus is empty, or a row does not have one word per input.
+
+    Notes
+    -----
+    A called function raises ``SimulatorUnavailableError``: ``iverilog`` or ``vvp`` is not
+    installed.
+
+    A called function raises ``CosimError``: compilation or simulation fails.
     """
     source = default_stimulus(design, cycles=cycles) if stimulus is None else stimulus
     rows = tuple(tuple(words) for words in source)

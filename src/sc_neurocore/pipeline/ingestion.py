@@ -64,12 +64,12 @@ def _validate_dataset_shapes(data: Mapping[str, Array], labels: Array) -> None:
 class MultimodalDataset:
     """Validated multimodal training dataset.
 
-    Parameters
+    Attributes
     ----------
-    data:
+    data : dict[str, Array]
         Mapping from modality names to normalized arrays. The first axis is the
         sample axis and must have the same length for every modality.
-    labels:
+    labels : Array
         Label array whose first axis matches the modality sample count.
     """
 
@@ -92,10 +92,14 @@ class DataIngestor:
     ----------
     label_key : str, default=DEFAULT_LABEL_KEY
         Reserved key used to extract labels from the raw input mapping.
+
+    Raises
+    ------
+    ValueError
+        If the key is empty.
     """
 
     def __init__(self, label_key: str = DEFAULT_LABEL_KEY) -> None:
-        """Initialize the ingestor with the reserved label key."""
         if not label_key:
             raise ValueError("label_key must be a non-empty string")
         self.label_key = label_key

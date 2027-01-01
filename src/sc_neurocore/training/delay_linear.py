@@ -61,6 +61,11 @@ class DelayLinear(nn.Module):
     init_delay : float, default=1.0
         Initial delay value for all synapses (default 1.0).
 
+    Attributes
+    ----------
+    delay : torch.Tensor
+        Delay of each synapse in time steps, one row for each output.
+
     Raises
     ------
     ValueError

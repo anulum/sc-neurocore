@@ -67,15 +67,15 @@ _VALIDATION_GAP = "validation-gap"
 class FpgaArtifact:
     """A content-addressed artifact backing a pre-silicon co-simulation claim.
 
-    Parameters
+    Attributes
     ----------
-    role
+    role : str
         What the artifact is — e.g. ``"synthesis-timing"``, ``"synthesis-utilisation"``,
         ``"cosim-transcript"`` (the bit-exactness proof), or ``"bitstream"``.
-    digest
+    digest : str
         SHA-256 of the artifact (``"sha256:<hex>"``); the identity that binds the claim
         to the real file.
-    media_type
+    media_type : str
         The artifact's media type (e.g. ``"text/vivado-timing"``).
 
     Raises
@@ -171,10 +171,10 @@ def seal_sc_inference(
         A recompute-verifiable envelope: the WASM/NumPy kernel re-derives the result and
         its digest must match.
 
-    Raises
-    ------
-    ValueError
-        If bit-identical evidence has not been re-checked at source.
+    Notes
+    -----
+    A called function raises ``ValueError`` if bit-identical evidence has not been re-checked at
+    source.
     """
     _require_source_recheck(result.max_abs_error == 0.0, freshness)
     return seal(

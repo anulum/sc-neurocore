@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Research Kuramoto HDL emitter for bounded synthesis experiments
+
+"""Verilog of a small fixed-point Kuramoto phase core, for synthesis experiments."""
 
 from __future__ import annotations
 
@@ -25,6 +27,33 @@ class KuramotoEmitter:
 
     This is a synthesis exploration scaffold, not a drop-in replacement for
     the production Kuramoto solvers.
+
+    Parameters
+    ----------
+    module_name : str, default="sc_kuramoto_phase_core"
+        Name of the Verilog module.
+    n_oscillators : int, default=4
+        Number of oscillators, at least 1.
+    omegas : list[float] | tuple[float, ...] | None, default=None
+        Natural frequency of each oscillator; 1.0 for all without it.
+    initial_phases : list[float] | tuple[float, ...] | None, default=None
+        Phase of each oscillator at the start; 0.0 for all without it.
+    coupling : float, default=0.1
+        Strength of the coupling, finite.
+    dt : float, default=0.01
+        Time step, positive and finite.
+    data_width : int, default=24
+        Width of a word in bits, at least 16.
+    fraction : int, default=16
+        Fractional bits of a word, below its width.
+    lut_size : int, default=64
+        Entries of the sine table, a power of two from 16.
+
+    Raises
+    ------
+    ValueError
+        If a value lies outside its range, or there is not one finite frequency and phase for each
+        oscillator.
     """
 
     def __init__(
@@ -40,7 +69,6 @@ class KuramotoEmitter:
         fraction: int = 16,
         lut_size: int = 64,
     ) -> None:
-        """Initialize a bounded research Kuramoto HDL emitter configuration."""
         if n_oscillators < 1:
             raise ValueError("n_oscillators must be >= 1")
         if data_width < 16:

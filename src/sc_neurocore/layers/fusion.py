@@ -23,7 +23,7 @@ from ..constants import LAYER_DEFAULT_LENGTH
 class SCFusionLayer:
     """Fuse multiple data modalities using stochastic multiplexing.
 
-    Parameters
+    Attributes
     ----------
     input_dims : Mapping[str, int]
         Declared feature count for each accepted modality.
@@ -33,9 +33,11 @@ class SCFusionLayer:
         the Rust fusion layer contract.
     length : int, default=LAYER_DEFAULT_LENGTH
         Stochastic bitstream length carried for layer-level configuration.
+    norm_weights : dict[str, float], default=field(init=False)
+        The weights that are used, which add up to one.
 
-    Example
-    -------
+    Examples
+    --------
     >>> import numpy as np
     >>> layer = SCFusionLayer(
     ...     input_dims={"audio": 4, "visual": 4},

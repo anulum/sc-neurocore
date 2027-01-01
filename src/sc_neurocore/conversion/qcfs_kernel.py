@@ -91,8 +91,10 @@ def reference_forward(x: FloatArray, steps: int, theta: float) -> FloatArray:
     ----------
     x : FloatArray
         Contiguous float64 activations.
-    steps, theta : int, float
-        Admitted step count and threshold.
+    steps : int
+        Number of steps, already checked.
+    theta : float
+        Threshold, already checked.
 
     Returns
     -------
@@ -112,10 +114,14 @@ def reference_backward(
 
     Parameters
     ----------
-    x, upstream : numpy.ndarray
-        Contiguous float64 activations and equally shaped upstream gradients.
-    steps, theta : int, float
-        Admitted step count and threshold.
+    x : FloatArray
+        Contiguous float64 activations.
+    upstream : FloatArray
+        Gradients from the next layer, in the shape of ``x``.
+    steps : int
+        Number of steps, already checked.
+    theta : float
+        Threshold, already checked.
 
     Returns
     -------

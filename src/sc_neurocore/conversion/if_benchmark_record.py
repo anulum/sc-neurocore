@@ -46,8 +46,12 @@ def validated_timing_order(record: dict[str, Any]) -> tuple[str, ...]:
 
     Raises
     ------
-    ValueError, KeyError, TypeError
+    ValueError
         Incomplete corpus, invalid samples or inconsistent recorded aggregates.
+
+    Notes
+    -----
+    A called function may raise ``KeyError`` or ``TypeError`` for the same reasons.
     """
     meta = record["meta"]
     if not positive_integer(meta["samples"]) or meta["samples"] < 3:

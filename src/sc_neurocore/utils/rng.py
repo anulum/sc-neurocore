@@ -71,8 +71,18 @@ class RNG:
     before NumPy mutates generator state. Scalar draws return Python scalars;
     shaped draws return dtype-stable NumPy arrays.
 
-    Example
-    -------
+    Parameters
+    ----------
+    seed : int | None, default=None
+        Optional non-negative seed. ``None`` delegates entropy selection to NumPy. Boolean values
+        are rejected because they silently alias the integer seeds ``0`` and ``1``.
+
+    Notes
+    -----
+    A called function raises ``ValueError`` if ``seed`` is negative or boolean.
+
+    Examples
+    --------
     >>> rng = RNG(seed=42)
     >>> vals = rng.random(5)
     >>> vals.shape
@@ -82,20 +92,6 @@ class RNG:
     """
 
     def __init__(self, seed: int | None = None) -> None:
-        """Create an independent stream from a non-negative integer seed.
-
-        Parameters
-        ----------
-        seed : int | None, default=None
-            Optional non-negative seed. ``None`` delegates entropy selection to
-            NumPy. Boolean values are rejected because they silently alias the
-            integer seeds ``0`` and ``1``.
-
-        Raises
-        ------
-        ValueError
-            If ``seed`` is negative or boolean.
-        """
         self._rng = np.random.default_rng(_validate_seed(seed))
 
     def normal(
@@ -120,10 +116,10 @@ class RNG:
         float | FloatArray
             A scalar float for scalar draws, otherwise a ``float64`` array.
 
-        Raises
-        ------
-        ValueError
-            If ``mean`` is not finite or ``std`` is not finite and positive.
+        Notes
+        -----
+        A called function raises ``ValueError`` if ``mean`` is not finite or ``std`` is not finite
+        and positive.
         """
         mean_value = _finite_float(mean, "mean")
         std_value = _positive_std(std)
@@ -154,10 +150,10 @@ class RNG:
         float | FloatArray
             A scalar float for scalar draws, otherwise a ``float64`` array.
 
-        Raises
-        ------
-        ValueError
-            If bounds are not finite or are not strictly ordered.
+        Notes
+        -----
+        A called function raises ``ValueError`` if bounds are not finite or are not strictly
+        ordered.
         """
         low_value, high_value = _uniform_bounds(low, high)
         samples = self._rng.uniform(low_value, high_value, size)
@@ -180,10 +176,9 @@ class RNG:
         bool | BoolArray
             A scalar boolean for scalar draws, otherwise a ``bool`` array.
 
-        Raises
-        ------
-        ValueError
-            If ``p`` is non-finite or outside ``[0, 1]``.
+        Notes
+        -----
+        A called function raises ``ValueError`` if ``p`` is non-finite or outside ``[0, 1]``.
         """
         probability = _probability(p)
         samples = self._rng.random(size) < probability

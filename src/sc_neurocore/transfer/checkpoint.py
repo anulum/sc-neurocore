@@ -45,21 +45,21 @@ class _Metadata(TypedDict):
 class SNNCheckpoint:
     """Complete dense-weight SNN checkpoint for transfer workflows.
 
-    Parameters
+    Attributes
     ----------
-    weights:
+    weights : list[FloatArray]
         One two-dimensional weight matrix per layer. A matrix shape must be
         ``(output_features, input_features)`` for the matching ``layer_sizes``
         entry ``(input_features, output_features)``.
-    layer_names:
+    layer_names : list[str]
         Unique layer names in forward order.
-    layer_sizes:
+    layer_sizes : list[tuple[int, int]]
         ``(input_features, output_features)`` pairs for each layer.
-    neuron_types:
+    neuron_types : list[str], default=field(default_factory=list)
         Optional neuron-model labels, either empty or one label per layer.
-    metadata:
+    metadata : dict[str, object], default=field(default_factory=dict)
         JSON-serializable provenance or training metadata.
-    frozen_layers:
+    frozen_layers : list[str], default=field(default_factory=list)
         Layer names currently marked non-trainable.
     """
 
@@ -149,6 +149,11 @@ def load_checkpoint(path: str | Path) -> SNNCheckpoint:
     -------
     SNNCheckpoint
         Reconstructed checkpoint with finite ``float64`` weight arrays.
+
+    Raises
+    ------
+    ValueError
+        If the weights do not fit the description of the checkpoint.
     """
     path = Path(path)
 

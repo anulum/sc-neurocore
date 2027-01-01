@@ -293,6 +293,11 @@ def record_vivado_run(
     dict[str, Any]
         ``result``: unavailable without Vivado, failed synthesis, or synthesis with the route
         checks, each refusal recorded as an undetermined check.
+
+    Raises
+    ------
+    ValueError
+        If Vivado reports another part, or its run failed.
     """
     checks, synthesis = result["checks"], result["synthesis"]
     if run is None:

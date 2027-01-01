@@ -65,8 +65,13 @@ def check_graph_rtl(
     ------
     ValueError
         The requested depth cannot run or cannot observe the graph's outputs.
-    sc_neurocore.safety_cert.dense_cosim.CosimError
-        The simulator fails, the traces differ, or the bounded proof fails.
+    CosimError
+        If the circuit differs from the reference in a cycle, or its bounded proof fails.
+
+    Notes
+    -----
+    A called function raises ``sc_neurocore.safety_cert.dense_cosim.CosimError``: the simulator
+    fails, the traces differ, or the bounded proof fails.
     """
     if proof_limit is not None and equivalence_depth is not None:
         raise ValueError(f"cannot run the requested bounded equivalence: {proof_limit}")

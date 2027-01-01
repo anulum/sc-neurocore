@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Large Ising problem decomposition
@@ -19,7 +19,22 @@ from sc_neurocore.bridges.annealing_validation import positive_int
 
 
 class ProblemDecomposer:
-    """Partition large Ising graphs into bounded overlapping subproblems."""
+    """Partition large Ising graphs into bounded overlapping subproblems.
+
+    Parameters
+    ----------
+    max_subproblem_size : int, default=64
+        Largest number of spins in one part, positive.
+    overlap : int, default=4
+        Number of spins that two neighbouring parts share, smaller than a part.
+    n_iterations : int, default=10
+        Number of times that the parts are solved and merged, positive.
+
+    Raises
+    ------
+    ValueError
+        If ``overlap`` is negative, no integer, or not smaller than ``max_subproblem_size``.
+    """
 
     def __init__(
         self,
@@ -27,7 +42,6 @@ class ProblemDecomposer:
         overlap: int = 4,
         n_iterations: int = 10,
     ) -> None:
-        """Configure maximum size, real overlap, and merge iterations."""
         self._max_size = positive_int("max_subproblem_size", max_subproblem_size)
         if isinstance(overlap, bool) or not isinstance(overlap, int) or overlap < 0:
             raise ValueError("overlap must be a non-negative integer")

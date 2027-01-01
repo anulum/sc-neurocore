@@ -43,17 +43,17 @@ from ..utils.bitstreams import generate_bernoulli_bitstream, bitstream_to_probab
 class PredictiveCodingSCLayer:
     """Zero-multiplication predictive coding in SC.
 
-    Parameters
+    Attributes
     ----------
     n_inputs : int
         Number of input channels.
     n_neurons : int
         Number of predictive neurons.
-    length : int
+    length : int, default=256
         Bitstream length.
-    lr : float
+    lr : float, default=0.01
         STDP-like learning rate for prediction weights.
-    seed : int or None
+    seed : int | None, default=None
         Random seed.
     """
 
@@ -85,6 +85,11 @@ class PredictiveCodingSCLayer:
             'prediction_error': float — mean Hamming distance across neurons
             'surprises': ndarray shape (n_neurons,) — per-neuron surprise
             'predictions': ndarray shape (n_neurons, n_inputs) — predicted probs
+
+        Raises
+        ------
+        ValueError
+            If there is not one finite input for each input line.
         """
         inputs = np.asarray(inputs, dtype=np.float64)
         if inputs.shape != (self.n_inputs,):

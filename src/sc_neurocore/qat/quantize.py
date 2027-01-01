@@ -73,7 +73,6 @@ class TernaryWeights:
     """
 
     def __init__(self, threshold_ratio: float = 0.7) -> None:
-        """Set the mean-magnitude threshold ratio for ternary weights."""
         self.threshold_ratio = threshold_ratio
 
     def quantize(self, weights: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
@@ -97,14 +96,14 @@ class QuantizedSNNLayer:
     During training: weights quantized in forward, full-precision in backward (STE).
     At export: weights are already at target precision.
 
-    Parameters
+    Attributes
     ----------
     n_inputs : int
     n_neurons : int
-    weight_bits : int
+    weight_bits : int, default=8
         Target weight precision (2, 4, 8, 16).
-    threshold : float
-    tau_mem : float
+    threshold : float, default=1.0
+    tau_mem : float, default=20.0
     """
 
     n_inputs: int

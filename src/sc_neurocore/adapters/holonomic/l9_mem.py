@@ -33,17 +33,17 @@ from ._jax_compat import jnp, make_rng, maybe_jit, split_rng, uniform
 class L9_HolonomicParameters:
     """Configuration for the Layer 9 TSVF memory adapter.
 
-    Parameters
+    Attributes
     ----------
-    n_memory_slots:
+    n_memory_slots : int, default=64
         Number of holographic memory rows retained by the adapter.
-    bitstream_length:
+    bitstream_length : int, default=1024
         Number of stochastic bits carried by each memory row.
-    retrieval_gain:
+    retrieval_gain : float, default=0.8
         Non-negative multiplier applied to the total TSVF overlap.
-    weak_measurement_strength:
+    weak_measurement_strength : float, default=0.1
         Bounded measurement coupling reserved for the TSVF update kernel.
-    temporal_window:
+    temporal_window : int, default=100
         Positive temporal-memory window used by downstream Layer 9 consumers.
     """
 
@@ -57,25 +57,23 @@ class L9_HolonomicParameters:
 
 
 class L9_MemoryAdapter(BaseStochasticAdapter):
-    """JAX-traceable adapter for the SCPN existential-memory layer."""
+    """JAX-traceable adapter for the SCPN existential-memory layer.
+
+    Parameters
+    ----------
+    params : Optional[L9_HolonomicParameters], default=None
+        Optional Layer 9 configuration. Defaults preserve the historical 64-slot, 1024-bitstream
+        contract.
+    seed : int, default=49
+        Random seed forwarded to the JAX or NumPy compatibility RNG.
+
+    Notes
+    -----
+    A called function raises ``ValueError`` if any parameter would create an invalid memory tensor
+    or unsafe retrieval contract.
+    """
 
     def __init__(self, params: Optional[L9_HolonomicParameters] = None, seed: int = 49) -> None:
-        """Initialise the Layer 9 memory adapter.
-
-        Parameters
-        ----------
-        params : Optional[L9_HolonomicParameters], default=None
-            Optional Layer 9 configuration. Defaults preserve the historical
-            64-slot, 1024-bitstream contract.
-        seed : int, default=49
-            Random seed forwarded to the JAX or NumPy compatibility RNG.
-
-        Raises
-        ------
-        ValueError
-            If any parameter would create an invalid memory tensor or unsafe
-            retrieval contract.
-        """
         self.params = params or L9_HolonomicParameters()
         self._validate_params(self.params)
         self.rng_key = make_rng(seed)
@@ -210,10 +208,10 @@ class L9_MemoryAdapter(BaseStochasticAdapter):
         jnp.ndarray
             Retrieved-memory bitstream with shape ``(bitstream_length,)``.
 
-        Raises
-        ------
-        ValueError
-            If ``dt`` or ``inputs`` violates the bounded adapter contract.
+        Notes
+        -----
+        A called function raises ``ValueError`` if ``dt`` or ``inputs`` violates the bounded adapter
+        contract.
         """
         self._validate_dt(dt)
         if inputs is not None:

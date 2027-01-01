@@ -34,6 +34,9 @@ def measured_order() -> tuple[str, ...]:
     RuntimeError
         Explicit comparison is malformed, stale, instrumented or mismatched with
         current runtime/source/configured artifacts. A different CPU uses static order.
+    ValueError
+        If the record has another form, names no processor, or belongs to another runtime, source,
+        Julia bridge or native library than the present one.
     """
     configured = os.environ.get("SC_NEUROCORE_IF_BENCHMARK")
     if not configured:

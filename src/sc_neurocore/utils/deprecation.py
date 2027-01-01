@@ -33,6 +33,11 @@ def deprecated(since: str, removal: str, alternative: str | None = None) -> Call
         Version where the function will be removed.
     alternative : str | None, default=None
         Name of the replacement function/class.
+
+    Returns
+    -------
+    Callable[[Any], Any]
+        A decorator that makes each call warn.
     """
 
     def decorator(obj: Any) -> Any:
