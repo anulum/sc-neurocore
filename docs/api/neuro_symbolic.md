@@ -1,10 +1,10 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- Commercial license available -->
-<!-- (C) Concepts 1996-2026 Miroslav Sotek. All rights reserved. -->
-<!-- (C) Code 2020-2026 Miroslav Sotek. All rights reserved. -->
+<!-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2027 Miroslav Šotek. All rights reserved. -->
 <!-- ORCID: 0009-0009-3560-0851 -->
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
-<!-- SC-NeuroCore documentation -->
+<!-- SC-NeuroCore — Page of the neuro-symbolic module -->
 
 # Neuro-Symbolic (Predictive Coding)
 
@@ -26,8 +26,12 @@ agent = NeuroSymbolicPredictiveAgent(
         symbols=("left", "right", "rest"),
     )
 )
+agent.associate("left", [0.3, -0.2, 0.1, 0.0])
+agent.associate("right", [-0.3, 0.2, 0.1, 0.0])
+agent.associate("rest", [0.0, 0.0, 0.0, 0.1])
+
 result = agent.observe([0.25, -0.2, 0.1, -0.1], top_k=2)
-print(result.signature.popcount)
+print(result.symbol_scores[0][0], result.signature.popcount)
 ```
 
 ## High-Level Agent
@@ -38,6 +42,9 @@ The high-level agent keeps the existing predictive-coding and
 hyperdimensional-symbol implementation as the underlying engine. Its SC-facing
 contract is explicit:
 
+- `associate` teaches the agent an observation as an example of a symbol, and
+  `observe` ranks the symbols by how well the observation fits their examples;
+  without examples the ranking is chance;
 - prediction error is encoded as `xor_bits`;
 - integer error magnitude is `popcount`;
 - `normalised_popcount` is the hardware-friendly magnitude proxy;

@@ -5880,7 +5880,7 @@
           "pure numeric calls with multiplicative operators",
           "multiplicative operators"
         ],
-        "operators": 15,
+        "operators": 16,
         "basis": "a"
       },
       "stubs": [
@@ -5888,7 +5888,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/neuro_symbolic/predictive_coding.jl",
           "rule": "header",
-          "verbatim_line_share": "69/226",
+          "verbatim_line_share": "66/226",
           "loaders": [],
           "named_by": [],
           "declared": null

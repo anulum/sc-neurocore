@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Tests for high-level neuro-symbolic agent API
@@ -23,6 +23,7 @@ from sc_neurocore.neuro_symbolic import (
 
 
 def test_sc_error_signature_uses_xor_and_popcount() -> None:
+    """The signature counts the values whose signs differ."""
     signature = build_sc_error_signature(
         np.array([1.0, -1.0, 1.0, -1.0], dtype=np.float32),
         np.array([1.0, 1.0, -1.0, -1.0], dtype=np.float32),
@@ -35,13 +36,13 @@ def test_sc_error_signature_uses_xor_and_popcount() -> None:
 
 
 def test_sc_error_signature_rejects_mismatched_shapes() -> None:
+    """An observation and a prediction of other lengths are refused."""
     with pytest.raises(ValueError, match="matching shapes"):
         build_sc_error_signature([1.0, -1.0], [1.0])
 
 
 def test_sc_error_signature_rejects_multi_dimensional_inputs() -> None:
-    # Matching shapes pass the first guard, but a 2-D observation/prediction
-    # pair has no single bitstream to XOR, so it is rejected.
+    """Two tables have no bitstream to compare."""
     with pytest.raises(ValueError, match="must be one-dimensional"):
         build_sc_error_signature(
             np.zeros((2, 2), dtype=np.float32),
@@ -50,6 +51,7 @@ def test_sc_error_signature_rejects_multi_dimensional_inputs() -> None:
 
 
 def test_agent_rejects_multi_dimensional_observation() -> None:
+    """The agent refuses a table as an observation."""
     agent = NeuroSymbolicPredictiveAgent(
         PredictiveAgentConfig(input_dim=2, hidden_dim=1, lr=0.01, precision=1.0)
     )
@@ -59,6 +61,7 @@ def test_agent_rejects_multi_dimensional_observation() -> None:
 
 
 def test_agent_observe_returns_symbols_trace_and_signature() -> None:
+    """One observation gives prediction, error, scores and a complete trace."""
     agent = NeuroSymbolicPredictiveAgent(
         PredictiveAgentConfig(
             input_dim=4,
@@ -80,6 +83,7 @@ def test_agent_observe_returns_symbols_trace_and_signature() -> None:
 
 
 def test_agent_observe_can_apply_learning_step() -> None:
+    """Learning changes the hidden state."""
     agent = NeuroSymbolicPredictiveAgent(PredictiveAgentConfig(input_dim=4, hidden_dim=2))
     before = agent.layer.mu.copy()
 
@@ -90,6 +94,7 @@ def test_agent_observe_can_apply_learning_step() -> None:
 
 
 def test_agent_registers_additional_symbols() -> None:
+    """New symbols take part in the ranking."""
     agent = NeuroSymbolicPredictiveAgent(PredictiveAgentConfig(input_dim=3, hidden_dim=2))
 
     agent.register_symbols(("go", "stop"))
@@ -106,6 +111,7 @@ def test_agent_registers_additional_symbols() -> None:
     ],
 )
 def test_agent_rejects_invalid_observation_shape(config: PredictiveAgentConfig) -> None:
+    """The number of values must be the one of the configuration."""
     agent = NeuroSymbolicPredictiveAgent(config)
 
     with pytest.raises(ValueError, match="expected 1"):
@@ -125,12 +131,27 @@ def test_predictive_agent_config_validates_values(
     kwargs: dict[str, Any],
     message: str,
 ) -> None:
+    """Sizes, learning rate and precision must be positive."""
     with pytest.raises(ValueError, match=message):
         PredictiveAgentConfig(**kwargs)
 
 
 def test_agent_rejects_non_positive_top_k() -> None:
+    """At least one symbol must be asked for."""
     agent = NeuroSymbolicPredictiveAgent(PredictiveAgentConfig(input_dim=2, hidden_dim=1))
 
     with pytest.raises(ValueError, match="top_k"):
         agent.observe([0.0, 0.0], top_k=0)
+
+
+def test_agent_learns_symbols_from_examples() -> None:
+    """An agent names an observation after the example that it resembles."""
+    agent = NeuroSymbolicPredictiveAgent(PredictiveAgentConfig(input_dim=3, hidden_dim=2))
+    agent.associate("up", [0.0, 0.1, 1.0])
+    agent.associate("east", [1.0, 0.0, 0.1])
+
+    assert agent.num_symbols == 2
+    assert agent.observe([0.1, 0.0, 0.5]).symbol_scores[0][0] == "up"
+    assert agent.observe([3.0, 0.2, 0.0]).symbol_scores[0][0] == "east"
+    with pytest.raises(ValueError, match="expected 3"):
+        agent.associate("up", [1.0])

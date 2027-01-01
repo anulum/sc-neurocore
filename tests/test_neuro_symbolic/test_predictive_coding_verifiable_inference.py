@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestVerifiableInference from former test_predictive_coding.py
@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 from sc_neurocore.neuro_symbolic.predictive_coding import (
     PredictiveCodingLayer,
     SymbolEncoder,
@@ -86,3 +87,41 @@ class TestVerifiableInference:
         obs = np.random.default_rng(7).normal(0, 0.5, 8).astype(np.float32)
         results, _ = vi.infer(obs, top_k=3)
         assert len(results) == 3
+
+    def test_observations_are_recognised_by_their_examples(self) -> None:
+        """Noisy observations find the symbol of their kind, with a clear lead."""
+        rng = np.random.default_rng(5)
+        kinds = {name: rng.normal(size=8) for name in ("cat", "dog", "bird", "fish")}
+        vi = self._make_engine()
+        for name, kind in kinds.items():
+            for _ in range(3):
+                vi.associate(name, kind + rng.normal(0.0, 0.2, 8))
+        assert (vi.num_symbols, vi.num_examples) == (4, 12)
+        for name, kind in kinds.items():
+            for _ in range(10):
+                ((best, score),), trace = vi.infer(kind + rng.normal(0.0, 0.2, 8))
+                assert best == name
+                assert score > 0.1
+                assert trace.steps[-1].confidence > 0.3
+
+    def test_one_example_gives_the_symbol_back_exactly(self) -> None:
+        """Unbinding a memory of one example leaves the vector of its symbol."""
+        vi = self._make_engine(("cat",))
+        seen = np.arange(8.0) - 3.0
+        vi.associate("cat", seen)
+        ((name, score),), trace = vi.infer(2.5 * seen)
+        assert (name, score, trace.steps[-1].confidence) == ("cat", 1.0, 1.0)
+
+    def test_codes_differ_by_the_angle(self) -> None:
+        """A right angle changes half of the bits, the opposite direction all of them."""
+        vi = self._make_engine()
+        x, y = np.eye(8)[:2]
+        code = vi.encode_observation(x)
+        assert code.hamming_distance(vi.encode_observation(y)) == pytest.approx(0.5, abs=0.02)
+        assert code.hamming_distance(vi.encode_observation(x + y)) == pytest.approx(0.25, abs=0.02)
+        assert code.hamming_distance(vi.encode_observation(-x)) == 1.0
+
+    def test_scores_without_examples_are_chance(self) -> None:
+        """Registered names alone tell nothing about an observation."""
+        results, _ = self._make_engine().infer(np.ones(8), top_k=3)
+        assert all(abs(score) < 0.05 for _, score in results)

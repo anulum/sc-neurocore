@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Neuro-Symbolic Predictive Coding
@@ -208,21 +208,17 @@ class Hypervector:
 
 
 def _unpack(hv: Hypervector) -> np.ndarray[Any, Any]:
-    bits = np.zeros(hv.length, dtype=np.uint8)
-    for idx in range(hv.length):
-        word_idx = idx // 64
-        bit_idx = idx % 64
-        bits[idx] = (int(hv.data[word_idx]) >> bit_idx) & 1
-    return bits
+    """Return one byte for each bit, the lowest bit of the first word first."""
+    octets = hv.data.astype("<u8").view(np.uint8)
+    return np.unpackbits(octets, count=hv.length, bitorder="little")
 
 
 def _pack(bits: np.ndarray[Any, Any], length: int) -> Hypervector:
-    words = math.ceil(length / 64)
-    data = np.zeros(words, dtype=np.uint64)
-    for idx in range(length):
-        if bits[idx]:
-            data[idx // 64] |= np.uint64(1 << (idx % 64))
-    return Hypervector(data, length)
+    """Put the first ``length`` bits into 64-bit words, the inverse of :func:`_unpack`."""
+    octets = np.zeros(8 * math.ceil(length / 64), dtype=np.uint8)
+    packed = np.packbits(bits[:length], bitorder="little")
+    octets[: len(packed)] = packed
+    return Hypervector(octets.view("<u8").astype(np.uint64), length)
 
 
 class SymbolEncoder:
@@ -341,7 +337,23 @@ class PredictiveCodingLayer:
 
 
 class VerifiableInference:
-    """Wraps prediction + HDC symbol matching with an auditable trace."""
+    """Recognises observations as symbols and keeps a trace of every step.
+
+    Symbols are learned from examples. :meth:`associate` binds the code of an observation to
+    the vector of its symbol, and all bindings are bundled to one memory. To recognise an
+    observation, :meth:`infer` unbinds the memory with its code and compares what is left with
+    the vectors of the symbols. Observations that point in similar directions have similar
+    codes. Before the first example the scores show only chance.
+
+    Parameters
+    ----------
+    encoder : SymbolEncoder
+        Gives every symbol its vector.
+    layer : PredictiveCodingLayer
+        Predicts the observations; its error is the first step of each trace.
+    symbol_library : Optional[Dict[str, Hypervector]], default=None
+        Symbols that are known from the start.
+    """
 
     def __init__(
         self,
@@ -352,6 +364,47 @@ class VerifiableInference:
         self.encoder = encoder
         self.layer = layer
         self._library: Dict[str, Hypervector] = symbol_library or {}
+        rng = np.random.default_rng([encoder._base_seed & 0xFFFFFFFFFFFFFFFF, layer.input_dim])
+        self._projection = rng.standard_normal((HYPERVECTOR_DIM, layer.input_dim), np.float32)
+        self._votes = np.zeros(HYPERVECTOR_DIM, dtype=np.int64)
+        self._tie = rng.integers(0, 2, HYPERVECTOR_DIM)
+        self._examples = 0
+
+    def encode_observation(self, observation: np.ndarray[Any, Any]) -> Hypervector:
+        """Return the code of an observation.
+
+        Parameters
+        ----------
+        observation : np.ndarray[Any, Any]
+            One value for each input of the layer.
+
+        Returns
+        -------
+        Hypervector
+            One bit for each of many random directions: whether the observation points that
+            way. Two codes differ in the share angle / pi of their bits.
+        """
+        return _pack(self._projection @ observation >= 0.0, HYPERVECTOR_DIM)
+
+    def associate(self, name: str, observation: np.ndarray[Any, Any]) -> None:
+        """Learn an observation as an example of a symbol.
+
+        Parameters
+        ----------
+        name : str
+            The symbol. It is registered when it is new.
+        observation : np.ndarray[Any, Any]
+            One value for each input of the layer.
+        """
+        if name not in self._library:
+            self.register_symbol(name)
+        self._votes += _unpack(self.encode_observation(observation).bind(self._library[name]))
+        self._examples += 1
+
+    @property
+    def num_examples(self) -> int:
+        """Return the number of associated observations."""
+        return self._examples
 
     def register_symbol(self, name: str) -> None:
         """Register a symbol into the lookup library."""
@@ -374,11 +427,19 @@ class VerifiableInference:
     ) -> Tuple[List[Tuple[str, float]], ReasoningTrace]:
         """Run inference: prediction → error → HDC symbol match.
 
-        1. Feed *observation* through the predictive coding layer to
-           obtain a prediction-error vector.
-        2. Encode the error into a hypervector via population coding.
-        3. Match against the symbol library using Hamming distance.
-        4. Return ranked results and an auditable reasoning trace.
+        Parameters
+        ----------
+        observation : np.ndarray[Any, Any]
+            One value for each input of the layer.
+        top_k : int, default=1
+            Number of symbols to return.
+
+        Returns
+        -------
+        Tuple[List[Tuple[str, float]], ReasoningTrace]
+            The symbols with the highest similarities, the best one first, and the trace: the
+            error of the prediction and one comparison for each returned symbol. Its
+            confidence is the lead over the next symbol, 1 from a lead of 0.2.
         """
         trace = ReasoningTrace(start_ns=time.perf_counter_ns())
 
@@ -386,13 +447,14 @@ class VerifiableInference:
         mae = float(np.mean(np.abs(error)))
         trace.add("_prediction_error", "compute_error", 1.0 - mae, min(1.0, 1.0 / (mae + 1e-8)))
 
-        probe_seed = int(abs(np.sum(error * 1e6))) % (2**63)
-        probe = Hypervector.random(probe_seed, dim=HYPERVECTOR_DIM)
-
         if not self._library:
             trace.finalize()
             return [], trace
 
+        probe = self.encode_observation(observation)
+        if self._examples:
+            # The fixed extra vote decides the bits on which an even number of examples is split.
+            probe = probe.bind(_pack(2 * self._votes + self._tie > self._examples, HYPERVECTOR_DIM))
         distances: List[Tuple[str, float]] = []
         for name, hv in self._library.items():
             sim = probe.similarity(hv)
@@ -402,9 +464,7 @@ class VerifiableInference:
         results = distances[:top_k]
 
         for rank, (name, sim) in enumerate(results):
-            margin = 0.0
-            if len(distances) > rank + 1:
-                margin = sim - distances[rank + 1][1]
+            margin = sim - (distances[rank + 1][1] if len(distances) > rank + 1 else 0.0)
             confidence = min(1.0, margin / 0.2) if margin > 0 else 0.0
             trace.add(name, "hamming_match", sim, confidence)
 

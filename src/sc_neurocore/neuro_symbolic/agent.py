@@ -121,6 +121,18 @@ class NeuroSymbolicPredictiveAgent:
         """Register additional symbolic labels."""
         self.inference.register_symbols(tuple(symbols))
 
+    def associate(self, symbol: str, observation: np.ndarray[Any, Any] | Sequence[float]) -> None:
+        """Learn an observation as an example of a symbol.
+
+        Parameters
+        ----------
+        symbol : str
+            The symbol. It is registered when it is new.
+        observation : np.ndarray[Any, Any] | Sequence[float]
+            One value for each input.
+        """
+        self.inference.associate(symbol, self._validate_observation(observation))
+
     def observe(
         self,
         observation: np.ndarray[Any, Any] | Sequence[float],

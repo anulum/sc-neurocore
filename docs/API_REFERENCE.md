@@ -43481,6 +43481,8 @@ Hybrid predictive-coding agent for symbolic-spiking workflows.
   - Number of registered symbolic labels.
 - **register_symbols**(symbols)
   - Register additional symbolic labels.
+- **associate**(symbol, observation)
+  - Learn an observation as an example of a symbol.
 - **observe**(observation, \*, top_k, learn)
   - Run one predictive-symbolic observation pass.
 
@@ -43576,9 +43578,30 @@ drive weight updates and symbolic trace emission.
   - Return whether recent errors are stable below the threshold.
 
 ### Class `VerifiableInference`
-Wraps prediction + HDC symbol matching with an auditable trace.
+Recognises observations as symbols and keeps a trace of every step.
+
+Symbols are learned from examples. :meth:`associate` binds the code of an observation to
+the vector of its symbol, and all bindings are bundled to one memory. To recognise an
+observation, :meth:`infer` unbinds the memory with its code and compares what is left with
+the vectors of the symbols. Observations that point in similar directions have similar
+codes. Before the first example the scores show only chance.
+
+Parameters
+----------
+encoder : SymbolEncoder
+    Gives every symbol its vector.
+layer : PredictiveCodingLayer
+    Predicts the observations; its error is the first step of each trace.
+symbol_library : Optional&#91;Dict&#91;str, Hypervector&#93;&#93;, default=None
+    Symbols that are known from the start.
 
 - **__init__**(encoder, layer, symbol_library)
+- **encode_observation**(observation)
+  - Return the code of an observation.
+- **associate**(name, observation)
+  - Learn an observation as an example of a symbol.
+- **num_examples**()
+  - Return the number of associated observations.
 - **register_symbol**(name)
   - Register a symbol into the lookup library.
 - **register_symbols**(names)
