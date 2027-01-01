@@ -56,14 +56,21 @@ class TestSustainabilityOptimizer:
         report = SustainabilityOptimizer(fpga).analyze(harvest, target_hours=10.0)
         assert report.time_to_neutral_hours == pytest.approx(20.0)
 
-    def test_duty_cycle_optimization(self) -> None:
-        """Optimisation proposes an active fraction of at most one."""
-        fpga = FPGAResourceReport(luts=50000, static_power_mw=100)
-        harvest = HarvestProfile(harvester=EnergyHarvester.PIEZO)
-        opt = SustainabilityOptimizer(fpga)
-        report = opt.analyze(harvest)
-        assert report.optimization is not None
-        assert report.optimization.active_fraction <= 1.0
+    @pytest.mark.parametrize("harvest_mw", [0.5, 12.0, 60.0, 90.0])
+    def test_each_setting_alone_brings_the_device_to_its_harvest(self, harvest_mw: float) -> None:
+        """Half of 100 mW is static, so pruning helps only above 50 mW of harvest."""
+        fpga = FPGAResourceReport(luts=100_000, clock_mhz=100.0, static_power_mw=50.0)
+        fpga.toggle_rate *= 50.0 / fpga.dynamic_power_mw
+        harvest = HarvestProfile(
+            harvester=EnergyHarvester.THERMOELECTRIC, peak_power_mw=harvest_mw, duty_cycle=1.0
+        )
+        plan = SustainabilityOptimizer(fpga).analyze(harvest).optimization
+        assert plan is not None
+        assert plan.active_fraction * fpga.total_power_mw == pytest.approx(harvest_mw)
+        # A shorter bitstream does the work of the whole time in the active share of it.
+        assert plan.bitstream_length_scale == pytest.approx(plan.active_fraction)
+        remaining = fpga.static_power_mw + (1.0 - plan.pruning_fraction) * fpga.dynamic_power_mw
+        assert remaining == pytest.approx(max(harvest_mw, fpga.static_power_mw))
 
     def test_carbon_per_hour_positive(self) -> None:
         """Hourly carbon is not negative."""

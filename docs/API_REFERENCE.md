@@ -31947,7 +31947,20 @@ T_j = T_ambient + P_total * R_theta_ja
   - Maximum power before thermal limit.
 
 ### Class `DutyCycleConfig`
-Optimised duty-cycle configuration for a deployment.
+Three ways to bring a device down to the power of its harvest.
+
+Each value closes the deficit alone; together they save more than is needed.
+
+Attributes
+----------
+active_fraction : float, default=1.0
+    Share of the time for which the device is on. It is without power for the rest.
+bitstream_length_scale : float, default=1.0
+    Factor on the length of the bitstreams with which the whole work is done in
+    ``active_fraction`` of the time, at the cost of precision.
+pruning_fraction : float, default=0.0
+    Share of the switching logic to remove from a device that is always on. 1 where the
+    static power alone exceeds the harvest, which no pruning can change.
 
 
 ### Class `NetZeroReport`

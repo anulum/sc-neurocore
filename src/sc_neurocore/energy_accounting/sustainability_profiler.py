@@ -376,7 +376,21 @@ class ThermalModel:
 
 @dataclass
 class DutyCycleConfig:
-    """Optimised duty-cycle configuration for a deployment."""
+    """Three ways to bring a device down to the power of its harvest.
+
+    Each value closes the deficit alone; together they save more than is needed.
+
+    Attributes
+    ----------
+    active_fraction : float, default=1.0
+        Share of the time for which the device is on. It is without power for the rest.
+    bitstream_length_scale : float, default=1.0
+        Factor on the length of the bitstreams with which the whole work is done in
+        ``active_fraction`` of the time, at the cost of precision.
+    pruning_fraction : float, default=0.0
+        Share of the switching logic to remove from a device that is always on. 1 where the
+        static power alone exceeds the harvest, which no pruning can change.
+    """
 
     active_fraction: float = 1.0
     bitstream_length_scale: float = 1.0
@@ -496,17 +510,15 @@ class SustainabilityOptimizer:
         )
 
     def _optimize_duty_cycle(self, total_power: float, harvest_power: float) -> DutyCycleConfig:
-        """Compute optimal duty-cycle to match harvest."""
+        """Return the share of time, of length and of logic that the harvest can supply."""
         if total_power <= 0:
             return DutyCycleConfig()
         ratio = harvest_power / total_power
-        active = min(1.0, ratio)
-        prune = max(0.0, 1.0 - ratio) * 0.5
-        bs_scale = max(0.25, ratio)
+        deficit, switching = total_power - harvest_power, self.fpga.dynamic_power_mw
         return DutyCycleConfig(
-            active_fraction=active,
-            bitstream_length_scale=bs_scale,
-            pruning_fraction=prune,
+            active_fraction=ratio,
+            bitstream_length_scale=ratio,
+            pruning_fraction=deficit / switching if deficit < switching else 1.0,
         )
 
     def _generate_suggestions(self, total: float, harvest: float, deficit: float) -> List[str]:
