@@ -20,7 +20,6 @@ Weebit, 2D-material ReRAM, phase-change, etc.).
 
 from __future__ import annotations
 
-import textwrap
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Dict, List, Optional, Tuple
@@ -605,11 +604,29 @@ class CompensationLUT:
     ) -> CompensationLUT:
         """Build compensation LUT from measured or modelled conductances.
 
-        If measured_g is None, generates from the model's nominal values. A
-        measured conductance that is NaN raises ``ValueError``.
+        Parameters
+        ----------
+        device_id : Tuple[int, int]
+            Row and column of the device.
+        model : ConductanceModel
+            The conductances that were wanted.
+        measured_g : Optional[np.ndarray[Any, Any]], default=None
+            The real conductance of each level; those of the model without it.
+
+        Returns
+        -------
+        CompensationLUT
+            The ratio of wanted to real conductance of each level.
+
+        Raises
+        ------
+        ValueError
+            If the measurement has another number of levels or holds NaN.
         """
         nominal = np.array([model.target_conductance(i) for i in range(model.num_levels)])
-        if measured_g is not None and len(measured_g) == model.num_levels:
+        if measured_g is not None:
+            if len(measured_g) != model.num_levels:
+                raise ValueError(f"need {model.num_levels} conductances, got {len(measured_g)}")
             ratio = nominal / np.maximum(measured_g, 1e-15)
         else:
             ratio = np.ones(model.num_levels)
@@ -632,18 +649,74 @@ class CompensationLUT:
 
 @dataclass
 class CrossbarMapping:
-    """Mapping of a weight matrix to a crossbar array."""
+    """Mapping of a part of a weight matrix to a crossbar array.
+
+    Attributes
+    ----------
+    crossbar : CrossbarArray
+        The array.
+    weight_levels : np.ndarray[Any, Any]
+        Programmed level of each cell.
+    conductances : np.ndarray[Any, Any]
+        Real conductance of each cell in siemens.
+    compensation_luts : List[CompensationLUT], default=field(default_factory=list)
+        One table for each cell, row by row, or none.
+    error_stats : Dict[str, float], default=field(default_factory=dict)
+        Errors of the conductances; the keys with ``_compensated`` count the compensation.
+    row_offset : int, default=0
+        Row of the matrix in the first row of the array.
+    col_offset : int, default=0
+        Column of the matrix in the first column of the array.
+    encoder_thresholds : Optional[np.ndarray[Any, Any]], default=None
+        Q8.8 thresholds of the stochastic encoding for each cell, or none.
+    """
 
     crossbar: CrossbarArray
-    weight_levels: np.ndarray[Any, Any]  # shape (rows, cols), quantised levels
-    conductances: np.ndarray[Any, Any]  # shape (rows, cols), actual conductances
+    weight_levels: np.ndarray[Any, Any]
+    conductances: np.ndarray[Any, Any]
     compensation_luts: List[CompensationLUT] = field(default_factory=list)
     error_stats: Dict[str, float] = field(default_factory=dict)
+    row_offset: int = 0
+    col_offset: int = 0
+    encoder_thresholds: Optional[np.ndarray[Any, Any]] = None
+
+    @property
+    def correction(self) -> np.ndarray[Any, Any]:
+        """Factor that the compensation gives each cell, 1 without compensation."""
+        factor = np.ones(self.weight_levels.shape)
+        if self.compensation_luts:
+            levels = self.weight_levels.ravel()
+            codes = [
+                lut.compensated_thresholds[level]
+                for lut, level in zip(self.compensation_luts, levels, strict=True)
+            ]
+            factor = np.reshape(codes, factor.shape) / 256.0
+        if self.encoder_thresholds is not None:
+            factor = factor * self.encoder_thresholds / 256.0
+        return factor
 
 
 @dataclass
 class MappingResult:
-    """Full result of a memristor mapping pass."""
+    """Full result of a memristor mapping pass.
+
+    Attributes
+    ----------
+    mappings : List[CrossbarMapping]
+        The arrays.
+    total_devices : int
+        Number of devices of all arrays.
+    total_crossbars : int
+        Number of arrays.
+    mean_rel_error : float
+        Mean relative error of the conductances before compensation.
+    max_rel_error : float
+        Largest relative error before compensation.
+    compensation_strategy : CompensationStrategy
+        The strategy.
+    mean_rel_error_compensated : float, default=0.0
+        Mean relative error that the compensation leaves.
+    """
 
     mappings: List[CrossbarMapping]
     total_devices: int
@@ -651,6 +724,7 @@ class MappingResult:
     mean_rel_error: float
     max_rel_error: float
     compensation_strategy: CompensationStrategy
+    mean_rel_error_compensated: float = 0.0
 
 
 class MemristorMapper:
@@ -672,61 +746,78 @@ class MemristorMapper:
         self.injector = VariabilityInjector(self.model, seed)
 
     def map_weights(self, weights: np.ndarray[Any, Any]) -> MappingResult:
-        """Map a weight matrix (or list of matrices) to crossbar arrays."""
+        """Map a weight matrix to crossbar arrays.
+
+        Matrices larger than the largest array are divided into several arrays.
+
+        Parameters
+        ----------
+        weights : np.ndarray[Any, Any]
+            Matrix, or vector for one row, of weights from 0 to 1.
+
+        Returns
+        -------
+        MappingResult
+            The arrays with their levels, drawn conductances and compensation.
+        """
         if weights.ndim == 1:
             weights = weights.reshape(1, -1)
-
         rows, cols = weights.shape
-        tile_rows = min(rows, self.max_size)
-        tile_cols = min(cols, self.max_size)
+        mappings = [
+            self._map_tile(weights[r0 : r0 + self.max_size, c0 : c0 + self.max_size], r0, c0)
+            for r0 in range(0, rows, self.max_size)
+            for c0 in range(0, cols, self.max_size)
+        ]
+        stats = [m.error_stats for m in mappings]
+        sizes = [m.weight_levels.size for m in mappings]
 
-        mappings = []
-        for r0 in range(0, rows, tile_rows):
-            for c0 in range(0, cols, tile_cols):
-                tile = weights[r0 : r0 + tile_rows, c0 : c0 + tile_cols]
-                tr, tc = tile.shape
-                xbar = CrossbarArray(tr, tc, self.topology, self.technology)
-                levels, conductances = self.injector.inject_full(tile)
-                err = self.injector.compute_error(tile, conductances)
-
-                luts = []
-                if self.compensation in (CompensationStrategy.LUT, CompensationStrategy.HYBRID):
-                    for i in range(tr):
-                        for j in range(tc):
-                            measured = np.array(
-                                [
-                                    self.model.sample_d2d(lv, self.injector.rng)
-                                    for lv in range(self.model.num_levels)
-                                ]
-                            )
-                            lut = CompensationLUT.build((r0 + i, c0 + j), self.model, measured)
-                            luts.append(lut)
-
-                mappings.append(
-                    CrossbarMapping(
-                        crossbar=xbar,
-                        weight_levels=levels,
-                        conductances=conductances,
-                        compensation_luts=luts,
-                        error_stats=err,
-                    )
-                )
-
-        total_dev = sum(m.crossbar.num_devices for m in mappings)
-        rel_errs = [m.error_stats.get("mean_rel_err", 0) for m in mappings]
-        max_errs = [m.error_stats.get("max_rel_err", 0) for m in mappings]
+        def mean(key: str) -> float:
+            return float(np.average([s[key] for s in stats], weights=sizes)) if stats else 0.0
 
         return MappingResult(
             mappings=mappings,
-            total_devices=total_dev,
+            total_devices=sum(m.crossbar.num_devices for m in mappings),
             total_crossbars=len(mappings),
-            mean_rel_error=float(np.mean(rel_errs)) if rel_errs else 0.0,
-            max_rel_error=float(np.max(max_errs)) if max_errs else 0.0,
+            mean_rel_error=mean("mean_rel_err"),
+            max_rel_error=max((s["max_rel_err"] for s in stats), default=0.0),
             compensation_strategy=self.compensation,
+            mean_rel_error_compensated=mean("mean_rel_err_compensated"),
         )
 
-
-# ── Monte Carlo Co-Simulation ───────────────────────────────────────
+    def _map_tile(self, tile: np.ndarray[Any, Any], r0: int, c0: int) -> CrossbarMapping:
+        """Program one array and compensate the devices that were drawn for it."""
+        rows, cols = tile.shape
+        levels, conductances = self.injector.inject_full(tile)
+        mapping = CrossbarMapping(
+            crossbar=CrossbarArray(rows, cols, self.topology, self.technology),
+            weight_levels=levels,
+            conductances=conductances,
+            row_offset=r0,
+            col_offset=c0,
+        )
+        if self.compensation in (CompensationStrategy.LUT, CompensationStrategy.HYBRID):
+            nominal = np.array(
+                [self.model.target_conductance(level) for level in range(self.model.num_levels)]
+            )
+            for (i, j), level in np.ndenumerate(levels):
+                measured = self.injector.rng.normal(nominal, nominal * self.model.sigma_g)
+                measured[level] = conductances[i, j]
+                lut = CompensationLUT.build((r0 + i, c0 + j), self.model, measured)
+                mapping.compensation_luts.append(lut)
+        if self.compensation in (
+            CompensationStrategy.STOCHASTIC_ENCODING,
+            CompensationStrategy.HYBRID,
+        ):
+            mapping.encoder_thresholds = SCAbsorbEncoder.compute_adjusted_thresholds(
+                tile, conductances * mapping.correction, self.model
+            )
+        left = self.injector.compute_error(tile, conductances * mapping.correction)
+        mapping.error_stats = {
+            **self.injector.compute_error(tile, conductances),
+            "mean_rel_err_compensated": left["mean_rel_err"],
+            "max_rel_err_compensated": left["max_rel_err"],
+        }
+        return mapping
 
 
 @dataclass
@@ -826,131 +917,209 @@ class MonteCarloSimulator:
 # ── Verilog Emitter ──────────────────────────────────────────────────
 
 
+_LICENCE = """\
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Commercial license available
+// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// ORCID: 0009-0009-3560-0851
+// Contact: www.anulum.li | protoscience@anulum.li
+"""
+
+
 class VerilogEmitter:
-    """Generates crossbar-aware SystemVerilog with compensation LUTs."""
+    """Generates SystemVerilog that computes what the mapped crossbars compute.
+
+    A cell adds its weight to the sum of its row whenever the bit of its column is one. Its
+    weight is the programmed one times the ratio of real to wanted conductance, and times the
+    factor of the compensation. The sums have ``frac_bits`` fractional bits and follow the bits
+    by one clock cycle.
+
+    Parameters
+    ----------
+    bit_width : int, default=16
+        Bits of a weight, a factor and the sum of a row in one array.
+    frac_bits : int, default=8
+        Fractional bits of them.
+
+    Raises
+    ------
+    ValueError
+        If there are no fractional bits or more than bits.
+    """
 
     def __init__(self, bit_width: int = 16, frac_bits: int = 8) -> None:
+        if not 0 < frac_bits <= bit_width:
+            raise ValueError(
+                f"frac_bits must lie between 1 and bit_width, got {frac_bits} of {bit_width}"
+            )
         self.bw = bit_width
         self.frac = frac_bits
+
+    def _cell_codes(
+        self, mapping: CrossbarMapping
+    ) -> Tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
+        """Return the fixed-point weight and factor of each cell, or refuse a width too small."""
+        model = mapping.crossbar.conductance_model
+        levels = mapping.weight_levels
+        nominal = model.g_off + levels * model.level_step
+        weight = levels / max(1, model.num_levels - 1) * mapping.conductances / nominal
+        scale = 1 << self.frac
+        cells = np.round(np.maximum(weight, 0.0) * scale).astype(np.int64)
+        factors = np.round(mapping.correction * scale).astype(np.int64)
+        sums = ((cells * factors + scale // 2) >> self.frac).sum(axis=1)
+        largest = int(max(cells.max(), factors.max(), sums.max()))
+        if largest >= 1 << self.bw:
+            raise ValueError(
+                f"the sums of this array need {largest.bit_length()} bits, bit_width is {self.bw}"
+            )
+        return cells, factors
 
     def emit_crossbar(
         self,
         mapping: CrossbarMapping,
         module_name: str = "sc_memristor_crossbar",
     ) -> str:
-        """Generate SystemVerilog for a single crossbar tile."""
-        r, c = mapping.crossbar.rows, mapping.crossbar.cols
-        bw = self.bw
+        """Generate SystemVerilog for a single crossbar tile.
 
-        # Build weight parameter block
-        weight_params = []
-        for i in range(r):
-            for j in range(c):
-                lvl = int(mapping.weight_levels[i, j])
-                weight_params.append(f"    localparam [{bw - 1}:0] W_{i}_{j} = {bw}'d{lvl};")
-        weight_block = "\n".join(weight_params)
+        Parameters
+        ----------
+        mapping : CrossbarMapping
+            The array with its cells.
+        module_name : str, default="sc_memristor_crossbar"
+            Name of the module.
 
-        # Compensation LUT (if present)
-        comp_block = ""
-        if mapping.compensation_luts:
-            num_levels = mapping.compensation_luts[0].nominal_levels.shape[0]
-            comp_lines = [f"    // Compensation LUT ({num_levels} levels)"]
-            comp_lines.append(f"    logic [{bw - 1}:0] comp_lut [0:{num_levels - 1}];")
-            comp_lines.append("    initial begin")
-            lut = mapping.compensation_luts[0]
-            for k in range(num_levels):
-                val = int(lut.compensated_thresholds[k])
-                comp_lines.append(f"        comp_lut[{k}] = {bw}'d{val};")
-            comp_lines.append("    end")
-            comp_block = "\n".join(comp_lines)
+        Returns
+        -------
+        str
+            The module. ``o_mac`` holds the sums, the one of the first row in the lowest
+            ``bit_width`` bits.
 
-        # MAC accumulator
-        mac_lines = []
-        for i in range(r):
-            terms = " + ".join(f"(i_bitstream[{j}] & W_{i}_{j}[0])" for j in range(c))
-            mac_lines.append(f"            o_mac[{i}] <= {terms};")
-        mac_block = "\n".join(mac_lines)
-
-        return textwrap.dedent(f"""\
-            // SPDX-License-Identifier: AGPL-3.0-or-later
-            // Commercial license available
-            // © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-            // © Code 2020–2026 Miroslav Šotek. All rights reserved.
-            // ORCID: 0009-0009-3560-0851
-            // Contact: www.anulum.li | protoscience@anulum.li
-            // SC-NeuroCore — Memristor Crossbar ({mapping.crossbar.technology.value})
-
-            module {module_name} #(
-                parameter ROWS = {r},
-                parameter COLS = {c},
-                parameter BW = {bw}
-            )(
-                input  logic clk,
-                input  logic rst_n,
-                input  logic [COLS-1:0] i_bitstream,
-                output logic [{bw - 1}:0] o_mac [0:ROWS-1],
-                output logic o_valid
-            );
-
-                // Programmed weight levels (Q{self.bw - self.frac}.{self.frac} fixed-point)
-{textwrap.indent(weight_block, "    ")}
-
-{textwrap.indent(comp_block, "    ") if comp_block else "    // No compensation LUT"}
-
-                always_ff @(posedge clk or negedge rst_n) begin
-                    if (!rst_n) begin
-                        o_valid <= 1'b0;
-                    end else begin
-{mac_block}
-                        o_valid <= 1'b1;
-                    end
-                end
-
-            endmodule
-        """)
+        Notes
+        -----
+        An array whose sums can exceed ``bit_width`` raises ``ValueError``.
+        """
+        cells, factors = self._cell_codes(mapping)
+        rows, cols = cells.shape
+        bw, wide = self.bw, 2 * self.bw
+        compensated = bool(mapping.compensation_luts) or mapping.encoder_thresholds is not None
+        lines = [
+            f"{_LICENCE}// SC-NeuroCore — Memristor Crossbar ({mapping.crossbar.technology.value})",
+            "",
+            f"module {module_name} (",
+            "    input  logic clk,",
+            "    input  logic rst_n,",
+            f"    input  logic [{cols - 1}:0] i_bitstream,",
+            f"    output logic [{rows * bw - 1}:0] o_mac,",
+            "    output logic o_valid",
+            ");",
+            "",
+            f"    // Weights of the cells as they were written (Q{bw - self.frac}.{self.frac})",
+        ]
+        for (i, j), code in np.ndenumerate(cells):
+            lines.append(f"    localparam [{bw - 1}:0] W_{i}_{j} = {bw}'d{code};")
+        lines.append("")
+        if compensated:
+            lines.append(
+                "    // Compensation of each cell (comp_lut) and the weight that it leaves"
+            )
+            zeros = f"{bw}'d0"
+            for (i, j), code in np.ndenumerate(factors):
+                product = f"{{{zeros}, W_{i}_{j}}} * {{{zeros}, comp_lut_{i}_{j}}}"
+                lines += [
+                    f"    localparam [{bw - 1}:0] comp_lut_{i}_{j} = {bw}'d{code};",
+                    f"    localparam [{bw - 1}:0] C_{i}_{j} = "
+                    f"{bw}'(({product} + {wide}'d{(1 << self.frac) // 2}) >> {self.frac});",
+                ]
+        else:
+            lines.append("    // No compensation LUT")
+        name = "C" if compensated else "W"
+        lines += ["", "    always_ff @(posedge clk or negedge rst_n) begin"]
+        lines += ["        if (!rst_n) begin", "            o_valid <= 1'b0;"]
+        lines.append("            o_mac <= '0;")
+        lines += ["        end else begin", "            o_valid <= 1'b1;"]
+        for i in range(rows):
+            terms = [f"(i_bitstream[{j}] ? {name}_{i}_{j} : {bw}'d0)" for j in range(cols)]
+            lines.append(
+                f"            o_mac[{i * bw} +: {bw}] <= "
+                + "\n                + ".join(terms)
+                + ";"
+            )
+        return "\n".join([*lines, "        end", "    end", "", "endmodule", ""])
 
     def emit_top(
         self,
         result: MappingResult,
         module_name: str = "sc_memristor_array",
     ) -> str:
-        """Generate top-level module instantiating all crossbar tiles."""
-        bw = self.bw
-        total_rows = sum(m.crossbar.rows for m in result.mappings)
-        total_cols = max((m.crossbar.cols for m in result.mappings), default=1)
+        """Generate the modules of all crossbar tiles and the one that joins them.
 
-        inst_lines = []
-        for idx, mapping in enumerate(result.mappings):
-            inst_lines.append(
-                textwrap.dedent(f"""\
-                sc_memristor_crossbar #(
-                    .ROWS({mapping.crossbar.rows}),
-                    .COLS({mapping.crossbar.cols}),
-                    .BW({bw})
-                ) tile_{idx} (
-                    .clk(clk),
-                    .rst_n(rst_n),
-                    .i_bitstream(i_bitstream[{mapping.crossbar.cols - 1}:0]),
-                    .o_mac(tile_{idx}_mac),
-                    .o_valid(tile_{idx}_valid)
-                );""")
-            )
+        Parameters
+        ----------
+        result : MappingResult
+            The mapped matrix.
+        module_name : str, default="sc_memristor_array"
+            Name of the joining module. The tiles are called ``{module_name}_tile_0`` and so on.
 
-        inst_block = "\n".join(inst_lines)
+        Returns
+        -------
+        str
+            A complete source. ``o_mac`` holds the sums of all rows of the matrix, the first in
+            the lowest bits. A sum has ``bit_width`` bits, and more when arrays stand side by side.
 
-        return textwrap.dedent(f"""\
-            // SPDX-License-Identifier: AGPL-3.0-or-later
-            // © Code 2020–2026 Miroslav Šotek. All rights reserved.
-            // SC-NeuroCore — Memristor Array Top ({result.total_crossbars} tiles)
-
-            module {module_name} (
-                input  logic clk,
-                input  logic rst_n,
-                input  logic [{total_cols - 1}:0] i_bitstream,
-                output logic o_valid
-            );
-
-            {textwrap.indent(inst_block, "    ")}
-
-            endmodule
-        """)
+        Raises
+        ------
+        ValueError
+            If the result holds no array.
+        """
+        if not result.mappings:
+            raise ValueError("there is no crossbar to emit")
+        tiles = list(enumerate(result.mappings))
+        rows = max(m.row_offset + m.crossbar.rows for m in result.mappings)
+        cols = max(m.col_offset + m.crossbar.cols for m in result.mappings)
+        parts = {
+            row: [
+                f"tile_{k}_mac[{(row - m.row_offset) * self.bw} +: {self.bw}]"
+                for k, m in tiles
+                if 0 <= row - m.row_offset < m.crossbar.rows
+            ]
+            for row in range(rows)
+        }
+        width = self.bw + (max(len(p) for p in parts.values()) - 1).bit_length()
+        lines = [
+            f"{_LICENCE}// SC-NeuroCore — Memristor Array Top ({result.total_crossbars} tiles)",
+            "",
+            f"module {module_name} (",
+            "    input  logic clk,",
+            "    input  logic rst_n,",
+            f"    input  logic [{cols - 1}:0] i_bitstream,",
+            f"    output logic [{rows * width - 1}:0] o_mac,",
+            "    output logic o_valid",
+            ");",
+        ]
+        for k, m in tiles:
+            last = m.col_offset + m.crossbar.cols - 1
+            lines += [
+                "",
+                f"    logic [{m.crossbar.rows * self.bw - 1}:0] tile_{k}_mac;",
+                f"    logic tile_{k}_valid;",
+                f"    {module_name}_tile_{k} tile_{k} (",
+                "        .clk(clk),",
+                "        .rst_n(rst_n),",
+                f"        .i_bitstream(i_bitstream[{last}:{m.col_offset}]),",
+                f"        .o_mac(tile_{k}_mac),",
+                f"        .o_valid(tile_{k}_valid)",
+                "    );",
+            ]
+        lines.append("")
+        for row, names in parts.items():
+            total = " + ".join(f"{width}'({name})" for name in names) or "'0"
+            lines.append(f"    assign o_mac[{row * width} +: {width}] = {total};")
+        lines += [
+            f"    assign o_valid = {' & '.join(f'tile_{k}_valid' for k, _ in tiles)};",
+            "",
+            "endmodule",
+            "",
+        ]
+        modules = [self.emit_crossbar(m, f"{module_name}_tile_{k}") for k, m in tiles]
+        return "\n".join([*modules, *lines])

@@ -80,8 +80,8 @@ which is to implement the input or to refuse it. None may be deleted silently, b
 
 ### Values computed and not used
 
-Local values such as `total_rows` in `memristor/memristor_mapper.py`, `bq1` in `quantum/hybrid_pipeline.py` and
-`max_index` in `formal/property_compiler.py` change no result.
+Local values such as `bq1` in `quantum/hybrid_pipeline.py` and `max_index` in `formal/property_compiler.py` change no
+result.
 
 ### Functions nothing calls
 

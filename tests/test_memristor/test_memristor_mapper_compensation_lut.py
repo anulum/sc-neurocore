@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestCompensationLUT from former test_memristor_mapper.py
@@ -61,3 +61,9 @@ class TestCompensationLUT:
         measured = np.full(m.num_levels, np.nan)
         with pytest.raises(ValueError, match="conductances must not be NaN"):
             CompensationLUT.build((0, 0), m, measured)
+
+    def test_a_measurement_of_another_device_type_is_refused(self) -> None:
+        """A table needs one conductance for each level."""
+        m = ConductanceModel(MemristorTechnology.GENERIC)
+        with pytest.raises(ValueError, match="need 16 conductances, got 3"):
+            CompensationLUT.build((0, 0), m, np.ones(3))

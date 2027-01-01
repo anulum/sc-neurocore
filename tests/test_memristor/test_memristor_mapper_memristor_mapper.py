@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestMemristorMapper from former test_memristor_mapper.py
@@ -11,8 +11,10 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 from sc_neurocore.memristor.memristor_mapper import (
     CompensationStrategy,
+    ConductanceModel,
     CrossbarTopology,
     MemristorMapper,
     MemristorTechnology,
@@ -81,3 +83,37 @@ class TestMemristorMapper:
         result = mapper.map_weights(w)
         assert result.mappings[0].crossbar.topology == CrossbarTopology.DIFFERENTIAL
         assert result.total_devices == 32
+
+    @pytest.mark.parametrize("strategy", list(CompensationStrategy))
+    def test_compensation_corrects_the_devices_that_were_programmed(
+        self, strategy: CompensationStrategy
+    ) -> None:
+        """Every strategy but none removes the error of the real cells up to rounding."""
+        weights = np.random.default_rng(1).random((10, 7))
+        result = MemristorMapper(max_crossbar_size=4, compensation=strategy).map_weights(weights)
+        assert result.mean_rel_error > 0.03
+        left = result.mean_rel_error_compensated
+        if strategy is CompensationStrategy.NONE:
+            assert left == result.mean_rel_error
+        else:
+            assert left < 0.002
+        cells = np.concatenate([m.conductances.ravel() for m in result.mappings])
+        wanted = np.concatenate(
+            [
+                np.vectorize(ConductanceModel(MemristorTechnology.GENERIC).target_conductance)(
+                    m.weight_levels
+                ).ravel()
+                for m in result.mappings
+            ]
+        )
+        assert result.mean_rel_error == pytest.approx(np.mean(np.abs(cells / wanted - 1.0)))
+
+    def test_arrays_know_their_place_in_the_matrix(self) -> None:
+        """The arrays cover the matrix without a gap."""
+        weights = np.random.default_rng(1).random((6, 7))
+        result = MemristorMapper(max_crossbar_size=4).map_weights(weights)
+        levels = np.full(weights.shape, -1)
+        for m in result.mappings:
+            rows, cols = m.weight_levels.shape
+            levels[m.row_offset :, m.col_offset :][:rows, :cols] = m.weight_levels
+        np.testing.assert_array_equal(levels, np.round(weights * 15))

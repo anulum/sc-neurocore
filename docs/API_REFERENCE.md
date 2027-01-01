@@ -40454,11 +40454,49 @@ variability at design time (program-verify or digital pre-distortion).
   - Maximum compensation ratio (deviation from 1.0).
 
 ### Class `CrossbarMapping`
-Mapping of a weight matrix to a crossbar array.
+Mapping of a part of a weight matrix to a crossbar array.
 
+Attributes
+----------
+crossbar : CrossbarArray
+    The array.
+weight_levels : np.ndarray&#91;Any, Any&#93;
+    Programmed level of each cell.
+conductances : np.ndarray&#91;Any, Any&#93;
+    Real conductance of each cell in siemens.
+compensation_luts : List&#91;CompensationLUT&#93;, default=field(default_factory=list)
+    One table for each cell, row by row, or none.
+error_stats : Dict&#91;str, float&#93;, default=field(default_factory=dict)
+    Errors of the conductances; the keys with ``_compensated`` count the compensation.
+row_offset : int, default=0
+    Row of the matrix in the first row of the array.
+col_offset : int, default=0
+    Column of the matrix in the first column of the array.
+encoder_thresholds : Optional&#91;np.ndarray&#91;Any, Any&#93;&#93;, default=None
+    Q8.8 thresholds of the stochastic encoding for each cell, or none.
+
+- **correction**()
+  - Factor that the compensation gives each cell, 1 without compensation.
 
 ### Class `MappingResult`
 Full result of a memristor mapping pass.
+
+Attributes
+----------
+mappings : List&#91;CrossbarMapping&#93;
+    The arrays.
+total_devices : int
+    Number of devices of all arrays.
+total_crossbars : int
+    Number of arrays.
+mean_rel_error : float
+    Mean relative error of the conductances before compensation.
+max_rel_error : float
+    Largest relative error before compensation.
+compensation_strategy : CompensationStrategy
+    The strategy.
+mean_rel_error_compensated : float, default=0.0
+    Mean relative error that the compensation leaves.
 
 
 ### Class `MemristorMapper`
@@ -40466,7 +40504,7 @@ Maps SC network weight matrices to physical crossbar arrays.
 
 - **__init__**(technology, topology, max_crossbar_size, compensation, seed)
 - **map_weights**(weights)
-  - Map a weight matrix (or list of matrices) to crossbar arrays.
+  - Map a weight matrix to crossbar arrays.
 
 ### Class `MonteCarloReport`
 Results from Monte Carlo variability co-simulation.
@@ -40484,13 +40522,30 @@ error distributions and yield.
   - Simulate multiply-accumulate with variability.
 
 ### Class `VerilogEmitter`
-Generates crossbar-aware SystemVerilog with compensation LUTs.
+Generates SystemVerilog that computes what the mapped crossbars compute.
+
+A cell adds its weight to the sum of its row whenever the bit of its column is one. Its
+weight is the programmed one times the ratio of real to wanted conductance, and times the
+factor of the compensation. The sums have ``frac_bits`` fractional bits and follow the bits
+by one clock cycle.
+
+Parameters
+----------
+bit_width : int, default=16
+    Bits of a weight, a factor and the sum of a row in one array.
+frac_bits : int, default=8
+    Fractional bits of them.
+
+Raises
+------
+ValueError
+    If there are no fractional bits or more than bits.
 
 - **__init__**(bit_width, frac_bits)
 - **emit_crossbar**(mapping, module_name)
   - Generate SystemVerilog for a single crossbar tile.
 - **emit_top**(result, module_name)
-  - Generate top-level module instantiating all crossbar tiles.
+  - Generate the modules of all crossbar tiles and the one that joins them.
 
 ---
 
