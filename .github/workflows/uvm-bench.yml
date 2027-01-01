@@ -72,7 +72,7 @@ jobs:
           sudo apt-get install -y z3
 
       - name: Install Verilator and the UVM library
-        run: .github/scripts/install_uvm_bench.sh "$RUNNER_TEMP/uvm-bench"
+        run: bash .github/scripts/install_uvm_bench.sh "$RUNNER_TEMP/uvm-bench"
 
       # A skipped test is no result here, so the count of passed tests is asked for.
       - name: Compile the benches and run their tests

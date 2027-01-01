@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Security workflow and scanner hardening contract tests
@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import re
 import subprocess
 import tomllib
 from pathlib import Path
@@ -58,6 +59,44 @@ def _checkout_steps(workflow: dict[str, Any]) -> list[tuple[str, dict[str, Any]]
             if isinstance(step, dict) and str(step.get("uses", "")).startswith("actions/checkout@"):
                 found.append((job_name, step))
     return found
+
+
+def _started_by_path(script: str) -> set[str]:
+    """Return the first word of every command of a shell script that is a path.
+
+    Parameters
+    ----------
+    script : str
+        Text of a ``run`` step.
+
+    Returns
+    -------
+    set[str]
+        Paths as written, without a leading ``./``.
+    """
+    without_lists = re.sub(r"\w+\+?=\([^)]*\)", "", script)  # A list of an array starts nothing.
+    lines = re.sub(r"\\\n", " ", without_lists).splitlines()
+    commands = (part.split() for line in lines for part in re.split(r"&&|\|\||[;|]", line))
+    return {words[0].removeprefix("./") for words in commands if words and "/" in words[0]}
+
+
+def test_a_script_that_a_step_starts_by_its_path_may_be_executed() -> None:
+    """Git records the right to execute a file; without it the shell ends the step with 126."""
+    listed = subprocess.run(
+        ["git", "ls-files", "--stage"], cwd=REPO_ROOT, capture_output=True, text=True, check=True
+    )
+    modes = {line.split("\t")[1]: line[:6] for line in listed.stdout.splitlines()}
+    script = "cd a && ./b/c.sh \\\n  d/e.py\nlist=(\n  j/k.py\n)\nbash f/g.sh | h/i"
+    assert _started_by_path(script) == {"b/c.sh", "h/i"}
+    refused = [
+        f"{path.name}: {command}"
+        for path in sorted(WORKFLOWS_DIR.glob("*.yml"))
+        for job in _load_workflow(path.name)["jobs"].values()
+        for step in job.get("steps", [])
+        for command in sorted(_started_by_path(step.get("run", "")))
+        if modes.get(command, "100755") != "100755"
+    ]
+    assert not refused
 
 
 def test_security_scanners_trigger_on_application_and_native_sources() -> None:
