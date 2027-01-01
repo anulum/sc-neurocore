@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Storage finish refusals for recording artefacts
@@ -34,6 +34,7 @@ from pathlib import Path
 from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
 from sc_neurocore.studio.platform.jobs_ledger_supervisor import supervisor_identity
 from sc_neurocore.studio.platform.jobs_shared_admission import SharedJobAdmission
+from sc_neurocore.studio.platform.recording_artifact import RecordingArtifact
 from sc_neurocore.studio.platform.storage_finish import serve_finish
 from sc_neurocore.studio.platform.storage_finish_client import (
     RESULT_NAME,
@@ -193,8 +194,8 @@ def test_a_spooled_recording_is_sent_from_its_verified_copy_and_sealed(
     """The worker's spool is read into a verified private copy and sealed byte for byte.
 
     The recording is larger than one frame, so the copy is sent as several
-    frames read back from the private file, not from the spool the worker
-    could still change.
+    frames. The client must rewind the caller's stream even after a previous
+    read. The caller keeps it open for retries and closes it after the exchange.
     """
     stop(_started_recording_job(ledger))
     payload = bytes(range(256)) * 40
@@ -224,10 +225,15 @@ def test_a_spooled_recording_is_sent_from_its_verified_copy_and_sealed(
         )
     finally:
         os.close(directory)
-    (spool / OUTPUT).write_bytes(b"\x00" * len(payload))
-    response = _finish_recording(ledger, sent, payloads)
-    assert len(payload) > FRAME
-    assert not isinstance(payloads[0], bytes)
+    (recording,) = payloads
+    assert isinstance(recording, RecordingArtifact)
+    with recording.stream as snapshot:
+        (spool / OUTPUT).write_bytes(b"\x00" * len(payload))
+        assert len(payload) > FRAME
+        assert snapshot.read() == payload
+        response = _finish_recording(ledger, sent, payloads)
+        assert not snapshot.closed
+    assert snapshot.closed
     assert (response.reply, response.reason) == ("sealed", None)
     assert (ledger.path.parent / JOB / OUTPUT).read_bytes() == payload
     assert _state(ledger) == "completed"
