@@ -395,6 +395,8 @@ function check_extinction!(det::ExtinctionDetector, best::Float64)
     recent = @view det.best_history[first:end]
     if (maximum(recent) - minimum(recent)) < 1e-6
         det.extinction_count += 1
+        # The survivors get a whole window before they are judged again.
+        empty!(det.best_history)
         return true
     end
     false

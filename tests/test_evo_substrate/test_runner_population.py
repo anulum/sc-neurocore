@@ -120,20 +120,20 @@ def test_all_children_rejected_leave_vacancies_instead_of_retrying(
         assert (stats["population_size"], stats["children"], stats["diversity"]) == (2, 0, 0.0)
 
 
-@pytest.mark.parametrize(("window", "events"), [(1, 2), (0, 1)])
+@pytest.mark.parametrize("window", [1, 0])
 def test_extinction_retains_evaluations_and_empty_generations(
-    evolve: RunEvolution, duplications: JsonObject, window: int, events: int
+    evolve: RunEvolution, duplications: JsonObject, window: int
 ) -> None:
-    """A zero window compares all scores while a single-sample window always stagnates."""
+    """One generation stagnates in a window of one and in one that began with the extinction."""
     duplications.update(n_generations=2, stagnation_gens=window, extinction_kill_fraction=1.0)
     result = evolve(json.dumps(duplications))
     assert result["final_population"] == []
     assert result["safety_checked"] == result["total_replications"] == 0
-    assert result["extinction_count"] == events
+    assert result["extinction_count"] == 2
     assert (len(result["lineage"]), len(result["hall_of_fame"])) == (4, 1)
     assert all(_shape(genome) == (16, 2) for genome in result["hall_of_fame"])
     first, second = result["stats_per_generation"]
-    assert (first["extinctions"], second["extinctions"]) == (1, events)
+    assert (first["extinctions"], second["extinctions"]) == (1, 2)
     assert (first["killed"], second["killed"]) == (4, 0)
     for stats in (first, second):
         assert (stats["population_size"], stats["children"]) == (0, 0)
@@ -247,3 +247,18 @@ def test_a_genome_stands_once_among_the_best(evolve: RunEvolution, cfg_json: str
         ids = [genome["genome_id"] for genome in result[ranking]]
         assert len(ids) == len(set(ids)) > 0
     assert len(result["hall_of_fame"]) == 9
+
+
+def test_survivors_of_an_extinction_have_a_whole_window(
+    evolve: RunEvolution, cfg_json: str
+) -> None:
+    """Without progress every third generation is an extinction, the others lose half."""
+    seed = json.loads(cfg_json)
+    mutation = {k: 0.0 if k.endswith("_rate") else v for k, v in seed["mutation"].items()}
+    settings = {"n_generations": 7, "stagnation_gens": 3, "crossover_prob": 0.0, "max_age": 99}
+    result = evolve(json.dumps({**seed, **settings, "mutation": mutation}))
+    stats = result["stats_per_generation"]
+    assert [s["extinctions"] for s in stats] == [0, 0, 1, 1, 1, 2, 2]
+    killed = [s["killed"] for s in stats]
+    assert killed[:2] == killed[3:5] == [8, 8]
+    assert killed[2] == killed[5] > 12

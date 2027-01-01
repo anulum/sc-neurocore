@@ -333,3 +333,16 @@ func TestAGenomeStandsOnceAmongTheBest(t *testing.T) {
 		}
 	}
 }
+
+// TestSurvivorsOfAnExtinctionHaveAWholeWindow checks nine generations without progress.
+func TestSurvivorsOfAnExtinctionHaveAWholeWindow(t *testing.T) {
+	detector := &ExtinctionDetector{StagnationGens: 3}
+	for generation := 1; generation <= 9; generation++ {
+		if got := detector.check(0.5); got != (generation%3 == 0) {
+			t.Fatalf("generation %d: %t", generation, got)
+		}
+	}
+	if detector.ExtinctionCount != 3 {
+		t.Fatalf("extinctions = %d, want 3", detector.ExtinctionCount)
+	}
+}

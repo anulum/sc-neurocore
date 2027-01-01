@@ -9,8 +9,9 @@
 //! Exercise the exported runner, including generations with no parents.
 
 use crate::runner::{
-    evolve_run, EvolveConfig, EvolveResult, FitnessResult, Genome, HallOfFame, LineageTracker,
-    MutationConfig, MutationEngine, MutationType, Organism, ParetoFront, SafetyBounds, XorShift64,
+    evolve_run, EvolveConfig, EvolveResult, ExtinctionDetector, FitnessResult, Genome, HallOfFame,
+    LineageTracker, MutationConfig, MutationEngine, MutationType, Organism, ParetoFront,
+    SafetyBounds, XorShift64,
 };
 
 #[test]
@@ -247,13 +248,13 @@ fn full_history_extinction_keeps_evaluations_and_records_empty_generations() {
         extinction_kill_fraction: 1.0,
         ..Default::default()
     });
-    assert_eq!(result.extinction_count, 1);
+    assert_eq!(result.extinction_count, 2);
     assert_eq!(result.stats_per_generation.len(), 2);
     assert_eq!(result.stats_per_generation[0].killed, 4);
     assert_eq!(result.stats_per_generation[1].killed, 0);
-    for stats in &result.stats_per_generation {
+    for (stats, extinctions) in result.stats_per_generation.iter().zip(1..) {
         assert_eq!((stats.population_size, stats.children), (0, 0));
-        assert_eq!(stats.extinctions, 1);
+        assert_eq!(stats.extinctions, extinctions);
         assert_eq!((stats.diversity, stats.mean_fitness), (0.0, 0.0));
     }
     assert_eq!(result.hall_of_fame.len(), 1); // four equal seeds
@@ -448,4 +449,15 @@ fn a_genome_stands_once_among_the_best() {
     assert_eq!(ids(&front), ["b", "a"]);
     assert!(!front.update(&organism("a", 0.0, 0.3, 0.0)));
     assert_eq!(ids(&front), ["b"]);
+}
+
+#[test]
+fn survivors_of_an_extinction_have_a_whole_window() {
+    let mut detector = ExtinctionDetector::new(3, 0.9);
+    let events: Vec<_> = (0..9).map(|_| detector.check(0.5)).collect();
+    assert_eq!(
+        events,
+        [false, false, true, false, false, true, false, false, true]
+    );
+    assert_eq!(detector.extinction_count, 3);
 }

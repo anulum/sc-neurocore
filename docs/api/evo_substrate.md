@@ -287,7 +287,8 @@ even when its neuron count and bitstream length fit.
 ### 2.4 Extinction and selection
 
 The Python engine first retires organisms past their maximum age. Its
-default :class:`ExtinctionDetector` checks the last ten best fitness values.
+default :class:`ExtinctionDetector` checks the last ten best fitness values,
+counted from the last extinction, so the survivors have ten generations to progress.
 If their range falls below 10⁻⁶, it samples 90% of the population positions
 rounded down, without replacement. A position already retired by age
 contributes no second death. The engine ranks the remaining evaluated
@@ -690,7 +691,7 @@ valid population before retrying a failed generation.
 The runners evaluate the living population before selection. The hall of
 fame and Pareto front retain evaluated entries even if every parent dies.
 In industrial mode an organism retires once its age exceeds `max_age`.
-A stagnation window of zero compares the entire history. A tournament
+A stagnation window of zero compares all generations since the last extinction. A tournament
 uses at most the number of available parents.
 
 Each vacancy permits one attempt in a generation. A rejected candidate

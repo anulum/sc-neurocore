@@ -18,6 +18,7 @@ using .EvoRunner: XorShift64, XorShift64_seed, next_u64!, next_f64!,
     MutationConfig, MutationEngine, mutate!,
     fitness_defaults, evaluate_fitness,
     FormalSafetyGuard, safety_defaults, check_safety!,
+    extinction_new, check_extinction!,
     FitnessResult, Organism, hall_new, update_hof!, pareto_new, update_pareto!,
     evolve_run
 
@@ -206,6 +207,12 @@ end
     @test [o.genome.genome_id for o in front.front] == ["b", "a"]
     @test !update_pareto!(front, organism("a", 0.0, 0.3, 0.0))
     @test [o.genome.genome_id for o in front.front] == ["b"]
+end
+
+@testset "Survivors of an extinction have a whole window" begin
+    detector = extinction_new(3, 0.9)
+    @test [check_extinction!(detector, 0.5) for _ in 1:9] == repeat([false, false, true], 3)
+    @test detector.extinction_count == 3
 end
 
 println("Julia evo_runner unit tests: all passed")

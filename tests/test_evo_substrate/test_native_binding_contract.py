@@ -195,9 +195,9 @@ class NativeEvolution(unittest.TestCase):
         result = json.loads(core.py_evolve_run(json.dumps(config)))
         first, second = result["stats_per_generation"]
         self.assertEqual((first["killed"], second["killed"]), (4, 0))
-        self.assertEqual(result["extinction_count"], 1)
+        self.assertEqual(result["extinction_count"], 2)
         self.assertEqual(result["final_population"], [])
-        self.assertEqual(len(result["hall_of_fame"]), 4)
+        self.assertEqual(len(result["hall_of_fame"]), 1)
         self.assertEqual(second["diversity"], 0.0)
 
     def test_age_policy_operates_only_in_industrial_mode(self) -> None:

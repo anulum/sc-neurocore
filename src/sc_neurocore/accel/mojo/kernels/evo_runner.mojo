@@ -659,6 +659,8 @@ def run() raises:
                         mx = best_history[h]
                 if mx - mn < 1e-6:
                     extinction_count = extinction_count + 1
+                    # The survivors get a whole window before they are judged again.
+                    best_history.clear()
                     # Fisher-Yates partial shuffle → kill kill_fraction of pop
                     var n_kill = Int(Float64(current_size) * extinction_kill_fraction)
                     if n_kill > current_size:

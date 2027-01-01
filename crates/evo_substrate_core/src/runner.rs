@@ -660,7 +660,7 @@ impl ExtinctionDetector {
         if self.best_history.len() < self.stagnation_gens {
             return false;
         }
-        // A zero window uses the entire history, like the Python detector.
+        // A zero window uses all generations since the last extinction, like the Python detector.
         let start = if self.stagnation_gens == 0 {
             0
         } else {
@@ -671,6 +671,8 @@ impl ExtinctionDetector {
         let min = recent.iter().cloned().fold(f64::MAX, f64::min);
         if max - min < 1e-6 {
             self.extinction_count += 1;
+            // The survivors get a whole window before they are judged again.
+            self.best_history.clear();
             return true;
         }
         false

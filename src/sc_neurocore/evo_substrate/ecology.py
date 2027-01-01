@@ -121,7 +121,16 @@ class NoveltyArchive:
 
 
 class ExtinctionDetector:
-    """Detects population stagnation and triggers extinction events."""
+    """Detects population stagnation and triggers extinction events.
+
+    Parameters
+    ----------
+    stagnation_gens : int, default=10
+        Generations without progress that end in an extinction. After one, as many have to
+        pass before the next. Zero compares all generations since the last extinction.
+    kill_fraction : float, default=0.9
+        Share of the population that an extinction removes.
+    """
 
     def __init__(self, stagnation_gens: int = 10, kill_fraction: float = 0.9) -> None:
         self.stagnation_gens = stagnation_gens
@@ -130,7 +139,19 @@ class ExtinctionDetector:
         self.extinction_count: int = 0
 
     def check(self, best_fitness: float) -> bool:
-        """Record fitness and report whether recent progress stagnated."""
+        """Record a generation and tell whether progress has stagnated.
+
+        Parameters
+        ----------
+        best_fitness : float
+            Best fitness of the generation.
+
+        Returns
+        -------
+        bool
+            Whether the best fitness has stayed within a millionth over the whole window. The
+            window begins anew then, so that the survivors have time to progress.
+        """
         self._best_history.append(best_fitness)
         if len(self._best_history) < self.stagnation_gens:
             return False
@@ -138,6 +159,7 @@ class ExtinctionDetector:
         improvement = max(recent) - min(recent)
         if improvement < 1e-6:
             self.extinction_count += 1
+            self._best_history.clear()
             return True
         return False
 

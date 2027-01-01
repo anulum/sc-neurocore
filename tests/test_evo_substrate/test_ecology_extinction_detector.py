@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestExtinctionDetector from former test_ecology.py
@@ -63,3 +63,9 @@ class TestExtinctionDetector:
         assert detector.apply(population, rng) == 2
         assert not any(member.alive for member in population)
         assert detector.apply(population, rng) == 0
+
+    def test_survivors_have_a_whole_window_before_the_next_extinction(self) -> None:
+        """Nine generations without progress are three extinctions, not seven."""
+        detector = ExtinctionDetector(stagnation_gens=3)
+        assert [detector.check(0.5) for _ in range(9)] == [False, False, True] * 3
+        assert detector.extinction_count == 3

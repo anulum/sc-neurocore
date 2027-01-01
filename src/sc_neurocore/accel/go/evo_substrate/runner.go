@@ -493,6 +493,8 @@ func (d *ExtinctionDetector) check(best float64) bool {
 	}
 	if mx-mn < 1e-6 {
 		d.ExtinctionCount++
+		// The survivors get a whole window before they are judged again.
+		d.BestHistory = d.BestHistory[:0]
 		return true
 	}
 	return false

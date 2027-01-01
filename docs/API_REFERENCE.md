@@ -32082,9 +32082,17 @@ Behavioural novelty archive for novelty search.
 ### Class `ExtinctionDetector`
 Detects population stagnation and triggers extinction events.
 
+Parameters
+----------
+stagnation_gens : int, default=10
+    Generations without progress that end in an extinction. After one, as many have to
+    pass before the next. Zero compares all generations since the last extinction.
+kill_fraction : float, default=0.9
+    Share of the population that an extinction removes.
+
 - **__init__**(stagnation_gens, kill_fraction)
 - **check**(best_fitness)
-  - Record fitness and report whether recent progress stagnated.
+  - Record a generation and tell whether progress has stagnated.
 - **apply**(population, rng)
   - Sample positions without replacement and count only newly removed members.
 
