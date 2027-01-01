@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Hosted step: Studio scientific replay coverage
@@ -173,7 +173,7 @@ executed = {}
 for module in admitted:
     path = root + module
     record = report["files"][path]
-    # Normalize multi-line statements in the recorded branch trace.
+    # Normalise multi-line statements in the recorded branch trace.
     _, statements, excluded, missing, _ = branch_trace.analysis2(path)
     if excluded or missing or record["summary"]["missing_branches"]:
         raise SystemExit(f"Scientific replay is incomplete for {path}")

@@ -24,7 +24,7 @@ AtomKey: TypeAlias = tuple[Literal["bit"], str] | tuple[Literal["floor"], int, P
 
 
 class ExactWordPolynomials:
-    """Normalize universal integer identities; refuse unsupported complexity.
+    """Normalise universal integer identities; refuse unsupported complexity.
 
     Parameters
     ----------
