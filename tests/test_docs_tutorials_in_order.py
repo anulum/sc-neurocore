@@ -126,6 +126,9 @@ def require_what_a_page_uses(text: str) -> None:
     for program in PROGRAMS:
         if f'"{program}"' in text and shutil.which(program) is None:
             pytest.skip(f"the page starts {program}")
+    if "run_circt=True" in text and shutil.which("circt-opt") is None:
+        assert os.environ.get("SC_NEUROCORE_REQUIRE_CIRCT") != "1", "This job requires circt-opt"
+        pytest.skip("the page starts circt-opt")
     if "learning_bridge" in text and not learning_bridge.is_available():
         pytest.skip("the page uses the library of the learning rules")
 
@@ -185,6 +188,14 @@ def test_a_page_runs_from_top_to_bottom(name: str, tmp_path: Path) -> None:
         Empty folder in which the examples run.
     """
     check_page(name, tmp_path)
+
+
+def test_the_hosted_shard_of_these_pages_brings_circt() -> None:
+    """A page lowers a circuit with CIRCT, so the installer has to choose the shard of this module."""
+    action = (REPOSITORY / ".github/actions/setup-circt/action.yml").read_text(encoding="utf-8")
+    module = Path(__file__).relative_to(REPOSITORY).as_posix()
+    assert "run_circt=True" in (DOCUMENTS / "api/compiler.md").read_text(encoding="utf-8")
+    assert f" -e {module} " in action
 
 
 def test_only_pages_with_examples_are_left_out() -> None:

@@ -7,7 +7,7 @@
 # SC-NeuroCore — CIRCT for MLIR bundle and RTL tests
 
 name: Install verified CIRCT
-description: Install circt-opt for a dedicated job or the shard running the MLIR bundle tests.
+description: Install circt-opt for a dedicated job or a shard whose tests run it.
 inputs:
   lane:
     description: Python minor version in the pytest plan. Leave both inputs empty for a dedicated job.
@@ -32,7 +32,9 @@ runs:
           trap 'rm -f -- "$selection"' EXIT
           python -m tools.pytest_shard_plan select --plan="$RUNNER_TEMP/pytest-plan/plan.json" \
             --lane="$LANE" --shard="$SHARD" > "$selection"
-          if grep -Fxzq tests/test_mlir_emitter.py "$selection"; then
+          # The bundle tests, and the tests that run the examples of the documentation
+          if grep -Fxzq -e tests/test_mlir_emitter.py -e tests/test_docs_tutorials_in_order.py \
+            "$selection"; then
             echo "Installing CIRCT for Python $LANE shard $SHARD"
           else
             status=$?

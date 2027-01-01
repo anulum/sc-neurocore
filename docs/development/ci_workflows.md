@@ -136,8 +136,9 @@ errors that type checking misses.
 ## MLIR bundle tests
 
 For each Python version the shard plan assigns `tests/test_mlir_emitter.py` to one
-runner. Only that runner installs `circt-opt` for the bundle tests. The dedicated
-`mlir-circt.yml` job uses the same installer on every run. The toolchain manifest pins
+runner. That runner installs `circt-opt` for the bundle tests, and so does the one with
+`tests/test_docs_tutorials_in_order.py`, which runs the example of `docs/api/compiler.md`.
+The dedicated `mlir-circt.yml` job uses the same installer on every run. The toolchain manifest pins
 the CIRCT version and the SHA-256 digest of the Linux archive. The installer checks
 the digest before extraction and verifies the tool version. Both jobs set
 `SC_NEUROCORE_REQUIRE_CIRCT=1` so a missing executable fails the tests.
