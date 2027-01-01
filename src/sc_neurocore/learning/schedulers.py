@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Learning rate schedulers for SNN training
@@ -23,10 +23,27 @@ from __future__ import annotations
 import math
 
 
+def _require_steps(name: str, steps: int, least: int) -> None:
+    """Refuse a number of steps that gives no schedule."""
+    if steps < least:
+        raise ValueError(f"{name} must be at least {least}, got {steps}")
+
+
 class StepScheduler:
-    """Drop learning rate by *gamma* every *step_size* steps."""
+    """Drop learning rate by *gamma* every *step_size* steps.
+
+    Parameters
+    ----------
+    lr_init : float
+        Rate before the first drop.
+    step_size : int
+        Steps from one drop to the next, at least one.
+    gamma : float, default=0.1
+        Factor of a drop.
+    """
 
     def __init__(self, lr_init: float, step_size: int, gamma: float = 0.1):
+        _require_steps("step_size", step_size, 1)
         self.lr = lr_init
         self.step_size = step_size
         self.gamma = gamma
@@ -62,9 +79,20 @@ class ExponentialScheduler:
 
 
 class CosineScheduler:
-    """Cosine annealing from *lr_init* to *lr_min* over *total_steps*."""
+    """Cosine annealing from *lr_init* to *lr_min* over *total_steps*.
+
+    Parameters
+    ----------
+    lr_init : float
+        Rate before the first step.
+    lr_min : float
+        Rate after the last step and from then on.
+    total_steps : int
+        Length of the schedule, at least one.
+    """
 
     def __init__(self, lr_init: float, lr_min: float, total_steps: int):
+        _require_steps("total_steps", total_steps, 1)
         self.lr_init = lr_init
         self.lr_min = lr_min
         self.total_steps = total_steps
@@ -85,7 +113,19 @@ class CosineScheduler:
 
 
 class WarmupCosineScheduler:
-    """Linear warmup followed by cosine decay."""
+    """Linear warmup followed by cosine decay.
+
+    Parameters
+    ----------
+    lr_init : float
+        Rate at the end of the warmup.
+    lr_min : float
+        Rate after the last step and from then on.
+    warmup_steps : int
+        Steps of the warmup; zero starts with the decay.
+    total_steps : int
+        Length of warmup and decay together, more than the warmup alone.
+    """
 
     def __init__(
         self,
@@ -94,6 +134,8 @@ class WarmupCosineScheduler:
         warmup_steps: int,
         total_steps: int,
     ):
+        _require_steps("warmup_steps", warmup_steps, 0)
+        _require_steps("total_steps", total_steps, warmup_steps + 1)
         self.lr_init = lr_init
         self.lr_min = lr_min
         self.warmup_steps = warmup_steps

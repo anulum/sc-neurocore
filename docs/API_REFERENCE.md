@@ -39986,6 +39986,15 @@ Return a sequence-length independent memory proof for the rule.
 ### Class `StepScheduler`
 Drop learning rate by *gamma* every *step_size* steps.
 
+Parameters
+----------
+lr_init : float
+    Rate before the first drop.
+step_size : int
+    Steps from one drop to the next, at least one.
+gamma : float, default=0.1
+    Factor of a drop.
+
 - **__init__**(lr_init, step_size, gamma)
 - **step**()
   - Advance one scheduler step and return the current learning rate.
@@ -40004,6 +40013,15 @@ Multiply learning rate by *gamma* each step.
 ### Class `CosineScheduler`
 Cosine annealing from *lr_init* to *lr_min* over *total_steps*.
 
+Parameters
+----------
+lr_init : float
+    Rate before the first step.
+lr_min : float
+    Rate after the last step and from then on.
+total_steps : int
+    Length of the schedule, at least one.
+
 - **__init__**(lr_init, lr_min, total_steps)
 - **step**()
   - Advance one cosine-annealing step and return the new rate.
@@ -40012,6 +40030,17 @@ Cosine annealing from *lr_init* to *lr_min* over *total_steps*.
 
 ### Class `WarmupCosineScheduler`
 Linear warmup followed by cosine decay.
+
+Parameters
+----------
+lr_init : float
+    Rate at the end of the warmup.
+lr_min : float
+    Rate after the last step and from then on.
+warmup_steps : int
+    Steps of the warmup; zero starts with the decay.
+total_steps : int
+    Length of warmup and decay together, more than the warmup alone.
 
 - **__init__**(lr_init, lr_min, warmup_steps, total_steps)
 - **step**()

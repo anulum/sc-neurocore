@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7415
+expected_file_count = 7416
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -1591,6 +1591,10 @@ rationale = "Weights of a trained network in the packed layer."
 [[file]]
 path = "tests/test_layers/test_vectorized_layer_packed_forward.py"
 rationale = "Packed streams of the dense layer and what it computes with them."
+
+[[file]]
+path = "tests/test_lr_schedulers.py"
+rationale = "Learning rates of the four schedules, their ends, resets and refused lengths."
 
 [[file]]
 path = "tests/test_mlir_emitter.py"
