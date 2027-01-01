@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Projection: synaptic connectivity with CSR storage and delay buffer
@@ -384,6 +384,22 @@ class Projection:
         if self._per_syn_delays is None:
             raise RuntimeError("Projection per-synapse delay state is not initialized")
         return self._per_syn_delays
+
+    def active_connections(self) -> np.ndarray[Any, Any]:
+        """Return the connections that carry current, with the steps a spike takes.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            One row for each connection: source neuron, target neuron and the steps
+            from the source's spike to the current it gives the target, which are one
+            more than the delay. Connections whose weight is zero or not above
+            ``weight_threshold`` are left out.
+        """
+        sources = np.repeat(np.arange(self.source.n), np.diff(self.indptr))
+        steps = np.broadcast_to(np.asarray(self.delay_steps) + 1, sources.shape)
+        rows = np.column_stack((sources, self.indices, steps)).astype(np.int64)
+        return rows[np.abs(self.data) > max(self.weight_threshold, 0.0)]
 
     @property
     def max_delay(self) -> int:

@@ -29138,25 +29138,29 @@ dict&#91;str, Any&#93;
     per_neuron_mismatches: ndarray
 
 ### Function `causal_chain(trace, neuron_id, timestep, max_depth)`
-Trace backward from a spike to find causal input events.
+Trace backward from a spike to the spikes that reached its neuron.
 
-Starting from neuron_id at timestep, finds the chain of spikes
-that contributed current to this neuron in preceding timesteps.
+A spike belongs to the chain when a connection took its current to a neuron
+of the chain, at the step of that neuron's event or before it: a membrane
+remembers earlier input. The sign of the current plays no part, so a spike
+that held the neuron back is listed too.
 
 Parameters
 ----------
 trace : ExecutionTrace
+    The recorded run. One without ``connections`` cannot tell which spikes
+    reached the neuron, and every earlier spike is listed.
 neuron_id : int
     Target neuron.
 timestep : int
     Timestep of the spike to explain.
 max_depth : int, default=10
-    Maximum backward steps to trace.
+    Number of steps to look back.
 
 Returns
 -------
 list&#91;CausalEvent&#93;
-    Causal chain from target backward to inputs.
+    The event to explain, then the spikes behind it, the latest first.
 
 ---
 
@@ -29899,8 +29903,11 @@ currents : np.ndarray&#91;Any, Any&#93;
 population_labels : list&#91;str&#93;, default=field(default_factory=list)
     Population names.
 population_ranges : list&#91;tuple&#91;int, int&#93;&#93;, default=field(default_factory=list)
-    First and last neuron of each population.
-    Neuron index ranges per population.
+    First neuron of each population, and the one after its last.
+connections : np.ndarray&#91;Any, Any&#93; | None, default=None
+    Shape (n_connections, 3).
+    Source neuron, target neuron, and steps from a spike to the current it gives.
+    ``None`` when they are not known.
 
 - **spike_count**()
   - Total spikes in the trace.
@@ -42471,6 +42478,8 @@ ValueError
   - Delay mode: 'none', 'uniform', or 'per_synapse'.
 - **delay_steps**()
   - The delay that actually runs, in whole timesteps.
+- **active_connections**()
+  - Return the connections that carry current, with the steps a spike takes.
 - **max_delay**()
   - Maximum delay in timesteps across all synapses.
 - **propagate**(source_spikes)

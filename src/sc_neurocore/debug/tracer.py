@@ -47,8 +47,11 @@ class ExecutionTrace:
     population_labels : list[str], default=field(default_factory=list)
         Population names.
     population_ranges : list[tuple[int, int]], default=field(default_factory=list)
-        First and last neuron of each population.
-        Neuron index ranges per population.
+        First neuron of each population, and the one after its last.
+    connections : np.ndarray[Any, Any] | None, default=None
+        Shape (n_connections, 3).
+        Source neuron, target neuron, and steps from a spike to the current it gives.
+        ``None`` when they are not known.
     """
 
     n_neurons: int
@@ -58,6 +61,7 @@ class ExecutionTrace:
     currents: np.ndarray[Any, Any]
     population_labels: list[str] = field(default_factory=list)
     population_ranges: list[tuple[int, int]] = field(default_factory=list)
+    connections: np.ndarray[Any, Any] | None = None
 
     @property
     def spike_count(self) -> int:
@@ -168,7 +172,7 @@ class SpikeTracer:
         -------
         ExecutionTrace
             Spikes, voltages after the step and input currents, one row for each step
-            of this run.
+            of this run, and the connections as they are at its end.
         """
         np.random.seed(seed)
         populations = self.network.populations
@@ -189,4 +193,16 @@ class SpikeTracer:
             currents=recorder.currents,
             population_labels=[pop.label for pop in populations],
             population_ranges=ranges,
+            connections=self._connections(ranges),
         )
+
+    def _connections(self, ranges: list[tuple[int, int]]) -> np.ndarray[Any, Any]:
+        """Return the connections of all projections between the columns of a trace."""
+        starts = {
+            id(pop): start for pop, (start, _) in zip(self.network.populations, ranges, strict=True)
+        }
+        rows = [np.zeros((0, 3), dtype=np.int64)]
+        for projection in self.network.projections:
+            shift = (starts[id(projection.source)], starts[id(projection.target)], 0)
+            rows.append(projection.active_connections() + np.array(shift))
+        return np.concatenate(rows)

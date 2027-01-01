@@ -54,17 +54,24 @@ $$
 
 ### 1.2 Backward causal chain
 
-Given target $(n^{\star},\, t^{\star})$, the causal chain of depth $D$ is
+The chain $\mathcal{C}$ of a target $(n^{\star},\, t^{\star})$ starts with the target itself.
+Going back step by step over at most $D$ steps, a spike of neuron $m$ at step $s$ joins it when a
+connection from $m$ took current to a neuron $k$ of the chain in time:
 
 $$
-\mathcal{C}(n^{\star}, t^{\star}, D)
-= \bigl\{(n,t) \,\bigm|\, t^{\star}-D \leq t < t^{\star},\;
-                       S_{t,n} = 1\bigr\},
+S_{s,m} = 1
+\quad\text{and}\quad
+s + 1 + d_{mk} \leq t
+\quad\text{for some } (k,t) \in \mathcal{C},
 $$
 
-ordered by $t$ descending. Without connectivity information
-:func:`causal_chain` returns all temporally preceding spikers — a
-safe over-approximation that is refined by the subsequent chain walk.
+where $d_{mk}$ is the delay of the connection in steps. Input that arrived before step $t$ counts,
+because a membrane remembers it. The sign of the weight plays no part.
+
+:class:`SpikeTracer` records the connections that carry current, so
+:func:`causal_chain` lists only spikes that reached the neuron. A trace from another
+source, such as hardware, may come without them; then every spike of the
+last $D$ steps is listed, which includes more than the causes.
 
 ### 1.3 Bitstream density + effective bits (Shannon)
 
@@ -323,7 +330,7 @@ without Go, and reported a server ready when the port belonged to another one.
   (:class:`ExecutionTrace.population_spikes`).
 - Divergence detection with voltage-diff reporting
   (:class:`DivergencePoint`).
-- Causal-chain reconstruction up to a fixed backward depth
+- Causal chains along the connections, up to a fixed backward depth
   (:func:`causal_chain` returning :class:`CausalEvent` records).
 - Full spike-diff summary (total mismatches, per-neuron mismatches,
   first-divergence record).
@@ -477,7 +484,7 @@ binary:
 | :class:`CausalEvent`         | $(t, n, I, V, \text{spiked})$                                        |
 | :func:`find_divergence`      | first $(t^{\star}, n^{\star})$ where $S^A \neq S^B$                  |
 | :func:`spike_diff`           | full summary dict                                                    |
-| :func:`causal_chain`         | $D$-depth backward spike trace                                       |
+| :func:`causal_chain`         | spikes that reached a neuron within $D$ steps                        |
 
 ### 6.2 ScDoctor
 
@@ -592,12 +599,10 @@ Figures above are `time.perf_counter` deltas from
   :func:`find_divergence` short-circuits on the first mismatch but walks
   the arrays in Python loops. For very large traces (T > $10^{5}$, N >
   $10^{3}$) the call takes a hundred milliseconds and more.
-- **Causal chain has no connectivity prior.** Without reading the
-  network's weight matrix, :func:`causal_chain` returns *all* temporally
-  preceding spikers at each depth step. A connectivity-aware variant
-  would narrow the chain to neurons that *actually* project to the
-  target; the arrays needed for that walk are already recorded by
-  :class:`SpikeTracer`, but the routing table is not yet exposed.
+- **A causal chain knows no amounts.** It says which spikes reached the
+  neuron and not how much each of them moved its membrane. The connections are
+  those at the end of the run, so a weight that learned its way to or from
+  zero counts as it ended.
 - **Mojo SCC not called.** The live scope does not use the Mojo kernel
   `scc_numerator`, because each call would start a subprocess through pixi.
 - **Hamming(7,4) is not burst-tolerant.** A double-bit error inside one

@@ -113,73 +113,56 @@ def spike_diff(
     }
 
 
+def _event(trace: ExecutionTrace, timestep: int, neuron_id: int) -> CausalEvent:
+    """Return what the trace holds about a neuron at a step."""
+    return CausalEvent(
+        timestep=timestep,
+        neuron_id=neuron_id,
+        input_current=float(trace.currents[timestep, neuron_id]),
+        voltage=float(trace.voltages[timestep, neuron_id]),
+        spiked=bool(trace.spikes[timestep, neuron_id]),
+    )
+
+
 def causal_chain(
     trace: ExecutionTrace,
     neuron_id: int,
     timestep: int,
     max_depth: int = 10,
 ) -> list[CausalEvent]:
-    """Trace backward from a spike to find causal input events.
+    """Trace backward from a spike to the spikes that reached its neuron.
 
-    Starting from neuron_id at timestep, finds the chain of spikes
-    that contributed current to this neuron in preceding timesteps.
+    A spike belongs to the chain when a connection took its current to a neuron
+    of the chain, at the step of that neuron's event or before it: a membrane
+    remembers earlier input. The sign of the current plays no part, so a spike
+    that held the neuron back is listed too.
 
     Parameters
     ----------
     trace : ExecutionTrace
+        The recorded run. One without ``connections`` cannot tell which spikes
+        reached the neuron, and every earlier spike is listed.
     neuron_id : int
         Target neuron.
     timestep : int
         Timestep of the spike to explain.
     max_depth : int, default=10
-        Maximum backward steps to trace.
+        Number of steps to look back.
 
     Returns
     -------
     list[CausalEvent]
-        Causal chain from target backward to inputs.
+        The event to explain, then the spikes behind it, the latest first.
     """
-    chain = []
-
-    # Start with the target event
-    chain.append(
-        CausalEvent(
-            timestep=timestep,
-            neuron_id=neuron_id,
-            input_current=float(trace.currents[timestep, neuron_id]),
-            voltage=float(trace.voltages[timestep, neuron_id]),
-            spiked=bool(trace.spikes[timestep, neuron_id]),
-        )
-    )
-
-    # Trace backward: at each step, find neurons that spiked and
-    # contributed current to the current target
-    current_targets = {neuron_id}
-    for depth in range(1, max_depth + 1):
-        t = timestep - depth
-        if t < 0:
-            break
-
-        # Find all neurons that spiked at time t
-        spiking = np.where(trace.spikes[t] > 0)[0]
-        if len(spiking) == 0:
-            continue
-
-        # Any spiking neuron could have contributed current to our targets
-        # (we don't have the connectivity here, so we report all spikers
-        # that temporally precede the target)
-        for n in spiking:
-            chain.append(
-                CausalEvent(
-                    timestep=t,
-                    neuron_id=int(n),
-                    input_current=float(trace.currents[t, n]),
-                    voltage=float(trace.voltages[t, n]),
-                    spiked=True,
-                )
-            )
-
-        # Update targets for next depth
-        current_targets = set(spiking.tolist())
-
+    chain = [_event(trace, timestep, neuron_id)]
+    latest = np.full(trace.n_neurons, -1)
+    latest[neuron_id] = timestep
+    for t in range(timestep - 1, max(timestep - max_depth, 0) - 1, -1):
+        spiking = np.flatnonzero(trace.spikes[t] > 0)
+        if trace.connections is not None:
+            sources, targets, steps = trace.connections.T
+            arrived = sources[t + steps <= latest[targets]]
+            spiking = np.intersect1d(spiking, arrived)
+        chain += [_event(trace, t, int(n)) for n in spiking]
+        latest[spiking] = np.maximum(latest[spiking], t)
     return chain

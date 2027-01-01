@@ -71,19 +71,34 @@ if div:
 
 ## 4. Trace Causal Chain
 
-Why did neuron 0 fire? Trace backward through synaptic inputs:
+Why did a neuron fire? The trace holds the connections of the network, so the chain
+lists the spikes that reached the neuron, and the spikes behind those, the latest
+first. Here four neurons with their own input drive two others, and a spike takes two
+steps longer than it has to:
 
 ```python
 from sc_neurocore.debug import causal_chain
+from sc_neurocore.network.projection import Projection
 
-spike_t = trace.spike_times(0)
+source = Population("LapicqueNeuron", 4, params={"tau": 5.0, "dt": 1.0}, label="source")
+target = Population("LapicqueNeuron", 2, params={"tau": 9.0, "dt": 1.0}, label="target")
+net3 = Network(
+    source,
+    target,
+    Projection(source, target, weight=8.0, probability=0.5, delay=2.0, seed=5),
+    PoissonInput(n=4, rate_hz=200.0, weight=8.0, dt=0.001, seed=42),
+)
+trace3 = SpikeTracer(net3).run(duration=0.05, dt=0.001)
+
+neuron = 4  # the first one of the target population
+spike_t = trace3.spike_times(neuron)
 if len(spike_t) > 0:
-    chain = causal_chain(trace, neuron_id=0, timestep=int(spike_t[0]), max_depth=5)
-    for depth, e in enumerate(chain):
-        indent = "  " * depth
-        print(f"{indent}t={e.timestep}, neuron={e.neuron_id}, "
-              f"I={e.input_current:.2f}, spike={'yes' if e.spiked else 'no'}")
+    for e in causal_chain(trace3, neuron_id=neuron, timestep=int(spike_t[0]), max_depth=8):
+        print(f"t={e.timestep}, neuron={e.neuron_id}, I={e.input_current:.2f}")
 ```
+
+A trace without `connections`, for example one read from hardware, gives every
+earlier spike instead.
 
 ## Use Cases
 
