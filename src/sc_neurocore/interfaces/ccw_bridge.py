@@ -77,6 +77,11 @@ class CCWBridge:
         "l7_symbolic_health": ("sacred_geometry_intensity", 0.0, 1.0),
     }
 
+    _STEP_KEYS = {
+        "l1_quantum_coherence": "l1_coherence",
+        "l4_cellular_sync": "l4_synchronization",
+    }
+
     # Mode to frequency mapping (aligned with VIBRANA)
     MODE_FREQUENCIES = {
         CCWMode.THEURGIC: (7.83, 14.3),  # Schumann
@@ -130,7 +135,8 @@ class CCWBridge:
         metrics : Dict[str, float]
             Normalised values from ``get_global_metrics()`` or descriptive
             keys from ``METRIC_MAPPINGS``. If both name the same layer,
-            the descriptive key takes precedence.
+            the descriptive key takes precedence. The flattened step
+            names ``l1_coherence`` and ``l4_synchronization`` come last.
 
         Returns
         -------
@@ -153,6 +159,8 @@ class CCWBridge:
         for metric_name, (param_name, min_val, max_val) in self.METRIC_MAPPINGS.items():
             layer = metric_name.partition("_")[0]
             value = metrics.get(metric_name, metrics.get(layer))
+            if value is None and metric_name in self._STEP_KEYS:
+                value = metrics.get(self._STEP_KEYS[metric_name])
             if value is None:
                 continue
             history = self.metric_history.setdefault(metric_name, [])
@@ -287,6 +295,21 @@ class CCWBridge:
 
         return left, right
 
+    def _step_metrics(self, outputs: dict[str, Any]) -> dict[str, float]:
+        """Retain numeric coherence records and each mapped scalar under its original name."""
+        metrics: dict[str, float] = {}
+        mapped = self.METRIC_MAPPINGS.keys() | self._STEP_KEYS.values()
+        for layer, output in outputs.items():
+            if not isinstance(output, dict):
+                continue
+            has_coherence = any("coherence" in str(key).lower() for key in output)
+            for key, value in output.items():
+                name = f"{layer}_{key}"
+                if has_coherence or name in mapped:
+                    if isinstance(value, (int, float, np.integer, np.floating)):
+                        metrics[name] = float(value)
+        return metrics
+
     def generate_ccw_metadata(
         self, scpn_outputs: Dict[str, Any], glyph_vector: Optional[np.ndarray[Any, Any]] = None
     ) -> Dict[str, Any]:
@@ -295,39 +318,30 @@ class CCWBridge:
         Parameters
         ----------
         scpn_outputs : Dict[str, Any]
-            Full output dict from run_integrated_step().
+            Nested layer outputs from ``run_integrated_step()``. Only
+            scalar measurements can drive the CCW controls.
         glyph_vector : Optional[np.ndarray[Any, Any]], default=None
             Optional L7 glyph vector.
 
         Returns
         -------
         Dict[str, Any]
-            Complete metadata dict for CCW system.
+            Audio controls, visual state, mode, timestamp, version and
+            numeric measurements under their original layer and field names.
         """
-        # Extract metrics
-        metrics = {}
-        for layer_name, output in scpn_outputs.items():
-            if isinstance(output, dict):
-                if "coherence" in str(output.keys()).lower():
-                    for k, v in output.items():
-                        if isinstance(v, (int, float)):
-                            metrics[f"{layer_name}_{k}"] = float(v)
+        metrics = self._step_metrics(scpn_outputs)
 
-        # Get glyph vector from L7 if not provided
         if glyph_vector is None and "l7" in scpn_outputs:
             l7_out = scpn_outputs["l7"]
             if isinstance(l7_out, dict) and "glyph_vector" in l7_out:
                 glyph_vector = l7_out["glyph_vector"]
 
-        # Convert to CCW parameters
         ccw_params = self.scpn_metrics_to_ccw(metrics)
 
-        # Convert glyph to VIBRANA
         vibrana_params = {}
         if glyph_vector is not None:
             vibrana_params = self.glyph_vector_to_vibrana(glyph_vector)
 
-        # Build complete metadata
         metadata = {
             "timestamp": float(np.datetime64("now").astype(np.float64)),
             "ccw_audio": ccw_params,

@@ -59,6 +59,16 @@ layer contributes no value and its control takes the default for this call.
 | `l6` | `l6_planetary_coherence` | `schumann_blend` | *m* |
 | `l7` | `l7_symbolic_health` | `sacred_geometry_intensity` | *m* |
 
+For a nested result of `run_integrated_step`, call `generate_ccw_metadata`.
+It keeps the original field names in `scpn_metrics`, prefixed by the
+layer. The short forms `l1_coherence` and `l4_synchronization` drive depth
+and offset. A single step also provides `l6_planetary_coherence` and
+`l7_symbolic_health`. The two other controls take their defaults unless
+the caller supplies the corresponding scalars. The bridge does not infer
+them from arrays. To reproduce smoothed controls, start with a fresh
+bridge and pass each `scpn_metrics` dictionary to `scpn_metrics_to_ccw`
+in the original order.
+
 The local stereo generator applies the amplitude and modulation depth to
 both channels. It adds the offset to the carrier frequency on the right.
 The two blend values and the geometry intensity travel in the dictionary
