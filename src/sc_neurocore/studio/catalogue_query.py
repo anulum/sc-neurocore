@@ -123,7 +123,7 @@ class _CatalogueIndex:
     verified_perfect: frozenset[str]
 
 
-_index_cache: tuple[int, _CatalogueIndex] | None = None
+_index_cache: tuple[list[dict[str, Any]], _CatalogueIndex] | None = None
 
 
 def _facet_values(model: Mapping[str, Any], facet: str) -> Iterable[str]:
@@ -136,7 +136,7 @@ def _facet_values(model: Mapping[str, Any], facet: str) -> Iterable[str]:
 def _catalogue_index(models: list[dict[str, Any]]) -> _CatalogueIndex:
     """Return the index of ``models``, rebuilt only when the listing is a new one."""
     global _index_cache
-    if _index_cache is not None and _index_cache[0] == id(models):
+    if _index_cache is not None and _index_cache[0] is models:
         return _index_cache[1]
     postings: dict[str, dict[str, set[str]]] = {facet: {} for facet in _FACETS}
     for model in models:
@@ -172,7 +172,8 @@ def _catalogue_index(models: list[dict[str, Any]]) -> _CatalogueIndex:
             str(model["name"]) for model in models if model.get("is_perfect_verified") is True
         ),
     )
-    _index_cache = (id(models), index)
+    # The listing itself is kept: a later one could get the address of one that is gone.
+    _index_cache = (models, index)
     return index
 
 

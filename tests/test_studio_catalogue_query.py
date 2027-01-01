@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Tests for the Studio catalogue query
@@ -130,6 +130,14 @@ class TestFilters:
         first = catalogue_query._catalogue_index(_LISTING)
         assert catalogue_query._catalogue_index(_LISTING) is first
         assert catalogue_query._catalogue_index(list(_LISTING)) is not first
+
+    def test_a_listing_at_the_address_of_an_earlier_one_has_its_own_index(self) -> None:
+        """A listing that is gone leaves its address to the next, which answers for itself."""
+        for start in range(50):
+            listing = _LISTING[start % 2 : start % 2 + 3]
+            names = {str(model["name"]) for model in listing}
+            assert catalogue_query._catalogue_index(listing).names == names
+            del listing
 
 
 class TestParameters:
