@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Gradient via parameter-shift rule
@@ -35,7 +35,7 @@ def parameter_shift_gradient(
     circuit_fn : Callable[[np.ndarray[Any, Any]], float]
         Expectation value of the circuit for a parameter vector.
     params : np.ndarray[Any, Any]
-        One-dimensional parameter vector. It is not changed.
+        One-dimensional parameter vector, integers included. It is not changed.
     shift : float, default=float(np.pi / 2)
         The shift s in radians. Its sine must not be zero.
 
@@ -43,12 +43,21 @@ def parameter_shift_gradient(
     -------
     np.ndarray[Any, Any]
         One derivative for each parameter.
+
+    Raises
+    ------
+    ValueError
+        If the shift is not finite or is a multiple of pi, whose sine is zero.
     """
-    grad = np.zeros_like(params, dtype=float)
+    # The sine of a multiple of pi is zero only up to the rounding of pi itself.
+    if not np.isfinite(shift) or abs(np.sin(shift)) <= np.spacing(abs(shift)):
+        raise ValueError(f"shift must be finite and no multiple of pi, got {shift}")
+    start = np.array(params, dtype=float)
+    grad = np.zeros_like(start)
     denom = 2.0 * np.sin(shift)
-    for i in range(len(params)):
-        p_plus = params.copy()
-        p_minus = params.copy()
+    for i in range(len(start)):
+        p_plus = start.copy()
+        p_minus = start.copy()
         p_plus[i] += shift
         p_minus[i] -= shift
         grad[i] = (circuit_fn(p_plus) - circuit_fn(p_minus)) / denom

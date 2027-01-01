@@ -7666,7 +7666,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/param_shift.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "6/13",
+          "verbatim_line_share": "3/13",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -7675,7 +7675,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/quantum/param_shift.jl",
           "rule": "header",
-          "verbatim_line_share": "9/33",
+          "verbatim_line_share": "6/33",
           "loaders": [],
           "named_by": [],
           "declared": null

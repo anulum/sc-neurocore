@@ -56223,7 +56223,7 @@ Parameters
 circuit_fn : Callable&#91;&#91;np.ndarray&#91;Any, Any&#93;&#93;, float&#93;
     Expectation value of the circuit for a parameter vector.
 params : np.ndarray&#91;Any, Any&#93;
-    One-dimensional parameter vector. It is not changed.
+    One-dimensional parameter vector, integers included. It is not changed.
 shift : float, default=float(np.pi / 2)
     The shift s in radians. Its sine must not be zero.
 
@@ -56231,6 +56231,11 @@ Returns
 -------
 np.ndarray&#91;Any, Any&#93;
     One derivative for each parameter.
+
+Raises
+------
+ValueError
+    If the shift is not finite or is a multiple of pi, whose sine is zero.
 
 ---
 
