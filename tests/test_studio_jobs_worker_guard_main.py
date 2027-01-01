@@ -200,8 +200,10 @@ def test_armed_guard_stops_its_group_when_a_live_supervisor_dies() -> None:
 def test_guard_stops_group_after_supervisor_metadata_stays_unknown() -> None:
     """Exhaust the ready guard's descriptors while its supervisor is still running.
 
-    The guard can signal the supervisor but cannot open its stat file. Restore
-    its former soft limit when main returns so the interpreter can shut down.
+    The guard can signal the supervisor but cannot open its stat file. The
+    one-second minimum is the guard's grace period. Only the upper bound
+    for waiting on a busy host scales with load. Restore the guard's soft
+    limit when main returns so the interpreter can shut down.
     """
     program = (
         "import resource, sys\n"
@@ -233,7 +235,7 @@ def test_guard_stops_group_after_supervisor_metadata_stays_unknown() -> None:
                     started = time.monotonic()
                     resource.prlimit(guard.pid, resource.RLIMIT_NOFILE, (0, hard))
                     assert leader.wait(timeout=budget) == -signal.SIGKILL
-                    assert time.monotonic() - started >= 1.0
+                    assert time.monotonic() - started >= 1.0  # expires: the guard's grace period
                     stdout, stderr = guard.communicate(timeout=budget)
                     assert guard.returncode == 1
                     assert stdout == stderr == b""
