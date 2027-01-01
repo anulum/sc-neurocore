@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Commercial license available
-// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+// © Code 2020–2027 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // Authored by Anulum Fortis & Arcane Sapience (protoscience@anulum.li)
@@ -710,17 +710,26 @@ impl HallOfFame {
         }
     }
 
+    /// Enters an evaluated genome once, with the best fitness it ever had, and tells whether
+    /// that changed the hall.
     pub fn update(&mut self, organism: &Organism) -> bool {
         let Some(fit) = organism.fitness.as_ref() else {
             return false;
         };
+        let id = &organism.genome.genome_id;
+        if let Some(place) = self.entries.iter().position(|(_, g)| g.genome_id == *id) {
+            if fit.composite <= self.entries[place].0 {
+                return false;
+            }
+            self.entries.remove(place);
+        }
         self.entries.push((fit.composite, organism.genome.clone()));
         self.entries
             .sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
         if self.entries.len() > self.max_size {
             self.entries.truncate(self.max_size);
         }
-        true
+        self.entries.iter().any(|(_, g)| g.genome_id == *id)
     }
 }
 
@@ -745,10 +754,14 @@ fn dominates(a: &FitnessResult, b: &FitnessResult) -> bool {
 }
 
 impl ParetoFront {
+    /// Enters an organism that no other one dominates. A genome stands in the front once, with
+    /// its latest evaluation, and leaves it when that is dominated.
     pub fn update(&mut self, organism: &Organism) -> bool {
         let Some(new_fit) = organism.fitness.as_ref() else {
             return false;
         };
+        self.front
+            .retain(|o| o.genome.genome_id != organism.genome.genome_id);
         for existing in &self.front {
             if let Some(ef) = existing.fitness.as_ref() {
                 if dominates(ef, new_fit) {

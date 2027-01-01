@@ -8,6 +8,6 @@ Contact: www.anulum.li | protoscience@anulum.li
 SC-NeuroCore — changelog fragment
 -->
 
-`evo_substrate`: a genome stands once in `HallOfFame` and in `ParetoFront`. Every generation entered its survivors
-again, so ten places of the hall could hold four genomes, and the front grew without end. `HallOfFame.update` returns
-whether the candidate was kept.
+`evo_substrate`: a genome stands once in `HallOfFame` and in `ParetoFront`, in Python and in the runners in Rust, Go,
+Julia and Mojo. Every generation entered its survivors again, so ten places of the hall could hold four genomes, and
+the front grew without end. `HallOfFame.update` returns whether the candidate was kept.

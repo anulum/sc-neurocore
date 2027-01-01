@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Commercial license available
-// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+// © Code 2020–2027 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // Authored by Anulum Fortis & Arcane Sapience (protoscience@anulum.li)
@@ -29,6 +29,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"slices"
 	"sort"
 )
 
@@ -526,7 +527,8 @@ type hofEntry struct {
 	Genome  Genome
 }
 
-// HallOfFame keeps the MaxSize fittest genomes of all generations, the best one first.
+// HallOfFame keeps the MaxSize fittest genomes of all generations, the best one first. A genome
+// stands in it once, with the best fitness it ever had.
 type HallOfFame struct {
 	MaxSize int
 	Entries []hofEntry
@@ -536,16 +538,23 @@ func (h *HallOfFame) update(o *Organism) bool {
 	if o.Fitness == nil {
 		return false
 	}
+	same := func(e hofEntry) bool { return e.Genome.GenomeID == o.Genome.GenomeID }
+	if place := slices.IndexFunc(h.Entries, same); place >= 0 {
+		if o.Fitness.Composite <= h.Entries[place].Fitness {
+			return false
+		}
+		h.Entries = slices.Delete(h.Entries, place, place+1)
+	}
 	h.Entries = append(h.Entries, hofEntry{Fitness: o.Fitness.Composite, Genome: deepCopyGenome(&o.Genome)})
 	sort.SliceStable(h.Entries, func(i, j int) bool { return h.Entries[i].Fitness > h.Entries[j].Fitness })
 	if len(h.Entries) > h.MaxSize {
 		h.Entries = h.Entries[:h.MaxSize]
 	}
-	return true
+	return slices.ContainsFunc(h.Entries, same)
 }
 
 // ParetoFront keeps the organisms for which no other one is at least as good in all three scores
-// and better in one.
+// and better in one. A genome stands in it once, with its latest evaluation.
 type ParetoFront struct {
 	Front []Organism
 }
@@ -569,6 +578,7 @@ func (p *ParetoFront) update(o *Organism) bool {
 	if o.Fitness == nil {
 		return false
 	}
+	p.Front = slices.DeleteFunc(p.Front, func(e Organism) bool { return e.Genome.GenomeID == o.Genome.GenomeID })
 	for _, existing := range p.Front {
 		if existing.Fitness != nil && dominates(existing.Fitness, o.Fitness) {
 			return false

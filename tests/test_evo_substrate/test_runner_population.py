@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Evolution after reproduction and population loss
@@ -60,7 +60,7 @@ def test_diversity_counts_pairs_of_survivors_and_offspring(
     assert stats["mean_fitness"] == pytest.approx(0.67265625, abs=1e-15)
     assert stats["best_fitness"] == stats["mean_fitness"]
     assert (result["safety_checked"], result["safety_rejected"]) == (2, 0)
-    assert len(result["hall_of_fame"]) == 4
+    assert len(result["hall_of_fame"]) == 1  # the seeds are equal
     assert all(genome["generation"] == 0 for genome in result["hall_of_fame"])
     assert len(result["lineage"]) == 6
     for record in result["lineage"][4:]:
@@ -97,7 +97,7 @@ def test_extinction_does_not_count_retired_parents_twice(
     (stats,) = result["stats_per_generation"]
     assert (stats["killed"], stats["children"], stats["extinctions"]) == (4, 0, 1)
     assert result["final_population"] == []
-    assert len(result["hall_of_fame"]) == 4
+    assert len(result["hall_of_fame"]) == 1  # the seeds are equal
     assert result["safety_checked"] == 0
 
 
@@ -130,7 +130,7 @@ def test_extinction_retains_evaluations_and_empty_generations(
     assert result["final_population"] == []
     assert result["safety_checked"] == result["total_replications"] == 0
     assert result["extinction_count"] == events
-    assert len(result["lineage"]) == len(result["hall_of_fame"]) == 4
+    assert (len(result["lineage"]), len(result["hall_of_fame"])) == (4, 1)
     assert all(_shape(genome) == (16, 2) for genome in result["hall_of_fame"])
     first, second = result["stats_per_generation"]
     assert (first["extinctions"], second["extinctions"]) == (1, events)
@@ -237,3 +237,13 @@ def test_offspring_must_fit_each_inclusive_bound(
         assert result["total_replications"] == 0, name
         assert len(result["lineage"]) == 4, name
         assert [_shape(g) for g in result["final_population"]] == [(16, 2)] * 2, name
+
+
+def test_a_genome_stands_once_among_the_best(evolve: RunEvolution, cfg_json: str) -> None:
+    """Survivors of many generations leave room in the hall and in the front."""
+    settings = {"n_generations": 12, "hall_of_fame_size": 9}
+    result = evolve(json.dumps({**json.loads(cfg_json), **settings}))
+    for ranking in ("hall_of_fame", "pareto_front"):
+        ids = [genome["genome_id"] for genome in result[ranking]]
+        assert len(ids) == len(set(ids)) > 0
+    assert len(result["hall_of_fame"]) == 9

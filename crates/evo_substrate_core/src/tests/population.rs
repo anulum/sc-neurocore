@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Commercial license available
-// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+// © Code 2020–2027 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Evolution results for small and depleted populations
@@ -109,7 +109,8 @@ fn only_completed_evaluations_can_enter_either_ranking() {
 
 #[test]
 fn an_existing_pending_candidate_cannot_dominate_a_measured_one() {
-    let pending = Organism::new(Genome::default(), 1);
+    let mut pending = Organism::new(Genome::default(), 1);
+    pending.genome.genome_id = "pending".into();
     let mut front = ParetoFront {
         front: vec![pending],
     };
@@ -175,7 +176,7 @@ fn extinction_does_not_count_retired_parents_twice() {
     });
     let stats = &result.stats_per_generation[0];
     assert_eq!((stats.killed, stats.children, stats.extinctions), (4, 0, 1));
-    assert_eq!(result.hall_of_fame.len(), 4);
+    assert_eq!(result.hall_of_fame.len(), 1); // four equal seeds
     assert!(result.final_population.is_empty());
 }
 
@@ -255,7 +256,7 @@ fn full_history_extinction_keeps_evaluations_and_records_empty_generations() {
         assert_eq!(stats.extinctions, 1);
         assert_eq!((stats.diversity, stats.mean_fitness), (0.0, 0.0));
     }
-    assert_eq!(result.hall_of_fame.len(), 4);
+    assert_eq!(result.hall_of_fame.len(), 1); // four equal seeds
     assert!(result.final_population.is_empty());
     assert_eq!(result.safety_checked, 0);
     assert_eq!(result.lineage.len(), 4);
@@ -405,4 +406,46 @@ fn topology_counts_cannot_wrap_before_the_safety_check() {
     let (child, _) = engine.mutate(&parent);
     assert_eq!(child.topology.num_neurons, 1024);
     assert_eq!(parent.topology.num_neurons, i32::MAX);
+}
+
+#[test]
+fn a_genome_stands_once_among_the_best() {
+    let organism = |id: &str, composite: f64, accuracy: f64, latency_score: f64| {
+        let mut organism = Organism::new(Genome::default(), 0);
+        organism.genome.genome_id = id.into();
+        organism.fitness = Some(FitnessResult {
+            composite,
+            accuracy,
+            latency_score,
+            ..Default::default()
+        });
+        organism
+    };
+    let mut hall = HallOfFame::new(2);
+    for (fitness, entered) in [(0.5, true), (0.4, false), (0.5, false), (0.7, true)] {
+        assert_eq!(hall.update(&organism("a", fitness, 0.0, 0.0)), entered);
+    }
+    assert!(hall.update(&organism("b", 0.1, 0.0, 0.0)));
+    assert!(!hall.update(&organism("c", 0.05, 0.0, 0.0)));
+    let places: Vec<_> = hall
+        .entries
+        .iter()
+        .map(|(fitness, genome)| (*fitness, genome.genome_id.as_str()))
+        .collect();
+    assert_eq!(places, [(0.7, "a"), (0.1, "b")]);
+
+    let mut front = ParetoFront::default();
+    let ids = |front: &ParetoFront| -> Vec<String> {
+        front
+            .front
+            .iter()
+            .map(|o| o.genome.genome_id.clone())
+            .collect()
+    };
+    assert!(front.update(&organism("a", 0.0, 0.5, 0.0)));
+    assert!(front.update(&organism("b", 0.0, 0.4, 0.9)));
+    assert!(front.update(&organism("a", 0.0, 0.5, 0.0)));
+    assert_eq!(ids(&front), ["b", "a"]);
+    assert!(!front.update(&organism("a", 0.0, 0.3, 0.0)));
+    assert_eq!(ids(&front), ["b"]);
 }

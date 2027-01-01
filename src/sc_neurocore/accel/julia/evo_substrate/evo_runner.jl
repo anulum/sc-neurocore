@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Julia industrial whole-process evolve runner
@@ -426,12 +426,18 @@ end
 
 hall_new(n::Int) = HallOfFame(n, Tuple{Float64,Genome}[])
 
+# A genome stands in the hall once, with the best fitness it ever had.
 function update_hof!(hof::HallOfFame, org::Organism)
     org.fitness === nothing && return false
+    place = findfirst(e -> e[2].genome_id == org.genome.genome_id, hof.entries)
+    if place !== nothing
+        org.fitness.composite <= hof.entries[place][1] && return false
+        deleteat!(hof.entries, place)
+    end
     push!(hof.entries, (org.fitness.composite, deepcopy(org.genome)))
     sort!(hof.entries, by=x -> -x[1])
     length(hof.entries) > hof.max_size && (hof.entries = hof.entries[1:hof.max_size])
-    true
+    any(e -> e[2].genome_id == org.genome.genome_id, hof.entries)
 end
 
 mutable struct ParetoFront
@@ -451,8 +457,10 @@ function dominates(a::FitnessResult, b::FitnessResult)
     at_least_one_better
 end
 
+# A genome stands in the front once, with its latest evaluation.
 function update_pareto!(pf::ParetoFront, org::Organism)
     org.fitness === nothing && return false
+    filter!(o -> o.genome.genome_id != org.genome.genome_id, pf.front)
     for existing in pf.front
         existing.fitness === nothing && continue
         dominates(existing.fitness, org.fitness) && return false

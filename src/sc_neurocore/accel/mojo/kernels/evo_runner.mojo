@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Mojo industrial whole-process evolve runner
@@ -560,22 +560,31 @@ def run() raises:
                 raw_fit = penalize(raw_fit, v, 0.1, 2.0, 16.0)
             fits[i] = raw_fit
 
-            # The hall records evaluated genomes, including those later lost.
-            var rank = len(hall_fits)
-            while rank > 0 and hall_fits[rank - 1] < raw_fit:
-                rank -= 1
-            if rank < hall_of_fame_size:
-                var candidate = genome_record(json_mod, ids[i], parent_ids[i], generations[i], v)
-                if len(hall_fits) < hall_of_fame_size:
-                    hall.append(candidate)
-                    hall_fits.append(raw_fit)
-                var tail = len(hall_fits) - 1
-                while tail > rank:
-                    hall[tail] = hall[tail - 1]
-                    hall_fits[tail] = hall_fits[tail - 1]
-                    tail -= 1
-                hall[rank] = candidate
-                hall_fits[rank] = raw_fit
+            # The hall records evaluated genomes, including those later lost. A genome
+            # stands in it once, with the best fitness it ever had.
+            var known = -1
+            for h in range(len(hall_fits)):
+                if String(hall[h]["genome_id"]) == ids[i]:
+                    known = h
+            if known < 0 or raw_fit > hall_fits[known]:
+                if known >= 0:
+                    _ = hall.pop(known)
+                    _ = hall_fits.pop(known)
+                var rank = len(hall_fits)
+                while rank > 0 and hall_fits[rank - 1] < raw_fit:
+                    rank -= 1
+                if rank < hall_of_fame_size:
+                    var candidate = genome_record(json_mod, ids[i], parent_ids[i], generations[i], v)
+                    if len(hall_fits) < hall_of_fame_size:
+                        hall.append(candidate)
+                        hall_fits.append(raw_fit)
+                    var tail = len(hall_fits) - 1
+                    while tail > rank:
+                        hall[tail] = hall[tail - 1]
+                        hall_fits[tail] = hall_fits[tail - 1]
+                        tail -= 1
+                    hall[rank] = candidate
+                    hall_fits[rank] = raw_fit
 
             # Pareto update: non-dominated-sorted insertion matching Rust.
             var comps = evaluate_fitness_components(v, accuracy_bias, accuracy_neuron_coef)
@@ -583,6 +592,12 @@ def run() raises:
             new_fit_list.append(comps[0])
             new_fit_list.append(comps[1])
             new_fit_list.append(comps[2])
+            # A genome stands in the front once, with its latest evaluation.
+            var rivals = Python.import_module("builtins").list()
+            for p_idx in range(len(pareto_front)):
+                if String(pareto_front[p_idx]["genome_id"]) != ids[i]:
+                    rivals.append(pareto_front[p_idx])
+            pareto_front = rivals
             var any_dominates_new = False
             var existing_count = len(pareto_front)
             for p_idx in range(existing_count):

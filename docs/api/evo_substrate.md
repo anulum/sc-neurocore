@@ -298,7 +298,7 @@ contains the removed organisms. A child rejected by the safety check
 never enters the population. A generation with no survivors has no births.
 The hall of fame records earlier performance but does not reseed the
 population automatically. Each genome stands in it once, with the best fitness it
-had. (The native runners still enter a survivor again in every generation.)
+had.
 
 The engine selects parents from the survivors present at the start of
 reproduction. Newborns first become eligible in the next generation.

@@ -2170,7 +2170,7 @@
     },
     {
       "path": "src/sc_neurocore/accel/julia/evo_substrate/evo_runner.jl",
-      "sha256": "54a5f493f71f26b79e84341504b763f8e1566d26a8690fa95d2bb9851a3304a2",
+      "sha256": "647b74c2284442b138397f96d2ef58e7bb4ccad9dd71fb8d8d8dc85c9975faab",
       "parses": true,
       "authoritative": false,
       "loaded": false,
@@ -2214,7 +2214,7 @@
     },
     {
       "path": "src/sc_neurocore/accel/julia/evo_substrate/test_evo_runner.jl",
-      "sha256": "be9d093a839a606ebbbf78dcee7fddfcc9a8818fee933218007ebb8115fbf15a",
+      "sha256": "726b9fe53252235d6180636fcd2dec3874dd00eb05ec502482292f45466fa7d2",
       "parses": true,
       "authoritative": false,
       "loaded": false,

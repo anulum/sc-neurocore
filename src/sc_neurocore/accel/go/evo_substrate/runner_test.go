@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Commercial license available
-// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+// © Code 2020–2027 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Go unit tests for evo runner.
@@ -292,6 +292,44 @@ func TestMutationCountsStayInRange(t *testing.T) {
 			if child.NumNeurons != test.neurons || child.NumLayers != test.layers || child.Generation != 1 {
 				t.Fatalf("want %d neurons and %d layers in the first generation, got %+v", test.neurons, test.layers, child)
 			}
+		}
+	}
+}
+
+// TestAGenomeStandsOnceAmongTheBest enters one genome again and again.
+func TestAGenomeStandsOnceAmongTheBest(t *testing.T) {
+	organism := func(id string, composite, accuracy, latency float64) *Organism {
+		return &Organism{
+			Genome:  Genome{GenomeID: id},
+			Fitness: &FitnessResult{Composite: composite, Accuracy: accuracy, LatencyScore: latency},
+		}
+	}
+	hall := &HallOfFame{MaxSize: 2}
+	for _, step := range []struct {
+		id      string
+		fitness float64
+		entered bool
+	}{{"a", 0.5, true}, {"a", 0.4, false}, {"a", 0.5, false}, {"a", 0.7, true}, {"b", 0.1, true}, {"c", 0.05, false}} {
+		if got := hall.update(organism(step.id, step.fitness, 0, 0)); got != step.entered {
+			t.Fatalf("hall took %s at %g: %t", step.id, step.fitness, got)
+		}
+	}
+	if len(hall.Entries) != 2 || hall.Entries[0].Fitness != 0.7 || hall.Entries[1].Genome.GenomeID != "b" {
+		t.Fatalf("hall holds %v", hall.Entries)
+	}
+	front := &ParetoFront{}
+	for _, step := range []struct {
+		organism *Organism
+		entered  bool
+		size     int
+	}{
+		{organism("a", 0, 0.5, 0), true, 1},
+		{organism("b", 0, 0.4, 0.9), true, 2},
+		{organism("a", 0, 0.5, 0), true, 2},
+		{organism("a", 0, 0.3, 0), false, 1},
+	} {
+		if got := front.update(step.organism); got != step.entered || len(front.Front) != step.size {
+			t.Fatalf("front took %v: %t, size %d", step.organism.Fitness, got, len(front.Front))
 		}
 	}
 }

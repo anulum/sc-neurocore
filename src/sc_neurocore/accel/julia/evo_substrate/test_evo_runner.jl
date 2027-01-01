@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Julia unit tests for evo_runner
@@ -18,6 +18,7 @@ using .EvoRunner: XorShift64, XorShift64_seed, next_u64!, next_f64!,
     MutationConfig, MutationEngine, mutate!,
     fitness_defaults, evaluate_fitness,
     FormalSafetyGuard, safety_defaults, check_safety!,
+    FitnessResult, Organism, hall_new, update_hof!, pareto_new, update_pareto!,
     evolve_run
 
 @testset "The comparison uses nineteen values and fixed noise" begin
@@ -183,6 +184,28 @@ end
     fitness["w_accuracy"] = 1.0
     stats = only(evolve_run(cfg)["stats_per_generation"])
     @test stats["best_fitness"] == stats["mean_fitness"] == 1e100
+end
+
+@testset "A genome stands once among the best" begin
+    function organism(id, composite, accuracy, latency)
+        g = genome_default()
+        g.genome_id = id
+        Organism(g, FitnessResult(id, accuracy, 0.0, latency, composite), true, Int32(0))
+    end
+    hall = hall_new(2)
+    steps = [("a", 0.5, true), ("a", 0.4, false), ("a", 0.5, false), ("a", 0.7, true),
+             ("b", 0.1, true), ("c", 0.05, false)]
+    for (id, fitness, entered) in steps
+        @test update_hof!(hall, organism(id, fitness, 0.0, 0.0)) == entered
+    end
+    @test [(f, g.genome_id) for (f, g) in hall.entries] == [(0.7, "a"), (0.1, "b")]
+    front = pareto_new()
+    @test update_pareto!(front, organism("a", 0.0, 0.5, 0.0))
+    @test update_pareto!(front, organism("b", 0.0, 0.4, 0.9))
+    @test update_pareto!(front, organism("a", 0.0, 0.5, 0.0))
+    @test [o.genome.genome_id for o in front.front] == ["b", "a"]
+    @test !update_pareto!(front, organism("a", 0.0, 0.3, 0.0))
+    @test [o.genome.genome_id for o in front.front] == ["b"]
 end
 
 println("Julia evo_runner unit tests: all passed")
