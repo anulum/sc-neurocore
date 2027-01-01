@@ -9406,7 +9406,7 @@
     },
     {
       "python": "src/sc_neurocore/conversion/if_julia.py",
-      "line": 154,
+      "line": 155,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/conversion/ann_to_snn_native.jl"
     },

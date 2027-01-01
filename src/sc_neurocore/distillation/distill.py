@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SNN knowledge distillation
@@ -28,11 +28,11 @@ class TemporalDistillationLoss:
 
     Parameters
     ----------
-    temperature : float
+    temperature : float, default=3.0
         Softmax temperature for logit matching.
-    alpha : float
+    alpha : float, default=0.5
         Weight of distillation loss vs task loss (0=task only, 1=distill only).
-    entropy_weight : float
+    entropy_weight : float, default=0.1
         Entropy regularization strength.
     """
 
@@ -51,15 +51,19 @@ class TemporalDistillationLoss:
 
         Parameters
         ----------
-        student_logits : ndarray of shape (T, N_classes) or (N_classes,)
+        student_logits : np.ndarray[Any, Any]
+            Shape (T, N_classes) or (N_classes,).
             Student output per timestep.
-        teacher_logits : ndarray of shape (T, N_classes) or (N_classes,)
-        targets : ndarray of shape (N_classes,), optional
+        teacher_logits : np.ndarray[Any, Any]
+            Shape (T, N_classes) or (N_classes,).
+        targets : np.ndarray[Any, Any] | None, default=None
+            Shape (N_classes,).
             Ground truth for task loss.
 
         Returns
         -------
-        dict with 'total_loss', 'distill_loss', 'task_loss', 'entropy_loss'
+        dict[str, float]
+            The keys ``total_loss``, ``distill_loss``, ``task_loss`` and ``entropy_loss``.
         """
         # Soften logits
         s_soft = self._softmax(student_logits / self.temperature)
@@ -127,12 +131,14 @@ class SelfDistiller:
 
         Parameters
         ----------
-        run_fn : callable(inputs, T) -> logits
-        inputs : ndarray
+        run_fn : Callable[[np.ndarray[Any, Any], int], np.ndarray[Any, Any]]
+            Called with the inputs and the number of steps; returns the logits.
+        inputs : np.ndarray[Any, Any]
 
         Returns
         -------
-        ndarray — soft targets from teacher
+        np.ndarray[Any, Any]
+            Soft targets from teacher.
         """
         teacher_logits = run_fn(inputs, self.T_teacher)
         return self._softmax(teacher_logits / self.temperature)

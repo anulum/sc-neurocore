@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Run every documentation example of the package as a doctest
@@ -39,12 +39,12 @@ def example_modules(root: Path = ROOT) -> list[str]:
 
     Parameters
     ----------
-    root : pathlib.Path
+    root : Path, default=ROOT
         The repository root.
 
     Returns
     -------
-    list of str
+    list[str]
         Repository-relative paths, sorted.
     """
     tracked = subprocess.run(
@@ -65,14 +65,14 @@ def unexplained_skips(modules: Sequence[str], root: Path = ROOT) -> list[str]:
 
     Parameters
     ----------
-    modules : sequence of str
+    modules : Sequence[str]
         The example modules.
-    root : pathlib.Path
+    root : Path, default=ROOT
         The repository root.
 
     Returns
     -------
-    list of str
+    list[str]
         Modules with ``+SKIP`` that :data:`OPTIONAL_FRAMEWORK_EXAMPLES` does not name.
     """
     return [
@@ -88,7 +88,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     Parameters
     ----------
-    argv : sequence of str, optional
+    argv : Sequence[str] | None, default=None
         Extra pytest arguments; ``sys.argv[1:]`` when omitted.
 
     Returns

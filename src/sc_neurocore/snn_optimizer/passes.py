@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SNN optimisation passes
@@ -134,7 +134,7 @@ def dead_neuron_elimination(graph: SNNGraph, threshold: float = 0.001) -> PassRe
     ----------
     graph : SNNGraph
         The network, changed in place. A layer without ``firing_rates`` is left alone.
-    threshold : float
+    threshold : float, default=0.001
         Highest firing rate of a neuron that is removed.
 
     Returns
@@ -208,7 +208,7 @@ def redundancy_elimination(graph: SNNGraph, correlation_threshold: float = 0.99)
     ----------
     graph : SNNGraph
         The network, changed in place.
-    correlation_threshold : float
+    correlation_threshold : float, default=0.99
         Two neurons are merged when the product of their weight vectors, divided by the larger of the
         two squared lengths, exceeds this value. It is 1 for equal vectors, and vectors that point the
         same way but differ in length give the ratio of the lengths.
@@ -267,14 +267,14 @@ def optimize(
     ----------
     graph : SNNGraph
         The network; it stays as it is.
-    passes : list of str, optional
+    passes : list[str] | None, default=None
         Names of the passes in the order in which they run: ``"dead_neuron_elimination"``,
         ``"redundancy_elimination"`` and ``"layer_fusion"``. Without a list all three run, in this
         order.
 
     Returns
     -------
-    tuple of SNNGraph and OptimizationReport
+    tuple[SNNGraph, OptimizationReport]
         The optimised network and what each pass did.
 
     Raises

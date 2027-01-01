@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — TMR wrapper generator for Verilog modules
@@ -47,11 +47,13 @@ def generate_tmr_wrapper(
     ----------
     module_name : str
         Name of the target module to triplicate.
-    inputs : list of (name, width) tuples
+    inputs : list[tuple[str, int]]
+        Name and width of each port.
         Input ports of the target module.
-    outputs : list of (name, width) tuples
+    outputs : list[tuple[str, int]]
+        Name and width of each port.
         Output ports to protect with majority voting.
-    voter_module : str
+    voter_module : str, default="sc_tmr_voter"
         Name of the voter module (default: ``sc_tmr_voter``).
 
     Returns

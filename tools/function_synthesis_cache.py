@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Source-bound successful function synthesis cache
@@ -102,7 +102,7 @@ class FunctionSynthesisAttemptError(SynthesisToolError):
 
     Parameters
     ----------
-    directory : pathlib.Path
+    directory : Path
         Private attempt container with request.json and native measurement files.
     error : SynthesisToolError
         Actual native return status and explicit elapsed-deadline evidence.
@@ -148,7 +148,7 @@ class CachedFunctionSynthesis:
 
         Yields
         ------
-        pathlib.Path
+        Path
             Original artifact filenames, complete bytes and recorded file modes.
             The temporary view is removed when the context exits.
 
@@ -164,7 +164,7 @@ class FunctionSynthesisCache:
 
     Parameters
     ----------
-    directory : pathlib.Path
+    directory : Path
         Private cache root. Unsuccessful fresh attempts remain under attempts;
         only fully admitted records enter successful.
     tools : SynthesisToolchain
@@ -208,7 +208,7 @@ class FunctionSynthesisCache:
 
         Returns
         -------
-        dict of str to str
+        dict[str, str]
             Relative owning source paths and their actual SHA-256 values.
 
         """
@@ -274,7 +274,7 @@ class FunctionSynthesisCache:
 
         Returns
         -------
-        CachedFunctionSynthesis or None
+        CachedFunctionSynthesis | None
             Exact admitted historical evidence, or None if no successful entry
             exists. An in-progress attempt is not a published success.
 
@@ -307,7 +307,7 @@ class FunctionSynthesisCache:
             Supported canonical function and complete input/output geometry.
         synthesis_timeout, proof_timeout : float, optional
             Finite positive deadlines for the actual native mapping/proof calls.
-        lock_timeout : float, optional
+        lock_timeout : float, default=600.0
             Finite positive wait for another writer of this exact content key.
 
         Returns

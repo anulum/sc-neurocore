@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — trace-based STDP for the FPGA network compiler: rule and integer golden
@@ -183,9 +183,9 @@ def stdp_tick(
 
     Parameters
     ----------
-    weights : sequence of sequence of int
+    weights : Sequence[Sequence[int]]
         Weight words, ``weights[j][i]`` for target ``j`` and source ``i``.
-    mask : sequence of sequence of bool
+    mask : Sequence[Sequence[bool]]
         Which entries are synapses (non-zero at the start).
     pre_trace, post_trace : sequence of int
         Trace words before this tick.
@@ -196,7 +196,7 @@ def stdp_tick(
 
     Returns
     -------
-    tuple
+    tuple[list[list[int]], list[int], list[int]]
         ``(weights, pre_trace, post_trace)`` after the tick.
     """
     f = rule.fraction

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — native compiler Rust documentation findings
@@ -192,12 +192,12 @@ def _measurement_environment(root: Path, pin: ToolchainPin | None) -> tuple[str,
     ----------
     root : Path
         Directory the compiler starts in.
-    pin : ToolchainPin or None
+    pin : ToolchainPin | None
         The crate's pin; ``None`` keeps the caller's environment and compiler.
 
     Returns
     -------
-    tuple of str and dict
+    tuple[str, dict[str, str]]
         ``rustc --version`` of the compiler Cargo will run, and the environment.
         With a pin it names the pinned toolchain's own ``bin/rustc`` in ``RUSTC``
         and keeps no other compiler or wrapper the caller or a Cargo configuration
@@ -520,9 +520,9 @@ def measure_rust_findings(
         Exact Git repository root whose native Rust cohort is observed.
     manifest : str
         Selected repository-relative library manifest.
-    parser : NativeParser or None
+    parser : NativeParser | None, default=None
         Existing verified native syntax producer, or a fresh locked build.
-    admit_expansions : bool
+    admit_expansions : bool, default=False
         Give undocumented macro-generated declarations an expansion identity
         instead of refusing them. Only an original baseline may use this.
 

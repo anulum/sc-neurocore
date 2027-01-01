@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Train ConvSpikingNet on MNIST and save pretrained weights
@@ -46,7 +46,8 @@ def train_conv_epoch(
     ----------
     model : ConvSpikingNet
         Network to train.
-    loader : DataLoader
+    loader : Batches
+        ``DataLoader``.
         Batches of images and labels.
     optimizer : torch.optim.Optimizer
         Optimiser of the network's parameters.
@@ -57,7 +58,7 @@ def train_conv_epoch(
 
     Returns
     -------
-    tuple of float
+    tuple[float, float]
         Mean loss and accuracy over the samples.
     """
     model.train()
@@ -87,7 +88,8 @@ def eval_conv(
     ----------
     model : ConvSpikingNet
         Trained network.
-    loader : DataLoader
+    loader : Batches
+        ``DataLoader``.
         Batches of images and labels.
     timesteps : int
         Steps for which each image is shown.
@@ -96,7 +98,7 @@ def eval_conv(
 
     Returns
     -------
-    tuple of float
+    tuple[float, float]
         Mean loss and accuracy over the samples.
     """
     model.eval()
@@ -118,7 +120,7 @@ def main(argv: Sequence[str] | None = None) -> None:
 
     Parameters
     ----------
-    argv : sequence of str, optional
+    argv : Sequence[str] | None, default=None
         Command line without the program name; ``sys.argv`` if not given.
     """
     parser = argparse.ArgumentParser()

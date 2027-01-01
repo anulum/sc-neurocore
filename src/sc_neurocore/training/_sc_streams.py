@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Bitstream sources of the stochastic-computing estimators
@@ -66,7 +66,7 @@ def start_state(seed: int, generator: SCGenerator, polynomial: str | None) -> in
         Seed as the caller wrote it.
     generator : SCGenerator
         Name of the generator.
-    polynomial : str or None
+    polynomial : str | None
         Feedback polynomial of an ``lfsr`` generator.
 
     Returns
@@ -186,14 +186,14 @@ def paired_seeds(
         Seeds of the first product.
     generator : SCGenerator
         Name of the generator.
-    polynomial : str or None
+    polynomial : str | None
         Feedback polynomial of an ``lfsr`` generator.
     count : int
         Number of products.
 
     Returns
     -------
-    list of tuple of int
+    list[tuple[int, int]]
         One pair per product. The pairs follow each other at a fixed stride; with an
         ``lfsr`` generator a pair whose phases depend on each other is left out.
     """
@@ -267,9 +267,10 @@ def sample_role(
         Seed of the source.
     generator : SCGenerator
         Name of the generator.
-    polynomial : str or None
+    polynomial : str | None
         Feedback polynomial of an ``lfsr`` generator.
-    role : {"input", "weight"}
+    role : SCRole
+        One of "input", "weight".
         Operand the stream stands for.
 
     Returns
@@ -306,16 +307,16 @@ def sample_pair(
         Probability that both streams are one in the same cycle.
     length : int
         Number of bits.
-    seeds : tuple of int
+    seeds : tuple[int, int]
         Seeds of the input and the weight source.
     generator : SCGenerator
         Name of the generator.
-    polynomial : str or None
+    polynomial : str | None
         Feedback polynomial of an ``lfsr`` generator.
 
     Returns
     -------
-    tuple of torch.Tensor
+    tuple[torch.Tensor, torch.Tensor]
         Input and weight stream, zeros and ones of type ``float32`` on the CPU.
     """
     after_one = after_zero = weight_probability

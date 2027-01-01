@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Converted DVS recording format contract
@@ -92,17 +92,17 @@ def read_dvs_recording(
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         One NPY array with x, y, polarity and millisecond timestamp columns.
         Versions 1.0, 2.0 and 3.0, either byte order, and C/Fortran layouts
         are supported. Real integer, Boolean and floating scalar types are
         converted to float64; extended precision follows NumPy conversion.
-    maximum_bytes : int
+    maximum_bytes : int, default=DEFAULT_DVS_EVENT_BYTES
         Returned matrix byte limit, default 64 MiB. Header parsing uses at
         most 10,000 bytes. Input bytes and temporary copies are additional
         memory; this is not an aggregate memory cap.
 
-    backend : {"auto", "numpy", "go", "rust", "julia", "mojo"}
+    backend : Literal["auto", "numpy", "go", "rust", "julia", "mojo"], default="auto"
         Auto selects one explicitly declared SC_NEUROCORE_DVS_GO_EXE or
         SC_NEUROCORE_DVS_RUST_EXE, SC_NEUROCORE_DVS_JULIA_EXE or
         SC_NEUROCORE_DVS_MOJO_EXE, otherwise
@@ -113,7 +113,7 @@ def read_dvs_recording(
 
     Returns
     -------
-    numpy.ndarray
+    npt.NDArray[np.float64]
         Writable owned float64 array with shape (N, 4), without time rescaling.
 
     Raises

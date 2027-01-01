@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SNN training utilities
@@ -22,7 +22,8 @@ def reset_states(monitors: list[Any] | None = None) -> None:
 
     Parameters
     ----------
-    monitors : list of SpikeMonitor, optional
+    monitors : list[Any] | None, default=None
+        The monitors to clear.
         Monitors to reset. If None, does nothing.
 
     Note: this does NOT reset membrane voltages or adaptation variables.
@@ -93,7 +94,7 @@ class SpikeMonitor:
 
         Returns
         -------
-        torch.Tensor or None
+        torch.Tensor | None
             Shape ``(T, *shape)`` over all calls since the last :meth:`reset`, which
             must have had one batch size. None if nothing is recorded under the name.
         """
@@ -129,7 +130,7 @@ def model_info(model: nn.Module) -> dict[str, Any]:
 
     Returns
     -------
-    dict
+    dict[str, Any]
         ``total_params``, ``trainable_params`` and ``spiking_cells`` as counts,
         ``cell_types`` as sorted class names and ``learnable_dynamics`` as the names of
         the trained leak and threshold parameters.
@@ -171,7 +172,7 @@ def population_decode(
     ----------
     spike_counts : torch.Tensor
         Shape (batch, n_neurons). Spike counts per neuron.
-    preferred_values : torch.Tensor or None
+    preferred_values : torch.Tensor | None, default=None
         Shape (n_neurons,) or (n_neurons, d). If None, uses neuron indices.
 
     Returns

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Installed locked Conda dependency audit
@@ -98,12 +98,12 @@ def _refusal_summary(relative: str, decision: dict[str, Any]) -> dict[str, Any]:
     ----------
     relative : str
         Repository-relative Pixi lock path.
-    decision : dict
+    decision : dict[str, Any]
         The decision `conda_lock_decision` returned.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         The lock, its blocked findings as advisory, package, version and listed fix
         versions, and the advisories of unused records. The full decision stays in
         ``summary.json``; this is the part a job log needs to act on.

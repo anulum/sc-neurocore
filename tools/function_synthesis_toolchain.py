@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Bounded synthesis tool execution and source custody
@@ -31,7 +31,7 @@ class SynthesisToolError(RuntimeError):
     ----------
     returncode : int
         Actual native exit status.
-    deadline_elapsed : bool, optional
+    deadline_elapsed : bool, default=False
         Whether the retained GNU timeout diagnostic explicitly reports its
         deadline signal. A status of 124 or 137 alone is not this evidence.
 
@@ -249,13 +249,13 @@ class SynthesisToolchain:
 
         Parameters
         ----------
-        directory : pathlib.Path
+        directory : Path
             New private directory retaining the commands and actual output.
         yosys, deadline, limits : str, optional
             Existing executable names or paths. An actual Yosys child identifies
             its running parent through Linux procfs, including behind launchers.
             ABC is taken from that native binary's directory, matching mapping.
-        timeout : float, optional
+        timeout : float, default=30.0
             Finite positive deadline for each inspection command.
 
         Returns
@@ -329,7 +329,7 @@ class SynthesisToolchain:
 
         Returns
         -------
-        dict of str to object
+        dict[str, object]
             Actual version strings and SHA-256 bindings. Private host paths
             are retained only in the raw command receipts.
 
@@ -361,7 +361,7 @@ class SynthesisToolchain:
 
         Parameters
         ----------
-        log : pathlib.Path
+        log : Path
             Retained Yosys output from the mapping command.
 
         Raises
@@ -385,11 +385,11 @@ class SynthesisToolchain:
 
         Parameters
         ----------
-        command : list of str
+        command : list[str]
             Argument vector beginning with the exact inspected Yosys or ABC.
-        directory : pathlib.Path
+        directory : Path
             Existing private working directory.
-        log : pathlib.Path
+        log : Path
             Retained combined stdout/stderr; a neighbouring command JSON retains
             the actual containment and tool argument vector.
         timeout : float

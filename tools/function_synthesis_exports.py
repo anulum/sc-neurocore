@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Physical mapping and independent complete AIG exports
@@ -67,7 +67,7 @@ def module_json_flow(filename: str, module: str = "function_unit") -> str:
     filename : str
         Local JSON filename containing lowercase letters, digits, underscores
         or hyphens, starting with a letter.
-    module : str, optional
+    module : str, default="function_unit"
         Complete top module with a plain Verilog identifier.
 
     Returns
@@ -293,7 +293,7 @@ def validate_complete_aiger_exports(
     ----------
     case : SynthesisCase
         Complete original function and primary geometry.
-    directory : pathlib.Path
+    directory : Path
         Actual physical acquisition with independent native export artifacts.
     tools : SynthesisToolchain
         Inspected existing native tools and complete technology library.
@@ -335,7 +335,7 @@ def export_complete_aigers(
     ----------
     case : SynthesisCase
         Original function and complete input and output geometry.
-    directory : pathlib.Path
+    directory : Path
         Completed physical acquisition; new export artifacts must not already exist.
     tools : SynthesisToolchain
         Existing inspected native executables and technology models.

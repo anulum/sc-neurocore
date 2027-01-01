@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Surrogate gradient execution paths for backprop through spike
@@ -371,7 +371,7 @@ def fast_sigmoid_custom_op(x: torch.Tensor, slope: float = 25.0) -> torch.Tensor
     ----------
     x : torch.Tensor
         Membrane voltage less the threshold; positive values spike.
-    slope : float
+    slope : float, default=25.0
         Steepness; it is also the largest gradient, at the threshold.
 
     Returns
@@ -397,7 +397,7 @@ def fast_sigmoid_legacy(x: torch.Tensor, slope: float = 25.0) -> torch.Tensor:
     ----------
     x : torch.Tensor
         Membrane voltage less the threshold; positive values spike.
-    slope : float
+    slope : float, default=25.0
         Steepness; it is also the largest gradient, at the threshold.
 
     Returns
@@ -425,9 +425,10 @@ def fast_sigmoid(
     ----------
     x : torch.Tensor
         Membrane voltage less the threshold; positive values spike.
-    slope : float
+    slope : float, default=25.0
         Steepness; it is also the largest gradient, at the threshold.
-    path : {"custom_op", "legacy_autograd"}
+    path : SurrogatePath, default="custom_op"
+        One of "custom_op", "legacy_autograd".
         Operator registered for the compiler, or a function of the autograd engine.
 
     Returns
@@ -452,7 +453,7 @@ def superspike_custom_op(x: torch.Tensor, beta: float = 10.0) -> torch.Tensor:
     ----------
     x : torch.Tensor
         Membrane voltage less the threshold; positive values spike.
-    beta : float
+    beta : float, default=10.0
         Steepness. The largest gradient is 1, at the threshold.
 
     Returns
@@ -477,7 +478,7 @@ def superspike_legacy(x: torch.Tensor, beta: float = 10.0) -> torch.Tensor:
     ----------
     x : torch.Tensor
         Membrane voltage less the threshold; positive values spike.
-    beta : float
+    beta : float, default=10.0
         Steepness. The largest gradient is 1, at the threshold.
 
     Returns
@@ -504,9 +505,10 @@ def superspike(
     ----------
     x : torch.Tensor
         Membrane voltage less the threshold; positive values spike.
-    beta : float
+    beta : float, default=10.0
         Steepness. The largest gradient is 1, at the threshold.
-    path : {"custom_op", "legacy_autograd"}
+    path : SurrogatePath, default="custom_op"
+        One of "custom_op", "legacy_autograd".
         Operator registered for the compiler, or a function of the autograd engine.
 
     Returns
@@ -532,7 +534,7 @@ def atan_surrogate_custom_op(x: torch.Tensor, alpha: float = 2.0) -> torch.Tenso
     ----------
     x : torch.Tensor
         Membrane voltage less the threshold; positive values spike.
-    alpha : float
+    alpha : float, default=2.0
         Steepness; the largest gradient is ``alpha / 2``, at the threshold.
 
     Returns
@@ -558,7 +560,7 @@ def atan_surrogate_legacy(x: torch.Tensor, alpha: float = 2.0) -> torch.Tensor:
     ----------
     x : torch.Tensor
         Membrane voltage less the threshold; positive values spike.
-    alpha : float
+    alpha : float, default=2.0
         Steepness; the largest gradient is ``alpha / 2``, at the threshold.
 
     Returns
@@ -586,9 +588,10 @@ def atan_surrogate(
     ----------
     x : torch.Tensor
         Membrane voltage less the threshold; positive values spike.
-    alpha : float
+    alpha : float, default=2.0
         Steepness; the largest gradient is ``alpha / 2``, at the threshold.
-    path : {"custom_op", "legacy_autograd"}
+    path : SurrogatePath, default="custom_op"
+        One of "custom_op", "legacy_autograd".
         Operator registered for the compiler, or a function of the autograd engine.
 
     Returns
@@ -613,7 +616,7 @@ def sigmoid_surrogate_custom_op(x: torch.Tensor, slope: float = 5.0) -> torch.Te
     ----------
     x : torch.Tensor
         Membrane voltage less the threshold; positive values spike.
-    slope : float
+    slope : float, default=5.0
         Steepness; the largest gradient is ``slope / 4``, at the threshold.
 
     Returns
@@ -638,7 +641,7 @@ def sigmoid_surrogate_legacy(x: torch.Tensor, slope: float = 5.0) -> torch.Tenso
     ----------
     x : torch.Tensor
         Membrane voltage less the threshold; positive values spike.
-    slope : float
+    slope : float, default=5.0
         Steepness; the largest gradient is ``slope / 4``, at the threshold.
 
     Returns
@@ -665,9 +668,10 @@ def sigmoid_surrogate(
     ----------
     x : torch.Tensor
         Membrane voltage less the threshold; positive values spike.
-    slope : float
+    slope : float, default=5.0
         Steepness; the largest gradient is ``slope / 4``, at the threshold.
-    path : {"custom_op", "legacy_autograd"}
+    path : SurrogatePath, default="custom_op"
+        One of "custom_op", "legacy_autograd".
         Operator registered for the compiler, or a function of the autograd engine.
 
     Returns
@@ -728,7 +732,8 @@ def straight_through(x: torch.Tensor, *, path: SurrogatePath = "custom_op") -> t
     ----------
     x : torch.Tensor
         Membrane voltage less the threshold; positive values spike.
-    path : {"custom_op", "legacy_autograd"}
+    path : SurrogatePath, default="custom_op"
+        One of "custom_op", "legacy_autograd".
         Operator registered for the compiler, or a function of the autograd engine.
 
     Returns
@@ -753,7 +758,7 @@ def triangular_custom_op(x: torch.Tensor, width: float = 1.0) -> torch.Tensor:
     ----------
     x : torch.Tensor
         Membrane voltage less the threshold; positive values spike.
-    width : float
+    width : float, default=1.0
         Half the base of the triangle; beyond it the gradient is zero.
 
     Returns
@@ -778,7 +783,7 @@ def triangular_legacy(x: torch.Tensor, width: float = 1.0) -> torch.Tensor:
     ----------
     x : torch.Tensor
         Membrane voltage less the threshold; positive values spike.
-    width : float
+    width : float, default=1.0
         Half the base of the triangle; beyond it the gradient is zero.
 
     Returns
@@ -805,9 +810,10 @@ def triangular(
     ----------
     x : torch.Tensor
         Membrane voltage less the threshold; positive values spike.
-    width : float
+    width : float, default=1.0
         Half the base of the triangle; beyond it the gradient is zero.
-    path : {"custom_op", "legacy_autograd"}
+    path : SurrogatePath, default="custom_op"
+        One of "custom_op", "legacy_autograd".
         Operator registered for the compiler, or a function of the autograd engine.
 
     Returns

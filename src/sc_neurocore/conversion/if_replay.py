@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Deterministic dense IF replay and complete state traces
@@ -50,18 +50,18 @@ def replay_dense_if(
     ----------
     parameters : IFParameters
         Owned checked coefficients and final response mode.
-    inputs : array_like
+    inputs : npt.ArrayLike
         Explicit ``(steps, batch, input_neurons)`` frames in ``[0, 1]``.
-    initial_state : sequence of array_like, optional
+    initial_state : Sequence[npt.ArrayLike] | None, default=None
         Finite ``(batch, output_neurons)`` states, one per layer. Caller-owned
         buffers are copied. Default IF states use the configured membrane shift;
         a linear readout starts from zero.
-    trace : bool
+    trace : bool, default=False
         Retain each post-step state and every IF event when True.
-    binary_inputs : bool
+    binary_inputs : bool, default=True
         Require exact zero/one input events. False admits bounded current drive.
 
-    max_working_bytes : int
+    max_working_bytes : int, default=DEFAULT_WORKING_BYTES
         Numeric buffer reservation checked before copying frames or states.
 
     Returns

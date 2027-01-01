@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Source-bound function mapping and complete-output equivalence
@@ -223,7 +223,7 @@ def check_mapped_equivalence(
     ----------
     case : SynthesisCase
         Function and full signed input/output geometry.
-    directory : pathlib.Path
+    directory : Path
         Exact original RTL, bound physical flow and actual JSON/statistics.
         DSP-bearing acquisitions first request compositional checkpoint evidence.
         If that attempt is inconclusive or refused, a direct full-original-domain
@@ -234,10 +234,10 @@ def check_mapped_equivalence(
         direct checker may qualify through an independent GIA proof of the same pair.
     tools : SynthesisToolchain
         Inspected executables and installed library bindings.
-    timeout : float, optional
+    timeout : float, default=90.0
         Positive deadline upper bound for each native interface or equivalence
         check. Actual native proof commands never exceed ninety seconds.
-    cohort_seconds : float, optional
+    cohort_seconds : float, default=3300.0
         Finite positive overall budget, at most 3300 seconds, including source
         checks, composition, complete-domain fallback and final validation.
         A fallback receives only the remaining budget; every native command
@@ -369,7 +369,7 @@ class FunctionSynthesisMeasurement:
 
         Returns
         -------
-        dict of str to object
+        dict[str, object]
             Actual resource/provenance values. Domain and accuracy measurements
             are added separately; equal format does not mean equal error.
 
@@ -405,7 +405,7 @@ def read_function_synthesis_measurement(
     ----------
     case : SynthesisCase
         Exact supported function, lowering and numerical format.
-    directory : pathlib.Path
+    directory : Path
         Retained real mapping, full-interface and successful proof artifacts.
     tools : SynthesisToolchain
         Currently verified executables and installed technology libraries.
@@ -484,7 +484,7 @@ def run_function_synthesis(
     ----------
     case : SynthesisCase
         A function implemented by the selected lowering.
-    directory : pathlib.Path
+    directory : Path
         New private working directory, never a reused or partially successful
         attempt. The caller supplies the CPU and memory containment envelope.
     tools : SynthesisToolchain

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Native complete-domain DSP arithmetic contracts
@@ -235,11 +235,11 @@ def read_dsp_contract(
 
     Parameters
     ----------
-    configuration : tuple of str
+    configuration : MacroConfiguration
         Exact selected OPMODE, A_INPUT and B_INPUT.
     tools : SynthesisToolchain
         Currently inspected native executables and installed library contents.
-    directory : pathlib.Path
+    directory : Path
         Original private contract directory with exact source and native records.
 
     Returns
@@ -307,11 +307,11 @@ def prove_dsp_contract(
 
     Parameters
     ----------
-    configuration : tuple of str
+    configuration : MacroConfiguration
         Exact OPMODE, A_INPUT and B_INPUT selection needed by the actual netlist.
     tools : SynthesisToolchain
         Existing inspected native executables and installed library contents.
-    directory : pathlib.Path
+    directory : Path
         New private directory retaining the entire actual proof execution.
     timeout : float
         Finite per-native-command deadline, at most ninety seconds.

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Spike-train variability: ISI CV, Fano factor, permutation entropy
@@ -31,7 +31,7 @@ def cv_isi(binary_train: np.ndarray[Any, Any], dt: float = 0.001) -> float:
 
     Parameters
     ----------
-    binary_train : numpy.ndarray
+    binary_train : np.ndarray[Any, Any]
         One entry per time step; a positive entry marks a spike.
     dt : float, default=0.001
         Non-negative time step in seconds.
@@ -64,7 +64,7 @@ def fano_factor(
 
     Parameters
     ----------
-    binary_train : numpy.ndarray
+    binary_train : np.ndarray[Any, Any]
         One entry per time step; each entry is counted as that many spikes.
     window_ms : float, default=50.0
         Strictly positive window length in milliseconds; at least one time step
@@ -118,7 +118,7 @@ def permutation_entropy(
 
     Parameters
     ----------
-    binary_train : numpy.ndarray
+    binary_train : np.ndarray[Any, Any]
         One entry per time step.
     order : int, default=3
         Samples per window; must be an integer at least 1.

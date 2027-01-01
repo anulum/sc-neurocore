@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Change the sign of one term of a model's equations and ask its behaviour cases to tell
@@ -206,7 +206,7 @@ def equation_variants(expression: str) -> list[dict[str, str]]:
 
     Returns
     -------
-    list of dict
+    list[dict[str, str]]
         One entry per variant, sums outer before inner and terms left to
         right: ``term`` (the operand with its sign, or
         :data:`WHOLE_SIDE`), ``within`` (the sum it is an operand of) and
@@ -327,14 +327,14 @@ def evaluate_schema(schema: Mapping[str, Any], cases: Sequence[BehaviourCase]) -
 
     Parameters
     ----------
-    schema : mapping
+    schema : Mapping[str, Any]
         A Universal DSL schema: the model's bound schema.
-    cases : sequence of BehaviourCase
+    cases : Sequence[BehaviourCase]
         The cases the model's descriptor states, in its order.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         ``state`` (one of :data:`MODEL_STATES` other than ``no_schema``);
         ``unchanged``, one entry per case run on the schema as it is
         (``name``, ``observed``, ``held``, and ``reference_observed`` for a
@@ -385,7 +385,7 @@ def build_report() -> dict[str, object]:
 
     Returns
     -------
-    dict
+    dict[str, object]
         The report payload: one row per model that states cases, with its
         state, the cases run on the unchanged schema and its variants.
     """
@@ -409,7 +409,7 @@ def report_of(rows: Sequence[Mapping[str, Any]], *, catalogue_models: int) -> di
 
     Parameters
     ----------
-    rows : sequence of mapping
+    rows : Sequence[Mapping[str, Any]]
         One row per model that states cases: ``model`` and the keys
         :func:`evaluate_schema` returns.
     catalogue_models : int
@@ -417,7 +417,7 @@ def report_of(rows: Sequence[Mapping[str, Any]], *, catalogue_models: int) -> di
 
     Returns
     -------
-    dict
+    dict[str, object]
         Schema version, the notes every reader needs, how many models state
         cases and how many do not, the count per state, the count of variants
         per outcome and the rows.
@@ -448,14 +448,14 @@ def check_problems(report: Mapping[str, Any], committed: str | None) -> list[str
 
     Parameters
     ----------
-    report : mapping
+    report : Mapping[str, Any]
         The report the tool computes now.
-    committed : str or None
+    committed : str | None
         The text of the committed report, ``None`` when the file is absent.
 
     Returns
     -------
-    list of str
+    list[str]
         Empty when the committed text equals the computed report, every
         schema holds its model's cases and every variant breaks one.
     """
@@ -498,9 +498,9 @@ def main(
 
     Parameters
     ----------
-    argv : sequence of str, optional
+    argv : Sequence[str] | None, default=None
         Command-line arguments; ``sys.argv[1:]`` when omitted.
-    build : callable, optional
+    build : Callable[[], Mapping[str, Any]], default=build_report
         Returns the report; :func:`build_report` when omitted. A caller that
         has built the report already passes it back to avoid a second run.
 

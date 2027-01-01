@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Hash commitment to a spike bitstream and the check of its opening
@@ -39,7 +39,7 @@ class ZKPVerifier:
 
         Parameters
         ----------
-        bitstream : numpy.ndarray
+        bitstream : np.ndarray[Any, Any]
             The stream. The same bits in another data type or shape have another commitment.
 
         Returns
@@ -88,7 +88,7 @@ class ZKPVerifier:
         revealed_bit : int
             The value the prover states for that position. In a stream with fewer than ten entries
             the position counts on from the start.
-        bitstream_slice : numpy.ndarray
+        bitstream_slice : np.ndarray[Any, Any]
             The opened stream, complete and in the data type and shape it was committed in.
 
         Returns

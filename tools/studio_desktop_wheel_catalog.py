@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Exact desktop wheel closure catalog
@@ -57,7 +57,7 @@ class WheelInput:
 
     Attributes
     ----------
-    path : pathlib.Path
+    path : Path
         Regular archive next to its catalog, never a symbolic link.
     name, version : str
         Normalised distribution identity verified against wheel metadata.
@@ -65,9 +65,9 @@ class WheelInput:
         Complete archive SHA-256, as declared by the selected source channel.
     size_bytes : int
         Complete archive byte length.
-    tags : frozenset of str
+    tags : frozenset[str]
         Expanded compatibility tags from the original wheel filename.
-    generated_bytecode : tuple of GeneratedBytecode
+    generated_bytecode : tuple[GeneratedBytecode, ...], default=()
         Exact qualified upstream caches with RECORD-verified source companions;
         their original bytes remain in the unchanged wheel, never forcibly installed.
     """
@@ -91,7 +91,7 @@ class WheelCatalog:
         Selected full stable Python 3 version, at least 3.11.
     platform : str
         Actual embedded interpreter's ``sysconfig.get_platform()`` value.
-    wheels : tuple of WheelInput
+    wheels : tuple[WheelInput, ...]
         Exactly one verified archive per installed distribution.
     """
 
@@ -112,7 +112,7 @@ class SharedWheelPayload:
         Original byte length shared by every owner.
     executable : bool
         Original executable declaration, equal for every owner.
-    archives : tuple of str
+    archives : tuple[str, ...]
         Exact selected archive basenames whose RECORD files own this file.
     """
 
@@ -131,12 +131,12 @@ def plan_shared_payloads(
     ----------
     catalog : WheelCatalog
         Complete selected closure; every original archive is rechecked.
-    scheme : mapping of str to str
+    scheme : Mapping[str, str]
         Actual target installation destinations from its isolated inventory.
 
     Returns
     -------
-    dict of pathlib.Path to SharedWheelPayload
+    dict[Path, SharedWheelPayload]
         Confined resolved destinations with multiple identical original owners.
         This plan grants no permission to replace an existing runtime file.
 
@@ -211,7 +211,7 @@ def verify_wheel_input(wheel: WheelInput) -> tuple[GeneratedBytecode, ...]:
 
     Returns
     -------
-    tuple of GeneratedBytecode
+    tuple[GeneratedBytecode, ...]
         Only exact pinned upstream cache members, with original source companion
         records verified. Any unqualified cache member or archive is refused.
 
@@ -394,7 +394,7 @@ def read_catalog(path: Path) -> WheelCatalog:
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         UTF-8 catalog with archives in the same directory. The schema is
         ``studio.desktop.wheel-catalog.v1`` with Python version, platform and
         a nonempty wheel list; unknown or repeated fields are refused.
@@ -450,10 +450,10 @@ def create_catalog(directory: Path, path: Path, python_version: str, platform: s
 
     Parameters
     ----------
-    directory : pathlib.Path
+    directory : Path
         Existing wheel directory populated by the hashlocked input acquisition.
         This command does not resolve, download or establish source provenance.
-    path : pathlib.Path
+    path : Path
         New catalog path in that same directory. Existing files are refused.
     python_version, platform : str
         Actual standalone interpreter version and Linux installation platform.

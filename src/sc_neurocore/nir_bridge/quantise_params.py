@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Parameter quantisation for FPGA-targeted NeuronGraphs
@@ -79,11 +79,11 @@ class QuantisedGraph:
         Output population name.
     dt : float
         Global timestep.
-    warnings : list[str]
+    warnings : list[str], default=field(default_factory=list)
         Overflow/underflow warnings generated during quantisation.
-    total_neurons : int
+    total_neurons : int, default=0
         Total neuron count.
-    total_synapses : int
+    total_synapses : int, default=0
         Total synapse count.
     timing : GraphTiming, default="registered"
         Meaning of a connection without a delay, as in :class:`NeuronGraph`.

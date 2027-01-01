@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — PACT parameterised clipping activation
@@ -73,10 +73,10 @@ class PACTActivation(nn.Module):
 
     Parameters
     ----------
-    n_bits : int
+    n_bits : int, default=8
         Activation quantiser bit width from 2 to 24. The activation grid has
         ``2**n_bits - 1`` positive levels over ``[0, alpha]``.
-    alpha_init : float
+    alpha_init : float, default=6.0
         Initial clipping bound.
 
     Attributes
@@ -127,7 +127,7 @@ class PACTActivation(nn.Module):
 
         Returns
         -------
-        tuple of (torch.Tensor, torch.Tensor)
+        tuple[torch.Tensor, torch.Tensor]
             Integer codes in ``[0, n_levels]`` and the scalar activation scale.
             Their product is the result of :meth:`forward`.
 

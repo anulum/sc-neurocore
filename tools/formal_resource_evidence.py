@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Reviewed dual-solver resource-incomplete evidence
@@ -76,18 +76,18 @@ def validate_resource_attempt(
         Resolved checkout with unchanged model and retained evidence.
     job : Path
         Current canonical formal configuration.
-    entry : dict of str to object
+    entry : dict[str, object]
         Explicit contract, receipt, review and any solver-only variant.
     provenance : str
         Current verified SDK provenance.
-    solvers : mapping of str to Path
+    solvers : Mapping[str, Path]
         Actual current solver executables.
-    policy : EvidencePolicy or None, optional
+    policy : EvidencePolicy | None, default=None
         Actual bounded native fixture policy; the CLI uses fixed production limits.
 
     Returns
     -------
-    tuple of dict of str to object and dict of str to object
+    tuple[dict[str, object], dict[str, object]]
         Validated outcome summary and unchanged original receipt fields.
 
     Raises
@@ -241,18 +241,18 @@ def validate_resource_row(
         Current checkout with all immutable technical evidence.
     job : Path
         Current canonical formal configuration.
-    entry : dict of str to object
+    entry : dict[str, object]
         Explicit UNPROVEN-RESOURCE index entry with reviewed attempts and audit.
     provenance : str
         Verified current SDK provenance.
-    solvers : mapping of str to Path
+    solvers : Mapping[str, Path]
         Actual current solver executables.
-    policy : EvidencePolicy or None, optional
+    policy : EvidencePolicy | None, default=None
         Explicit bounded native qualification policy; absent for production.
 
     Returns
     -------
-    dict of str to object
+    dict[str, object]
         Attested UNPROVEN-RESOURCE, aggregate native wall, maximum actual peak,
         all attempt identities and non-vacuity evidence. Never a PASS verdict.
 
@@ -354,14 +354,14 @@ def validate_resource_history(
         Indexed list of actual resource-attempt receipt and review entries.
     provenance : str
         Current verified SDK provenance.
-    solvers : mapping of str to Path
+    solvers : Mapping[str, Path]
         Actual current solver executables.
-    policy : EvidencePolicy or None, optional
+    policy : EvidencePolicy | None, default=None
         Explicit actual qualification limits, absent for production.
 
     Returns
     -------
-    tuple of list, list and str or None
+    tuple[list[dict[str, object]], list[dict[str, object]], str | None]
         Validated summaries, immutable receipt fields and required next contract.
 
     Raises

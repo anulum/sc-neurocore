@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Power spectrum of a binary spike train
@@ -27,14 +27,14 @@ def power_spectrum(
 
     Parameters
     ----------
-    binary_train : numpy.ndarray
+    binary_train : np.ndarray[Any, Any]
         One entry per time step.
     dt : float, default=0.001
         Strictly positive time step in seconds.
 
     Returns
     -------
-    tuple of numpy.ndarray
+    tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]
         ``(psd, freqs_hz)``: the squared FFT magnitude divided by the number of
         samples, and the matching non-negative frequencies in hertz. Both are
         empty when the train has fewer than two samples.

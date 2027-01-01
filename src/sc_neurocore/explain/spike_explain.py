@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Spike-level explainability methods
@@ -89,7 +89,7 @@ class SpikeAttributor:
 
     Parameters
     ----------
-    decay : float
+    decay : float, default=0.9
         Factor for every timestep between the spike and the last timestep.
     """
 
@@ -154,7 +154,7 @@ class TemporalSaliency:
 
     Parameters
     ----------
-    run_fn : callable
+    run_fn : Callable[[np.ndarray[Any, Any]], np.ndarray[Any, Any]]
         Function that takes input spikes (T, N) and returns output
         spike counts or rates (N_output,).
     """
@@ -171,8 +171,9 @@ class TemporalSaliency:
 
         Parameters
         ----------
-        spikes : ndarray of shape (T, N)
-        output_neuron : int
+        spikes : np.ndarray[Any, Any]
+            Shape (T, N).
+        output_neuron : int, default=0
 
         Returns
         -------
@@ -219,7 +220,7 @@ class CausalImportance:
 
     Parameters
     ----------
-    run_fn : callable
+    run_fn : Callable[[np.ndarray[Any, Any]], np.ndarray[Any, Any]]
         Function that takes input spikes (T, N) and returns output (N_output,).
     """
 
@@ -235,12 +236,14 @@ class CausalImportance:
 
         Parameters
         ----------
-        spikes : ndarray of shape (T, N)
-        output_neuron : int
+        spikes : np.ndarray[Any, Any]
+            Shape (T, N).
+        output_neuron : int, default=0
 
         Returns
         -------
-        ExplanationResult with importance_map of shape (1, N)
+        ExplanationResult
+            Its importance_map has the shape (1, N).
         """
         T, N = spikes.shape
         baseline_output = self.run_fn(spikes)

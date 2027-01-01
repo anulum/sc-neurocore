@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SC 2D convolutional layer using stochastic probability encodings
@@ -106,14 +106,14 @@ class SCConv2DLayer:
 
         Parameters
         ----------
-        input_image:
+        input_image : NDArray[Any]
             Input tensor shaped ``(in_channels, height, width)``. Values must
             be finite and belong to ``[0, 1]`` in unipolar mode or
             ``[-1, 1]`` in bipolar mode.
 
         Returns
         -------
-        numpy.ndarray
+        NDArray[np.float64]
             Accumulated convolution rates shaped
             ``(out_channels, height_out, width_out)``.
 

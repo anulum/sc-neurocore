@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Hash-bound evidence packet for one generated design
@@ -240,7 +240,7 @@ class PacketExport:
         Number of members listed in the manifest.
     cosim_agrees : bool
         Whether the RTL trace equalled the reference on every cycle.
-    first_difference : int or None
+    first_difference : int | None
         First differing cycle, or ``None``.
     """
 
@@ -261,11 +261,11 @@ class PacketVerification:
         The checked directory.
     ok : bool
         Whether no problem was found.
-    problems : tuple of str
+    problems : tuple[str, ...]
         Every problem found, one per line.
     members : int
         Number of members the manifest lists.
-    manifest_sha256 : str or None
+    manifest_sha256 : str | None
         The digest the manifest records, when it could be read.
     """
 
@@ -286,7 +286,7 @@ def formal_targets(summary: Mapping[str, Any]) -> tuple[list[FormalTarget], list
 
     Returns
     -------
-    tuple
+    tuple[list[FormalTarget], list[dict[str, Any]]]
         The jobs to run, one per module, and one boundary record per co-simulated-only
         operation.
     """
@@ -372,12 +372,12 @@ def boundary_statement(
         A standalone iCE40 route summary without ``router_completed`` has
         no recorded route completion. Packet verification can recover the
         completion status of older summaries from their retained route report.
-    graph_proof : Mapping[str, Any] or None, optional
+    graph_proof : Mapping[str, Any] | None, default=None
         Bounded equivalence verdict for the exact simulated top level, when requested.
 
     Returns
     -------
-    dict
+    dict[str, list[str]]
         ``establishes`` and ``does_not_establish``, each a list of sentences.
     """
     establishes = [
@@ -539,19 +539,19 @@ def export_evidence_packet(
         IR text for a Dense layer or a graph with an independent reference.
     out_dir : Path
         Directory to create; an existing one must be empty.
-    cycles : int, default 256
+    cycles : int, default=256
         Cycles of the co-simulation stimulus.
-    synthesis_target : str, default "ice40"
+    synthesis_target : str, default="ice40"
         Yosys synthesis and place-and-route target.
-    clock_mhz : int, default 12
+    clock_mhz : int, default=12
         Clock the routed timing is judged at; must be positive.
-    formal_timeout_s : float, default 1800.0
+    formal_timeout_s : float, default=1800.0
         Wall-clock limit of each formal job. The graph solver also has the
         compiler's bounded equivalence deadline.
-    equivalence_depth : int or None, optional
+    equivalence_depth : int | None, default=None
         Requested bounded proof frames for a graph with an independent
         reference. By default use the depth required to observe its outputs.
-    repository : Path or None, optional
+    repository : Path | None, default=None
         Source checkout holding the formal jobs and the Git identity; the checkout this
         package runs from when omitted, if any.
     pnr_timeout_s : float
@@ -744,7 +744,7 @@ def verify_evidence_packet(
     ----------
     directory : Path
         The packet directory.
-    expected_manifest_sha256 : str or None, optional
+    expected_manifest_sha256 : str | None, default=None
         Digest recorded independently of the supplied directory. Accepts exactly
         64 hexadecimal characters, with either letter case.
 

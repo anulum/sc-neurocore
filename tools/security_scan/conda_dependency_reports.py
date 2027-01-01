@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Conda scanner input and report validation
@@ -39,7 +39,7 @@ def conda_lock_artifacts(lock_raw: bytes) -> dict[str, tuple[str, str, str, str]
 
     Returns
     -------
-    dict of str to tuple
+    dict[str, tuple[str, str, str, str]]
         Artifact URL to SHA-256, package name, version and build.
 
     Raises
@@ -113,7 +113,7 @@ def syft_lock_inventory(
 
     Returns
     -------
-    dict of str to dict
+    dict[str, dict[str, Any]]
         Native artifact records, keyed by their unique package identifiers.
 
     Raises
@@ -200,14 +200,14 @@ def grype_matches(
     ----------
     payload : object
         Complete native Grype JSON response.
-    artifacts : dict of str to dict
+    artifacts : dict[str, dict[str, Any]]
         Validated native Syft artifact identifiers and package records.
     prefix : Path
         Installed environment used to generate the input SBOM.
 
     Returns
     -------
-    list of dict
+    list[dict[str, Any]]
         Every native match; no severity, fix-state or reachability filter.
 
     Raises

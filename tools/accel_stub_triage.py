@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — accelerated-lane stub triage
@@ -489,7 +489,7 @@ def lane_stubs(
 
     Returns
     -------
-    tuple
+    tuple[dict[str, list[Stub]], list[str]]
         Each original's stubs, and the stubs of either lane whose module no rule names (for Julia, also the
         parseable, unloaded, undeclared files whose header names none), listed rather than dropped.
 
@@ -703,9 +703,9 @@ def main(argv: Sequence[str] | None = None, builder: Callable[[Path], Inventory]
 
     Parameters
     ----------
-    argv : sequence of str, optional
+    argv : Sequence[str] | None, default=None
         Command-line arguments; ``sys.argv[1:]`` when omitted.
-    builder : callable, optional
+    builder : Callable[[Path], Inventory], default=build
         Builds the triage of a root; tests replace it.
 
     Returns

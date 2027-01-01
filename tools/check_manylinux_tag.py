@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — A native wheel's manylinux tag claims no older glibc than its symbols need
@@ -42,7 +42,7 @@ def platform_tags(wheel: str) -> list[str]:
 
     Returns
     -------
-    list of str
+    list[str]
         The dot-separated platform tags of the last name field.
     """
     return Path(wheel).name.removesuffix(".whl").split("-")[-1].split(".")
@@ -55,12 +55,12 @@ def problems(wheel: str, audit: dict[str, Any]) -> list[str]:
     ----------
     wheel : str
         The wheel file name or path.
-    audit : dict of str to Any
+    audit : dict[str, Any]
         The ``auditwheel show --json`` report of the wheel.
 
     Returns
     -------
-    list of str
+    list[str]
         One message per problem; empty when the wheel keeps its promise.
     """
     found = []
@@ -92,9 +92,9 @@ def main(argv: Sequence[str] | None = None, run: RunCommand = subprocess.run) ->
 
     Parameters
     ----------
-    argv : sequence of str, optional
+    argv : Sequence[str] | None, default=None
         Wheel paths; ``sys.argv[1:]`` when omitted.
-    run : callable
+    run : RunCommand, default=subprocess.run
         Runs ``auditwheel``.
 
     Returns

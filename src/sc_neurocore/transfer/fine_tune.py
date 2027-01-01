@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SNN fine-tuning utilities
@@ -65,16 +65,16 @@ def freeze_layers(
 
     Parameters
     ----------
-    checkpoint:
+    checkpoint : SNNCheckpoint
         Checkpoint to mutate.
-    layer_names:
+    layer_names : Sequence[str] | None, default=None
         Specific layer names to freeze.
-    until_index:
+    until_index : int | None, default=None
         Freeze every layer with index less than or equal to this value.
 
     Returns
     -------
-    SNNCheckpoint:
+    SNNCheckpoint
         The same checkpoint object with ``frozen_layers`` updated.
     """
     frozen = set(checkpoint.frozen_layers)
@@ -102,16 +102,16 @@ def unfreeze_layers(
 
     Parameters
     ----------
-    checkpoint:
+    checkpoint : SNNCheckpoint
         Checkpoint to mutate.
-    layer_names:
+    layer_names : Sequence[str] | None, default=None
         Specific layer names to unfreeze.
-    all_layers:
+    all_layers : bool, default=False
         When true, clear every frozen-layer marker.
 
     Returns
     -------
-    SNNCheckpoint:
+    SNNCheckpoint
         The same checkpoint object with ``frozen_layers`` updated.
     """
     if all_layers:
@@ -136,14 +136,14 @@ def apply_transfer_config(
 
     Parameters
     ----------
-    checkpoint:
+    checkpoint : SNNCheckpoint
         Checkpoint to mutate according to ``config``.
-    config:
+    config : TransferConfig
         Validated transfer schedule.
 
     Returns
     -------
-    tuple[SNNCheckpoint, list[float]]:
+    tuple[SNNCheckpoint, list[float]]
         The mutated checkpoint and one learning rate per layer.
     """
     if isinstance(config.freeze_until, int) and config.freeze_until >= 0:

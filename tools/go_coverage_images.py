@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Gate-owned Go MAT image and counter observation
@@ -253,11 +253,11 @@ def register(job: Path, phase: str, manifest_name: str = "images.json") -> None:
 
     Parameters
     ----------
-    job : pathlib.Path
+    job : Path
         Fresh gate allocation containing reviewed environment and image inputs.
     phase : str
         Named observation phase written by the gate before launching the child.
-    manifest_name : str, optional
+    manifest_name : str, default="images.json"
         Gate-owned image manifest; fault variants remain separate immutable files.
 
     Raises

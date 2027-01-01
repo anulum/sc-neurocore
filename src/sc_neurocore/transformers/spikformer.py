@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Spike-Driven Self-Attention (SSA) + Spikformer blocks
@@ -77,12 +77,14 @@ class SpikeDrivenAttention:
 
         Parameters
         ----------
-        x : ndarray of shape (seq_len, embed_dim) or (embed_dim,)
+        x : np.ndarray[Any, Any]
+            Shape (seq_len, embed_dim) or (embed_dim,).
             Input spike rates in [0, 1].
 
         Returns
         -------
-        ndarray, same shape as x
+        np.ndarray[Any, Any]
+            Same shape as x.
             Attention output.
         """
         squeeze = x.ndim == 1
@@ -179,12 +181,14 @@ class SpikyStateSpace:
 
         Parameters
         ----------
-        x : ndarray of shape (d_model,)
+        x : np.ndarray[Any, Any]
+            Shape (d_model,).
             Input (binary spikes or continuous).
 
         Returns
         -------
-        (spikes, output) tuple
+        tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]
+            The spikes and the output.
             spikes: binary spike output (d_model,)
             output: continuous pre-spike output (d_model,)
         """
@@ -202,11 +206,13 @@ class SpikyStateSpace:
 
         Parameters
         ----------
-        x_seq : ndarray of shape (T, d_model)
+        x_seq : np.ndarray[Any, Any]
+            Shape (T, d_model).
 
         Returns
         -------
-        ndarray of shape (T, d_model)
+        np.ndarray[Any, Any]
+            Shape (T, d_model).
             Spike output per timestep.
         """
         self.reset()
@@ -248,7 +254,8 @@ class CPGPositionalEncoding:
 
         Returns
         -------
-        ndarray of shape (seq_len, d_model)
+        np.ndarray[Any, Any]
+            Shape (seq_len, d_model).
             Values in [0, 1] suitable for spike rate encoding.
         """
         t = np.arange(seq_len)[:, np.newaxis]
@@ -263,7 +270,8 @@ class CPGPositionalEncoding:
 
         Returns
         -------
-        ndarray of shape (seq_len, d_model), binary
+        np.ndarray[Any, Any]
+            Shape (seq_len, d_model), binary.
         """
         if rng is None:
             rng = np.random.RandomState(0)

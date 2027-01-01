@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — benchmark evidence gate
@@ -127,7 +127,7 @@ def tracked_files(repo_root: Path, directory: str) -> tuple[str, ...] | None:
 
     Returns
     -------
-    tuple of str or None
+    tuple[str, ...] | None
         Repository-relative paths in Git's order, including files staged and not
         yet committed. ``None`` when ``repo_root`` is not the top of a work tree
         (a packaged or temporary tree, or a subdirectory of a repository): Git
@@ -409,13 +409,13 @@ def current_source_hash_failures(
         The benchmark record, inside ``repo_root``.
     repo_root : Path
         Repository root whose working tree is read; no Git history is used.
-    source_hash_paths : mapping of str to str, optional
+    source_hash_paths : Mapping[str, str] | None, default=None
         Repository source paths mapped to their JSON paths, for records that
         key source digests by lane or use a different field name.
 
     Returns
     -------
-    list of GateFailure
+    list[GateFailure]
         Empty when every path-keyed digest equals the file in the tree. The
         reasons ``missing_source_hashes`` and ``missing_path_keyed_source_hashes``
         mean that the record binds no source by path.
@@ -573,12 +573,12 @@ def evaluate_benchmark_evidence_gate(
         JSON manifest that lists the required benchmark artefact gates.
     output_path : Path
         Where the machine-readable report is written.
-    repo_root : Path, optional
+    repo_root : Path | None, default=None
         Repository root; the current directory when omitted.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         The report: whether every gate passed, the policy used for source
         digests, and one entry per failure.
     """

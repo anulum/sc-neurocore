@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SCPN L13 Source-Field / Meta-Universal Adapter (JAX)
@@ -64,10 +64,10 @@ class L13_SourceAdapter(BaseStochasticAdapter):
 
         Parameters
         ----------
-        params:
+        params : Optional[L13_HolonomicParameters], default=None
             Optional vacuum-lattice configuration. Defaults preserve the
             historical 256-node, 1024-bitstream contract.
-        seed:
+        seed : int, default=413
             Random seed forwarded to the JAX or NumPy compatibility RNG.
 
         Raises
@@ -113,7 +113,7 @@ class L13_SourceAdapter(BaseStochasticAdapter):
 
         Parameters
         ----------
-        domain_state:
+        domain_state : Any
             Reserved adapter payload for interface compatibility. Layer 13 uses
             its internal vacuum lattice state for encoding.
 
@@ -142,17 +142,17 @@ class L13_SourceAdapter(BaseStochasticAdapter):
 
         Parameters
         ----------
-        state:
+        state : jnp.ndarray
             Current bounded vacuum potential vector.
-        coupling:
+        coupling : float
             Finite nearest-neighbour primordial lattice coupling.
-        bias:
+        bias : float
             Finite scalar source-field bias.
-        scission_rate:
+        scission_rate : float
             Non-negative symmetry-breaking drive.
-        feedback_drive:
+        feedback_drive : jnp.ndarray
             Bounded L16 cybernetic-closure feedback vector in ``[-1, 1]``.
-        dt:
+        dt : float
             Positive finite simulation timestep.
 
         Returns
@@ -209,9 +209,9 @@ class L13_SourceAdapter(BaseStochasticAdapter):
 
         Parameters
         ----------
-        dt:
+        dt : float
             Positive finite simulation timestep.
-        inputs:
+        inputs : Optional[jnp.ndarray], default=None
             Optional L16 cybernetic-closure feedback. Scalars broadcast across
             all nodes, rank-1 arrays map directly or broadcast by their mean
             when length differs, and rank-2 batches collapse by row mean before
@@ -258,12 +258,12 @@ class L13_SourceAdapter(BaseStochasticAdapter):
 
         Parameters
         ----------
-        bitstreams:
+        bitstreams : jnp.ndarray
             Source-field stochastic bitstream matrix.
 
         Returns
         -------
-        dict[str, float]
+        Dict[str, float]
             Telemetry dictionary containing ``source_coherence_r13``.
 
         Raises
@@ -286,7 +286,7 @@ class L13_SourceAdapter(BaseStochasticAdapter):
 
         Returns
         -------
-        dict[str, float]
+        Dict[str, float]
             Current vacuum potential and Fisher information metric density.
         """
         return {

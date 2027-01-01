@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — ONNX Export
@@ -158,7 +158,7 @@ class ONNXExporter:
 
     Parameters
     ----------
-    graph_name:
+    graph_name : str, default="sc_network"
         Name assigned to the emitted ONNX graph.
     """
 
@@ -193,11 +193,11 @@ class ONNXExporter:
 
         Parameters
         ----------
-        ir_graph:
+        ir_graph : Any
             SC-IR graph-like object with a ``nodes`` sequence.
-        input_shapes:
+        input_shapes : dict[str, tuple[int, ...]]
             Mapping from input tensor names to static dimensions.
-        metadata:
+        metadata : dict[str, str] | None, default=None
             Optional string metadata to attach to the emitted graph.
 
         Returns

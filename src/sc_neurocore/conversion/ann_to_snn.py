@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — ANN-to-SNN conversion engine
@@ -82,16 +82,16 @@ def replace_relu_with_qcfs(
 
     Parameters
     ----------
-    model : nn.Module
+    model : object
         Model whose registered ReLU/ReLU6 children are replaced in place.
         All aliases of one original activation retain one shared QCFS module
         and learned threshold. The container and activation training modes
         are preserved; the root module itself is returned unchanged.
-    T : int
+    T : int, default=8
         Quantisation step budget for each inserted QCFS layer.
-    theta : float
+    theta : float, default=1.0
         Initial firing threshold for each inserted QCFS layer.
-    learn_theta : bool
+    learn_theta : bool, default=True
         Whether each inserted threshold is a trainable parameter (the QCFS
         fine-tuning default).
 
@@ -136,22 +136,22 @@ def convert(
 
     Parameters
     ----------
-    model : nn.Module
+    model : object
         Trained PyTorch model representable by a single-input dense forward path
         with Linear, ReLU/ReLU6 and QCFS operations. Actual invocations, including
         shared modules and functional ReLUs, determine the exported topology.
-    calibration_data : Tensor, optional
+    calibration_data : object, default=None
         Sample source-format input for every ReLU invocation, including functional
         activations in mixed ReLU/QCFS networks. None uses unit ReLU scales;
         QCFS invocations always retain their learned thresholds.
-    T : int, optional
+    T : int | None, default=None
         Number of simulation timesteps (higher = more accurate, slower). If
         None, the QCFS route adopts the layers' trained step budget and the
         ReLU route defaults to 16.
-    percentile : float
+    percentile : float, default=99.9
         Activation percentile for threshold normalization on the ReLU route.
 
-    max_working_bytes : int
+    max_working_bytes : int, default=DEFAULT_WORKING_BYTES
         Numeric storage budget for source copying and exported snapshots.
 
     Returns

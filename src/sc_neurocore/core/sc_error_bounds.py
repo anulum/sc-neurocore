@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Analytic error bounds for stochastic-computing arithmetic
@@ -387,7 +387,7 @@ def threshold_encoding_error_bound(points: Sequence[float]) -> float:
 
     Parameters
     ----------
-    points : sequence of float
+    points : Sequence[float]
         The comparator points actually used, in any order, each in
         :math:`[0, 1)`.
 
@@ -521,7 +521,7 @@ def min_length_for_std_error(value: float, target_std: float, *, bipolar: bool =
         (bipolar).
     target_std : float
         Target standard error :math:`\sigma > 0`.
-    bipolar : bool, optional
+    bipolar : bool, default=False
         Interpret ``value`` in the bipolar domain (default ``False``).
 
     Returns
@@ -583,7 +583,7 @@ def sc_error_bound(value: float, length: int, *, bipolar: bool = False) -> SCErr
         (bipolar).
     length : int
         Bitstream length :math:`N` (positive).
-    bipolar : bool, optional
+    bipolar : bool, default=False
         Interpret ``value`` in the bipolar domain (default ``False``).
 
     Returns

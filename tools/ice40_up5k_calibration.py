@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — iCE40 UP5K structural calibration: fit, check and generate
@@ -122,12 +122,12 @@ def logic_cell_features(family: str, x: dict[str, int]) -> list[float]:
     ----------
     family : str
         ``dense``, ``lif`` or ``synapse``.
-    x : dict
+    x : dict[str, int]
         Design parameters.
 
     Returns
     -------
-    list of float
+    list[float]
         Dense: n_in, n_out, n_in·n_out, n_out·width. LIF: width, width².
         Synapse: 1, log2(stream length).
     """
@@ -180,12 +180,12 @@ def fit_model(designs: list[dict[str, Any]]) -> dict[str, Any]:
 
     Parameters
     ----------
-    designs : list of dict
+    designs : list[dict[str, Any]]
         All measured designs.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         ``seed_spread`` and, per family, logic-cell coefficients and bound
         factor, and the critical-path constant or coefficients and factor.
     """
@@ -251,7 +251,7 @@ def coverage(
 
     Returns
     -------
-    tuple
+    tuple[list[str], dict[tuple[str, str], dict[str, float]]]
         Failures (one line each) and, per family and role, the smallest
         relative margin of logic cells and of critical path over the routed
         designs checked.
@@ -292,7 +292,7 @@ def probe_failures(model: dict[str, Any], probes: list[dict[str, Any]]) -> list[
 
     Returns
     -------
-    list of str
+    list[str]
         One line per violated relation.
     """
     failures: list[str] = []
@@ -382,7 +382,7 @@ def dense_path_selection(
 
     Returns
     -------
-    dict
+    dict[str, dict[str, float]]
         Per candidate: ``loo_worst`` and ``loo_fails`` (left-out ratio to bound),
         ``mean_bound_ratio`` (bound/measured over the fitted designs) and
         ``held4_worst`` (largest held4 measured/bound ratio).
@@ -426,13 +426,13 @@ def word_models(cases: list[dict[str, Any]]) -> dict[str, dict[str, list[float]]
 
     Parameters
     ----------
-    cases : list of dict
+    cases : list[dict[str, Any]]
         Validated word-arithmetic design records with role, operator, width
         and routed observations. Only fit-role cases and training seeds contribute.
 
     Returns
     -------
-    dict
+    dict[str, dict[str, list[float]]]
         Logic-cell and path-delay coefficients by operator, ordered as offset
         and coefficient of word width.
 
@@ -497,14 +497,14 @@ def word_failures(
 
     Parameters
     ----------
-    models : dict
+    models : dict[str, dict[str, list[float]]]
         Width-model coefficients by operator and metric.
-    cases : list of dict
+    cases : list[dict[str, Any]]
         Validated word-arithmetic design records and their routed observations.
 
     Returns
     -------
-    list of str
+    list[str]
         One diagnostic per sampled route whose resource usage or path delay
         exceeds the estimate.
     """
@@ -531,9 +531,9 @@ def render(model: dict[str, Any], measured: dict[str, Any]) -> str:
 
     Parameters
     ----------
-    model : dict
+    model : dict[str, Any]
         Fitted estimates for the supported block families.
-    measured : dict
+    measured : dict[str, Any]
         Measurement metadata and coefficients used by the other supported blocks.
 
     Returns
@@ -661,7 +661,7 @@ def main(argv: list[str] | None = None) -> int:
 
     Parameters
     ----------
-    argv : list of str or None
+    argv : list[str] | None, default=None
         Command-line arguments.
 
     Returns

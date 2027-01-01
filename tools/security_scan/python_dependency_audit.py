@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Complete Python profile dependency audit
@@ -53,12 +53,12 @@ def validate_dependency_report(
     ----------
     payload : object
         Parsed pip-audit JSON from a real scanner invocation.
-    expected : set of tuple of str
+    expected : set[tuple[str, str]]
         Complete canonical name/query-version set for this batch.
 
     Returns
     -------
-    dict
+    dict[tuple[str, str], dict[str, Any]]
         Audited dependencies keyed by name/version; findings are retained.
 
     Raises
@@ -98,14 +98,14 @@ def settle_report(repo_root: Path, report: dict[str, Any], *, today: date | None
 
     Parameters
     ----------
-    repo_root : pathlib.Path
+    repo_root : Path
         Repository whose table of reviewed records applies.
-    report : dict
+    report : dict[str, Any]
         Report with the ``errors``, ``profiles`` and ``dependencies`` of the run. The keys
         ``coverage_complete``, ``exception_errors``, ``accepted_advisories`` and ``passed`` are set.
         An audit passes only when every profile is covered without an error, no record is in error
         and every finding is accepted.
-    today : datetime.date or None
+    today : date | None, default=None
         The day of the review; None takes the current day.
     """
     report["coverage_complete"] = (
@@ -137,12 +137,12 @@ def run_dependency_audit(
         Repository whose complete requirements directory is inventoried.
     output_dir : Path
         Packet directory; reports, query inputs and logs go under security/.
-    run_command : callable
+    run_command : RunCommand, default=subprocess.run
         Subprocess executor, with bounded calls and no shell invocation.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         Aggregate dependencies, profiles and explicit coverage_complete/passed.
         Unreadable inputs, tool errors, stale reports and incomplete coverage fail
         closed. Every finding blocks unless a reviewed record in
@@ -293,7 +293,7 @@ def main(argv: list[str] | None = None) -> int:
 
     Parameters
     ----------
-    argv : list of str, optional
+    argv : list[str] | None, default=None
         CLI arguments; defaults to the process arguments.
 
     Returns

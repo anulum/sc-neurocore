@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Public stochastic-computing inference over pre-packed weights
@@ -105,19 +105,19 @@ def sc_forward_numpy(
 
     Parameters
     ----------
-    weights_packed : array_like
+    weights_packed : npt.ArrayLike
         Pre-packed unipolar weight bitstreams, shape ``(n_out, n_in, n_words)``
         ``uint64`` with ``n_words = ceil(length / 64)``.
-    input_probs : array_like
+    input_probs : npt.ArrayLike
         Input probabilities, shape ``(n_in,)`` ``float64`` in ``[0, 1]``.
     length : int
         Bitstream length.
-    seed : int, optional
+    seed : int, default=44257
         Base LFSR seed for the input encoder.
 
     Returns
     -------
-    numpy.ndarray
+    npt.NDArray[np.float64]
         ``(n_out,)`` ``float64`` AND-then-popcount estimate of
         ``weights @ input_probs`` divided by ``length``.
 
@@ -157,21 +157,21 @@ def sc_forward(
 
     Parameters
     ----------
-    weights_packed : array_like
+    weights_packed : npt.ArrayLike
         ``(n_out, n_in, n_words)`` ``uint64`` packed unipolar weight bitstreams.
-    input_probs : array_like
+    input_probs : npt.ArrayLike
         ``(n_in,)`` ``float64`` input probabilities in ``[0, 1]``.
     length : int
         Bitstream length (keyword-only).
-    backend : str or Backend, optional
+    backend : str | Backend, default="auto"
         ``"auto"`` selects the fastest available backend; a name or a
         :class:`~sc_neurocore.accel.backend.Backend` forces one.
-    seed : int, optional
+    seed : int, default=44257
         Base LFSR seed for the input encoder.
 
     Returns
     -------
-    numpy.ndarray
+    npt.NDArray[np.float64]
         ``(n_out,)`` ``float64`` estimate of ``weights @ input_probs``.
     """
     from .backend import get_backend

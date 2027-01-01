@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — verified native Rust declaration identity adapter
@@ -90,12 +90,12 @@ class NativeParser:
         ----------
         root : Path
             Directory containing the exact repository-relative source paths.
-        paths : sequence of str
+        paths : Sequence[str]
             Rust files submitted as a JSON array, without symlink traversal.
 
         Returns
         -------
-        dict of str to RustSourceSymbols
+        dict[str, RustSourceSymbols]
             Native declarations and hashes for every submitted source.
 
         Raises
@@ -263,7 +263,7 @@ def build_parser(root: Path | None = None) -> NativeParser:
 
     Parameters
     ----------
-    root : Path or None
+    root : Path | None, default=None
         Producer repository; defaults to this adapter's actual source checkout.
 
     Returns

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Exact advisory exceptions with installed vendor-source evidence
@@ -164,7 +164,7 @@ def read_url(url: str, limit: int, *, delays: tuple[float, ...] = RETRY_DELAYS) 
         Address fixed by this module or by a validated exception record.
     limit : int
         Number of bytes to read; callers pass one more than they accept.
-    delays : tuple of float, optional
+    delays : tuple[float, ...], default=RETRY_DELAYS
         Seconds to wait before each repeated request; one request per delay
         follows the first.
 
@@ -256,7 +256,7 @@ def newer_vendor_releases(index: bytes, installed: str, line: str | None = None)
 
     Returns
     -------
-    list of str
+    list[str]
         Newer final releases in ascending order; prereleases are not installable fixes.
 
     Raises
@@ -311,7 +311,7 @@ def load_exceptions(raw: bytes) -> tuple[dict[str, str], ...]:
 
     Returns
     -------
-    tuple of dict
+    tuple[dict[str, str], ...]
         Validated records keyed by lock, package, version and advisory.
 
     Raises
@@ -410,18 +410,18 @@ def conda_lock_decision(
         Checkout containing the reviewed exception table.
     relative : str
         Audited lock path within the checkout.
-    matches : list of dict
+    matches : list[dict[str, Any]]
         All findings from the validated native Grype report.
-    artifacts : dict of str to dict
+    artifacts : dict[str, dict[str, Any]]
         Exact Syft package identities already bound to the lock.
     prefix : Path
         Installed environment whose physical vendor source is read.
-    read : callable, optional
+    read : ReadUrl, default=read_url
         Reader of the pinned vendor addresses, bounded by a byte limit.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         Accepted and blocked findings, unused records and the blocking result.
 
     Raises

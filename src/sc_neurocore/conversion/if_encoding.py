@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Bounded deterministic IF input encoding
@@ -35,23 +35,24 @@ def simulate_encoded(
     ----------
     parameters : IFParameters
         Owned and validated dense coefficients.
-    x : array_like
+    x : npt.ArrayLike
         Finite input vector or batch in the unit interval.
     steps : int
         Positive timestep budget, at most 2**53.
-    input_mode : {'poisson', 'constant'}
+    input_mode : Literal["poisson", "constant"]
         Bernoulli events or direct bounded currents.
     seed : int
         Unsigned 32-bit MT19937 seed.
     max_working_bytes : int
         Positive numeric buffer budget, checked before encoding allocation.
 
-    backend : {"auto", "numpy", "rust", "go", "mojo", "julia"}
+    backend : ReplayBackend
+        One of "auto", "numpy", "rust", "go", "mojo", "julia".
         Replay runtime selected once for the complete encoded call, including empty batches.
 
     Returns
     -------
-    ndarray
+    FloatArray
         Accumulated output with the original vector/batch shape.
 
     Raises

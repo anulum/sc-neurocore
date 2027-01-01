@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — BCM metaplasticity (Bienenstock-Cooper-Munro 1982)
@@ -55,6 +55,7 @@ class BCMSynapse:
     weight: float = 0.5
 
     def __post_init__(self) -> None:
+        """Refuse rates and bounds that are not finite or out of range."""
         if not math.isfinite(self.eta) or self.eta < 0.0:
             raise ValueError("eta must be finite and non-negative")
         if not math.isfinite(self.tau_theta) or self.tau_theta <= 0.0:
@@ -81,7 +82,7 @@ class BCMSynapse:
             Pre-synaptic firing rate (or spike indicator).
         post_rate : float
             Post-synaptic firing rate (or membrane proxy).
-        dt : float
+        dt : float, default=1.0
             Timestep in ms.
 
         Returns
@@ -107,4 +108,5 @@ class BCMSynapse:
         return self.weight
 
     def reset(self) -> None:
+        """Set the sliding threshold to its first value; the weight stays."""
         self.theta_m = self.theta_init

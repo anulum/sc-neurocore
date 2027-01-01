@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Blocking dependency lock audit entry point
@@ -128,7 +128,7 @@ def run_locked_audit(repo_root: Path, output_dir: Path, ecosystem: str) -> dict[
 
     Returns
     -------
-    dict
+    dict[str, Any]
         Input hashes, per-lock decisions and an aggregate blocking result.
         Scanner errors and unanswered packages fail without suppressions.
     """
@@ -177,7 +177,7 @@ def main(argv: list[str] | None = None) -> int:
 
     Parameters
     ----------
-    argv : list of str, optional
+    argv : list[str] | None, default=None
         Command arguments; defaults to the calling process arguments.
 
     Returns

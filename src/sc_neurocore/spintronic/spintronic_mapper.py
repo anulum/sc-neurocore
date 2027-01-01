@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Spintronic / Magnetic-Domain SC Mapper
@@ -83,7 +83,7 @@ class MaterialParams:
         Uniaxial perpendicular anisotropy Ku in J/m³.
     damping_alpha : float
         Gilbert damping, dimensionless.
-    temperature_k : float
+    temperature_k : float, default=300.0
         Temperature in kelvin; 300 by default.
     """
 
@@ -157,26 +157,26 @@ class SpintronicDeviceConfig:
 
     Attributes
     ----------
-    tech : SpintronicTech
+    tech : SpintronicTech, default=SpintronicTech.SOT_MRAM
         Device technology.
-    material : MaterialParams
+    material : MaterialParams, default=field(default_factory=MaterialParams.cofeb_mgo)
         Material stack of the free layer.
     width_nm, length_nm, thickness_nm : float
         Free-layer dimensions in nanometres; each must be positive.
-    switching_current_ua : float
+    switching_current_ua : float, default=50.0
         Write current in microamperes; must be positive.
-    switching_time_ns : float
+    switching_time_ns : float, default=1.0
         Write pulse duration in nanoseconds; must be positive.
-    write_resistance_ohm : float
+    write_resistance_ohm : float, default=10000.0
         Resistance of the write path in ohms; must be positive.
-    parallel_resistance_ohm : float
+    parallel_resistance_ohm : float, default=5000.0
         Resistance in the parallel state in ohms; must be positive.
-    retention_years : float
+    retention_years : float, default=10.0
         Stated retention; stored and not used by any estimate.
-    tmr_ratio : float
+    tmr_ratio : float, default=1.5
         Tunnelling magnetoresistance ratio, (R_AP - R_P) / R_P; must not be
         negative.
-    error_rate : float
+    error_rate : float, default=1e-06
         Write error probability per device, used by
         :meth:`SpintronicMapper.map_network`.
 
@@ -368,7 +368,7 @@ class VariabilityModel:
         ----------
         device : SpintronicDeviceConfig
             The nominal device; it is not changed.
-        rng : numpy.random.Generator
+        rng : np.random.Generator
             Source of the six Gaussian draws, taken in the order width, length,
             anisotropy, DMI, damping, magnetisation.
 
@@ -408,9 +408,9 @@ class SpintronicCell:
         Position of the cell in its array.
     device : SpintronicDeviceConfig
         The cell's own, possibly varied, device.
-    state : int
+    state : int, default=0
         Magnetic state: 0 for parallel (P), 1 for anti-parallel (AP).
-    weight_q88 : int
+    weight_q88 : int, default=256
         The stored weight in Q8.8 fixed point (256 is 1.0). It is kept as a
         number beside the binary state and read back unchanged.
     """
@@ -439,11 +439,11 @@ class SpintronicArray:
     ----------
     rows, cols : int
         Array dimensions.
-    tech : SpintronicTech
+    tech : SpintronicTech, default=SpintronicTech.SOT_MRAM
         Technology of every cell.
-    variability : VariabilityModel or None
+    variability : Optional[VariabilityModel], default=None
         Process variability; ``None`` uses the default model.
-    rng_seed : int
+    rng_seed : int, default=42
         Seed of the array's random-number generator.
 
     Attributes
@@ -500,7 +500,7 @@ class SpintronicArray:
 
         Parameters
         ----------
-        weights_q88 : numpy.ndarray
+        weights_q88 : np.ndarray[Any, Any]
             Two-dimensional weights; only the part that overlaps the array is
             programmed, and cells outside the matrix keep their weights.
         """
@@ -515,7 +515,7 @@ class SpintronicArray:
 
         Returns
         -------
-        numpy.ndarray
+        np.ndarray[Any, Any]
             The stored weights as an int32 array of shape (rows, cols): the
             programmed values themselves, not values derived from the cells'
             resistances.
@@ -531,12 +531,12 @@ class SpintronicArray:
 
         Parameters
         ----------
-        bitstream_length : int
+        bitstream_length : int, default=256
             Number of bits each cell processes.
 
         Returns
         -------
-        dict of str to float
+        Dict[str, float]
             ``switching_fj``: every cell's switching energy once per bit.
             ``leakage_fj``: 0.1 / R × 10**6 fJ per cell and bit with R the
             cell's resistance in ohms; a 100 mV read bias held for 1 ns, as
@@ -584,7 +584,7 @@ class MappingResult:
     bit_error_rate : float
         The nominal device's error rate × cells: an expected number of
         failing devices, which can exceed 1.
-    mc_yield : float
+    mc_yield : float, default=1.0
         Yield of a Monte-Carlo analysis; :meth:`SpintronicMapper.map_network`
         leaves it at 1.0.
     """
@@ -610,11 +610,11 @@ class SpintronicMapper:
 
     Parameters
     ----------
-    tech : SpintronicTech
+    tech : SpintronicTech, default=SpintronicTech.SOT_MRAM
         Technology of the arrays.
-    variability : VariabilityModel or None
+    variability : Optional[VariabilityModel], default=None
         Process variability; ``None`` uses the default model.
-    rng_seed : int
+    rng_seed : int, default=42
         Seed of the generator that seeds each array.
 
     Attributes
@@ -646,14 +646,14 @@ class SpintronicMapper:
 
         Parameters
         ----------
-        weights_q88 : numpy.ndarray
+        weights_q88 : np.ndarray[Any, Any]
             Two-dimensional Q8.8 weights; the array takes their shape.
-        bitstream_length : int
+        bitstream_length : int, default=256
             Bits per stochastic stream, which scales energy and time.
 
         Returns
         -------
-        tuple of SpintronicArray and MappingResult
+        Tuple[SpintronicArray, MappingResult]
             The programmed array, seeded from the mapper's generator, and the
             estimates: area from the array's varied cells, energy, time and
             error rate from the technology's nominal device.
@@ -699,11 +699,11 @@ class SpintronicMapper:
 
         Parameters
         ----------
-        weights_q88 : numpy.ndarray
+        weights_q88 : np.ndarray[Any, Any]
             Two-dimensional Q8.8 weights.
-        n_trials : int
+        n_trials : int, default=100
             Number of arrays to build; must be positive.
-        tolerance_q88 : int
+        tolerance_q88 : int, default=16
             Largest accepted read error in Q8.8 units.
 
         Returns
@@ -759,9 +759,9 @@ class MuMax3ScriptGenerator:
         ----------
         device : SpintronicDeviceConfig
             The device to simulate.
-        current_density_a_m2 : float
+        current_density_a_m2 : float, default=1000000000000.0
             Current density in A/m².
-        duration_ns : float
+        duration_ns : float, default=5.0
             Simulated time in nanoseconds.
 
         Returns
@@ -940,14 +940,14 @@ class RacetrackShiftRegister:
     ----------
     n_positions : int
         Number of bit positions of the track.
-    bits : numpy.ndarray or None
+    bits : Optional[np.ndarray[Any, Any]], default=None
         The stored bits as int8; ``None`` becomes ``n_positions`` zeros. Anything
         else than zeros and ones raises ``ValueError``.
-    shift_current_ua : float
+    shift_current_ua : float, default=100.0
         Shift current in microamperes.
-    shift_time_ns : float
+    shift_time_ns : float, default=0.5
         Duration of one shift pulse in nanoseconds.
-    shift_error_rate : float
+    shift_error_rate : float, default=1e-05
         Probability, per shift, that one random position flips.
     """
 
@@ -971,7 +971,7 @@ class RacetrackShiftRegister:
 
         Parameters
         ----------
-        data : numpy.ndarray
+        data : np.ndarray[Any, Any]
             The bits to store, converted to int8.
 
         Raises
@@ -991,9 +991,9 @@ class RacetrackShiftRegister:
 
         Parameters
         ----------
-        n : int
+        n : int, default=1
             Number of shifts.
-        rng : numpy.random.Generator or None
+        rng : Optional[np.random.Generator], default=None
             Source of shift errors; ``None`` shifts without errors.
         """
         for _ in range(n):
@@ -1013,9 +1013,9 @@ class RacetrackShiftRegister:
 
         Parameters
         ----------
-        n : int
+        n : int, default=1
             Number of shifts.
-        rng : numpy.random.Generator or None
+        rng : Optional[np.random.Generator], default=None
             Source of shift errors; ``None`` shifts without errors.
         """
         for _ in range(n):
@@ -1051,11 +1051,11 @@ class SkyrmionHallCorrector:
 
     Attributes
     ----------
-    topological_charge : int
+    topological_charge : int, default=1
         Topological charge Q; its sign is ignored.
-    damping_alpha : float
+    damping_alpha : float, default=0.015
         Gilbert damping α.
-    dmi_strength : float
+    dmi_strength : float, default=0.0035
         DMI strength in J/m²; not used.
     """
 
@@ -1081,7 +1081,7 @@ class SkyrmionHallCorrector:
 
         Returns
         -------
-        tuple of float
+        Tuple[float, float]
             ``(x_drive, y)`` with y = x_drive × tan(θ_H), clamped to
             ±track_width_nm / 2.
         """
@@ -1118,7 +1118,7 @@ def switching_current_vs_temperature(
         Thermal stability factor at the reference temperature.
     temperature_k : float
         Temperature in kelvin.
-    temp_ref_k : float
+    temp_ref_k : float, default=300.0
         Reference temperature in kelvin.
 
     Returns
@@ -1150,7 +1150,7 @@ def switching_time_vs_temperature(
         Switching time at the reference temperature, in nanoseconds.
     temperature_k : float
         Temperature in kelvin.
-    temp_ref_k : float
+    temp_ref_k : float, default=300.0
         Reference temperature in kelvin; must not be 0.
 
     Returns
@@ -1178,7 +1178,7 @@ def retention_failure_probability(
         Thermal stability factor Δ.
     time_seconds : float
         Storage time t in seconds.
-    attempt_freq_hz : float
+    attempt_freq_hz : float, default=1000000000.0
         Attempt frequency f0 in hertz.
 
     Returns
@@ -1203,9 +1203,9 @@ class MLCConfig:
 
     Attributes
     ----------
-    bits_per_cell : int
+    bits_per_cell : int, default=2
         Bits stored per cell.
-    levels : int
+    levels : int, default=0
         Number of levels; always set to 2**bits_per_cell after construction,
         whatever value is given.
     """
@@ -1315,9 +1315,9 @@ def write_verify(
         The cell to program; changed in place.
     target_q88 : int
         The Q8.8 weight to write.
-    max_attempts : int
+    max_attempts : int, default=5
         Largest number of attempts.
-    rng : numpy.random.Generator or None
+    rng : Optional[np.random.Generator], default=None
         Source of write noise; ``None`` writes exactly.
 
     Returns
@@ -1348,7 +1348,7 @@ class AgingModel:
 
     Attributes
     ----------
-    cycles_written : int
+    cycles_written : int, default=0
         Write cycles so far.
     """
 
@@ -1411,7 +1411,7 @@ class AgingModel:
 
         Parameters
         ----------
-        n : int
+        n : int, default=1
             Cycles to add.
         """
         self.cycles_written += n
@@ -1426,9 +1426,9 @@ class RadiationModel:
 
     Attributes
     ----------
-    seu_cross_section_cm2 : float
+    seu_cross_section_cm2 : float, default=1e-14
         Single-event-upset cross-section per device, in cm².
-    tid_threshold_krad : float
+    tid_threshold_krad : float, default=1000.0
         Total ionising dose, in krad, at which performance has halved.
     """
 
@@ -1554,9 +1554,9 @@ class DefectMap:
 
         Parameters
         ----------
-        bad : tuple of int
+        bad : Tuple[int, int]
             The ``(row, col)`` to replace.
-        spare : tuple of int
+        spare : Tuple[int, int]
             The ``(row, col)`` that replaces it.
         """
         self.remap[bad] = spare
@@ -1586,7 +1586,7 @@ class DefectMap:
 
         Returns
         -------
-        tuple of int
+        Tuple[int, int]
             The spare address when the position is remapped, else the
             position itself.
         """
@@ -1604,11 +1604,11 @@ class MuMax3Result:
     ----------
     final_mx, final_my, final_mz : float
         Average reduced magnetisation components of the last table row.
-    switched : bool
+    switched : bool, default=False
         Whether the last row's z component is negative.
-    energy_j : float
+    energy_j : float, default=0.0
         Energy in joules; not read by the parser.
-    sim_time_ns : float
+    sim_time_ns : float, default=0.0
         Simulated time of the last row in nanoseconds.
     """
 

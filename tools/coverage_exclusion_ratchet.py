@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Coverage exclusion ratchet against a trusted base revision
@@ -229,7 +229,7 @@ def _document(text: str, origin: str) -> dict[str, Any]:
 
     Returns
     -------
-    dict of str to Any
+    dict[str, Any]
         The decoded document.
 
     Raises
@@ -258,7 +258,7 @@ def _parse_inventory(text: str, origin: str) -> dict[str, list[str]]:
 
     Returns
     -------
-    dict of str to list of str
+    dict[str, list[str]]
         For each kind, its entries; object entries are rendered as sorted-key JSON.
 
     Raises
@@ -290,7 +290,7 @@ def _licences(document: Mapping[str, Any], origin: str, key: str) -> list[dict[s
 
     Parameters
     ----------
-    document : mapping of str to Any
+    document : Mapping[str, Any]
         The decoded inventory.
     origin : str
         Where the document came from, for messages.
@@ -299,7 +299,7 @@ def _licences(document: Mapping[str, Any], origin: str, key: str) -> list[dict[s
 
     Returns
     -------
-    list of dict of str to str
+    list[dict[str, str]]
         Each licence with exactly the fields of :data:`LICENCE_FIELDS`; empty when the
         inventory has no list under ``key``.
 
@@ -338,14 +338,14 @@ def pending_licences(document: Mapping[str, Any], origin: str) -> list[dict[str,
 
     Parameters
     ----------
-    document : mapping of str to Any
+    document : Mapping[str, Any]
         The decoded inventory.
     origin : str
         Where the document came from, for messages.
 
     Returns
     -------
-    list of dict of str to str
+    list[dict[str, str]]
         Each licence of ``licences_pending``, as :func:`_licences` reads it.
 
     Raises
@@ -361,14 +361,14 @@ def pending_omit_licences(document: Mapping[str, Any], origin: str) -> list[dict
 
     Parameters
     ----------
-    document : mapping of str to Any
+    document : Mapping[str, Any]
         The decoded inventory.
     origin : str
         Where the document came from, for messages.
 
     Returns
     -------
-    list of dict of str to str
+    list[dict[str, str]]
         Each licence of ``omit_licences_pending``, as :func:`_licences` reads it.
 
     Raises
@@ -403,7 +403,7 @@ def _written_lines(root: Path, path: str) -> set[str]:
 
     Returns
     -------
-    set of str
+    set[str]
         One :func:`_licence_entry` per line, with its enclosing function or class; empty
         when the file is absent.
     """
@@ -432,16 +432,16 @@ def pending_licence_problems(
 
     Parameters
     ----------
-    document : mapping of str to Any
+    document : Mapping[str, Any]
         The decoded inventory.
     now : datetime
         The current time, timezone-aware.
-    root : Path, optional
+    root : Path | None, default=None
         Working tree whose files the licences for omitted files are checked against.
 
     Returns
     -------
-    list of str
+    list[str]
         One message per problem, pragma licences first, then in licence order; empty when
         every licence stands.
 
@@ -488,7 +488,7 @@ def _matching_lines(root: Path, licence: Mapping[str, str]) -> int:
     ----------
     root : Path
         Working tree of the repository.
-    licence : mapping of str to str
+    licence : Mapping[str, str]
         A pragma licence: its ``path``, ``function`` and ``code_sha256``.
 
     Returns
@@ -556,7 +556,7 @@ def _coverage_settings(text: str, origin: str) -> dict[str, list[str]]:
 
     Returns
     -------
-    dict of str to list of str
+    dict[str, list[str]]
         ``exclude_lines`` and run ``omit``, which must be present, and the report's
         ``exclude_also`` and ``omit`` under ``report_omit``, which are empty when absent.
 
@@ -596,16 +596,16 @@ def _report_findings(
 
     Parameters
     ----------
-    base : dict of str to list of str
+    base : dict[str, list[str]]
         The base's exclusion lists.
-    candidate : dict of str to list of str
+    candidate : dict[str, list[str]]
         The candidate's exclusion lists.
-    inventory_omit : list of str
+    inventory_omit : list[str]
         The candidate inventory's ``omit`` rules.
 
     Returns
     -------
-    list of str
+    list[str]
         One message per ``omit`` rule with an unsupported variable, per report ``omit``
         rule absent from the run ``omit`` list, and per added ``exclude_also`` pattern.
     """
@@ -637,17 +637,17 @@ def added_inventory_entries(
 
     Parameters
     ----------
-    base : dict of str to list of str
+    base : dict[str, list[str]]
         The base inventory lists.
-    candidate : dict of str to list of str
+    candidate : dict[str, list[str]]
         The candidate inventory lists.
-    licences : sequence of mapping of str to str, optional
+    licences : Sequence[Mapping[str, str]], default=()
         The base's pending owner licences; each admits one added entry naming its pragma
         in each list.
 
     Returns
     -------
-    list of str
+    list[str]
         One message per added entry, in inventory order: an entry is added when the
         candidate holds it more often than the base and the base's licences together.
     """
@@ -678,7 +678,7 @@ def _owners(text: str, path: str) -> dict[int, str]:
 
     Returns
     -------
-    dict of int to str
+    dict[int, str]
         Line number to owner name; a line outside every definition is absent.
     """
     owners: dict[int, str] = {}
@@ -701,7 +701,7 @@ def added_lines(root: Path, commit: str) -> dict[str, list[int]]:
 
     Returns
     -------
-    dict of str to list of int
+    dict[str, list[int]]
         Repository-relative path to the candidate's added line numbers, for every
         ``.py`` file under ``src`` that has added lines.
     """
@@ -734,7 +734,7 @@ def tracked_sources(root: Path) -> list[str]:
 
     Returns
     -------
-    list of str
+    list[str]
         Repository-relative POSIX paths, sorted.
     """
     listed = _git(root, "ls-files", "-z", "--", SOURCE)
@@ -833,24 +833,24 @@ def excluded_code(
         Working tree of the repository.
     commit : str
         Full object name of the base commit, for messages.
-    changed : dict of str to list of int
+    changed : dict[str, list[int]]
         Added line numbers per changed ``src`` Python file.
-    exclude_lines : list of str
+    exclude_lines : list[str]
         The candidate's ``exclude_lines`` patterns.
-    omit : list of str
+    omit : list[str]
         The candidate's run ``omit`` globs.
-    base_omit : list of str
+    base_omit : list[str]
         The base's run ``omit`` globs.
-    licences : sequence of mapping of str to str, optional
+    licences : Sequence[Mapping[str, str]], default=()
         The base's pending owner licences; an added line excluded by its own pragma whose
         file, enclosing function and code digest match one is not a finding.
-    omit_licences : sequence of mapping of str to str, optional
+    omit_licences : Sequence[Mapping[str, str]], default=()
         The base's pending owner licences for omitted files; an added line of an omitted
         file whose file, enclosing function and line digest match one is not a finding.
 
     Returns
     -------
-    list of str
+    list[str]
         One message per added excluded statement, per changed omitted file with an
         unlicensed added line and per newly omitted file.
 
@@ -939,9 +939,9 @@ def main(argv: Sequence[str] | None = None, root: Path | None = None) -> int:
 
     Parameters
     ----------
-    argv : sequence of str, optional
+    argv : Sequence[str] | None, default=None
         Command-line arguments; ``sys.argv[1:]`` when omitted.
-    root : Path, optional
+    root : Path | None, default=None
         Working tree of the repository; ``--root`` or this file's repository when omitted.
 
     Returns

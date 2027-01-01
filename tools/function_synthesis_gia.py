@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Complete native GIA equivalence with explicit output aggregation
@@ -210,7 +210,7 @@ def read_gia_equivalence(
         Every actual original input and compared output name.
     tools : SynthesisToolchain
         Currently inspected native executables and technology libraries.
-    directory : pathlib.Path
+    directory : Path
         Complete source-bound normalisation, all-output miter and native proof.
 
     Returns
@@ -271,12 +271,12 @@ def prove_gia_equivalence(
         Full original independent inputs and every compared output.
     tools : SynthesisToolchain
         Existing inspected native executable and library closure.
-    directory : pathlib.Path
+    directory : Path
         Existing private export directory without earlier GIA acquisitions.
     timeout : float
         Finite positive per-command ceiling, at most ninety seconds. Native
         proof commands additionally request at most sixty internal seconds.
-    singleton_seconds : int or None, optional
+    singleton_seconds : int | None, default=None
         Smaller internal allowance for the singleton checker, between one and
         the default native ceiling. None retains that default. Normalisation,
         paired checking and the enclosing proof budget keep their original

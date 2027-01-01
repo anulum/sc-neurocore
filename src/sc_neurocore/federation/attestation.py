@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio federation verifiable-honesty seals
@@ -157,11 +157,11 @@ def seal_sc_inference(
 
     Parameters
     ----------
-    result
+    result : ScInferenceResult
         The path-free stochastic-computing inference result.
-    signer
+    signer : Signer
         The studio's :class:`~scpn_studio_platform.seal.keys.Signer`.
-    freshness
+    freshness : Freshness | None, default=None
         Actual source re-check status. Bit-identical results require
         ``VERIFIED_AT_SOURCE``; the value is part of the signed unit.
 
@@ -280,14 +280,14 @@ def attest_fpga_deployment(
 
     Parameters
     ----------
-    result
+    result : FpgaDeploymentResult
         The path-free synthesis/deployment result.
-    artifacts
+    artifacts : Iterable[FpgaArtifact]
         The content-addressed artifacts the claim rests on; at least one is required, and
         a ``cosim-transcript`` must be present for the claim to grade as validated.
-    signer
+    signer : Signer
         The studio's :class:`~scpn_studio_platform.seal.keys.Signer`.
-    freshness
+    freshness : Freshness | None, default=None
         Actual source re-check status; bit-exact reports require
         ``VERIFIED_AT_SOURCE`` before signing.
 
@@ -332,12 +332,12 @@ def verify_envelope(
 
     Parameters
     ----------
-    envelope
+    envelope : Mapping[str, Any] | None
         The :meth:`HonestyEnvelope.to_dict` wire form on the page, or ``None`` when the
         page carries no seal.
-    rendered_grade
+    rendered_grade : str | None
         The grade the page displays for the claim, or ``None``.
-    keyring
+    keyring : Keyring
         The trust anchor mapping ``key_id`` → public verifier.
 
     Returns

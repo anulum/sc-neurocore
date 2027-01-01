@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Pre-configured SC Network for MNIST-like Digit
@@ -35,7 +35,7 @@ class SCDigitClassifier:
 
         Parameters
         ----------
-        image : numpy.ndarray
+        image : np.ndarray[Any, Any]
             Pixel probabilities with shape (28, 28) or (1, 28, 28).
 
         Returns
@@ -81,7 +81,7 @@ class SCKeywordSpotter:
 
         Parameters
         ----------
-        n_keywords : int, optional
+        n_keywords : int, default=2
             Number of keyword output neurons.
         """
         self.classifier = VectorizedSCLayer(n_inputs=16, n_neurons=n_keywords)
@@ -91,7 +91,7 @@ class SCKeywordSpotter:
 
         Parameters
         ----------
-        mfcc_features : numpy.ndarray
+        mfcc_features : np.ndarray[Any, Any]
             Sixteen normalized MFCC feature values.
 
         Returns

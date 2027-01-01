@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Streaming SNN inference server
@@ -128,7 +128,7 @@ def _inputs_from(data: object) -> dict[str, list[float]]:
 
     Returns
     -------
-    dict of str to list of float
+    dict[str, list[float]]
         Each node name with its finite numeric values.
 
     Raises
@@ -161,7 +161,7 @@ class SpikeServer:
     network : Any
         The SNN to run: an object with ``step``, or a population network without projections
         whose populations carry unique non-empty string labels.
-    host : str, default='127.0.0.1'
+    host : str, default="127.0.0.1"
         Bind address.
     port : int, default=8001
         Listen port.
@@ -169,7 +169,7 @@ class SpikeServer:
         The largest ``/step`` request body read; a longer one is refused with 413 unread.
     request_timeout : float, default=DEFAULT_REQUEST_TIMEOUT_SECONDS
         Per-connection socket timeout in seconds to bound stalled clients.
-    auth_token : str or None, default=None
+    auth_token : str | None, default=None
         Optional Bearer token required on ``/step``, ``/reset``, and ``/info``. Mandatory when
         ``host`` is not a loopback address.
 
@@ -249,12 +249,12 @@ class SpikeServer:
 
         Parameters
         ----------
-        inputs : dict of str to list of float
+        inputs : dict[str, list[float]]
             Mapping from input node or population label to finite current values.
 
         Returns
         -------
-        dict of str to Any
+        dict[str, Any]
             Dictionary with ``'outputs'`` (node or population label mapped to spike values) and
             ``'timestep'``.
 

@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SNN memory discipline audit
+
+"""Check that the memory records of a repository name their producer, kind and project."""
 
 from __future__ import annotations
 
@@ -51,7 +53,6 @@ class ProducerCandidate:
 
     def to_json(self) -> dict[str, object]:
         """Return a stable JSON-compatible producer object."""
-
         return {
             "path": self.path,
             "function": self.function,
@@ -69,7 +70,6 @@ class StimulusViolation:
 
     def to_json(self) -> dict[str, str]:
         """Return a stable JSON-compatible violation object."""
-
         return {"path": self.path, "code": self.code, "detail": self.detail}
 
 
@@ -87,12 +87,10 @@ class MemoryDisciplineAudit:
     @property
     def passed(self) -> bool:
         """Return whether producers exist and every checked record is canonical."""
-
         return bool(self.producer_candidates) and not self.violations
 
     def to_json(self) -> dict[str, object]:
         """Return a stable JSON-compatible audit payload."""
-
         return {
             "schema_version": self.schema_version,
             "passed": self.passed,
@@ -111,7 +109,7 @@ def discover_snn_producers(repo: Path) -> tuple[ProducerCandidate, ...]:
 
     Parameters
     ----------
-    repo
+    repo : Path
         Repository root used for `git ls-files` discovery.
 
     Returns
@@ -119,7 +117,6 @@ def discover_snn_producers(repo: Path) -> tuple[ProducerCandidate, ...]:
     tuple[ProducerCandidate, ...]
         Candidate writer functions with their declared `source_ref` values.
     """
-
     candidates: list[ProducerCandidate] = []
     for relative in _tracked_python_files(repo):
         path = repo / relative
@@ -145,7 +142,6 @@ def discover_snn_producers(repo: Path) -> tuple[ProducerCandidate, ...]:
 
 def audit_memory_discipline(repo: Path, stimulus_dir: Path, project: str) -> MemoryDisciplineAudit:
     """Build a producer and stimulus-file memory-discipline audit."""
-
     records = tuple(sorted(stimulus_dir.glob("*.json")))
     violations_by_record = {
         record: validate_stimulus_file(record, stimulus_dir, project) for record in records
@@ -176,7 +172,6 @@ def _superseded_records(
     stimulus_dir: Path,
 ) -> set[Path]:
     """Return invalid predecessors named by later canonical successor records."""
-
     superseded: set[Path] = set()
     for successor in records:
         if violations_by_record[successor]:
@@ -199,7 +194,6 @@ def _superseded_records(
 
 def validate_stimulus_file(path: Path, root: Path, project: str) -> tuple[StimulusViolation, ...]:
     """Validate one SNN stimulus JSON file against the fleet schema."""
-
     relative = _display_path(path, root)
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
@@ -224,7 +218,6 @@ def validate_stimulus_file(path: Path, root: Path, project: str) -> tuple[Stimul
 
 def repair_stimulus_file(path: Path, project: str) -> dict[str, object]:
     """Rewrite one legacy SNN stimulus file into canonical schema form."""
-
     payload = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(payload, dict):
         raise ValueError(f"{path} top-level JSON value must be an object")
@@ -235,7 +228,6 @@ def repair_stimulus_file(path: Path, project: str) -> dict[str, object]:
 
 def repair_stimulus_dir(stimulus_dir: Path, project: str) -> int:
     """Repair every JSON stimulus file in a directory and return the count."""
-
     repaired = 0
     for path in sorted(stimulus_dir.glob("*.json")):
         before = path.read_text(encoding="utf-8")
@@ -357,7 +349,6 @@ def _validate_continuity_extension(
     path: str, payload: dict[str, Any], project: str
 ) -> Iterable[StimulusViolation]:
     """Validate recovery-grade fields on the exact Tier-0 extension schema."""
-
     records = payload.get("records")
     expected_prefixes = {
         "session": ".coordination/sessions/",
@@ -514,7 +505,6 @@ def _parse_args(argv: Sequence[str]) -> argparse.Namespace:
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the SNN memory-discipline audit CLI."""
-
     args = _parse_args(sys.argv[1:] if argv is None else argv)
     repo = args.repo.resolve()
     stimulus_dir = args.stimulus_dir.resolve()

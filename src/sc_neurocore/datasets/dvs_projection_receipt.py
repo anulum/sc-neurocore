@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Verified DVS projection receipt
@@ -84,11 +84,11 @@ def verify_projection_receipt(
 
     Parameters
     ----------
-    raw
+    raw : bytes
         Complete physical projection receipt.
-    expected_digest
+    expected_digest : str
         Independently selected raw SHA-256 with the sha256 prefix.
-    limits
+    limits : DvsProjectionLimits
         Maximum receipt size and the physical file inventory bounds.
 
     Returns

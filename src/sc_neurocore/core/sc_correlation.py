@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Stochastic cross-correlation diagnostics for SC bitstreams
@@ -179,7 +179,7 @@ def correlation_diagnostic(
     ----------
     bits_a, bits_b : array-like of {0, 1}
         Equal-length observed SC bitstreams.
-    bias_threshold : float, optional
+    bias_threshold : float, default=0.01
         Absolute predicted-bias magnitude above which the pair is flagged
         (default ``0.01``). Must be non-negative.
 

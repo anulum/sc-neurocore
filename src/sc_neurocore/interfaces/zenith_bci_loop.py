@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Zenith closed-loop BCI primitive
@@ -29,23 +29,23 @@ class ZenithBCILoopConfig:
 
     Attributes
     ----------
-    n_channels:
+    n_channels : int
         Number of neural acquisition channels in each waveform window.
-    sampling_rate_hz:
+    sampling_rate_hz : int, default=30000
         Sample rate used to convert window length into ingest latency.
-    gpu_lanes:
+    gpu_lanes : int, default=4
         Parallel codec/decode lanes available for latency estimation.
-    latency_budget_ms:
+    latency_budget_ms : float, default=10.0
         Maximum allowed end-to-end closed-loop latency in milliseconds.
-    threshold_sigma:
+    threshold_sigma : float, default=4.5
         Spike-detection threshold multiplier passed to the BCI template.
-    snippet_samples:
+    snippet_samples : int, default=48
         Number of waveform samples captured around each detected event.
-    waveform_mode:
+    waveform_mode : str, default="spike"
         Closed-loop waveform codec mode forwarded to the BCI template.
-    quantize_bits:
+    quantize_bits : int, default=6
         Bit width used by the waveform quantizer.
-    timestamp_bits:
+    timestamp_bits : int, default=16
         Bit width reserved for encoded event timestamps.
     """
 
@@ -77,25 +77,25 @@ class ZenithBCILoopResult:
 
     Attributes
     ----------
-    command:
+    command : int
         Integer control action emitted for the processed waveform window.
-    feedback_active_channels:
+    feedback_active_channels : int
         Number of channels that received active feedback.
-    spike_count:
+    spike_count : int
         Total detected spikes in the processed window.
-    decoded_rates:
+    decoded_rates : tuple[float, ...]
         Per-channel decoded spike-rate estimates.
-    latency_breakdown_ms:
+    latency_breakdown_ms : dict[str, float]
         Stage-level latency ledger keyed by processing stage name.
-    total_latency_ms:
+    total_latency_ms : float
         Sum of all estimated stage latencies in milliseconds.
-    latency_budget_ms:
+    latency_budget_ms : float
         Budget the closed-loop step was checked against.
-    latency_budget_met:
+    latency_budget_met : bool
         Whether ``total_latency_ms`` stayed within ``latency_budget_ms``.
-    pathway_name:
+    pathway_name : str
         Human-readable identifier for the acquisition/control pathway.
-    schema_version:
+    schema_version : str, default="sc-neurocore.zenith-bci-loop.v1"
         Stable serializer schema emitted by :meth:`to_dict`.
     """
 

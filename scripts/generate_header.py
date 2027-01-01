@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — README header and wide logo generator
@@ -184,7 +184,7 @@ def inner(svg_text: str) -> tuple[str, str]:
 
     Returns
     -------
-    tuple of str
+    tuple[str, str]
         The ``viewBox`` value and the markup between the root tags.
     """
     view_box = re.search(r'viewBox="([^"]+)"', svg_text)
@@ -204,12 +204,12 @@ def emblem_body(emblem: str, theme: dict[str, Any]) -> tuple[str, str]:
     ----------
     emblem : str
         The SC NeuroCore emblem SVG (shaded master).
-    theme : dict
+    theme : dict[str, Any]
         One entry of ``THEMES``.
 
     Returns
     -------
-    tuple of str
+    tuple[str, str]
         The ``viewBox`` value and the recoloured markup, with its clip path renamed.
     """
     view_box, body = inner(emblem)
@@ -225,7 +225,7 @@ def spike_raster(theme: dict[str, Any]) -> str:
 
     Parameters
     ----------
-    theme : dict
+    theme : dict[str, Any]
         One entry of ``THEMES``.
 
     Returns
@@ -263,7 +263,7 @@ def membrane_trace(theme: dict[str, Any]) -> str:
 
     Parameters
     ----------
-    theme : dict
+    theme : dict[str, Any]
         One entry of ``THEMES``.
 
     Returns
@@ -291,7 +291,7 @@ def compose_header(theme_name: str, emblem: str, group: dict[str, str]) -> str:
         ``"light"`` or ``"dark"``.
     emblem : str
         The SC NeuroCore emblem SVG (shaded master).
-    group : dict of str
+    group : dict[str, str]
         The SC Neuromorphic Computing Systems logo with title, keyed ``"black"`` and ``"white"``.
 
     Returns
@@ -343,7 +343,7 @@ def compose_lockup(theme_name: str, emblem: str, group: dict[str, str]) -> str:
         ``"light"`` (for light backgrounds) or ``"dark"`` (for dark backgrounds).
     emblem : str
         The SC NeuroCore emblem SVG (shaded master).
-    group : dict of str
+    group : dict[str, str]
         Unused; the wide logo carries no group mark.
 
     Returns
@@ -370,7 +370,7 @@ def artworks() -> list[Artwork]:
 
     Returns
     -------
-    list of Artwork
+    list[Artwork]
         The header and the wide logo, each in the light and the dark theme.
     """
     out = []
@@ -515,7 +515,7 @@ def rights_header() -> list[str]:
 
     Returns
     -------
-    list of str
+    list[str]
         The first six comment lines of this file, without their ``# `` prefix.
     """
     lines = Path(__file__).read_text(encoding="utf-8").splitlines()[:6]
@@ -585,7 +585,7 @@ def write_png(svg: Path, art: Artwork, env: dict[str, str]) -> None:
         The finished SVG.
     art : Artwork
         The image being written.
-    env : dict of str
+    env : dict[str, str]
         The environment for Inkscape.
     """
     png = svg.with_suffix(".png")

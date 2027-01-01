@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Converted DVS recording format contract
@@ -48,19 +48,19 @@ def read_native_recording(
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         A local converted NPY camera recording.
     maximum : int
         Validated returned float64 matrix byte limit.
-    executable : pathlib.Path
+    executable : Path
         Validated operator-owned Linux DVS command.
-    backend : {"go", "rust", "julia", "mojo"}
+    backend : Literal["go", "rust", "julia", "mojo"]
         Selected implementation used in refusal diagnostics. Julia takes an installed
         runtime executable and runs the packaged DVS script without startup files.
 
     Returns
     -------
-    numpy.ndarray
+    npt.NDArray[np.float64]
         Writable owned C-contiguous four-column float64 events.
 
     Raises

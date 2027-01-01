@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Exact original function graph comparison
@@ -245,11 +245,11 @@ def compare_word_structure(
     ----------
     original, mapped : Netlist
         Normalized actual original and reference-checkpoint modules.
-    input_widths : mapping of str to int
+    input_widths : Mapping[str, int]
         Every independent original argument port and its complete width.
     output_width : int
         Complete original result width; upper bits are never discarded.
-    directory : pathlib.Path or None, optional
+    directory : Path | None, default=None
         New private directory retaining both root lists and full function keys.
         None computes the bounded comparison without writing artifacts.
 

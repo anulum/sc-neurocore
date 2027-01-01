@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Complete native GIA command and verdict protocol
@@ -212,7 +212,7 @@ def check_gia_equivalent_verdict(log: Path) -> None:
 
     Parameters
     ----------
-    log : pathlib.Path
+    log : Path
         Actual native checker output for the already validated singleton miter.
 
     Notes

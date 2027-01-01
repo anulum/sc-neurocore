@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — engine crate public API compatibility gate
@@ -67,7 +67,7 @@ def crate_identity(manifest: Path) -> tuple[str, str]:
 
     Returns
     -------
-    tuple of str
+    tuple[str, str]
         The package name and its version.
 
     Raises
@@ -150,7 +150,7 @@ def published_versions(index_text: str) -> set[str]:
 
     Returns
     -------
-    set of str
+    set[str]
         The versions that a baseline may name.
 
     Raises
@@ -179,12 +179,12 @@ def check_command(manifest: Path, version: str, published: set[str]) -> list[str
         The crate's manifest, relative to the repository root.
     version : str
         The version the manifest declares.
-    published : set of str
+    published : set[str]
         The crate's published, unyanked versions.
 
     Returns
     -------
-    list of str
+    list[str]
         The command. When ``version`` is published, it names that release as the baseline and
         classes the change as minor. Otherwise it leaves both to the tool's rule.
     """
@@ -213,11 +213,11 @@ def main(
 
     Parameters
     ----------
-    argv : sequence of str, optional
+    argv : Sequence[str] | None, default=None
         Command-line arguments; the process arguments when omitted.
-    run : callable, optional
+    run : RunCommand, default=subprocess.run
         Runs one command, with the signature of :func:`subprocess.run`.
-    fetch : callable, optional
+    fetch : FetchIndex, default=fetch_sparse_index
         Returns a crate's sparse-index file.
 
     Returns

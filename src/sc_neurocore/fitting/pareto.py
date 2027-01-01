@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Comparable operator-supplied measurement receipts
@@ -49,15 +49,15 @@ def measured_pareto(
 
     Parameters
     ----------
-    result:
+    result : Mapping[str, Any]
         Complete cohort result whose scientific digest and trials are verified.
-    receipts:
+    receipts : Sequence[Mapping[str, Any]]
         Operator-supplied physical measurement documents, each bound to one
         trial and the cohort. All acquisition contracts must match exactly.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         Custody-labelled comparison; all four axes are minimised. Missing or
         incomparable evidence yields no frontier and an explicit reason. The
         reason is always one of this module's fixed refusal sentences, never

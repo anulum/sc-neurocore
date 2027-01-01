@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Complete primitive input and output correspondence
@@ -331,18 +331,18 @@ def read_primitive_residual(
     ----------
     word, physical : Netlist
         Original complete source and mapped modules, never modified by this reader.
-    input_widths : mapping of str to int
+    input_widths : Mapping[str, int]
         Every independent original argument and its complete width.
     output_width : int
         Complete original result width.
     tools : SynthesisToolchain
         Inspected existing executables and qualified technology-library identities.
-    directory : pathlib.Path
+    directory : Path
         Completed component artifacts; no file or timestamp is written.
 
     Returns
     -------
-    dict of str to object
+    dict[str, object]
         Recomputed primitive-domain description, native engine and export evidence.
 
     Raises
@@ -409,13 +409,13 @@ def prove_primitive_residual(
     word, physical : Netlist or pathlib.Path
         Actual post-DSP checkpoint and unchanged physical mapped function module.
         Paths allow parsed graphs to be released before native children start.
-    input_widths : mapping of str to int
+    input_widths : Mapping[str, int]
         All independently driven original argument ports and complete widths.
     output_width : int
         Complete original result width.
     tools : SynthesisToolchain
         Existing inspected native executables and library contents.
-    directory : pathlib.Path
+    directory : Path
         New private directory for proof clones, scripts, logs and complete exports.
     timeout : float
         Per-command native deadline, at most ninety seconds. CPU and memory

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Torch-free QCFS quantisation and surrogate gradients
@@ -37,7 +37,7 @@ def checked_qcfs_parameters(steps: int, theta: float) -> tuple[int, float]:
 
     Returns
     -------
-    tuple of (int, float)
+    tuple[int, float]
         The admitted step count and threshold.
 
     Raises
@@ -63,14 +63,14 @@ def qcfs_values(values: npt.ArrayLike, name: str) -> FloatArray:
 
     Parameters
     ----------
-    values : array_like
+    values : npt.ArrayLike
         Real integer or floating activations of any shape.
     name : str
         Argument name used in the refusal message.
 
     Returns
     -------
-    numpy.ndarray
+    FloatArray
         C-contiguous float64 copy with the input shape.
 
     Raises
@@ -89,14 +89,14 @@ def reference_forward(x: FloatArray, steps: int, theta: float) -> FloatArray:
 
     Parameters
     ----------
-    x : numpy.ndarray
+    x : FloatArray
         Contiguous float64 activations.
     steps, theta : int, float
         Admitted step count and threshold.
 
     Returns
     -------
-    numpy.ndarray
+    FloatArray
         ``floor(clip(x * T / theta + 0.5, 0, T)) * theta / T``; NaN stays NaN.
     """
     with np.errstate(invalid="ignore", over="ignore"):
@@ -119,7 +119,7 @@ def reference_backward(
 
     Returns
     -------
-    tuple of numpy.ndarray
+    tuple[FloatArray, FloatArray]
         Input derivative (upstream on the open interior ``0 < s < T``, zero
         elsewhere) and each element's threshold contribution
         ``upstream * floor(c) / T`` plus, on the interior, ``-upstream * x / theta``

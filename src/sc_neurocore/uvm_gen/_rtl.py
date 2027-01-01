@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — UVM generator RTL contracts and module-header parser
@@ -593,7 +593,7 @@ class RTLModule:
         ----------
         source : str
             Verilog or SystemVerilog source text containing a module header.
-        defines : Iterable[str], optional
+        defines : Iterable[str], default=()
             Macro names treated as defined when evaluating conditional
             compilation directives (``ifdef``, ``ifndef``, ``elsif``, ``else``,
             ``endif``). Defaults to an empty set (the synthesis view).

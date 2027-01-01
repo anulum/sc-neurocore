@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Rust crate formatting gate
@@ -36,7 +36,7 @@ def crate_manifests(root: Path) -> list[Path]:
 
     Returns
     -------
-    list of Path
+    list[Path]
         One ``crates/<name>/Cargo.toml`` per crate.
 
     Raises
@@ -59,12 +59,12 @@ def unformatted_crates(root: Path, run: RunCommand = subprocess.run) -> tuple[in
     ----------
     root : Path
         Repository root.
-    run : callable, optional
+    run : RunCommand, default=subprocess.run
         Runs one command, with the signature of :func:`subprocess.run`.
 
     Returns
     -------
-    tuple
+    tuple[int, list[str]]
         The number of crates checked and the manifests of those that differ. Each difference is
         written to standard output as ``cargo fmt`` reports it.
     """
@@ -91,9 +91,9 @@ def main(argv: Sequence[str] | None = None, *, run: RunCommand = subprocess.run)
 
     Parameters
     ----------
-    argv : sequence of str, optional
+    argv : Sequence[str] | None, default=None
         Command-line arguments; the process arguments when omitted.
-    run : callable, optional
+    run : RunCommand, default=subprocess.run
         Runs one command, with the signature of :func:`subprocess.run`.
 
     Returns

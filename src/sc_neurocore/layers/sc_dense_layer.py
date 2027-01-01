@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Stochastic-computing dense layer of LIF neurons
@@ -228,7 +228,7 @@ class SCDenseLayer:
 
         Returns
         -------
-        numpy.ndarray
+        np.ndarray[Any, Any]
             A ``uint8`` matrix with shape ``(n_neurons, recorded_steps)``. With
             no neurons, the returned shape is ``(0, 0)``.
         """
@@ -247,7 +247,7 @@ class SCDenseLayer:
 
         Returns
         -------
-        dict
+        Dict[str, Any]
             Neuron count, per-neuron spike totals and firing rates in hertz,
             and the average rate. Each rate divides its spike count by the
             recorded duration in seconds. Empty recordings return zero rates.

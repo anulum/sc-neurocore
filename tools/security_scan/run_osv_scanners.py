@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — OSV scanner runner
@@ -163,17 +163,17 @@ def run_osv_scanner(
         Checkout defining the tracked dependency inventory.
     output_dir : Path
         Security packet directory for the native JSON and summary.
-    run_command : callable
+    run_command : RunCommand, default=subprocess.run
         Bounded subprocess executor; defaults to the real scanner invocation.
-    sleep : callable
+    sleep : SleepCommand, default=time.sleep
         Backoff wait between retriable service failures.
-    decision_options : dict, optional
+    decision_options : dict[str, Any] | None, default=None
         Registry reader and date passed to the npm advisory exception decision;
         the real registry and today's UTC date by default.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         Report custody and pass status. A nonzero tool exit fails, even when
         partial or empty JSON contains no vulnerability records, except exit 1
         with findings that the reviewed npm advisory records all name and prove.
@@ -257,9 +257,9 @@ def main(
 
     Parameters
     ----------
-    argv : list of str, optional
+    argv : list[str] | None, default=None
         Arguments for the repository and output directory.
-    runner : callable
+    runner : Callable[..., dict[str, Any]], default=run_osv_scanner
         Packet producer, using the real scanner by default.
 
     Returns

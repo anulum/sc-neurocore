@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Out-of-context ECP5 evidence for compiler graphs
@@ -193,7 +193,7 @@ def ecp5_replay_measurements(
 
     Returns
     -------
-    tuple of dict or None
+    tuple[dict[str, dict[str, int]], dict[str, dict[str, float]]] | None
         Normalized resource and clock tables, or None for inconsistent input.
         An explicitly empty clock table is valid for a clockless design.
     """
@@ -246,20 +246,20 @@ def record_ecp5_run(
 
     Parameters
     ----------
-    result : dict
+    result : dict[str, Any]
         Route result with its ``checks`` list; completed in place.
-    estimate : mapping
+    estimate : Mapping[str, Any]
         The emitter's report for the routed RTL: the part's budgets and the calibrated bounds.
-    versions : mapping of str to str
+    versions : Mapping[str, str]
         The ``yosys`` and ``nextpnr-ecp5`` version lines of the run.
-    report : object
+    report : Any
         The router's ``--report`` JSON as nextpnr wrote it.
     clock_mhz : int
         The routing constraint the run was given, in MHz.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         ``result`` with the capacity, timing and estimate checks and the verdict, or an
         undetermined place-and-route check when the report lacks its utilisation or clocks.
     """
@@ -321,13 +321,13 @@ def run_ecp5_feedback(
         Positive router frequency constraint in MHz.
     timeout_seconds : float
         Positive finite limit for each external command.
-    retain_inputs : bool, default False
+    retain_inputs : bool, default=False
         Retain the synthesis script, netlist and raw report for a route
         with complete measurements bound to the calibrated device.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         Device, truthful tool and timing outcomes, and comparable resource checks.
 
     Raises

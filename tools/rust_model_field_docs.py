@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Rust model field documentation from the model descriptors
@@ -70,7 +70,7 @@ def doc_text(meaning: str, unit: str | None) -> str:
     ----------
     meaning : str
         Descriptor ``meaning`` of the field.
-    unit : str or None
+    unit : str | None
         Descriptor ``unit``; ``"1"`` is written as dimensionless, and no
         unit is written when it is absent or empty.
 
@@ -105,7 +105,7 @@ def descriptor_docs(root: Path) -> dict[str, dict[str, str]]:
 
     Returns
     -------
-    dict of str to dict of str to str
+    dict[str, dict[str, str]]
         For each descriptor ``class_name``, the doc sentence of every field
         whose entry has a meaning. A parameter takes precedence over a state
         variable of the same name.
@@ -179,7 +179,7 @@ def plan(root: Path) -> list[FieldDoc]:
 
     Returns
     -------
-    list of FieldDoc
+    list[FieldDoc]
         The fields to document, in source order.
 
     Raises
@@ -224,7 +224,7 @@ def write(root: Path, planned: Sequence[FieldDoc]) -> None:
     ----------
     root : Path
         Repository root.
-    planned : sequence of FieldDoc
+    planned : Sequence[FieldDoc]
         Fields from :func:`plan`; each comment goes above the field's
         attributes, or above the field when it has none.
     """

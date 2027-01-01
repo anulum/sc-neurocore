@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Memristor/Crossbar Variability-Aware SC Mapper
@@ -771,9 +771,11 @@ class MonteCarloSimulator:
 
         Parameters
         ----------
-        weights : ndarray, shape (M, N)
+        weights : np.ndarray[Any, Any]
+            Shape (M, N).
             Ideal weight matrix in [0, 1].
-        inputs : ndarray, shape (N,)
+        inputs : np.ndarray[Any, Any]
+            Shape (N,).
             Input vector in [0, 1].
         """
         ideal_out = weights @ inputs

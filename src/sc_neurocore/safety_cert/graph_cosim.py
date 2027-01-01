@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Cycle-by-cycle evidence for generated compiler graphs
@@ -179,7 +179,7 @@ class GraphCosimulation:
 
         Returns
         -------
-        dict
+        dict[str, Any]
             Verdict written to the packet's co-simulation directory.
         """
         _write_json(directory / "stimulus.json", [asdict(row) for row in self.stimulus])
@@ -288,7 +288,7 @@ def prepare_graph_simulation(artifact: RtlArtifact) -> tuple[Reference, str | No
 
     Returns
     -------
-    tuple of Reference and str or None
+    tuple[Reference, str | None]
         The reference and any reason bounded equivalence cannot run. A legal
         encoder seed outside the formal envelope is admissible for simulation.
 
@@ -326,7 +326,7 @@ def cosimulate_graph(
         Independent model admitted by the compiler's graph reference.
     verilog : str
         Emitted top-level SystemVerilog source.
-    replay : RtlReplay or None
+    replay : RtlReplay | None, default=None
         Independent binding for device-specific RTL.
     cycles : int
         Total rising edges including reset. Must reach an observable post-reset edge.

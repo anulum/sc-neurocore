@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SSGF Engine -- Lightweight Stochastic Synthesis of
@@ -42,30 +42,30 @@ class SSGFConfig:
 
     Attributes
     ----------
-    N:
+    N : int, default=16
         Number of oscillators in the Kuramoto field.
-    z_dim:
+    z_dim : int, default=120
         Length of the latent geometry vector decoded into the symmetric
         coupling matrix.
-    lr_z:
+    lr_z : float, default=0.01
         Gradient-descent step size for the latent geometry vector.
-    sigma_g:
+    sigma_g : float, default=0.3
         Scale applied to geometry-derived phase coupling.
-    micro_steps:
+    micro_steps : int, default=10
         Number of Kuramoto integration steps per outer geometry update.
-    dt:
+    dt : float, default=0.001
         Integration timestep in seconds.
-    noise:
+    noise : float, default=0.2
         Standard deviation of phase noise injected during each micro-step.
-    K_base:
+    K_base : float, default=0.45
         Baseline Kuramoto coupling retained for compatibility with profile
         tuning surfaces.
-    K_alpha:
+    K_alpha : float, default=0.3
         Adaptive coupling multiplier retained for compatibility with profile
         tuning surfaces.
-    field_pressure:
+    field_pressure : float, default=0.1
         Cosine field pressure applied as a global steering term.
-    seed:
+    seed : int, default=42
         Deterministic NumPy random seed for reproducible initial conditions.
     """
 
@@ -100,7 +100,7 @@ class SSGFEngine:
 
         Parameters
         ----------
-        cfg:
+        cfg : SSGFConfig | None, default=None
             Optional engine configuration. When omitted, ``SSGFConfig`` supplies
             the default oscillator count, integration constants, and seed.
         """

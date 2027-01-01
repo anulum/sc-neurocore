@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — EVS Engine -- Entrainment Verification Score
@@ -68,13 +68,13 @@ class EVSConfig:
 
     Attributes
     ----------
-    sample_rate:
+    sample_rate : int, default=256
         EEG sample rate in hertz.
-    fft_window:
+    fft_window : int, default=512
         Number of samples retained in the ring buffer for FFT scoring.
-    baseline_duration_s:
+    baseline_duration_s : float, default=30.0
         Baseline collection duration in seconds.
-    update_interval_samples:
+    update_interval_samples : int, default=128
         Nominal sample interval between external EVS updates.
     """
 
@@ -93,27 +93,27 @@ class EVSSnapshot:
 
     Attributes
     ----------
-    evs_score:
+    evs_score : float, default=0.0
         Composite entrainment score in the inclusive range 0 to 100.
-    relative_increase:
+    relative_increase : float, default=0.0
         Target-band power increase relative to baseline.
-    peak_alignment:
+    peak_alignment : float, default=0.0
         Alignment between the spectral peak and target frequency.
-    band_dominance:
+    band_dominance : float, default=0.0
         Fraction of total spectral power in the target band.
-    temporal_consistency:
+    temporal_consistency : float, default=0.0
         Stability score computed from recent EVS values.
-    is_verified:
+    is_verified : bool, default=False
         Whether score and confidence clear the verification threshold.
-    confidence:
+    confidence : float, default=0.0
         Confidence score derived from the number of scoring updates.
-    target_hz:
+    target_hz : float, default=10.0
         Target entrainment frequency in hertz.
-    peak_hz:
+    peak_hz : float, default=0.0
         Dominant measured frequency in hertz.
-    band_powers:
+    band_powers : dict[str, float], default=field(default_factory=dict)
         Mean square of the signal in each band, in squared signal units.
-    timestamp:
+    timestamp : float, default=0.0
         Snapshot creation time from ``time.time()``.
     """
 
@@ -173,7 +173,7 @@ class EVSEngine:
 
         Parameters
         ----------
-        cfg:
+        cfg : EVSConfig | None, default=None
             Optional FFT and baseline configuration. Defaults to ``EVSConfig``
             when omitted.
         """
@@ -243,7 +243,7 @@ class EVSEngine:
 
         Parameters
         ----------
-        hz:
+        hz : float
             Finite target frequency in hertz. Values outside the supported EEG
             range are clipped to 0.5-45.0 Hz.
 

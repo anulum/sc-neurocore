@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Loss functions for SNN training
@@ -80,7 +80,7 @@ def spike_rate_loss(
         Class of each sample, shape ``(batch,)``.
     n_timesteps : int
         Length of the window, at least 1.
-    target_rate : float
+    target_rate : float, default=0.8
         Spikes per step of the right class, from 0 to 1.
 
     Returns

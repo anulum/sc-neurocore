@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SCPN paired stream receiver
@@ -65,18 +65,18 @@ def decode_datastream_payload(
 
     Parameters
     ----------
-    payload : dict
+    payload : dict[str, Any]
         Bridge packet from the producer or a JSON round trip.
-    encoded_streams : tuple of bytes
+    encoded_streams : tuple[bytes, bytes]
         Complete waveform container followed by the complete AER container.
-    backend : str
+    backend : str, default="auto"
         Select auto, python or rust for both decoders.
-    max_samples : int
+    max_samples : int, default=WAVEFORM_CODEC_MAX_DECODE_SAMPLES
         Maximum time steps times channels for each stream.
 
     Returns
     -------
-    tuple
+    tuple[WaveformDecodeResult, NDArray[np.int8]]
         Waveform decode result and a separate time-by-channel binary AER array.
 
     Raises

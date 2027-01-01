@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Portable converted dense integrate-and-fire network
@@ -28,26 +28,27 @@ class ConvertedSNN:
 
     Parameters
     ----------
-    weights : sequence of array_like
+    weights : Sequence[npt.ArrayLike]
         Output-by-input matrices. Constructor inputs are copied to float64.
-    biases : sequence of array_like or None
+    biases : Sequence[npt.ArrayLike | None]
         Constant per-step currents in each layer's normalized threshold units.
-    thresholds : sequence of float
+    thresholds : Sequence[float]
         Positive finite thresholds, one per layer.
     T : int
         Positive timestep budget, at most ``2**53`` for exact count arithmetic.
-    initial_membrane_fraction : float
+    initial_membrane_fraction : float, default=0.0
         Default IF membrane preload in threshold units; QCFS uses ``0.5``.
-    output_scale : float
+    output_scale : float, default=1.0
         Positive finite source activation units per unit of decoded rate.
-    output_mode : {'spikes', 'linear'}
+    output_mode : OutputMode, default="spikes"
+        One of "spikes", "linear".
         IF spike-count output or integrated signed linear readout. A linear
         final layer has no threshold/reset events and starts at zero.
-    max_working_bytes : int
+    max_working_bytes : int, default=DEFAULT_WORKING_BYTES
         Numeric buffer budget for constructor coefficient snapshots. Runtime
         calls accept their own budget; each defaults to 256 MiB.
 
-    layer_membrane_fractions : sequence of float, optional
+    layer_membrane_fractions : Sequence[float] | None, default=None
         Per-layer preloads for mixed activation routes. None uses the global
         fraction; the final linear integrator always starts at zero.
 
@@ -138,18 +139,19 @@ class ConvertedSNN:
 
         Parameters
         ----------
-        inputs : array_like
+        inputs : npt.ArrayLike
             ``(steps, batch, input_neurons)`` frames in ``[0, 1]``.
-        initial_state : sequence of array_like, optional
+        initial_state : Sequence[npt.ArrayLike] | None, default=None
             ``(batch, output_neurons)`` state per layer, copied before execution.
-        trace : bool
+        trace : bool, default=False
             Capture every post-step state and every IF spike event.
-        binary_inputs : bool
+        binary_inputs : bool, default=True
             Require exact zero/one events; False admits bounded current drive.
 
-        max_working_bytes : int
+        max_working_bytes : int, default=DEFAULT_WORKING_BYTES
             Positive numeric buffer budget; excludes caller storage and runtime overhead.
-        backend : {"auto", "numpy", "rust", "go", "mojo", "julia"}
+        backend : ReplayBackend, default="auto"
+            One of "auto", "numpy", "rust", "go", "mojo", "julia".
             Explicit replay runtime; auto orders configured Rust, Go, Mojo and Julia runtimes
             by a validated measured comparison, else statically, before the NumPy floor.
 
@@ -182,23 +184,24 @@ class ConvertedSNN:
 
         Parameters
         ----------
-        x : array_like
+        x : npt.ArrayLike
             ``(input_neurons,)`` or ``(batch, input_neurons)`` values in ``[0, 1]``.
-        input_mode : {'poisson', 'constant'}
+        input_mode : Literal["poisson", "constant"], default="poisson"
             NumPy MT19937 Bernoulli event encoding or direct constant current.
             The legacy default uses seed 42 and the same row-major uniform stream.
-        seed : int
+        seed : int, default=42
             Unsigned 32-bit MT19937 seed used by Poisson event encoding.
 
-        max_working_bytes : int
+        max_working_bytes : int, default=DEFAULT_WORKING_BYTES
             Positive numeric buffer budget; excludes caller storage and runtime overhead.
-        backend : {"auto", "numpy", "rust", "go", "mojo", "julia"}
+        backend : ReplayBackend, default="auto"
+            One of "auto", "numpy", "rust", "go", "mojo", "julia".
             Explicit replay runtime; auto orders configured Rust, Go, Mojo and Julia runtimes
             by a validated measured comparison, else statically, before the NumPy floor.
 
         Returns
         -------
-        ndarray
+        FloatArray
             Accumulated final-layer response, retaining the input batch shape.
             Spiking output is a count; linear output is an integrated current.
 
@@ -230,22 +233,23 @@ class ConvertedSNN:
 
         Parameters
         ----------
-        x : array_like
+        x : npt.ArrayLike
             Input vector or batch in ``[0, 1]``.
-        input_mode : {'poisson', 'constant'}
+        input_mode : Literal["poisson", "constant"], default="poisson"
             Declared input encoding passed to :meth:`run`.
-        seed : int
+        seed : int, default=42
             MT19937 seed for Poisson input encoding.
 
-        max_working_bytes : int
+        max_working_bytes : int, default=DEFAULT_WORKING_BYTES
             Positive numeric buffer budget; excludes caller storage and runtime overhead.
-        backend : {"auto", "numpy", "rust", "go", "mojo", "julia"}
+        backend : ReplayBackend, default="auto"
+            One of "auto", "numpy", "rust", "go", "mojo", "julia".
             Explicit replay runtime; auto orders configured Rust, Go, Mojo and Julia runtimes
             by a validated measured comparison, else statically, before the NumPy floor.
 
         Returns
         -------
-        ndarray
+        FloatArray
             Mean output response rescaled to the source ANN's activation units.
         """
         if not np.isfinite(self.output_scale) or self.output_scale <= 0:
@@ -273,18 +277,19 @@ class ConvertedSNN:
 
         Parameters
         ----------
-        x : array_like
+        x : npt.ArrayLike
             Input vector or batch in ``[0, 1]``.
 
-        max_working_bytes : int
+        max_working_bytes : int, default=DEFAULT_WORKING_BYTES
             Positive numeric buffer budget; excludes caller storage and runtime overhead.
-        backend : {"auto", "numpy", "rust", "go", "mojo", "julia"}
+        backend : ReplayBackend, default="auto"
+            One of "auto", "numpy", "rust", "go", "mojo", "julia".
             Explicit replay runtime; auto orders configured Rust, Go, Mojo and Julia runtimes
             by a validated measured comparison, else statically, before the NumPy floor.
 
         Returns
         -------
-        integer or ndarray
+        npt.NDArray[np.intp] | np.intp
             Index of the greatest accumulated output; ties select the first.
         """
         predictions: npt.NDArray[np.intp] | np.intp = np.argmax(

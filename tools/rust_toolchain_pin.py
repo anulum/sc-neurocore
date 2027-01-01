@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — the Rust toolchain a measured crate pins
@@ -150,7 +150,7 @@ def pinned_toolchain(root: Path, manifest: str) -> ToolchainPin | None:
 
     Returns
     -------
-    ToolchainPin or None
+    ToolchainPin | None
         The pin of the nearest directory, from the manifest's own up to the root,
         that holds a toolchain file; ``None`` when none does.
 
@@ -186,14 +186,14 @@ def toolchain_environment(
 
     Parameters
     ----------
-    pin : ToolchainPin or None
+    pin : ToolchainPin | None
         The crate's pin, or ``None`` to run the caller's toolchain.
-    environment : mapping of str to str
+    environment : Mapping[str, str]
         The caller's environment; it is not changed.
 
     Returns
     -------
-    dict of str to str
+    dict[str, str]
         With a pin: ``RUSTUP_TOOLCHAIN`` names it, ``RUSTUP_AUTO_INSTALL`` is ``0``,
         the variables of :data:`COMPILER_OVERRIDES` are removed and both wrapper
         variables are empty, whatever the caller set. Without a pin: an unchanged
@@ -216,14 +216,14 @@ def compiler_environment(environment: Mapping[str, str], rustc: Path) -> dict[st
 
     Parameters
     ----------
-    environment : mapping of str to str
+    environment : Mapping[str, str]
         The environment to extend; it is not changed.
     rustc : Path
         The compiler executable, for a pin the toolchain's own ``bin/rustc``.
 
     Returns
     -------
-    dict of str to str
+    dict[str, str]
         The copy with ``RUSTC`` naming the executable, which Cargo prefers to a
         ``build.rustc`` setting in a configuration file.
     """

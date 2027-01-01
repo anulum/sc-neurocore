@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Native Go profile admission and complete MAT statement checks
@@ -45,7 +45,7 @@ class Block:
 
     Attributes
     ----------
-    coordinates : tuple
+    coordinates : Coordinates
         Raw filename and starting/ending one-based line and column.
     statements : int
         The Go compiler's statement denominator for this block.
@@ -63,12 +63,12 @@ def read_profile(path: Path) -> dict[Coordinates, Block]:
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         Complete output from ``go tool covdata textfmt``.
 
     Returns
     -------
-    dict
+    dict[Coordinates, Block]
         All blocks keyed by their original filename and coordinates.
 
     Raises
@@ -110,14 +110,14 @@ def compare_profiles(before: Path, after: Path) -> dict[str, object]:
 
     Parameters
     ----------
-    before : pathlib.Path
+    before : Path
         Real before-work profile of the same instrumented source cohort.
-    after : pathlib.Path
+    after : Path
         Real combined native-test and complete ABI-consumer profile.
 
     Returns
     -------
-    dict
+    dict[str, object]
         Per-source statement results and the complete native block count.
 
     Raises
@@ -168,12 +168,12 @@ def profile_observations(path: Path) -> dict[str, object]:
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         Complete native text profile, without source or block filtering.
 
     Returns
     -------
-    dict
+    dict[str, object]
         Actual per-subject covered and total statements, including absent sources.
     """
     blocks = read_profile(path)
@@ -201,12 +201,12 @@ def diagnostic_statements(path: Path) -> list[dict[str, object]]:
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         Actual complete profile produced by the current tagged native images.
 
     Returns
     -------
-    list of dict
+    list[dict[str, object]]
         Complete per-file diagnostic statement totals, separate from model scope.
 
     Raises

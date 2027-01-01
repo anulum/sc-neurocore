@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Native owned dense IF replay adapter
@@ -114,9 +114,9 @@ def replay_native(
         Configured ABI-one native library.
     parameters : IFParameters
         Owned validated coefficients; borrowed throughout the native call.
-    inputs : array_like
+    inputs : npt.ArrayLike
         Explicit time/batch/input unit currents or binary events.
-    initial_state : sequence of array_like or None
+    initial_state : Sequence[npt.ArrayLike] | None
         Optional independently copied batch/output states.
     trace : bool
         Retain complete state/event trajectories.

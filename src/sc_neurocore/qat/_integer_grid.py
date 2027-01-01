@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Integer grids of the quantisers
@@ -21,13 +21,13 @@ def integer_bounds(n_bits: int, *, unsigned: bool = False) -> tuple[int, int]:
     n_bits : int
         Bit width from 2 to 24. A ``float32`` number keeps 24 significant bits, so the
         codes of a wider grid could not be told apart.
-    unsigned : bool
+    unsigned : bool, default=False
         ``True`` for the grid ``[0, 2**n_bits - 1]`` of values that are never negative,
         ``False`` for the signed grid ``[-2**(n_bits-1), 2**(n_bits-1) - 1]``.
 
     Returns
     -------
-    tuple of (int, int)
+    tuple[int, int]
         The inclusive bounds.
 
     Raises

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Spike trace analysis: divergence detection, causal chains
@@ -84,7 +84,8 @@ def spike_diff(
 
     Returns
     -------
-    dict with keys:
+    dict[str, Any]
+        With the keys:
         total_mismatches: int
         mismatch_rate: float (fraction of timestep*neuron pairs)
         first_divergence: DivergencePoint or None
@@ -123,12 +124,12 @@ def causal_chain(
         Target neuron.
     timestep : int
         Timestep of the spike to explain.
-    max_depth : int
+    max_depth : int, default=10
         Maximum backward steps to trace.
 
     Returns
     -------
-    list of CausalEvent
+    list[CausalEvent]
         Causal chain from target backward to inputs.
     """
     chain = []

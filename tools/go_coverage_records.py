@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Native Go process and counter conservation
@@ -208,9 +208,9 @@ def validate_process_header(
     ----------
     scope : ProcessScope
         Original job declarations and the validated before/tests phase.
-    rows : list of dict
+    rows : list[Record]
         Nonempty, parser-validated actual records, or an explicitly damaged copy.
-    seen_pids : container of int
+    seen_pids : Container[int]
         Actual earlier process IDs already consumed in this phase.
 
     Returns
@@ -251,13 +251,13 @@ def validate_snapshot_membership(
 
     Parameters
     ----------
-    job : pathlib.Path
+    job : Path
         Actual job supplying original ABI execution and collection evidence.
     phase : str
         Already validated before/tests selector from the public snapshot reader.
-    processes : dict
+    processes : dict[int, list[Record]]
         Real parsed process streams, or damaged copies used only for refusal checks.
-    snapshots : list of pathlib.Path
+    snapshots : list[Path]
         Actual native snapshot paths; no path or counter is manufactured here.
 
     Raises

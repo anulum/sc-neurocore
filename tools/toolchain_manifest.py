@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — One answer per tool, for the hosted runs and for this host
@@ -92,9 +92,9 @@ class HostTool:
     ----------
     name : str
         The tool, as reported.
-    command : tuple of str
+    command : tuple[str, ...]
         The command and its arguments.
-    lines : tuple of str
+    lines : tuple[str, ...]
         Accepted beginnings of one output line.
     """
 
@@ -299,7 +299,7 @@ def workflow_declarations(rel: str, data: Mapping[str, Any]) -> Iterator[Declara
     ----------
     rel : str
         The file, relative to the repository root.
-    data : Mapping
+    data : Mapping[str, Any]
         The parsed workflow.
 
     Yields
@@ -466,7 +466,7 @@ def collect(root: Path) -> list[Declaration]:
 
     Returns
     -------
-    list of Declaration
+    list[Declaration]
         In file order.
     """
     found: list[Declaration] = []
@@ -523,7 +523,7 @@ def check(root: Path, manifest: Manifest) -> list[str]:
 
     Returns
     -------
-    list of str
+    list[str]
         One sentence per problem, in file order; empty when all agree.
     """
     problems: list[str] = []
@@ -556,7 +556,7 @@ def host_expectations(manifest: Manifest) -> list[HostTool]:
 
     Returns
     -------
-    list of HostTool
+    list[HostTool]
         The command to run and the accepted beginnings of one output line.
     """
     derived = [
@@ -585,14 +585,14 @@ def check_host(
         its installed page packages are held to their lock.
     manifest : Manifest
         The answers.
-    path : str, optional
+    path : str | None, default=None
         The search path to use; defaults to the environment's ``PATH``.
-    timeout : float
+    timeout : float, default=60
         Seconds each version command may take.
 
     Returns
     -------
-    list of str
+    list[str]
         One sentence per tool that does not answer and per page package that
         differs from the lock; empty when all agree.
     """
@@ -633,9 +633,9 @@ def main(argv: Sequence[str] | None = None, root: Path = ROOT) -> int:
 
     Parameters
     ----------
-    argv : sequence of str, optional
+    argv : Sequence[str] | None, default=None
         Command-line arguments; defaults to ``sys.argv[1:]``.
-    root : Path
+    root : Path, default=ROOT
         The repository root.
 
     Returns

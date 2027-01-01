@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Lossless retention of complete native proof artifacts
@@ -258,10 +258,10 @@ def retain_artifacts(directory: Path, *, byte_budget: int = _MAX_BYTES) -> None:
 
     Parameters
     ----------
-    directory : pathlib.Path
+    directory : Path
         Completed native acquisition with binding, measurement and timestamp.
         Call the normal native proof reader before and after retention.
-    byte_budget : int, optional
+    byte_budget : int, default=_MAX_BYTES
         Positive maximum total original native artifact bytes, at most 1 GiB.
         A caller may lower this limit to reserve space for other acquisitions;
         the default and the retained format's absolute limit remain 1 GiB.
@@ -332,16 +332,16 @@ def materialize_artifacts(directory: Path, *, temporary_root: Path | None = None
 
     Parameters
     ----------
-    directory : pathlib.Path
+    directory : Path
         Retained acquisition, or a legacy regular acquisition without storage
         metadata. Missing or extra stored artifacts are refused.
-    temporary_root : pathlib.Path or None
+    temporary_root : Path | None, default=None
         Existing directory for restored views. Defaults to the acquisition's
         parent for standalone proof directories.
 
     Yields
     ------
-    pathlib.Path
+    Path
         Complete original filenames and bytes, including proof records and
         acquisition time. A restored temporary view is removed on exit.
 

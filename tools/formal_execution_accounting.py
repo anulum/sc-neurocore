@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — External formal receipt consistency checks
@@ -35,14 +35,14 @@ def validate_execution_accounting(
     ----------
     repository : Path
         Checkout with immutable technical evidence and any exception registry.
-    receipt : dict of str to object
+    receipt : dict[str, object]
         Actual native receipt.
     receipt_sha256 : str
         Digest of the exact receipt bytes, never a job-wide exception key.
 
     Returns
     -------
-    tuple of float, str or None, str or None
+    tuple[float, str | None, str | None]
         Actual wall, accepted exception identifier and registry digest. The
         latter two are absent for retained native execution accounting.
 

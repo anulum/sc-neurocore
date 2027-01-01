@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — source code equivalence
@@ -252,7 +252,7 @@ def code_form(path: str, data: bytes) -> str | None:
 
     Returns
     -------
-    str or None
+    str | None
         The text two versions are compared by, or ``None`` for a language without a code form here, bytes that are
         not UTF-8, or a source that does not parse.
     """

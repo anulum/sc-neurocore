@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Mojo lane inventory
@@ -229,7 +229,7 @@ def tracked(root: Path, directory: str, suffix: str) -> list[Path]:
 
     Returns
     -------
-    list of Path
+    list[Path]
         The absolute paths, sorted.
 
     Raises
@@ -259,7 +259,7 @@ def code_lines(text: str) -> list[str]:
 
     Returns
     -------
-    list of str
+    list[str]
         The code lines, in order.
     """
     lines: list[str] = []
@@ -284,12 +284,12 @@ def _joined(lines: list[str]) -> list[str]:
 
     Parameters
     ----------
-    lines : list of str
+    lines : list[str]
         Code lines, as :func:`code_lines` returns them.
 
     Returns
     -------
-    list of str
+    list[str]
         The same lines, except that ``var name = (``, one or more string lines and ``)`` become one line
         ``var name = ''``. A run that holds anything but strings, or never closes, is left as it is.
     """
@@ -363,7 +363,7 @@ def package_modules(root: Path) -> dict[str, list[str]]:
 
     Returns
     -------
-    dict
+    dict[str, list[str]]
         Each stem mapped to the sorted repository-relative paths of the modules with that stem.
     """
     grouped: dict[str, list[str]] = {}
@@ -385,7 +385,7 @@ def line_strings(text: str) -> list[str]:
 
     Returns
     -------
-    list of str
+    list[str]
         The decoded strings, in order. A literal Python cannot decode is kept as written, quotes removed.
     """
     found: list[str] = []
@@ -413,9 +413,9 @@ def transcription(
         The stub's path; its stem is used when the header names none.
     text : str
         The whole stub.
-    modules : dict
+    modules : dict[str, list[str]]
         :func:`package_modules` of the repository.
-    read : callable
+    read : Callable[[str], set[str]]
         Returns the stripped lines of a repository-relative module.
 
     Returns
@@ -481,7 +481,7 @@ def string_tuples(path: Path) -> dict[str, tuple[str, ...]]:
 
     Returns
     -------
-    dict
+    dict[str, tuple[str, ...]]
         Each assigned name and the string constants of its tuple, in order.
     """
     found: dict[str, tuple[str, ...]] = {}
@@ -508,7 +508,7 @@ def declarations(root: Path) -> tuple[tuple[str, ...], tuple[str, ...]]:
 
     Returns
     -------
-    tuple of (tuple of str, tuple of str)
+    tuple[tuple[str, ...], tuple[str, ...]]
         The authoritative entry points and the non-authoritative mirror globs, relative to the Mojo package; empty
         when the package declares none.
     """
@@ -530,7 +530,7 @@ def library_literals(root: Path) -> list[tuple[str, str]]:
 
     Returns
     -------
-    list of (str, str)
+    list[tuple[str, str]]
         The module path relative to ``root`` and the library name, one pair per module and name, sorted.
     """
     pairs: set[tuple[str, str]] = set()
@@ -646,7 +646,7 @@ def module_features(path: Path, root: Path, accelerators: tuple[str, ...]) -> Fe
         A tracked Python module below ``src``.
     root : Path
         The repository root.
-    accelerators : tuple of str
+    accelerators : tuple[str, ...]
         The package's accelerated backend names.
 
     Returns
@@ -750,7 +750,7 @@ def models(root: Path) -> list[Model]:
 
     Returns
     -------
-    list of Model
+    list[Model]
         One record per model module, sorted by path.
     """
     accel_modules = {
@@ -924,7 +924,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     Parameters
     ----------
-    argv : sequence of str, optional
+    argv : Sequence[str] | None, default=None
         Command-line arguments; ``sys.argv[1:]`` when omitted.
 
     Returns

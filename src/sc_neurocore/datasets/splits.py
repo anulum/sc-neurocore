@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Splits that keep every group on one side
@@ -39,17 +39,17 @@ class SplitPlan:
 
     Attributes
     ----------
-    manifest_digest:
+    manifest_digest : str
         Digest of the manifest the positions refer to.
-    source_split:
+    source_split : str
         The published split that was divided.
-    seed:
+    seed : int
         Seed of the group order.
-    fractions:
+    fractions : tuple[tuple[str, float], ...]
         Requested share of samples per split, in declaration order.
-    assignment:
+    assignment : Mapping[str, tuple[int, ...]]
         Split name to the positions of its samples in ``manifest.samples``.
-    groups:
+    groups : Mapping[str, tuple[str, ...]]
         Split name to the groups it holds.
     """
 
@@ -103,14 +103,14 @@ def group_split(
 
     Parameters
     ----------
-    manifest:
+    manifest : EventDatasetManifest
         The dataset manifest.
-    fractions:
+    fractions : Mapping[str, float]
         Share of the source split's samples per new split; positive, summing
         to one.
-    source_split:
+    source_split : str, default="train"
         The published split to divide; other published splits are untouched.
-    seed:
+    seed : int, default=0
         Seed of the group order.
 
     Returns
@@ -180,14 +180,14 @@ def leaked_groups(manifest: EventDatasetManifest, plan: SplitPlan) -> tuple[str,
 
     Parameters
     ----------
-    manifest:
+    manifest : EventDatasetManifest
         The manifest the plan was drawn from.
-    plan:
+    plan : SplitPlan
         The plan to check.
 
     Returns
     -------
-    tuple of str
+    tuple[str, ...]
         Leaked groups, sorted; empty for a sound plan.
 
     Raises
@@ -209,12 +209,12 @@ def group_overlap(manifest: EventDatasetManifest) -> dict[str, tuple[str, ...]]:
 
     Parameters
     ----------
-    manifest:
+    manifest : EventDatasetManifest
         The dataset manifest.
 
     Returns
     -------
-    dict
+    dict[str, tuple[str, ...]]
         Each shared group to the published splits it appears in; empty when
         the published splits keep every group apart.
     """
@@ -232,7 +232,7 @@ def split_plan_from_dict(data: Mapping[str, Any]) -> SplitPlan:
 
     Parameters
     ----------
-    data:
+    data : Mapping[str, Any]
         The parsed JSON.
 
     Returns
@@ -297,9 +297,9 @@ def validate_split_plan(manifest: EventDatasetManifest, plan: SplitPlan) -> None
 
     Parameters
     ----------
-    manifest:
+    manifest : EventDatasetManifest
         Manifest whose source split is being divided.
-    plan:
+    plan : SplitPlan
         Imported or generated plan. Every source sample must occur once,
         every part must be non-empty, and declared groups must match samples.
 

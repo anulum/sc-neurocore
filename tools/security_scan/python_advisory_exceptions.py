@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — PyPI advisories on CI-only locks without a released fix
@@ -105,14 +105,14 @@ def load_python_exceptions(
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         The exception table.
-    today : datetime.date, optional
+    today : date | None, default=None
         Review reference date; the current UTC date by default.
 
     Returns
     -------
-    tuple of PythonAdvisoryException
+    tuple[PythonAdvisoryException, ...]
         Validated records, in file order.
 
     Raises
@@ -172,15 +172,15 @@ def apply_python_exceptions(
 
     Parameters
     ----------
-    dependencies : list of dict
+    dependencies : list[dict[str, Any]]
         Aggregated pip-audit dependencies with ``name``, ``version``, ``vulns`` and
         the ``profiles`` (lock paths) that pin them.
-    records : tuple of PythonAdvisoryException
+    records : tuple[PythonAdvisoryException, ...]
         Validated exception records.
 
     Returns
     -------
-    tuple of list
+    tuple[list[dict[str, str]], list[str]]
         The accepted findings, and one blocking error for each record that matches
         no finding, matches a fixed advisory or covers a package in another lock.
     """
@@ -240,14 +240,14 @@ def unaccepted_findings(
 
     Parameters
     ----------
-    dependencies : list of dict
+    dependencies : list[dict[str, Any]]
         Aggregated pip-audit dependencies.
-    accepted : list of dict
+    accepted : list[dict[str, str]]
         Findings accepted by :func:`apply_python_exceptions`.
 
     Returns
     -------
-    list of str
+    list[str]
         ``package version identifier`` of each blocking finding.
     """
     covered = {(entry["package"], entry["version"], entry["finding"]) for entry in accepted}
@@ -267,16 +267,16 @@ def review_findings(
 
     Parameters
     ----------
-    repo_root : pathlib.Path
+    repo_root : Path
         Repository whose table of records applies. Without a table nothing is accepted.
-    dependencies : list of dict
+    dependencies : list[dict[str, Any]]
         Aggregated pip-audit dependencies, as for :func:`apply_python_exceptions`.
-    today : datetime.date or None
+    today : date | None, default=None
         The day of the review; None takes the current day.
 
     Returns
     -------
-    tuple of list
+    tuple[list[dict[str, str]], list[str]]
         The accepted findings and the blocking errors. A table that cannot be read or holds an
         invalid or lapsed record is one error and accepts nothing.
     """

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Generator of the Markdown API reference
@@ -95,12 +95,12 @@ def parse_file(filepath: str | Path) -> tuple[list[ClassDoc], list[FunctionDoc]]
 
     Parameters
     ----------
-    filepath : str or pathlib.Path
+    filepath : str | Path
         UTF-8 Python source file to parse with the standard-library AST.
 
     Returns
     -------
-    tuple of lists
+    tuple[list[ClassDoc], list[FunctionDoc]]
         Class and function records containing docstrings and parameter names
         with Python kind separators. Bound method receivers are omitted;
         static methods retain all parameters. Defaults and annotations are
@@ -180,7 +180,7 @@ def build_markdown(src_dir: str | Path) -> str:
 
     Parameters
     ----------
-    src_dir : str or pathlib.Path
+    src_dir : str | Path
         Root of the ``sc_neurocore`` package source tree.
 
     Returns
@@ -237,9 +237,9 @@ def check_markdown(src_dir: str | Path, output_file: str | Path) -> bool:
 
     Parameters
     ----------
-    src_dir : str or pathlib.Path
+    src_dir : str | Path
         Root of the ``sc_neurocore`` package source tree.
-    output_file : str or pathlib.Path
+    output_file : str | Path
         The committed Markdown API reference to compare against.
 
     Returns
@@ -264,7 +264,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     Parameters
     ----------
-    argv : sequence of str, optional
+    argv : Sequence[str] | None, default=None
         Command-line arguments (defaults to ``sys.argv``). ``--check`` verifies
         freshness without writing; the default action regenerates the file.
 

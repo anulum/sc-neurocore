@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Neuron-to-Core Mapping
@@ -58,14 +58,14 @@ class Mapper:
 
         Parameters
         ----------
-        adjacency : numpy.ndarray
+        adjacency : np.ndarray[Any, Any]
             Two-dimensional square adjacency matrix; an empty square is valid.
         device : DeviceSpec
             Device with positive integer core and per-core neuron capacities.
 
         Returns
         -------
-        list of NeuronPlacement
+        list[NeuronPlacement]
             One unique physical slot per neuron, ordered by neuron id.
 
         Raises
@@ -95,14 +95,14 @@ class Mapper:
 
         Parameters
         ----------
-        adjacency : numpy.ndarray
+        adjacency : np.ndarray[Any, Any]
             Two-dimensional square adjacency matrix; an empty square is valid.
         device : DeviceSpec
             Device with positive integer core and per-core neuron capacities.
 
         Returns
         -------
-        list of NeuronPlacement
+        list[NeuronPlacement]
             One unique physical slot per neuron, ordered by neuron id.
 
         Raises
@@ -143,14 +143,14 @@ class Mapper:
 
         Parameters
         ----------
-        adjacency : numpy.ndarray
+        adjacency : np.ndarray[Any, Any]
             Two-dimensional square adjacency matrix; an empty square is valid.
         device : DeviceSpec
             Device with positive integer core and per-core neuron capacities.
 
         Returns
         -------
-        list of NeuronPlacement
+        list[NeuronPlacement]
             One unique physical slot per neuron, ordered by neuron id.
 
         Raises

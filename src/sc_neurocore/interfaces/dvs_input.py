@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Interface for Dynamic Vision Sensors (Event Cameras)
@@ -84,7 +84,7 @@ class DVSInputLayer:
 
         Parameters
         ----------
-        events:
+        events : list[DVSEvent]
             AER events encoded as ``(x, y, timestamp_ms, polarity)`` tuples.
             Coordinates outside the configured frame are ignored; malformed
             addresses, non-finite timestamps, timestamp rewinds, and invalid
@@ -92,7 +92,7 @@ class DVSInputLayer:
 
         Returns
         -------
-        numpy.ndarray
+        Float32Array
             ``height x width`` probability frame in ``[0, 1]``.
 
         Raises
@@ -157,12 +157,12 @@ class DVSInputLayer:
 
         Parameters
         ----------
-        length:
+        length : int, default=256
             Positive number of stochastic samples to generate per pixel.
 
         Returns
         -------
-        numpy.ndarray
+        UInt8Array
             ``height x width x length`` uint8 tensor containing only 0 and 1.
 
         Raises

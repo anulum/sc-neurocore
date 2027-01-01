@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Hash-bound public formal evidence identity conversion
@@ -185,7 +185,7 @@ def validate_identity_conversion(repository: Path, entry: dict[str, object]) -> 
     ----------
     repository : Path
         Current evidence checkout, including the independently reviewed manifest.
-    entry : dict of str to object
+    entry : dict[str, object]
         Indexed primary, audit, predecessor and review references.
 
     Raises

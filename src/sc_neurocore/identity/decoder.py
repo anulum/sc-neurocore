@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Spike state to context extraction for session priming
@@ -58,7 +58,7 @@ class StateDecoder:
 
         Returns
         -------
-        numpy.ndarray
+        np.ndarray[Any, Any]
             Projected activity array, or an empty ``(0, 0)`` array when fewer
             than two timesteps have been recorded.
         """
@@ -87,7 +87,7 @@ class StateDecoder:
 
         Returns
         -------
-        list of numpy.ndarray
+        list[np.ndarray[Any, Any]]
             Sorted ``int64`` index arrays for each connected component of
             cardinality at least two, ordered by smallest member index.
 
@@ -146,7 +146,7 @@ class StateDecoder:
 
         Returns
         -------
-        numpy.ndarray
+        np.ndarray[Any, Any]
             Pairwise functional connectivity matrix, or ``(0, 0)`` when fewer
             than two timesteps have been recorded.
         """

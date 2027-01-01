@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Historical bus-interface compatibility facade
@@ -129,9 +129,9 @@ def generate_register_map(
     ----------
     params : dict[str, int]
         Parameter names and their bit widths.
-    base_address : int
+    base_address : int, default=0
         Starting byte address.
-    bus_data_width : int
+    bus_data_width : int, default=32
         The ``bus_data_width`` the wrapper was generated with: 8, 16, 32 or 64.
 
     Returns
@@ -169,13 +169,13 @@ def generate_live_parameter_bank(
     ----------
     spec : MMIOUpdateSpec
         Validated live-control register and parameter-bank contract.
-    module_name : str
+    module_name : str, default="sc_live_parameter_bank"
         SystemVerilog module identifier.
-    addr_width : int or None
+    addr_width : int | None, default=None
         Optional address-width override.
-    bus_data_width : int
+    bus_data_width : int, default=32
         Bus data width. Maintained live-control paths require 32 bits.
-    block_ram_threshold_bits : int
+    block_ram_threshold_bits : int, default=1024
         Minimum bank capacity that receives a block-RAM style hint.
 
     Returns

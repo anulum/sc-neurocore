@@ -117,7 +117,7 @@ Return the host CPU model string, matching the benchmark harness convention.
 
 Parameters
 ----------
-cpuinfo : Path
+cpuinfo : Path, default=CPUINFO
     The CPU description to read; the running host's ``/proc/cpuinfo`` unless a test
     names another file.
 
@@ -957,7 +957,7 @@ Report which SC inference backends resolve, in fastest-first order.
 
 Returns
 -------
-dict
+dict&#91;str, bool&#93;
     Mapping of backend name to availability; ``numpy`` is always ``True``.
 
 ### Function `get_backend(name)`
@@ -965,7 +965,7 @@ Return an SC inference backend handle.
 
 Parameters
 ----------
-name : str, optional
+name : str, default="auto"
     ``"auto"`` (default) returns the fastest available backend in
     :data:`PRIORITY` order; a specific name (``"rust"``, ``"numpy"``) forces
     that backend.
@@ -1611,19 +1611,19 @@ Read an owned native event matrix or refuse the entire command response.
 
 Parameters
 ----------
-path : pathlib.Path
+path : Path
     A local converted NPY camera recording.
 maximum : int
     Validated returned float64 matrix byte limit.
-executable : pathlib.Path
+executable : Path
     Validated operator-owned Linux DVS command.
-backend : {"go", "rust", "julia", "mojo"}
+backend : Literal&#91;"go", "rust", "julia", "mojo"&#93;
     Selected implementation used in refusal diagnostics. Julia takes an installed
     runtime executable and runs the packaged DVS script without startup files.
 
 Returns
 -------
-numpy.ndarray
+npt.NDArray&#91;np.float64&#93;
     Writable owned C-contiguous four-column float64 events.
 
 Raises
@@ -1658,17 +1658,17 @@ Read a converted camera recording as an owned row-major event matrix.
 
 Parameters
 ----------
-path : pathlib.Path
+path : Path
     One NPY array with x, y, polarity and millisecond timestamp columns.
     Versions 1.0, 2.0 and 3.0, either byte order, and C/Fortran layouts
     are supported. Real integer, Boolean and floating scalar types are
     converted to float64; extended precision follows NumPy conversion.
-maximum_bytes : int
+maximum_bytes : int, default=DEFAULT_DVS_EVENT_BYTES
     Returned matrix byte limit, default 64 MiB. Header parsing uses at
     most 10,000 bytes. Input bytes and temporary copies are additional
     memory; this is not an aggregate memory cap.
 
-backend : {"auto", "numpy", "go", "rust", "julia", "mojo"}
+backend : Literal&#91;"auto", "numpy", "go", "rust", "julia", "mojo"&#93;, default="auto"
     Auto selects one explicitly declared SC_NEUROCORE_DVS_GO_EXE or
     SC_NEUROCORE_DVS_RUST_EXE, SC_NEUROCORE_DVS_JULIA_EXE or
     SC_NEUROCORE_DVS_MOJO_EXE, otherwise
@@ -1679,7 +1679,7 @@ backend : {"auto", "numpy", "go", "rust", "julia", "mojo"}
 
 Returns
 -------
-numpy.ndarray
+npt.NDArray&#91;np.float64&#93;
     Writable owned float64 array with shape (N, 4), without time rescaling.
 
 Raises
@@ -1941,7 +1941,7 @@ Parameters
 ----------
 raw : bytes
     Complete 40-bit records from one published-format recording.
-backend : {"auto", "numpy", "rust", "mojo", "julia", "go"}
+backend : Literal&#91;"auto", "numpy", "rust", "mojo", "julia", "go"&#93;, default="auto"
     ``auto`` chooses available native decoders using the host's recorded
     benchmark order, then the NumPy floor. Without measurements Rust
     precedes Mojo, Julia and Go. Explicit native selection refuses missing libraries.
@@ -1953,7 +1953,7 @@ backend : {"auto", "numpy", "rust", "mojo", "julia", "go"}
 
 Returns
 -------
-numpy.ndarray
+npt.NDArray&#91;np.float64&#93;
     Float64 columns ``x, y, polarity, timestamp_ms``. Microseconds are
     divided by 1000 without encoder-dependent scaling or float32 narrowing.
 
@@ -2049,7 +2049,7 @@ Return the highest psABI level whose flags, and those of every level below it, a
 
 Parameters
 ----------
-flags : iterable of str
+flags : Iterable&#91;str&#93;
     CPU flag names as Linux prints them in ``/proc/cpuinfo``.
 
 Returns
@@ -2062,7 +2062,7 @@ Return the running host's psABI level, or ``"unknown"``.
 
 Parameters
 ----------
-cpuinfo : Path
+cpuinfo : Path, default=CPUINFO
     The file to read; the running host's ``/proc/cpuinfo`` unless a test names another.
 machine, system : str, optional
     The machine and operating system names; :func:`platform.machine` and :func:`platform.system` when omitted.
@@ -2253,9 +2253,11 @@ Pack a uint8 bitstream into a uint64 word array.
 
 Parameters
 ----------
-bitstream : numpy.ndarray of shape (N,), uint8
+bitstream : np.ndarray&#91;Any, Any&#93;
+    Shape (N,), uint8.
     Input bits valued in ``{0, 1}``.
-packed_arr : numpy.ndarray of shape (N // 64,), uint64
+packed_arr : np.ndarray&#91;Any, Any&#93;
+    Shape (N // 64,), uint64.
     Output array receiving the packed 64-bit words.
 
 ### Function `jit_vec_mac(packed_weights, packed_inputs, outputs)`
@@ -2265,11 +2267,14 @@ Computes ``outputs&#91;i&#93; = sum(popcount(packed_weights&#91;i&#93; AND packe
 
 Parameters
 ----------
-packed_weights : numpy.ndarray of shape (n_neurons, n_inputs, n_words), uint64
+packed_weights : np.ndarray&#91;Any, Any&#93;
+    Shape (n_neurons, n_inputs, n_words), uint64.
     Packed synaptic weight bitstreams.
-packed_inputs : numpy.ndarray of shape (n_inputs, n_words), uint64
+packed_inputs : np.ndarray&#91;Any, Any&#93;
+    Shape (n_inputs, n_words), uint64.
     Packed input bitstreams.
-outputs : numpy.ndarray of shape (n_neurons,)
+outputs : np.ndarray&#91;Any, Any&#93;
+    Shape (n_neurons,).
     Output array receiving the accumulated MAC results.
 
 ---
@@ -2358,7 +2363,7 @@ raw : bytes
 
 Returns
 -------
-numpy.ndarray
+npt.NDArray&#91;np.float64&#93;
     Row-major x, y, polarity and millisecond timestamp columns.
 
 Raises
@@ -3689,7 +3694,7 @@ Return the refusal every Mojo library meets on this host, or ``None`` when Mojo 
 
 Returns
 -------
-MojoIsaRefusal or None
+MojoIsaRefusal | None
     The reason a requested Mojo lane is unavailable on this host, for diagnostics; ``None`` on a host at or
     above the build level.
 
@@ -3698,7 +3703,7 @@ Load the Mojo shared library at ``path`` when this host can run it.
 
 Parameters
 ----------
-path : str or path-like
+path : str | os.PathLike&#91;str&#93;
     The library file.
 
 Returns
@@ -4476,19 +4481,19 @@ NumPy reference for :func:`sc_forward` — the bit-true floor.
 
 Parameters
 ----------
-weights_packed : array_like
+weights_packed : npt.ArrayLike
     Pre-packed unipolar weight bitstreams, shape ``(n_out, n_in, n_words)``
     ``uint64`` with ``n_words = ceil(length / 64)``.
-input_probs : array_like
+input_probs : npt.ArrayLike
     Input probabilities, shape ``(n_in,)`` ``float64`` in ``&#91;0, 1&#93;``.
 length : int
     Bitstream length.
-seed : int, optional
+seed : int, default=44257
     Base LFSR seed for the input encoder.
 
 Returns
 -------
-numpy.ndarray
+npt.NDArray&#91;np.float64&#93;
     ``(n_out,)`` ``float64`` AND-then-popcount estimate of
     ``weights @ input_probs`` divided by ``length``.
 
@@ -4508,21 +4513,21 @@ accelerated and NumPy backends are bit-identical for a fixed ``seed``.
 
 Parameters
 ----------
-weights_packed : array_like
+weights_packed : npt.ArrayLike
     ``(n_out, n_in, n_words)`` ``uint64`` packed unipolar weight bitstreams.
-input_probs : array_like
+input_probs : npt.ArrayLike
     ``(n_in,)`` ``float64`` input probabilities in ``&#91;0, 1&#93;``.
 length : int
     Bitstream length (keyword-only).
-backend : str or Backend, optional
+backend : str | Backend, default="auto"
     ``"auto"`` selects the fastest available backend; a name or a
     :class:`~sc_neurocore.accel.backend.Backend` forces one.
-seed : int, optional
+seed : int, default=44257
     Base LFSR seed for the input encoder.
 
 Returns
 -------
-numpy.ndarray
+npt.NDArray&#91;np.float64&#93;
     ``(n_out,)`` ``float64`` estimate of ``weights @ input_probs``.
 
 ---
@@ -5165,13 +5170,15 @@ Pack a uint8 bitstream into uint64 words for 64-way parallel processing.
 
 Parameters
 ----------
-bitstream : numpy.ndarray of shape (N,) or (Batch, N), uint8, or list&#91;int&#93;
+bitstream : np.ndarray&#91;Any, Any&#93; | list&#91;int&#93;
+    Shape (N,) or (Batch, N), uint8, or list&#91;int&#93;.
     Input bits valued in ``{0, 1}``, in any boolean, integer or real type. Python
     lists are accepted for the one-dimensional compatibility path.
 
 Returns
 -------
-numpy.ndarray of shape (ceil(N / 64),) or (Batch, ceil(N / 64)), uint64
+np.ndarray&#91;Any, Any&#93;
+    Shape (ceil(N / 64),) or (Batch, ceil(N / 64)), uint64.
     The packed 64-bit words.
 
 Raises
@@ -5185,16 +5192,16 @@ Unpack uint64 words into a uint8 bitstream, including empty streams.
 
 Parameters
 ----------
-packed : numpy.ndarray
+packed : np.ndarray&#91;Any, Any&#93;
     One- or two-dimensional packed words, least significant bit first.
 original_length : int
     Number of bits in a flat stream, or total bits across the batch.
-original_shape : tuple of int, optional
+original_shape : Optional&#91;tuple&#91;Any, ...&#93;&#93;, default=None
     Batch count and bits per row. This overrides the inferred row length.
 
 Returns
 -------
-numpy.ndarray
+np.ndarray&#91;Any, Any&#93;
     Unpacked uint8 bits with the requested flat or per-row length.
 
 Raises
@@ -5889,7 +5896,7 @@ Result of importing a NeuroML cell definition.
 
 Attributes
 ----------
-notes : tuple of str
+notes : tuple&#91;str, ...&#93;, default=()
     What the mapping to the SC-NeuroCore model assumed, approximated or
     could not carry, in words a user can check against the document.
 
@@ -5899,14 +5906,14 @@ Parse a NeuroML 2 document and return its point-cell definitions.
 
 Parameters
 ----------
-path : str or Path
+path : str | Path
     Path to .nml or .xml file.
-max_bytes : int, optional
+max_bytes : int, default=DEFAULT_MAX_NEUROML_BYTES
     Maximum permitted document byte size. Defaults to 16 MiB.
 
 Returns
 -------
-list of ImportedCell
+list&#91;ImportedCell&#93;
     One per cell definition, each with its mapping ``notes``.
 
 Raises
@@ -10117,7 +10124,7 @@ ssgf : SSGFEngine
     The geometry solver producing audio mappings.
 evs : EVSEngine
     The entrainment verification scorer.
-profile : UserProfile, optional
+profile : UserProfile | None, default=None
     User preferences for chronotype-aware adaptation.
 
 - **__init__**(ssgf, evs, profile)
@@ -10141,13 +10148,13 @@ Configuration for FFT-based entrainment scoring.
 
 Attributes
 ----------
-sample_rate:
+sample_rate : int, default=256
     EEG sample rate in hertz.
-fft_window:
+fft_window : int, default=512
     Number of samples retained in the ring buffer for FFT scoring.
-baseline_duration_s:
+baseline_duration_s : float, default=30.0
     Baseline collection duration in seconds.
-update_interval_samples:
+update_interval_samples : int, default=128
     Nominal sample interval between external EVS updates.
 
 
@@ -10156,27 +10163,27 @@ Single-tick entrainment verification observation.
 
 Attributes
 ----------
-evs_score:
+evs_score : float, default=0.0
     Composite entrainment score in the inclusive range 0 to 100.
-relative_increase:
+relative_increase : float, default=0.0
     Target-band power increase relative to baseline.
-peak_alignment:
+peak_alignment : float, default=0.0
     Alignment between the spectral peak and target frequency.
-band_dominance:
+band_dominance : float, default=0.0
     Fraction of total spectral power in the target band.
-temporal_consistency:
+temporal_consistency : float, default=0.0
     Stability score computed from recent EVS values.
-is_verified:
+is_verified : bool, default=False
     Whether score and confidence clear the verification threshold.
-confidence:
+confidence : float, default=0.0
     Confidence score derived from the number of scoring updates.
-target_hz:
+target_hz : float, default=10.0
     Target entrainment frequency in hertz.
-peak_hz:
+peak_hz : float, default=0.0
     Dominant measured frequency in hertz.
-band_powers:
+band_powers : dict&#91;str, float&#93;, default=field(default_factory=dict)
     Mean square of the signal in each band, in squared signal units.
-timestamp:
+timestamp : float, default=0.0
     Snapshot creation time from ``time.time()``.
 
 - **to_dict**()
@@ -10219,30 +10226,30 @@ Configuration for the SSGF geometry-coupled oscillator engine.
 
 Attributes
 ----------
-N:
+N : int, default=16
     Number of oscillators in the Kuramoto field.
-z_dim:
+z_dim : int, default=120
     Length of the latent geometry vector decoded into the symmetric
     coupling matrix.
-lr_z:
+lr_z : float, default=0.01
     Gradient-descent step size for the latent geometry vector.
-sigma_g:
+sigma_g : float, default=0.3
     Scale applied to geometry-derived phase coupling.
-micro_steps:
+micro_steps : int, default=10
     Number of Kuramoto integration steps per outer geometry update.
-dt:
+dt : float, default=0.001
     Integration timestep in seconds.
-noise:
+noise : float, default=0.2
     Standard deviation of phase noise injected during each micro-step.
-K_base:
+K_base : float, default=0.45
     Baseline Kuramoto coupling retained for compatibility with profile
     tuning surfaces.
-K_alpha:
+K_alpha : float, default=0.3
     Adaptive coupling multiplier retained for compatibility with profile
     tuning surfaces.
-field_pressure:
+field_pressure : float, default=0.1
     Cosine field pressure applied as a global steering term.
-seed:
+seed : int, default=42
     Deterministic NumPy random seed for reproducible initial conditions.
 
 
@@ -25358,16 +25365,16 @@ Quantize weight matrices to fixed-point with given bit width.
 
 Parameters
 ----------
-weights : list of ndarray
+weights : list&#91;np.ndarray&#91;Any, Any&#93;&#93;
     Float weight matrices.
-bits : int
+bits : int, default=8
     Target bit width (default 8). Range: &#91;2, 16&#93;.
-symmetric : bool
+symmetric : bool, default=True
     Symmetric quantization around zero (default True).
 
 Returns
 -------
-list of ndarray
+list&#91;np.ndarray&#91;Any, Any&#93;&#93;
     Quantized weights (still float dtype but with discrete values).
 
 ### Function `quantize_delays(delays, resolution, max_delay)`
@@ -25375,17 +25382,17 @@ Quantize continuous delays to integer grid.
 
 Parameters
 ----------
-delays : ndarray
+delays : np.ndarray&#91;Any, Any&#93;
     Continuous delay values.
-resolution : int
+resolution : int, default=1
     Delay step size (default 1). Resolution=2 means delays are
     rounded to {0, 2, 4, 6, ...}, halving the buffer depth.
-max_delay : int, optional
+max_delay : int | None, default=None
     Clamp delays to this maximum.
 
 Returns
 -------
-ndarray of int
+np.ndarray&#91;Any, Any&#93;
     Quantized integer delays; a negative delay becomes 0.
 
 Raises
@@ -25774,16 +25781,16 @@ QCFS does not guarantee lossless conversion for arbitrary spike timing.
 
 Parameters
 ----------
-model : nn.Module
+model : object
     Model whose registered ReLU/ReLU6 children are replaced in place.
     All aliases of one original activation retain one shared QCFS module
     and learned threshold. The container and activation training modes
     are preserved; the root module itself is returned unchanged.
-T : int
+T : int, default=8
     Quantisation step budget for each inserted QCFS layer.
-theta : float
+theta : float, default=1.0
     Initial firing threshold for each inserted QCFS layer.
-learn_theta : bool
+learn_theta : bool, default=True
     Whether each inserted threshold is a trainable parameter (the QCFS
     fine-tuning default).
 
@@ -25801,22 +25808,22 @@ networks. Unsupported dense-target operators fail compatibility admission.
 
 Parameters
 ----------
-model : nn.Module
+model : object
     Trained PyTorch model representable by a single-input dense forward path
     with Linear, ReLU/ReLU6 and QCFS operations. Actual invocations, including
     shared modules and functional ReLUs, determine the exported topology.
-calibration_data : Tensor, optional
+calibration_data : object, default=None
     Sample source-format input for every ReLU invocation, including functional
     activations in mixed ReLU/QCFS networks. None uses unit ReLU scales;
     QCFS invocations always retain their learned thresholds.
-T : int, optional
+T : int | None, default=None
     Number of simulation timesteps (higher = more accurate, slower). If
     None, the QCFS route adopts the layers' trained step budget and the
     ReLU route defaults to 16.
-percentile : float
+percentile : float, default=99.9
     Activation percentile for threshold normalization on the ReLU route.
 
-max_working_bytes : int
+max_working_bytes : int, default=DEFAULT_WORKING_BYTES
     Numeric storage budget for source copying and exported snapshots.
 
 Returns
@@ -25838,12 +25845,12 @@ model : nn.Module
     retained on success and failure.
 calibration_data : torch.Tensor
     Nonempty finite input tensor passed through the actual source network.
-percentile : float
+percentile : float, default=99.9
     Activation percentile in the closed interval ``&#91;0, 100&#93;``.
 
 Returns
 -------
-list of float
+list&#91;float&#93;
     Per-invocation activation scales, floored at ``1e-6`` for silent ReLUs.
 
 Raises
@@ -25862,9 +25869,9 @@ Attributes
 ----------
 snn : ConvertedSNN
     The converted network.
-source : {'state_dict', 'studio_qcfs_conversion'}
+source : Literal&#91;"state_dict", "studio_qcfs_conversion"&#93;
     Which checkpoint form was read.
-layer_sizes : list of tuple of int
+layer_sizes : list&#91;tuple&#91;int, int&#93;&#93;
     ``(inputs, outputs)`` of every dense layer, in forward order.
 calibration : str
     What set the ReLU thresholds: ``samples``, ``unit`` scales or
@@ -25878,14 +25885,15 @@ Parameters
 ----------
 n_inputs, n_outputs : int
     Flattened input width and class count.
-hidden : tuple of int
+hidden : tuple&#91;int, ...&#93;
     Hidden widths in order; empty for a direct input-to-output layer.
 steps : int
     QCFS step budget of every activation.
 
 Returns
 -------
-torch.nn.Sequential
+Any
+    ``torch.nn.Sequential``.
     ``Flatten`` then alternating ``Linear`` and QCFS layers, ending in ``Linear``.
 
 ### Function `network_from_checkpoint(payload, *, steps, calibration, max_dense_params)`
@@ -25897,10 +25905,10 @@ payload : object
     What ``torch.load(..., weights_only=True)`` returned.
 steps : int
     Timestep budget for a plain state dict; a Studio checkpoint uses its own.
-calibration : ndarray, optional
+calibration : npt.NDArray&#91;np.float64&#93; | None, default=None
     ``(samples, inputs)`` source-format samples for ReLU threshold calibration
     of a plain state dict.
-max_dense_params : int
+max_dense_params : int, default=20000000
     Largest accepted number of dense weights.
 
 Returns
@@ -25924,7 +25932,7 @@ Parameters
 ----------
 snn : ConvertedSNN
     The network to write.
-path : str or Path
+path : str | Path
     Destination ``.npz`` file; an existing file is replaced.
 
 Returns
@@ -25937,7 +25945,7 @@ Read a network written by :func:`save_converted_network`.
 
 Parameters
 ----------
-path : str or Path
+path : str | Path
     The ``.npz`` file.
 
 Returns
@@ -25959,26 +25967,27 @@ A dense IF stack with deterministic input encoding and replayable state.
 
 Parameters
 ----------
-weights : sequence of array_like
+weights : Sequence&#91;npt.ArrayLike&#93;
     Output-by-input matrices. Constructor inputs are copied to float64.
-biases : sequence of array_like or None
+biases : Sequence&#91;npt.ArrayLike | None&#93;
     Constant per-step currents in each layer's normalized threshold units.
-thresholds : sequence of float
+thresholds : Sequence&#91;float&#93;
     Positive finite thresholds, one per layer.
 T : int
     Positive timestep budget, at most ``2**53`` for exact count arithmetic.
-initial_membrane_fraction : float
+initial_membrane_fraction : float, default=0.0
     Default IF membrane preload in threshold units; QCFS uses ``0.5``.
-output_scale : float
+output_scale : float, default=1.0
     Positive finite source activation units per unit of decoded rate.
-output_mode : {'spikes', 'linear'}
+output_mode : OutputMode, default="spikes"
+    One of "spikes", "linear".
     IF spike-count output or integrated signed linear readout. A linear
     final layer has no threshold/reset events and starts at zero.
-max_working_bytes : int
+max_working_bytes : int, default=DEFAULT_WORKING_BYTES
     Numeric buffer budget for constructor coefficient snapshots. Runtime
     calls accept their own budget; each defaults to 256 MiB.
 
-layer_membrane_fractions : sequence of float, optional
+layer_membrane_fractions : Sequence&#91;float&#93; | None, default=None
     Per-layer preloads for mixed activation routes. None uses the global
     fraction; the final linear integrator always starts at zero.
 
@@ -26011,7 +26020,7 @@ Run the actual bundled comparison with the current interpreter and explicit owne
 
 Parameters
 ----------
-argv : sequence of str or None
+argv : Sequence&#91;str&#93; | None, default=None
     Comparison arguments; None reads the actual command line.
 
 Returns
@@ -26080,7 +26089,7 @@ Resolve host-matched measured native ordering without importing any native runti
 
 Returns
 -------
-tuple of str
+tuple&#91;str, ...&#93;
     Native providers ordered by full-response warm latency; NumPy stays the floor.
 
 Raises
@@ -26111,12 +26120,12 @@ Require all five bit-matched corpora and derive ordering from actual raw warm sa
 
 Parameters
 ----------
-record : dict
+record : dict&#91;str, Any&#93;
     Parsed comparison after schema, runtime, source and artifact admission.
 
 Returns
 -------
-tuple of str
+tuple&#91;str, ...&#93;
     Native runtimes sorted by equal-weight geometric mean warm call latency.
 
 Raises
@@ -26135,9 +26144,9 @@ Parameters
 ----------
 parameters : IFParameters
     Owned finite coefficients and response semantics.
-inputs : array_like
+inputs : npt.ArrayLike
     Explicit replay frames.
-initial_state : sequence of array_like or None
+initial_state : Sequence&#91;npt.ArrayLike&#93; | None
     Optional continuation states copied before execution.
 trace : bool
     Retain complete post-step state/event trajectories.
@@ -26145,7 +26154,8 @@ binary_inputs : bool
     Require exact zero/one events when True.
 max_working_bytes : int
     Positive numeric replay buffer limit.
-backend : {'auto', 'numpy', 'rust', 'go', 'mojo', 'julia'}
+backend : ReplayBackend
+    One of "auto", "numpy", "rust", "go", "mojo", "julia".
     Auto uses a validated configured comparison, or the static native order, before NumPy.
 
 Returns
@@ -26165,13 +26175,14 @@ Name the runtime a replay request executes on, without loading it.
 
 Parameters
 ----------
-backend : {'auto', 'numpy', 'rust', 'go', 'mojo', 'julia'}
+backend : ReplayBackend
+    One of "auto", "numpy", "rust", "go", "mojo", "julia".
     Auto orders configured native providers by a validated optional comparison;
     without one, Rust then Go then Mojo then Julia. NumPy always uses the floor.
 
 Returns
 -------
-{'numpy', 'rust', 'go', 'mojo', 'julia'}
+Literal&#91;"numpy", "rust", "go", "mojo", "julia"&#93;
     The explicit name, or the provider auto resolves to under the current
     configuration. Requesting that name explicitly selects the same runtime.
 
@@ -26187,13 +26198,14 @@ Resolve the requested native runtime, including for empty input batches.
 
 Parameters
 ----------
-backend : {'auto', 'numpy', 'rust', 'go', 'mojo', 'julia'}
+backend : ReplayBackend
+    One of "auto", "numpy", "rust", "go", "mojo", "julia".
     Auto orders configured native providers by a validated optional comparison;
     without one, Rust then Go then Mojo then Julia. NumPy always uses the floor.
 
 Returns
 -------
-NativeAPI or None
+NativeAPI | None
     Loaded native ownership API or the selected NumPy floor.
 
 Raises
@@ -26214,23 +26226,24 @@ Parameters
 ----------
 parameters : IFParameters
     Owned and validated dense coefficients.
-x : array_like
+x : npt.ArrayLike
     Finite input vector or batch in the unit interval.
 steps : int
     Positive timestep budget, at most 2**53.
-input_mode : {'poisson', 'constant'}
+input_mode : Literal&#91;"poisson", "constant"&#93;
     Bernoulli events or direct bounded currents.
 seed : int
     Unsigned 32-bit MT19937 seed.
 max_working_bytes : int
     Positive numeric buffer budget, checked before encoding allocation.
 
-backend : {"auto", "numpy", "rust", "go", "mojo", "julia"}
+backend : ReplayBackend
+    One of "auto", "numpy", "rust", "go", "mojo", "julia".
     Replay runtime selected once for the complete encoded call, including empty batches.
 
 Returns
 -------
-ndarray
+FloatArray
     Accumulated output with the original vector/batch shape.
 
 Raises
@@ -26251,9 +26264,9 @@ Parameters
 ----------
 parameters : IFParameters
     Checked owned finite dense coefficients and final response mode.
-inputs : array_like
+inputs : npt.ArrayLike
     Explicit time/batch/input bounded currents or binary events.
-initial_state : sequence of array_like or None
+initial_state : Sequence&#91;npt.ArrayLike&#93; | None
     Finite batch/output state per layer; None selects admitted preloads.
 trace : bool
     Include complete trace storage in the numeric reservation.
@@ -26264,7 +26277,7 @@ max_working_bytes : int
 
 Returns
 -------
-tuple
+tuple&#91;FloatArray, list&#91;FloatArray&#93;&#93;
     Owned contiguous float64 frames and independently owned initial states.
 
 Raises
@@ -26337,12 +26350,12 @@ Admit explicit matching Julia runtime options before importing JuliaCall.
 
 Parameters
 ----------
-user : str
+user : str, default="Julia IF replay"
     Runtime user named in every refusal, such as ``"Julia QCFS"``.
 
 Returns
 -------
-tuple of str
+tuple&#91;str, str&#93;
     Resolved installed executable and locked project paths.
 
 Raises
@@ -26423,9 +26436,9 @@ api : NativeAPI
     Configured ABI-one native library.
 parameters : IFParameters
     Owned validated coefficients; borrowed throughout the native call.
-inputs : array_like
+inputs : npt.ArrayLike
     Explicit time/batch/input unit currents or binary events.
-initial_state : sequence of array_like or None
+initial_state : Sequence&#91;npt.ArrayLike&#93; | None
     Optional independently copied batch/output states.
 trace : bool
     Retain complete state/event trajectories.
@@ -26489,14 +26502,14 @@ Copy real numeric data to owned contiguous float64 storage.
 
 Parameters
 ----------
-values : array_like
+values : npt.ArrayLike
     Boolean, integer or floating input data.
 name : str
     Parameter name included in refusal messages.
 
 Returns
 -------
-ndarray
+FloatArray
     Finite, owned float64 values in C order.
 
 Raises
@@ -26509,21 +26522,22 @@ Validate coupled layer dimensions and freeze independent parameter copies.
 
 Parameters
 ----------
-weights : sequence of array_like
+weights : Sequence&#91;npt.ArrayLike&#93;
     Output-by-input weight matrices, connected in sequence.
-biases : sequence of array_like or None
+biases : Sequence&#91;npt.ArrayLike | None&#93;
     Per-step output currents, one per layer; None denotes absent bias.
-thresholds : sequence of float
+thresholds : Sequence&#91;float&#93;
     Positive finite IF thresholds, one per layer.
 initial_membrane_fraction : float
     Finite default membrane offset in threshold units.
-output_mode : {'spikes', 'linear'}
+output_mode : OutputMode
+    One of "spikes", "linear".
     Final IF spike count or integrated linear readout.
 
-max_working_bytes : int
+max_working_bytes : int, default=DEFAULT_WORKING_BYTES
     Numeric buffer budget checked before owned coefficient copies.
 
-layer_membrane_fractions : sequence of float, optional
+layer_membrane_fractions : Sequence&#91;float&#93; | None, default=None
     Per-layer preloads; None repeats the global membrane fraction.
 
 Returns
@@ -26555,18 +26569,18 @@ Parameters
 ----------
 parameters : IFParameters
     Owned checked coefficients and final response mode.
-inputs : array_like
+inputs : npt.ArrayLike
     Explicit ``(steps, batch, input_neurons)`` frames in ``&#91;0, 1&#93;``.
-initial_state : sequence of array_like, optional
+initial_state : Sequence&#91;npt.ArrayLike&#93; | None, default=None
     Finite ``(batch, output_neurons)`` states, one per layer. Caller-owned
     buffers are copied. Default IF states use the configured membrane shift;
     a linear readout starts from zero.
-trace : bool
+trace : bool, default=False
     Retain each post-step state and every IF event when True.
-binary_inputs : bool
+binary_inputs : bool, default=True
     Require exact zero/one input events. False admits bounded current drive.
 
-max_working_bytes : int
+max_working_bytes : int, default=DEFAULT_WORKING_BYTES
     Numeric buffer reservation checked before copying frames or states.
 
 Returns
@@ -26626,7 +26640,7 @@ Parameters
 ----------
 weights, biases : sequence of ndarray
     Checked connected dense coefficients.
-shape : tuple of int
+shape : tuple&#91;int, int, int&#93;
     Time, batch and input-neuron dimensions.
 trace, linear : bool
     Trace retention and final linear-integrator mode.
@@ -26668,13 +26682,13 @@ classes : int
     Width of the output both networks produce.
 timesteps : int
     The converted network's timestep budget.
-input_mode : {'constant', 'poisson'}
+input_mode : Literal&#91;"constant", "poisson"&#93;
     Declared input encoding of the converted network.
 seed : int
     Poisson seed of the first batch; batch ``k`` uses ``(seed + k) mod 2**32``.
 batch_size : int
     Samples per converted-network call.
-backend : {'numpy', 'rust', 'go', 'mojo', 'julia'}
+backend : Literal&#91;"numpy", "rust", "go", "mojo", "julia"&#93;
     Replay runtime every converted batch executed on.
 source_accuracy : float
     Fraction of samples the source ANN labels correctly.
@@ -26694,7 +26708,7 @@ converted_sha256 : str
     Digest of the converted coefficients and replay semantics.
 data_sha256 : str
     Digest of the evaluated inputs, their shape and their labels.
-numerical_profile : str
+numerical_profile : str, default="dense-if-f64-sequential-v1"
     Arithmetic profile of the converted replay.
 
 - **to_public_dict**()
@@ -26719,7 +26733,7 @@ Digest every parameter and buffer of a PyTorch module.
 
 Parameters
 ----------
-model : torch.nn.Module
+model : Any
     Module whose state is digested in name order.
 
 Returns
@@ -26734,9 +26748,9 @@ Digest evaluated inputs and labels.
 
 Parameters
 ----------
-inputs : ndarray
+inputs : npt.NDArray&#91;np.float64&#93;
     Float64 samples in their source shape.
-labels : ndarray
+labels : npt.NDArray&#91;np.int64&#93;
     Int64 class labels, one per sample.
 
 Returns
@@ -26749,26 +26763,27 @@ Classify labelled samples with a source ANN and its converted SNN and compare.
 
 Parameters
 ----------
-model : torch.nn.Module
+model : Any
     Source network. It runs under ``no_grad`` in inference mode on the
     device and dtype of its first parameter; every module's training flag
     is restored afterwards.
 snn : ConvertedSNN
     The network converted from ``model``.
-inputs : array_like
+inputs : npt.ArrayLike
     ``(samples, *source_shape)`` values in ``&#91;0, 1&#93;``. The converted
     network receives each sample flattened in C order.
-labels : array_like
+labels : npt.ArrayLike
     ``(samples,)`` integer classes in ``&#91;0, classes)``.
-input_mode : {'constant', 'poisson'}
+input_mode : Literal&#91;"constant", "poisson"&#93;, default="constant"
     Declared encoding for the converted network.
-seed : int
+seed : int, default=42
     Unsigned 32-bit Poisson seed of the first batch.
-batch_size : int
+batch_size : int, default=256
     Positive number of samples per call of either network.
-max_working_bytes : int
+max_working_bytes : int, default=DEFAULT_WORKING_BYTES
     Numeric buffer budget of each converted-network call.
-backend : {'auto', 'numpy', 'rust', 'go', 'mojo', 'julia'}
+backend : ReplayBackend, default="auto"
+    One of "auto", "numpy", "rust", "go", "mojo", "julia".
     Replay runtime. Auto is resolved once, and every batch runs on the
     runtime the report names.
 
@@ -26805,7 +26820,7 @@ max_working_bytes : int
 
 Returns
 -------
-GraphModule
+fx.GraphModule
     Runnable inference graph retaining every actual forward invocation.
 
 Raises
@@ -26837,12 +26852,12 @@ the achievable spike rates of an IF neuron over T timesteps.
 
 Parameters
 ----------
-T : int
+T : int, default=8
     Number of simulation timesteps, ``1 <= T <= 2**32 - 1``: the step
     domain every native counterpart shares.
-theta : float
+theta : float, default=1.0
     Firing threshold (default 1.0).
-learn_theta : bool
+learn_theta : bool, default=False
     Make threshold trainable (default False).
 
 - **__init__**(T, theta, learn_theta)
@@ -26861,14 +26876,15 @@ Resolve the requested QCFS runtime; None selects NumPy.
 
 Parameters
 ----------
-backend : {'auto', 'numpy', 'rust', 'go', 'mojo', 'julia'}
+backend : QCFSBackend
+    One of "auto", "numpy", "rust", "go", "mojo", "julia".
     Auto takes the first configured provider of ``QCFS_AUTO_ORDER`` (Mojo,
     Rust, Go, Julia) and otherwise NumPy. An explicit native backend
     requires its configuration; explicit NumPy never reads any.
 
 Returns
 -------
-QCFSNativeAPI or None
+QCFSNativeAPI | None
     Loaded provider, or None for NumPy.
 
 Raises
@@ -26883,18 +26899,19 @@ Quantise activations onto the QCFS rate lattice without PyTorch.
 
 Parameters
 ----------
-x : array_like
+x : npt.ArrayLike
     Real activations of any shape.
-steps : int
+steps : int, default=8
     Simulation steps, ``1 <= steps <= 2**32 - 1``.
-theta : float
+theta : float, default=1.0
     Finite positive firing threshold.
-backend : {'auto', 'numpy', 'rust', 'go', 'mojo', 'julia'}
+backend : QCFSBackend, default="auto"
+    One of "auto", "numpy", "rust", "go", "mojo", "julia".
     Runtime selection; see ``select_qcfs_native``.
 
 Returns
 -------
-numpy.ndarray
+FloatArray
     float64 ``floor(clip(x * T / theta + 0.5, 0, T)) * theta / T`` with the
     shape of ``x``; infinities saturate and NaN stays NaN.
 
@@ -26914,16 +26931,17 @@ Parameters
 ----------
 x, upstream : array_like
     Real activations and upstream gradients of one shape.
-steps : int
+steps : int, default=8
     Simulation steps, ``1 <= steps <= 2**32 - 1``.
-theta : float
+theta : float, default=1.0
     Finite positive firing threshold.
-backend : {'auto', 'numpy', 'rust', 'go', 'mojo', 'julia'}
+backend : QCFSBackend, default="auto"
+    One of "auto", "numpy", "rust", "go", "mojo", "julia".
     Runtime selection; see ``select_qcfs_native``.
 
 Returns
 -------
-tuple of numpy.ndarray
+tuple&#91;FloatArray, FloatArray&#93;
     Input derivative and each element's threshold derivative, as
     ``QCFSActivation`` autograd yields for a one-element batch; summing the
     second array gives a shared threshold's gradient up to summation order.
@@ -26953,7 +26971,7 @@ theta : float
 
 Returns
 -------
-tuple of (int, float)
+tuple&#91;int, float&#93;
     The admitted step count and threshold.
 
 Raises
@@ -26966,14 +26984,14 @@ Copy real activations into one contiguous float64 array.
 
 Parameters
 ----------
-values : array_like
+values : npt.ArrayLike
     Real integer or floating activations of any shape.
 name : str
     Argument name used in the refusal message.
 
 Returns
 -------
-numpy.ndarray
+FloatArray
     C-contiguous float64 copy with the input shape.
 
 Raises
@@ -26986,14 +27004,14 @@ Quantise admitted activations onto the shifted clipped rate lattice.
 
 Parameters
 ----------
-x : numpy.ndarray
+x : FloatArray
     Contiguous float64 activations.
 steps, theta : int, float
     Admitted step count and threshold.
 
 Returns
 -------
-numpy.ndarray
+FloatArray
     ``floor(clip(x * T / theta + 0.5, 0, T)) * theta / T``; NaN stays NaN.
 
 ### Function `reference_backward(x, upstream, steps, theta)`
@@ -27008,7 +27026,7 @@ steps, theta : int, float
 
 Returns
 -------
-tuple of numpy.ndarray
+tuple&#91;FloatArray, FloatArray&#93;
     Input derivative (upstream on the open interior ``0 < s < T``, zero
     elsewhere) and each element's threshold contribution
     ``upstream * floor(c) / T`` plus, on the interior, ``-upstream * x / theta``
@@ -27113,14 +27131,14 @@ Parameters
 ----------
 plan : SourcePlan
     Independent source graph and actual activation metadata.
-data : Tensor
+data : torch.Tensor
     Nonempty finite source-format calibration input.
 percentile : float
     Finite percentile in the closed interval zero to one hundred.
 
 Returns
 -------
-dict of str to float
+dict&#91;str, float&#93;
     Positive scales indexed by actual activation node name.
 
 Raises
@@ -27185,9 +27203,9 @@ Attributes
 ----------
 index : int
     Zero-based layer position.
-drive : {'analog', 'spikes'}
+drive : Literal&#91;"analog", "spikes"&#93;
     What the layer integrates; only a spike-driven layer's replay is exact.
-readout : {'spiking', 'linear'}
+readout : Literal&#91;"spiking", "linear"&#93;
     Whether the layer fires or integrates its current as the readout.
 scale_exponent : int
     ``e`` of the scale ``2**e`` applied to the layer's normalised values.
@@ -27196,7 +27214,7 @@ threshold_code : int
 measured_peak : float
     Largest pre-reset membrane magnitude on the calibration samples, in
     normalised threshold units.
-headroom_bits : float or None
+headroom_bits : float | None
     ``log2`` of the representable maximum over the scaled peak; ``None``
     when the membrane never moved.
 weights : int
@@ -27220,14 +27238,14 @@ Attributes
 ----------
 schema_version : str
     ``sc-neurocore.conversion-target-report.v1``.
-profile : dict
+profile : dict&#91;str, Any&#93;
     The target profile's identity and numeric format.
 compatible : bool
     Every layer fits with a threshold of at least one grid step and no
     measured overflow.
-refusals : list of str
+refusals : list&#91;str&#93;
     Why the network is not compatible; empty when it is.
-layers : list of LayerCalibration
+layers : list&#91;LayerCalibration&#93;
     One entry per layer.
 samples, timesteps : int
     Calibration samples and the network's timestep budget.
@@ -27261,16 +27279,17 @@ snn : ConvertedSNN
     Converted network in normalised threshold units.
 profile : HardwareProfile
     Target format from :mod:`sc_neurocore.compiler.platforms`.
-inputs : array_like
+inputs : npt.ArrayLike
     ``(samples, input_neurons)`` calibration values in ``&#91;0, 1&#93;``, driven as
     constant currents for the network's timestep budget.
-labels : array_like, optional
+labels : npt.ArrayLike | None, default=None
     ``(samples,)`` integer classes; accuracies are reported when given.
-batch_size : int
+batch_size : int, default=256
     Positive samples per replay.
-max_working_bytes : int
+max_working_bytes : int, default=DEFAULT_WORKING_BYTES
     Numeric buffer budget of each replay chunk.
-backend : {'auto', 'numpy', 'rust', 'go', 'mojo', 'julia'}
+backend : ReplayBackend, default="auto"
+    One of "auto", "numpy", "rust", "go", "mojo", "julia".
     Replay runtime, resolved once and named in the report.
 
 Returns
@@ -27367,29 +27386,39 @@ preserve the dense C-order sequence and float32 per-input reductions.
 
 Parameters
 ----------
-inputs : (N,) float array, values in &#91;-1, 1&#93;
-weights : (M, N) float array, values in &#91;-1, 1&#93;
-L : int, bitstream length
-seed : int
+inputs : np.ndarray&#91;Any, Any&#93;
+    Shape (N,), values in &#91;-1, 1&#93;.
+weights : np.ndarray&#91;Any, Any&#93;
+    Shape (M, N), values in &#91;-1, 1&#93;.
+L : int
+    Length of the bitstreams.
+seed : int, default=42
 
 Returns
 -------
-(M,) float array, dot product results (sum of N bipolar products)
+FloatArray
+    Shape (M,), the dot products, each a sum of N bipolar products.
 
 ### Function `bipolar_sc_layer(inputs, weights, bias, L, seed, activation)`
 Single SC layer: bipolar MAC + optional bias + activation.
 
 Parameters
 ----------
-inputs : (N,) float, normalised to &#91;-1, 1&#93;
-weights : (M, N) float, normalised to &#91;-1, 1&#93;
-bias : (M,) float or None
-L : bitstream length
-activation : "relu", "none", or "tanh"
+inputs : np.ndarray&#91;Any, Any&#93;
+    Shape (N,), normalised to &#91;-1, 1&#93;.
+weights : np.ndarray&#91;Any, Any&#93;
+    Shape (M, N), normalised to &#91;-1, 1&#93;.
+bias : np.ndarray&#91;Any, Any&#93; | None
+    Shape (M,) or None.
+L : int
+    Length of the bitstreams.
+activation : str, default="relu"
+    One of "relu", "none", "tanh".
 
 Returns
 -------
-(M,) float, layer output in &#91;-1, 1&#93;
+FloatArray
+    Shape (M,), the output of the layer in &#91;-1, 1&#93;.
 
 ### Function `float_to_bipolar_weights(weight_tensor)`
 Normalise float weights to &#91;-1, 1&#93; for bipolar SC.
@@ -27409,18 +27438,18 @@ value becomes 0 or 1 through a cast.
 
 Parameters
 ----------
-bits : array-like
+bits : Any
     Candidate bits in any boolean, integer or real container.
 name : str
     Name of the caller's argument, used in every refusal.
-one_dimensional : bool, default False
+one_dimensional : bool, default=False
     Require exactly one dimension. When false, any shape is admitted.
-allow_empty : bool, default False
+allow_empty : bool, default=False
     Admit an array without elements.
 
 Returns
 -------
-numpy.ndarray of uint8
+UInt8Array
     A new array of the same shape holding 0 and 1. The input is never
     written to and never returned itself.
 
@@ -27540,7 +27569,7 @@ Parameters
 ----------
 bits_a, bits_b : array-like of {0, 1}
     Equal-length observed SC bitstreams.
-bias_threshold : float, optional
+bias_threshold : float, default=0.01
     Absolute predicted-bias magnitude above which the pair is flagged
     (default ``0.01``). Must be non-negative.
 
@@ -27809,7 +27838,7 @@ sets relate to each other.
 
 Parameters
 ----------
-points : sequence of float
+points : Sequence&#91;float&#93;
     The comparator points actually used, in any order, each in
     :math:`&#91;0, 1)`.
 
@@ -27904,7 +27933,7 @@ value : float
     (bipolar).
 target_std : float
     Target standard error :math:`\sigma > 0`.
-bipolar : bool, optional
+bipolar : bool, default=False
     Interpret ``value`` in the bipolar domain (default ``False``).
 
 Returns
@@ -27922,7 +27951,7 @@ value : float
     (bipolar).
 length : int
     Bitstream length :math:`N` (positive).
-bipolar : bool, optional
+bipolar : bool, default=False
     Interpret ``value`` in the bipolar domain (default ``False``).
 
 Returns
@@ -28026,15 +28055,15 @@ and conversion verification.
 
 Parameters
 ----------
-directory
+directory : Path
     Projection directory published by the verified Bridge command.
-expected_receipt_digest
+expected_receipt_digest : str
     Raw SHA-256 of projection.json from the trusted producer.
-limits
+limits : DvsProjectionLimits
     Bounds for the receipt, all input bytes and an individual file.
-scratch
+scratch : Path
     Existing private parent for each verified NPY snapshot.
-backend
+backend : DvsBackend, default="auto"
     Dense camera backend selected with the standard SC-NeuroCore rules.
 
 Returns
@@ -28076,11 +28105,11 @@ authenticate the upstream recording or select a trust registry.
 
 Parameters
 ----------
-raw
+raw : bytes
     Complete physical projection receipt.
-expected_digest
+expected_digest : str
     Independently selected raw SHA-256 with the sha256 prefix.
-limits
+limits : DvsProjectionLimits
     Maximum receipt size and the physical file inventory bounds.
 
 Returns
@@ -28108,13 +28137,13 @@ before time zero is refused rather than clipped.
 
 Attributes
 ----------
-dt_ms:
+dt_ms : float
     Step length in milliseconds.
-n_steps:
+n_steps : int
     Number of steps in the window.
 width, height:
     Sensor geometry in pixels.
-polarity:
+polarity : Literal&#91;"separate", "merge"&#93;, default="separate"
     ``"separate"`` or ``"merge"``.
 
 - **__post_init__**()
@@ -28133,12 +28162,12 @@ Encode per-step firing probabilities as seeded Bernoulli spike trains.
 
 Attributes
 ----------
-n_steps:
+n_steps : int
     Number of steps.
-dt_ms:
+dt_ms : float, default=1.0
     Step length; the probability per step is ``rate * dt_ms``, clipped
     to ``&#91;0, 1&#93;``.
-seed:
+seed : int, default=0
     Generator seed; the same seed and input give the same spikes.
 
 - **__post_init__**()
@@ -28155,9 +28184,9 @@ Encode values in ``&#91;0, 1&#93;`` as one spike each, larger values earlier.
 
 Attributes
 ----------
-n_steps:
+n_steps : int
     Number of steps.
-tau:
+tau : float, default=5.0
     The spike of value ``v`` falls in step ``int(tau * (1 - v))``,
     limited to the window.
 
@@ -28175,13 +28204,14 @@ Rebuild the encoder a declaration describes.
 
 Parameters
 ----------
-declaration:
+declaration : dict&#91;str, Any&#93;
     A declaration as :meth:`EventBinning.declaration` and its siblings
     return it.
 
 Returns
 -------
-EventBinning or PoissonRates or FirstSpikeLatency
+InputEncoder
+    ``EventBinning`` or ``PoissonRates`` or ``FirstSpikeLatency``.
     The encoder; its own declaration equals the one given.
 
 Raises
@@ -28199,18 +28229,20 @@ Convert firing-rate array to Poisson spike trains.
 
 Parameters
 ----------
-rates : array_like, shape (N,)
+rates : npt.ArrayLike
+    Shape (N,).
     Firing probabilities per timestep, clipped to &#91;0, 1&#93;.
 T : int
     Number of timesteps.
-dt_ms : float
+dt_ms : float, default=1.0
     Timestep duration in ms (scales rates linearly).
-seed : int or None
+seed : int | None, default=None
     RNG seed for reproducibility.
 
 Returns
 -------
-spikes : ndarray, shape (T, N), dtype bool
+spikes : np.ndarray&#91;Any, Any&#93;
+    Shape (T, N), dtype bool.
 
 ### Function `latency_encode(values, T, tau, strict)`
 Convert normalised values in &#91;0, 1&#93; to first-spike-time trains.
@@ -28219,13 +28251,14 @@ Higher values spike earlier. Each neuron fires exactly once.
 
 Parameters
 ----------
-values : array_like, shape (N,)
+values : npt.ArrayLike
+    Shape (N,).
     Input values, expected in ``&#91;0, 1&#93;``.
 T : int
     Number of timesteps.
-tau : float
+tau : float, default=5.0
     Time constant controlling the spike-time spread.
-strict : bool
+strict : bool, default=True
     If True (default), raise ``ValueError`` when any value lies
     outside ``&#91;0, 1&#93;``. If False, silently clip the resulting
     spike times to ``&#91;0, T-1&#93;`` (the legacy behaviour). The
@@ -28236,7 +28269,8 @@ strict : bool
 
 Returns
 -------
-spikes : ndarray, shape (T, N), dtype bool
+spikes : np.ndarray&#91;Any, Any&#93;
+    Shape (T, N), dtype bool.
 
 Raises
 ------
@@ -28254,17 +28288,17 @@ Read a manifest sample as spatial events with millisecond timestamps.
 
 Parameters
 ----------
-root:
+root : Path
     Operator dataset root whose manifest has already been verified.
-dataset:
+dataset : str
     ``nmnist``, ``shd`` or ``dvs_cifar10``.
-sample:
+sample : SampleRecord
     Sample location in that verified manifest. SHD selects a recording
     inside its HDF5 file; camera datasets use one file per recording.
 
 Returns
 -------
-numpy.ndarray
+np.ndarray&#91;Any, Any&#93;
     Events with columns ``x, y, polarity, t_ms``. Auditory channels use
     ``x=channel, y=0, polarity=0``; seconds are converted to milliseconds.
 
@@ -28570,17 +28604,17 @@ Which samples of a manifest go to which split, by whole groups.
 
 Attributes
 ----------
-manifest_digest:
+manifest_digest : str
     Digest of the manifest the positions refer to.
-source_split:
+source_split : str
     The published split that was divided.
-seed:
+seed : int
     Seed of the group order.
-fractions:
+fractions : tuple&#91;tuple&#91;str, float&#93;, ...&#93;
     Requested share of samples per split, in declaration order.
-assignment:
+assignment : Mapping&#91;str, tuple&#91;int, ...&#93;&#93;
     Split name to the positions of its samples in ``manifest.samples``.
-groups:
+groups : Mapping&#91;str, tuple&#91;str, ...&#93;&#93;
     Split name to the groups it holds.
 
 - **to_dict**()
@@ -28597,14 +28631,14 @@ therefore met as closely as whole groups allow, never by cutting a group.
 
 Parameters
 ----------
-manifest:
+manifest : EventDatasetManifest
     The dataset manifest.
-fractions:
+fractions : Mapping&#91;str, float&#93;
     Share of the source split's samples per new split; positive, summing
     to one.
-source_split:
+source_split : str, default="train"
     The published split to divide; other published splits are untouched.
-seed:
+seed : int, default=0
     Seed of the group order.
 
 Returns
@@ -28623,14 +28657,14 @@ Return the groups that have samples in more than one split of a plan.
 
 Parameters
 ----------
-manifest:
+manifest : EventDatasetManifest
     The manifest the plan was drawn from.
-plan:
+plan : SplitPlan
     The plan to check.
 
 Returns
 -------
-tuple of str
+tuple&#91;str, ...&#93;
     Leaked groups, sorted; empty for a sound plan.
 
 Raises
@@ -28643,12 +28677,12 @@ Report groups that the publisher's own splits share.
 
 Parameters
 ----------
-manifest:
+manifest : EventDatasetManifest
     The dataset manifest.
 
 Returns
 -------
-dict
+dict&#91;str, tuple&#91;str, ...&#93;&#93;
     Each shared group to the published splits it appears in; empty when
     the published splits keep every group apart.
 
@@ -28660,7 +28694,7 @@ manifest with :func:`validate_split_plan` before training on it.
 
 Parameters
 ----------
-data:
+data : Mapping&#91;str, Any&#93;
     The parsed JSON.
 
 Returns
@@ -28679,9 +28713,9 @@ Check a complete split's sample and group custody before training.
 
 Parameters
 ----------
-manifest:
+manifest : EventDatasetManifest
     Manifest whose source split is being divided.
-plan:
+plan : SplitPlan
     Imported or generated plan. Every source sample must occur once,
     every part must be non-empty, and declared groups must match samples.
 
@@ -28721,7 +28755,8 @@ Summary of spike differences between two traces.
 
 Returns
 -------
-dict with keys:
+dict&#91;str, Any&#93;
+    With the keys:
     total_mismatches: int
     mismatch_rate: float (fraction of timestep*neuron pairs)
     first_divergence: DivergencePoint or None
@@ -28740,12 +28775,12 @@ neuron_id : int
     Target neuron.
 timestep : int
     Timestep of the spike to explain.
-max_depth : int
+max_depth : int, default=10
     Maximum backward steps to trace.
 
 Returns
 -------
-list of CausalEvent
+list&#91;CausalEvent&#93;
     Causal chain from target backward to inputs.
 
 ---
@@ -28757,19 +28792,19 @@ Single telemetry sample from an FPGA or simulator.
 
 Attributes
 ----------
-timestamp : int
+timestamp : int, default=0
     Sample time, in the source's unit.
-layer_id : str
+layer_id : str, default=""
     Layer of the neuron.
-neuron_id : int
+neuron_id : int, default=0
     Neuron index.
-correlation : float
+correlation : float, default=0.0
     Stochastic-computing correlation reported with the sample.
-popcount : int
+popcount : int, default=0
     Ones counted in the sample's bitstream.
-precision : float
+precision : float, default=0.0
     Precision reported with the sample.
-sequence : int
+sequence : int, default=0
     Sequence number of the sample.
 
 
@@ -28780,7 +28815,7 @@ Lock-protected overwrite-on-full. Mirrors Go RingBuffer.
 
 Parameters
 ----------
-capacity : int
+capacity : int, default=1024
     Number of events kept; values below 1 become 1.
 
 - **__init__**(capacity)
@@ -28817,11 +28852,11 @@ Threshold-based alerting for precision/correlation bounds.
 
 Attributes
 ----------
-min_precision : float
+min_precision : float, default=0.9
     Precision below which an event violates the budget.
-max_correlation : float
+max_correlation : float, default=0.2
     Correlation above which an event violates the budget.
-violations : int
+violations : int, default=0
     Violating events counted so far.
 
 - **check**(evt)
@@ -28832,7 +28867,7 @@ Sliding window for correlation values.
 
 Parameters
 ----------
-size : int
+size : int, default=128
     Number of values kept; values below 1 become 1.
 
 - **__init__**(size)
@@ -28850,11 +28885,11 @@ Exponential moving average of precision.
 
 Attributes
 ----------
-alpha : float
+alpha : float, default=0.05
     Weight of the newest value.
-ema : float
+ema : float, default=0.0
     The average; the first value itself after the first update.
-count : int
+count : int, default=0
     Updates so far.
 
 - **update**(precision)
@@ -28865,11 +28900,11 @@ Selects events matching criteria.
 
 Attributes
 ----------
-layer_id : str
+layer_id : str, default=""
     Layer an event must belong to; empty matches every layer.
 min_neuron, max_neuron : int
     Inclusive neuron range, used only when ``has_neuron`` is set.
-has_neuron : bool
+has_neuron : bool, default=False
     Whether the neuron range applies.
 
 - **match**(evt)
@@ -28880,15 +28915,15 @@ Conditional breakpoint for debugger.
 
 Attributes
 ----------
-min_correlation : float
+min_correlation : float, default=0.0
     A correlation at or above it fires the trigger; 0 disables this test. It must be
     finite and not negative: a negative value is refused, not taken as a disabled test.
-max_precision : float
+max_precision : float, default=0.0
     A precision at or below it fires the trigger; 0 disables this test. It must be
     finite and not negative, as ``min_correlation``.
-layer_id : str
+layer_id : str, default=""
     Layer the trigger watches; empty watches every layer.
-armed : bool
+armed : bool, default=True
     Whether the trigger fires at all.
 
 Notes
@@ -28938,13 +28973,13 @@ Debugger health snapshot.
 
 Attributes
 ----------
-status : str
+status : str, default="healthy"
     ``"healthy"`` or ``"buffer_pressure"``.
-events_per_sec : float
+events_per_sec : float, default=0.0
     Events received per second of uptime.
-buffer_usage : float
+buffer_usage : float, default=0.0
     Fraction of the ring buffer filled, from 0 to 1.
-clients_active : int
+clients_active : int, default=0
     Connected clients, as given.
 
 
@@ -28969,7 +29004,7 @@ buffer_head : int
     The ring buffer's head counter.
 buffer_capacity : int
     The ring buffer's capacity; 0 gives a usage of 0.
-clients_active : int
+clients_active : int, default=0
     Connected clients.
 
 Returns
@@ -29016,19 +29051,19 @@ Manage the background execution of the Go HIL debugger service.
 
 Attributes
 ----------
-port : int
+port : int, default=8081
     TCP port on which the HIL debugger listens (default ``8081``).
-host : str or None
+host : str | None, default=None
     Optional bind host override forwarded as ``HIL_HOST``. When ``None``,
     the binary binds ``127.0.0.1`` unless ``HIL_HOST`` is set in the
     environment.
-token : str or None
+token : str | None, default=field(default=None, repr=False)
     Optional bearer token forwarded as ``HIL_TOKEN`` (omitted from
     ``repr``). Required by the Go binary whenever the bind host is not a
     loopback address.
-allowed_origins : tuple of str or str or None
+allowed_origins : tuple&#91;str, ...&#93; | str | None, default=None
     Optional extra browser origins forwarded as ``HIL_ALLOWED_ORIGINS``.
-ready_timeout : float
+ready_timeout : float, default=field(default=30.0, kw_only=True)
     Seconds that the started server has to answer ``GET /health`` (default ``30``).
 
 - **__post_init__**()
@@ -29052,16 +29087,16 @@ same operator who runs the build.
 
 Parameters
 ----------
-source_env : mapping of str to str, optional
+source_env : Mapping&#91;str, str&#93; | None, default=None
     Source environment to select from. Defaults to ``os.environ``.
-platform : str, optional
+platform : str | None, default=None
     Platform identifier (for example ``"linux"`` or ``"win32"``). Names
     match case-insensitively on ``"win32"``, as Windows environment names
     do, and exactly elsewhere. Defaults to ``sys.platform``.
 
 Returns
 -------
-dict of str to str
+dict&#91;str, str&#93;
     The allowlisted subset of ``source_env``, with names as given there.
 
 ### Function `build_hil_server_env(port, *, host, token, allowed_origins, source_env, platform)`
@@ -29077,28 +29112,28 @@ Parameters
 ----------
 port : int
     TCP port written to ``HIL_PORT`` (must be in ``1..65535``).
-host : str, optional
+host : str | None, default=None
     Bind host override for ``HIL_HOST``. When omitted, a non-empty
     ``HIL_HOST`` in ``source_env`` is forwarded; an empty string suppresses
     it so the binary binds its loopback default.
-token : str, optional
+token : str | None, default=None
     Bearer token override for ``HIL_TOKEN``. When omitted, a non-empty
     ``HIL_TOKEN`` in ``source_env`` is forwarded; an empty string
     suppresses it.
-allowed_origins : sequence of str or str, optional
+allowed_origins : Sequence&#91;str&#93; | str | None, default=None
     Browser origin allowlist for ``HIL_ALLOWED_ORIGINS``. Sequences are
     trimmed and comma-joined; when omitted, a non-empty
     ``HIL_ALLOWED_ORIGINS`` in ``source_env`` is forwarded.
-source_env : mapping of str to str, optional
+source_env : Mapping&#91;str, str&#93; | None, default=None
     Source environment used for optional ``HIL_*`` variables and Windows
     ``SYSTEMROOT``. Defaults to ``os.environ``.
-platform : str, optional
+platform : str | None, default=None
     Platform identifier (for example ``"linux"`` or ``"win32"``). Defaults
     to ``sys.platform``.
 
 Returns
 -------
-dict of str to str
+dict&#91;str, str&#93;
     Minimal child environment containing ``HIL_PORT`` and any explicitly
     selected ``HIL_*`` (and Windows ``SYSTEMROOT``) variables.
 
@@ -29118,10 +29153,10 @@ removed.
 
 Parameters
 ----------
-host : str, optional
+host : str | None, default=None
     Explicit bind host configured on :class:`HILServerDaemon`. When
     ``None``, ``HIL_HOST`` from ``source_env`` is consulted.
-source_env : mapping of str to str, optional
+source_env : Mapping&#91;str, str&#93; | None, default=None
     Environment mapping consulted when ``host`` is ``None``. Defaults to
     ``os.environ``.
 
@@ -29179,15 +29214,15 @@ Attributes
 ----------
 transport_type : TransportType
     The source.
-port : str
+port : str, default=""
     Port name for a serial or JTAG link.
-baud_rate : int
+baud_rate : int, default=115200
     Serial speed.
-dma_base_addr : int
+dma_base_addr : int, default=1073741824
     Base address of a DMA region.
-dma_length : int
+dma_length : int, default=4096
     Length of the DMA region in bytes.
-timeout_ms : int
+timeout_ms : int, default=100
     Read timeout in milliseconds.
 
 Notes
@@ -29208,9 +29243,9 @@ Attributes
 ----------
 config : TransportConfig
     The backend's configuration.
-is_connected : bool
+is_connected : bool, default=False
     Whether :meth:`connect` has been called since the last disconnect.
-bytes_received : int
+bytes_received : int, default=0
     Bytes produced by simulated reads.
 
 - **connect**()
@@ -29231,9 +29266,9 @@ layer_id : int
     Layer of the sample.
 neuron_id : int
     Neuron of the sample.
-words : numpy.ndarray
+words : np.ndarray&#91;Any, Any&#93;
     The bitstream packed in 32-bit words.
-sample_index : int
+sample_index : int, default=0
     Position of the sample in its session.
 
 - **bit_length**()
@@ -29250,7 +29285,7 @@ Windowed statistics from recent samples.
 
 Attributes
 ----------
-window_size : int
+window_size : int, default=64
     Number of most recent samples kept.
 densities, popcounts, effective_bits, timestamps : collections.deque
     The kept samples' values, oldest first; rebuilt with
@@ -29278,9 +29313,9 @@ Real-time SC bitstream analyser with per-layer windows.
 
 Parameters
 ----------
-num_layers : int
+num_layers : int, default=1
     Layers whose windows exist from the start.
-window_size : int
+window_size : int, default=64
     Window size of those layers.
 
 Attributes
@@ -29310,9 +29345,9 @@ layer_id : int
     The layer.
 expected_density : float
     The golden model's density.
-tolerance : float
+tolerance : float, default=0.05
     Largest accepted absolute difference.
-history : list of float
+history : List&#91;float&#93;, default=field(default_factory=list)
     Every checked density, never trimmed.
 
 - **check**(measured_density)
@@ -29343,11 +29378,11 @@ Attributes
 ----------
 trigger_type : TriggerType
     What is tested.
-threshold : float
+threshold : float, default=0.5
     The density limit of the density triggers.
-layer_id : int
+layer_id : int, default=0
     Only samples of this layer are tested.
-enabled : bool
+enabled : bool, default=True
     Whether the trigger is tested.
 
 
@@ -29401,13 +29436,13 @@ transport : TransportBackend
     Where samples come from.
 analyzer : LiveAnalyzer
     Where samples are analysed.
-triggers : TriggerEngine
+triggers : TriggerEngine, default=field(default_factory=TriggerEngine)
     The capture triggers.
-error_budgets : dict of int to LayerErrorBudget
+error_budgets : Dict&#91;int, LayerErrorBudget&#93;, default=field(default_factory=dict)
     One budget per tracked layer.
-is_running : bool
+is_running : bool, default=False
     Whether the session has started and not stopped.
-sample_count : int
+sample_count : int, default=0
     Samples captured.
 
 - **start**()
@@ -29469,15 +29504,19 @@ n_neurons : int
     Total neurons across all populations.
 n_steps : int
     Number of simulation timesteps.
-spikes : ndarray of shape (n_steps, n_neurons)
+spikes : np.ndarray&#91;Any, Any&#93;
+    Shape (n_steps, n_neurons).
     Binary spike matrix.
-voltages : ndarray of shape (n_steps, n_neurons)
+voltages : np.ndarray&#91;Any, Any&#93;
+    Shape (n_steps, n_neurons).
     Membrane voltages.
-currents : ndarray of shape (n_steps, n_neurons)
+currents : np.ndarray&#91;Any, Any&#93;
+    Shape (n_steps, n_neurons).
     Input currents.
-population_labels : list of str
+population_labels : list&#91;str&#93;, default=field(default_factory=list)
     Population names.
-population_ranges : list of (start, end)
+population_ranges : list&#91;tuple&#91;int, int&#93;&#93;, default=field(default_factory=list)
+    First and last neuron of each population.
     Neuron index ranges per population.
 
 - **spike_count**()
@@ -29614,22 +29653,22 @@ Attributes
 ----------
 virtual_time_ns : int
     Virtual time of the event in nanoseconds.
-priority : int
+priority : int, default=field(compare=True, default=0)
     Tie-breaker between events of the same virtual time.
-event_type : EventType
+event_type : EventType, default=field(compare=False, default=EventType.SPIKE)
     What the event is.
 source_node, target_node : int
     Sending and receiving node; -1 as source marks the physical world or a
     global barrier.
-payload : dict
+payload : Dict&#91;str, Any&#93;, default=field(compare=False, default_factory=dict)
     Event data, for example the neuron id of a sensor event.
-lamport_ts : int
+lamport_ts : int, default=field(compare=False, default=0)
     Lamport timestamp the event carries.
-vector_ts : numpy.ndarray or None
+vector_ts : Optional&#91;np.ndarray&#91;Any, Any&#93;&#93;, default=field(compare=False, default=None)
     Vector timestamp the event carries, if any.
-cancelled : bool
+cancelled : bool, default=field(compare=False, default=False)
     A cancelled event is dequeued without being processed.
-event_id : int
+event_id : int, default=field(compare=False, default=-1)
     Identity of the event; the engine numbers events injected with -1. An
     anti-message names the event it cancels by this id in its payload.
 
@@ -29647,15 +29686,15 @@ node_id : int
     Node whose state was saved.
 neuron_state, synapse_state : numpy.ndarray or None
     Copies of the saved state arrays.
-lfsr_state : int
+lfsr_state : int, default=0
     Saved random-number-generator state.
-identity_deep : float
+identity_deep : float, default=0.0
     The node's deep identity value at the time of the snapshot.
-lamport_time : int
+lamport_time : int, default=0
     The node's Lamport time.
-vector_clock : numpy.ndarray or None
+vector_clock : Optional&#91;np.ndarray&#91;Any, Any&#93;&#93;, default=None
     A copy of the node's vector clock.
-checksum : str
+checksum : str, default=""
     Set by :meth:`compute_checksum`.
 
 - **compute_checksum**()
@@ -29670,7 +29709,7 @@ rule (:meth:`TimeWarpEngine._rollback`), not the manager's.
 
 Parameters
 ----------
-max_checkpoints : int
+max_checkpoints : int, default=100
     Checkpoints kept per node; older ones are dropped on save.
 
 - **__init__**(max_checkpoints)
@@ -29690,17 +29729,17 @@ Attributes
 ----------
 node_id : int
     Index of the node.
-local_virtual_time_ns : int
+local_virtual_time_ns : int, default=0
     The node's local virtual time.
-lamport : LamportClock
+lamport : LamportClock, default=field(default_factory=LamportClock)
     The node's Lamport clock.
-vector_clock : VectorClock or None
+vector_clock : Optional&#91;VectorClock&#93;, default=None
     The node's vector clock.
-processed_events : int
+processed_events : int, default=0
     Events the node has processed.
-rollback_count : int
+rollback_count : int, default=0
     Rollbacks the node has made.
-identity_deep : float
+identity_deep : float, default=0.0
     Deep identity value; a rollback never changes it.
 
 
@@ -29725,10 +29764,10 @@ Parameters
 ----------
 num_nodes : int
     Number of nodes, each with a Lamport and a vector clock.
-checkpoint_interval_events : int, optional
+checkpoint_interval_events : Optional&#91;int&#93;, default=None
     A node saves a checkpoint each time its number of processed events is a
     multiple of this value (values below 1 count as 1); 1000 when not given.
-checkpoint_interval_ns : int, optional
+checkpoint_interval_ns : Optional&#91;int&#93;, default=None
     Deprecated keyword-only name of ``checkpoint_interval_events``, which it
     always meant despite the unit in its name; it warns.
 
@@ -29768,15 +29807,15 @@ Measures divergence between physical and digital twin.
 
 Attributes
 ----------
-spike_rate_divergence : float
+spike_rate_divergence : float, default=0.0
     Relative difference of the physical and digital spike rates.
-timing_offset_ns : int
+timing_offset_ns : int, default=0
     Session time minus the engine's global virtual time, in nanoseconds.
-identity_drift : float
+identity_drift : float, default=0.0
     Absolute difference of the physical and digital identity values.
-causal_violations : int
+causal_violations : int, default=0
     The engine's rollback count.
-tolerance : float
+tolerance : float, default=1.0
     Threshold of :attr:`within_tolerance`; a session sets it from its
     ``max_divergence``.
 
@@ -29796,10 +29835,10 @@ Parameters
 ----------
 num_nodes : int
     Number of nodes of the session's time-warp engine.
-mode : SyncMode
+mode : SyncMode, default=SyncMode.OPTIMISTIC
     The strategy the session reports; the engine runs optimistically in every
     mode.
-max_divergence : float
+max_divergence : float, default=1.0
     Tolerance of the session's divergence metric: :meth:`update_divergence`
     gives it to the metric, whose ``within_tolerance`` compares against it.
 
@@ -29830,9 +29869,9 @@ Attributes
 ----------
 node_id : int
     The declaring node.
-lookahead_ns : int
+lookahead_ns : int, default=1000
     The guaranteed advance in nanoseconds.
-last_null_message_ns : int
+last_null_message_ns : int, default=0
     Virtual time of the node's last null message.
 
 - **can_advance_to**(target_ns)
@@ -29847,7 +29886,7 @@ Parameters
 ----------
 num_nodes : int
     Number of nodes, each given a lookahead configuration.
-default_lookahead_ns : int
+default_lookahead_ns : int, default=1000
     The lookahead every node starts with.
 
 - **__init__**(num_nodes, default_lookahead_ns)
@@ -29867,16 +29906,16 @@ virtual_time_ns : int
     Virtual time of the described state.
 node_id : int
     Node of the state.
-changed_indices : numpy.ndarray
+changed_indices : np.ndarray&#91;Any, Any&#93;
     Flat (row-major) indices of the changed elements.
-changed_values : numpy.ndarray
+changed_values : np.ndarray&#91;Any, Any&#93;
     The later state's elements at those indices.
-lfsr_delta : int
+lfsr_delta : int, default=0
     Change of the random-number-generator state; not set by
     :meth:`compute_delta`.
-size_bytes : int
+size_bytes : int, default=0
     Bytes of the two arrays.
-state_shape : tuple of int
+state_shape : Tuple&#91;int, ...&#93;, default=field(kw_only=True)
     Shape of the states the diff belongs to; required, keyword only, so an
     older positional call cannot shift into it.
 
@@ -29926,9 +29965,9 @@ Closed-loop drift correction between physical and digital twin.
 
 Parameters
 ----------
-max_drift_ns : int
+max_drift_ns : int, default=5000
     Drift tolerated without a correction.
-correction_gain : float
+correction_gain : float, default=0.5
     Fraction of the drift the correction proposes.
 
 - **__init__**(max_drift_ns, correction_gain)
@@ -29944,13 +29983,13 @@ Attributes
 ----------
 rank : int
     The MPI rank.
-hostname : str
+hostname : str, default=""
     Host the rank runs on.
-gpu_id : int
+gpu_id : int, default=-1
     GPU of the rank, -1 for none.
-numa_node : int
+numa_node : int, default=0
     NUMA node of the rank.
-neuron_range : tuple of int
+neuron_range : Tuple&#91;int, int&#93;, default=(0, 0)
     Half-open range ``&#91;first, end)`` of neuron ids the rank holds.
 
 - **neuron_count**()
@@ -29976,9 +30015,9 @@ Prevents event overload by throttling injection rate.
 
 Parameters
 ----------
-max_queue_depth : int
+max_queue_depth : int, default=10000
     Queue depth at which offered events are refused.
-cooldown_ns : int
+cooldown_ns : int, default=100
     Stored for the caller; the controller does not use it.
 
 - **__init__**(max_queue_depth, cooldown_ns)
@@ -30017,7 +30056,7 @@ gvt_ns : int
     The engine's last computed global virtual time.
 total_rollbacks : int
     The engine's rollbacks.
-node_lvts : dict of int to int
+node_lvts : Dict&#91;int, int&#93;
     Local virtual time per node.
 checkpoint_count : int
     Checkpoints the engine holds.
@@ -30036,7 +30075,7 @@ twin_id : str
     The twin's name in the federation.
 session : TwinSession
     The twin's session.
-priority : int
+priority : int, default=0
     Stored for the caller; the federation does not order by it.
 
 
@@ -30060,7 +30099,7 @@ Dynamically adjusts checkpoint frequency based on rollback rate.
 
 Parameters
 ----------
-base_interval : int
+base_interval : int, default=1000
     The starting interval.
 min_interval, max_interval : int
     Bounds the interval is kept within when it changes.
@@ -30083,11 +30122,11 @@ with entropy regularization to prevent learning erroneous knowledge.
 
 Parameters
 ----------
-temperature : float
+temperature : float, default=3.0
     Softmax temperature for logit matching.
-alpha : float
+alpha : float, default=0.5
     Weight of distillation loss vs task loss (0=task only, 1=distill only).
-entropy_weight : float
+entropy_weight : float, default=0.1
     Entropy regularization strength.
 
 - **__init__**(temperature, alpha, entropy_weight)
@@ -30231,7 +30270,7 @@ Run the hardware-link diagnostic CLI.
 
 Parameters
 ----------
-extras : bool
+extras : bool, default=True
     Run the optional Evo 2 + Opentrons probes when True
     (default). Set to False to only check the FPGA subsystem;
     skips the imports of sibling-repo modules.
@@ -30245,12 +30284,12 @@ Supervise the Go AER UDP mesh router that links several FPGA boards.
 
 Parameters
 ----------
-port : int, optional
+port : int, default=9000
     UDP listen port passed to the router process.
-router_dir : pathlib.Path, optional
+router_dir : Path | None, default=None
     Directory holding the router's ``main.go`` and its ``aer_router``
     binary; the router shipped with the package when omitted.
-routes : Mapping&#91;int, str&#93;, optional
+routes : Mapping&#91;int, str&#93; | None, default=None
     Destination neuron IDs mapped to UDP host and port addresses.
 
 - **__init__**(port, router_dir, \*, routes)
@@ -30470,9 +30509,9 @@ Sobol coordinate generator with 16-bit resolution.
 
 Parameters
 ----------
-seed : int, default 0
+seed : int, default=0
     Initial digital shift, retaining the existing unsigned 16-bit contract.
-dimension : int, default 1
+dimension : int, default=1
     Joe-Kuo coordinate from 1 to 16, inclusive. The default preserves the
     existing first-advance convention and 32-bit sample counter.
 
@@ -30489,7 +30528,7 @@ Return the sixteen Joe-Kuo direction words for one coordinate.
 
 Parameters
 ----------
-dimension : int, default 1
+dimension : int, default=1
     Coordinate from 1 to 16, inclusive. Booleans are refused.
 
 Returns
@@ -31303,11 +31342,11 @@ Orchestrates power estimation → carbon accounting → thermal analysis.
 
 Parameters
 ----------
-region : GridRegion, optional
+region : GridRegion, default=GridRegion.GLOBAL
     Grid region used by the carbon model; defaults to the global profile.
-ambient_temp_c : float, optional
+ambient_temp_c : float, default=25.0
     Ambient temperature in degrees Celsius, defaulting to 25.
-asic_power_mw : float, optional
+asic_power_mw : float, default=0.0
     ASIC power contribution in milliwatts, added to every analysis.
 
 The public analysis time argument is in seconds. The example accounts for
@@ -33525,7 +33564,7 @@ the hidden layers play no part, and inhibition counts like excitation.
 
 Parameters
 ----------
-decay : float
+decay : float, default=0.9
     Factor for every timestep between the spike and the last timestep.
 
 - **__init__**(decay)
@@ -33541,7 +33580,7 @@ salient (important).
 
 Parameters
 ----------
-run_fn : callable
+run_fn : Callable&#91;&#91;np.ndarray&#91;Any, Any&#93;&#93;, np.ndarray&#91;Any, Any&#93;&#93;
     Function that takes input spikes (T, N) and returns output
     spike counts or rates (N_output,).
 
@@ -33558,7 +33597,7 @@ causal importance score.
 
 Parameters
 ----------
-run_fn : callable
+run_fn : Callable&#91;&#91;np.ndarray&#91;Any, Any&#93;&#93;, np.ndarray&#91;Any, Any&#93;&#93;
     Function that takes input spikes (T, N) and returns output (N_output,).
 
 - **__init__**(run_fn)
@@ -33640,24 +33679,24 @@ bitstream_length : int
     Bits observed.
 probability : float
     popcount / bitstream_length.
-scc_context : float
+scc_context : float, default=0.0
     Stochastic cross-correlation given with the decision.
-scc_influence : float
+scc_influence : float, default=0.0
     |scc_context| × probability.
-decision : SpikeDecision
+decision : SpikeDecision, default=SpikeDecision.UNDETERMINED
     The outcome.
-children : list of DecisionNode
+children : List&#91;DecisionNode&#93;, default=field(default_factory=list)
     Nodes recorded with this node as their parent.
-bitstream_hash : str
+bitstream_hash : str, default=""
     First 16 hexadecimal characters of the SHA-256 of the bitstream's
     bytes.
-timestep : int
+timestep : int, default=0
     Timestep of the decision.
-threshold_q16 : int
+threshold_q16 : int, default=0
     Q16 threshold the bitstream was encoded with, 0 when not given.
-layer_id : str
+layer_id : str, default=""
     Layer of the neuron.
-contributing_neurons : list of str
+contributing_neurons : List&#91;str&#93;, default=field(default_factory=list)
     Names of the inputs given with the decision.
 
 - **is_leaf**()
@@ -33713,7 +33752,7 @@ data_hash : str
 timestamp_ns : int
     ``time.perf_counter_ns()`` when the step was recorded: a monotonic
     counter, not a wall-clock time.
-metadata : dict of str to Any
+metadata : Dict&#91;str, Any&#93;, default=field(default_factory=dict)
     Extra values of the step.
 
 
@@ -33744,13 +33783,13 @@ Attributes
 ----------
 device_class, risk_level, intended_use, software_version : str
     Device classification, risk level, intended use and software version.
-udi : str
+udi : str, default=""
     Unique device identifier.
-sudi_hash : str
+sudi_hash : str, default=""
     Hash of the software and its configuration, as supplied.
-operator_id : str
+operator_id : str, default=""
     Operator of the run.
-review_status : str
+review_status : str, default="pending"
     Review state, ``"pending"`` by default.
 
 
@@ -33764,13 +33803,13 @@ Attributes
 ----------
 property_name : str
     Name of the property.
-property_file : str
+property_file : str, default=""
     File of the property.
-status : str
+status : str, default="unverified"
     ``"proven"``, ``"cex"`` or ``"unverified"`` (the default), as supplied.
-bounded_depth : int
+bounded_depth : int, default=0
     Proof depth, as supplied.
-engine : str
+engine : str, default="sby"
     Proof engine, ``"sby"`` by default.
 
 
@@ -33796,9 +33835,9 @@ replay_seed : int
     The engine's seed.
 replay_matches : bool
     Whether every replayed bitstream matched its stored one.
-regulatory : RegulatoryMetadata or None
+regulatory : Optional&#91;RegulatoryMetadata&#93;, default=None
     Traceability fields, as supplied.
-formal_properties : list of FormalPropertyLink
+formal_properties : List&#91;FormalPropertyLink&#93;, default=field(default_factory=list)
     Property records, as supplied.
 
 
@@ -33835,7 +33874,7 @@ Attributes
 ----------
 target_neuron : str
     Name of the explained neuron.
-attributions : dict of str to float
+attributions : Dict&#91;str, float&#93;
     Weighted popcount of each input.
 total_contribution : float
     Sum of the attributions.
@@ -33947,7 +33986,7 @@ End-to-end explainability: replay + decision tree + provenance.
 
 Parameters
 ----------
-seed : int
+seed : int, default=44257
     Non-zero LFSR seed every replay starts from.
 
 Attributes
@@ -34112,7 +34151,7 @@ Export SC-NeuroCore IR graphs to ONNX-compatible dictionaries.
 
 Parameters
 ----------
-graph_name:
+graph_name : str, default="sc_network"
     Name assigned to the emitted ONNX graph.
 
 - **__init__**(graph_name)
@@ -34679,11 +34718,11 @@ Seal an sc-inference result in **recompute** mode (no attestation).
 
 Parameters
 ----------
-result
+result : ScInferenceResult
     The path-free stochastic-computing inference result.
-signer
+signer : Signer
     The studio's :class:`~scpn_studio_platform.seal.keys.Signer`.
-freshness
+freshness : Freshness | None, default=None
     Actual source re-check status. Bit-identical results require
     ``VERIFIED_AT_SOURCE``; the value is part of the signed unit.
 
@@ -34714,14 +34753,14 @@ physical device execution and hardware-rooted attestation remain separate.
 
 Parameters
 ----------
-result
+result : FpgaDeploymentResult
     The path-free synthesis/deployment result.
-artifacts
+artifacts : Iterable&#91;FpgaArtifact&#93;
     The content-addressed artifacts the claim rests on; at least one is required, and
     a ``cosim-transcript`` must be present for the claim to grade as validated.
-signer
+signer : Signer
     The studio's :class:`~scpn_studio_platform.seal.keys.Signer`.
-freshness
+freshness : Freshness | None, default=None
     Actual source re-check status; bit-exact reports require
     ``VERIFIED_AT_SOURCE`` before signing.
 
@@ -34740,12 +34779,12 @@ Verify a SC-NeuroCore honesty envelope, dispatching the regrade by schema.
 
 Parameters
 ----------
-envelope
+envelope : Mapping&#91;str, Any&#93; | None
     The :meth:`HonestyEnvelope.to_dict` wire form on the page, or ``None`` when the
     page carries no seal.
-rendered_grade
+rendered_grade : str | None
     The grade the page displays for the claim, or ``None``.
-keyring
+keyring : Keyring
     The trust anchor mapping ``key_id`` → public verifier.
 
 Returns
@@ -34820,17 +34859,17 @@ Build measured software parity evidence on a numerical model.
 
 Parameters
 ----------
-result
+result : ScInferenceResult
     The path-free inference result.
-operator
+operator : str
     Opaque identity of the operator/tenant.
-studio_version
+studio_version : str
     Version of the SC-NeuroCore studio that produced the result.
 started, ended
     ISO-8601 start/end timestamps (passed in; no hidden clock).
-host
+host : str | None, default=None
     Optional host descriptor the run executed on.
-freshness
+freshness : Freshness | None, default=None
     Source re-check status supplied by the producer. A bit-identical result
     requires ``VERIFIED_AT_SOURCE``; parity alone never establishes freshness.
 
@@ -34856,17 +34895,17 @@ co-simulation is bit-exact and re-checked; a mismatch becomes ``validation-gap``
 
 Parameters
 ----------
-result
+result : FpgaDeploymentResult
     The path-free synthesis/deployment result.
-operator
+operator : str
     Opaque identity of the operator/tenant.
-studio_version
+studio_version : str
     Version of the SC-NeuroCore studio that produced the result.
 started, ended
     ISO-8601 start/end timestamps (passed in; no hidden clock).
-host
+host : str | None, default=None
     Optional host descriptor the synthesis ran on.
-freshness
+freshness : Freshness | None, default=None
     Source re-check status supplied by the producer. Bit-exact co-simulation
     requires ``VERIFIED_AT_SOURCE``; a retained report alone is not a re-check.
 
@@ -35081,14 +35120,14 @@ Run every declared trial, retaining rejected and divergent members.
 
 Parameters
 ----------
-cohort:
+cohort : ExperimentCohort
     Admitted complete models, samples, sweep domains and split custody.
-progress:
+progress : Callable&#91;&#91;dict&#91;str, Any&#93;&#93;, None&#93; | None, default=None
     Optional trial-event sink; raising cancels execution.
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     Full cohort, all trial outcomes, training-only selection, provenance
     and deterministic result digest. Hardware measurements are not inferred.
 
@@ -35126,9 +35165,9 @@ Fit ``problem`` and return the complete, replayable result.
 
 Parameters
 ----------
-problem:
+problem : FitProblem
     The model, domains and split cohort.
-progress:
+progress : Callable&#91;&#91;dict&#91;str, Any&#93;&#93;, None&#93; | None, default=None
     Optional generation-event sink; it may raise to cancel a background job.
 generations, population:
     Differential-evolution size: at most ``generations`` generations of
@@ -35136,7 +35175,7 @@ generations, population:
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     The problem as given, the fitted values, training and hold-out error per
     recording, the optimiser history and trial counts, the identifiability
     diagnosis, the uncertainty, provenance, and the digest binding them.
@@ -35146,7 +35185,7 @@ Run an exported fit again and say whether it reproduced.
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     ``reproduced`` is true when the new result's digest equals the exported
     one; both digests and the new result are included.
 
@@ -35159,15 +35198,15 @@ Return nondominated holdout-error/latency/resource/energy rows or refuse.
 
 Parameters
 ----------
-result:
+result : Mapping&#91;str, Any&#93;
     Complete cohort result whose scientific digest and trials are verified.
-receipts:
+receipts : Sequence&#91;Mapping&#91;str, Any&#93;&#93;
     Operator-supplied physical measurement documents, each bound to one
     trial and the cohort. All acquisition contracts must match exactly.
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     Custody-labelled comparison; all four axes are minimised. Missing or
     incomparable evidence yields no frontier and an explicit reason. The
     reason is always one of this module's fixed refusal sentences, never
@@ -35182,11 +35221,11 @@ The range one parameter is searched over.
 
 Attributes
 ----------
-name:
+name : str
     A parameter of the model's schema.
 low, high:
     Finite bounds, ``low < high``.
-scale:
+scale : Scale, default="linear"
     ``log`` searches the logarithm (bounds must be positive), for a
     parameter whose plausible values span decades.
 
@@ -35238,7 +35277,7 @@ Run the model with ``parameters`` under ``current`` and return the observable.
 
 Returns
 -------
-numpy.ndarray or None
+NDArray&#91;np.float64&#93; | None
     The observable after each step, or ``None`` when the state stopped
     being finite: a failed trial.
 
@@ -35836,24 +35875,24 @@ Attributes
 ----------
 declared_at : str
     ISO 8601 timestamp with zone at which the protocol was fixed.
-operator : dict
+operator : dict&#91;str, str&#93;
     ``name`` and optional ``contact`` of whoever authorised and runs it.
-device : dict
+device : dict&#91;str, str&#93;
     ``vendor``, ``model``, ``serial`` and optional ``firmware``.
-image : dict
+image : dict&#91;str, str&#93;
     ``kind`` (one of :data:`IMAGE_KINDS`) and ``sha256`` of what executes.
 network_sha256, data_sha256 : str
     Digests of the converted network and of the evaluation data.
 samples : int
     Evaluation samples per measured run.
-latency : dict
+latency : dict&#91;str, Any&#93;
     ``start_event``, ``end_event``, ``clock``, ``warmup_runs`` and
     ``measured_runs``; ``includes_transport`` is always true.
-power : dict or None
+power : dict&#91;str, Any&#93; | None
     ``instrument`` (vendor, model, serial), ``calibration`` (certificate,
     calibrated_on, valid_until), ``measurement_point`` and
     ``sample_rate_hz``; ``None`` when energy is not measured.
-criteria : list of dict
+criteria : list&#91;dict&#91;str, Any&#93;&#93;
     Preregistered ``metric`` and ``threshold`` pairs.
 
 - **to_public_dict**()
@@ -35866,7 +35905,7 @@ Resolve a declared protocol, refusing anything that could not be evidence.
 
 Parameters
 ----------
-value : mapping
+value : object
     The protocol document. ``opt_in`` must be ``true``; a stored protocol
     resubmitted with its ``sha256`` must match it.
 
@@ -35889,7 +35928,7 @@ Parameters
 ----------
 protocol : Protocol
     The protocol declared before the run.
-observations : mapping
+observations : Mapping&#91;str, Any&#93;
     ``started_at``, ``finished_at``, ``device_serial``, ``image_sha256``,
     ``warmup_latency_ms`` and ``latency_ms`` lists, ``correct`` and, when
     power was declared, ``energy`` (``source: instrument``,
@@ -35898,7 +35937,7 @@ observations : mapping
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     The receipt: the full protocol, the admitted observations, derived
     accuracy, nearest-rank latency percentiles and energy, the verdict of
     every preregistered criterion, and ``sha256`` over all of it.
@@ -35914,12 +35953,12 @@ Recompute a sealed receipt from its protocol and raw observations.
 
 Parameters
 ----------
-receipt : mapping
+receipt : object
     A document :func:`seal_receipt` produced.
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     The receipt, when every digest, derived figure and verdict recomputes
     to exactly what it states.
 
@@ -36118,11 +36157,12 @@ Capture a verified native emission before any newline conversion.
 
 Parameters
 ----------
-graph : ScGraph
+graph : _RtlGraph
+    ``ScGraph``.
     Native graph to verify and emit.
 target : str
     Explicit generic or ice40:UP5K selection.
-clock_mhz : int or None
+clock_mhz : int | None
     Positive device frequency in MHz, or None for generic emission.
 
 Returns
@@ -36143,7 +36183,7 @@ ir : str
     Original canonical graph text.
 target : str
     Original target request.
-clock_mhz : int or None
+clock_mhz : int | None
     Original clock request.
 
 Returns
@@ -36158,7 +36198,7 @@ Parameters
 ----------
 verilog : str
     Exact top-level source.
-replay : RtlReplay or None
+replay : RtlReplay | None, default=None
     Required for device output. Generic raw tests have no device identity.
 
 Returns
@@ -36583,7 +36623,7 @@ params : Mapping&#91;str, object&#93;
 
 Returns
 -------
-list&#91;list&#91;object&#93;&#93; or None
+list&#91;list&#91;object&#93;&#93; | None
     One row per neuron when ``weights`` is a list or tuple of lists or tuples; ``None`` when
     ``weights`` is absent or 1-D, which bind ``sc_dense_layer_core``.
 
@@ -36716,9 +36756,9 @@ Parameters
 ----------
 params : dict&#91;str, int&#93;
     Parameter names and their bit widths.
-base_address : int
+base_address : int, default=0
     Starting byte address.
-bus_data_width : int
+bus_data_width : int, default=32
     The ``bus_data_width`` the wrapper was generated with: 8, 16, 32 or 64.
 
 Returns
@@ -36744,13 +36784,13 @@ Parameters
 ----------
 spec : MMIOUpdateSpec
     Validated live-control register and parameter-bank contract.
-module_name : str
+module_name : str, default="sc_live_parameter_bank"
     SystemVerilog module identifier.
-addr_width : int or None
+addr_width : int | None, default=None
     Optional address-width override.
-bus_data_width : int
+bus_data_width : int, default=32
     Bus data width. Maintained live-control paths require 32 bits.
-block_ram_threshold_bits : int
+block_ram_threshold_bits : int, default=1024
     Minimum bank capacity that receives a block-RAM style hint.
 
 Returns
@@ -36848,11 +36888,11 @@ Emit a synthesisable sixteen-bit Fibonacci LFSR.
 
 Parameters
 ----------
-module_name : str, default "sc_lfsr16_source"
+module_name : str, default="sc_lfsr16_source"
     Verilog module identifier.
-seed : int, default 0xACE1
+seed : int, default=44257
     Initial state, masked to sixteen bits; zero becomes 0xACE1.
-tap_mask : int, default 0xB400
+tap_mask : int, default=46080
     Polynomial coefficients: bit ``degree - 1`` selects ``x**degree``;
     the constant term is one. The degree-sixteen bit is required.
     A coefficient at degree ``d`` selects state bit ``16 - d`` in the
@@ -36904,11 +36944,11 @@ Unified factory for quasi-random SNG emitters.
 
 Parameters
 ----------
-method : str
+method : Literal&#91;"sobol", "halton"&#93;, default="sobol"
     ``"sobol"`` or ``"halton"``.
-module_name : str, optional
+module_name : str | None, default=None
     Override the default module name.
-seed : int, optional
+seed : int, default=0
     Seed for Sobol (ignored for Halton).
 
 - **__init__**(method, module_name, seed)
@@ -36939,11 +36979,11 @@ Emit a synthesisable Sobol coordinate with the software advance convention.
 
 Parameters
 ----------
-module_name : str, default "sc_sobol16_source"
+module_name : str, default="sc_sobol16_source"
     Verilog module identifier.
-seed : int, default 0
+seed : int, default=0
     Digital shift, masked to sixteen bits.
-dimension : int, default 1
+dimension : int, default=1
     Joe-Kuo coordinate from 1 to 16, inclusive; booleans are refused.
 
 - **__init__**(module_name, seed, dimension)
@@ -36971,11 +37011,13 @@ Parameters
 ----------
 module_name : str
     Name of the target module to triplicate.
-inputs : list of (name, width) tuples
+inputs : list&#91;tuple&#91;str, int&#93;&#93;
+    Name and width of each port.
     Input ports of the target module.
-outputs : list of (name, width) tuples
+outputs : list&#91;tuple&#91;str, int&#93;&#93;
+    Name and width of each port.
     Output ports to protect with majority voting.
-voter_module : str
+voter_module : str, default="sc_tmr_voter"
     Name of the voter module (default: ``sc_tmr_voter``).
 
 Returns
@@ -37982,23 +38024,23 @@ Configuration for deterministic closed-loop stream processing.
 
 Attributes
 ----------
-n_channels:
+n_channels : int
     Number of neural acquisition channels in each waveform window.
-sampling_rate_hz:
+sampling_rate_hz : int, default=30000
     Sample rate used to convert window length into ingest latency.
-gpu_lanes:
+gpu_lanes : int, default=4
     Parallel codec/decode lanes available for latency estimation.
-latency_budget_ms:
+latency_budget_ms : float, default=10.0
     Maximum allowed end-to-end closed-loop latency in milliseconds.
-threshold_sigma:
+threshold_sigma : float, default=4.5
     Spike-detection threshold multiplier passed to the BCI template.
-snippet_samples:
+snippet_samples : int, default=48
     Number of waveform samples captured around each detected event.
-waveform_mode:
+waveform_mode : str, default="spike"
     Closed-loop waveform codec mode forwarded to the BCI template.
-quantize_bits:
+quantize_bits : int, default=6
     Bit width used by the waveform quantizer.
-timestamp_bits:
+timestamp_bits : int, default=16
     Bit width reserved for encoded event timestamps.
 
 - **__post_init__**()
@@ -38009,25 +38051,25 @@ Single-step closed-loop output with latency budget evidence.
 
 Attributes
 ----------
-command:
+command : int
     Integer control action emitted for the processed waveform window.
-feedback_active_channels:
+feedback_active_channels : int
     Number of channels that received active feedback.
-spike_count:
+spike_count : int
     Total detected spikes in the processed window.
-decoded_rates:
+decoded_rates : tuple&#91;float, ...&#93;
     Per-channel decoded spike-rate estimates.
-latency_breakdown_ms:
+latency_breakdown_ms : dict&#91;str, float&#93;
     Stage-level latency ledger keyed by processing stage name.
-total_latency_ms:
+total_latency_ms : float
     Sum of all estimated stage latencies in milliseconds.
-latency_budget_ms:
+latency_budget_ms : float
     Budget the closed-loop step was checked against.
-latency_budget_met:
+latency_budget_met : bool
     Whether ``total_latency_ms`` stayed within ``latency_budget_ms``.
-pathway_name:
+pathway_name : str
     Human-readable identifier for the acquisition/control pathway.
-schema_version:
+schema_version : str, default="sc-neurocore.zenith-bci-loop.v1"
     Stable serializer schema emitted by :meth:`to_dict`.
 
 - **to_dict**()
@@ -38068,7 +38110,7 @@ Fail if the matrix drifts from parser-declared support or stale evidence paths.
 
 Parameters
 ----------
-evidence_root:
+evidence_root : str | Path | None, default=None
     Optional repository root used to verify that every ``audit_evidence``
     path in the matrix resolves to an existing file.
 
@@ -38197,7 +38239,7 @@ SC-NIR localparams must agree with the JSON handoff metadata.
 
 Parameters
 ----------
-directory : str or Path
+directory : str | Path
     Directory that ``compile-nir`` or a training export wrote.
 
 Returns
@@ -38215,9 +38257,9 @@ Validate a handoff directory and write the JSON audit report.
 
 Parameters
 ----------
-directory : str or Path
+directory : str | Path
     Directory to audit.
-output_path : str or Path
+output_path : str | Path
     File for the report.
 
 Returns
@@ -38341,6 +38383,7 @@ Example
 (4, 5)
 
 - **__post_init__**()
+  - Refuse a size, temperature or mode that the block cannot compute with.
 - **forward**(Q, K, V)
   - Row-sum normalised attention (SC-native, no exp).
 - **forward_softmax**(Q, K, V)
@@ -39166,7 +39209,8 @@ deformations of the trajectory cannot change it.
 
 Parameters
 ----------
-phases : np.ndarray, shape (T,)
+phases : np.ndarray&#91;Any, Any&#93;
+    Shape (T,).
     Time series of phase values (radians).
 
 Returns
@@ -39189,11 +39233,13 @@ and W1 is the Wasserstein-1 distance on the unweighted support graph
 
 Parameters
 ----------
-knm : np.ndarray, shape (N, N)
+knm : np.ndarray&#91;Any, Any&#93;
+    Shape (N, N).
     Coupling matrix (non-negative, not necessarily symmetric).
 i, j : int
     Node indices.
-backend : {"auto", "rust", "julia", "go", "mojo", "python"}
+backend : str, default="auto"
+    One of "auto", "rust", "julia", "go", "mojo", "python".
     Acceleration backend selector. ``auto`` prefers Rust when the
     ``sc_neurocore_engine`` wheel is built, else the pure-NumPy path.
     The named backends force a specific path and raise ``RuntimeError``
@@ -39222,9 +39268,11 @@ This is equivalent to (1 - Kuramoto_R) weighted by coupling.
 
 Parameters
 ----------
-phases : np.ndarray, shape (N,)
+phases : np.ndarray&#91;Any, Any&#93;
+    Shape (N,).
     Phase values (radians) for each layer/oscillator.
-knm : np.ndarray, shape (N, N)
+knm : np.ndarray&#91;Any, Any&#93;
+    Shape (N, N).
     Coupling matrix.
 
 Returns
@@ -39241,14 +39289,17 @@ measures the obstruction to parallel transport between layers i and j.
 
 Parameters
 ----------
-phases : np.ndarray, shape (N,)
+phases : np.ndarray&#91;Any, Any&#93;
+    Shape (N,).
     Phase values.
-knm : np.ndarray, shape (N, N)
+knm : np.ndarray&#91;Any, Any&#93;
+    Shape (N, N).
     Coupling matrix.
 
 Returns
 -------
-np.ndarray, shape (N, N)
+np.ndarray&#91;Any, Any&#93;
+    Shape (N, N).
     Connection curvature matrix. Diagonal is zero.
 
 ---
@@ -39449,7 +39500,7 @@ tau_plus, tau_minus : float
     Potentiation and depression time constants in milliseconds.
 a_plus, a_minus : float
     Potentiation and depression amplitudes.
-lr : float
+lr : float, default=0.01
     Learning rate.
 
 - **to_vector**()
@@ -39462,11 +39513,11 @@ Mutable short-term plasticity parameters.
 
 Attributes
 ----------
-u_base : float
+u_base : float, default=0.5
     Baseline release probability.
-tau_d : float
+tau_d : float, default=200.0
     Depression time constant in milliseconds.
-tau_f : float
+tau_f : float, default=20.0
     Facilitation time constant in milliseconds.
 
 - **to_vector**()
@@ -39479,11 +39530,11 @@ Homeostatic plasticity: target rate + gain modulation.
 
 Attributes
 ----------
-target_rate_hz : float
+target_rate_hz : float, default=5.0
     Firing rate the gain pushes towards.
-gain_adaptation_rate : float
+gain_adaptation_rate : float, default=0.001
     Gain change per hertz of rate error.
-current_gain : float
+current_gain : float, default=1.0
     The present gain, kept in &#91;0.1, 10&#93; by :meth:`adapt`; the
     constructor accepts any value.
 
@@ -39495,11 +39546,11 @@ Mutable SC bitstream parameters.
 
 Attributes
 ----------
-length : int
+length : int, default=256
     Bitstream length; the only one of the three in the vector form.
-lfsr_seed : int
+lfsr_seed : int, default=44257
     LFSR seed.
-precision_bits : int
+precision_bits : int, default=8
     Fractional bits of the fixed-point format.
 
 
@@ -39510,17 +39561,17 @@ This is the "genome" that the meta-controller evolves.
 
 Attributes
 ----------
-stdp : STDPParams
+stdp : STDPParams, default=field(default_factory=STDPParams)
     STDP parameters.
-stp : STPParams
+stp : STPParams, default=field(default_factory=STPParams)
     Short-term plasticity parameters.
-homeostatic : HomeostaticParams
+homeostatic : HomeostaticParams, default=field(default_factory=HomeostaticParams)
     Homeostatic parameters.
-bitstream : BitstreamParams
+bitstream : BitstreamParams, default=field(default_factory=BitstreamParams)
     Bitstream parameters.
-generation : int
+generation : int, default=0
     Generation of the evolver that made the set.
-fitness : float
+fitness : float, default=0.0
     The last fitness assigned to the set.
 
 - **to_vector**()
@@ -39548,9 +39599,9 @@ Attributes
 ----------
 signal_type : MetaSignalType
     What to change.
-magnitude : float
+magnitude : float, default=0.1
     Size of the change; its meaning depends on the type.
-target_param : str
+target_param : str, default=""
     Name of the changed parameter, informational only.
 
 
@@ -39564,9 +39615,9 @@ no bitstream is involved.
 
 Parameters
 ----------
-sensitivity : float
+sensitivity : float, default=1.0
     Scale of the novelty and GCI-spread thresholds.
-rng_seed : int
+rng_seed : int, default=42
     Seed of ``rng``.
 
 Attributes
@@ -39596,20 +39647,20 @@ and evolves via selection + crossover + mutation.
 
 Attributes
 ----------
-population_size : int
+population_size : int, default=8
     Size of each generation; parent selection needs at least four.
-mutation_rate : float
+mutation_rate : float, default=0.1
     Probability that a vector entry mutates.
-mutation_scale : float
+mutation_scale : float, default=0.05
     Standard deviation of a mutation relative to the entry's size.
-elite_count : int
+elite_count : int, default=2
     Best sets copied unchanged into the next generation.
-rng : numpy.random.Generator
+rng : np.random.Generator, default=field(default_factory=lambda: np.random.default_rng(42))
     Source of selection, crossover and mutation draws.
-population : list of PlasticityRuleSet
+population : List&#91;PlasticityRuleSet&#93;, default=field(default_factory=list)
     The current generation; empty means ``population_size`` default
     sets.
-generation : int
+generation : int, default=0
     Generations evolved so far.
 
 - **__post_init__**()
@@ -39641,9 +39692,9 @@ Simulated neuromodulatory tone that modulates meta-plasticity.
 
 Attributes
 ----------
-levels : dict of NeuromodulatorType to float
+levels : Dict&#91;NeuromodulatorType, float&#93;, default=field(default_factory=lambda: {NeuromodulatorType.DOPAMINE: 0.5, NeuromodulatorType.SEROTONIN: 0.5, NeuromodulatorType.ACETYLCHOLINE: 0.5, NeuromodulatorType.NOREPINEPHRINE: 0.5})
     Each modulator's level in &#91;0, 1&#93;, 0.5 at the start.
-decay_rate : float
+decay_rate : float, default=0.01
     Amount subtracted from every level at each update.
 
 - **update**(novelty, surprise, gci)
@@ -39656,15 +39707,15 @@ Configuration for the meta-plasticity engine.
 
 Attributes
 ----------
-num_neurons : int
+num_neurons : int, default=16
     Stored and not used.
-meta_interval : int
+meta_interval : int, default=50
     Steps between controller decisions.
-evolve_interval : int
+evolve_interval : int, default=500
     Steps between evolution rounds.
-enable_neuromodulation : bool
+enable_neuromodulation : bool, default=True
     Whether each step scales the learning rate by the neuromodulators.
-enable_evolution : bool
+enable_evolution : bool, default=True
     Whether evolution rounds run.
 
 
@@ -39676,23 +39727,23 @@ rate and the rule evolver on one rule set; it holds no neurons.
 
 Attributes
 ----------
-config : EngineConfig
+config : EngineConfig, default=field(default_factory=EngineConfig)
     Schedules and switches.
-rules : PlasticityRuleSet
+rules : PlasticityRuleSet, default=field(default_factory=PlasticityRuleSet)
     The active rule set.
-controller : MetaController
+controller : MetaController, default=field(default_factory=MetaController)
     The rule-based controller.
-evolver : RuleEvolver
+evolver : RuleEvolver, default=field(default_factory=RuleEvolver)
     The evolver.
-neuromod : NeuromodulatorState
+neuromod : NeuromodulatorState, default=field(default_factory=NeuromodulatorState)
     The neuromodulator levels.
-step_count : int
+step_count : int, default=0
     Steps taken.
-rule_changes : int
+rule_changes : int, default=0
     Signals other than ``NO_OP`` applied.
-evolution_events : int
+evolution_events : int, default=0
     Times the evolver's best replaced the active rule set.
-performance_log : list of dict
+performance_log : List&#91;Dict&#91;str, float&#93;&#93;, default=field(default_factory=list)
     One entry per step, never trimmed.
 
 - **step**(metrics)
@@ -39707,13 +39758,13 @@ Attributes
 ----------
 step : int
     Step at which it was taken.
-vector : numpy.ndarray
+vector : np.ndarray&#91;Any, Any&#93;
     The rule set's eleven-number vector.
 fitness : float
     The set's fitness.
 generation : int
     The set's generation.
-tag : str
+tag : str, default=""
     A label.
 
 - **restore**()
@@ -39726,9 +39777,9 @@ Nothing is written to disk; when full, the oldest checkpoint is dropped.
 
 Attributes
 ----------
-checkpoints : list of RuleCheckpoint
+checkpoints : List&#91;RuleCheckpoint&#93;, default=field(default_factory=list)
     The checkpoints, oldest first.
-max_checkpoints : int
+max_checkpoints : int, default=50
     Largest number kept.
 
 - **save**(rules, step, tag)
@@ -39751,11 +39802,11 @@ the time constants dominate the small rates.
 
 Attributes
 ----------
-importance : float
+importance : float, default=1000.0
     Scale of the penalty.
-anchor : numpy.ndarray or None
+anchor : Optional&#91;np.ndarray&#91;Any, Any&#93;&#93;, default=None
     The consolidated vector.
-fisher : numpy.ndarray or None
+fisher : Optional&#91;np.ndarray&#91;Any, Any&#93;&#93;, default=None
     Per-entry weights; ones after :meth:`consolidate`.
 
 - **consolidate**(rules)
@@ -39774,9 +39825,9 @@ The prediction is an exponential moving average of past states.
 
 Attributes
 ----------
-alpha : float
+alpha : float, default=0.1
     Weight of the newest state in the moving average.
-curiosity : float
+curiosity : float, default=0.0
     The last score.
 
 - **update**(state_vector)
@@ -39791,11 +39842,11 @@ is a value for the caller.
 
 Attributes
 ----------
-meta_lr : float
+meta_lr : float, default=0.01
     The current rate.
 min_meta_lr, max_meta_lr : float
     Its limits.
-improvement_history : list of float
+improvement_history : List&#91;float&#93;, default=field(default_factory=list)
     Every reported fitness change.
 
 - **update**(fitness_delta)
@@ -39809,11 +39860,12 @@ stabilise rule sets without new input.
 
 Attributes
 ----------
-replay_buffer : collections.deque
+replay_buffer : Deque&#91;Dict&#91;str, float&#93;&#93;, default=field(default_factory=lambda: deque(maxlen=200))
+    ``collections.deque``.
     The last 200 recorded metric dictionaries.
-consolidation_rounds : int
+consolidation_rounds : int, default=10
     Largest number of replays per sleep.
-is_sleeping : bool
+is_sleeping : bool, default=False
     Set when :meth:`sleep` starts and cleared when it returns; a step
     that raises leaves it set.
 
@@ -39835,7 +39887,7 @@ tag_strength : float
     Strength from 0 to 1.
 tag_time_ms : float
     Time of tagging in milliseconds.
-captured : bool
+captured : bool, default=False
     Whether a consolidation captured the tag.
 
 - **is_expired**()
@@ -39849,11 +39901,11 @@ before the tag decays, it is "captured" into late-phase LTP.
 
 Attributes
 ----------
-tag_decay_rate : float
+tag_decay_rate : float, default=0.01
     Exponential decay rate per millisecond.
-capture_threshold : float
+capture_threshold : float, default=0.3
     Least strength a tag needs to be captured.
-tags : list of SynapticTag
+tags : List&#91;SynapticTag&#93;, default=field(default_factory=list)
     All tags.
 
 - **create_tag**(synapse_id, strength, time_ms)
@@ -39875,9 +39927,9 @@ without catastrophic interference.
 
 Attributes
 ----------
-bank : dict of str to PlasticityRuleSet
+bank : Dict&#91;str, PlasticityRuleSet&#93;, default=field(default_factory=dict)
     A copy of the rule set stored for each context.
-active_context : str
+active_context : str, default="default"
     The context last switched to.
 
 - **store**(context, rules)
@@ -39894,9 +39946,9 @@ Tracks fitness over time and detects trends.
 
 Attributes
 ----------
-history : list of float
+history : List&#91;float&#93;, default=field(default_factory=list)
     Every recorded fitness.
-window : int
+window : int, default=20
     Number of recent values the trend and stagnation look at.
 
 - **record**(fitness)
@@ -39915,15 +39967,15 @@ Hard constraints on plasticity parameters to prevent pathological values.
 
 Attributes
 ----------
-stdp_lr_range : tuple of float
+stdp_lr_range : Tuple&#91;float, float&#93;, default=(1e-06, 0.1)
     Limits of the STDP learning rate.
-stdp_tau_range : tuple of float
+stdp_tau_range : Tuple&#91;float, float&#93;, default=(1.0, 100.0)
     Limits of both STDP time constants.
-stp_u_range : tuple of float
+stp_u_range : Tuple&#91;float, float&#93;, default=(0.01, 0.99)
     Limits of the baseline release probability.
-homeostatic_target_range : tuple of float
+homeostatic_target_range : Tuple&#91;float, float&#93;, default=(0.1, 100.0)
     Limits of the target rate.
-bitstream_length_range : tuple of int
+bitstream_length_range : Tuple&#91;int, int&#93;, default=(32, 4096)
     Limits of the bitstream length.
 
 - **enforce**(rules)
@@ -39961,7 +40013,7 @@ Parameters
 ----------
 evolver : RuleEvolver
     The evolver to change; its generator draws the vectors.
-n_random : int
+n_random : int, default=2
     How many of the least fit to replace.
 
 ---
@@ -41386,17 +41438,17 @@ base_seed : int
     two populations built with the same base seed and count are identical.
 count : int
     How many neurons need a seed.
-domain : tuple of int, default UNIVERSAL_SEED_DOMAIN
+domain : SeedDomain, default=UNIVERSAL_SEED_DOMAIN
     The inclusive ``(low, high)`` seeds the model accepts (its
     ``SEED_DOMAIN``); every derived seed lies in it.
-aliases : mapping of int to int, optional
+aliases : Mapping&#91;int, int&#93; | None, default=None
     Request seeds the model runs as another seed (its ``SEED_ALIASES``),
     such as LFSR16's ``{0: 0xACE1}``. Two seeds that start the same state
     are never both handed out.
 
 Returns
 -------
-list of int
+list&#91;int&#93;
     ``count`` seeds in ``domain``, in neuron order, whose starting states
     are pairwise distinct. The seeds of the first ``k`` neurons do not
     depend on ``count``.
@@ -41586,7 +41638,7 @@ neuron : object
 
 Returns
 -------
-tuple or None
+StateSignature | None
     The signature a neuron must match to be skippable, or ``None`` when this
     model does not hold still — because a copy stepped with zero input
     spiked, moved an attribute, refused the call, or could not be copied at
@@ -42225,7 +42277,7 @@ seed : int, default=42
 
 Returns
 -------
-tuple of ndarray
+CSR
     CSR ``(indptr, indices, data)`` arrays for the symmetric adjacency.
 
 Raises
@@ -51602,23 +51654,23 @@ module_name : str
     Top-level module name.
 qgraph : QuantisedGraph
     Quantised graph.
-data_width : int
+data_width : int, default=16
     Fixed-point data width.
-fraction : int
+fraction : int, default=8
     Fractional bits for analogue multiply downshift.
-bitstream_length : int
+bitstream_length : int, default=256
     SC-NIR bitstream length recorded in the generated top module.
-scnir_stream_count : int
+scnir_stream_count : int, default=0
     Number of semantic streams recorded in the SC-NIR document.
-scnir_source_module_count : int
+scnir_source_module_count : int, default=0
     Number of materialised stochastic source modules.
-scnir_hierarchy : Sequence&#91;SCNIRHierarchyInstance&#93;
+scnir_hierarchy : Sequence&#91;SCNIRHierarchyInstance&#93;, default=()
     Typed hierarchy boundaries instantiated by the network top.
-scnir_semantic_hierarchy_stream_ids : frozenset&#91;str&#93;
+scnir_semantic_hierarchy_stream_ids : frozenset&#91;str&#93;, default=frozenset()
     Hierarchy stream identifiers that provide semantic connection weights.
-population_module_keys : Sequence&#91;str&#93; | None
+population_module_keys : Sequence&#91;str&#93; | None, default=None
     Optional pre-planned module keys aligned with ``qgraph.populations``.
-module_defaults : Mapping&#91;str, Mapping&#91;str, int&#93;&#93; | None
+module_defaults : Mapping&#91;str, Mapping&#91;str, int&#93;&#93; | None, default=None
     Optional pre-resolved quantised parameter defaults keyed by module key.
 
 Returns
@@ -51675,17 +51727,17 @@ cycles_per_tick : int
 direct_neuron_instances : int
     Neuron module instances the direct interconnect would unroll (= ``neurons``);
     the count the fold collapses to ``pe_instances``.
-populations : int
+populations : int, default=1
     Number of folded populations sharing the one sequencer and the global spike bus.
-param_rom_bits : int
+param_rom_bits : int, default=0
     Total per-neuron parameter-ROM storage, in bits, for heterogeneous populations
     (each contributes ``neurons`` × its count of per-neuron-varying parameters × data
     width). Zero for a network whose populations all have uniform parameters (the PE
     bakes them). The parameter-space analogue of ``state_ram_bits``.
-fan_in_columns : int
+fan_in_columns : int, default=0
     Source columns of the shared fan-in, summed over all connections. Each has an adder,
     and those of ``shared_multipliers`` a product before it.
-weight_rom_bits : int
+weight_rom_bits : int, default=0
     Total weight storage of the shared fan-in, in bits: one data-width word for each
     source column and destination neuron.
 
@@ -51758,10 +51810,10 @@ q_format : str
     Q-format label (e.g. ``"Q8.8"``).
 interconnect : str
     ``"direct"``, ``"aer"``, or ``"folded"`` (the time-multiplexed shared datapath).
-folded_metrics : FoldedResourceMetrics | None
+folded_metrics : FoldedResourceMetrics | None, default=None
     Architectural fold resource summary when ``interconnect == "folded"``; ``None``
     for the direct/AER paths.
-warnings : list&#91;str&#93;
+warnings : list&#91;str&#93;, default=field(default_factory=list)
     Quantisation and compilation warnings.
 scnir_document : SCNIRDocument
     SC-aware metadata document consumed by the compilation artefacts.
@@ -51773,7 +51825,7 @@ scnir_external_inputs : tuple&#91;SCNIRExternalInputManifestEntry, ...&#93;
     Deterministic flattened input-bus layout for external source names.
 scnir_hierarchy_modules : dict&#91;str, str&#93;
     Standalone SC-NIR hierarchy boundary modules keyed by module name.
-timing : CircuitTiming
+timing : CircuitTiming, default=field(default_factory=CircuitTiming)
     Steps between an input and its spikes, and the connections that are late.
 
 
@@ -51957,23 +52009,23 @@ module_name : str
     Top-level module name.
 qgraph : QuantisedGraph
     Quantised graph.
-data_width : int
+data_width : int, default=16
     Fixed-point data width.
-fraction : int
+fraction : int, default=8
     Fractional bits for fixed-point multiply downshift.
-bitstream_length : int
+bitstream_length : int, default=256
     SC-NIR bitstream length recorded in the generated top module.
-scnir_stream_count : int
+scnir_stream_count : int, default=0
     Number of semantic streams recorded in the SC-NIR document.
-scnir_source_module_count : int
+scnir_source_module_count : int, default=0
     Number of materialised stochastic source modules.
-scnir_hierarchy : Sequence&#91;SCNIRHierarchyInstance&#93;
+scnir_hierarchy : Sequence&#91;SCNIRHierarchyInstance&#93;, default=()
     Typed hierarchy boundaries instantiated by the network top.
-scnir_semantic_hierarchy_stream_ids : frozenset&#91;str&#93;
+scnir_semantic_hierarchy_stream_ids : frozenset&#91;str&#93;, default=frozenset()
     Hierarchy stream identifiers that provide semantic connection weights.
-population_module_keys : Sequence&#91;str&#93; | None
+population_module_keys : Sequence&#91;str&#93; | None, default=None
     Optional pre-planned module keys aligned with ``qgraph.populations``.
-module_defaults : Mapping&#91;str, Mapping&#91;str, int&#93;&#93; | None
+module_defaults : Mapping&#91;str, Mapping&#91;str, int&#93;&#93; | None, default=None
     Optional pre-resolved quantised parameter defaults keyed by module key.
 
 Returns
@@ -52084,16 +52136,17 @@ module_name : str
     Verilog module name for the folded network top.
 qgraph : QuantisedGraph
     Quantised graph accepted by :func:`can_fold`.
-data_width : int
+data_width : int, default=16
     Fixed-point word width.
-fraction : int
+fraction : int, default=8
     Number of fractional bits in each fixed-point word.
-random_precision : {"standard", "exact"}
+random_precision : str, default="standard"
+    One of "standard", "exact".
     Lowering of ``randn()``: the standard unit or the exact 60-bit mode of
     :mod:`sc_neurocore.compiler.exact_normal`.
-population_module_keys : Sequence&#91;str&#93; | None
+population_module_keys : Sequence&#91;str&#93; | None, default=None
     Optional pre-planned module keys aligned with ``qgraph.populations``.
-module_defaults : Mapping&#91;str, Mapping&#91;str, int&#93;&#93; | None
+module_defaults : Mapping&#91;str, Mapping&#91;str, int&#93;&#93; | None, default=None
     Optional pre-resolved quantised parameter defaults keyed by module key.
 
 Returns
@@ -52164,7 +52217,7 @@ data_width : int
     Fixed-point word width.
 fraction : int
     Fixed-point fractional width.
-already_quantised : bool
+already_quantised : bool, default=False
     ``True`` when ``pops`` already hold Q-encoded integer parameter arrays.
 
 Returns
@@ -52224,14 +52277,15 @@ neuron_type : str
     Canonical neuron type (``"lif"``, ``"if"``, etc.).
 pop : NeuronSpec
     Representative population (for parameter defaults).
-data_width : int
+data_width : int, default=16
     Fixed-point data width.
-fraction : int
+fraction : int, default=8
     Fractional bits.
-random_precision : {"standard", "exact"}
+random_precision : str, default="standard"
+    One of "standard", "exact".
     Lowering of ``randn()``: the standard unit or the exact 60-bit mode of
     :mod:`sc_neurocore.compiler.exact_normal`.
-module_key : str | None
+module_key : str | None, default=None
     Optional deterministic key from :func:`plan_population_modules`; defaults
     to ``neuron_type`` when a single signature is emitted.
 
@@ -52428,7 +52482,7 @@ Parameters
 ----------
 qgraph : QuantisedGraph
     Quantised graph with integer weight matrices.
-data_width : int
+data_width : int, default=16
     Weight data width.
 
 Returns
@@ -53267,11 +53321,11 @@ output_pop : str
     Output population name.
 dt : float
     Global timestep.
-warnings : list&#91;str&#93;
+warnings : list&#91;str&#93;, default=field(default_factory=list)
     Overflow/underflow warnings generated during quantisation.
-total_neurons : int
+total_neurons : int, default=0
     Total neuron count.
-total_synapses : int
+total_synapses : int, default=0
     Total synapse count.
 timing : GraphTiming, default="registered"
     Meaning of a connection without a delay, as in :class:`NeuronGraph`.
@@ -53467,9 +53521,9 @@ Apply one tick of the integer rule, as the generated RTL does.
 
 Parameters
 ----------
-weights : sequence of sequence of int
+weights : Sequence&#91;Sequence&#91;int&#93;&#93;
     Weight words, ``weights&#91;j&#93;&#91;i&#93;`` for target ``j`` and source ``i``.
-mask : sequence of sequence of bool
+mask : Sequence&#91;Sequence&#91;bool&#93;&#93;
     Which entries are synapses (non-zero at the start).
 pre_trace, post_trace : sequence of int
     Trace words before this tick.
@@ -53480,7 +53534,7 @@ rule : QuantisedSTDP
 
 Returns
 -------
-tuple
+tuple&#91;list&#91;list&#91;int&#93;&#93;, list&#91;int&#93;, list&#91;int&#93;&#93;
     ``(weights, pre_trace, post_trace)`` after the tick.
 
 ---
@@ -53843,29 +53897,29 @@ or quantisation.
 
 Parameters
 ----------
-layer_sizes : list of tuple of int
+layer_sizes : list&#91;tuple&#91;int, int&#93;&#93;
     Input and neuron counts used by the shape-based estimator. For a
     compiled fit the factory determines the actual graph.
-weights : list of ndarray
+weights : WeightArrays
     Layer weight values. The result owns copies of the selected weights.
-target : str
+target : str, default="ice40"
     Legacy estimator target such as "ice40" (HX8K), "ecp5", "artix7"
     or "zynq", or "ice40:UP5K" with a graph factory.
-max_iterations : int
+max_iterations : int, default=10
     Maximum candidate attempts for a compiled fit. Zero measures only
     the original graph.
-min_bitstream_length : int
+min_bitstream_length : int, default=32
     Retained for compatibility with existing callers.
-initial_bitstream_length : int
+initial_bitstream_length : int, default=256
     The unchanged bitstream length for materialising all graphs.
-graph_factory : callable or None
+graph_factory : Callable&#91;&#91;WeightArrays, int&#93;, ScGraph&#93; | None, default=None
     Deterministic builder taking layer weight values and bitstream length
     and returning a verified SC IR graph for the same model topology.
     The factory determines constant vs. runtime weights and physical word
     geometry. Numeric quantisation alone does not narrow an RTL port.
-clock_mhz : int
+clock_mhz : int, default=12
     Required clock frequency in MHz for the compiled fit.
-timeout_seconds : float or None
+timeout_seconds : float | None, default=None
     Positive per-tool timeout for synthesis and routing, required with a
     graph factory.
 
@@ -54154,7 +54208,7 @@ Normalize raw multimodal arrays into a `MultimodalDataset`.
 
 Parameters
 ----------
-label_key:
+label_key : str, default=DEFAULT_LABEL_KEY
     Reserved key used to extract labels from the raw input mapping.
 
 - **__init__**(label_key)
@@ -54211,11 +54265,11 @@ probability and gives none: a spike that comes through proves that there was one
 
 Parameters
 ----------
-epsilon : float
+epsilon : float, default=1.0
     Sets the noise: a smaller value changes more entries.
-mechanism : str
+mechanism : str, default="randomized_response"
     ``"randomized_response"`` or ``"subsampling"``.
-seed : int or None
+seed : int | None, default=42
     Seed of the noise. Whoever knows it can draw the same noise and take it away, so a fixed seed
     is for tests and simulations only. ``None`` takes the seed from the operating system.
 
@@ -54234,7 +54288,7 @@ that this attack fails, not that the model is safe.
 
 Parameters
 ----------
-run_fn : callable
+run_fn : Callable&#91;..., Any&#93;
     Model function: takes spikes (T, N) → output (N_out,).
 
 - **__init__**(run_fn)
@@ -54386,7 +54440,7 @@ Attributes
 E_AND, E_XOR, E_ADD : float
     Energy in joules attributed to one gate operation at a 45 nm CMOS
     equivalent. Assumed values; see the module docstring on provenance.
-E_MEM : float
+E_MEM : float, default=5e-15
     Energy in joules attributed to reading one bit of memory, same basis.
 total_ops_and, total_ops_xor, total_bits_mem : int
     Counts accumulated since the last :meth:`reset`.
@@ -54403,12 +54457,12 @@ Wrap a layer call so its operation counts reach the global profiler.
 
 Parameters
 ----------
-func : Callable
+func : Callable&#91;..., Any&#93;
     The layer call to wrap. Its dimensions determine the counts added.
 
 Returns
 -------
-Callable
+Callable&#91;..., Any&#93;
     The same call, adding to :data:`profiler` on each invocation. It
     accumulates counts, not measurements.
 
@@ -54546,13 +54600,13 @@ Parameters
 n_bits : int
     Bit width from 2 to 24. A ``float32`` number keeps 24 significant bits, so the
     codes of a wider grid could not be told apart.
-unsigned : bool
+unsigned : bool, default=False
     ``True`` for the grid ``&#91;0, 2**n_bits - 1&#93;`` of values that are never negative,
     ``False`` for the signed grid ``&#91;-2**(n_bits-1), 2**(n_bits-1) - 1&#93;``.
 
 Returns
 -------
-tuple of (int, int)
+tuple&#91;int, int&#93;
     The inclusive bounds.
 
 Raises
@@ -54588,21 +54642,21 @@ Learned-step-size fake quantiser for signed weights.
 
 Parameters
 ----------
-n_bits : int
+n_bits : int, default=8
     Quantiser bit width from 2 to 24. The signed grid is
     ``&#91;-2**(n_bits-1), 2**(n_bits-1) - 1&#93;``.
-per_channel : bool
+per_channel : bool, default=False
     Learn one step per channel along ``ch_axis`` instead of a single
     scalar step.
-ch_axis : int
+ch_axis : int, default=0
     Channel axis used when ``per_channel`` is set; a negative one counts
     from the end.
-num_channels : int, optional
+num_channels : int | None, default=None
     Channel count; required when ``per_channel`` is set.
 
 Attributes
 ----------
-step : torch.nn.Parameter
+step : nn.Parameter
     The learned step size(s), set from the first input.
 qmin, qmax : int
     The smallest and the largest code of the grid.
@@ -54630,11 +54684,11 @@ Parameters
 ----------
 in_features, out_features : int
     Layer dimensions.
-n_bits : int
+n_bits : int, default=8
     Weight quantiser bit width from 2 to 24.
-per_channel : bool
+per_channel : bool, default=True
     Learn one step per output neuron (default) or a single scalar step.
-bias : bool
+bias : bool, default=True
     Whether to include a full-precision bias.
 
 - **__init__**(in_features, out_features, \*, n_bits, per_channel, bias)
@@ -54653,15 +54707,15 @@ Per-tensor running min/max range observer.
 
 Parameters
 ----------
-n_bits : int
+n_bits : int, default=8
     Quantiser bit width the derived scale targets, from 2 to 24.
-symmetric : bool
+symmetric : bool, default=True
     Use a symmetric (zero-centred) mapping — the default for weights.
-unsigned : bool
+unsigned : bool, default=False
     Target an unsigned integer grid (e.g. non-negative activations). Together with
     ``symmetric`` the grid starts at zero, and a negative value in the range is
     refused.
-eps : float
+eps : float, default=1e-08
     Smallest width of a range; it keeps the scale of a tensor of zeros above zero.
 
 Attributes
@@ -54693,16 +54747,16 @@ per output neuron.
 
 Parameters
 ----------
-n_bits : int
+n_bits : int, default=8
     Quantiser bit width the derived scales target, from 2 to 24.
-ch_axis : int
+ch_axis : int, default=0
     Axis whose length is the channel count; a negative one counts from the end.
-symmetric : bool
+symmetric : bool, default=True
     Use a symmetric (zero-centred) mapping — the default for weights.
-unsigned : bool
+unsigned : bool, default=False
     Target an unsigned integer grid. Together with ``symmetric`` the grid starts at
     zero, and a negative value in the range is refused.
-eps : float
+eps : float, default=1e-08
     Smallest width of a range; it keeps the scale of a channel of zeros above zero.
 
 Attributes
@@ -54763,10 +54817,10 @@ Parameterised clipping activation with uniform quantisation.
 
 Parameters
 ----------
-n_bits : int
+n_bits : int, default=8
     Activation quantiser bit width from 2 to 24. The activation grid has
     ``2**n_bits - 1`` positive levels over ``&#91;0, alpha&#93;``.
-alpha_init : float
+alpha_init : float, default=6.0
     Initial clipping bound.
 
 Attributes
@@ -54802,7 +54856,7 @@ Threshold-based: weights with |w| < threshold become 0.
 
 Parameters
 ----------
-threshold_ratio : float
+threshold_ratio : float, default=0.7
     Fraction of mean(|w|) below which weights are zeroed.
 
 - **__init__**(threshold_ratio)
@@ -54842,13 +54896,16 @@ One QAT training step with STE.
 Parameters
 ----------
 layer : QuantizedSNNLayer
-x : ndarray of shape (n_inputs,)
-target : ndarray of shape (n_neurons,)
-lr : float
+x : np.ndarray&#91;Any, Any&#93;
+    Shape (n_inputs,).
+target : np.ndarray&#91;Any, Any&#93;
+    Shape (n_neurons,).
+lr : float, default=0.01
 
 Returns
 -------
-dict with 'output', 'loss'
+dict&#91;str, object&#93;
+    The keys ``output`` and ``loss``.
 
 ---
 
@@ -54861,9 +54918,9 @@ Parameters
 ----------
 in_features, out_features : int
     Layer dimensions.
-n_bits : int
+n_bits : int, default=8
     Weight bit width from 2 to 24.
-bias : bool
+bias : bool, default=True
     Whether to include a full-precision bias.
 
 Raises
@@ -54894,9 +54951,9 @@ Parameters
 ----------
 in_features, out_features : int
     Layer dimensions.
-bitstream_length : int
+bitstream_length : int, default=256
     Bits of the stream that carries a weight.
-bias : bool
+bias : bool, default=True
     Whether to include a full-precision bias, which carries no noise.
 
 Raises
@@ -54919,17 +54976,17 @@ Parameters
 ----------
 n_input : int
     Input feature count.
-n_hidden : int or sequence of int
+n_hidden : int | Sequence&#91;int&#93;
     One width for every hidden layer, or the widths themselves.
 n_output : int
     Output class count.
-n_layers : int
+n_layers : int, default=2
     Hidden layer count when ``n_hidden`` is a single width.
-n_bits : int
+n_bits : int, default=8
     Weight bit width from 2 to 24.
-beta : float
+beta : float, default=0.9
     Membrane decay of every cell.
-surrogate_fn : callable
+surrogate_fn : Callable&#91;..., torch.Tensor&#93;, default=atan_surrogate
     Surrogate gradient of every cell.
 
 Raises
@@ -54962,17 +55019,17 @@ Parameters
 ----------
 n_input : int
     Input feature count.
-n_hidden : int or sequence of int
+n_hidden : int | Sequence&#91;int&#93;
     One width for every hidden layer, or the widths themselves.
 n_output : int
     Output class count.
-n_layers : int
+n_layers : int, default=2
     Hidden layer count when ``n_hidden`` is a single width.
-bitstream_length : int
+bitstream_length : int, default=256
     Bits of the stream that carries a weight.
-beta : float
+beta : float, default=0.9
     Membrane decay of every cell.
-surrogate_fn : callable
+surrogate_fn : Callable&#91;..., torch.Tensor&#93;, default=atan_surrogate
     Surrogate gradient of every cell.
 
 Raises
@@ -55009,21 +55066,21 @@ Parameters
 ----------
 n_input : int
     Input feature count.
-n_hidden : int or sequence of int
+n_hidden : int | Sequence&#91;int&#93;
     One width for every hidden layer, or the widths themselves.
 n_output : int
     Output class count.
-n_layers : int
+n_layers : int, default=2
     Hidden layer count when ``n_hidden`` is a single width.
-weight_bits : int
+weight_bits : int, default=4
     Bit width of the LSQ weight quantiser, from 2 to 24.
-act_bits : int
+act_bits : int, default=4
     Bit width of the PACT input-activation quantiser, from 2 to 24.
-beta : float
+beta : float, default=0.9
     LIF membrane decay.
-surrogate_fn : callable
+surrogate_fn : Callable&#91;..., torch.Tensor&#93;, default=atan_surrogate
     Surrogate-gradient spike function.
-per_channel : bool
+per_channel : bool, default=True
     Learn a per-output-neuron weight step (default) or a single scalar step.
 
 Raises
@@ -55055,7 +55112,7 @@ x : torch.Tensor
     Values to round, not empty.
 n_bits : int
     Bit width from 2 to 24.
-symmetric : bool
+symmetric : bool, default=True
     ``True`` for ``2**n_bits - 1`` levels around zero up to the largest magnitude,
     ``False`` for ``2**n_bits`` levels from the smallest value to the largest.
 
@@ -56548,7 +56605,7 @@ clock_mhz : int
 
 Returns
 -------
-tuple of dict or None
+tuple&#91;dict&#91;str, dict&#91;str, int&#93;&#93;, dict&#91;str, dict&#91;str, float&#93;&#93;&#93; | None
     Normalized resource and clock tables, or None for inconsistent input.
     An explicitly empty clock table is valid for a clockless design.
 
@@ -56557,20 +56614,20 @@ Record one nextpnr-ecp5 router report into the route result.
 
 Parameters
 ----------
-result : dict
+result : dict&#91;str, Any&#93;
     Route result with its ``checks`` list; completed in place.
-estimate : mapping
+estimate : Mapping&#91;str, Any&#93;
     The emitter's report for the routed RTL: the part's budgets and the calibrated bounds.
-versions : mapping of str to str
+versions : Mapping&#91;str, str&#93;
     The ``yosys`` and ``nextpnr-ecp5`` version lines of the run.
-report : object
+report : Any
     The router's ``--report`` JSON as nextpnr wrote it.
 clock_mhz : int
     The routing constraint the run was given, in MHz.
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     ``result`` with the capacity, timing and estimate checks and the verdict, or an
     undetermined place-and-route check when the report lacks its utilisation or clocks.
 
@@ -56587,13 +56644,13 @@ clock_mhz : int
     Positive router frequency constraint in MHz.
 timeout_seconds : float
     Positive finite limit for each external command.
-retain_inputs : bool, default False
+retain_inputs : bool, default=False
     Retain the synthesis script, netlist and raw report for a route
     with complete measurements bound to the calibrated device.
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     Device, truthful tool and timing outcomes, and comparable resource checks.
 
 Raises
@@ -56619,9 +56676,9 @@ Parameters
 ----------
 out_dir : Path
     Packet directory where a new replay directory will be created.
-record : dict
+record : dict&#91;str, Any&#93;
     Proof record updated with the invocation and the retained digests.
-inputs : Mapping of str to bytes
+inputs : Mapping&#91;str, bytes&#93;
     The four generated input files of the passing SymbiYosys job.
 
 Raises
@@ -56675,18 +56732,18 @@ verilog : str
     SystemVerilog under test.
 reference : Reference
     Independent reference prepared from the graph's ordinary compiler output.
-proof_limit : str or None
+proof_limit : str | None
     Why bounded equivalence cannot run, or None when it can.
 cycles : int
     Cycles of the co-simulation stimulus.
-equivalence_depth : int or None
+equivalence_depth : int | None
     Requested bounded proof frames, or None for the depth that observes every output.
 formal_timeout_s : float
     Wall-clock limit of the graph proof, capped by the compiler's proof deadline.
 
 Returns
 -------
-tuple of GraphCosimulation, dict and dict
+tuple&#91;GraphCosimulation, dict&#91;str, Any&#93;, dict&#91;str, bytes&#93;&#93;
     The agreeing co-simulation, its proof record and any retained proof inputs.
 
 Raises
@@ -56756,7 +56813,7 @@ expected_s : float
 
 Returns
 -------
-list of WindowEnergy
+list&#91;WindowEnergy&#93;
     Gross rail energy per transaction in acquisition order.
 
 ---
@@ -56907,12 +56964,12 @@ target : str
     Zynq target name, a key of ``ZYNQ_TARGETS``.
 clock_mhz : int
     Requested clock.
-estimate : mapping
+estimate : Mapping&#91;str, Any&#93;
     The emitter's resource estimate for the target and clock.
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     Undetermined result with empty ``checks`` and a ``synthesis`` record naming Vivado.
 
 ### Function `record_vivado_run(result, directory, inputs, run, *, part, prefix, clock_mhz, replay_top)`
@@ -56920,13 +56977,13 @@ Record one Vivado run, or its absence, into the route result and the packet dire
 
 Parameters
 ----------
-result : dict
+result : dict&#91;str, Any&#93;
     Route result with its ``checks`` list and ``synthesis`` record; completed in place.
 directory : Path
     Packet directory that receives the exact inputs and every report the run wrote.
-inputs : mapping of str to bytes
+inputs : Mapping&#91;str, bytes&#93;
     ``target.sv`` and ``route.tcl`` exactly as Vivado received them.
-run : tuple or None
+run : tuple&#91;str | None, Mapping&#91;str, bytes&#93;&#93; | None
     The runner's failure diagnosis and report bytes, or None when Vivado is not installed.
 part : str
     Device part the run was asked for; the design report must name the same part.
@@ -56934,12 +56991,12 @@ prefix : str
     Resource-label prefix of the device family (``Slice`` or ``CLB``).
 clock_mhz : int
     Requested clock, which the internal setup path must agree with.
-replay_top : str or None
+replay_top : str | None, default=None
     Module given to Vivado when retaining the invocation for packet replay.
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     ``result``: unavailable without Vivado, failed synthesis, or synthesis with the route
     checks, each refusal recorded as an undetermined check.
 
@@ -56948,12 +57005,12 @@ Return the packet route record's fields for one Zynq route result.
 
 Parameters
 ----------
-report : Mapping
+report : Mapping&#91;str, Any&#93;
     Route result completed by ``record_vivado_run``.
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     Vivado's ``synthesis`` record, and when Vivado ran, the route script's packet path and
     digest.
 
@@ -57132,7 +57189,7 @@ Parameters
 ----------
 message : str
     What is unsupported.
-operations : Sequence&#91;str&#93;
+operations : Sequence&#91;str&#93;, default=()
     The unsupported operation keywords, such as ``sc.lif_step``, if any.
 
 - **__init__**(message, operations)
@@ -57185,7 +57242,7 @@ input_format : ScalarFormat
     Layout of each input element (``rate``, signed Q8.8).
 weight_format : ScalarFormat
     Layout of each weight element.
-weight_words : tuple of int
+weight_words : tuple&#91;int, ...&#93;
     Raw signed weight words in row-major order, ``W&#91;j&#93;&#91;i&#93;`` at ``j * n_inputs + i``.
 leak, gain : int
     Raw signed leak and gain words.
@@ -57214,7 +57271,7 @@ cycle : int
     Index of the edge after reset, from zero.
 spikes : int
     The output spike vector, neuron ``j`` at bit ``j``.
-membranes : tuple of int
+membranes : tuple&#91;int, ...&#93;
     Signed membrane word of every neuron.
 running : int
     The layer's ``running`` flag.
@@ -57231,21 +57288,21 @@ Attributes
 ----------
 design : DenseDesign
     The design the reference was computed for.
-stimulus : tuple of tuple of int
+stimulus : tuple&#91;tuple&#91;int, ...&#93;, ...&#93;
     Signed Q8.8 input words applied before each edge.
-reference : tuple of TraceRow
+reference : tuple&#91;TraceRow, ...&#93;
     Python bit-true trace.
-rtl : tuple of TraceRow
+rtl : tuple&#91;TraceRow, ...&#93;
     Trace printed by the simulated RTL.
-first_difference : int or None
+first_difference : int | None
     First differing cycle, or ``None`` when the traces are equal.
 testbench : str
     The generated testbench source.
-primitives : Mapping&#91;str, str&#93;
+primitives : Mapping&#91;str, str&#93;, default=field(default_factory=dict)
     SHA-256 of each packaged primitive source that was simulated.
-simulator : Mapping&#91;str, str&#93;
+simulator : Mapping&#91;str, str&#93;, default=field(default_factory=dict)
     First version line of ``iverilog`` and ``vvp``.
-primitive_sources : Mapping&#91;str, bytes&#93;
+primitive_sources : Mapping&#91;str, bytes&#93;, default=field(default_factory=dict, repr=False, compare=False)
     Exact packaged primitive inputs to Icarus, in compile order.
 
 - **agrees**()
@@ -57331,7 +57388,7 @@ width : int
 
 Returns
 -------
-tuple of int
+tuple&#91;int, int&#93;
     ``(spike, membrane)`` after the edge.
 
 ### Function `dense_input_seed(base, lane)`
@@ -57376,12 +57433,12 @@ Parameters
 ----------
 design : DenseDesign
     The design to drive.
-cycles : int, default 256
+cycles : int, default=256
     Number of clock edges.
 
 Returns
 -------
-tuple of tuple of int
+tuple&#91;tuple&#91;int, ...&#93;, ...&#93;
     One word per input for every cycle.
 
 Raises
@@ -57408,7 +57465,7 @@ stimulus : Sequence&#91;Sequence&#91;int&#93;&#93;
 
 Returns
 -------
-tuple of TraceRow
+tuple&#91;TraceRow, ...&#93;
     The state after every edge.
 
 Raises
@@ -57448,12 +57505,12 @@ stimulus : Sequence&#91;Sequence&#91;int&#93;&#93;
     Signed Q8.8 input words for every cycle.
 work : Path
     Existing directory for the sources and the compiled simulation.
-timeout_s : float, default 600.0
+timeout_s : float, default=600.0
     Wall-clock limit for compilation and for the run, each.
 
 Returns
 -------
-tuple
+tuple&#91;tuple&#91;TraceRow, ...&#93;, str, dict&#91;str, str&#93;&#93;
     The RTL trace, the testbench source and the SHA-256 of each simulated primitive.
 
 Raises
@@ -57475,7 +57532,7 @@ cycles : int
 
 Returns
 -------
-int or None
+int | None
     The first differing or missing cycle, or ``None`` when both hold the same
     ``cycles`` rows.
 
@@ -57488,11 +57545,11 @@ design : DenseDesign
     The design the reference is computed for.
 verilog : str
     The emitted SystemVerilog top level.
-stimulus : Sequence&#91;Sequence&#91;int&#93;&#93; or None, optional
+stimulus : Sequence&#91;Sequence&#91;int&#93;&#93; | None, default=None
     Signed Q8.8 input words per cycle; :func:`default_stimulus` when omitted.
-cycles : int, default 256
+cycles : int, default=256
     Cycles of the default stimulus.
-timeout_s : float, default 600.0
+timeout_s : float, default=600.0
     Wall-clock limit for compilation and for the run, each.
 
 Returns
@@ -57556,7 +57613,7 @@ members : int
     Number of members listed in the manifest.
 cosim_agrees : bool
     Whether the RTL trace equalled the reference on every cycle.
-first_difference : int or None
+first_difference : int | None
     First differing cycle, or ``None``.
 
 
@@ -57569,11 +57626,11 @@ directory : Path
     The checked directory.
 ok : bool
     Whether no problem was found.
-problems : tuple of str
+problems : tuple&#91;str, ...&#93;
     Every problem found, one per line.
 members : int
     Number of members the manifest lists.
-manifest_sha256 : str or None
+manifest_sha256 : str | None
     The digest the manifest records, when it could be read.
 
 
@@ -57587,7 +57644,7 @@ summary : Mapping&#91;str, Any&#93;
 
 Returns
 -------
-tuple
+tuple&#91;list&#91;FormalTarget&#93;, list&#91;dict&#91;str, Any&#93;&#93;&#93;
     The jobs to run, one per module, and one boundary record per co-simulated-only
     operation.
 
@@ -57608,12 +57665,12 @@ synthesis : Mapping&#91;str, Any&#93;
     A standalone iCE40 route summary without ``router_completed`` has
     no recorded route completion. Packet verification can recover the
     completion status of older summaries from their retained route report.
-graph_proof : Mapping&#91;str, Any&#93; or None, optional
+graph_proof : Mapping&#91;str, Any&#93; | None, default=None
     Bounded equivalence verdict for the exact simulated top level, when requested.
 
 Returns
 -------
-dict
+dict&#91;str, list&#91;str&#93;&#93;
     ``establishes`` and ``does_not_establish``, each a list of sentences.
 
 ### Function `export_evidence_packet(graph_text, out_dir, *, cycles, synthesis_target, clock_mhz, formal_timeout_s, equivalence_depth, repository, pnr_timeout_s)`
@@ -57625,19 +57682,19 @@ graph_text : str
     IR text for a Dense layer or a graph with an independent reference.
 out_dir : Path
     Directory to create; an existing one must be empty.
-cycles : int, default 256
+cycles : int, default=256
     Cycles of the co-simulation stimulus.
-synthesis_target : str, default "ice40"
+synthesis_target : str, default="ice40"
     Yosys synthesis and place-and-route target.
-clock_mhz : int, default 12
+clock_mhz : int, default=12
     Clock the routed timing is judged at; must be positive.
-formal_timeout_s : float, default 1800.0
+formal_timeout_s : float, default=1800.0
     Wall-clock limit of each formal job. The graph solver also has the
     compiler's bounded equivalence deadline.
-equivalence_depth : int or None, optional
+equivalence_depth : int | None, default=None
     Requested bounded proof frames for a graph with an independent
     reference. By default use the depth required to observe its outputs.
-repository : Path or None, optional
+repository : Path | None, default=None
     Source checkout holding the formal jobs and the Git identity; the checkout this
     package runs from when omitted, if any.
 pnr_timeout_s : float
@@ -57666,7 +57723,7 @@ Parameters
 ----------
 directory : Path
     The packet directory.
-expected_manifest_sha256 : str or None, optional
+expected_manifest_sha256 : str | None, default=None
     Digest recorded independently of the supplied directory. Accepts exactly
     64 hexadecimal characters, with either letter case.
 
@@ -57702,7 +57759,7 @@ job : str
 origin : str
     Why the packet runs it: named by the guarantee summary, or instantiated
     inside a co-simulated-only module.
-summary : Mapping&#91;str, Any&#93; or None
+summary : Mapping&#91;str, Any&#93; | None, default=None
     The guarantee summary entry, when the summary names the module.
 
 
@@ -57716,7 +57773,7 @@ module_file : Path
 
 Returns
 -------
-Path or None
+Path | None
     The directory three levels above the package directory (``src/sc_neurocore``
     sits below it) when it holds ``hdl/formal`` and ``src/sc_neurocore``; ``None``
     for an installed package.
@@ -57732,20 +57789,20 @@ and job. A completed run writes ``formal/<module>.log``.
 
 Parameters
 ----------
-repository : Path or None
+repository : Path | None
     Source checkout holding ``hdl/formal``, or ``None`` when not run from one.
 target : FormalTarget
     The module and its job.
 out_dir : Path
     Packet directory that receives the inputs and log.
-timeout_s : float, default 1800.0
+timeout_s : float, default=1800.0
     Wall-clock limit of the ``sby`` run.
-scratch_parent : Path or None, optional
+scratch_parent : Path | None, default=None
     Directory for the scratch copy; the system temporary directory when omitted.
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     The record: ``status`` ``run`` with the verdict, the log path and its SHA-256,
     or ``unavailable`` with the reason; mode, depth, engine, assumptions and the
     SHA-256 of every declared source when resolved, plus the replay root,
@@ -57779,7 +57836,7 @@ timeout_seconds : float | None, default=None
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     The record: ``completed``, ``failed`` or ``unavailable`` with the reason, and
     the report path and its SHA-256 when a report exists.
 
@@ -57808,14 +57865,14 @@ out_dir : Path
     Packet directory that receives the reports.
 target : str, default="ice40"
     FPGA routing target selector.
-clock_mhz : int, default 12
+clock_mhz : int, default=12
     Clock the timing is judged at; must be positive.
 timeout_seconds : float
     Limit for each Yosys and nextpnr run, set for the executing host.
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     The record: ``run`` with the overall ``verdict``, the verdict of every check
     and the paths and SHA-256 of both reports, or ``unavailable`` with the reason.
     In a ``run`` record, ``router_completed`` reports whether a route completed,
@@ -57826,7 +57883,7 @@ Return the version of every external tool and of Python and both packages.
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     ``tools`` (availability and first version line of each of :data:`TOOLS`),
     ``python``, ``sc_neurocore`` and ``sc_neurocore_engine``.
 
@@ -57840,12 +57897,12 @@ Return the package version and, from a Git checkout, its commit and dirty flag.
 
 Parameters
 ----------
-repository : Path or None
+repository : Path | None
     Directory the package runs from, or ``None`` when it is installed.
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     ``package_version`` and ``checkout``; with a checkout, ``commit`` and ``dirty``
     (uncommitted or untracked files), otherwise the ``reason``.
 
@@ -58032,7 +58089,7 @@ artifact : RtlArtifact
 
 Returns
 -------
-tuple of Reference and str or None
+tuple&#91;Reference, str | None&#93;
     The reference and any reason bounded equivalence cannot run. A legal
     encoder seed outside the formal envelope is admissible for simulation.
 
@@ -58052,7 +58109,7 @@ graph : Reference
     Independent model admitted by the compiler's graph reference.
 verilog : str
     Emitted top-level SystemVerilog source.
-replay : RtlReplay or None
+replay : RtlReplay | None, default=None
     Independent binding for device-specific RTL.
 cycles : int
     Total rising edges including reset. Must reach an observable post-reset edge.
@@ -58084,11 +58141,11 @@ Compare fixed-point and stochastic rail captures for one compiled workload.
 
 Parameters
 ----------
-sweep : pathlib.Path
+sweep : Path
     JSON emitted by the stochastic sweep with the measurement harness.
-manifest : pathlib.Path
+manifest : Path
     JSON naming the capture clock, calibration, uncertainties and raw CSV files.
-point : int, optional
+point : int, default=0
     Zero-based index of the stochastic variant in the sweep.
 
 Returns
@@ -58108,14 +58165,14 @@ Find the uncertainty-aware rail-energy frontier of one compiled sweep.
 
 Parameters
 ----------
-sweep_path : pathlib.Path
+sweep_path : Path
     Exact stochastic-dot sweep with verified measurement wrappers.
-campaign_path : pathlib.Path
+campaign_path : Path
     Versioned JSON mapping every feasible point index to its capture manifest.
 
 Returns
 -------
-dict
+dict&#91;str, object&#93;
     Per-point representative score quality and bounded rail energy,
     the fixed-point reference, and the undominated stochastic indices.
     Across instrument captures, any reused programming image digest
@@ -58211,7 +58268,7 @@ Bound a seed-population mean by a two-sided Hoeffding interval.
 
 Parameters
 ----------
-observations : sequence of float
+observations : Sequence&#91;float&#93;
     One workload statistic per independent seed-tuple draw. Cycles
     within a bitstream are never treated as independent observations.
 low, high : float
@@ -58221,7 +58278,7 @@ confidence : float
 
 Returns
 -------
-dict
+dict&#91;str, float&#93;
     Sample mean and interval clipped to the known range.
 
 Raises
@@ -58246,7 +58303,7 @@ config : SweepConfig
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     Trial identities and measurements, per-operator error estimates and
     intervals, representative route records and feasible Pareto indices.
     Labelled workloads include per-trial classifications and a fixed-point baseline.
@@ -58272,7 +58329,7 @@ Return Icarus Verilog's compiler and runtime from the ``PATH``.
 
 Returns
 -------
-tuple of str
+tuple&#91;str, str&#93;
     The ``iverilog`` and ``vvp`` executables.
 
 Raises
@@ -58285,15 +58342,15 @@ Compile SystemVerilog sources with Icarus, run the program and return its output
 
 Parameters
 ----------
-tools : tuple of str
+tools : tuple&#91;str, str&#93;
     ``iverilog`` and ``vvp``, as :func:`icarus_tools` returns them.
-sources : sequence of Path
+sources : Sequence&#91;Path&#93;
     Design and testbench files, in compile order.
-tops : sequence of str
+tops : Sequence&#91;str&#93;
     Top-level modules to elaborate.
 program : Path
     Program that ``iverilog`` writes and ``vvp`` runs.
-plusargs : sequence of str
+plusargs : Sequence&#91;str&#93;
     Arguments passed to the running program.
 timeout_seconds : float
     Wall-clock limit of each of the two commands.
@@ -58319,9 +58376,9 @@ graph : Reference
     Independent reference for that graph.
 verilog : str
     SystemVerilog under test.
-rows : tuple of Cycle
+rows : tuple&#91;Cycle, ...&#93;
     Packed stimuli on consecutive edges, including the reset prefix.
-activity_path : Path
+activity_path : Path | None
     Optional file receiving captured switching values on successful simulation.
 timeout_seconds : float
     Wall-clock limit for each invocation of Icarus.
@@ -59424,7 +59481,7 @@ Parameters
 network : Any
     The SNN to run: an object with ``step``, or a population network without projections
     whose populations carry unique non-empty string labels.
-host : str, default='127.0.0.1'
+host : str, default="127.0.0.1"
     Bind address.
 port : int, default=8001
     Listen port.
@@ -59432,7 +59489,7 @@ max_body_bytes : int, default=DEFAULT_MAX_BODY_BYTES
     The largest ``/step`` request body read; a longer one is refused with 413 unread.
 request_timeout : float, default=DEFAULT_REQUEST_TIMEOUT_SECONDS
     Per-connection socket timeout in seconds to bound stalled clients.
-auth_token : str or None, default=None
+auth_token : str | None, default=None
     Optional Bearer token required on ``/step``, ``/reset``, and ``/info``. Mandatory when
     ``host`` is not a loopback address.
 
@@ -59771,7 +59828,7 @@ Parameters
 ----------
 graph : SNNGraph
     The network, changed in place. A layer without ``firing_rates`` is left alone.
-threshold : float
+threshold : float, default=0.001
     Highest firing rate of a neuron that is removed.
 
 Returns
@@ -59812,7 +59869,7 @@ Parameters
 ----------
 graph : SNNGraph
     The network, changed in place.
-correlation_threshold : float
+correlation_threshold : float, default=0.99
     Two neurons are merged when the product of their weight vectors, divided by the larger of the
     two squared lengths, exceeds this value. It is 1 for equal vectors, and vectors that point the
     same way but differ in length give the ratio of the lengths.
@@ -59829,14 +59886,14 @@ Parameters
 ----------
 graph : SNNGraph
     The network; it stays as it is.
-passes : list of str, optional
+passes : list&#91;str&#93; | None, default=None
     Names of the passes in the order in which they run: ``"dead_neuron_elimination"``,
     ``"redundancy_elimination"`` and ``"layer_fusion"``. Without a list all three run, in this
     order.
 
 Returns
 -------
-tuple of SNNGraph and OptimizationReport
+tuple&#91;SNNGraph, OptimizationReport&#93;
     The optimised network and what each pass did.
 
 Raises
@@ -61851,14 +61908,14 @@ Return the spike times of a binary spike train, in seconds.
 
 Parameters
 ----------
-binary_train : numpy.ndarray
+binary_train : np.ndarray&#91;Any, Any&#93;
     One entry per time step; a positive entry marks a spike.
 dt : float, default=0.001
     Non-negative time step in seconds.
 
 Returns
 -------
-numpy.ndarray
+np.ndarray&#91;Any, Any&#93;
     Index of every spiking step multiplied by ``dt``, in increasing order.
 
 Raises
@@ -61872,14 +61929,14 @@ Return the inter-spike intervals of a binary spike train, in seconds.
 
 Parameters
 ----------
-binary_train : numpy.ndarray
+binary_train : np.ndarray&#91;Any, Any&#93;
     One entry per time step; a positive entry marks a spike.
 dt : float, default=0.001
     Non-negative time step in seconds.
 
 Returns
 -------
-numpy.ndarray
+np.ndarray&#91;Any, Any&#93;
     Differences between consecutive spike times; an empty ``float64``
     array when the train holds fewer than two spikes.
 
@@ -61894,7 +61951,7 @@ Return the mean firing rate of a binary spike train, in hertz.
 
 Parameters
 ----------
-binary_train : numpy.ndarray
+binary_train : np.ndarray&#91;Any, Any&#93;
     One entry per time step; each entry is counted as that many spikes.
 dt : float, default=0.001
     Non-negative time step in seconds.
@@ -61916,7 +61973,7 @@ Return the total number of spikes in a binary spike train.
 
 Parameters
 ----------
-binary_train : numpy.ndarray
+binary_train : np.ndarray&#91;Any, Any&#93;
     One entry per time step; each entry is counted as that many spikes.
 
 Returns
@@ -61934,14 +61991,14 @@ Return the spike count in each consecutive bin of ``bin_size`` steps.
 
 Parameters
 ----------
-binary_train : numpy.ndarray
+binary_train : np.ndarray&#91;Any, Any&#93;
     One entry per time step; each entry is counted as that many spikes.
 bin_size : int, default=10
     Number of time steps per bin; must be a positive integer.
 
 Returns
 -------
-numpy.ndarray
+np.ndarray&#91;Any, Any&#93;
     One count per complete bin; steps after the last complete bin are
     dropped. When the train is shorter than one bin, a single-element
     array holding the count of the whole train.
@@ -61964,14 +62021,14 @@ bin holds no constant offset.
 
 Parameters
 ----------
-binary_train : numpy.ndarray
+binary_train : np.ndarray&#91;Any, Any&#93;
     One entry per time step.
 dt : float, default=0.001
     Strictly positive time step in seconds.
 
 Returns
 -------
-tuple of numpy.ndarray
+tuple&#91;np.ndarray&#91;Any, Any&#93;, np.ndarray&#91;Any, Any&#93;&#93;
     ``(psd, freqs_hz)``: the squared FFT magnitude divided by the number of
     samples, and the matching non-negative frequencies in hertz. Both are
     empty when the train has fewer than two samples.
@@ -61993,7 +62050,7 @@ A Poisson train gives a value near 1 and a regular train a value below 1.
 
 Parameters
 ----------
-binary_train : numpy.ndarray
+binary_train : np.ndarray&#91;Any, Any&#93;
     One entry per time step; a positive entry marks a spike.
 dt : float, default=0.001
     Non-negative time step in seconds.
@@ -62015,7 +62072,7 @@ Return the Fano factor of the spike counts in consecutive windows.
 
 Parameters
 ----------
-binary_train : numpy.ndarray
+binary_train : np.ndarray&#91;Any, Any&#93;
     One entry per time step; each entry is counted as that many spikes.
 window_ms : float, default=50.0
     Strictly positive window length in milliseconds; at least one time step
@@ -62046,7 +62103,7 @@ first. The Shannon entropy of the rank patterns is divided by its maximum,
 
 Parameters
 ----------
-binary_train : numpy.ndarray
+binary_train : np.ndarray&#91;Any, Any&#93;
     One entry per time step.
 order : int, default=3
     Samples per window; must be an integer at least 1.
@@ -62091,7 +62148,7 @@ perpendicular_anisotropy_j_m3 : float
     Uniaxial perpendicular anisotropy Ku in J/m³.
 damping_alpha : float
     Gilbert damping, dimensionless.
-temperature_k : float
+temperature_k : float, default=300.0
     Temperature in kelvin; 300 by default.
 
 - **cofeb_mgo**()
@@ -62109,26 +62166,26 @@ presets of the four technologies.
 
 Attributes
 ----------
-tech : SpintronicTech
+tech : SpintronicTech, default=SpintronicTech.SOT_MRAM
     Device technology.
-material : MaterialParams
+material : MaterialParams, default=field(default_factory=MaterialParams.cofeb_mgo)
     Material stack of the free layer.
 width_nm, length_nm, thickness_nm : float
     Free-layer dimensions in nanometres; each must be positive.
-switching_current_ua : float
+switching_current_ua : float, default=50.0
     Write current in microamperes; must be positive.
-switching_time_ns : float
+switching_time_ns : float, default=1.0
     Write pulse duration in nanoseconds; must be positive.
-write_resistance_ohm : float
+write_resistance_ohm : float, default=10000.0
     Resistance of the write path in ohms; must be positive.
-parallel_resistance_ohm : float
+parallel_resistance_ohm : float, default=5000.0
     Resistance in the parallel state in ohms; must be positive.
-retention_years : float
+retention_years : float, default=10.0
     Stated retention; stored and not used by any estimate.
-tmr_ratio : float
+tmr_ratio : float, default=1.5
     Tunnelling magnetoresistance ratio, (R_AP - R_P) / R_P; must not be
     negative.
-error_rate : float
+error_rate : float, default=1e-06
     Write error probability per device, used by
     :meth:`SpintronicMapper.map_network`.
 
@@ -62181,9 +62238,9 @@ row, col : int
     Position of the cell in its array.
 device : SpintronicDeviceConfig
     The cell's own, possibly varied, device.
-state : int
+state : int, default=0
     Magnetic state: 0 for parallel (P), 1 for anti-parallel (AP).
-weight_q88 : int
+weight_q88 : int, default=256
     The stored weight in Q8.8 fixed point (256 is 1.0). It is kept as a
     number beside the binary state and read back unchanged.
 
@@ -62201,11 +62258,11 @@ Parameters
 ----------
 rows, cols : int
     Array dimensions.
-tech : SpintronicTech
+tech : SpintronicTech, default=SpintronicTech.SOT_MRAM
     Technology of every cell.
-variability : VariabilityModel or None
+variability : Optional&#91;VariabilityModel&#93;, default=None
     Process variability; ``None`` uses the default model.
-rng_seed : int
+rng_seed : int, default=42
     Seed of the array's random-number generator.
 
 Attributes
@@ -62249,7 +62306,7 @@ total_switching_time_ns : float
 bit_error_rate : float
     The nominal device's error rate × cells: an expected number of
     failing devices, which can exceed 1.
-mc_yield : float
+mc_yield : float, default=1.0
     Yield of a Monte-Carlo analysis; :meth:`SpintronicMapper.map_network`
     leaves it at 1.0.
 
@@ -62265,11 +62322,11 @@ Performs:
 
 Parameters
 ----------
-tech : SpintronicTech
+tech : SpintronicTech, default=SpintronicTech.SOT_MRAM
     Technology of the arrays.
-variability : VariabilityModel or None
+variability : Optional&#91;VariabilityModel&#93;, default=None
     Process variability; ``None`` uses the default model.
-rng_seed : int
+rng_seed : int, default=42
     Seed of the generator that seeds each array.
 
 Attributes
@@ -62311,14 +62368,14 @@ Attributes
 ----------
 n_positions : int
     Number of bit positions of the track.
-bits : numpy.ndarray or None
+bits : Optional&#91;np.ndarray&#91;Any, Any&#93;&#93;, default=None
     The stored bits as int8; ``None`` becomes ``n_positions`` zeros. Anything
     else than zeros and ones raises ``ValueError``.
-shift_current_ua : float
+shift_current_ua : float, default=100.0
     Shift current in microamperes.
-shift_time_ns : float
+shift_time_ns : float, default=0.5
     Duration of one shift pulse in nanoseconds.
-shift_error_rate : float
+shift_error_rate : float, default=1e-05
     Probability, per shift, that one random position flips.
 
 - **__post_init__**()
@@ -62342,11 +62399,11 @@ damping divides; ``dmi_strength`` is stored and not used.
 
 Attributes
 ----------
-topological_charge : int
+topological_charge : int, default=1
     Topological charge Q; its sign is ignored.
-damping_alpha : float
+damping_alpha : float, default=0.015
     Gilbert damping α.
-dmi_strength : float
+dmi_strength : float, default=0.0035
     DMI strength in J/m²; not used.
 
 - **hall_angle_deg**()
@@ -62361,9 +62418,9 @@ Multi-level cell configuration for spintronic devices.
 
 Attributes
 ----------
-bits_per_cell : int
+bits_per_cell : int, default=2
     Bits stored per cell.
-levels : int
+levels : int, default=0
     Number of levels; always set to 2**bits_per_cell after construction,
     whatever value is given.
 
@@ -62402,7 +62459,7 @@ TMR and thermal stability degrade with write cycles.
 
 Attributes
 ----------
-cycles_written : int
+cycles_written : int, default=0
     Write cycles so far.
 
 - **tmr_degradation**(initial_tmr, endurance_limit)
@@ -62419,9 +62476,9 @@ SEU and TID models for spintronic devices in radiation environments.
 
 Attributes
 ----------
-seu_cross_section_cm2 : float
+seu_cross_section_cm2 : float, default=1e-14
     Single-event-upset cross-section per device, in cm².
-tid_threshold_krad : float
+tid_threshold_krad : float, default=1000.0
     Total ionising dose, in krad, at which performance has halved.
 
 - **seu_rate**(flux_particles_cm2_s, n_devices)
@@ -62473,11 +62530,11 @@ Attributes
 ----------
 final_mx, final_my, final_mz : float
     Average reduced magnetisation components of the last table row.
-switched : bool
+switched : bool, default=False
     Whether the last row's z component is negative.
-energy_j : float
+energy_j : float, default=0.0
     Energy in joules; not read by the parser.
-sim_time_ns : float
+sim_time_ns : float, default=0.0
     Simulated time of the last row in nanoseconds.
 
 - **magnetisation_magnitude**()
@@ -62505,7 +62562,7 @@ delta_0 : float
     Thermal stability factor at the reference temperature.
 temperature_k : float
     Temperature in kelvin.
-temp_ref_k : float
+temp_ref_k : float, default=300.0
     Reference temperature in kelvin.
 
 Returns
@@ -62526,7 +62583,7 @@ t_sw0_ns : float
     Switching time at the reference temperature, in nanoseconds.
 temperature_k : float
     Temperature in kelvin.
-temp_ref_k : float
+temp_ref_k : float, default=300.0
     Reference temperature in kelvin; must not be 0.
 
 Returns
@@ -62543,7 +62600,7 @@ thermal_stability : float
     Thermal stability factor Δ.
 time_seconds : float
     Storage time t in seconds.
-attempt_freq_hz : float
+attempt_freq_hz : float, default=1000000000.0
     Attempt frequency f0 in hertz.
 
 Returns
@@ -62566,9 +62623,9 @@ cell : SpintronicCell
     The cell to program; changed in place.
 target_q88 : int
     The Q8.8 weight to write.
-max_attempts : int
+max_attempts : int, default=5
     Largest number of attempts.
-rng : numpy.random.Generator or None
+rng : Optional&#91;np.random.Generator&#93;, default=None
     Source of write noise; ``None`` writes exactly.
 
 Returns
@@ -62607,9 +62664,9 @@ Tracks the running EMA of SCC values. Flags a drift event when
 
 Parameters
 ----------
-alpha : float
+alpha : float, default=0.1
     EMA smoothing factor (0.0–1.0; lower = smoother).
-threshold : float
+threshold : float, default=0.3
     Absolute SCC value above which to flag drift.
 
 - **__init__**(alpha, threshold)
@@ -62625,9 +62682,9 @@ Bitstream-level stochastic diagnostics engine.
 
 Parameters
 ----------
-correlation_threshold : float
+correlation_threshold : float, default=0.3
     |SCC| above this triggers a WARNING (default 0.3).
-critical_threshold : float
+critical_threshold : float, default=0.7
     |SCC| above this triggers a CRITICAL (default 0.7).
 
 - **__init__**(correlation_threshold, critical_threshold)
@@ -82463,7 +82520,7 @@ Parameters
 ----------
 cfg : AgentConfig
     Neuron and network parameters.
-agent_id : int
+agent_id : int, default=0
     Unique identifier within the swarm.
 
 - **__init__**(cfg, agent_id)
@@ -82495,11 +82552,11 @@ Parameters
 ----------
 cfg : FieldConfig
     Field configuration.
-env_width : float
+env_width : float, default=100.0
     Physical width of the environment (for coordinate mapping).
-env_height : float
+env_height : float, default=100.0
     Physical height of the environment.
-n_agents : int
+n_agents : int, default=20
     Number of agents (for emotional field sizing).
 
 - **__init__**(cfg, env_width, env_height, n_agents)
@@ -82650,7 +82707,7 @@ Read: check which neuron of each pair is active.
 
 Parameters
 ----------
-n_bits : int
+n_bits : int, default=8
     Register width.
 
 - **__init__**(n_bits)
@@ -82673,7 +82730,7 @@ All implemented via spike-gate compositions.
 
 Parameters
 ----------
-n_bits : int
+n_bits : int, default=8
     Word width.
 
 - **__init__**(n_bits)
@@ -82702,12 +82759,13 @@ is implemented via SpikeALU.compare.
 
 Parameters
 ----------
-values : list of int
-n_bits : int
+values : list&#91;int&#93;
+n_bits : int, default=8
 
 Returns
 -------
-list of int, sorted ascending
+list&#91;int&#93;
+    Sorted ascending.
 
 ---
 
@@ -82728,9 +82786,11 @@ w_min, w_max : float
     Weight bounds.
 
 - **__post_init__**()
+  - Refuse rates and bounds that are not finite or out of range.
 - **step**(pre_rate, post_rate, dt)
   - Advance one timestep.
 - **reset**()
+  - Set the sliding threshold to its first value; the weight stays.
 
 ---
 
@@ -82848,10 +82908,17 @@ Example
 >>> post_matrix.shape
 (3, 256)
 
+Attributes
+----------
+synapses : List&#91;BitstreamSynapse&#93;
+    One synapse for each input, all with the same bitstream length.
+
 - **__post_init__**()
+  - Refuse an empty list and synapses of different lengths.
 - **n_inputs**()
+  - Return the number of inputs, one for each synapse.
 - **apply**(pre_matrix, y_min, y_max)
-  - Apply all synapses to the pre-synaptic bitstreams and compute
+  - Apply every synapse to its input and add up what their streams say.
 
 ---
 
@@ -83180,11 +83247,12 @@ Analyse SNN connectivity structure.
 
 Parameters
 ----------
-adjacency : ndarray of shape (N, N)
+adjacency : np.ndarray&#91;Any, Any&#93;
+    Shape (N, N).
     Binary adjacency matrix or weight matrix (nonzero = edge).
-directed : bool
+directed : bool, default=False
     If True, treat as directed graph.
-n_path_samples : int
+n_path_samples : int, default=100
     Maximum number of source nodes used by ``_avg_path_length``.
     For ``N <= n_path_samples`` the result is the true all-pairs
     average; for larger graphs it is a sample mean over the first
@@ -83209,7 +83277,7 @@ seed : int
     Seed as the caller wrote it.
 generator : SCGenerator
     Name of the generator.
-polynomial : str or None
+polynomial : str | None
     Feedback polynomial of an ``lfsr`` generator.
 
 Returns
@@ -83268,14 +83336,14 @@ input_seed, weight_seed : int
     Seeds of the first product.
 generator : SCGenerator
     Name of the generator.
-polynomial : str or None
+polynomial : str | None
     Feedback polynomial of an ``lfsr`` generator.
 count : int
     Number of products.
 
 Returns
 -------
-list of tuple of int
+list&#91;tuple&#91;int, int&#93;&#93;
     One pair per product. The pairs follow each other at a fixed stride; with an
     ``lfsr`` generator a pair whose phases depend on each other is left out.
 
@@ -83292,9 +83360,10 @@ seed : int
     Seed of the source.
 generator : SCGenerator
     Name of the generator.
-polynomial : str or None
+polynomial : str | None
     Feedback polynomial of an ``lfsr`` generator.
-role : {"input", "weight"}
+role : SCRole
+    One of "input", "weight".
     Operand the stream stands for.
 
 Returns
@@ -83317,16 +83386,16 @@ both_probability : float
     Probability that both streams are one in the same cycle.
 length : int
     Number of bits.
-seeds : tuple of int
+seeds : tuple&#91;int, int&#93;
     Seeds of the input and the weight source.
 generator : SCGenerator
     Name of the generator.
-polynomial : str or None
+polynomial : str | None
     Feedback polynomial of an ``lfsr`` generator.
 
 Returns
 -------
-tuple of torch.Tensor
+tuple&#91;torch.Tensor, torch.Tensor&#93;
     Input and weight stream, zeros and ones of type ``float32`` on the CPU.
 
 ---
@@ -83338,12 +83407,12 @@ Verilog of one trained stochastic product.
 
 Attributes
 ----------
-modules : dict of str to str
+modules : dict&#91;str, str&#93;
     Source text of every module by its name: the top module, the weight ROM and the
     two stream sources.
-sources : tuple of SCNIRHDLSourceManifestEntry
+sources : tuple&#91;SCNIRHDLSourceManifestEntry, ...&#93;
     What each stream source was generated from, the input first.
-weight_words : tuple of tuple of int
+weight_words : tuple&#91;tuple&#91;int, ...&#93;, ...&#93;
     Trained weights as signed Q1.15 integers, one row per output.
 
 
@@ -83354,7 +83423,7 @@ Parameters
 ----------
 document : SCNIRDocument
     SC-NIR document that holds the input stream and then the weight stream.
-weights : sequence of sequence of float
+weights : Sequence&#91;Sequence&#91;float&#93;&#93;
     Trained weights, one row per output.
 module_name : str
     Name of the top module.
@@ -83397,13 +83466,13 @@ in_features : int
     Number of input neurons.
 out_features : int
     Number of output neurons.
-max_delay : int
+max_delay : int, default=16
     Maximum delay in timesteps; a delay may lie anywhere in ``&#91;0, max_delay&#93;``.
-bias : bool
+bias : bool, default=False
     Include bias term (default False for SNN).
-learn_delay : bool
+learn_delay : bool, default=True
     Make delays trainable (default True).
-init_delay : float
+init_delay : float, default=1.0
     Initial delay value for all synapses (default 1.0).
 
 Raises
@@ -83464,7 +83533,7 @@ x : torch.Tensor
     Finite values of any shape. Values outside ``&#91;1e-6, 1&#93;`` are clamped.
 n_timesteps : int
     Number of time steps, at least 1.
-tau : float
+tau : float, default=5.0
     Number of steps over which the values are spread, positive and finite.
 
 Returns
@@ -83485,7 +83554,7 @@ Parameters
 ----------
 x : torch.Tensor
     Finite signal, shape ``(T, *batch)``. Integers and booleans are compared exactly.
-threshold : float
+threshold : float, default=0.1
     Change that must be exceeded, in either direction; finite and not negative.
 
 Returns
@@ -83507,9 +83576,9 @@ Multi-layer Equilibrium Propagation network.
 
 Parameters
 ----------
-layer_sizes : list of int
+layer_sizes : list&#91;int&#93;
     Number of units per layer (including input and output).
-rng_seed : int
+rng_seed : int, default=42
     Random seed for reproducibility.
 
 - **__init__**(layer_sizes, rng_seed)
@@ -83535,7 +83604,7 @@ Parameters
 ----------
 architecture : str
     Architecture of the card, for example ``sm_61`` or ``gfx1030``.
-build : sequence of str
+build : Sequence&#91;str&#93;
     Architectures of the build, as ``torch.cuda.get_arch_list()`` names them.
 
 Returns
@@ -83567,24 +83636,24 @@ model : torch.nn.Module
     Network that takes ``(n_timesteps, batch, ...)`` and returns spike counts of shape
     ``(batch, n_classes)`` and a second value, which is not used. It is set to training
     mode and must be on ``device``.
-loader : DataLoader
+loader : DataLoader&#91;Any&#93;
     Batches of samples and classes.
 optimizer : torch.optim.Optimizer
     Optimiser of the parameters of ``model``.
 n_timesteps : int
     Number of time steps for which each sample is presented.
-loss_fn : callable
+loss_fn : Callable&#91;..., torch.Tensor&#93;, default=spike_count_loss
     Function of spike counts and classes that returns the mean loss of the batch.
-device : str or torch.device
+device : str | torch.device, default="cpu"
     Device to which each batch is moved.
-max_grad_norm : float, optional
+max_grad_norm : float | None, default=None
     Largest norm of all gradients together; they are not clipped if not given.
-flatten_input : bool
+flatten_input : bool, default=True
     Whether each sample becomes a vector. A convolutional network needs ``False``.
 
 Returns
 -------
-tuple of float
+tuple&#91;float, float&#93;
     Mean loss and share of correct classes over all samples. Each batch is judged
     before its own update.
 
@@ -83600,20 +83669,20 @@ Parameters
 ----------
 model : torch.nn.Module
     Network as for :func:`train_epoch`. It is set to evaluation mode and stays in it.
-loader : DataLoader
+loader : DataLoader&#91;Any&#93;
     Batches of samples and classes.
 n_timesteps : int
     Number of time steps for which each sample is presented.
-loss_fn : callable
+loss_fn : Callable&#91;..., torch.Tensor&#93;, default=spike_count_loss
     Function of spike counts and classes that returns the mean loss of the batch.
-device : str or torch.device
+device : str | torch.device, default="cpu"
     Device to which each batch is moved.
-flatten_input : bool
+flatten_input : bool, default=True
     Whether each sample becomes a vector. A convolutional network needs ``False``.
 
 Returns
 -------
-tuple of float
+tuple&#91;float, float&#93;
     Mean loss and share of correct classes over all samples.
 
 Raises
@@ -83674,7 +83743,7 @@ targets : torch.Tensor
     Class of each sample, shape ``(batch,)``.
 n_timesteps : int
     Length of the window, at least 1.
-target_rate : float
+target_rate : float, default=0.8
     Spikes per step of the right class, from 0 to 1.
 
 Returns
@@ -83759,7 +83828,7 @@ Parameters
 ----------
 streams : torch.Tensor
     At least two finite streams of at least two cycles, one in each row.
-eps : float, default 1e-8
+eps : float, default=1e-08
     Largest norm of the centred stream that still counts as constant.
 
 Returns
@@ -83783,9 +83852,9 @@ streams : torch.Tensor
     At least two finite streams of at least two cycles, one in each row.
 threshold : float
     Magnitude from 0 to 1 up to which a correlation costs nothing.
-weight : float, default 1.0
+weight : float, default=1.0
     Finite factor of the penalty, not negative.
-eps : float, default 1e-8
+eps : float, default=1e-08
     Largest norm of the centred stream that still counts as constant.
 
 Returns
@@ -83807,7 +83876,7 @@ observed : torch.Tensor
     Finite correlations of any shape, at least one.
 target : float
     Wanted correlation from -1 to 1.
-weight : float, default 1.0
+weight : float, default=1.0
     Finite factor of the penalty, not negative.
 
 Returns
@@ -83831,20 +83900,23 @@ Attributes
 ----------
 bitstream_length : int
     Number of cycles of each stream.
-encoding : {"unipolar", "bipolar"}
+encoding : SCEncoding, default="bipolar"
+    One of "unipolar", "bipolar".
     Range of the values: 0 to 1, or -1 to 1.
-generator : {"bernoulli", "sobol", "halton", "lfsr", "low_discrepancy"}
+generator : SCGenerator, default="sobol"
+    One of "bernoulli", "sobol", "halton", "lfsr", "low_discrepancy".
     Source of the streams; ``low_discrepancy`` is another name for ``sobol``.
-estimator : {"pathwise_relaxation", "straight_through", "score_function"}
+estimator : SCEstimator, default="pathwise_relaxation"
+    One of "pathwise_relaxation", "straight_through", "score_function".
     Gradient estimator the training step uses.
 input_seed, weight_seed : int
     Seeds of the two sources of a product. They must start the generator in two
     states whose streams multiply correctly.
-correlation : float
+correlation : float, default=0.0
     Pearson correlation asked between the two streams of a product, from -1 to 1.
     Two streams of given rates reach only a part of that range; beyond it the
     product takes the nearest value that two such streams can have.
-lfsr_polynomial : str or None
+lfsr_polynomial : str | None, default=None
     Feedback polynomial of an ``lfsr`` generator, one of
     ``SUPPORTED_LFSR_POLYNOMIALS``.
 
@@ -83860,11 +83932,12 @@ value : torch.Tensor
     Expected product, differentiable in both operands.
 bitstream_length : int
     Number of cycles the product stands for.
-encoding : {"unipolar", "bipolar"}
+encoding : SCEncoding
+    One of "unipolar", "bipolar".
     Range of the values.
-generator : str
+generator : SCGenerator
     Source of the streams.
-estimator : str
+estimator : SCEstimator
     Gradient estimator the training step uses.
 
 - **length_cost**()
@@ -83883,11 +83956,13 @@ probabilities : torch.Tensor
     Probability of a one each stream was sampled with.
 bitstream_length : int
     Number of cycles.
-encoding : {"unipolar", "bipolar"}
+encoding : SCEncoding
+    One of "unipolar", "bipolar".
     Range of the values.
-generator : str
+generator : SCGenerator
     Source of the streams.
-role : {"input", "weight"}
+role : SCRole
+    One of "input", "weight".
     Operand the streams stand for.
 
 
@@ -83933,7 +84008,7 @@ Parameters
 ----------
 input_probability, weight_probability : torch.Tensor
     Rates of the two streams, from 0 to 1 and broadcast-compatible.
-correlation : torch.Tensor or float
+correlation : torch.Tensor | float
     Pearson correlation of the two streams, one number from -1 to 1.
 
 Returns
@@ -83950,9 +84025,10 @@ Parameters
 ----------
 input_value, weight_value : torch.Tensor
     Operands in the range of the encoding, broadcast-compatible.
-encoding : {"unipolar", "bipolar"}
+encoding : SCEncoding
+    One of "unipolar", "bipolar".
     Range of the values.
-correlation : torch.Tensor or float
+correlation : torch.Tensor | float
     Pearson correlation of the two streams, one number from -1 to 1.
 
 Returns
@@ -83975,7 +84051,8 @@ values : torch.Tensor
     Values in the range of ``config.encoding``.
 config : DifferentiableSCConfig
     Length, encoding, generator and seeds of the streams.
-role : {"input", "weight"}
+role : SCRole
+    One of "input", "weight".
     Operand the values stand for; it selects the seed and the source.
 
 Returns
@@ -83995,7 +84072,7 @@ Parameters
 ----------
 streams : torch.Tensor
     Finite streams; the last axis runs over at least two cycles.
-eps : float, default 1e-8
+eps : float, default=1e-08
     Largest norm of the centred stream that still counts as constant. A constant
     stream correlates with no other stream.
 
@@ -84063,12 +84140,12 @@ input_value, weight_value : float
     Operands; both stay in their range when ``epsilon`` is added or taken away.
 config : DifferentiableSCConfig
     Encoding and correlation of the streams.
-epsilon : float, default 1e-4
+epsilon : float, default=0.0001
     Half of the interval the difference is taken over.
 
 Returns
 -------
-tuple of float
+tuple&#91;float, float&#93;
     Gradient in the input and gradient in the weight.
 
 Raises
@@ -84579,19 +84656,19 @@ Weights and targets for SC-aware training objective components.
 
 Attributes
 ----------
-length_cost_weight : float
+length_cost_weight : float, default=0.0
     Weight of the reciprocal bitstream length, the scale of the sampling error.
-correlation_cost_weight : float
+correlation_cost_weight : float, default=0.0
     Weight of the correlation penalties.
-variance_cost_weight : float
+variance_cost_weight : float, default=0.0
     Weight of the variance of the streams.
-resource_cost_weight : float
+resource_cost_weight : float, default=0.0
     Weight of the hardware proxy.
-encoding_cost_weight : float
+encoding_cost_weight : float, default=0.0
     Weight of the encoding choice in the joint objective.
-correlation_threshold : float
+correlation_threshold : float, default=0.2
     Correlation between two streams that is still free of cost.
-correlation_target : float
+correlation_target : float, default=0.0
     Correlation an observed value is pulled to.
 
 - **__post_init__**()
@@ -84602,11 +84679,11 @@ Hardware proxy values used in SC-aware objective shaping.
 
 Attributes
 ----------
-lut : float
+lut : float, default=0.0
     Look-up tables of the design.
-power_mw : float
+power_mw : float, default=0.0
     Power in milliwatts.
-latency_cycles : float
+latency_cycles : float, default=0.0
     Latency in clock cycles.
 
 - **__post_init__**()
@@ -84632,7 +84709,7 @@ resource_cost : torch.Tensor
     Weighted cost of the hardware proxy.
 total : torch.Tensor
     Sum of all components.
-encoding_cost : torch.Tensor, optional
+encoding_cost : torch.Tensor, default=field(default_factory=lambda: torch.zeros(()))
     Weighted cost of the encoding choice; zero outside the joint objective.
 
 
@@ -84641,9 +84718,9 @@ Discrete SC architecture choices exposed to differentiable joint training.
 
 Attributes
 ----------
-bitstream_lengths : tuple of int
+bitstream_lengths : tuple&#91;int, ...&#93;, default=(64, 128, 256)
     Lengths to choose from, strictly increasing.
-encodings : tuple of str
+encodings : tuple&#91;SCEncoding, ...&#93;, default=("bipolar",)
     Encodings to choose from; the cost of a choice grows with its position.
 min_correlation, max_correlation : float
     Range of the trained correlation, inside -1 to 1.
@@ -84666,7 +84743,7 @@ expected_bitstream_length : torch.Tensor
     Mean length under ``length_probabilities``.
 length_probabilities, encoding_probabilities : torch.Tensor
     Probability of each choice.
-selected_encoding : str
+selected_encoding : SCEncoding
     Most probable encoding.
 selected_bitstream_length : int
     Most probable length.
@@ -84683,7 +84760,7 @@ input_value : torch.Tensor
     Inputs in the range of the encoding, shaped ``(..., in_features)``.
 weight : torch.Tensor
     Weights in the range of the encoding, shaped ``(out_features, in_features)``.
-bias : torch.Tensor or None
+bias : torch.Tensor | None
     Offsets shaped ``(out_features,)``.
 sc_config : DifferentiableSCConfig
     Encoding and correlation of the streams.
@@ -84707,14 +84784,14 @@ task_loss : torch.Tensor
     Finite scalar loss of the task.
 sc_config : DifferentiableSCConfig
     Length of the streams.
-streams : torch.Tensor or None
+streams : torch.Tensor | None, default=None
     At least two streams, shaped ``(streams, cycles)``; they add the penalty for
     correlated pairs and the cost of their variance.
-observed_correlation : torch.Tensor or None
+observed_correlation : torch.Tensor | None, default=None
     Correlations to pull to ``correlation_target``.
-resource_proxy : SCResourceProxy or None
+resource_proxy : SCResourceProxy | None, default=None
     Hardware proxy; without one the resource cost is zero.
-objective_config : SCTrainingObjectiveConfig or None
+objective_config : SCTrainingObjectiveConfig | None, default=None
     Weights of the components; without them only the task loss counts.
 
 Returns
@@ -84744,7 +84821,7 @@ targets : torch.Tensor
 weight : torch.Tensor
     Unbounded weights shaped ``(out_features, in_features)``; the layer reads their
     hyperbolic tangent, or their sigmoid in the unipolar encoding.
-bias : torch.Tensor or None
+bias : torch.Tensor | None
     Offsets shaped ``(out_features,)``.
 length_logits, encoding_logits : torch.Tensor
     One number for each choice of the design space.
@@ -84752,11 +84829,11 @@ correlation_logit : torch.Tensor
     One number; its sigmoid places the correlation in the range of the design space.
 base_config : DifferentiableSCConfig
     Generator, estimator, seeds and polynomial of the selected design.
-design_space : SCBackpropDesignSpace or None
+design_space : SCBackpropDesignSpace | None, default=None
     Choices; without one the default lengths and the encoding of ``base_config``.
-resource_proxy : SCResourceProxy or None
+resource_proxy : SCResourceProxy | None, default=None
     Hardware proxy.
-objective_config : SCTrainingObjectiveConfig or None
+objective_config : SCTrainingObjectiveConfig | None, default=None
     Weights of the components.
 
 Returns
@@ -84778,18 +84855,18 @@ Describe a training run and its three streams as an SC-NIR export manifest.
 
 Parameters
 ----------
-benchmark_report : mapping
+benchmark_report : Mapping&#91;str, Any&#93;
     Report of ``build_stochastic_backprop_benchmark``.
 sc_config : DifferentiableSCConfig
     Configuration the run ended with; it must agree with the report.
-producer : str
+producer : str, default="sc-neurocore.training.stochastic_backprop_export"
     Name the SC-NIR document gives as its producer.
-replay_uri : str
+replay_uri : str, default="benchmarks/results/stochastic_backprop_benchmark.json"
     Where the product stream of the run is recorded.
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     JSON-ready manifest with the training setup, the trained parameters, the
     evidence and the SC-NIR document.
 
@@ -84804,15 +84881,15 @@ Write the export manifest of a training run as canonical JSON.
 
 Parameters
 ----------
-path : str or Path
+path : str | Path
     File to write; missing parent directories are created.
-benchmark_report : mapping
+benchmark_report : Mapping&#91;str, Any&#93;
     Report of ``build_stochastic_backprop_benchmark``.
 sc_config : DifferentiableSCConfig
     Configuration the run ended with.
-producer : str
+producer : str, default="sc-neurocore.training.stochastic_backprop_export"
     Name the SC-NIR document gives as its producer.
-replay_uri : str
+replay_uri : str, default="benchmarks/results/stochastic_backprop_benchmark.json"
     Where the product stream of the run is recorded.
 
 Returns
@@ -84830,11 +84907,11 @@ can be generated.
 
 Parameters
 ----------
-export_manifest : mapping
+export_manifest : Mapping&#91;str, Any&#93;
     Manifest of :func:`build_stochastic_backprop_export_manifest`.
-output_dir : str or Path
+output_dir : str | Path
     Directory to write; it is created when it is missing.
-module_name : str
+module_name : str, default="stochastic_backprop_handoff"
     Name of the top module and of its file.
 
 Returns
@@ -84864,7 +84941,7 @@ Parameters
 ----------
 x : torch.Tensor
     Membrane voltage less the threshold; positive values spike.
-slope : float
+slope : float, default=25.0
     Steepness; it is also the largest gradient, at the threshold.
 
 Returns
@@ -84887,7 +84964,7 @@ Parameters
 ----------
 x : torch.Tensor
     Membrane voltage less the threshold; positive values spike.
-slope : float
+slope : float, default=25.0
     Steepness; it is also the largest gradient, at the threshold.
 
 Returns
@@ -84910,9 +84987,10 @@ Parameters
 ----------
 x : torch.Tensor
     Membrane voltage less the threshold; positive values spike.
-slope : float
+slope : float, default=25.0
     Steepness; it is also the largest gradient, at the threshold.
-path : {"custom_op", "legacy_autograd"}
+path : SurrogatePath, default="custom_op"
+    One of "custom_op", "legacy_autograd".
     Operator registered for the compiler, or a function of the autograd engine.
 
 Returns
@@ -84934,7 +85012,7 @@ Parameters
 ----------
 x : torch.Tensor
     Membrane voltage less the threshold; positive values spike.
-beta : float
+beta : float, default=10.0
     Steepness. The largest gradient is 1, at the threshold.
 
 Returns
@@ -84956,7 +85034,7 @@ Parameters
 ----------
 x : torch.Tensor
     Membrane voltage less the threshold; positive values spike.
-beta : float
+beta : float, default=10.0
     Steepness. The largest gradient is 1, at the threshold.
 
 Returns
@@ -84978,9 +85056,10 @@ Parameters
 ----------
 x : torch.Tensor
     Membrane voltage less the threshold; positive values spike.
-beta : float
+beta : float, default=10.0
     Steepness. The largest gradient is 1, at the threshold.
-path : {"custom_op", "legacy_autograd"}
+path : SurrogatePath, default="custom_op"
+    One of "custom_op", "legacy_autograd".
     Operator registered for the compiler, or a function of the autograd engine.
 
 Returns
@@ -85003,7 +85082,7 @@ Parameters
 ----------
 x : torch.Tensor
     Membrane voltage less the threshold; positive values spike.
-alpha : float
+alpha : float, default=2.0
     Steepness; the largest gradient is ``alpha / 2``, at the threshold.
 
 Returns
@@ -85026,7 +85105,7 @@ Parameters
 ----------
 x : torch.Tensor
     Membrane voltage less the threshold; positive values spike.
-alpha : float
+alpha : float, default=2.0
     Steepness; the largest gradient is ``alpha / 2``, at the threshold.
 
 Returns
@@ -85049,9 +85128,10 @@ Parameters
 ----------
 x : torch.Tensor
     Membrane voltage less the threshold; positive values spike.
-alpha : float
+alpha : float, default=2.0
     Steepness; the largest gradient is ``alpha / 2``, at the threshold.
-path : {"custom_op", "legacy_autograd"}
+path : SurrogatePath, default="custom_op"
+    One of "custom_op", "legacy_autograd".
     Operator registered for the compiler, or a function of the autograd engine.
 
 Returns
@@ -85073,7 +85153,7 @@ Parameters
 ----------
 x : torch.Tensor
     Membrane voltage less the threshold; positive values spike.
-slope : float
+slope : float, default=5.0
     Steepness; the largest gradient is ``slope / 4``, at the threshold.
 
 Returns
@@ -85095,7 +85175,7 @@ Parameters
 ----------
 x : torch.Tensor
     Membrane voltage less the threshold; positive values spike.
-slope : float
+slope : float, default=5.0
     Steepness; the largest gradient is ``slope / 4``, at the threshold.
 
 Returns
@@ -85117,9 +85197,10 @@ Parameters
 ----------
 x : torch.Tensor
     Membrane voltage less the threshold; positive values spike.
-slope : float
+slope : float, default=5.0
     Steepness; the largest gradient is ``slope / 4``, at the threshold.
-path : {"custom_op", "legacy_autograd"}
+path : SurrogatePath, default="custom_op"
+    One of "custom_op", "legacy_autograd".
     Operator registered for the compiler, or a function of the autograd engine.
 
 Returns
@@ -85171,7 +85252,8 @@ Parameters
 ----------
 x : torch.Tensor
     Membrane voltage less the threshold; positive values spike.
-path : {"custom_op", "legacy_autograd"}
+path : SurrogatePath, default="custom_op"
+    One of "custom_op", "legacy_autograd".
     Operator registered for the compiler, or a function of the autograd engine.
 
 Returns
@@ -85193,7 +85275,7 @@ Parameters
 ----------
 x : torch.Tensor
     Membrane voltage less the threshold; positive values spike.
-width : float
+width : float, default=1.0
     Half the base of the triangle; beyond it the gradient is zero.
 
 Returns
@@ -85215,7 +85297,7 @@ Parameters
 ----------
 x : torch.Tensor
     Membrane voltage less the threshold; positive values spike.
-width : float
+width : float, default=1.0
     Half the base of the triangle; beyond it the gradient is zero.
 
 Returns
@@ -85237,9 +85319,10 @@ Parameters
 ----------
 x : torch.Tensor
     Membrane voltage less the threshold; positive values spike.
-width : float
+width : float, default=1.0
     Half the base of the triangle; beyond it the gradient is zero.
-path : {"custom_op", "legacy_autograd"}
+path : SurrogatePath, default="custom_op"
+    One of "custom_op", "legacy_autograd".
     Operator registered for the compiler, or a function of the autograd engine.
 
 Returns
@@ -85295,7 +85378,8 @@ Clear SpikeMonitor recorded data.
 
 Parameters
 ----------
-monitors : list of SpikeMonitor, optional
+monitors : list&#91;Any&#93; | None, default=None
+    The monitors to clear.
     Monitors to reset. If None, does nothing.
 
 Note: this does NOT reset membrane voltages or adaptation variables.
@@ -85313,7 +85397,7 @@ model : nn.Module
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     ``total_params``, ``trainable_params`` and ``spiking_cells`` as counts,
     ``cell_types`` as sorted class names and ``learnable_dynamics`` as the names of
     the trained leak and threshold parameters.
@@ -85328,7 +85412,7 @@ Parameters
 ----------
 spike_counts : torch.Tensor
     Shape (batch, n_neurons). Spike counts per neuron.
-preferred_values : torch.Tensor or None
+preferred_values : torch.Tensor | None, default=None
     Shape (n_neurons,) or (n_neurons, d). If None, uses neuron indices.
 
 Returns
@@ -85379,9 +85463,9 @@ Save an SNN checkpoint to ``path.npz`` plus ``path.json``.
 
 Parameters
 ----------
-checkpoint:
+checkpoint : SNNCheckpoint
     Validated checkpoint to serialize.
-path:
+path : str | Path
     Base path without extension. Parent directories are created.
 
 ### Function `load_checkpoint(path)`
@@ -85389,12 +85473,12 @@ Load and validate an SNN checkpoint from ``path.npz`` and ``path.json``.
 
 Parameters
 ----------
-path:
+path : str | Path
     Base path without extension.
 
 Returns
 -------
-SNNCheckpoint:
+SNNCheckpoint
     Reconstructed checkpoint with finite ``float64`` weight arrays.
 
 ---
@@ -85422,16 +85506,16 @@ Mark checkpoint layers as frozen.
 
 Parameters
 ----------
-checkpoint:
+checkpoint : SNNCheckpoint
     Checkpoint to mutate.
-layer_names:
+layer_names : Sequence&#91;str&#93; | None, default=None
     Specific layer names to freeze.
-until_index:
+until_index : int | None, default=None
     Freeze every layer with index less than or equal to this value.
 
 Returns
 -------
-SNNCheckpoint:
+SNNCheckpoint
     The same checkpoint object with ``frozen_layers`` updated.
 
 ### Function `unfreeze_layers(checkpoint, layer_names, all_layers)`
@@ -85439,16 +85523,16 @@ Mark checkpoint layers as trainable.
 
 Parameters
 ----------
-checkpoint:
+checkpoint : SNNCheckpoint
     Checkpoint to mutate.
-layer_names:
+layer_names : Sequence&#91;str&#93; | None, default=None
     Specific layer names to unfreeze.
-all_layers:
+all_layers : bool, default=False
     When true, clear every frozen-layer marker.
 
 Returns
 -------
-SNNCheckpoint:
+SNNCheckpoint
     The same checkpoint object with ``frozen_layers`` updated.
 
 ### Function `apply_transfer_config(checkpoint, config)`
@@ -85456,14 +85540,14 @@ Apply a transfer config and return per-layer learning rates.
 
 Parameters
 ----------
-checkpoint:
+checkpoint : SNNCheckpoint
     Checkpoint to mutate according to ``config``.
-config:
+config : TransferConfig
     Validated transfer schedule.
 
 Returns
 -------
-tuple&#91;SNNCheckpoint, list&#91;float&#93;&#93;:
+tuple&#91;SNNCheckpoint, list&#91;float&#93;&#93;
     The mutated checkpoint and one learning rate per layer.
 
 ---
@@ -85673,12 +85757,12 @@ p : float
     Probability of 1 (unipolar encoding, ``0 <= p <= 1``).
 length : int
     Number of bits in the stream.
-rng : RNG, optional
+rng : Optional&#91;RNG&#93;, default=None
     RNG instance. If None, a fresh RNG is created.
 
 Returns
 -------
-numpy.ndarray
+np.ndarray&#91;Any, Any&#93;
     Array of shape ``(length,)`` with ``dtype=uint8`` and values in ``{0, 1}``.
 
 Raises
@@ -85699,12 +85783,12 @@ p : float
     Target probability in ``&#91;0, 1&#93;``.
 length : int
     Length of the bitstream.
-seed : int, optional
+seed : Optional&#91;int&#93;, default=None
     Seed for the Sobol engine.
 
 Returns
 -------
-numpy.ndarray
+np.ndarray&#91;Any, Any&#93;
     Array of shape ``(length,)`` with ``dtype=uint8`` and values in ``{0, 1}``.
 
 Raises
@@ -85718,7 +85802,7 @@ Decode a unipolar bitstream back into a probability estimate.
 
 Parameters
 ----------
-bitstream : numpy.ndarray
+bitstream : np.ndarray&#91;Any, Any&#93;
     Non-empty finite binary stream.
 
 Returns
@@ -85743,12 +85827,12 @@ x : float
     Bipolar value in ``&#91;-1, 1&#93;``.
 length : int
     Number of bits in the stream.
-rng : RNG, optional
+rng : Optional&#91;RNG&#93;, default=None
     RNG instance.
 
 Returns
 -------
-numpy.ndarray
+np.ndarray&#91;Any, Any&#93;
     Array of shape ``(length,)`` with ``dtype=uint8``.
 
 Raises
@@ -85762,7 +85846,7 @@ Decode a bipolar bitstream to a value in ``&#91;-1, +1&#93;``.
 
 Parameters
 ----------
-bitstream : numpy.ndarray
+bitstream : np.ndarray&#91;Any, Any&#93;
     Non-empty finite binary stream.
 
 Returns
@@ -85867,7 +85951,7 @@ epsilon : float, default=0.01
     Maximum acceptable absolute error (strictly positive).
 confidence : float, default=0.95
     Confidence level in ``(0, 1)``, used by ``"hoeffding"`` and ``"chebyshev"``.
-method : str, default='hoeffding'
+method : str, default="hoeffding"
     Bound type: ``"hoeffding"``, ``"chebyshev"``, or ``"variance"``.
 min_length : int, default=64
     Minimum returned length.
@@ -85898,15 +85982,15 @@ Sequential circuit: at each bit position ``t``,
 
 Parameters
 ----------
-numerator : numpy.ndarray
+numerator : np.ndarray&#91;Any, Any&#93;
     Bitstream (``uint8``, ``{0, 1}``) of length ``L``.
-denominator : numpy.ndarray
+denominator : np.ndarray&#91;Any, Any&#93;
     Bitstream (``uint8``, ``{0, 1}``) of length ``L``, generated from the same
     random sequence as ``numerator`` with higher or equal density.
 
 Returns
 -------
-numpy.ndarray
+np.ndarray&#91;Any, Any&#93;
     Quotient bitstream of length ``L``.
 
 Raises
@@ -85968,7 +86052,7 @@ since : str
     Version where deprecation was introduced.
 removal : str
     Version where the function will be removed.
-alternative : str, optional
+alternative : str | None, default=None
     Name of the replacement function/class.
 
 ---
@@ -86032,11 +86116,11 @@ Parameters
 ----------
 probabilities : np.ndarray&#91;Any, Any&#93;
     Probability matrix, any shape. Values in &#91;0, 1&#93;.
-length : int
+length : int, default=1024
     Bitstream length per element.
-method : str
+method : str, default="sobol"
     "sobol" or "halton".
-seed : int or None
+seed : int | None, default=None
     Random seed for scrambling.
 
 Returns
@@ -86053,7 +86137,7 @@ Parameters
 ----------
 samples : np.ndarray&#91;Any, Any&#93;
     Shape (n_samples, d), values in &#91;0, 1&#93;.
-n_test : int
+n_test : int, default=10000
     Number of random test points.
 
 Returns
@@ -86076,11 +86160,11 @@ Configure the ``sc_neurocore`` logger hierarchy.
 
 Parameters
 ----------
-level : str or int
+level : str | int, default="WARNING"
     Log level name (``"DEBUG"``, ``"INFO"``, etc.) or numeric level.
-json : bool
+json : bool, default=False
     If *True*, use :class:`JSONFormatter` for machine-parseable output.
-stream
+stream : IO&#91;str&#93; | None, default=None
     Output stream. Defaults to ``sys.stderr``.
 
 ---
@@ -86238,14 +86322,14 @@ Example::
 
 Parameters
 ----------
-layers : list
+layers : list&#91;Any&#93;
     SC layer objects with ``.weights`` and ``.length`` attributes.
-unit : str
+unit : str, default="MB"
     "B", "KB", or "MB".
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     Breakdown: weights_bytes, packed_bytes, neuron_state_bytes,
     total_bytes, total_human.
 
@@ -86601,9 +86685,10 @@ Verify that neuron fires within max_latency steps of each stimulus.
 
 Parameters
 ----------
-spikes : ndarray of shape (T, N)
+spikes : np.ndarray&#91;Any, Any&#93;
+    Shape (T, N).
 neuron_id : int
-stimulus_times : list of int
+stimulus_times : list&#91;int&#93;
     Timesteps when stimulus was applied.
 max_latency : int
     Maximum allowed response latency in timesteps; a spike at ``t + max_latency`` still counts.
@@ -86624,8 +86709,9 @@ Verify that no two neurons in the set fire at the same timestep.
 
 Parameters
 ----------
-spikes : ndarray of shape (T, N)
-neuron_set : list of int
+spikes : np.ndarray&#91;Any, Any&#93;
+    Shape (T, N).
+neuron_set : list&#91;int&#93;
     Neuron IDs that should never co-fire.
 
 ### Function `rate_bound(spikes, neuron_id, max_rate, window_size)`
@@ -86633,7 +86719,8 @@ Verify firing rate stays below max_rate in every sliding window.
 
 Parameters
 ----------
-spikes : ndarray of shape (T, N)
+spikes : np.ndarray&#91;Any, Any&#93;
+    Shape (T, N).
 neuron_id : int
 max_rate : float
     Maximum allowed firing rate (spikes per step).
@@ -86647,7 +86734,8 @@ Verify minimum inter-spike interval.
 
 Parameters
 ----------
-spikes : ndarray of shape (T, N)
+spikes : np.ndarray&#91;Any, Any&#93;
+    Shape (T, N).
 neuron_id : int
 min_gap : int
     Minimum required gap between consecutive spikes (timesteps).
@@ -86660,7 +86748,8 @@ within the preceding max_delay timesteps.
 
 Parameters
 ----------
-spikes : ndarray of shape (T, N)
+spikes : np.ndarray&#91;Any, Any&#93;
+    Shape (T, N).
 neuron_a, neuron_b : int
 max_delay : int
     Largest allowed lag of B behind A, non-negative.
@@ -86677,8 +86766,9 @@ Verify total spike count in neuron set stays bounded per window.
 
 Parameters
 ----------
-spikes : ndarray of shape (T, N)
-neuron_set : list of int
+spikes : np.ndarray&#91;Any, Any&#93;
+    Shape (T, N).
+neuron_set : list&#91;int&#93;
 window_size : int
     Window size in timesteps, at least 1; a trace shorter than one window is judged as in
     :func:`rate_bound`.

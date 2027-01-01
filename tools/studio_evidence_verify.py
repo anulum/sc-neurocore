@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Offline Studio evidence pack verifier
@@ -61,7 +61,7 @@ def load_manifest(pack: Path) -> dict[str, object]:
 
     Returns
     -------
-    dict
+    dict[str, object]
         The parsed manifest.
 
     Raises
@@ -85,12 +85,12 @@ def check_digests(pack: Path, manifest: Mapping[str, object]) -> list[str]:
     ----------
     pack : Path
         Directory containing the pack.
-    manifest : mapping
+    manifest : Mapping[str, object]
         The parsed manifest.
 
     Returns
     -------
-    list of str
+    list[str]
         Empty when every declared file is present at its declared digest and
         size.
     """
@@ -123,12 +123,12 @@ def read_subjects(pack: Path, manifest: Mapping[str, object]) -> dict[str, dict[
     ----------
     pack : Path
         Directory containing the pack.
-    manifest : mapping
+    manifest : Mapping[str, object]
         The parsed manifest.
 
     Returns
     -------
-    dict of str to dict
+    dict[str, dict[str, object]]
         Pack-relative path to payload, for each file that parses as a JSON
         object carrying a receipt.
     """
@@ -164,7 +164,7 @@ def compare_with_recorded(pack: Path, report: EvidenceChainReport) -> list[str]:
 
     Returns
     -------
-    list of str
+    list[str]
         Empty when the recorded chain document agrees with this run, or when
         the pack carries no chain document to compare against.
     """
@@ -205,7 +205,7 @@ def verify_pack(pack: Path) -> dict[str, object]:
 
     Returns
     -------
-    dict
+    dict[str, object]
         ``verified``, the per-subject chain report, and the digest and
         agreement problems found.
 
@@ -239,7 +239,7 @@ def render_report(finding: Mapping[str, object]) -> str:
 
     Parameters
     ----------
-    finding : mapping
+    finding : Mapping[str, object]
         The result of :func:`verify_pack`.
 
     Returns
@@ -298,7 +298,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     Parameters
     ----------
-    argv : sequence of str, optional
+    argv : Sequence[str] | None, default=None
         Command-line arguments; ``sys.argv[1:]`` when omitted.
 
     Returns

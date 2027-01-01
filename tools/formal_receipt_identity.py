@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Shared source, solver and independent review bindings
@@ -85,9 +85,9 @@ def executed_configuration(
         Resolved checkout containing the current model and retained variant.
     inputs : FormalJobInputs
         Current canonical source closure reported by the real SBY parser.
-    entry : mapping of str to object
+    entry : Mapping[str, object]
         Digest-bound index entry with optional executed configuration custody.
-    receipt : mapping of str to object
+    receipt : Mapping[str, object]
         Actual measured source digests and solver identity.
 
     Returns
@@ -139,18 +139,18 @@ def validate_identity(
         Resolved current checkout root.
     job : Path
         Current canonical SBY configuration.
-    entry : mapping of str to object
+    entry : Mapping[str, object]
         Trusted index entry and any retained solver-only configuration.
-    receipt : dict of str to object
+    receipt : dict[str, object]
         Digest-bound actual native measurement receipt.
     provenance : str
         Current verified SDK provenance.
-    solvers : mapping of str to Path
+    solvers : Mapping[str, Path]
         Current actual solver executables.
 
     Returns
     -------
-    tuple of FormalJobInputs, list of str and str
+    tuple[FormalJobInputs, list[str], str]
         Canonical source closure, declared tasks and verified solver name.
 
     Raises
@@ -261,20 +261,20 @@ def validate_review(
     ----------
     repository : Path
         Resolved checkout containing the immutable review.
-    entry : mapping of str to object
+    entry : Mapping[str, object]
         Trusted index entry with the review path and digest.
-    receipt : dict of str to object
+    receipt : dict[str, object]
         Actual receipt whose logs, sources and producer are reviewed.
     receipt_sha : str
         Digest of the exact receipt bytes.
-    exception_id : str or None, optional
+    exception_id : str | None, default=None
         Exact independently admitted historical execution exception.
-    registry_digest : str or None, optional
+    registry_digest : str | None, default=None
         Digest of the registry that admitted that one exception.
 
     Returns
     -------
-    tuple of Path and dict of str to object
+    tuple[Path, dict[str, object]]
         Confined review path and verified review fields.
 
     Raises

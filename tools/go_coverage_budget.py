@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Live hosted-runner native coverage budget derivation
@@ -58,14 +58,14 @@ def cgroup_cpu_rows(group: Path, root: Path) -> list[CPUQuota]:
 
     Parameters
     ----------
-    group : pathlib.Path
+    group : Path
         Actual current cgroup directory, or an explicit copied parser input.
-    root : pathlib.Path
+    root : Path
         Visible cgroup hierarchy root; traversal cannot escape this directory.
 
     Returns
     -------
-    list of dict
+    list[CPUQuota]
         Raw file values and parsed finite CPU limits, without invented root quotas.
 
     Raises
@@ -102,14 +102,14 @@ def resolve_cgroup_membership(root: Path, membership: str) -> Path:
 
     Parameters
     ----------
-    root : pathlib.Path
+    root : Path
         Actual visible cgroup root, or an owned negative parser-input view.
     membership : str
         Actual ``/proc/self/cgroup`` contents, or a damaged copy for refusal checks.
 
     Returns
     -------
-    pathlib.Path
+    Path
         Existing unified group; the quota reader enforces its hierarchy boundary.
 
     Raises
@@ -132,9 +132,9 @@ def effective_cpu_capacity(affinity: list[int], quotas: list[CPUQuota]) -> float
 
     Parameters
     ----------
-    affinity : list of int
+    affinity : list[int]
         Actual available CPUs, or an explicitly damaged observation copy.
-    quotas : list of dict
+    quotas : list[CPUQuota]
         Validated visible ancestor quota rows from the kernel-format reader.
 
     Returns
@@ -204,14 +204,14 @@ def derive_profile(
         Existing enclosing job's actual configured timeout, passed by its owner.
     job_started_epoch : float
         Recorded wall-clock start of that enclosing job, before toolchain setup.
-    allocation : pathlib.Path
+    allocation : Path
         Existing admitted output parent used for the actual disk-free observation.
     runtime_fraction, stop_fraction : float
         Reviewed policy fractions; neither value is a hardware-capacity constant.
 
     Returns
     -------
-    dict
+    BudgetProfile
         Actual observations, policy inputs, derived jobs/seconds/stop_seconds and
         an explicit false resource-admission claim.
 

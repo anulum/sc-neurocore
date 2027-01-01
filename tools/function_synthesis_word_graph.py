@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Actual configured DSP word semantics
@@ -31,18 +31,18 @@ class WordGraph:
         Actual original or post-DSP function module.
     algebra : ExactWordPolynomials
         Shared exact integer algebra for one universal local identity.
-    input_widths : mapping of str to int
+    input_widths : Mapping[str, int]
         Complete independently driven original argument ports, including binary inputs.
     output_width : int
         Complete original result width.
-    operands : mapping of str to tuple of int or str, optional
+    operands : Mapping[str, tuple[Bit, ...]] | None, default=None
         Actual local operand wires made universally free for this identity only.
         Their upstream equality must be established by whole graph correspondence.
-    result : tuple of int or str, optional
+    result : tuple[Bit, ...], default=()
         Actual product result; an operand boundary must never cross these wires.
-    reference_multiplication : bool, optional
+    reference_multiplication : bool, default=False
         Whether actual original $mul cells may supply reference product words.
-    retained_multiplication : str or None, optional
+    retained_multiplication : str | None, default=None
         The one native $mul whose complete port correspondence was independently checked.
 
     """
@@ -332,7 +332,7 @@ def active_word_inputs(cell: NetlistCell) -> tuple[Bit, ...]:
 
     Returns
     -------
-    tuple of int or str
+    tuple[Bit, ...]
         Every configured semantic dependency, preserving actual bit order.
 
     Raises
@@ -369,12 +369,12 @@ def word_topological_order(dependencies: Mapping[str, set[str]]) -> tuple[str, .
 
     Parameters
     ----------
-    dependencies : mapping of str to set of str
+    dependencies : Mapping[str, set[str]]
         Complete actual word functions and their checked defining functions.
 
     Returns
     -------
-    tuple of str
+    tuple[str, ...]
         Every function exactly once, with each dependency preceding its user.
 
     Raises
@@ -412,7 +412,7 @@ def word_dependencies(graph: WordGraph) -> dict[str, set[str]]:
 
     Returns
     -------
-    dict of str to set of str
+    dict[str, set[str]]
         Every function's actual immediate defining functions.
 
     Raises
@@ -442,14 +442,14 @@ def word_cone(graph: WordGraph, roots: tuple[Bit, ...], frontier: set[Bit]) -> s
     ----------
     graph : WordGraph
         Complete actual checked word graph.
-    roots : tuple of int or str
+    roots : tuple[Bit, ...]
         Every actual root bit whose defining cone must be inspected.
-    frontier : set of int or str
+    frontier : set[Bit]
         Already proved outside values at which this local traversal may stop.
 
     Returns
     -------
-    set of str
+    set[str]
         All actual functions needed before reaching the proved frontier.
 
     Raises

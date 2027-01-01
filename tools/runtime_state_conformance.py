@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Generated foreign runtime state conformance matrix
@@ -103,7 +103,7 @@ def build_matrix() -> dict[str, object]:
 
     Returns
     -------
-    dict
+    dict[str, object]
         ``lanes``, one ``rows`` entry per model, and a ``summary`` census.
     """
     rows: list[dict[str, object]] = []
@@ -186,7 +186,7 @@ def render_summary(matrix: dict[str, object]) -> str:
 
     Parameters
     ----------
-    matrix : dict
+    matrix : dict[str, object]
         The result of :func:`build_matrix`.
 
     Returns
@@ -260,7 +260,7 @@ def ceiling_verdicts(matrix: Mapping[str, Any], ceiling: Mapping[str, Any]) -> l
 
     Returns
     -------
-    list of str
+    list[str]
         Human-readable regressions, empty when every lane is at or better than
         its ceiling.
     """
@@ -329,7 +329,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     Parameters
     ----------
-    argv : sequence of str, optional
+    argv : Sequence[str] | None, default=None
         Command-line arguments; ``sys.argv[1:]`` when omitted.
 
     Returns

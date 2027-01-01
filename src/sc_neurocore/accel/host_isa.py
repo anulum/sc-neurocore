@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — The host's x86-64 instruction-set level
@@ -48,7 +48,7 @@ def level_from_flags(flags: Iterable[str]) -> str:
 
     Parameters
     ----------
-    flags : iterable of str
+    flags : Iterable[str]
         CPU flag names as Linux prints them in ``/proc/cpuinfo``.
 
     Returns
@@ -84,7 +84,7 @@ def host_level(
 
     Parameters
     ----------
-    cpuinfo : Path
+    cpuinfo : Path, default=CPUINFO
         The file to read; the running host's ``/proc/cpuinfo`` unless a test names another.
     machine, system : str, optional
         The machine and operating system names; :func:`platform.machine` and :func:`platform.system` when omitted.

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Replayable comparison of FPGA rail captures
@@ -259,11 +259,11 @@ def reduce_power_captures(sweep: Path, manifest: Path, *, point: int = 0) -> Pow
 
     Parameters
     ----------
-    sweep : pathlib.Path
+    sweep : Path
         JSON emitted by the stochastic sweep with the measurement harness.
-    manifest : pathlib.Path
+    manifest : Path
         JSON naming the capture clock, calibration, uncertainties and raw CSV files.
-    point : int, optional
+    point : int, default=0
         Zero-based index of the stochastic variant in the sweep.
 
     Returns

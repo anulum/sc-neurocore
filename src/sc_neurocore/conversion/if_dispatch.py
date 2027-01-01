@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Dense IF replay backend selection
@@ -39,9 +39,9 @@ def replay_backend(
     ----------
     parameters : IFParameters
         Owned finite coefficients and response semantics.
-    inputs : array_like
+    inputs : npt.ArrayLike
         Explicit replay frames.
-    initial_state : sequence of array_like or None
+    initial_state : Sequence[npt.ArrayLike] | None
         Optional continuation states copied before execution.
     trace : bool
         Retain complete post-step state/event trajectories.
@@ -49,7 +49,8 @@ def replay_backend(
         Require exact zero/one events when True.
     max_working_bytes : int
         Positive numeric replay buffer limit.
-    backend : {'auto', 'numpy', 'rust', 'go', 'mojo', 'julia'}
+    backend : ReplayBackend
+        One of "auto", "numpy", "rust", "go", "mojo", "julia".
         Auto uses a validated configured comparison, or the static native order, before NumPy.
 
     Returns
@@ -92,13 +93,14 @@ def resolve_replay_backend(
 
     Parameters
     ----------
-    backend : {'auto', 'numpy', 'rust', 'go', 'mojo', 'julia'}
+    backend : ReplayBackend
+        One of "auto", "numpy", "rust", "go", "mojo", "julia".
         Auto orders configured native providers by a validated optional comparison;
         without one, Rust then Go then Mojo then Julia. NumPy always uses the floor.
 
     Returns
     -------
-    {'numpy', 'rust', 'go', 'mojo', 'julia'}
+    Literal["numpy", "rust", "go", "mojo", "julia"]
         The explicit name, or the provider auto resolves to under the current
         configuration. Requesting that name explicitly selects the same runtime.
 
@@ -130,13 +132,14 @@ def select_native(backend: ReplayBackend) -> NativeAPI | None:
 
     Parameters
     ----------
-    backend : {'auto', 'numpy', 'rust', 'go', 'mojo', 'julia'}
+    backend : ReplayBackend
+        One of "auto", "numpy", "rust", "go", "mojo", "julia".
         Auto orders configured native providers by a validated optional comparison;
         without one, Rust then Go then Mojo then Julia. NumPy always uses the floor.
 
     Returns
     -------
-    NativeAPI or None
+    NativeAPI | None
         Loaded native ownership API or the selected NumPy floor.
 
     Raises

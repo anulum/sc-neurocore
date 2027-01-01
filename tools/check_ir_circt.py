@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Numerical CIRCT checks for public native IR circuits
@@ -37,9 +37,9 @@ class CircuitResult:
         Exact ordered reference samples, including those before a requested fatal.
     mlir_sha256, verilog_sha256 : str
         Digests of the actual compiler input and exported SystemVerilog.
-    expected_runtime_failure : str or None
+    expected_runtime_failure : str | None, default=None
         Fixed diagnostic proved with Icarus exit one; None requires exit zero.
-    synthesis_observations : int or None
+    synthesis_observations : int | None, default=None
         Exact samples with SYNTHESIS defined, when separately requested.
     """
 
@@ -120,7 +120,7 @@ def check_circuit(case: Path, circt_opt: str = "circt-opt") -> CircuitResult:
         all compiler commands still require exit zero. Without it the simulator
         must also exit zero. Optional expected_synthesis.txt separately requires
         a successful simulation with SYNTHESIS defined and its complete trace.
-    circt_opt : str, optional
+    circt_opt : str, default="circt-opt"
         Actual CIRCT executable; an unavailable producer is always an error.
 
     Returns

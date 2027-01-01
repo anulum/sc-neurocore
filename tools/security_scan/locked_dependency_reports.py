@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Dependency advisory response custody
@@ -50,14 +50,14 @@ def osv_page_outcome(
         One-based number of this page within the bounded audit.
     raw : bytes
         Response body exactly as received, read with one detection byte.
-    pending : list of tuple
+    pending : list[tuple[int, dict[str, Any]]]
         Query positions and query objects submitted for this page, in order.
-    seen : set of tuple
+    seen : set[tuple[int, str]]
         Query positions and continuation tokens already followed.
 
     Returns
     -------
-    tuple of list
+    tuple[list[tuple[int, dict[str, Any]]], list[tuple[int, dict[str, Any]]]]
         Findings as query position and advisory record, and the continuation
         queries that the next page must answer. Nothing is filtered.
 
@@ -114,14 +114,14 @@ def send_osv_page(
         One-based number of this page within the audit.
     output_dir : Path
         Directory that receives the page's response, receipt and failed attempts.
-    opener : OsvOpener
+    opener : OsvOpener, default=urllib.request.urlopen
         Sends the request; tests pass a proxied or recording opener.
-    sleep : callable
+    sleep : Callable[[float], None], default=time.sleep
         Waits before the next attempt.
 
     Returns
     -------
-    tuple
+    tuple[int | None, bytes]
         The final HTTP status and the response body read with one detection byte.
 
     Raises
@@ -211,18 +211,18 @@ def audit_osv_queries(
 
     Parameters
     ----------
-    queries : tuple of dict
+    queries : tuple[dict[str, Any], ...]
         OSV package/version identities extracted from a committed manifest.
     output_dir : Path
         Fresh directory for requests, raw response bytes and transport receipts.
-    opener : OsvOpener
+    opener : OsvOpener, default=urllib.request.urlopen
         Sends each request; see `send_osv_page`.
-    sleep : callable
+    sleep : Callable[[float], None], default=time.sleep
         Waits between the attempts `send_osv_page` retries.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         Complete per-query results and a blocking pass/fail decision.
 
     Raises

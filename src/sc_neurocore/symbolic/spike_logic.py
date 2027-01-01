@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Spike-based symbolic reasoning primitives
@@ -78,7 +78,7 @@ class SpikeRegister:
 
     Parameters
     ----------
-    n_bits : int
+    n_bits : int, default=8
         Register width.
     """
 
@@ -119,7 +119,7 @@ class SpikeALU:
 
     Parameters
     ----------
-    n_bits : int
+    n_bits : int, default=8
         Word width.
     """
 
@@ -203,12 +203,13 @@ def spike_sort(values: list[int], n_bits: int = 8) -> list[int]:
 
     Parameters
     ----------
-    values : list of int
-    n_bits : int
+    values : list[int]
+    n_bits : int, default=8
 
     Returns
     -------
-    list of int, sorted ascending
+    list[int]
+        Sorted ascending.
     """
     alu = SpikeALU(n_bits)
     arr = list(values)

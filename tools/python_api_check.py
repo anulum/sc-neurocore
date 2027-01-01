@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Refuse an incompatible public Python API change outside a major release
@@ -53,7 +53,7 @@ def parse_version(text: str) -> Version:
 
     Returns
     -------
-    tuple of int
+    Version
         The three numbers.
     """
     match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", text)
@@ -68,14 +68,14 @@ def release_tags(run: RunCommand = subprocess.run, root: Path = ROOT) -> list[Ve
 
     Parameters
     ----------
-    run : callable
+    run : RunCommand, default=subprocess.run
         Runs ``git tag``.
-    root : pathlib.Path
+    root : Path, default=ROOT
         The repository root.
 
     Returns
     -------
-    list of tuple of int
+    list[Version]
         The tagged versions in ascending order.
     """
     listed = run(
@@ -95,14 +95,14 @@ def baseline(version: Version, tags: Sequence[Version]) -> tuple[Version, bool]:
 
     Parameters
     ----------
-    version : tuple of int
+    version : Version
         The version of this tree.
-    tags : sequence of tuple of int
+    tags : Sequence[Version]
         The tagged release versions.
 
     Returns
     -------
-    tuple
+    tuple[Version, bool]
         The baseline version, and True only for a major bump over it.
     """
     if version in tags:
@@ -121,11 +121,11 @@ def main(
 
     Parameters
     ----------
-    argv : sequence of str, optional
+    argv : Sequence[str] | None, default=None
         Unused; the check takes no arguments.
-    run : callable
+    run : RunCommand, default=subprocess.run
         Runs ``git`` and ``griffe``.
-    root : pathlib.Path
+    root : Path, default=ROOT
         The repository root.
 
     Returns

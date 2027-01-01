@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Complete word-stage correspondence
@@ -130,20 +130,20 @@ def prove_word_composition(
     ----------
     original, mapped : Netlist
         Actual checkpoints before and after DSP mapping of the same complete unit.
-    input_widths : mapping of str to int
+    input_widths : Mapping[str, int]
         Every independently driven original argument port and full width.
     output_width : int
         Complete original result width.
-    directory : pathlib.Path or None, optional
+    directory : Path | None, default=None
         New private directory retaining wire correspondence and exact derivations.
         None recomputes the bounded identities without writing retained artifacts.
-    deadline : float or None, optional
+    deadline : float | None, default=None
         Inherited monotonic case deadline on both individual and grouped paths.
         Standalone work uses the same existing 3300-second shared allowance.
 
     Returns
     -------
-    WordComposition or GroupedWordComposition
+    WordComposition | GroupedWordComposition
         Universal local identities plus the checked acyclic whole-function graph.
 
     Raises

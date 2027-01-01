@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# © Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SC-NIR compatibility matrix
@@ -460,7 +460,7 @@ def validate_scnir_compatibility_matrix(evidence_root: str | Path | None = None)
 
     Parameters
     ----------
-    evidence_root:
+    evidence_root : str | Path | None, default=None
         Optional repository root used to verify that every ``audit_evidence``
         path in the matrix resolves to an existing file.
     """

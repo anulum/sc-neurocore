@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Topological observables for SCPN phase dynamics
@@ -295,7 +295,8 @@ def winding_number(phases: np.ndarray[Any, Any]) -> int:
 
     Parameters
     ----------
-    phases : np.ndarray, shape (T,)
+    phases : np.ndarray[Any, Any]
+        Shape (T,).
         Time series of phase values (radians).
 
     Returns
@@ -384,11 +385,13 @@ def ollivier_ricci_curvature(
 
     Parameters
     ----------
-    knm : np.ndarray, shape (N, N)
+    knm : np.ndarray[Any, Any]
+        Shape (N, N).
         Coupling matrix (non-negative, not necessarily symmetric).
     i, j : int
         Node indices.
-    backend : {"auto", "rust", "julia", "go", "mojo", "python"}
+    backend : str, default="auto"
+        One of "auto", "rust", "julia", "go", "mojo", "python".
         Acceleration backend selector. ``auto`` prefers Rust when the
         ``sc_neurocore_engine`` wheel is built, else the pure-NumPy path.
         The named backends force a specific path and raise ``RuntimeError``
@@ -461,9 +464,11 @@ def sheaf_consistency_defect(phases: np.ndarray[Any, Any], knm: np.ndarray[Any, 
 
     Parameters
     ----------
-    phases : np.ndarray, shape (N,)
+    phases : np.ndarray[Any, Any]
+        Shape (N,).
         Phase values (radians) for each layer/oscillator.
-    knm : np.ndarray, shape (N, N)
+    knm : np.ndarray[Any, Any]
+        Shape (N, N).
         Coupling matrix.
 
     Returns
@@ -488,14 +493,17 @@ def connection_curvature(
 
     Parameters
     ----------
-    phases : np.ndarray, shape (N,)
+    phases : np.ndarray[Any, Any]
+        Shape (N,).
         Phase values.
-    knm : np.ndarray, shape (N, N)
+    knm : np.ndarray[Any, Any]
+        Shape (N, N).
         Coupling matrix.
 
     Returns
     -------
-    np.ndarray, shape (N, N)
+    np.ndarray[Any, Any]
+        Shape (N, N).
         Connection curvature matrix. Diagonal is zero.
     """
     diffs = phases[np.newaxis, :] - phases[:, np.newaxis]

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — HIL Debugger Client (ported from hil_debugger/main.go)
@@ -34,19 +34,19 @@ class SpikeEvent:
 
     Attributes
     ----------
-    timestamp : int
+    timestamp : int, default=0
         Sample time, in the source's unit.
-    layer_id : str
+    layer_id : str, default=""
         Layer of the neuron.
-    neuron_id : int
+    neuron_id : int, default=0
         Neuron index.
-    correlation : float
+    correlation : float, default=0.0
         Stochastic-computing correlation reported with the sample.
-    popcount : int
+    popcount : int, default=0
         Ones counted in the sample's bitstream.
-    precision : float
+    precision : float, default=0.0
         Precision reported with the sample.
-    sequence : int
+    sequence : int, default=0
         Sequence number of the sample.
     """
 
@@ -66,7 +66,7 @@ class SpikeRingBuffer:
 
     Parameters
     ----------
-    capacity : int
+    capacity : int, default=1024
         Number of events kept; values below 1 become 1.
     """
 
@@ -87,13 +87,13 @@ class SpikeRingBuffer:
 
         Parameters
         ----------
-        n : int
+        n : int, default=0
             How many to return; 0, a negative number or one at least the number
             held returns all that are held.
 
         Returns
         -------
-        list of SpikeEvent
+        list[SpikeEvent]
             Up to ``capacity`` events; empty before the first push.
         """
         with self._lock:
@@ -187,11 +187,11 @@ class ErrorBudget:
 
     Attributes
     ----------
-    min_precision : float
+    min_precision : float, default=0.9
         Precision below which an event violates the budget.
-    max_correlation : float
+    max_correlation : float, default=0.2
         Correlation above which an event violates the budget.
-    violations : int
+    violations : int, default=0
         Violating events counted so far.
     """
 
@@ -220,7 +220,7 @@ class CorrelationWindow:
 
     Parameters
     ----------
-    size : int
+    size : int, default=128
         Number of values kept; values below 1 become 1.
     """
 
@@ -263,11 +263,11 @@ class PrecisionTracker:
 
     Attributes
     ----------
-    alpha : float
+    alpha : float, default=0.05
         Weight of the newest value.
-    ema : float
+    ema : float, default=0.0
         The average; the first value itself after the first update.
-    count : int
+    count : int, default=0
         Updates so far.
     """
 
@@ -290,11 +290,11 @@ class EventFilter:
 
     Attributes
     ----------
-    layer_id : str
+    layer_id : str, default=""
         Layer an event must belong to; empty matches every layer.
     min_neuron, max_neuron : int
         Inclusive neuron range, used only when ``has_neuron`` is set.
-    has_neuron : bool
+    has_neuron : bool, default=False
         Whether the neuron range applies.
     """
 
@@ -324,15 +324,15 @@ class TriggerCondition:
 
     Attributes
     ----------
-    min_correlation : float
+    min_correlation : float, default=0.0
         A correlation at or above it fires the trigger; 0 disables this test. It must be
         finite and not negative: a negative value is refused, not taken as a disabled test.
-    max_precision : float
+    max_precision : float, default=0.0
         A precision at or below it fires the trigger; 0 disables this test. It must be
         finite and not negative, as ``min_correlation``.
-    layer_id : str
+    layer_id : str, default=""
         Layer the trigger watches; empty watches every layer.
-    armed : bool
+    armed : bool, default=True
         Whether the trigger fires at all.
 
     Notes
@@ -449,13 +449,13 @@ class HealthStatus:
 
     Attributes
     ----------
-    status : str
+    status : str, default="healthy"
         ``"healthy"`` or ``"buffer_pressure"``.
-    events_per_sec : float
+    events_per_sec : float, default=0.0
         Events received per second of uptime.
-    buffer_usage : float
+    buffer_usage : float, default=0.0
         Fraction of the ring buffer filled, from 0 to 1.
-    clients_active : int
+    clients_active : int, default=0
         Connected clients, as given.
     """
 
@@ -489,7 +489,7 @@ def check_health(
         The ring buffer's head counter.
     buffer_capacity : int
         The ring buffer's capacity; 0 gives a usage of 0.
-    clients_active : int
+    clients_active : int, default=0
         Connected clients.
 
     Returns

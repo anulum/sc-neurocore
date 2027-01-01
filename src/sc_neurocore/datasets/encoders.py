@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Input encoders that declare exactly what they do
@@ -62,13 +62,13 @@ class EventBinning:
 
     Attributes
     ----------
-    dt_ms:
+    dt_ms : float
         Step length in milliseconds.
-    n_steps:
+    n_steps : int
         Number of steps in the window.
     width, height:
         Sensor geometry in pixels.
-    polarity:
+    polarity : Literal["separate", "merge"], default="separate"
         ``"separate"`` or ``"merge"``.
     """
 
@@ -121,12 +121,12 @@ class EventBinning:
 
         Parameters
         ----------
-        events:
+        events : npt.ArrayLike
             Events as the event loaders return them.
 
         Returns
         -------
-        numpy.ndarray
+        np.ndarray[Any, Any]
             ``bool`` array of shape ``(n_steps, channels)``.
 
         Raises
@@ -167,12 +167,12 @@ class PoissonRates:
 
     Attributes
     ----------
-    n_steps:
+    n_steps : int
         Number of steps.
-    dt_ms:
+    dt_ms : float, default=1.0
         Step length; the probability per step is ``rate * dt_ms``, clipped
         to ``[0, 1]``.
-    seed:
+    seed : int, default=0
         Generator seed; the same seed and input give the same spikes.
     """
 
@@ -214,9 +214,9 @@ class FirstSpikeLatency:
 
     Attributes
     ----------
-    n_steps:
+    n_steps : int
         Number of steps.
-    tau:
+    tau : float, default=5.0
         The spike of value ``v`` falls in step ``int(tau * (1 - v))``,
         limited to the window.
     """
@@ -259,13 +259,14 @@ def encoder_from_declaration(declaration: dict[str, Any]) -> InputEncoder:
 
     Parameters
     ----------
-    declaration:
+    declaration : dict[str, Any]
         A declaration as :meth:`EventBinning.declaration` and its siblings
         return it.
 
     Returns
     -------
-    EventBinning or PoissonRates or FirstSpikeLatency
+    InputEncoder
+        ``EventBinning`` or ``PoissonRates`` or ``FirstSpikeLatency``.
         The encoder; its own declaration equals the one given.
 
     Raises

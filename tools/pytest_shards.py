@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Duration-weighted pytest module scheduling
@@ -26,12 +26,12 @@ def read_timings(path: Path | None) -> dict[str, float]:
 
     Parameters
     ----------
-    path : Path or None
+    path : Path | None
         Previous duration manifest. A missing file represents a cold run.
 
     Returns
     -------
-    dict of str to float
+    dict[str, float]
         Positive seconds keyed by repository-relative test module.
     """
     if path is None or not path.exists():
@@ -63,16 +63,16 @@ def partition(files: list[str], count: int, timings: dict[str, float]) -> list[l
 
     Parameters
     ----------
-    files : list of str
+    files : list[str]
         Complete selected discovery list; timing data never controls membership.
     count : int
         Number of nonempty shards.
-    timings : dict of str to float
+    timings : dict[str, float]
         Historical durations. New modules receive the median observed duration.
 
     Returns
     -------
-    list of list of str
+    list[list[str]]
         Deterministic sorted module lists, one per shard.
     """
     if not 1 <= count <= len(files) or len(set(files)) != len(files) or not all(files):
@@ -104,13 +104,13 @@ def record_timings(
     ----------
     reports : Path
         Directory containing downloaded batch XML reports from test shards.
-    previous : Path or None
+    previous : Path | None
         Previous manifest; unexecuted live modules retain their last measurement.
     output : Path
         Destination for the next run's scheduling hints.
-    artifact_prefix : str or None
+    artifact_prefix : str | None, default=None
         With a prefix, read only top-level artefact directories for that lane.
-    tests_root : Path
+    tests_root : Path, default=Path("tests")
         Repository-relative directory whose test modules the reports describe.
     """
     # This parser refuses expansion of entity declarations in downloaded JUnit artefacts.
@@ -159,7 +159,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     Parameters
     ----------
-    argv : sequence of str or None
+    argv : Sequence[str] | None, default=None
         Command arguments, defaulting to this process's arguments.
 
     Returns

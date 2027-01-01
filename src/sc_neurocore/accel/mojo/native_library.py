@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — the one loader of Mojo shared libraries, with the instruction-set guard
@@ -60,7 +60,7 @@ def refusal_for_host() -> MojoIsaRefusal | None:
 
     Returns
     -------
-    MojoIsaRefusal or None
+    MojoIsaRefusal | None
         The reason a requested Mojo lane is unavailable on this host, for diagnostics; ``None`` on a host at or
         above the build level.
     """
@@ -75,7 +75,7 @@ def load_mojo_library(path: str | os.PathLike[str]) -> ctypes.CDLL:
 
     Parameters
     ----------
-    path : str or path-like
+    path : str | os.PathLike[str]
         The library file.
 
     Returns

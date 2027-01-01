@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Differentiable stochastic-computing estimators
@@ -54,20 +54,23 @@ class DifferentiableSCConfig:
     ----------
     bitstream_length : int
         Number of cycles of each stream.
-    encoding : {"unipolar", "bipolar"}
+    encoding : SCEncoding, default="bipolar"
+        One of "unipolar", "bipolar".
         Range of the values: 0 to 1, or -1 to 1.
-    generator : {"bernoulli", "sobol", "halton", "lfsr", "low_discrepancy"}
+    generator : SCGenerator, default="sobol"
+        One of "bernoulli", "sobol", "halton", "lfsr", "low_discrepancy".
         Source of the streams; ``low_discrepancy`` is another name for ``sobol``.
-    estimator : {"pathwise_relaxation", "straight_through", "score_function"}
+    estimator : SCEstimator, default="pathwise_relaxation"
+        One of "pathwise_relaxation", "straight_through", "score_function".
         Gradient estimator the training step uses.
     input_seed, weight_seed : int
         Seeds of the two sources of a product. They must start the generator in two
         states whose streams multiply correctly.
-    correlation : float
+    correlation : float, default=0.0
         Pearson correlation asked between the two streams of a product, from -1 to 1.
         Two streams of given rates reach only a part of that range; beyond it the
         product takes the nearest value that two such streams can have.
-    lfsr_polynomial : str or None
+    lfsr_polynomial : str | None, default=None
         Feedback polynomial of an ``lfsr`` generator, one of
         ``SUPPORTED_LFSR_POLYNOMIALS``.
     """
@@ -137,11 +140,12 @@ class RelaxedSCProduct:
         Expected product, differentiable in both operands.
     bitstream_length : int
         Number of cycles the product stands for.
-    encoding : {"unipolar", "bipolar"}
+    encoding : SCEncoding
+        One of "unipolar", "bipolar".
         Range of the values.
-    generator : str
+    generator : SCGenerator
         Source of the streams.
-    estimator : str
+    estimator : SCEstimator
         Gradient estimator the training step uses.
     """
 
@@ -171,11 +175,13 @@ class SCBitstreamSample:
         Probability of a one each stream was sampled with.
     bitstream_length : int
         Number of cycles.
-    encoding : {"unipolar", "bipolar"}
+    encoding : SCEncoding
+        One of "unipolar", "bipolar".
         Range of the values.
-    generator : str
+    generator : SCGenerator
         Source of the streams.
-    role : {"input", "weight"}
+    role : SCRole
+        One of "input", "weight".
         Operand the streams stand for.
     """
 
@@ -260,7 +266,7 @@ def bernoulli_product_expectation(
     ----------
     input_probability, weight_probability : torch.Tensor
         Rates of the two streams, from 0 to 1 and broadcast-compatible.
-    correlation : torch.Tensor or float
+    correlation : torch.Tensor | float
         Pearson correlation of the two streams, one number from -1 to 1.
 
     Returns
@@ -301,9 +307,10 @@ def expected_sc_product(
     ----------
     input_value, weight_value : torch.Tensor
         Operands in the range of the encoding, broadcast-compatible.
-    encoding : {"unipolar", "bipolar"}
+    encoding : SCEncoding
+        One of "unipolar", "bipolar".
         Range of the values.
-    correlation : torch.Tensor or float
+    correlation : torch.Tensor | float
         Pearson correlation of the two streams, one number from -1 to 1.
 
     Returns
@@ -380,7 +387,8 @@ def sample_sc_bitstreams(
         Values in the range of ``config.encoding``.
     config : DifferentiableSCConfig
         Length, encoding, generator and seeds of the streams.
-    role : {"input", "weight"}
+    role : SCRole
+        One of "input", "weight".
         Operand the values stand for; it selects the seed and the source.
 
     Returns
@@ -423,7 +431,7 @@ def estimate_bitstream_statistics(
     ----------
     streams : torch.Tensor
         Finite streams; the last axis runs over at least two cycles.
-    eps : float, default 1e-8
+    eps : float, default=1e-08
         Largest norm of the centred stream that still counts as constant. A constant
         stream correlates with no other stream.
 
@@ -597,12 +605,12 @@ def finite_difference_gradients(
         Operands; both stay in their range when ``epsilon`` is added or taken away.
     config : DifferentiableSCConfig
         Encoding and correlation of the streams.
-    epsilon : float, default 1e-4
+    epsilon : float, default=0.0001
         Half of the interval the difference is taken over.
 
     Returns
     -------
-    tuple of float
+    tuple[float, float]
         Gradient in the input and gradient in the weight.
 
     Raises

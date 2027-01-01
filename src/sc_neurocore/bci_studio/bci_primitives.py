@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — BCI Closed-Loop Primitives
@@ -201,7 +201,7 @@ class BCIClosedLoopTrace:
 
         Returns
         -------
-        dict
+        dict[str, Any]
             Every field, with the input shape and the notes as lists.
         """
         return {
@@ -238,7 +238,7 @@ class BCIPrimitiveResult:
 
         Returns
         -------
-        dict
+        dict[str, Any]
             Command code, latency, total spikes, active channels, score, packet length, budget flag and the trace.
         """
         return {
@@ -466,7 +466,7 @@ class BCIClosedLoopEngine:
 
         Returns
         -------
-        numpy.ndarray
+        np.ndarray[Any, Any]
             The weight vector, one entry per channel.
         """
         return self.primitive.weights
@@ -476,14 +476,14 @@ class BCIClosedLoopEngine:
 
         Parameters
         ----------
-        raw_ephys : numpy.ndarray
+        raw_ephys : np.ndarray[Any, Any]
             Samples of shape ``(channels,)`` or ``(samples, channels)``.
         reward : float
             Reward used for weight adaptation.
 
         Returns
         -------
-        dict
+        dict[str, Any]
             The mapping of :meth:`BCIPrimitiveResult.as_legacy_dict`.
         """
         result = self.primitive.process_frame(BCIFrame(samples=raw_ephys, reward=reward))

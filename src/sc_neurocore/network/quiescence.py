@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — When skipping a neuron is exactly equivalent to stepping it
@@ -209,7 +209,7 @@ def quiescent_signature(neuron: object) -> StateSignature | None:
 
     Returns
     -------
-    tuple or None
+    StateSignature | None
         The signature a neuron must match to be skippable, or ``None`` when this
         model does not hold still — because a copy stepped with zero input
         spiked, moved an attribute, refused the call, or could not be copied at

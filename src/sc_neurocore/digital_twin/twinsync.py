@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Brain-Scale Digital-Twin Synchronization Primitives
@@ -142,7 +142,7 @@ class VectorClock:
 
         Returns
         -------
-        numpy.ndarray
+        np.ndarray[Any, Any]
             A copy of the clock after the increment.
         """
         self.clock[self.node_id] += 1
@@ -153,7 +153,7 @@ class VectorClock:
 
         Returns
         -------
-        numpy.ndarray
+        np.ndarray[Any, Any]
             A copy of the clock after the increment.
         """
         self.clock[self.node_id] += 1
@@ -164,12 +164,12 @@ class VectorClock:
 
         Parameters
         ----------
-        remote_clock : numpy.ndarray
+        remote_clock : np.ndarray[Any, Any]
             The vector the received message carries, one counter per node.
 
         Returns
         -------
-        numpy.ndarray
+        np.ndarray[Any, Any]
             A copy of the clock after the merge and the increment.
         """
         self.clock = np.maximum(self.clock, remote_clock)
@@ -182,7 +182,7 @@ class VectorClock:
 
         Parameters
         ----------
-        other : numpy.ndarray
+        other : np.ndarray[Any, Any]
             The vector to compare with.
 
         Returns
@@ -198,7 +198,7 @@ class VectorClock:
 
         Parameters
         ----------
-        other : numpy.ndarray
+        other : np.ndarray[Any, Any]
             The vector to compare with.
 
         Returns
@@ -236,22 +236,22 @@ class TwinEvent:
     ----------
     virtual_time_ns : int
         Virtual time of the event in nanoseconds.
-    priority : int
+    priority : int, default=field(compare=True, default=0)
         Tie-breaker between events of the same virtual time.
-    event_type : EventType
+    event_type : EventType, default=field(compare=False, default=EventType.SPIKE)
         What the event is.
     source_node, target_node : int
         Sending and receiving node; -1 as source marks the physical world or a
         global barrier.
-    payload : dict
+    payload : Dict[str, Any], default=field(compare=False, default_factory=dict)
         Event data, for example the neuron id of a sensor event.
-    lamport_ts : int
+    lamport_ts : int, default=field(compare=False, default=0)
         Lamport timestamp the event carries.
-    vector_ts : numpy.ndarray or None
+    vector_ts : Optional[np.ndarray[Any, Any]], default=field(compare=False, default=None)
         Vector timestamp the event carries, if any.
-    cancelled : bool
+    cancelled : bool, default=field(compare=False, default=False)
         A cancelled event is dequeued without being processed.
-    event_id : int
+    event_id : int, default=field(compare=False, default=-1)
         Identity of the event; the engine numbers events injected with -1. An
         anti-message names the event it cancels by this id in its payload.
     """
@@ -285,15 +285,15 @@ class Checkpoint:
         Node whose state was saved.
     neuron_state, synapse_state : numpy.ndarray or None
         Copies of the saved state arrays.
-    lfsr_state : int
+    lfsr_state : int, default=0
         Saved random-number-generator state.
-    identity_deep : float
+    identity_deep : float, default=0.0
         The node's deep identity value at the time of the snapshot.
-    lamport_time : int
+    lamport_time : int, default=0
         The node's Lamport time.
-    vector_clock : numpy.ndarray or None
+    vector_clock : Optional[np.ndarray[Any, Any]], default=None
         A copy of the node's vector clock.
-    checksum : str
+    checksum : str, default=""
         Set by :meth:`compute_checksum`.
     """
 
@@ -356,7 +356,7 @@ class CheckpointManager:
 
     Parameters
     ----------
-    max_checkpoints : int
+    max_checkpoints : int, default=100
         Checkpoints kept per node; older ones are dropped on save.
     """
 
@@ -389,13 +389,13 @@ class CheckpointManager:
             Virtual time of the snapshot.
         neuron_state, synapse_state : numpy.ndarray or None
             State arrays to copy.
-        lfsr_state : int
+        lfsr_state : int, default=0
             Random-number-generator state.
-        identity_deep : float
+        identity_deep : float, default=0.0
             The node's deep identity value.
-        lamport_time : int
+        lamport_time : int, default=0
             The node's Lamport time.
-        vector_clock : numpy.ndarray or None
+        vector_clock : Optional[np.ndarray[Any, Any]], default=None
             The node's vector clock, copied.
 
         Returns
@@ -439,7 +439,7 @@ class CheckpointManager:
 
         Returns
         -------
-        Checkpoint or None
+        Optional[Checkpoint]
             The last such checkpoint in save order, or None when there is none.
         """
         cps = self.checkpoints.get(node_id, [])
@@ -486,17 +486,17 @@ class NodeState:
     ----------
     node_id : int
         Index of the node.
-    local_virtual_time_ns : int
+    local_virtual_time_ns : int, default=0
         The node's local virtual time.
-    lamport : LamportClock
+    lamport : LamportClock, default=field(default_factory=LamportClock)
         The node's Lamport clock.
-    vector_clock : VectorClock or None
+    vector_clock : Optional[VectorClock], default=None
         The node's vector clock.
-    processed_events : int
+    processed_events : int, default=0
         Events the node has processed.
-    rollback_count : int
+    rollback_count : int, default=0
         Rollbacks the node has made.
-    identity_deep : float
+    identity_deep : float, default=0.0
         Deep identity value; a rollback never changes it.
     """
 
@@ -530,10 +530,10 @@ class TimeWarpEngine:
     ----------
     num_nodes : int
         Number of nodes, each with a Lamport and a vector clock.
-    checkpoint_interval_events : int, optional
+    checkpoint_interval_events : Optional[int], default=None
         A node saves a checkpoint each time its number of processed events is a
         multiple of this value (values below 1 count as 1); 1000 when not given.
-    checkpoint_interval_ns : int, optional
+    checkpoint_interval_ns : Optional[int], default=None
         Deprecated keyword-only name of ``checkpoint_interval_events``, which it
         always meant despite the unit in its name; it warns.
 
@@ -620,7 +620,7 @@ class TimeWarpEngine:
 
         Returns
         -------
-        TwinEvent or None
+        Optional[TwinEvent]
             The dequeued event, or None when the queue is empty.
         """
         if not self.event_queue:
@@ -800,7 +800,7 @@ class TimeWarpEngine:
 
         Returns
         -------
-        dict
+        Dict[str, Any]
             Number of nodes, global virtual time, rollbacks, queued and processed
             events, checkpoints held and local virtual time per node.
         """
@@ -839,7 +839,7 @@ class TimeWarpEngine:
 
         Returns
         -------
-        list of tuple of int
+        List[Tuple[int, int]]
             Index pairs ``(i, i + 1)`` where both events target the same node and
             the first has the later virtual time.
         """
@@ -859,12 +859,12 @@ class TimeWarpEngine:
 
         Parameters
         ----------
-        threshold_ns : int
+        threshold_ns : int, default=10000
             Allowed lag in nanoseconds.
 
         Returns
         -------
-        list of int
+        List[int]
             Ids of the lagging nodes.
         """
         if not self.nodes:
@@ -879,7 +879,7 @@ class TimeWarpEngine:
 
         Returns
         -------
-        dict of int to int
+        Dict[int, int]
             Processed events by node id.
         """
         return {nid: n.processed_events for nid, n in self.nodes.items()}
@@ -902,15 +902,15 @@ class DivergenceMetric:
 
     Attributes
     ----------
-    spike_rate_divergence : float
+    spike_rate_divergence : float, default=0.0
         Relative difference of the physical and digital spike rates.
-    timing_offset_ns : int
+    timing_offset_ns : int, default=0
         Session time minus the engine's global virtual time, in nanoseconds.
-    identity_drift : float
+    identity_drift : float, default=0.0
         Absolute difference of the physical and digital identity values.
-    causal_violations : int
+    causal_violations : int, default=0
         The engine's rollback count.
-    tolerance : float
+    tolerance : float, default=1.0
         Threshold of :attr:`within_tolerance`; a session sets it from its
         ``max_divergence``.
     """
@@ -952,10 +952,10 @@ class TwinSession:
     ----------
     num_nodes : int
         Number of nodes of the session's time-warp engine.
-    mode : SyncMode
+    mode : SyncMode, default=SyncMode.OPTIMISTIC
         The strategy the session reports; the engine runs optimistically in every
         mode.
-    max_divergence : float
+    max_divergence : float, default=1.0
         Tolerance of the session's divergence metric: :meth:`update_divergence`
         gives it to the metric, whose ``within_tolerance`` compares against it.
     """
@@ -1004,7 +1004,7 @@ class TwinSession:
             Virtual time of the event.
         neuron_id : int
             Physical neuron or channel that fired; carried in the payload.
-        target_node : int
+        target_node : int, default=0
             Node of the twin that receives the event.
         """
         event = TwinEvent(
@@ -1023,7 +1023,7 @@ class TwinSession:
 
         Parameters
         ----------
-        steps : int
+        steps : int, default=1
             Most events to process; the loop stops early on an empty queue.
 
         Returns
@@ -1084,7 +1084,7 @@ class TwinSession:
 
         Returns
         -------
-        dict
+        Dict[str, Any]
             Running flag, mode, session time, the physical event counter, total
             divergence, whether it is within tolerance and
             :meth:`TimeWarpEngine.status`.
@@ -1115,9 +1115,9 @@ class LookaheadConfig:
     ----------
     node_id : int
         The declaring node.
-    lookahead_ns : int
+    lookahead_ns : int, default=1000
         The guaranteed advance in nanoseconds.
-    last_null_message_ns : int
+    last_null_message_ns : int, default=0
         Virtual time of the node's last null message.
     """
 
@@ -1164,7 +1164,7 @@ class NullMessageOptimizer:
     ----------
     num_nodes : int
         Number of nodes, each given a lookahead configuration.
-    default_lookahead_ns : int
+    default_lookahead_ns : int, default=1000
         The lookahead every node starts with.
     """
 
@@ -1223,16 +1223,16 @@ class DeltaCheckpoint:
         Virtual time of the described state.
     node_id : int
         Node of the state.
-    changed_indices : numpy.ndarray
+    changed_indices : np.ndarray[Any, Any]
         Flat (row-major) indices of the changed elements.
-    changed_values : numpy.ndarray
+    changed_values : np.ndarray[Any, Any]
         The later state's elements at those indices.
-    lfsr_delta : int
+    lfsr_delta : int, default=0
         Change of the random-number-generator state; not set by
         :meth:`compute_delta`.
-    size_bytes : int
+    size_bytes : int, default=0
         Bytes of the two arrays.
-    state_shape : tuple of int
+    state_shape : Tuple[int, ...], default=field(kw_only=True)
         Shape of the states the diff belongs to; required, keyword only, so an
         older positional call cannot shift into it.
     """
@@ -1301,12 +1301,12 @@ class DeltaCheckpoint:
 
         Parameters
         ----------
-        base_state : numpy.ndarray
+        base_state : np.ndarray[Any, Any]
             The state the diff starts from; left unchanged.
 
         Returns
         -------
-        numpy.ndarray
+        np.ndarray[Any, Any]
             The described later state.
 
         Raises
@@ -1432,9 +1432,9 @@ class DriftAutoCorrector:
 
     Parameters
     ----------
-    max_drift_ns : int
+    max_drift_ns : int, default=5000
         Drift tolerated without a correction.
-    correction_gain : float
+    correction_gain : float, default=0.5
         Fraction of the drift the correction proposes.
     """
 
@@ -1457,12 +1457,12 @@ class DriftAutoCorrector:
         ----------
         physical_time_ns, digital_time_ns : int
             The subject's and the twin's current times.
-        node_id : int
+        node_id : int, default=0
             The node concerned.
 
         Returns
         -------
-        DriftCorrection or None
+        Optional[DriftCorrection]
             The gain times the drift, truncated to an integer, or None when the
             drift is within ``max_drift_ns``.
         """
@@ -1491,13 +1491,13 @@ class MPIRankMapping:
     ----------
     rank : int
         The MPI rank.
-    hostname : str
+    hostname : str, default=""
         Host the rank runs on.
-    gpu_id : int
+    gpu_id : int, default=-1
         GPU of the rank, -1 for none.
-    numa_node : int
+    numa_node : int, default=0
         NUMA node of the rank.
-    neuron_range : tuple of int
+    neuron_range : Tuple[int, int], default=(0, 0)
         Half-open range ``[first, end)`` of neuron ids the rank holds.
     """
 
@@ -1549,7 +1549,7 @@ class MPITopology:
 
         Returns
         -------
-        int or None
+        Optional[int]
             The rank, in insertion order, or None when no range holds it.
         """
         for rank, m in self.ranks.items():
@@ -1567,7 +1567,7 @@ class MPITopology:
 
         Returns
         -------
-        list of int
+        List[int]
             Other ranks with the same host name; empty for an unknown rank.
         """
         target = self.ranks.get(rank)
@@ -1584,9 +1584,9 @@ class BackpressureController:
 
     Parameters
     ----------
-    max_queue_depth : int
+    max_queue_depth : int, default=10000
         Queue depth at which offered events are refused.
-    cooldown_ns : int
+    cooldown_ns : int, default=100
         Stored for the caller; the controller does not use it.
     """
 
@@ -1707,7 +1707,7 @@ class SessionSnapshot:
         The engine's last computed global virtual time.
     total_rollbacks : int
         The engine's rollbacks.
-    node_lvts : dict of int to int
+    node_lvts : Dict[int, int]
         Local virtual time per node.
     checkpoint_count : int
         Checkpoints the engine holds.
@@ -1753,7 +1753,7 @@ class SessionSnapshot:
 
         Returns
         -------
-        dict
+        Dict[str, Any]
             One key per field, with the same values.
         """
         return {
@@ -1781,7 +1781,7 @@ class TwinEndpoint:
         The twin's name in the federation.
     session : TwinSession
         The twin's session.
-    priority : int
+    priority : int, default=0
         Stored for the caller; the federation does not order by it.
     """
 
@@ -1805,7 +1805,7 @@ class TwinFederation:
             The twin's name.
         session : TwinSession
             The twin's session.
-        priority : int
+        priority : int, default=0
             Stored with the twin; the federation does not use it.
         """
         self.twins[twin_id] = TwinEndpoint(twin_id, session, priority)
@@ -1832,12 +1832,12 @@ class TwinFederation:
 
         Parameters
         ----------
-        steps : int
+        steps : int, default=1
             Most events each twin processes.
 
         Returns
         -------
-        dict of str to int
+        Dict[str, int]
             Events processed per twin.
         """
         return {tid: t.session.advance(steps) for tid, t in self.twins.items()}
@@ -1863,7 +1863,7 @@ class AdaptiveCheckpointInterval:
 
     Parameters
     ----------
-    base_interval : int
+    base_interval : int, default=1000
         The starting interval.
     min_interval, max_interval : int
         Bounds the interval is kept within when it changes.

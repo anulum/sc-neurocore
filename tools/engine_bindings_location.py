@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Engine Python-binding location rule
@@ -91,7 +91,7 @@ def tracked_engine_sources(repo: Path) -> list[str]:
 
     Returns
     -------
-    list of str
+    list[str]
         Sorted repository-relative POSIX paths ending in ``.rs``.
 
     Raises
@@ -126,12 +126,12 @@ def misplaced_bindings(repo: Path, paths: Sequence[str]) -> list[MisplacedBindin
     ----------
     repo : Path
         Repository working directory.
-    paths : sequence of str
+    paths : Sequence[str]
         Repository-relative Rust paths to inspect.
 
     Returns
     -------
-    list of MisplacedBinding
+    list[MisplacedBinding]
         One entry per attribute, in path and line order.
 
     Raises
@@ -158,7 +158,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     Parameters
     ----------
-    argv : sequence of str, optional
+    argv : Sequence[str] | None, default=None
         Command-line arguments; the process arguments are used when omitted.
 
     Returns

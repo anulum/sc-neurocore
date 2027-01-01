@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — PyTorch Quantization-Aware Training for SNNs
@@ -86,7 +86,7 @@ def ste_quantize(x: torch.Tensor, n_bits: int, symmetric: bool = True) -> torch.
         Values to round, not empty.
     n_bits : int
         Bit width from 2 to 24.
-    symmetric : bool
+    symmetric : bool, default=True
         ``True`` for ``2**n_bits - 1`` levels around zero up to the largest magnitude,
         ``False`` for ``2**n_bits`` levels from the smallest value to the largest.
 
@@ -118,9 +118,9 @@ class QuantizedLinear(nn.Module):
     ----------
     in_features, out_features : int
         Layer dimensions.
-    n_bits : int
+    n_bits : int, default=8
         Weight bit width from 2 to 24.
-    bias : bool
+    bias : bool, default=True
         Whether to include a full-precision bias.
 
     Raises
@@ -159,7 +159,7 @@ class QuantizedLinear(nn.Module):
 
         Returns
         -------
-        dict
+        dict[str, Any]
             ``weight_int`` in the smallest of ``int8``, ``int16`` and ``int32`` that holds
             the bit width, ``scale``, ``n_bits`` and, if the layer has one, a copy of its
             ``bias``. ``weight_int * scale`` are the weights of :meth:`forward`.
@@ -193,9 +193,9 @@ class SCAwareLinear(nn.Module):
     ----------
     in_features, out_features : int
         Layer dimensions.
-    bitstream_length : int
+    bitstream_length : int, default=256
         Bits of the stream that carries a weight.
-    bias : bool
+    bias : bool, default=True
         Whether to include a full-precision bias, which carries no noise.
 
     Raises
@@ -276,7 +276,7 @@ class _FeedforwardLIF(nn.Module):
 
         Returns
         -------
-        tuple of (torch.Tensor, torch.Tensor)
+        tuple[torch.Tensor, torch.Tensor]
             Spike count and summed membrane potential of each output, both of shape
             ``(batch, n_output)``.
         """
@@ -302,17 +302,17 @@ class QuantizedLIFNet(_FeedforwardLIF, nn.Module):
     ----------
     n_input : int
         Input feature count.
-    n_hidden : int or sequence of int
+    n_hidden : int | Sequence[int]
         One width for every hidden layer, or the widths themselves.
     n_output : int
         Output class count.
-    n_layers : int
+    n_layers : int, default=2
         Hidden layer count when ``n_hidden`` is a single width.
-    n_bits : int
+    n_bits : int, default=8
         Weight bit width from 2 to 24.
-    beta : float
+    beta : float, default=0.9
         Membrane decay of every cell.
-    surrogate_fn : callable
+    surrogate_fn : Callable[..., torch.Tensor], default=atan_surrogate
         Surrogate gradient of every cell.
 
     Raises
@@ -353,7 +353,7 @@ class QuantizedLIFNet(_FeedforwardLIF, nn.Module):
 
         Returns
         -------
-        list of dict
+        list[dict[str, Any]]
             The result of :meth:`QuantizedLinear.export_quantized` for each layer.
 
         Raises
@@ -384,17 +384,17 @@ class SCAwareLIFNet(_FeedforwardLIF, nn.Module):
     ----------
     n_input : int
         Input feature count.
-    n_hidden : int or sequence of int
+    n_hidden : int | Sequence[int]
         One width for every hidden layer, or the widths themselves.
     n_output : int
         Output class count.
-    n_layers : int
+    n_layers : int, default=2
         Hidden layer count when ``n_hidden`` is a single width.
-    bitstream_length : int
+    bitstream_length : int, default=256
         Bits of the stream that carries a weight.
-    beta : float
+    beta : float, default=0.9
         Membrane decay of every cell.
-    surrogate_fn : callable
+    surrogate_fn : Callable[..., torch.Tensor], default=atan_surrogate
         Surrogate gradient of every cell.
 
     Raises
@@ -435,7 +435,7 @@ class SCAwareLIFNet(_FeedforwardLIF, nn.Module):
 
         Returns
         -------
-        list of dict
+        list[dict[str, Any]]
             For each layer ``weight``, limited to ``[-1, 1]``, and ``bias``, both as NumPy
             arrays that further training does not change.
 
@@ -469,21 +469,21 @@ class LSQPACTLIFNet(_FeedforwardLIF, nn.Module):
     ----------
     n_input : int
         Input feature count.
-    n_hidden : int or sequence of int
+    n_hidden : int | Sequence[int]
         One width for every hidden layer, or the widths themselves.
     n_output : int
         Output class count.
-    n_layers : int
+    n_layers : int, default=2
         Hidden layer count when ``n_hidden`` is a single width.
-    weight_bits : int
+    weight_bits : int, default=4
         Bit width of the LSQ weight quantiser, from 2 to 24.
-    act_bits : int
+    act_bits : int, default=4
         Bit width of the PACT input-activation quantiser, from 2 to 24.
-    beta : float
+    beta : float, default=0.9
         LIF membrane decay.
-    surrogate_fn : callable
+    surrogate_fn : Callable[..., torch.Tensor], default=atan_surrogate
         Surrogate-gradient spike function.
-    per_channel : bool
+    per_channel : bool, default=True
         Learn a per-output-neuron weight step (default) or a single scalar step.
 
     Raises
@@ -534,7 +534,7 @@ class LSQPACTLIFNet(_FeedforwardLIF, nn.Module):
 
         Returns
         -------
-        dict
+        dict[str, Any]
             ``layers`` (per-layer LSQ export dicts), ``input_scale`` (the PACT
             activation step), and ``act_bits``.
 

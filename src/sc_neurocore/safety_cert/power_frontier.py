@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Pareto comparison of verified FPGA rail captures
@@ -130,14 +130,14 @@ def compare_power_frontier(sweep_path: Path, campaign_path: Path) -> dict[str, o
 
     Parameters
     ----------
-    sweep_path : pathlib.Path
+    sweep_path : Path
         Exact stochastic-dot sweep with verified measurement wrappers.
-    campaign_path : pathlib.Path
+    campaign_path : Path
         Versioned JSON mapping every feasible point index to its capture manifest.
 
     Returns
     -------
-    dict
+    dict[str, object]
         Per-point representative score quality and bounded rail energy,
         the fixed-point reference, and the undominated stochastic indices.
         Across instrument captures, any reused programming image digest

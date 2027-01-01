@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Individual manifest-bound event samples
@@ -25,17 +25,17 @@ def read_event_sample(root: Path, dataset: str, sample: SampleRecord) -> np.ndar
 
     Parameters
     ----------
-    root:
+    root : Path
         Operator dataset root whose manifest has already been verified.
-    dataset:
+    dataset : str
         ``nmnist``, ``shd`` or ``dvs_cifar10``.
-    sample:
+    sample : SampleRecord
         Sample location in that verified manifest. SHD selects a recording
         inside its HDF5 file; camera datasets use one file per recording.
 
     Returns
     -------
-    numpy.ndarray
+    np.ndarray[Any, Any]
         Events with columns ``x, y, polarity, t_ms``. Auditory channels use
         ``x=channel, y=0, polarity=0``; seconds are converted to milliseconds.
 

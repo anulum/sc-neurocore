@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — NeuroML 2 importer
@@ -82,11 +82,11 @@ def _quantity(elem: Any, attribute: str, dimension: str) -> float:
 
     Parameters
     ----------
-    elem:
+    elem : Any
         The cell element.
-    attribute:
+    attribute : str
         The XML attribute name.
-    dimension:
+    dimension : str
         A key of the unit table, or ``"none"`` for a dimensionless number.
 
     Returns
@@ -128,7 +128,7 @@ class ImportedCell:
 
     Attributes
     ----------
-    notes : tuple of str
+    notes : tuple[str, ...], default=()
         What the mapping to the SC-NeuroCore model assumed, approximated or
         could not carry, in words a user can check against the document.
     """
@@ -381,14 +381,14 @@ def import_neuroml(
 
     Parameters
     ----------
-    path : str or Path
+    path : str | Path
         Path to .nml or .xml file.
-    max_bytes : int, optional
+    max_bytes : int, default=DEFAULT_MAX_NEUROML_BYTES
         Maximum permitted document byte size. Defaults to 16 MiB.
 
     Returns
     -------
-    list of ImportedCell
+    list[ImportedCell]
         One per cell definition, each with its mapping ``notes``.
 
     Raises

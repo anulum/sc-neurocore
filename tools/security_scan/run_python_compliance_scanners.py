@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Python compliance scanner runner
@@ -110,12 +110,12 @@ def run_python_compliance_scanners(
         Repository whose maintained hashlocked profiles are audited.
     output_dir : Path
         Packet root for all scanner reports and logs.
-    run_command : callable
+    run_command : RunCommand, default=subprocess.run
         Executor for bounded scanner subprocesses, without a shell.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         Compliance summary; incomplete dependency coverage or any known finding
         fails the lane, and so does any REUSE lint finding.
     """

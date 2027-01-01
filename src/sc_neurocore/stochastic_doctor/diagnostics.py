@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Stochastic Doctor Diagnostics
@@ -219,9 +219,9 @@ class DriftDetector:
 
     Parameters
     ----------
-    alpha : float
+    alpha : float, default=0.1
         EMA smoothing factor (0.0–1.0; lower = smoother).
-    threshold : float
+    threshold : float, default=0.3
         Absolute SCC value above which to flag drift.
     """
 
@@ -261,9 +261,9 @@ class StochasticDoctor:
 
     Parameters
     ----------
-    correlation_threshold : float
+    correlation_threshold : float, default=0.3
         |SCC| above this triggers a WARNING (default 0.3).
-    critical_threshold : float
+    critical_threshold : float, default=0.7
         |SCC| above this triggers a CRITICAL (default 0.7).
     """
 
@@ -286,13 +286,14 @@ class StochasticDoctor:
 
         Parameters
         ----------
-        bitstream : array_like
+        bitstream : ArrayLike
             One-dimensional stream of zeros and ones; an empty stream gives
             ``(0.0, 0.0)`` on both backends.
 
         Returns
         -------
-        (probability, variance_bound)
+        tuple[float, float]
+            The probability and the bound of its variance.
 
         Raises
         ------
@@ -320,14 +321,14 @@ class StochasticDoctor:
 
         Parameters
         ----------
-        bitstream : ndarray
+        bitstream : ArrayLike
             1D array of 0/1 values.
-        word_size : int
+        word_size : int, default=64
             Number of bits per word (default 64); a positive integer.
 
         Returns
         -------
-        ndarray
+        np.ndarray[Any, Any]
             ``word_size + 1`` int64 counts; bin ``k`` counts the words with
             ``k`` ones. A shorter final word is counted by its ones.
 
@@ -364,7 +365,7 @@ class StochasticDoctor:
         ----------
         layer_id : str
             Human-readable layer identifier.
-        bitstreams : ndarray
+        bitstreams : ArrayLike
             Shape (num_neurons, stream_length), each element 0 or 1, with at
             least one neuron and one bit.
 

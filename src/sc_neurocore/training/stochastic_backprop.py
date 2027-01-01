@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Stochastic-computing backpropagation objective helpers
@@ -31,19 +31,19 @@ class SCTrainingObjectiveConfig:
 
     Attributes
     ----------
-    length_cost_weight : float
+    length_cost_weight : float, default=0.0
         Weight of the reciprocal bitstream length, the scale of the sampling error.
-    correlation_cost_weight : float
+    correlation_cost_weight : float, default=0.0
         Weight of the correlation penalties.
-    variance_cost_weight : float
+    variance_cost_weight : float, default=0.0
         Weight of the variance of the streams.
-    resource_cost_weight : float
+    resource_cost_weight : float, default=0.0
         Weight of the hardware proxy.
-    encoding_cost_weight : float
+    encoding_cost_weight : float, default=0.0
         Weight of the encoding choice in the joint objective.
-    correlation_threshold : float
+    correlation_threshold : float, default=0.2
         Correlation between two streams that is still free of cost.
-    correlation_target : float
+    correlation_target : float, default=0.0
         Correlation an observed value is pulled to.
     """
 
@@ -83,11 +83,11 @@ class SCResourceProxy:
 
     Attributes
     ----------
-    lut : float
+    lut : float, default=0.0
         Look-up tables of the design.
-    power_mw : float
+    power_mw : float, default=0.0
         Power in milliwatts.
-    latency_cycles : float
+    latency_cycles : float, default=0.0
         Latency in clock cycles.
     """
 
@@ -136,7 +136,7 @@ class SCObjectiveBreakdown:
         Weighted cost of the hardware proxy.
     total : torch.Tensor
         Sum of all components.
-    encoding_cost : torch.Tensor, optional
+    encoding_cost : torch.Tensor, default=field(default_factory=lambda: torch.zeros(()))
         Weighted cost of the encoding choice; zero outside the joint objective.
     """
 
@@ -155,9 +155,9 @@ class SCBackpropDesignSpace:
 
     Attributes
     ----------
-    bitstream_lengths : tuple of int
+    bitstream_lengths : tuple[int, ...], default=(64, 128, 256)
         Lengths to choose from, strictly increasing.
-    encodings : tuple of str
+    encodings : tuple[SCEncoding, ...], default=("bipolar",)
         Encodings to choose from; the cost of a choice grows with its position.
     min_correlation, max_correlation : float
         Range of the trained correlation, inside -1 to 1.
@@ -214,7 +214,7 @@ class SCBackpropJointReport:
         Mean length under ``length_probabilities``.
     length_probabilities, encoding_probabilities : torch.Tensor
         Probability of each choice.
-    selected_encoding : str
+    selected_encoding : SCEncoding
         Most probable encoding.
     selected_bitstream_length : int
         Most probable length.
@@ -255,7 +255,7 @@ def relaxed_sc_linear(
         Inputs in the range of the encoding, shaped ``(..., in_features)``.
     weight : torch.Tensor
         Weights in the range of the encoding, shaped ``(out_features, in_features)``.
-    bias : torch.Tensor or None
+    bias : torch.Tensor | None
         Offsets shaped ``(out_features,)``.
     sc_config : DifferentiableSCConfig
         Encoding and correlation of the streams.
@@ -313,14 +313,14 @@ def stochastic_training_objective(
         Finite scalar loss of the task.
     sc_config : DifferentiableSCConfig
         Length of the streams.
-    streams : torch.Tensor or None
+    streams : torch.Tensor | None, default=None
         At least two streams, shaped ``(streams, cycles)``; they add the penalty for
         correlated pairs and the cost of their variance.
-    observed_correlation : torch.Tensor or None
+    observed_correlation : torch.Tensor | None, default=None
         Correlations to pull to ``correlation_target``.
-    resource_proxy : SCResourceProxy or None
+    resource_proxy : SCResourceProxy | None, default=None
         Hardware proxy; without one the resource cost is zero.
-    objective_config : SCTrainingObjectiveConfig or None
+    objective_config : SCTrainingObjectiveConfig | None, default=None
         Weights of the components; without them only the task loss counts.
 
     Returns
@@ -414,7 +414,7 @@ def stochastic_backprop_joint_objective(
     weight : torch.Tensor
         Unbounded weights shaped ``(out_features, in_features)``; the layer reads their
         hyperbolic tangent, or their sigmoid in the unipolar encoding.
-    bias : torch.Tensor or None
+    bias : torch.Tensor | None
         Offsets shaped ``(out_features,)``.
     length_logits, encoding_logits : torch.Tensor
         One number for each choice of the design space.
@@ -422,11 +422,11 @@ def stochastic_backprop_joint_objective(
         One number; its sigmoid places the correlation in the range of the design space.
     base_config : DifferentiableSCConfig
         Generator, estimator, seeds and polynomial of the selected design.
-    design_space : SCBackpropDesignSpace or None
+    design_space : SCBackpropDesignSpace | None, default=None
         Choices; without one the default lengths and the encoding of ``base_config``.
-    resource_proxy : SCResourceProxy or None
+    resource_proxy : SCResourceProxy | None, default=None
         Hardware proxy.
-    objective_config : SCTrainingObjectiveConfig or None
+    objective_config : SCTrainingObjectiveConfig | None, default=None
         Weights of the components.
 
     Returns

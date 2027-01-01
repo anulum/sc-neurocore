@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Pre-commit secret scanner
@@ -198,7 +198,7 @@ def scan_repo(repo_root: Path, scan_history: bool = True) -> list[dict[str, str]
 
     Returns
     -------
-    list[dict]
+    list[dict[str, str]]
         Each dict: ``{"file", "line_num", "pattern"}``.
     """
     findings: list[dict[str, str]] = []
@@ -257,7 +257,13 @@ def scan_repo(repo_root: Path, scan_history: bool = True) -> list[dict[str, str]
 
 
 def main() -> int:
-    """CLI entry point."""
+    """Scan the repository and say how many possible secrets it holds.
+
+    Returns
+    -------
+    int
+        0 when none was found, 1 when one was found, 2 outside the root of a repository.
+    """
     repo_root = Path(__file__).resolve().parent.parent
     # Ensure we're in the repo root
     if not (repo_root / "pyproject.toml").exists():

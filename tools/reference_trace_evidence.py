@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Reference-trace independence and control evidence
@@ -45,7 +45,7 @@ def build_evidence() -> dict[str, object]:
 
     Returns
     -------
-    dict
+    dict[str, object]
         ``{"adjudication": ..., "negative_controls": ...}``, both JSON-safe.
     """
     return {
@@ -59,7 +59,7 @@ def render_report(evidence: dict[str, object]) -> str:
 
     Parameters
     ----------
-    evidence : dict
+    evidence : dict[str, object]
         Output of :func:`build_evidence`.
 
     Returns
@@ -103,7 +103,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     Parameters
     ----------
-    argv : sequence of str, optional
+    argv : Sequence[str] | None, default=None
         Command-line arguments; defaults to :data:`sys.argv`.
 
     Returns

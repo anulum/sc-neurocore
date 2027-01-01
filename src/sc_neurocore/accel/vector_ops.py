@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Packs a uint8 bitstream (0s and 1s) into uint64 integers
@@ -27,13 +27,15 @@ def pack_bitstream(bitstream: np.ndarray[Any, Any] | list[int]) -> np.ndarray[An
 
     Parameters
     ----------
-    bitstream : numpy.ndarray of shape (N,) or (Batch, N), uint8, or list[int]
+    bitstream : np.ndarray[Any, Any] | list[int]
+        Shape (N,) or (Batch, N), uint8, or list[int].
         Input bits valued in ``{0, 1}``, in any boolean, integer or real type. Python
         lists are accepted for the one-dimensional compatibility path.
 
     Returns
     -------
-    numpy.ndarray of shape (ceil(N / 64),) or (Batch, ceil(N / 64)), uint64
+    np.ndarray[Any, Any]
+        Shape (ceil(N / 64),) or (Batch, ceil(N / 64)), uint64.
         The packed 64-bit words.
 
     Raises
@@ -102,16 +104,16 @@ def unpack_bitstream(
 
     Parameters
     ----------
-    packed : numpy.ndarray
+    packed : np.ndarray[Any, Any]
         One- or two-dimensional packed words, least significant bit first.
     original_length : int
         Number of bits in a flat stream, or total bits across the batch.
-    original_shape : tuple of int, optional
+    original_shape : Optional[tuple[Any, ...]], default=None
         Batch count and bits per row. This overrides the inferred row length.
 
     Returns
     -------
-    numpy.ndarray
+    np.ndarray[Any, Any]
         Unpacked uint8 bits with the requested flat or per-row length.
 
     Raises

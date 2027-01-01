@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — read CI jobs wherever their workflow lives
@@ -51,9 +51,9 @@ class CiJob:
     ----------
     name : str
         The job id under ``jobs``.
-    workflow : pathlib.Path
+    workflow : Path
         The workflow file that declares the job.
-    body : dict
+    body : dict[str, Any]
         The job's parsed mapping.
     """
 
@@ -127,12 +127,12 @@ def ci_jobs(root: Path = ROOT) -> dict[str, CiJob]:
 
     Parameters
     ----------
-    root : pathlib.Path, optional
+    root : Path, default=ROOT
         Repository root; the default is this checkout.
 
     Returns
     -------
-    dict
+    dict[str, CiJob]
         Job id to :class:`CiJob`, in declaration order.
 
     Raises
@@ -151,12 +151,12 @@ def ci_job(name: str, root: Path = ROOT) -> dict[str, Any]:
     ----------
     name : str
         The job id.
-    root : pathlib.Path, optional
+    root : Path, default=ROOT
         Repository root; the default is this checkout.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         The job's mapping, as YAML parses it.
 
     Raises
@@ -177,7 +177,7 @@ def ci_job_text(name: str, root: Path = ROOT) -> str:
     ----------
     name : str
         The job id.
-    root : pathlib.Path, optional
+    root : Path, default=ROOT
         Repository root; the default is this checkout.
 
     Returns
@@ -207,7 +207,7 @@ def ci_jobs_text(*names: str, root: Path = ROOT) -> str:
     ----------
     *names : str
         The job ids; at least one.
-    root : pathlib.Path, optional
+    root : Path, default=ROOT
         Repository root; the default is this checkout.
 
     Returns
@@ -237,12 +237,12 @@ def ci_job_workflow_env(name: str, root: Path = ROOT) -> dict[str, Any]:
     ----------
     name : str
         The job id.
-    root : pathlib.Path, optional
+    root : Path, default=ROOT
         Repository root; the default is this checkout.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         That workflow's top-level ``env`` (empty when it declares none).
 
     Raises
@@ -264,12 +264,12 @@ def ci_workflow_envs(root: Path = ROOT) -> dict[Path, dict[str, Any]]:
 
     Parameters
     ----------
-    root : pathlib.Path, optional
+    root : Path, default=ROOT
         Repository root; the default is this checkout.
 
     Returns
     -------
-    dict
+    dict[Path, dict[str, Any]]
         Workflow path to its top-level ``env`` (empty when it declares none).
 
     Raises
@@ -285,12 +285,12 @@ def ci_workflow_files(root: Path = ROOT) -> tuple[Path, ...]:
 
     Parameters
     ----------
-    root : pathlib.Path, optional
+    root : Path, default=ROOT
         Repository root; the default is this checkout.
 
     Returns
     -------
-    tuple of pathlib.Path
+    tuple[Path, ...]
         One path per entry of ``CI_WORKFLOWS``.
     """
     return tuple(root / relative for relative in CI_WORKFLOWS)

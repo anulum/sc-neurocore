@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — native Git docstring baseline and changed-source discovery
@@ -89,7 +89,7 @@ def baseline_commit(root: Path, environment: Mapping[str, str]) -> str:
     ----------
     root : Path
         Exact repository root; subdirectories cannot replace the source scope.
-    environment : mapping of str to str
+    environment : Mapping[str, str]
         Process environment, including GitHub's event identity when in CI.
         Locally, :data:`BASELINE_VARIABLE` names an explicit baseline instead
         of HEAD, as :func:`explicit_baseline_commit` resolves it.
@@ -150,7 +150,7 @@ def explicit_baseline_commit(root: Path, revision: str, environment: Mapping[str
         Exact repository root; subdirectories cannot replace the source scope.
     revision : str
         Revision whose policy and tree the candidate is compared with.
-    environment : mapping of str to str
+    environment : Mapping[str, str]
         Process environment; hosted CI must use its own event baseline.
 
     Returns
@@ -199,7 +199,7 @@ def changed_python_paths(root: Path, baseline: str) -> set[str]:
 
     Returns
     -------
-    set of str
+    set[str]
         Repository-relative Python paths, without test or tooling exemptions.
 
     Raises
@@ -241,7 +241,7 @@ def deleted_python_paths(root: Path, baseline: str) -> set[str]:
 
     Returns
     -------
-    set of str
+    set[str]
         Repository-relative Python paths that the index no longer holds.
 
     Raises

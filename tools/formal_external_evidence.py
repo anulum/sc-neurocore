@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Attested external formal-result gate
@@ -58,18 +58,18 @@ def validate_external(
         Current checkout root.
     job : Path
         Tracked SymbiYosys configuration.
-    entry : dict of str to object
+    entry : dict[str, object]
         Receipt and review paths with their SHA-256 digests.
     provenance : str
         Verified current SDK provenance.
-    solvers : mapping of str to Path
+    solvers : Mapping[str, Path]
         Actual current solver executables.
-    policy : EvidencePolicy, optional
+    policy : EvidencePolicy | None, default=None
         Production ML350 contract; focused native tests use their actual limits.
 
     Returns
     -------
-    dict of str to object
+    dict[str, object]
         Explicit attested location, native verdict and actual measurements.
 
     Raises
@@ -195,9 +195,9 @@ def main(argv: Sequence[str] | None = None, *, policy: EvidencePolicy | None = N
 
     Parameters
     ----------
-    argv : sequence of str, optional
+    argv : Sequence[str] | None, default=None
         Command-line arguments; process arguments are used when omitted.
-    policy : EvidencePolicy, optional
+    policy : EvidencePolicy | None, default=None
         Explicit native qualification policy. The CLI always uses production
         limits; local contract tests supply their actual machine and limits.
 

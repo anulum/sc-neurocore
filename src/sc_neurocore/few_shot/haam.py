@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Spike-based few-shot meta-learning
@@ -105,7 +105,7 @@ class HebbianFewShot:
 
         Parameters
         ----------
-        spike_pattern : array_like
+        spike_pattern : ArrayLike
             Spike-rate vector with shape ``(n_features,)`` or spike train with
             shape ``(T, n_features)``. Temporal spike trains are averaged over
             the first axis before storage.
@@ -128,12 +128,12 @@ class HebbianFewShot:
 
         Parameters
         ----------
-        spike_pattern : array_like
+        spike_pattern : ArrayLike
             Query spike-rate vector or temporal spike train.
 
         Returns
         -------
-        numpy.ndarray
+        FloatArray
             One score per class. Classes with no support examples receive a
             score of ``0``.
         """
@@ -149,7 +149,7 @@ class HebbianFewShot:
 
         Parameters
         ----------
-        spike_pattern : array_like
+        spike_pattern : ArrayLike
             Query spike-rate vector or temporal spike train.
 
         Returns
@@ -176,16 +176,16 @@ class HebbianFewShot:
 
         Parameters
         ----------
-        support_x : list of array_like
+        support_x : Sequence[ArrayLike]
             Support spike patterns.
-        support_y : list of int
+        support_y : Sequence[int]
             Class label for each support pattern.
-        query_x : list of array_like
+        query_x : Sequence[ArrayLike]
             Query spike patterns to classify after support storage.
 
         Returns
         -------
-        list of int
+        list[int]
             Predicted labels for the query set.
 
         Raises
@@ -206,7 +206,7 @@ class HebbianFewShot:
 
         Returns
         -------
-        numpy.ndarray
+        FloatArray
             Matrix with shape ``(n_classes, n_features)`` containing the
             accumulated Hebbian support memory.
         """
@@ -252,16 +252,16 @@ class SpikePrototypeNet:
 
         Parameters
         ----------
-        support_x : list of array_like
+        support_x : Sequence[ArrayLike]
             Support spike patterns with one-dimensional or temporal shapes.
-        support_y : list of int
+        support_y : Sequence[int]
             Label for each support pattern.
-        query_x : list of array_like
+        query_x : Sequence[ArrayLike]
             Query spike patterns to classify.
 
         Returns
         -------
-        list of int
+        list[int]
             Predicted class labels.
 
         Raises
@@ -292,7 +292,7 @@ class SpikePrototypeNet:
 
         Returns
         -------
-        dict of int to numpy.ndarray
+        dict[int, FloatArray]
             Mapping from class label to prototype vector.
         """
         return {label: prototype.copy() for label, prototype in self.prototypes.items()}

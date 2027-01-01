@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Model documentation evidence audit
@@ -230,7 +230,7 @@ def build_manifest(repo: Path, *, timestamp: str | None = None) -> dict[str, Any
     ----------
     repo : Path
         Repository root directory to audit.
-    timestamp : str or None, optional
+    timestamp : str | None, default=None
         Explicit UTC timestamp string. When omitted, :func:`default_timestamp`
         produces the current UTC wall-clock timestamp.
 
@@ -349,11 +349,11 @@ def audit_model(
         Available benchmark result file paths.
     repo : Path
         Repository root directory.
-    descriptors : Sequence[ModelDescriptor], optional
+    descriptors : Sequence[ModelDescriptor], default=()
         Canonical TOML descriptors for descriptor-backed evidence resolution.
-    module_tests : Mapping[str, set[str]] or None, optional
+    module_tests : Mapping[str, set[str]] | None, default=None
         Pre-indexed mapping from model module stems to importing test paths.
-    symbol_tests : Mapping[str, set[str]] or None, optional
+    symbol_tests : Mapping[str, set[str]] | None, default=None
         Pre-indexed mapping from model class names to importing test paths.
 
     Returns
@@ -565,11 +565,11 @@ def render_review_batch(
     ----------
     manifest : dict[str, Any]
         Full audit manifest.
-    statuses : Sequence[str], optional
+    statuses : Sequence[str], default=()
         Status filters (e.g. ``NEEDS_TEST``). Empty selects all non-``PASS`` rows.
-    missing : Sequence[str], optional
+    missing : Sequence[str], default=()
         Rubric keys that every returned entry must be missing.
-    limit : int, optional
+    limit : int, default=25
         Maximum number of entries to include.
 
     Returns
@@ -667,11 +667,11 @@ def write_review_batch_output(
         Target output directory (created if absent).
     timestamp : str
         Timestamp embedded in the output filename.
-    statuses : Sequence[str], optional
+    statuses : Sequence[str], default=()
         Status filters.
-    missing : Sequence[str], optional
+    missing : Sequence[str], default=()
         Missing rubric-key filters.
-    limit : int, optional
+    limit : int, default=25
         Maximum entries in the batch.
 
     Returns
@@ -1534,7 +1534,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     Parameters
     ----------
-    argv : Sequence[str] or None, optional
+    argv : Sequence[str] | None, default=None
         Command-line arguments. ``None`` reads ``sys.argv[1:]``.
 
     Returns

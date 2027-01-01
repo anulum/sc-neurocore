@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Equilibrium Propagation (EP) prototype
@@ -54,7 +54,7 @@ def _rho(x: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
 
 
 def _rho_prime(x: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
-    """Derivative of hard-sigmoid."""
+    """Return the derivative of the hard sigmoid."""
     return np.where((x > 0.0) & (x < 1.0), 1.0, 0.0)
 
 
@@ -63,9 +63,9 @@ class EPNetwork:
 
     Parameters
     ----------
-    layer_sizes : list of int
+    layer_sizes : list[int]
         Number of units per layer (including input and output).
-    rng_seed : int
+    rng_seed : int, default=42
         Random seed for reproducibility.
     """
 
@@ -115,15 +115,16 @@ class EPNetwork:
 
         Parameters
         ----------
-        x : array, shape (n_input,)
+        x : np.ndarray[Any, Any]
+            Shape (n_input,).
             Input pattern (clamped).
-        n_steps : int
+        n_steps : int, default=20
             Number of relaxation steps.
-        epsilon : float
+        epsilon : float, default=0.5
             Integration step size.
-        beta : float
+        beta : float, default=0.0
             Nudging strength (0 = free phase, >0 = nudged phase).
-        target : array, optional
+        target : np.ndarray[Any, Any] | None, default=None
             Target output (required when beta > 0).
         """
         # Initialise states
@@ -162,15 +163,17 @@ class EPNetwork:
 
         Parameters
         ----------
-        x_batch : array, shape (batch, n_input)
-        y_batch : array, shape (batch, n_output)
-        beta : float
+        x_batch : np.ndarray[Any, Any]
+            Shape (batch, n_input).
+        y_batch : np.ndarray[Any, Any]
+            Shape (batch, n_output).
+        beta : float, default=1.0
             Nudging strength.
-        lr : float
+        lr : float, default=0.01
             Learning rate.
-        n_settle : int
+        n_settle : int, default=20
             Steps per phase.
-        epsilon : float
+        epsilon : float, default=0.5
             Relaxation step size.
 
         Returns

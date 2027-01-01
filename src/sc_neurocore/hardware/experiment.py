@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Hardware experiment protocol and receipt
@@ -138,24 +138,24 @@ class Protocol:
     ----------
     declared_at : str
         ISO 8601 timestamp with zone at which the protocol was fixed.
-    operator : dict
+    operator : dict[str, str]
         ``name`` and optional ``contact`` of whoever authorised and runs it.
-    device : dict
+    device : dict[str, str]
         ``vendor``, ``model``, ``serial`` and optional ``firmware``.
-    image : dict
+    image : dict[str, str]
         ``kind`` (one of :data:`IMAGE_KINDS`) and ``sha256`` of what executes.
     network_sha256, data_sha256 : str
         Digests of the converted network and of the evaluation data.
     samples : int
         Evaluation samples per measured run.
-    latency : dict
+    latency : dict[str, Any]
         ``start_event``, ``end_event``, ``clock``, ``warmup_runs`` and
         ``measured_runs``; ``includes_transport`` is always true.
-    power : dict or None
+    power : dict[str, Any] | None
         ``instrument`` (vendor, model, serial), ``calibration`` (certificate,
         calibrated_on, valid_until), ``measurement_point`` and
         ``sample_rate_hz``; ``None`` when energy is not measured.
-    criteria : list of dict
+    criteria : list[dict[str, Any]]
         Preregistered ``metric`` and ``threshold`` pairs.
     """
 
@@ -175,7 +175,7 @@ class Protocol:
 
         Returns
         -------
-        dict
+        dict[str, Any]
             Every field, ``opt_in: true``, the schema version and ``sha256``.
         """
         body = {"schema_version": PROTOCOL_SCHEMA_VERSION, "opt_in": True, **asdict(self)}
@@ -282,7 +282,7 @@ def resolve_protocol(value: object) -> Protocol:
 
     Parameters
     ----------
-    value : mapping
+    value : object
         The protocol document. ``opt_in`` must be ``true``; a stored protocol
         resubmitted with its ``sha256`` must match it.
 
@@ -516,7 +516,7 @@ def seal_receipt(protocol: Protocol, observations: Mapping[str, Any]) -> dict[st
     ----------
     protocol : Protocol
         The protocol declared before the run.
-    observations : mapping
+    observations : Mapping[str, Any]
         ``started_at``, ``finished_at``, ``device_serial``, ``image_sha256``,
         ``warmup_latency_ms`` and ``latency_ms`` lists, ``correct`` and, when
         power was declared, ``energy`` (``source: instrument``,
@@ -525,7 +525,7 @@ def seal_receipt(protocol: Protocol, observations: Mapping[str, Any]) -> dict[st
 
     Returns
     -------
-    dict
+    dict[str, Any]
         The receipt: the full protocol, the admitted observations, derived
         accuracy, nearest-rank latency percentiles and energy, the verdict of
         every preregistered criterion, and ``sha256`` over all of it.
@@ -550,12 +550,12 @@ def verify_receipt(receipt: object) -> dict[str, Any]:
 
     Parameters
     ----------
-    receipt : mapping
+    receipt : object
         A document :func:`seal_receipt` produced.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         The receipt, when every digest, derived figure and verdict recomputes
         to exactly what it states.
 

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Reproducible native RTL emission and replay
@@ -75,11 +75,12 @@ def emit_rtl_bundle(graph: _RtlGraph, *, target: str, clock_mhz: int | None) -> 
 
     Parameters
     ----------
-    graph : ScGraph
+    graph : _RtlGraph
+        ``ScGraph``.
         Native graph to verify and emit.
     target : str
         Explicit generic or ice40:UP5K selection.
-    clock_mhz : int or None
+    clock_mhz : int | None
         Positive device frequency in MHz, or None for generic emission.
 
     Returns
@@ -183,7 +184,7 @@ def replay_rtl_bundle(
         Original canonical graph text.
     target : str
         Original target request.
-    clock_mhz : int or None
+    clock_mhz : int | None
         Original clock request.
 
     Returns
@@ -223,7 +224,7 @@ def verification_source(verilog: str, replay: RtlReplay | None = None) -> str:
     ----------
     verilog : str
         Exact top-level source.
-    replay : RtlReplay or None
+    replay : RtlReplay | None, default=None
         Required for device output. Generic raw tests have no device identity.
 
     Returns

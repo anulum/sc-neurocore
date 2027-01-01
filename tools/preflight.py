@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 
@@ -281,7 +281,7 @@ def push_base() -> str | None:
 
     Returns
     -------
-    str or None
+    str | None
         The merge base of HEAD with its upstream branch, or with
         :data:`DEFAULT_PUSH_TARGET` when no upstream is configured; None when
         Git cannot determine it.
@@ -295,7 +295,7 @@ def touched_paths() -> list[str] | None:
 
     Returns
     -------
-    list of str or None
+    list[str] | None
         Sorted repository-relative paths that differ between the work tree and
         :func:`push_base` (committed, staged or not, a renamed file under both
         names), with the untracked files Git does not ignore. None when the base
@@ -318,7 +318,7 @@ def gate_applies(name: str, touched: Sequence[str] | None) -> bool:
     ----------
     name : str
         The gate, a key of :data:`GATE_GUARDS`; an undeclared gate guards any file.
-    touched : sequence of str or None
+    touched : Sequence[str] | None
         The paths from :func:`touched_paths`; None when they are unknown.
 
     Returns
@@ -339,12 +339,12 @@ def frontend_files(touched: Sequence[str] | None) -> list[str] | None:
 
     Parameters
     ----------
-    touched : sequence of str or None
+    touched : Sequence[str] | None
         The paths from :func:`touched_paths`; None when they are unknown.
 
     Returns
     -------
-    list of str or None
+    list[str] | None
         None when the touched files are unknown, so the whole frontend test
         suite runs; otherwise the existing files under :data:`FRONTEND_DIR`, as
         absolute paths, so that no path can be read as an option.
@@ -364,12 +364,12 @@ def frontend_test_command(files: Sequence[str] | None) -> list[str] | None:
 
     Parameters
     ----------
-    files : sequence of str or None
+    files : Sequence[str] | None
         The files from :func:`frontend_files`.
 
     Returns
     -------
-    list of str or None
+    list[str] | None
         ``vitest related --run`` over the files, which passes when no test
         relates to them; the whole ``vitest run`` when the files are unknown;
         None when no touched frontend file remains.
@@ -386,7 +386,7 @@ def run_frontend(files: Sequence[str] | None) -> bool:
 
     Parameters
     ----------
-    files : sequence of str or None
+    files : Sequence[str] | None
         The files from :func:`frontend_files`.
 
     Returns
@@ -465,12 +465,12 @@ def range_gates(base: str, changed: list[str]) -> list[tuple[str, list[str]]]:
     ----------
     base : str
         Commit the push starts from, from :func:`push_base`.
-    changed : list of str
+    changed : list[str]
         Paths changed between ``base`` and HEAD.
 
     Returns
     -------
-    list of tuple
+    list[tuple[str, list[str]]]
         The subject check of every commit in the range, the documentation scope
         guard with ``base`` as its baseline, and the pre-commit hooks over the
         files changed in the range. When a hook
@@ -548,7 +548,7 @@ def run_gate(name: str, cmd: list[str] | None) -> bool:
     name : str
         Gate label. Labels beginning with ``cargo-`` require a successful Cargo
         probe and an actual ``engine`` directory on every invocation.
-    cmd : list[str] or None
+    cmd : list[str] | None
         Command arguments for an external gate. ``spdx-guard`` and ``pytest``
         use their internal dispatch instead; other absent commands are refused.
         For ``frontend`` it holds the touched frontend files of
@@ -634,17 +634,17 @@ def selected_gates(
     ----------
     no_tests : bool
         Leave out the pytest gate; every run without ``--full-suite`` does.
-    all_gates : bool
+    all_gates : bool, default=False
         Run every configured gate whatever the change touched, as
         ``--all-gates`` requests. The frontend gate still needs a touched
         frontend file, or an unknown touched set.
-    light : bool
+    light : bool, default=False
         Leave the gates of :data:`LEFT_TO_CI` to the hosted runners, as
         ``--light`` and the pre-push hook request; each is named as left.
 
     Returns
     -------
-    list of tuple
+    list[tuple[str, list[str] | None]]
         The configured gates that apply to the touched files of
         :func:`touched_paths` (each other gate prints that it is not
         applicable), then the range gates of :func:`range_gates` for the

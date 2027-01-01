@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Hardware Bridge for Quantum-Classical Hybrid execution
@@ -92,13 +92,13 @@ class QuantumHardwareLayer:
 
         Parameters
         ----------
-        input_bitstreams : ndarray
+        input_bitstreams : np.ndarray[Any, Any]
             Real finite array of shape (n_qubits, length), with values in [0, 1].
             Each row's mean sets its output-one probability.
 
         Returns
         -------
-        ndarray
+        np.ndarray[Any, Any]
             Unsigned binary samples of shape (n_qubits, length), in shot order.
 
         Raises

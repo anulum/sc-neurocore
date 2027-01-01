@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Complete native Shannon partition proofs
@@ -60,7 +60,7 @@ def verify_partition(leaves: Sequence[Leaf], input_bits: int) -> None:
 
     Parameters
     ----------
-    leaves : sequence of (str, tuple of (int, int))
+    leaves : Sequence[Leaf]
         Prefixes paired with original input indices and constants parsed from native commands.
     input_bits : int
         Complete original independent primary input count.
@@ -96,7 +96,7 @@ def bounded_bdd_incomplete(log: Path) -> bool:
 
     Parameters
     ----------
-    log : pathlib.Path
+    log : Path
         Retained actual ABC output from a bounded global or leaf collapse.
 
     Returns
@@ -350,7 +350,7 @@ def read_partitioned_bdd(
 
     Parameters
     ----------
-    directory : pathlib.Path
+    directory : Path
         Original BDD export directory containing singleton.aig and input-partition.
     tools : SynthesisToolchain
         Currently inspected native executables and technology-library contents.
@@ -359,7 +359,7 @@ def read_partitioned_bdd(
 
     Returns
     -------
-    dict of str to object
+    dict[str, object]
         Independently reconstructed source-bound complete partition record.
 
     Raises
@@ -402,15 +402,15 @@ def prove_partitioned_bdd(
 
     Parameters
     ----------
-    directory : pathlib.Path
+    directory : Path
         Existing original complete BDD directory containing the validated singleton.
     tools : SynthesisToolchain
         Inspected native tools; the caller supplies CPU and memory containment.
     input_bits : int
         All independent original primary inputs, including every original operand.
-    timeout : float, optional
+    timeout : float, default=90.0
         Per-command ceiling, positive and at most ninety seconds.
-    cohort_seconds : float, optional
+    cohort_seconds : float, default=3300.0
         Remaining whole-cohort allowance, positive and at most 3,300 seconds.
 
     Raises

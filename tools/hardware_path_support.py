@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Write or check the hardware-path supported set
@@ -58,7 +58,7 @@ def render_support(rows: Sequence[Mapping[str, Any]]) -> str:
 
     Parameters
     ----------
-    rows : Sequence of Mapping
+    rows : Sequence[Mapping[str, Any]]
         Rows as ``supported_models`` returns them.
 
     Returns
@@ -127,7 +127,7 @@ def derive(models: Sequence[str] | None = None) -> str:
 
     Parameters
     ----------
-    models : Sequence of str or None, optional
+    models : Sequence[str] | None, default=None
         Models to include; every catalogue model when ``None``.
 
     Returns
@@ -153,7 +153,7 @@ def document_problems(path: Path, rendered: str) -> list[str]:
 
     Returns
     -------
-    list of str
+    list[str]
         Empty when the document is current.
     """
     if not path.is_file():
@@ -171,7 +171,7 @@ def main(argv: list[str] | None = None) -> int:
 
     Parameters
     ----------
-    argv : list of str or None, optional
+    argv : list[str] | None, default=None
         Arguments; ``sys.argv`` when ``None``.
 
     Returns

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Complete standalone desktop wheel closure installation
@@ -47,14 +47,14 @@ def assemble_runtime(
 
     Parameters
     ----------
-    runtime : pathlib.Path
+    runtime : Path
         Existing standalone embedded Python, never the controlling environment
         or a managed installed desktop version.
-    catalog_path : pathlib.Path
+    catalog_path : Path
         Exact verified wheel catalog and selected archives outside the runtime.
-    uv : pathlib.Path
+    uv : Path
         Existing external uv executable used for normal uninstall and pip check.
-    receipts : pathlib.Path
+    receipts : Path
         New external directory for original inputs, commands and output.
     timeout_seconds : float
         Finite positive deadline for each bounded command. The caller's admitted
@@ -65,7 +65,7 @@ def assemble_runtime(
 
     Returns
     -------
-    dict
+    dict[str, object]
         Actual planned or installed runtime result. No bundle manifest or delivery
         archive is sealed by this command and no desktop acceptance is inferred.
 

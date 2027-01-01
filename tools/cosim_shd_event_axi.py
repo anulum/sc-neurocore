@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — AXI4-Lite cosimulation of sc_shd_event_axi against the integer reference
@@ -49,10 +49,10 @@ class AxiSampleResult:
 
     Attributes
     ----------
-    rtl : list of int or None
+    rtl : list[int] | None
         Twenty signed 32-bit class accumulators read from ``OUT_V_0..19``, or ``None``
         when ``CTRL.start`` refused the sample length with ``SLVERR``.
-    reference : list of int or None
+    reference : list[int] | None
         Twenty reference accumulators computed by ``tools.shd_int_reference.run``, or
         ``None`` when the sample length was refused.
     refused : bool
@@ -80,12 +80,12 @@ def pack_network_words(
     ----------
     net : ref.IntNetwork
         Validated integer SHD network to serialise for the 64-bit AXI loader.
-    lanes : int, default 8
+    lanes : int, default=8
         Parallel lane count ``P`` in ``1..8`` dividing 128 (up to 64 bits per word).
 
     Returns
     -------
-    list of tuple of (int, int, int, int)
+    list[tuple[int, int, int, int]]
         Ordered ``(sel, addr, grp, word64)`` entries matching ``tb_sc_shd_event_p`` and
         ``sc_shd_event_axi``'s ``auto_increment`` geometry.
 
@@ -143,7 +143,7 @@ def compute_words_crc32(words_u64: Sequence[int]) -> int:
 
     Parameters
     ----------
-    words_u64 : sequence of int
+    words_u64 : Sequence[int]
         Unsigned 64-bit group words in commit order.
 
     Returns
@@ -299,37 +299,38 @@ def simulate_axi(
     ----------
     net : ref.IntNetwork
         Validated integer SHD network loaded through the AXI4-Lite loader registers.
-    samples : sequence of (ndarray or int)
+    samples : Sequence[SampleInput]
         Accepted ``(T, 140)`` count matrices or bare integer refused lengths.
     timeout_seconds : float
         Positive deadline in seconds applied separately to compilation and simulation.
-    target : {"generic", "xilinx_7series"}, default "generic"
+    target : str, default="generic"
+        One of "generic", "xilinx_7series".
         Target filelist under ``hdl/shd_event/``.
-    lanes : int, default 8
+    lanes : int, default=8
         Parallel lane count ``P`` in ``(1, 2, 4, 8)``.
-    cap1 : int, default 62
+    cap1 : int, default=62
         Layer-1 time-wheel bucket capacity ``CAP1``.
-    cap2 : int, default 39
+    cap2 : int, default=39
         Layer-2 time-wheel bucket capacity ``CAP2``.
-    wshape : int, default 6
+    wshape : int, default=6
         Weight-table macro shape index ``WSHAPE``.
-    qshape : int, default 12
+    qshape : int, default=12
         Wheel-memory macro shape index ``QSHAPE``.
-    binary_spike_mode : bool, default False
+    binary_spike_mode : bool, default=False
         When ``True``, drive binary ``0/1`` frames via ``SPIKE_IN_0..4`` and load with
         ``auto_increment=0``; otherwise drive counts via ``FRAME_COUNT_0..17`` with
         ``auto_increment=1``.
-    poke_reserved_scales : bool, default False
+    poke_reserved_scales : bool, default=False
         When ``True``, attempt writes to the reserved scale offsets ``0x08..0x10``
         before running the sample set and verify ``SLVERR`` + readback ``0``.
-    verilator : bool, default False
+    verilator : bool, default=False
         Use Verilator ``--binary --timing`` instead of Icarus Verilog when ``True``.
-    work : Path, optional
+    work : Path | None, default=None
         Explicit working directory; a temporary directory is created when omitted.
 
     Returns
     -------
-    list of AxiSampleResult
+    list[AxiSampleResult]
         One result per entry of ``samples``.
     """
     if timeout_seconds <= 0:
@@ -403,11 +404,12 @@ def run_negative_protocol_suite(
         Validated integer SHD network used for post-refusal valid load checks.
     timeout_seconds : float
         Positive deadline in seconds applied separately to compilation and simulation.
-    target : {"generic", "xilinx_7series"}, default "generic"
+    target : str, default="generic"
+        One of "generic", "xilinx_7series".
         Target filelist under ``hdl/shd_event/``.
-    verilator : bool, default False
+    verilator : bool, default=False
         Use Verilator ``--binary --timing`` instead of Icarus Verilog when ``True``.
-    work : Path, optional
+    work : Path | None, default=None
         Explicit working directory; a temporary directory is created when omitted.
 
     Returns
@@ -459,7 +461,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     Parameters
     ----------
-    argv : sequence of str, optional
+    argv : Sequence[str] | None, default=None
         Command-line arguments; ``sys.argv[1:]`` is used when omitted.
 
     Returns

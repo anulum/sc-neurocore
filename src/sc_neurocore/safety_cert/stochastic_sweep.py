@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Stochastic dot-product design-space sweep
@@ -97,11 +97,11 @@ def _attach_seed_evidence(
 
     Parameters
     ----------
-    guarantees : dict
+    guarantees : dict[str, Any]
         Guarantee summary of the representative graph; its AND entries are annotated in place.
-    operations : sequence of dict
+    operations : Sequence[dict[str, Any]]
         Per-term sampled error budgets, in AND order; each gains its exact expectation.
-    analytic : sequence of dict
+    analytic : Sequence[dict[str, object]]
         Per-term exact signed expectations under the seed policy, in AND order.
     config : SweepConfig
         Confidence and trial count the budgets were sampled with.
@@ -230,7 +230,7 @@ def sweep_stochastic_dot_product(
 
     Returns
     -------
-    dict
+    dict[str, Any]
         Trial identities and measurements, per-operator error estimates and
         intervals, representative route records and feasible Pareto indices.
         Labelled workloads include per-trial classifications and a fixed-point baseline.

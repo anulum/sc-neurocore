@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Complete native function export checkpoints
@@ -332,11 +332,11 @@ def read_checkpoint_aigers(
     ----------
     case : SynthesisCase
         Original function and complete independently driven argument geometry.
-    root : pathlib.Path
+    root : Path
         Retained unchanged physical synthesis acquisition.
     tools : SynthesisToolchain
         Currently inspected executables and complete technology library.
-    directory : pathlib.Path
+    directory : Path
         Original checkpoint exports and their unmodified acquisition record.
 
     Raises
@@ -372,15 +372,15 @@ def export_checkpoint_aigers(
     ----------
     case : SynthesisCase
         Original function and signed input/output geometry.
-    root : pathlib.Path
+    root : Path
         Unchanged real physical synthesis acquisition.
     tools : SynthesisToolchain
         Inspected native executable and technology-library closure.
-    directory : pathlib.Path
+    directory : Path
         Fresh proof directory; all failed native steps remain retained.
-    timeout : float, optional
+    timeout : float, default=90.0
         Positive finite native command ceiling, at most ninety seconds.
-    cohort_seconds : float, optional
+    cohort_seconds : float, default=3300.0
         Remaining whole-export allowance, positive and at most 3,300 seconds.
         Every native command must fit this remaining allowance.
 

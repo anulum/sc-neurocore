@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — typing scanner runner
@@ -151,7 +151,7 @@ def validate_typing_output(scanner: str, stdout: str, returncode: object) -> tup
 
     Returns
     -------
-    tuple
+    tuple[object, bool]
         Parsed diagnostics and their structural/exit-status consistency.
         Valid diagnostics with errors remain a failed scan.
 
@@ -186,16 +186,16 @@ def run_typing_scanners(
         Repository whose existing typing policies are used unchanged.
     output_dir : Path
         Packet root; owned reports are written under ``security``.
-    run_command : callable
+    run_command : RunCommand, default=subprocess.run
         Process executor, defaulting to the actual subprocess implementation.
-    paths : tuple of str
+    paths : tuple[str, ...], default=()
         Explicit paths for a scoped run; empty retains each tool's original scope.
     pyright_timeout, mypy_timeout : float
         Positive finite process budgets, including version checks.
 
     Returns
     -------
-    dict
+    dict[str, object]
         Current commands, versions, scope, execution errors and report validity.
         A scoped pass never certifies the full repository typing baseline.
 
@@ -266,7 +266,7 @@ def main(argv: list[str] | None = None) -> int:
 
     Parameters
     ----------
-    argv : list of str, optional
+    argv : list[str] | None, default=None
         CLI arguments; omitted reads the process arguments.
 
     Returns

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — release security artifact index builder
@@ -27,6 +27,13 @@ RELEASE_ARTIFACT_INDEX_SCHEMA_VERSION = "sc-neurocore.release-security-artifact-
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Build the command-line parser.
+
+    Returns
+    -------
+    argparse.ArgumentParser
+        Parser of the options of this command.
+    """
     return argparse.ArgumentParser(
         description="Build a deterministic release security artifact index."
     )
@@ -40,6 +47,18 @@ def _resolve_artifact_root_path(root: Path, artifact_path: str) -> Path:
 
 
 def validate_artifact_manifest(payload: dict[str, Any]) -> dict[str, Any]:
+    """Check the form of a manifest of release artefacts.
+
+    Parameters
+    ----------
+    payload : dict[str, Any]
+        The manifest as read from JSON.
+
+    Returns
+    -------
+    dict[str, Any]
+        The report with one finding for each fault of the manifest.
+    """
     findings: list[dict[str, str]] = []
 
     if payload.get("schema_version") != RELEASE_ARTIFACT_INDEX_SCHEMA_VERSION:
@@ -166,14 +185,14 @@ def build_artifact_index(
 
     Parameters
     ----------
-    manifest_payload : dict
+    manifest_payload : dict[str, Any]
         Canonical artifact and vulnerability-status declarations.
     root : Path
         Packet root used to resolve report paths.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         Missing reports, invalid Python coverage and retained vulnerability counts.
 
     Raises
@@ -471,7 +490,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     Parameters
     ----------
-    argv : sequence of str, optional
+    argv : Sequence[str] | None, default=None
         CLI arguments; defaults to the process arguments.
 
     Returns

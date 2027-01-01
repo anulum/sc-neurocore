@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — docstring policy cohort and threshold comparison
@@ -124,14 +124,14 @@ def compare_policies(
         Current working-tree policy.
     baseline : DocstringPolicy
         Policy read from the trusted original Git commit.
-    changed_python : set of str
+    changed_python : set[str]
         All added or modified Python paths, including untracked maintained files.
-    deleted_python : frozenset of str, optional
+    deleted_python : frozenset[str], default=frozenset()
         Python paths present at the baseline commit and absent from the index.
 
     Returns
     -------
-    list of str
+    list[str]
         Deterministic authored diagnostics; an empty list means scope acceptance.
     """
     violations: list[str] = []

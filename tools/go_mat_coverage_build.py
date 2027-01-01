@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Actual native Go coverage producers and command custody
@@ -119,13 +119,13 @@ class NativeGo:
         ----------
         label : str
             Unique command name, separate from every native output filename.
-        argv : list of str
+        argv : list[str]
             Exact executable and arguments, without shell interpretation.
-        cwd : pathlib.Path
+        cwd : Path
             Existing working directory of this owned child.
-        environment : dict, optional
+        environment : dict[str, str] | None, default=None
             Explicit child mapping; the declared Go producer environment otherwise.
-        outputs : tuple of pathlib.Path, optional
+        outputs : tuple[Path, ...], default=()
             Native outputs, all outside the command receipt namespace.
 
         Returns

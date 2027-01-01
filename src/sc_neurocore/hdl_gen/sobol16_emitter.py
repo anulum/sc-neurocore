@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Standalone Sobol-16 RTL emitter with software-parity semantics
@@ -23,11 +23,11 @@ class Sobol16Emitter:
 
     Parameters
     ----------
-    module_name : str, default "sc_sobol16_source"
+    module_name : str, default="sc_sobol16_source"
         Verilog module identifier.
-    seed : int, default 0
+    seed : int, default=0
         Digital shift, masked to sixteen bits.
-    dimension : int, default 1
+    dimension : int, default=1
         Joe-Kuo coordinate from 1 to 16, inclusive; booleans are refused.
     """
 

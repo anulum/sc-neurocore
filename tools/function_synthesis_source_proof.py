@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Complete original-source normalization proof
@@ -77,7 +77,7 @@ def read_native_equivalence(
 
     Parameters
     ----------
-    directory : pathlib.Path
+    directory : Path
         Retained complete native proof artifacts.
     reference, candidate : str
         Original local AIGER export names.
@@ -112,7 +112,7 @@ def prove_source_normalization(
     ----------
     case : SynthesisCase
         Original independent input and complete result geometry.
-    directory : pathlib.Path
+    directory : Path
         Fresh actual original-word.json and reference-word.json checkpoints.
     tools : SynthesisToolchain
         Inspected existing native tools.
@@ -197,14 +197,14 @@ def read_source_normalization(
     ----------
     case : SynthesisCase
         Complete original function geometry.
-    directory : pathlib.Path
+    directory : Path
         Retained actual word checkpoints and source proof.
     tools : SynthesisToolchain
         Currently inspected native tools.
 
     Returns
     -------
-    str
+    Literal["structural", "complete-aiger"]
         Structural identity or actual complete-domain native proof method.
 
     Raises

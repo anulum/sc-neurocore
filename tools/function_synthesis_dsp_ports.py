@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Complete native DSP port configuration and source alignment
@@ -121,7 +121,7 @@ def configured_dsp(cell: NetlistCell) -> MacroConfiguration:
 
     Returns
     -------
-    tuple of str
+    MacroConfiguration
         OPMODE, A_INPUT and B_INPUT for the exact admitted configuration.
 
     Raises
@@ -201,7 +201,7 @@ def align_dsp_ports(word: Netlist, physical: Netlist) -> tuple[Netlist, dict[str
 
     Returns
     -------
-    tuple of Netlist and dict of str to object
+    tuple[Netlist, dict[str, object]]
         Derived source module and deterministic original/derived identity record.
         Added input constants require the complete universal-control arithmetic
         contract; added output values are fresh, universally free cut values.
@@ -311,7 +311,7 @@ def read_dsp_port_alignment(word: Netlist, physical: Netlist, directory: Path) -
     ----------
     word, physical : Netlist
         Actual complete original source and physical modules.
-    directory : pathlib.Path
+    directory : Path
         Native residual proof directory containing the derived record and clone.
 
     Returns

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Complete original-function native BDD equivalence
@@ -326,7 +326,7 @@ def read_complete_bdd_mapping(
     ----------
     case : SynthesisCase
         Original function and complete independent argument geometry.
-    root : pathlib.Path
+    root : Path
         Original physical acquisition with its complete BDD proof directory.
     tools : SynthesisToolchain
         Currently inspected native executables and library contents.
@@ -381,13 +381,13 @@ def prove_complete_bdd_mapping(
     ----------
     case : SynthesisCase
         Original function and every independently driven primary input bit.
-    root : pathlib.Path
+    root : Path
         Unchanged physical mapping acquisition; failed native steps remain intact.
     tools : SynthesisToolchain
         Inspected executable and technology-library closure.
-    timeout : float, optional
+    timeout : float, default=90.0
         Positive finite per-command limit, at most ninety seconds.
-    cohort_seconds : float, optional
+    cohort_seconds : float, default=3300.0
         Positive whole-proof allowance, at most 3,300 seconds including exports.
 
     Raises

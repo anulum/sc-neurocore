@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Replayable cohort execution and comparison
@@ -63,14 +63,14 @@ def run_cohort(
 
     Parameters
     ----------
-    cohort:
+    cohort : ExperimentCohort
         Admitted complete models, samples, sweep domains and split custody.
-    progress:
+    progress : Callable[[dict[str, Any]], None] | None, default=None
         Optional trial-event sink; raising cancels execution.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         Full cohort, all trial outcomes, training-only selection, provenance
         and deterministic result digest. Hardware measurements are not inferred.
     """

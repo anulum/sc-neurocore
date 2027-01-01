@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SCPN L9 Memory Imprint-Existential Holograph Adapter
@@ -64,10 +64,10 @@ class L9_MemoryAdapter(BaseStochasticAdapter):
 
         Parameters
         ----------
-        params:
+        params : Optional[L9_HolonomicParameters], default=None
             Optional Layer 9 configuration. Defaults preserve the historical
             64-slot, 1024-bitstream contract.
-        seed:
+        seed : int, default=49
             Random seed forwarded to the JAX or NumPy compatibility RNG.
 
         Raises
@@ -134,7 +134,7 @@ class L9_MemoryAdapter(BaseStochasticAdapter):
 
         Parameters
         ----------
-        domain_state:
+        domain_state : Any
             Reserved adapter payload for interface compatibility. Layer 9 uses
             internal TSVF state for encoding.
 
@@ -168,20 +168,20 @@ class L9_MemoryAdapter(BaseStochasticAdapter):
 
         Parameters
         ----------
-        psi:
+        psi : jnp.ndarray
             Forward memory-imprint tensor.
-        phi:
+        phi : jnp.ndarray
             Backward retrieval-vector tensor.
-        inputs:
+        inputs : jnp.ndarray
             Validated rank-2 upstream bitstream tensor.
-        strength:
+        strength : float
             Weak-measurement coupling reserved for the traced TSVF update.
-        dt:
+        dt : float
             Positive simulation timestep.
 
         Returns
         -------
-        tuple[jnp.ndarray, jnp.ndarray]
+        Tuple[jnp.ndarray, jnp.ndarray]
             Updated ``psi`` and ``phi`` tensors.
         """
         # Forward imprinting Psi captures current input
@@ -198,9 +198,9 @@ class L9_MemoryAdapter(BaseStochasticAdapter):
 
         Parameters
         ----------
-        dt:
+        dt : float
             Positive finite simulation timestep.
-        inputs:
+        inputs : Optional[jnp.ndarray], default=None
             Optional ``(N, bitstream_length)`` upstream state to imprint. If
             ``N`` differs from ``n_memory_slots``, rows are tiled
             deterministically until all memory slots receive a row.
@@ -245,12 +245,12 @@ class L9_MemoryAdapter(BaseStochasticAdapter):
 
         Parameters
         ----------
-        bitstreams:
+        bitstreams : jnp.ndarray
             Retrieved stochastic memory bitstream.
 
         Returns
         -------
-        dict[str, float]
+        Dict[str, float]
             Telemetry dictionary containing ``memory_retrieval_r9``.
         """
         return {"memory_retrieval_r9": float(jnp.mean(bitstreams.astype(jnp.float32)))}
@@ -260,7 +260,7 @@ class L9_MemoryAdapter(BaseStochasticAdapter):
 
         Returns
         -------
-        dict[str, float]
+        Dict[str, float]
             Current holographic-overlap and imprint-density telemetry.
         """
         return {

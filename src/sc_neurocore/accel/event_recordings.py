@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Native event-recording decoding
@@ -73,7 +73,7 @@ def decode_nmnist_recording(
     ----------
     raw : bytes
         Complete 40-bit records from one published-format recording.
-    backend : {"auto", "numpy", "rust", "mojo", "julia", "go"}
+    backend : Literal["auto", "numpy", "rust", "mojo", "julia", "go"], default="auto"
         ``auto`` chooses available native decoders using the host's recorded
         benchmark order, then the NumPy floor. Without measurements Rust
         precedes Mojo, Julia and Go. Explicit native selection refuses missing libraries.
@@ -85,7 +85,7 @@ def decode_nmnist_recording(
 
     Returns
     -------
-    numpy.ndarray
+    npt.NDArray[np.float64]
         Float64 columns ``x, y, polarity, timestamp_ms``. Microseconds are
         divided by 1000 without encoder-dependent scaling or float32 narrowing.
 

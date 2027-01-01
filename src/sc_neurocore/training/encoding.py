@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Spike encoding: convert continuous values to spike trains
@@ -54,7 +54,7 @@ def latency_encode(x: torch.Tensor, n_timesteps: int, tau: float = 5.0) -> torch
         Finite values of any shape. Values outside ``[1e-6, 1]`` are clamped.
     n_timesteps : int
         Number of time steps, at least 1.
-    tau : float
+    tau : float, default=5.0
         Number of steps over which the values are spread, positive and finite.
 
     Returns
@@ -92,7 +92,7 @@ def delta_encode(x: torch.Tensor, threshold: float = 0.1) -> torch.Tensor:
     ----------
     x : torch.Tensor
         Finite signal, shape ``(T, *batch)``. Integers and booleans are compared exactly.
-    threshold : float
+    threshold : float, default=0.1
         Change that must be exceeded, in either direction; finite and not negative.
 
     Returns

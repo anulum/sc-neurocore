@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Stochastic backpropagation SC-NIR export manifest
@@ -81,18 +81,18 @@ def build_stochastic_backprop_export_manifest(
 
     Parameters
     ----------
-    benchmark_report : mapping
+    benchmark_report : Mapping[str, Any]
         Report of ``build_stochastic_backprop_benchmark``.
     sc_config : DifferentiableSCConfig
         Configuration the run ended with; it must agree with the report.
-    producer : str
+    producer : str, default="sc-neurocore.training.stochastic_backprop_export"
         Name the SC-NIR document gives as its producer.
-    replay_uri : str
+    replay_uri : str, default="benchmarks/results/stochastic_backprop_benchmark.json"
         Where the product stream of the run is recorded.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         JSON-ready manifest with the training setup, the trained parameters, the
         evidence and the SC-NIR document.
 
@@ -214,15 +214,15 @@ def write_stochastic_backprop_export_manifest(
 
     Parameters
     ----------
-    path : str or Path
+    path : str | Path
         File to write; missing parent directories are created.
-    benchmark_report : mapping
+    benchmark_report : Mapping[str, Any]
         Report of ``build_stochastic_backprop_benchmark``.
     sc_config : DifferentiableSCConfig
         Configuration the run ended with.
-    producer : str
+    producer : str, default="sc-neurocore.training.stochastic_backprop_export"
         Name the SC-NIR document gives as its producer.
-    replay_uri : str
+    replay_uri : str, default="benchmarks/results/stochastic_backprop_benchmark.json"
         Where the product stream of the run is recorded.
 
     Returns
@@ -259,11 +259,11 @@ def write_stochastic_backprop_handoff_bundle(
 
     Parameters
     ----------
-    export_manifest : mapping
+    export_manifest : Mapping[str, Any]
         Manifest of :func:`build_stochastic_backprop_export_manifest`.
-    output_dir : str or Path
+    output_dir : str | Path
         Directory to write; it is created when it is missing.
-    module_name : str
+    module_name : str, default="stochastic_backprop_handoff"
         Name of the top module and of its file.
 
     Returns

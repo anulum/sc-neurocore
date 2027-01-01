@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Exact inherited original-ABI child environment declarations
@@ -35,7 +35,7 @@ def terminal_environment() -> dict[str, str]:
 
     Returns
     -------
-    dict
+    dict[str, str]
         Actual positive ASCII COLUMNS and LINES values from the C environment
         after initializing the installed Readline module used by Pytest capture.
 
@@ -71,12 +71,12 @@ def declare_terminal_environment(job: Path) -> dict[str, str]:
 
     Parameters
     ----------
-    job : pathlib.Path
+    job : Path
         Actual owned gate allocation receiving the exclusive initialization record.
 
     Returns
     -------
-    dict
+    dict[str, str]
         The same actual C terminal pair declared for every consumer in this job.
 
     Raises
@@ -128,7 +128,7 @@ def environment_mapping(value: object) -> dict[str, str]:
 
     Returns
     -------
-    dict
+    dict[str, str]
         The complete string mapping, with no removed keys.
 
     Raises
@@ -148,7 +148,7 @@ def environment_digest(environment: dict[str, str]) -> str:
 
     Parameters
     ----------
-    environment : dict
+    environment : dict[str, str]
         Complete declared environment names and values.
 
     Returns
@@ -165,16 +165,16 @@ def validate_child_environment(job: Path, base: dict[str, str], value: object) -
 
     Parameters
     ----------
-    job : pathlib.Path
+    job : Path
         Actual allocation retaining the original complete collection.
-    base : dict
+    base : dict[str, str]
         Exact reviewed base environment supplied before Pytest starts.
     value : object
         Complete mapping captured by the real parent before spawning.
 
     Returns
     -------
-    dict
+    dict[str, str]
         Conserved base and the two exact framework metadata fields.
 
     Raises
@@ -212,16 +212,16 @@ def child_declaration(job: Path, base: dict[str, str], actual: dict[str, str]) -
 
     Parameters
     ----------
-    job : pathlib.Path
+    job : Path
         Actual gate allocation supplying the conserved collection.
-    base : dict
+    base : dict[str, str]
         Reviewed base mapping of the real test parent.
-    actual : dict
+    actual : dict[str, str]
         Full inherited mapping observed at the real process audit event.
 
     Returns
     -------
-    dict
+    dict[str, object]
         The complete mapping and digest to flush before the original spawn.
     """
     environment = validate_child_environment(job, base, actual)
@@ -238,18 +238,18 @@ def read_child_environment(
 
     Parameters
     ----------
-    job : pathlib.Path
+    job : Path
         Actual allocation retaining the parent's append-only audit stream.
-    base : dict
+    base : dict[str, str]
         Original reviewed base environment, without framework metadata.
     parent_pid : int
         The running child's actual PPID, or an observed PID during reconciliation.
-    argv : list of str
+    argv : list[str]
         The child's exact observed Python arguments.
 
     Returns
     -------
-    dict
+    dict[str, str]
         One source-bound full startup declaration, without ignored fields.
 
     Raises

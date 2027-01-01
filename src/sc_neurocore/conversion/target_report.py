@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Target fixed-point compatibility and calibration of a converted network
@@ -57,9 +57,9 @@ class LayerCalibration:
     ----------
     index : int
         Zero-based layer position.
-    drive : {'analog', 'spikes'}
+    drive : Literal["analog", "spikes"]
         What the layer integrates; only a spike-driven layer's replay is exact.
-    readout : {'spiking', 'linear'}
+    readout : Literal["spiking", "linear"]
         Whether the layer fires or integrates its current as the readout.
     scale_exponent : int
         ``e`` of the scale ``2**e`` applied to the layer's normalised values.
@@ -68,7 +68,7 @@ class LayerCalibration:
     measured_peak : float
         Largest pre-reset membrane magnitude on the calibration samples, in
         normalised threshold units.
-    headroom_bits : float or None
+    headroom_bits : float | None
         ``log2`` of the representable maximum over the scaled peak; ``None``
         when the membrane never moved.
     weights : int
@@ -109,14 +109,14 @@ class TargetReport:
     ----------
     schema_version : str
         ``sc-neurocore.conversion-target-report.v1``.
-    profile : dict
+    profile : dict[str, Any]
         The target profile's identity and numeric format.
     compatible : bool
         Every layer fits with a threshold of at least one grid step and no
         measured overflow.
-    refusals : list of str
+    refusals : list[str]
         Why the network is not compatible; empty when it is.
-    layers : list of LayerCalibration
+    layers : list[LayerCalibration]
         One entry per layer.
     samples, timesteps : int
         Calibration samples and the network's timestep budget.
@@ -163,7 +163,7 @@ class TargetReport:
 
         Returns
         -------
-        dict
+        dict[str, Any]
             Every attribute under its own name, layers as objects.
         """
         return asdict(self)
@@ -273,16 +273,17 @@ def calibrate_for_target(
         Converted network in normalised threshold units.
     profile : HardwareProfile
         Target format from :mod:`sc_neurocore.compiler.platforms`.
-    inputs : array_like
+    inputs : npt.ArrayLike
         ``(samples, input_neurons)`` calibration values in ``[0, 1]``, driven as
         constant currents for the network's timestep budget.
-    labels : array_like, optional
+    labels : npt.ArrayLike | None, default=None
         ``(samples,)`` integer classes; accuracies are reported when given.
-    batch_size : int
+    batch_size : int, default=256
         Positive samples per replay.
-    max_working_bytes : int
+    max_working_bytes : int, default=DEFAULT_WORKING_BYTES
         Numeric buffer budget of each replay chunk.
-    backend : {'auto', 'numpy', 'rust', 'go', 'mojo', 'julia'}
+    backend : ReplayBackend, default="auto"
+        One of "auto", "numpy", "rust", "go", "mojo", "julia".
         Replay runtime, resolved once and named in the report.
 
     Returns

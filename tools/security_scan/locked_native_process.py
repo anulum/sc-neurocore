@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Native dependency scanner process custody
@@ -39,13 +39,13 @@ def execute_command(
 
     Parameters
     ----------
-    command : list of str
+    command : list[str]
         Exact executable and argument vector.
     cwd : Path
         Working directory of the native process.
     directory : Path
         New directory for command, output and process receipts.
-    json_output : bool, optional
+    json_output : bool, default=True
         Decode stdout as JSON; installation commands return None instead.
     timeout : float | None, default=None
         Positive execution budget, in seconds, at most ``CEILING_SECONDS``. By
@@ -54,7 +54,7 @@ def execute_command(
 
     Returns
     -------
-    tuple of int and object
+    tuple[int, object]
         Native exit status and decoded JSON, or None for non-JSON commands.
 
     Raises

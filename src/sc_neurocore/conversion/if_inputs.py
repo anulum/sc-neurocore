@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Shared dense IF input and initial-state admission
@@ -31,9 +31,9 @@ def prepare_replay(
     ----------
     parameters : IFParameters
         Checked owned finite dense coefficients and final response mode.
-    inputs : array_like
+    inputs : npt.ArrayLike
         Explicit time/batch/input bounded currents or binary events.
-    initial_state : sequence of array_like or None
+    initial_state : Sequence[npt.ArrayLike] | None
         Finite batch/output state per layer; None selects admitted preloads.
     trace : bool
         Include complete trace storage in the numeric reservation.
@@ -44,7 +44,7 @@ def prepare_replay(
 
     Returns
     -------
-    tuple
+    tuple[FloatArray, list[FloatArray]]
         Owned contiguous float64 frames and independently owned initial states.
 
     Raises

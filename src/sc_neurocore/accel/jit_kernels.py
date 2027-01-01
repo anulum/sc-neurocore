@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Packs a uint8 bitstream into uint64 array
@@ -50,9 +50,11 @@ def jit_pack_bits(bitstream: np.ndarray[Any, Any], packed_arr: np.ndarray[Any, A
 
     Parameters
     ----------
-    bitstream : numpy.ndarray of shape (N,), uint8
+    bitstream : np.ndarray[Any, Any]
+        Shape (N,), uint8.
         Input bits valued in ``{0, 1}``.
-    packed_arr : numpy.ndarray of shape (N // 64,), uint64
+    packed_arr : np.ndarray[Any, Any]
+        Shape (N // 64,), uint64.
         Output array receiving the packed 64-bit words.
     """
     n = bitstream.size
@@ -79,11 +81,14 @@ def jit_vec_mac(
 
     Parameters
     ----------
-    packed_weights : numpy.ndarray of shape (n_neurons, n_inputs, n_words), uint64
+    packed_weights : np.ndarray[Any, Any]
+        Shape (n_neurons, n_inputs, n_words), uint64.
         Packed synaptic weight bitstreams.
-    packed_inputs : numpy.ndarray of shape (n_inputs, n_words), uint64
+    packed_inputs : np.ndarray[Any, Any]
+        Shape (n_inputs, n_words), uint64.
         Packed input bitstreams.
-    outputs : numpy.ndarray of shape (n_neurons,)
+    outputs : np.ndarray[Any, Any]
+        Shape (n_neurons,).
         Output array receiving the accumulated MAC results.
     """
     n_neurons = packed_weights.shape[0]

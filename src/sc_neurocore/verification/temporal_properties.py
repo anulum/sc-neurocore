@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Temporal logic verification for SNNs
@@ -103,9 +103,10 @@ def fires_within(
 
     Parameters
     ----------
-    spikes : ndarray of shape (T, N)
+    spikes : np.ndarray[Any, Any]
+        Shape (T, N).
     neuron_id : int
-    stimulus_times : list of int
+    stimulus_times : list[int]
         Timesteps when stimulus was applied.
     max_latency : int
         Maximum allowed response latency in timesteps; a spike at ``t + max_latency`` still counts.
@@ -172,8 +173,9 @@ def mutual_exclusion(
 
     Parameters
     ----------
-    spikes : ndarray of shape (T, N)
-    neuron_set : list of int
+    spikes : np.ndarray[Any, Any]
+        Shape (T, N).
+    neuron_set : list[int]
         Neuron IDs that should never co-fire.
     """
     T = _steps(spikes, *neuron_set)
@@ -210,7 +212,8 @@ def rate_bound(
 
     Parameters
     ----------
-    spikes : ndarray of shape (T, N)
+    spikes : np.ndarray[Any, Any]
+        Shape (T, N).
     neuron_id : int
     max_rate : float
         Maximum allowed firing rate (spikes per step).
@@ -265,7 +268,8 @@ def refractory_guarantee(
 
     Parameters
     ----------
-    spikes : ndarray of shape (T, N)
+    spikes : np.ndarray[Any, Any]
+        Shape (T, N).
     neuron_id : int
     min_gap : int
         Minimum required gap between consecutive spikes (timesteps).
@@ -309,7 +313,8 @@ def causal_order(
 
     Parameters
     ----------
-    spikes : ndarray of shape (T, N)
+    spikes : np.ndarray[Any, Any]
+        Shape (T, N).
     neuron_a, neuron_b : int
     max_delay : int
         Largest allowed lag of B behind A, non-negative.
@@ -377,8 +382,9 @@ def bounded_activity(
 
     Parameters
     ----------
-    spikes : ndarray of shape (T, N)
-    neuron_set : list of int
+    spikes : np.ndarray[Any, Any]
+        Shape (T, N).
+    neuron_set : list[int]
     window_size : int
         Window size in timesteps, at least 1; a trace shorter than one window is judged as in
         :func:`rate_bound`.

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Record spikes over time and compute basic statistics
@@ -61,7 +61,7 @@ class BitstreamSpikeRecorder:
 
         Parameters
         ----------
-        spike:
+        spike : int
             Binary sample to record. ``1`` represents a spike and ``0``
             represents silence for the current sample.
 
@@ -108,7 +108,7 @@ class BitstreamSpikeRecorder:
 
         Parameters
         ----------
-        bins:
+        bins : int, default=10
             Number of histogram bins. Must be positive.
 
         Returns

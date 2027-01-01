@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Self-Evolving Meta-Plasticity SC Engine
@@ -76,7 +76,7 @@ class STDPParams:
         Potentiation and depression time constants in milliseconds.
     a_plus, a_minus : float
         Potentiation and depression amplitudes.
-    lr : float
+    lr : float, default=0.01
         Learning rate.
     """
 
@@ -96,7 +96,7 @@ class STDPParams:
 
         Parameters
         ----------
-        v : numpy.ndarray
+        v : np.ndarray[Any, Any]
             ``[tau_plus, tau_minus, a_plus, a_minus, lr]`` and possibly more.
 
         Returns
@@ -120,11 +120,11 @@ class STPParams:
 
     Attributes
     ----------
-    u_base : float
+    u_base : float, default=0.5
         Baseline release probability.
-    tau_d : float
+    tau_d : float, default=200.0
         Depression time constant in milliseconds.
-    tau_f : float
+    tau_f : float, default=20.0
         Facilitation time constant in milliseconds.
     """
 
@@ -142,7 +142,7 @@ class STPParams:
 
         Parameters
         ----------
-        v : numpy.ndarray
+        v : np.ndarray[Any, Any]
             ``[u_base, tau_d, tau_f]`` and possibly more.
 
         Returns
@@ -164,11 +164,11 @@ class HomeostaticParams:
 
     Attributes
     ----------
-    target_rate_hz : float
+    target_rate_hz : float, default=5.0
         Firing rate the gain pushes towards.
-    gain_adaptation_rate : float
+    gain_adaptation_rate : float, default=0.001
         Gain change per hertz of rate error.
-    current_gain : float
+    current_gain : float, default=1.0
         The present gain, kept in [0.1, 10] by :meth:`adapt`; the
         constructor accepts any value.
     """
@@ -203,11 +203,11 @@ class BitstreamParams:
 
     Attributes
     ----------
-    length : int
+    length : int, default=256
         Bitstream length; the only one of the three in the vector form.
-    lfsr_seed : int
+    lfsr_seed : int, default=44257
         LFSR seed.
-    precision_bits : int
+    precision_bits : int, default=8
         Fractional bits of the fixed-point format.
     """
 
@@ -224,17 +224,17 @@ class PlasticityRuleSet:
 
     Attributes
     ----------
-    stdp : STDPParams
+    stdp : STDPParams, default=field(default_factory=STDPParams)
         STDP parameters.
-    stp : STPParams
+    stp : STPParams, default=field(default_factory=STPParams)
         Short-term plasticity parameters.
-    homeostatic : HomeostaticParams
+    homeostatic : HomeostaticParams, default=field(default_factory=HomeostaticParams)
         Homeostatic parameters.
-    bitstream : BitstreamParams
+    bitstream : BitstreamParams, default=field(default_factory=BitstreamParams)
         Bitstream parameters.
-    generation : int
+    generation : int, default=0
         Generation of the evolver that made the set.
-    fitness : float
+    fitness : float, default=0.0
         The last fitness assigned to the set.
     """
 
@@ -273,9 +273,9 @@ class PlasticityRuleSet:
 
         Parameters
         ----------
-        v : numpy.ndarray
+        v : np.ndarray[Any, Any]
             A vector in the order of :meth:`to_vector`.
-        gen : int
+        gen : int, default=0
             Generation of the new set.
 
         Returns
@@ -335,9 +335,9 @@ class MetaControlSignal:
     ----------
     signal_type : MetaSignalType
         What to change.
-    magnitude : float
+    magnitude : float, default=0.1
         Size of the change; its meaning depends on the type.
-    target_param : str
+    target_param : str, default=""
         Name of the changed parameter, informational only.
     """
 
@@ -356,9 +356,9 @@ class MetaController:
 
     Parameters
     ----------
-    sensitivity : float
+    sensitivity : float, default=1.0
         Scale of the novelty and GCI-spread thresholds.
-    rng_seed : int
+    rng_seed : int, default=42
         Seed of ``rng``.
 
     Attributes
@@ -403,7 +403,7 @@ class MetaController:
 
         Returns
         -------
-        list of MetaControlSignal
+        List[MetaControlSignal]
             The signals, also appended to ``signal_history`` (the early
             ``NO_OP`` is not).
         """
@@ -481,7 +481,7 @@ class MetaController:
         ----------
         rules : PlasticityRuleSet
             The rule set to change.
-        signals : list of MetaControlSignal
+        signals : List[MetaControlSignal]
             The signals, applied in order.
 
         Returns
@@ -523,20 +523,20 @@ class RuleEvolver:
 
     Attributes
     ----------
-    population_size : int
+    population_size : int, default=8
         Size of each generation; parent selection needs at least four.
-    mutation_rate : float
+    mutation_rate : float, default=0.1
         Probability that a vector entry mutates.
-    mutation_scale : float
+    mutation_scale : float, default=0.05
         Standard deviation of a mutation relative to the entry's size.
-    elite_count : int
+    elite_count : int, default=2
         Best sets copied unchanged into the next generation.
-    rng : numpy.random.Generator
+    rng : np.random.Generator, default=field(default_factory=lambda: np.random.default_rng(42))
         Source of selection, crossover and mutation draws.
-    population : list of PlasticityRuleSet
+    population : List[PlasticityRuleSet], default=field(default_factory=list)
         The current generation; empty means ``population_size`` default
         sets.
-    generation : int
+    generation : int, default=0
         Generations evolved so far.
     """
 
@@ -567,7 +567,7 @@ class RuleEvolver:
         ----------
         rules : PlasticityRuleSet
             The candidate; its ``fitness`` is set.
-        metrics : dict of str to float
+        metrics : Dict[str, float]
             ``gci``, ``gci_std``, ``mean_surprise`` and ``mean_rate_hz``.
 
         Returns
@@ -592,7 +592,7 @@ class RuleEvolver:
 
         Returns
         -------
-        tuple of PlasticityRuleSet
+        Tuple[PlasticityRuleSet, PlasticityRuleSet]
             The fittest and the second fittest of the four.
 
         Raises
@@ -656,7 +656,7 @@ class RuleEvolver:
 
         Returns
         -------
-        list of PlasticityRuleSet
+        List[PlasticityRuleSet]
             The new population, also stored.
         """
         self.generation += 1
@@ -708,9 +708,9 @@ class NeuromodulatorState:
 
     Attributes
     ----------
-    levels : dict of NeuromodulatorType to float
+    levels : Dict[NeuromodulatorType, float], default=field(default_factory=lambda: {NeuromodulatorType.DOPAMINE: 0.5, NeuromodulatorType.SEROTONIN: 0.5, NeuromodulatorType.ACETYLCHOLINE: 0.5, NeuromodulatorType.NOREPINEPHRINE: 0.5})
         Each modulator's level in [0, 1], 0.5 at the start.
-    decay_rate : float
+    decay_rate : float, default=0.01
         Amount subtracted from every level at each update.
     """
 
@@ -783,15 +783,15 @@ class EngineConfig:
 
     Attributes
     ----------
-    num_neurons : int
+    num_neurons : int, default=16
         Stored and not used.
-    meta_interval : int
+    meta_interval : int, default=50
         Steps between controller decisions.
-    evolve_interval : int
+    evolve_interval : int, default=500
         Steps between evolution rounds.
-    enable_neuromodulation : bool
+    enable_neuromodulation : bool, default=True
         Whether each step scales the learning rate by the neuromodulators.
-    enable_evolution : bool
+    enable_evolution : bool, default=True
         Whether evolution rounds run.
     """
 
@@ -811,23 +811,23 @@ class MetaPlasticityEngine:
 
     Attributes
     ----------
-    config : EngineConfig
+    config : EngineConfig, default=field(default_factory=EngineConfig)
         Schedules and switches.
-    rules : PlasticityRuleSet
+    rules : PlasticityRuleSet, default=field(default_factory=PlasticityRuleSet)
         The active rule set.
-    controller : MetaController
+    controller : MetaController, default=field(default_factory=MetaController)
         The rule-based controller.
-    evolver : RuleEvolver
+    evolver : RuleEvolver, default=field(default_factory=RuleEvolver)
         The evolver.
-    neuromod : NeuromodulatorState
+    neuromod : NeuromodulatorState, default=field(default_factory=NeuromodulatorState)
         The neuromodulator levels.
-    step_count : int
+    step_count : int, default=0
         Steps taken.
-    rule_changes : int
+    rule_changes : int, default=0
         Signals other than ``NO_OP`` applied.
-    evolution_events : int
+    evolution_events : int, default=0
         Times the evolver's best replaced the active rule set.
-    performance_log : list of dict
+    performance_log : List[Dict[str, float]], default=field(default_factory=list)
         One entry per step, never trimmed.
     """
 
@@ -855,12 +855,12 @@ class MetaPlasticityEngine:
 
         Parameters
         ----------
-        metrics : dict of str to float
+        metrics : Dict[str, float]
             The step's metrics.
 
         Returns
         -------
-        dict of str to Any
+        Dict[str, Any]
             The step number, the emitted signal names, whether evolution ran,
             and the logged entry (learning rate, ``tau_plus``, gain, fitness).
         """
@@ -916,7 +916,7 @@ class MetaPlasticityEngine:
 
         Returns
         -------
-        dict of str to Any
+        Dict[str, Any]
             Steps, rule changes, evolution events, the evolver's generation,
             mean and best fitness, the learning rate, ``tau_plus`` and the
             dopamine and serotonin levels.
@@ -946,13 +946,13 @@ class RuleCheckpoint:
     ----------
     step : int
         Step at which it was taken.
-    vector : numpy.ndarray
+    vector : np.ndarray[Any, Any]
         The rule set's eleven-number vector.
     fitness : float
         The set's fitness.
     generation : int
         The set's generation.
-    tag : str
+    tag : str, default=""
         A label.
     """
 
@@ -981,9 +981,9 @@ class CheckpointStore:
 
     Attributes
     ----------
-    checkpoints : list of RuleCheckpoint
+    checkpoints : List[RuleCheckpoint], default=field(default_factory=list)
         The checkpoints, oldest first.
-    max_checkpoints : int
+    max_checkpoints : int, default=50
         Largest number kept.
     """
 
@@ -999,7 +999,7 @@ class CheckpointStore:
             The set to snapshot.
         step : int
             Current step.
-        tag : str
+        tag : str, default=""
             A label.
 
         Returns
@@ -1054,11 +1054,11 @@ class EWCProtection:
 
     Attributes
     ----------
-    importance : float
+    importance : float, default=1000.0
         Scale of the penalty.
-    anchor : numpy.ndarray or None
+    anchor : Optional[np.ndarray[Any, Any]], default=None
         The consolidated vector.
-    fisher : numpy.ndarray or None
+    fisher : Optional[np.ndarray[Any, Any]], default=None
         Per-entry weights; ones after :meth:`consolidate`.
     """
 
@@ -1092,7 +1092,7 @@ class EWCProtection:
         ----------
         rules : PlasticityRuleSet
             The set to check.
-        max_penalty : float
+        max_penalty : float, default=10.0
             Penalty above which the set is pulled back.
 
         Returns
@@ -1126,9 +1126,9 @@ class CuriositySignal:
 
     Attributes
     ----------
-    alpha : float
+    alpha : float, default=0.1
         Weight of the newest state in the moving average.
-    curiosity : float
+    curiosity : float, default=0.0
         The last score.
     """
 
@@ -1141,7 +1141,7 @@ class CuriositySignal:
 
         Parameters
         ----------
-        state_vector : numpy.ndarray
+        state_vector : np.ndarray[Any, Any]
             The current state.
 
         Returns
@@ -1174,11 +1174,11 @@ class MetaLearningRate:
 
     Attributes
     ----------
-    meta_lr : float
+    meta_lr : float, default=0.01
         The current rate.
     min_meta_lr, max_meta_lr : float
         Its limits.
-    improvement_history : list of float
+    improvement_history : List[float], default=field(default_factory=list)
         Every reported fitness change.
     """
 
@@ -1222,11 +1222,12 @@ class SleepPhase:
 
     Attributes
     ----------
-    replay_buffer : collections.deque
+    replay_buffer : Deque[Dict[str, float]], default=field(default_factory=lambda: deque(maxlen=200))
+        ``collections.deque``.
         The last 200 recorded metric dictionaries.
-    consolidation_rounds : int
+    consolidation_rounds : int, default=10
         Largest number of replays per sleep.
-    is_sleeping : bool
+    is_sleeping : bool, default=False
         Set when :meth:`sleep` starts and cleared when it returns; a step
         that raises leaves it set.
     """
@@ -1278,7 +1279,7 @@ class SynapticTag:
         Strength from 0 to 1.
     tag_time_ms : float
         Time of tagging in milliseconds.
-    captured : bool
+    captured : bool, default=False
         Whether a consolidation captured the tag.
     """
 
@@ -1302,11 +1303,11 @@ class TaggingModel:
 
     Attributes
     ----------
-    tag_decay_rate : float
+    tag_decay_rate : float, default=0.01
         Exponential decay rate per millisecond.
-    capture_threshold : float
+    capture_threshold : float, default=0.3
         Least strength a tag needs to be captured.
-    tags : list of SynapticTag
+    tags : List[SynapticTag], default=field(default_factory=list)
         All tags.
     """
 
@@ -1413,7 +1414,7 @@ def inject_diversity(evolver: RuleEvolver, n_random: int = 2) -> None:
     ----------
     evolver : RuleEvolver
         The evolver to change; its generator draws the vectors.
-    n_random : int
+    n_random : int, default=2
         How many of the least fit to replace.
     """
     sorted_pop = sorted(evolver.population, key=lambda r: r.fitness)
@@ -1439,9 +1440,9 @@ class ContextRuleBank:
 
     Attributes
     ----------
-    bank : dict of str to PlasticityRuleSet
+    bank : Dict[str, PlasticityRuleSet], default=field(default_factory=dict)
         A copy of the rule set stored for each context.
-    active_context : str
+    active_context : str, default="default"
         The context last switched to.
     """
 
@@ -1482,9 +1483,9 @@ class FitnessTrajectory:
 
     Attributes
     ----------
-    history : list of float
+    history : List[float], default=field(default_factory=list)
         Every recorded fitness.
-    window : int
+    window : int, default=20
         Number of recent values the trend and stagnation look at.
     """
 
@@ -1539,15 +1540,15 @@ class RuleConstraints:
 
     Attributes
     ----------
-    stdp_lr_range : tuple of float
+    stdp_lr_range : Tuple[float, float], default=(1e-06, 0.1)
         Limits of the STDP learning rate.
-    stdp_tau_range : tuple of float
+    stdp_tau_range : Tuple[float, float], default=(1.0, 100.0)
         Limits of both STDP time constants.
-    stp_u_range : tuple of float
+    stp_u_range : Tuple[float, float], default=(0.01, 0.99)
         Limits of the baseline release probability.
-    homeostatic_target_range : tuple of float
+    homeostatic_target_range : Tuple[float, float], default=(0.1, 100.0)
         Limits of the target rate.
-    bitstream_length_range : tuple of int
+    bitstream_length_range : Tuple[int, int], default=(32, 4096)
         Limits of the bitstream length.
     """
 

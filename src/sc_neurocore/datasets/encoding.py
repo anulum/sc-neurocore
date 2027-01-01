@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Spike encoding utilities for converting analog signals
@@ -26,18 +26,20 @@ def poisson_encode(
 
     Parameters
     ----------
-    rates : array_like, shape (N,)
+    rates : npt.ArrayLike
+        Shape (N,).
         Firing probabilities per timestep, clipped to [0, 1].
     T : int
         Number of timesteps.
-    dt_ms : float
+    dt_ms : float, default=1.0
         Timestep duration in ms (scales rates linearly).
-    seed : int or None
+    seed : int | None, default=None
         RNG seed for reproducibility.
 
     Returns
     -------
-    spikes : ndarray, shape (T, N), dtype bool
+    spikes : np.ndarray[Any, Any]
+        Shape (T, N), dtype bool.
     """
     rng = np.random.default_rng(seed)
     rates = np.asarray(rates, dtype=np.float64)
@@ -58,13 +60,14 @@ def latency_encode(
 
     Parameters
     ----------
-    values : array_like, shape (N,)
+    values : npt.ArrayLike
+        Shape (N,).
         Input values, expected in ``[0, 1]``.
     T : int
         Number of timesteps.
-    tau : float
+    tau : float, default=5.0
         Time constant controlling the spike-time spread.
-    strict : bool
+    strict : bool, default=True
         If True (default), raise ``ValueError`` when any value lies
         outside ``[0, 1]``. If False, silently clip the resulting
         spike times to ``[0, T-1]`` (the legacy behaviour). The
@@ -75,7 +78,8 @@ def latency_encode(
 
     Returns
     -------
-    spikes : ndarray, shape (T, N), dtype bool
+    spikes : np.ndarray[Any, Any]
+        Shape (T, N), dtype bool.
 
     Raises
     ------

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# © Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SC-NIR HDL handoff audit
@@ -129,7 +129,7 @@ def audit_scnir_hdl_handoff(directory: str | Path) -> SCNIRHDLHandoffAuditReport
 
     Parameters
     ----------
-    directory : str or Path
+    directory : str | Path
         Directory that ``compile-nir`` or a training export wrote.
 
     Returns
@@ -257,9 +257,9 @@ def write_scnir_hdl_handoff_audit(
 
     Parameters
     ----------
-    directory : str or Path
+    directory : str | Path
         Directory to audit.
-    output_path : str or Path
+    output_path : str | Path
         File for the report.
 
     Returns

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Run the behaviour cases the model descriptors state and report what each showed
@@ -222,7 +222,7 @@ def case_holds(case: BehaviourCase, observed: float, reference: float | None = N
         The case as its descriptor states it.
     observed : float
         The observable after the case's steps at its drive.
-    reference : float, optional
+    reference : float | None, default=None
         The observable at the reference drive; required for a contrast.
 
     Returns
@@ -290,7 +290,7 @@ def cases_digest(cases: Sequence[BehaviourCase]) -> str:
 
     Parameters
     ----------
-    cases : sequence of BehaviourCase
+    cases : Sequence[BehaviourCase]
         The cases, in the descriptor's order.
 
     Returns
@@ -318,14 +318,14 @@ def evaluate_model(model: type[Any], cases: Sequence[BehaviourCase]) -> dict[str
 
     Parameters
     ----------
-    model : type
+    model : type[Any]
         The model's class; every run builds a new instance without arguments.
-    cases : sequence of BehaviourCase
+    cases : Sequence[BehaviourCase]
         The cases its descriptor states.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         ``state`` (one of :data:`MODEL_STATES`); ``cases_sha256``
         (:func:`cases_digest`, ``None`` without cases); and ``cases``, one
         entry per case: the case as stated (``name``, ``kind``,
@@ -358,7 +358,7 @@ def build_report() -> dict[str, object]:
 
     Returns
     -------
-    dict
+    dict[str, object]
         The report payload: one row per model with its state and its cases,
         and the count of models per state.
     """
@@ -378,12 +378,12 @@ def report_of(rows: Sequence[Mapping[str, object]]) -> dict[str, object]:
 
     Parameters
     ----------
-    rows : sequence of mapping
+    rows : Sequence[Mapping[str, object]]
         One row per model: ``model`` and the keys :func:`evaluate_model` returns.
 
     Returns
     -------
-    dict
+    dict[str, object]
         Schema version, the notes every reader needs, the number of models,
         the count per state and the rows.
     """
@@ -403,14 +403,14 @@ def check_problems(report: Mapping[str, object], committed: str | None) -> list[
 
     Parameters
     ----------
-    report : mapping
+    report : Mapping[str, object]
         The report the tool computes now.
-    committed : str or None
+    committed : str | None
         The text of the committed report, ``None`` when the file is absent.
 
     Returns
     -------
-    list of str
+    list[str]
         Empty when the committed text equals the computed report and every
         model that states cases holds them with at least one exercised.
     """
@@ -446,7 +446,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     Parameters
     ----------
-    argv : sequence of str, optional
+    argv : Sequence[str] | None, default=None
         Command-line arguments; ``sys.argv[1:]`` when omitted.
 
     Returns

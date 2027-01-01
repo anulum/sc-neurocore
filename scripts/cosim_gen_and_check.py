@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Stimuli and trace check for LIF co-simulation
@@ -38,14 +38,14 @@ def generate_stimuli(num_steps: int = 1000, seed: int = 42) -> list[tuple[int, i
 
     Parameters
     ----------
-    num_steps : int, optional
+    num_steps : int, default=1000
         Positive number of applied clock steps.
-    seed : int, optional
+    seed : int, default=42
         Nonnegative NumPy random-generator seed.
 
     Returns
     -------
-    list of tuple of int
+    list[tuple[int, int, int, int]]
         Leak, gain, input current and noise for each step, in Q8 units.
 
     Raises
@@ -77,12 +77,12 @@ def run_python_model(inputs: Sequence[tuple[int, int, int, int]]) -> list[tuple[
 
     Parameters
     ----------
-    inputs : sequence of tuple of int
+    inputs : Sequence[tuple[int, int, int, int]]
         Leak, gain, current and noise values for successive clock steps.
 
     Returns
     -------
-    list of tuple of int
+    list[tuple[int, int]]
         Binary spike and signed Q8 membrane potential for every input step.
     """
     neuron = FixedPointLIFNeuron()
@@ -98,9 +98,9 @@ def write_stimuli(inputs: Sequence[tuple[int, int, int, int]], path: str = "stim
 
     Parameters
     ----------
-    inputs : sequence of tuple of int
+    inputs : Sequence[tuple[int, int, int, int]]
         Leak, gain, current and noise values for each clock step.
-    path : str, optional
+    path : str, default="stimuli.txt"
         Output stimulus file, resolved from the caller's working directory.
 
     Raises
@@ -119,9 +119,9 @@ def write_expected(results: Sequence[tuple[int, int]], path: str = "results_expe
 
     Parameters
     ----------
-    results : sequence of tuple of int
+    results : Sequence[tuple[int, int]]
         Binary spikes and signed Q8 membrane potentials.
-    path : str, optional
+    path : str, default="results_expected.txt"
         Output reference file, resolved from the caller's working directory.
 
     Raises
@@ -142,9 +142,9 @@ def check_results(
 
     Parameters
     ----------
-    expected : sequence of tuple of int
+    expected : Sequence[tuple[int, int]]
         Nonempty reference trace of binary spikes and signed Q8 potentials.
-    verilog_path : str, optional
+    verilog_path : str, default="results_verilog.txt"
         ASCII trace containing exactly two decimal fields per clock step.
 
     Returns
@@ -206,7 +206,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     Parameters
     ----------
-    argv : sequence of str, optional
+    argv : Sequence[str] | None, default=None
         CLI arguments; process arguments are used when omitted.
 
     Returns

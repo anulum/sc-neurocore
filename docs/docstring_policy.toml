@@ -14,11 +14,12 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7280
+expected_file_count = 7300
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
 rationale = "Benchmark of the fault injection kernels, changed with the status of their exported functions."
+
 [[file]]
 path = "benchmarks/bench_gpfa.py"
 rationale = "Benchmark program of the GPFA backends."
@@ -332,8 +333,16 @@ path = "src/sc_neurocore/accel/benda_herz.py"
 rationale = "Batch dispatcher of the Benda-Herz model."
 
 [[file]]
+path = "src/sc_neurocore/accel/dvs_recordings.py"
+rationale = "Read one bounded real numeric NPY camera recording without pickle or coercion."
+
+[[file]]
 path = "src/sc_neurocore/accel/go/benda_herz/__init__.py"
 rationale = "Go library of the Benda-Herz model."
+
+[[file]]
+path = "src/sc_neurocore/accel/julia/event_recordings.py"
+rationale = "Borrow NumPy buffers for synchronous Julia decoding in an operator-owned runtime."
 
 [[file]]
 path = "src/sc_neurocore/adapters/base.py"
@@ -382,6 +391,10 @@ rationale = "Public generators of surrogate and synthetic spike trains."
 [[file]]
 path = "src/sc_neurocore/bci_studio/bci_studio.py"
 rationale = "BCI Studio orchestrator for real-time closed-loop brain-computer interfaces."
+
+[[file]]
+path = "src/sc_neurocore/benchmarks/__init__.py"
+rationale = "NeuroBench-compatible benchmarking for SC-NeuroCore models."
 
 [[file]]
 path = "src/sc_neurocore/benchmarks/metrics.py"
@@ -592,6 +605,14 @@ path = "src/sc_neurocore/control/controllers.py"
 rationale = "PID, Kalman and linear-quadratic controllers on population-coded spikes."
 
 [[file]]
+path = "src/sc_neurocore/datasets/event_samples.py"
+rationale = "Read one event recording at a time, without loading a complete corpus."
+
+[[file]]
+path = "src/sc_neurocore/debug/analyzer.py"
+rationale = "Analyse execution traces to debug the behaviour of a network."
+
+[[file]]
 path = "src/sc_neurocore/debug/sc_doctor.py"
 rationale = "Runtime dynamic SC adaptation with Hamming(7,4) ECC."
 
@@ -636,6 +657,14 @@ path = "src/sc_neurocore/experiments/tcbo_demo_engine.py"
 rationale = "Public engine of the TCBO demonstration."
 
 [[file]]
+path = "src/sc_neurocore/fitting/pareto.py"
+rationale = "Compare supplied measurements only under one explicit acquisition contract."
+
+[[file]]
+path = "src/sc_neurocore/hdl_gen/quasirandom_emitter.py"
+rationale = "Unified emitter for quasi-random stochastic number generators."
+
+[[file]]
 path = "src/sc_neurocore/hdl_gen/tmr_wrapper.py"
 rationale = "Auto-generate Triple Modular Redundancy wrappers for Verilog modules."
 
@@ -648,12 +677,20 @@ path = "src/sc_neurocore/identity/encoder.py"
 rationale = "Public encoder of text into spike patterns."
 
 [[file]]
+path = "src/sc_neurocore/interfaces/bci.py"
+rationale = "Encode neural signals as spike trains and stochastic bitstreams."
+
+[[file]]
 path = "src/sc_neurocore/interfaces/bci_closed_loop.py"
 rationale = "Deterministic closed-loop BCI template for HIL prototyping."
 
 [[file]]
 path = "src/sc_neurocore/ir/scnir_convert.py"
 rationale = "SC-NIR conversion that names both owners of one stream"
+
+[[file]]
+path = "src/sc_neurocore/layers/attention.py"
+rationale = "Attention over values in [0, 1], computed with bitstreams or with floats."
 
 [[file]]
 path = "src/sc_neurocore/learning/lifelong.py"
@@ -892,8 +929,16 @@ path = "src/sc_neurocore/studio/workspace_upgrade.py"
 rationale = "Copies the projects of a version without owners before a server with accounts first starts."
 
 [[file]]
+path = "src/sc_neurocore/swarm/collective_fields.py"
+rationale = "Chemical, emotional and symbolic field layers of a swarm."
+
+[[file]]
 path = "src/sc_neurocore/swarm/swarm_env.py"
 rationale = "The arena of the swarm simulation: distances to neighbours, obstacles and targets, one step with or without collective fields, and the state as plain values."
+
+[[file]]
+path = "src/sc_neurocore/synapses/bcm.py"
+rationale = "BCM metaplasticity with sliding threshold."
 
 [[file]]
 path = "src/sc_neurocore/synapses/clopath_stdp.py"
@@ -902,6 +947,10 @@ rationale = "The voltage-based plasticity rule of Clopath et al. (2010)."
 [[file]]
 path = "src/sc_neurocore/synapses/dopamine_stdp.py"
 rationale = "Public dopamine-modulated plasticity rule."
+
+[[file]]
+path = "src/sc_neurocore/synapses/dot_product.py"
+rationale = "Dot product of input bitstreams with the weights of stochastic synapses."
 
 [[file]]
 path = "src/sc_neurocore/synapses/short_term_plasticity.py"
@@ -922,6 +971,18 @@ rationale = "Layers with a time constant per synapse and networks with several c
 [[file]]
 path = "src/sc_neurocore/topology/analyzer.py"
 rationale = "Graph-theoretic analysis of SNN connectivity."
+
+[[file]]
+path = "src/sc_neurocore/training/equilibrium_propagation.py"
+rationale = "Equilibrium Propagation — backprop-free learning for SC hardware."
+
+[[file]]
+path = "src/sc_neurocore/utils/deprecation.py"
+rationale = "Deprecation utilities for SC-NeuroCore API evolution."
+
+[[file]]
+path = "src/sc_neurocore/utils/profiling.py"
+rationale = "Memory estimation for SC-NeuroCore networks."
 
 [[file]]
 path = "src/sc_neurocore/utils/steps.py"
@@ -1002,6 +1063,7 @@ rationale = "The exported C functions of the Go replay library: request, pinned 
 [[file]]
 path = "tests/test_accel_go_package_tests.py"
 rationale = "Runs the tests that Go packages carry beside their source, with the race detector."
+
 [[file]]
 path = "tests/test_accel_native_null_addresses.py"
 rationale = "Every exported Go and Mojo function called as a foreign caller would, with each address NULL and each size impossible."
@@ -1033,6 +1095,7 @@ rationale = "Exercise the checks of names, words and paths in every generator of
 [[file]]
 path = "tests/test_bench_fault_injection.py"
 rationale = "The benchmark program of the fault injection kernels started for real, with a kernel that changes nothing and one that refuses, and its stored result."
+
 [[file]]
 path = "tests/test_bridges/test_photonic_codesign_blockers.py"
 rationale = "Tests of the blockers that the photonic co-design loop reports."
@@ -1316,6 +1379,7 @@ rationale = "States what a restarted Studio must know about the jobs of a proces
 [[file]]
 path = "tests/test_studio_laboratory_cancel_reply_loss.py"
 rationale = "Cancellation of a Studio laboratory job whose reply is lost, changed with the check of its owner."
+
 [[file]]
 path = "tests/test_studio_module_revisions.py"
 rationale = "Tests that the listed model files changed only in their search for Julia, and that a digest counts for its own model."
@@ -2629,6 +2693,10 @@ path = "tools/check_mojo_isa_baseline.py"
 rationale = "Reports AVX-512 instructions in compiled Mojo libraries and displays up to five per library."
 
 [[file]]
+path = "tools/check_secrets.py"
+rationale = "Scan tracked files for leaked secrets, API keys, and credentials."
+
+[[file]]
 path = "tools/compare_release_payloads.py"
 rationale = "Comparison of two builds of one release."
 
@@ -2695,6 +2763,10 @@ rationale = "Write docs/llms.txt from the navigation of the site and refuse a st
 [[file]]
 path = "tools/generate_model_descriptors.py"
 rationale = "Generate and maintain the on-disk model descriptor corpus."
+
+[[file]]
+path = "tools/generate_studio_openapi.py"
+rationale = "Generate or verify the committed Studio OpenAPI contract."
 
 [[file]]
 path = "tools/generate_tim_shd_vertex_configs.py"
@@ -2937,6 +3009,10 @@ path = "tools/security_scan/conda_package_proofs.py"
 rationale = "Proves from a locked Conda package that a finding of its version does not concern it."
 
 [[file]]
+path = "tools/security_scan/release_security_artifact_index.py"
+rationale = "Build and validate a deterministic offline index of the security artefacts of a release."
+
+[[file]]
 path = "tools/security_scan/release_security_sweep.py"
 rationale = "Release sweep whose verdict decides whether a tag is published; each lane says what it runs."
 
@@ -2947,6 +3023,14 @@ rationale = "Filesystem vulnerability lane of the release sweep; a stopped scan 
 [[file]]
 path = "tools/shd_recording_bundle.py"
 rationale = "The reader of SHD recording bundles states the three arrays, their shapes and every reason for a refusal."
+
+[[file]]
+path = "tools/snn_memory_discipline_audit.py"
+rationale = "Check that the memory records of a repository name their producer, kind and project."
+
+[[file]]
+path = "tools/studio_event_runtime_environment.py"
+rationale = "Warm JuliaCall during CI provisioning and retain its exact runtime paths."
 
 [[file]]
 path = "tools/studio_installed_http.py"

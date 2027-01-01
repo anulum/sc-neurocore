@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Lossless bounded native netlist serialization
@@ -72,7 +72,7 @@ def decode_native_json(data: str | bytes) -> object:
 
     Parameters
     ----------
-    data : str or bytes
+    data : str | bytes
         Original evidence bytes or text already bounded by the caller.
 
     Returns
@@ -316,7 +316,7 @@ def normalize_native_netlist(directory: Path) -> None:
 
     Parameters
     ----------
-    directory : pathlib.Path
+    directory : Path
         Fresh completed native acquisition containing a regular mapped.json.
         The physical synthesis command and native cell statistics stay unchanged.
 
@@ -354,13 +354,13 @@ def native_netlist_artifacts(directory: Path) -> tuple[str, ...]:
 
     Parameters
     ----------
-    directory : pathlib.Path
+    directory : Path
         Original acquisition, with optional complete lossless-normalization
         record and the byte-for-byte native original.
 
     Returns
     -------
-    tuple of str
+    tuple[str, ...]
         Both additional artifact names when normalization was performed.
         Original acquisitions without normalization return an empty tuple.
 

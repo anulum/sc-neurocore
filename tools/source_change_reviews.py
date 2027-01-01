@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — benchmark source-change reviews
@@ -82,7 +82,7 @@ def load_reviews(repo_root: Path) -> dict[tuple[str, str], Review]:
 
     Returns
     -------
-    dict
+    dict[tuple[str, str], Review]
         Every review; empty when the file does not exist.
 
     Raises
@@ -144,7 +144,7 @@ def measured_bytes(repo_root: Path, path: str, digest: str) -> bytes | None:
 
     Returns
     -------
-    bytes or None
+    bytes | None
         The measured bytes, or ``None`` outside a work tree's top or when no commit holds them.
     """
     top = _git(repo_root, "rev-parse", "--show-toplevel")

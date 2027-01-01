@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Traceable Stochastic Explainability Layer
@@ -120,7 +120,7 @@ class LFSRReplay:
 
         Returns
         -------
-        numpy.ndarray
+        np.ndarray[Any, Any]
             The bits as uint8; the register has advanced ``length`` steps.
         """
         bits = np.zeros(length, dtype=np.uint8)
@@ -192,24 +192,24 @@ class DecisionNode:
         Bits observed.
     probability : float
         popcount / bitstream_length.
-    scc_context : float
+    scc_context : float, default=0.0
         Stochastic cross-correlation given with the decision.
-    scc_influence : float
+    scc_influence : float, default=0.0
         |scc_context| × probability.
-    decision : SpikeDecision
+    decision : SpikeDecision, default=SpikeDecision.UNDETERMINED
         The outcome.
-    children : list of DecisionNode
+    children : List[DecisionNode], default=field(default_factory=list)
         Nodes recorded with this node as their parent.
-    bitstream_hash : str
+    bitstream_hash : str, default=""
         First 16 hexadecimal characters of the SHA-256 of the bitstream's
         bytes.
-    timestep : int
+    timestep : int, default=0
         Timestep of the decision.
-    threshold_q16 : int
+    threshold_q16 : int, default=0
         Q16 threshold the bitstream was encoded with, 0 when not given.
-    layer_id : str
+    layer_id : str, default=""
         Layer of the neuron.
-    contributing_neurons : list of str
+    contributing_neurons : List[str], default=field(default_factory=list)
         Names of the inputs given with the decision.
     """
 
@@ -277,21 +277,21 @@ class SpikeDecisionTree:
         ----------
         neuron_id : str
             Name of the deciding neuron.
-        bitstream : numpy.ndarray
+        bitstream : np.ndarray[Any, Any]
             The observed bits.
         threshold : int
             Threshold count; a popcount at or above it is a spike.
-        scc : float
+        scc : float, default=0.0
             Stochastic cross-correlation of the inputs.
-        parent : DecisionNode or None
+        parent : Optional[DecisionNode], default=None
             Node to attach this one to as a child.
-        timestep : int
+        timestep : int, default=0
             Timestep of the decision.
-        layer_id : str
+        layer_id : str, default=""
             Layer of the neuron.
-        contributing_neurons : list of str or None
+        contributing_neurons : Optional[List[str]], default=None
             Names of the inputs.
-        threshold_q16 : int
+        threshold_q16 : int, default=0
             Q16 threshold the bitstream was encoded with.
 
         Returns
@@ -396,7 +396,7 @@ class SpikeDecisionTree:
 
         Returns
         -------
-        dict of str to Any
+        Dict[str, Any]
             Each node's name, popcount, threshold, probability, decision,
             hash, SCC influence, margin, confidence, timestep, layer, inputs
             and children; empty without a root.
@@ -442,7 +442,7 @@ class ProvenanceStep:
     timestamp_ns : int
         ``time.perf_counter_ns()`` when the step was recorded: a monotonic
         counter, not a wall-clock time.
-    metadata : dict of str to Any
+    metadata : Dict[str, Any], default=field(default_factory=dict)
         Extra values of the step.
     """
 
@@ -475,9 +475,9 @@ class ProvenanceTrace:
             Name of the stage.
         description : str
             Text of the step.
-        data : numpy.ndarray or None
+        data : Optional[np.ndarray[Any, Any]], default=None
             Data whose bytes are hashed; without it the description is hashed.
-        metadata : dict of str to Any or None
+        metadata : Optional[Dict[str, Any]], default=None
             Extra values of the step.
 
         Returns
@@ -556,13 +556,13 @@ class RegulatoryMetadata:
     ----------
     device_class, risk_level, intended_use, software_version : str
         Device classification, risk level, intended use and software version.
-    udi : str
+    udi : str, default=""
         Unique device identifier.
-    sudi_hash : str
+    sudi_hash : str, default=""
         Hash of the software and its configuration, as supplied.
-    operator_id : str
+    operator_id : str, default=""
         Operator of the run.
-    review_status : str
+    review_status : str, default="pending"
         Review state, ``"pending"`` by default.
     """
 
@@ -587,13 +587,13 @@ class FormalPropertyLink:
     ----------
     property_name : str
         Name of the property.
-    property_file : str
+    property_file : str, default=""
         File of the property.
-    status : str
+    status : str, default="unverified"
         ``"proven"``, ``"cex"`` or ``"unverified"`` (the default), as supplied.
-    bounded_depth : int
+    bounded_depth : int, default=0
         Proof depth, as supplied.
-    engine : str
+    engine : str, default="sby"
         Proof engine, ``"sby"`` by default.
     """
 
@@ -627,9 +627,9 @@ class VerifiabilityReport:
         The engine's seed.
     replay_matches : bool
         Whether every replayed bitstream matched its stored one.
-    regulatory : RegulatoryMetadata or None
+    regulatory : Optional[RegulatoryMetadata], default=None
         Traceability fields, as supplied.
-    formal_properties : list of FormalPropertyLink
+    formal_properties : List[FormalPropertyLink], default=field(default_factory=list)
         Property records, as supplied.
     """
 
@@ -689,12 +689,12 @@ class SensitivityAnalyzer:
         ----------
         node : DecisionNode
             The decision to perturb.
-        perturbations : list of int or None
+        perturbations : Optional[List[int]], default=None
             Threshold changes; ``None`` uses -10, -5, -1, 1, 5 and 10.
 
         Returns
         -------
-        list of SensitivityResult
+        List[SensitivityResult]
             One result per change, in order; a perturbed threshold below 0 is
             clamped to 0.
         """
@@ -740,7 +740,7 @@ class CausalAttribution:
     ----------
     target_neuron : str
         Name of the explained neuron.
-    attributions : dict of str to float
+    attributions : Dict[str, float]
         Weighted popcount of each input.
     total_contribution : float
         Sum of the attributions.
@@ -775,9 +775,9 @@ class CausalAttributor:
         ----------
         target : DecisionNode
             The explained decision; only its name is used.
-        input_bitstreams : dict of str to numpy.ndarray
+        input_bitstreams : Dict[str, np.ndarray[Any, Any]]
             Bitstream of each input neuron.
-        weights : dict of str to float or None
+        weights : Optional[Dict[str, float]], default=None
             Weight of each input; a missing one, or no mapping, counts 1.0.
 
         Returns
@@ -836,7 +836,7 @@ class ExplanationDiff:
 
         Returns
         -------
-        list of DiffEntry
+        List[DiffEntry]
             One entry per differing field, in the order above.
         """
         diffs = []
@@ -974,7 +974,7 @@ class NaturalLanguageExplainer:
 
         Parameters
         ----------
-        results : list of SensitivityResult
+        results : List[SensitivityResult]
             Results of :meth:`SensitivityAnalyzer.analyze`.
 
         Returns
@@ -1016,7 +1016,7 @@ class NaturalLanguageExplainer:
             The base explanation.
         bridge : Any
             An object whose ``chat(prompt)`` returns a response with ``text``.
-        question : str
+        question : str, default="Rewrite this deterministic spike explanation for a human operator. Preserve all numeric facts and keep the wording concise."
             Instruction placed before the base explanation.
 
         Returns
@@ -1046,7 +1046,7 @@ class NaturalLanguageExplainer:
             The decision; :meth:`explain_node` gives the base explanation.
         bridge : Any
             As for :meth:`enhance_with_local_llm`.
-        question : str
+        question : str, default="Explain this spike decision for a human operator in two short paragraphs. Do not change or invent numeric values."
             Instruction placed before the base explanation.
 
         Returns
@@ -1172,7 +1172,7 @@ class ExplainabilityEngine:
 
     Parameters
     ----------
-    seed : int
+    seed : int, default=44257
         Non-zero LFSR seed every replay starts from.
 
     Attributes
@@ -1238,13 +1238,13 @@ class ExplainabilityEngine:
             Number of bits; must be positive.
         spike_threshold_count : int
             Threshold count of the decision, from 0 to ``bitstream_length``.
-        scc : float
+        scc : float, default=0.0
             Stochastic cross-correlation of the inputs.
-        timestep : int
+        timestep : int, default=0
             Timestep of the decision.
-        layer_id : str
+        layer_id : str, default=""
             Layer of the neuron.
-        contributing_neurons : list of str or None
+        contributing_neurons : Optional[List[str]], default=None
             Names of the inputs.
 
         Returns
@@ -1328,9 +1328,9 @@ class ExplainabilityEngine:
 
         Parameters
         ----------
-        regulatory : RegulatoryMetadata or None
+        regulatory : Optional[RegulatoryMetadata], default=None
             Traceability fields to carry in the report.
-        formal_properties : list of FormalPropertyLink or None
+        formal_properties : Optional[List[FormalPropertyLink]], default=None
             Property records to carry in the report.
 
         Returns
@@ -1385,7 +1385,7 @@ class ExplainabilityEngine:
 
         Returns
         -------
-        numpy.ndarray
+        np.ndarray[Any, Any]
             The bits as uint8; nothing is recorded.
 
         Raises
@@ -1412,12 +1412,12 @@ class ExplainabilityEngine:
         ----------
         node : DecisionNode
             The decision to perturb.
-        perturbations : list of int or None
+        perturbations : Optional[List[int]], default=None
             Threshold changes, as for :meth:`SensitivityAnalyzer.analyze`.
 
         Returns
         -------
-        list of SensitivityResult
+        List[SensitivityResult]
             One result per change.
         """
         return SensitivityAnalyzer.analyze(node, perturbations)
@@ -1434,9 +1434,9 @@ class ExplainabilityEngine:
         ----------
         target : DecisionNode
             The explained decision.
-        input_bitstreams : dict of str to numpy.ndarray
+        input_bitstreams : Dict[str, np.ndarray[Any, Any]]
             Bitstream of each input neuron.
-        weights : dict of str to float or None
+        weights : Optional[Dict[str, float]], default=None
             Weight of each input.
 
         Returns
@@ -1477,20 +1477,20 @@ class ExplainabilityEngine:
             Threshold count of the decision, from 0 to ``bitstream_length``.
         bridge : Any
             As for :meth:`NaturalLanguageExplainer.enhance_with_local_llm`.
-        scc : float
+        scc : float, default=0.0
             Stochastic cross-correlation of the inputs.
-        timestep : int
+        timestep : int, default=0
             Timestep of the decision.
-        layer_id : str
+        layer_id : str, default=""
             Layer of the neuron.
-        contributing_neurons : list of str or None
+        contributing_neurons : Optional[List[str]], default=None
             Names of the inputs.
-        question : str
+        question : str, default="Explain this spike decision for a human operator in two short paragraphs. Do not change or invent numeric values."
             Instruction placed before the base explanation.
 
         Returns
         -------
-        tuple of DecisionNode and str
+        tuple[DecisionNode, str]
             The recorded decision and the bridge's text.
         """
         node = self.explain_spike(

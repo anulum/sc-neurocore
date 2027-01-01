@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — native individual Go documentation findings
@@ -84,11 +84,11 @@ def parse_findings(
     ----------
     raw : str
         Native JSON array of declaration records.
-    paths : sequence of str
+    paths : Sequence[str]
         Exact submitted source cohort.
-    summary : dict of str to object
+    summary : dict[str, object]
         Validated native debt counts associated with this source cohort.
-    check_totals : bool, optional
+    check_totals : bool, default=True
         Compare debt totals; disable only for the full retained declaration array.
 
     Raises

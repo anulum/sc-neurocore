@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Operation-count energy estimate for a layer call
@@ -45,7 +45,7 @@ class EnergyMetrics:
     E_AND, E_XOR, E_ADD : float
         Energy in joules attributed to one gate operation at a 45 nm CMOS
         equivalent. Assumed values; see the module docstring on provenance.
-    E_MEM : float
+    E_MEM : float, default=5e-15
         Energy in joules attributed to reading one bit of memory, same basis.
     total_ops_and, total_ops_xor, total_bits_mem : int
         Counts accumulated since the last :meth:`reset`.
@@ -89,7 +89,7 @@ class EnergyMetrics:
 
         Parameters
         ----------
-        carbon_intensity_g_per_kwh : float
+        carbon_intensity_g_per_kwh : float, default=475
             Grams of CO2 per kilowatt-hour attributed to the supplying grid.
             The default is a global-average figure and is not sourced in this
             repository; a regional or measured value should be passed when one
@@ -115,12 +115,12 @@ def track_energy(func: Callable[..., Any]) -> Callable[..., Any]:
 
     Parameters
     ----------
-    func : Callable
+    func : Callable[..., Any]
         The layer call to wrap. Its dimensions determine the counts added.
 
     Returns
     -------
-    Callable
+    Callable[..., Any]
         The same call, adding to :data:`profiler` on each invocation. It
         accumulates counts, not measurements.
     """

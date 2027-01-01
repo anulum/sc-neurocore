@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# © Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — NIR/ONNX → FPGA network compiler
@@ -64,17 +64,17 @@ class FoldedResourceMetrics:
     direct_neuron_instances : int
         Neuron module instances the direct interconnect would unroll (= ``neurons``);
         the count the fold collapses to ``pe_instances``.
-    populations : int
+    populations : int, default=1
         Number of folded populations sharing the one sequencer and the global spike bus.
-    param_rom_bits : int
+    param_rom_bits : int, default=0
         Total per-neuron parameter-ROM storage, in bits, for heterogeneous populations
         (each contributes ``neurons`` × its count of per-neuron-varying parameters × data
         width). Zero for a network whose populations all have uniform parameters (the PE
         bakes them). The parameter-space analogue of ``state_ram_bits``.
-    fan_in_columns : int
+    fan_in_columns : int, default=0
         Source columns of the shared fan-in, summed over all connections. Each has an adder,
         and those of ``shared_multipliers`` a product before it.
-    weight_rom_bits : int
+    weight_rom_bits : int, default=0
         Total weight storage of the shared fan-in, in bits: one data-width word for each
         source column and destination neuron.
     """
@@ -223,10 +223,10 @@ class NetworkCompilationResult:
         Q-format label (e.g. ``"Q8.8"``).
     interconnect : str
         ``"direct"``, ``"aer"``, or ``"folded"`` (the time-multiplexed shared datapath).
-    folded_metrics : FoldedResourceMetrics | None
+    folded_metrics : FoldedResourceMetrics | None, default=None
         Architectural fold resource summary when ``interconnect == "folded"``; ``None``
         for the direct/AER paths.
-    warnings : list[str]
+    warnings : list[str], default=field(default_factory=list)
         Quantisation and compilation warnings.
     scnir_document : SCNIRDocument
         SC-aware metadata document consumed by the compilation artefacts.
@@ -238,7 +238,7 @@ class NetworkCompilationResult:
         Deterministic flattened input-bus layout for external source names.
     scnir_hierarchy_modules : dict[str, str]
         Standalone SC-NIR hierarchy boundary modules keyed by module name.
-    timing : CircuitTiming
+    timing : CircuitTiming, default=field(default_factory=CircuitTiming)
         Steps between an input and its spikes, and the connections that are late.
     """
 

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Real-Time SC Bitstream Oscilloscope + HIL Debugger
@@ -79,15 +79,15 @@ class TransportConfig:
     ----------
     transport_type : TransportType
         The source.
-    port : str
+    port : str, default=""
         Port name for a serial or JTAG link.
-    baud_rate : int
+    baud_rate : int, default=115200
         Serial speed.
-    dma_base_addr : int
+    dma_base_addr : int, default=1073741824
         Base address of a DMA region.
-    dma_length : int
+    dma_length : int, default=4096
         Length of the DMA region in bytes.
-    timeout_ms : int
+    timeout_ms : int, default=100
         Read timeout in milliseconds.
 
     Notes
@@ -117,9 +117,9 @@ class TransportBackend:
     ----------
     config : TransportConfig
         The backend's configuration.
-    is_connected : bool
+    is_connected : bool, default=False
         Whether :meth:`connect` has been called since the last disconnect.
-    bytes_received : int
+    bytes_received : int, default=0
         Bytes produced by simulated reads.
     """
 
@@ -202,9 +202,9 @@ class BitstreamSample:
         Layer of the sample.
     neuron_id : int
         Neuron of the sample.
-    words : numpy.ndarray
+    words : np.ndarray[Any, Any]
         The bitstream packed in 32-bit words.
-    sample_index : int
+    sample_index : int, default=0
         Position of the sample in its session.
     """
 
@@ -256,7 +256,7 @@ class AnalysisWindow:
 
     Attributes
     ----------
-    window_size : int
+    window_size : int, default=64
         Number of most recent samples kept.
     densities, popcounts, effective_bits, timestamps : collections.deque
         The kept samples' values, oldest first; rebuilt with
@@ -381,9 +381,9 @@ class LiveAnalyzer:
 
     Parameters
     ----------
-    num_layers : int
+    num_layers : int, default=1
         Layers whose windows exist from the start.
-    window_size : int
+    window_size : int, default=64
         Window size of those layers.
 
     Attributes
@@ -422,7 +422,7 @@ class LiveAnalyzer:
 
         Returns
         -------
-        dict of str to float
+        Dict[str, float]
             Mean and standard deviation of density, mean entropy measure,
             total popcount, sample count and sample rate; empty for a layer
             without samples.
@@ -457,9 +457,9 @@ class LayerErrorBudget:
         The layer.
     expected_density : float
         The golden model's density.
-    tolerance : float
+    tolerance : float, default=0.05
         Largest accepted absolute difference.
-    history : list of float
+    history : List[float], default=field(default_factory=list)
         Every checked density, never trimmed.
     """
 
@@ -537,11 +537,11 @@ class TriggerCondition:
     ----------
     trigger_type : TriggerType
         What is tested.
-    threshold : float
+    threshold : float, default=0.5
         The density limit of the density triggers.
-    layer_id : int
+    layer_id : int, default=0
         Only samples of this layer are tested.
-    enabled : bool
+    enabled : bool, default=True
         Whether the trigger is tested.
     """
 
@@ -615,7 +615,7 @@ class TriggerEngine:
 
         Returns
         -------
-        list of TriggerEvent
+        List[TriggerEvent]
             The events of this sample, in trigger order.
         """
         fired = []
@@ -674,13 +674,13 @@ class ScopeSession:
         Where samples come from.
     analyzer : LiveAnalyzer
         Where samples are analysed.
-    triggers : TriggerEngine
+    triggers : TriggerEngine, default=field(default_factory=TriggerEngine)
         The capture triggers.
-    error_budgets : dict of int to LayerErrorBudget
+    error_budgets : Dict[int, LayerErrorBudget], default=field(default_factory=dict)
         One budget per tracked layer.
-    is_running : bool
+    is_running : bool, default=False
         Whether the session has started and not stopped.
-    sample_count : int
+    sample_count : int, default=0
         Samples captured.
     """
 
@@ -722,7 +722,7 @@ class ScopeSession:
             The layer.
         expected_density : float
             The golden model's density.
-        tol : float
+        tol : float, default=0.05
             Largest accepted absolute difference.
         """
         self.error_budgets[layer_id] = LayerErrorBudget(layer_id, expected_density, tol)
@@ -737,16 +737,16 @@ class ScopeSession:
 
         Parameters
         ----------
-        layer_id : int
+        layer_id : int, default=0
             Layer to read.
-        neuron_id : int
+        neuron_id : int, default=0
             Neuron recorded with the sample.
-        num_words : int
+        num_words : int, default=8
             32-bit words to read.
 
         Returns
         -------
-        BitstreamSample or None
+        Optional[BitstreamSample]
             The sample; ``None`` when the session is not running or the
             transport read nothing.
         """
@@ -781,12 +781,12 @@ class ScopeSession:
         ----------
         num_layers : int
             Layers 0 to ``num_layers - 1`` are read, each as neuron 0.
-        num_words : int
+        num_words : int, default=8
             32-bit words per sample.
 
         Returns
         -------
-        list of BitstreamSample
+        List[BitstreamSample]
             The samples that were read.
         """
         samples = []
@@ -801,7 +801,7 @@ class ScopeSession:
 
         Returns
         -------
-        dict of str to Any
+        Dict[str, Any]
             Running flag, samples, seconds since the start (still counting
             after a stop), bytes received, kept trigger events and tracked
             layers.
@@ -844,7 +844,7 @@ class ScopeRenderer:
         ----------
         layer_id : int
             The layer.
-        stats : dict of str to float
+        stats : Dict[str, float]
             Its :meth:`LiveAnalyzer.layer_stats`.
 
         Returns

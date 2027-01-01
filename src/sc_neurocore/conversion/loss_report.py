@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Measured source-to-converted conversion loss
@@ -49,13 +49,13 @@ class ConversionLossReport:
         Width of the output both networks produce.
     timesteps : int
         The converted network's timestep budget.
-    input_mode : {'constant', 'poisson'}
+    input_mode : Literal["constant", "poisson"]
         Declared input encoding of the converted network.
     seed : int
         Poisson seed of the first batch; batch ``k`` uses ``(seed + k) mod 2**32``.
     batch_size : int
         Samples per converted-network call.
-    backend : {'numpy', 'rust', 'go', 'mojo', 'julia'}
+    backend : Literal["numpy", "rust", "go", "mojo", "julia"]
         Replay runtime every converted batch executed on.
     source_accuracy : float
         Fraction of samples the source ANN labels correctly.
@@ -75,7 +75,7 @@ class ConversionLossReport:
         Digest of the converted coefficients and replay semantics.
     data_sha256 : str
         Digest of the evaluated inputs, their shape and their labels.
-    numerical_profile : str
+    numerical_profile : str, default="dense-if-f64-sequential-v1"
         Arithmetic profile of the converted replay.
     """
 
@@ -103,7 +103,7 @@ class ConversionLossReport:
 
         Returns
         -------
-        dict
+        dict[str, Any]
             Every attribute under its own name.
         """
         return asdict(self)
@@ -172,7 +172,7 @@ def source_sha256(model: Any) -> str:
 
     Parameters
     ----------
-    model : torch.nn.Module
+    model : Any
         Module whose state is digested in name order.
 
     Returns
@@ -200,9 +200,9 @@ def data_sha256(inputs: npt.NDArray[np.float64], labels: npt.NDArray[np.int64]) 
 
     Parameters
     ----------
-    inputs : ndarray
+    inputs : npt.NDArray[np.float64]
         Float64 samples in their source shape.
-    labels : ndarray
+    labels : npt.NDArray[np.int64]
         Int64 class labels, one per sample.
 
     Returns
@@ -263,26 +263,27 @@ def measure_conversion_loss(
 
     Parameters
     ----------
-    model : torch.nn.Module
+    model : Any
         Source network. It runs under ``no_grad`` in inference mode on the
         device and dtype of its first parameter; every module's training flag
         is restored afterwards.
     snn : ConvertedSNN
         The network converted from ``model``.
-    inputs : array_like
+    inputs : npt.ArrayLike
         ``(samples, *source_shape)`` values in ``[0, 1]``. The converted
         network receives each sample flattened in C order.
-    labels : array_like
+    labels : npt.ArrayLike
         ``(samples,)`` integer classes in ``[0, classes)``.
-    input_mode : {'constant', 'poisson'}
+    input_mode : Literal["constant", "poisson"], default="constant"
         Declared encoding for the converted network.
-    seed : int
+    seed : int, default=42
         Unsigned 32-bit Poisson seed of the first batch.
-    batch_size : int
+    batch_size : int, default=256
         Positive number of samples per call of either network.
-    max_working_bytes : int
+    max_working_bytes : int, default=DEFAULT_WORKING_BYTES
         Numeric buffer budget of each converted-network call.
-    backend : {'auto', 'numpy', 'rust', 'go', 'mojo', 'julia'}
+    backend : ReplayBackend, default="auto"
+        One of "auto", "numpy", "rust", "go", "mojo", "julia".
         Replay runtime. Auto is resolved once, and every batch runs on the
         runtime the report names.
 

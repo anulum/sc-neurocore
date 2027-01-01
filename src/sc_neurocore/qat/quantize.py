@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Quantization-aware training
@@ -68,7 +68,7 @@ class TernaryWeights:
 
     Parameters
     ----------
-    threshold_ratio : float
+    threshold_ratio : float, default=0.7
         Fraction of mean(|w|) below which weights are zeroed.
     """
 
@@ -149,13 +149,16 @@ def quantize_aware_train_step(
     Parameters
     ----------
     layer : QuantizedSNNLayer
-    x : ndarray of shape (n_inputs,)
-    target : ndarray of shape (n_neurons,)
-    lr : float
+    x : np.ndarray[Any, Any]
+        Shape (n_inputs,).
+    target : np.ndarray[Any, Any]
+        Shape (n_neurons,).
+    lr : float, default=0.01
 
     Returns
     -------
-    dict with 'output', 'loss'
+    dict[str, object]
+        The keys ``output`` and ``loss``.
     """
     output = layer.forward(x)
     error = output - target

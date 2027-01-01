@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — User profile: chronotype and session preferences
@@ -143,9 +143,9 @@ class UserProfile:
             Average EVS score over the session.
         peak_evs : float
             Peak EVS score.
-        best_target_hz : float, optional
+        best_target_hz : float | None, default=None
             If the adaptive engine found a better target, adopt it.
-        band_powers : dict, optional
+        band_powers : dict[str, float] | None, default=None
             Updated baseline band powers from this session.
         """
         self.session_count += 1
@@ -206,7 +206,7 @@ class UserProfile:
 
         Parameters
         ----------
-        data:
+        data : dict[str, Any]
             JSON-compatible profile snapshot. Missing fields fall back to the
             same defaults used by the dataclass constructor.
 

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Training and evaluation loops for SNN models
@@ -35,7 +35,7 @@ def build_has_kernels(architecture: str, build: Sequence[str]) -> bool:
     ----------
     architecture : str
         Architecture of the card, for example ``sm_61`` or ``gfx1030``.
-    build : sequence of str
+    build : Sequence[str]
         Architectures of the build, as ``torch.cuda.get_arch_list()`` names them.
 
     Returns
@@ -146,24 +146,24 @@ def train_epoch(
         Network that takes ``(n_timesteps, batch, ...)`` and returns spike counts of shape
         ``(batch, n_classes)`` and a second value, which is not used. It is set to training
         mode and must be on ``device``.
-    loader : DataLoader
+    loader : DataLoader[Any]
         Batches of samples and classes.
     optimizer : torch.optim.Optimizer
         Optimiser of the parameters of ``model``.
     n_timesteps : int
         Number of time steps for which each sample is presented.
-    loss_fn : callable
+    loss_fn : Callable[..., torch.Tensor], default=spike_count_loss
         Function of spike counts and classes that returns the mean loss of the batch.
-    device : str or torch.device
+    device : str | torch.device, default="cpu"
         Device to which each batch is moved.
-    max_grad_norm : float, optional
+    max_grad_norm : float | None, default=None
         Largest norm of all gradients together; they are not clipped if not given.
-    flatten_input : bool
+    flatten_input : bool, default=True
         Whether each sample becomes a vector. A convolutional network needs ``False``.
 
     Returns
     -------
-    tuple of float
+    tuple[float, float]
         Mean loss and share of correct classes over all samples. Each batch is judged
         before its own update.
 
@@ -199,20 +199,20 @@ def evaluate(
     ----------
     model : torch.nn.Module
         Network as for :func:`train_epoch`. It is set to evaluation mode and stays in it.
-    loader : DataLoader
+    loader : DataLoader[Any]
         Batches of samples and classes.
     n_timesteps : int
         Number of time steps for which each sample is presented.
-    loss_fn : callable
+    loss_fn : Callable[..., torch.Tensor], default=spike_count_loss
         Function of spike counts and classes that returns the mean loss of the batch.
-    device : str or torch.device
+    device : str | torch.device, default="cpu"
         Device to which each batch is moved.
-    flatten_input : bool
+    flatten_input : bool, default=True
         Whether each sample becomes a vector. A convolutional network needs ``False``.
 
     Returns
     -------
-    tuple of float
+    tuple[float, float]
         Mean loss and share of correct classes over all samples.
 
     Raises

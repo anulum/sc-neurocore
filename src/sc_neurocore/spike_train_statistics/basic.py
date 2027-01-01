@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Basic spike-train operations: spike times, ISI, rate, count, binning
@@ -58,14 +58,14 @@ def spike_times(binary_train: np.ndarray[Any, Any], dt: float = 0.001) -> np.nda
 
     Parameters
     ----------
-    binary_train : numpy.ndarray
+    binary_train : np.ndarray[Any, Any]
         One entry per time step; a positive entry marks a spike.
     dt : float, default=0.001
         Non-negative time step in seconds.
 
     Returns
     -------
-    numpy.ndarray
+    np.ndarray[Any, Any]
         Index of every spiking step multiplied by ``dt``, in increasing order.
 
     Raises
@@ -85,14 +85,14 @@ def isi(binary_train: np.ndarray[Any, Any], dt: float = 0.001) -> np.ndarray[Any
 
     Parameters
     ----------
-    binary_train : numpy.ndarray
+    binary_train : np.ndarray[Any, Any]
         One entry per time step; a positive entry marks a spike.
     dt : float, default=0.001
         Non-negative time step in seconds.
 
     Returns
     -------
-    numpy.ndarray
+    np.ndarray[Any, Any]
         Differences between consecutive spike times; an empty ``float64``
         array when the train holds fewer than two spikes.
 
@@ -113,7 +113,7 @@ def firing_rate(binary_train: np.ndarray[Any, Any], dt: float = 0.001) -> float:
 
     Parameters
     ----------
-    binary_train : numpy.ndarray
+    binary_train : np.ndarray[Any, Any]
         One entry per time step; each entry is counted as that many spikes.
     dt : float, default=0.001
         Non-negative time step in seconds.
@@ -143,7 +143,7 @@ def spike_count(binary_train: np.ndarray[Any, Any]) -> int:
 
     Parameters
     ----------
-    binary_train : numpy.ndarray
+    binary_train : np.ndarray[Any, Any]
         One entry per time step; each entry is counted as that many spikes.
 
     Returns
@@ -165,14 +165,14 @@ def bin_spike_train(binary_train: np.ndarray[Any, Any], bin_size: int = 10) -> n
 
     Parameters
     ----------
-    binary_train : numpy.ndarray
+    binary_train : np.ndarray[Any, Any]
         One entry per time step; each entry is counted as that many spikes.
     bin_size : int, default=10
         Number of time steps per bin; must be a positive integer.
 
     Returns
     -------
-    numpy.ndarray
+    np.ndarray[Any, Any]
         One count per complete bin; steps after the last complete bin are
         dropped. When the train is shorter than one bin, a single-element
         array holding the count of the whole train.

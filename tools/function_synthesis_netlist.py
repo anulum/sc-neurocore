@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Typed combinational synthesis netlists
@@ -70,7 +70,7 @@ def parameter_integer(parameters: Mapping[str, str], name: str) -> int:
 
     Parameters
     ----------
-    parameters : mapping of str to str
+    parameters : Mapping[str, str]
         Actual parameter strings from the selected cell.
     name : str
         Required binary-valued parameter.
@@ -185,7 +185,7 @@ class Netlist:
 
         Parameters
         ----------
-        path : pathlib.Path
+        path : Path
             Regular, non-symlink Yosys JSON artifact containing function_unit.
 
         Returns
@@ -245,14 +245,14 @@ class Netlist:
 
         Parameters
         ----------
-        widths : mapping of str to int
+        widths : Mapping[str, int]
             All original argument names and their complete declared widths.
         output_width : int
             Complete original result width, including saturated upper bits.
 
         Returns
         -------
-        dict of int to str
+        dict[int, str]
             Independent actual input wires and their canonical original names.
 
         Raises

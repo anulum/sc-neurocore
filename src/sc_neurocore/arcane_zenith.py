@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — ArcaneZenith Cognitive Core
@@ -318,7 +318,7 @@ class ArcaneZenithCognitiveCore:
 
         Returns
         -------
-        dict of str to Any
+        Dict[str, Any]
             The state dict of each rule under ``tau_rule``, ``nov_rule``, ``conf_rule`` and ``lr_rule``.
         """
         return {
@@ -333,7 +333,7 @@ class ArcaneZenithCognitiveCore:
 
         Parameters
         ----------
-        state_dict : dict of str to Any
+        state_dict : Dict[str, Any]
             The state dict of each rule under ``tau_rule``, ``nov_rule``, ``conf_rule`` and ``lr_rule``.
         """
         self.tau_rule.load_state_dict(state_dict["tau_rule"])

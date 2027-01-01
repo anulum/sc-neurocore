@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Native fixed-point hardware baseline for stochastic sweeps
@@ -81,7 +81,7 @@ def _require_exact_scores(
 
     Parameters
     ----------
-    scores : tuple of tuple of int
+    scores : tuple[tuple[int, ...], ...]
         Raw scores read from the registered outputs, one row per input vector.
     workload : DotProductWorkload
         Raw Q8.8 inputs and weights the scores were computed from.

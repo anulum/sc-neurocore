@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Bit-true co-simulation of an emitted dense layer graph
@@ -127,7 +127,7 @@ class UnsupportedDesignError(ValueError):
     ----------
     message : str
         What is unsupported.
-    operations : Sequence[str]
+    operations : Sequence[str], default=()
         The unsupported operation keywords, such as ``sc.lif_step``, if any.
     """
 
@@ -170,7 +170,7 @@ class ScalarFormat:
 
         Returns
         -------
-        dict
+        dict[str, Any]
             ``type``, ``width``, ``fraction`` and ``signed``.
         """
         return {
@@ -205,7 +205,7 @@ class DenseDesign:
         Layout of each input element (``rate``, signed Q8.8).
     weight_format : ScalarFormat
         Layout of each weight element.
-    weight_words : tuple of int
+    weight_words : tuple[int, ...]
         Raw signed weight words in row-major order, ``W[j][i]`` at ``j * n_inputs + i``.
     leak, gain : int
         Raw signed leak and gain words.
@@ -290,7 +290,7 @@ class DenseDesign:
 
         Returns
         -------
-        dict
+        dict[str, Any]
             Geometry, word formats, neuron constants, current range, controller length,
             seeds of every encoder, raw words and encoder thresholds.
         """
@@ -359,7 +359,7 @@ class TraceRow:
         Index of the edge after reset, from zero.
     spikes : int
         The output spike vector, neuron ``j`` at bit ``j``.
-    membranes : tuple of int
+    membranes : tuple[int, ...]
         Signed membrane word of every neuron.
     running : int
         The layer's ``running`` flag.
@@ -378,7 +378,7 @@ class TraceRow:
 
         Returns
         -------
-        dict
+        dict[str, Any]
             ``cycle``, ``spikes``, ``membranes``, ``running`` and ``run_done``.
         """
         return {
@@ -398,21 +398,21 @@ class CosimResult:
     ----------
     design : DenseDesign
         The design the reference was computed for.
-    stimulus : tuple of tuple of int
+    stimulus : tuple[tuple[int, ...], ...]
         Signed Q8.8 input words applied before each edge.
-    reference : tuple of TraceRow
+    reference : tuple[TraceRow, ...]
         Python bit-true trace.
-    rtl : tuple of TraceRow
+    rtl : tuple[TraceRow, ...]
         Trace printed by the simulated RTL.
-    first_difference : int or None
+    first_difference : int | None
         First differing cycle, or ``None`` when the traces are equal.
     testbench : str
         The generated testbench source.
-    primitives : Mapping[str, str]
+    primitives : Mapping[str, str], default=field(default_factory=dict)
         SHA-256 of each packaged primitive source that was simulated.
-    simulator : Mapping[str, str]
+    simulator : Mapping[str, str], default=field(default_factory=dict)
         First version line of ``iverilog`` and ``vvp``.
-    primitive_sources : Mapping[str, bytes]
+    primitive_sources : Mapping[str, bytes], default=field(default_factory=dict, repr=False, compare=False)
         Exact packaged primitive inputs to Icarus, in compile order.
     """
 
@@ -436,7 +436,7 @@ class CosimResult:
 
         Returns
         -------
-        dict
+        dict[str, Any]
             Schema, ``AGREE`` or ``DIFFER``, the number of cycles compared, the first
             differing cycle with both rows, the simulator and the primitive digests.
         """
@@ -635,7 +635,7 @@ def lif_step(v: int, current: int, leak: int, gain: int, width: int) -> tuple[in
 
     Returns
     -------
-    tuple of int
+    tuple[int, int]
         ``(spike, membrane)`` after the edge.
     """
     dv_leak = _wrap(_wrap((_V_REST - v) * leak, 2 * width) >> _FRACTION, width)
@@ -799,12 +799,12 @@ def default_stimulus(design: DenseDesign, cycles: int = 256) -> tuple[tuple[int,
     ----------
     design : DenseDesign
         The design to drive.
-    cycles : int, default 256
+    cycles : int, default=256
         Number of clock edges.
 
     Returns
     -------
-    tuple of tuple of int
+    tuple[tuple[int, ...], ...]
         One word per input for every cycle.
 
     Raises
@@ -842,7 +842,7 @@ def reference_trace(design: DenseDesign, stimulus: Sequence[Sequence[int]]) -> t
 
     Returns
     -------
-    tuple of TraceRow
+    tuple[TraceRow, ...]
         The state after every edge.
 
     Raises
@@ -994,12 +994,12 @@ def run_rtl(
         Signed Q8.8 input words for every cycle.
     work : Path
         Existing directory for the sources and the compiled simulation.
-    timeout_s : float, default 600.0
+    timeout_s : float, default=600.0
         Wall-clock limit for compilation and for the run, each.
 
     Returns
     -------
-    tuple
+    tuple[tuple[TraceRow, ...], str, dict[str, str]]
         The RTL trace, the testbench source and the SHA-256 of each simulated primitive.
 
     Raises
@@ -1054,7 +1054,7 @@ def first_difference(
 
     Returns
     -------
-    int or None
+    int | None
         The first differing or missing cycle, or ``None`` when both hold the same
         ``cycles`` rows.
     """
@@ -1080,11 +1080,11 @@ def cosimulate(
         The design the reference is computed for.
     verilog : str
         The emitted SystemVerilog top level.
-    stimulus : Sequence[Sequence[int]] or None, optional
+    stimulus : Sequence[Sequence[int]] | None, default=None
         Signed Q8.8 input words per cycle; :func:`default_stimulus` when omitted.
-    cycles : int, default 256
+    cycles : int, default=256
         Cycles of the default stimulus.
-    timeout_s : float, default 600.0
+    timeout_s : float, default=600.0
         Wall-clock limit for compilation and for the run, each.
 
     Returns

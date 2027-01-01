@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Per-invocation source graph calibration
@@ -44,14 +44,14 @@ def calibrate_source_nodes(
     ----------
     plan : SourcePlan
         Independent source graph and actual activation metadata.
-    data : Tensor
+    data : torch.Tensor
         Nonempty finite source-format calibration input.
     percentile : float
         Finite percentile in the closed interval zero to one hundred.
 
     Returns
     -------
-    dict of str to float
+    dict[str, float]
         Positive scales indexed by actual activation node name.
 
     Raises

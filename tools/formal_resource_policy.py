@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Explicit formal resource contracts and retry order
@@ -77,9 +77,9 @@ def select_contract(
 
     Parameters
     ----------
-    entry : mapping of str to object
+    entry : Mapping[str, object]
         Trusted, digest-bound index entry. Receipt memory never selects it.
-    review : mapping of str to object
+    review : Mapping[str, object]
         Actual independently reviewed record, checked by the receipt validator.
     receipt_sha256 : str
         Digest of the actual receipt bound by both index and review.
@@ -120,13 +120,13 @@ def next_attempt(attempts: Sequence[tuple[str, str]]) -> str | None:
 
     Parameters
     ----------
-    attempts : sequence of tuple of str and str
+    attempts : Sequence[tuple[str, str]]
         Already validated contract identifiers and actual native outcomes,
         in execution order. This scheduling decision is not a proof verdict.
 
     Returns
     -------
-    str or None
+    str | None
         Required next contract, or no further attempt after PASS or both
         solvers exhausting their admitted resources. The latter still needs
         model-specific non-vacuity, independent review and an indexed

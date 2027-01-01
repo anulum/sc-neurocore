@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — High-level Mojo SIMD kernel runner
@@ -119,7 +119,7 @@ class MojoKernelRunner:
 
         Parameters
         ----------
-        timeout_sec:
+        timeout_sec : int, default=60
             Hard timeout in seconds for the Mojo subprocess.
 
         Returns
@@ -169,7 +169,7 @@ class MojoKernelRunner:
 
         Parameters
         ----------
-        data:
+        data : list[int]
             Packed integer words whose set bits are counted.
 
         Returns
@@ -187,11 +187,11 @@ class MojoKernelRunner:
 
         Parameters
         ----------
-        seed:
+        seed : int
             Non-zero 16-bit LFSR seed.
-        threshold:
+        threshold : int
             Comparator threshold used to generate stochastic bits.
-        bits:
+        bits : int
             Number of output bits to generate.
 
         Returns

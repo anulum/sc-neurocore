@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# © Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — NIR/ONNX → FPGA network compiler
@@ -494,16 +494,17 @@ def build_folded_interconnect(
         Verilog module name for the folded network top.
     qgraph : QuantisedGraph
         Quantised graph accepted by :func:`can_fold`.
-    data_width : int
+    data_width : int, default=16
         Fixed-point word width.
-    fraction : int
+    fraction : int, default=8
         Number of fractional bits in each fixed-point word.
-    random_precision : {"standard", "exact"}
+    random_precision : str, default="standard"
+        One of "standard", "exact".
         Lowering of ``randn()``: the standard unit or the exact 60-bit mode of
         :mod:`sc_neurocore.compiler.exact_normal`.
-    population_module_keys : Sequence[str] | None
+    population_module_keys : Sequence[str] | None, default=None
         Optional pre-planned module keys aligned with ``qgraph.populations``.
-    module_defaults : Mapping[str, Mapping[str, int]] | None
+    module_defaults : Mapping[str, Mapping[str, int]] | None, default=None
         Optional pre-resolved quantised parameter defaults keyed by module key.
 
     Returns

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# © Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — NIR/ONNX → FPGA network compiler
@@ -154,23 +154,23 @@ def build_direct_interconnect(
         Top-level module name.
     qgraph : QuantisedGraph
         Quantised graph.
-    data_width : int
+    data_width : int, default=16
         Fixed-point data width.
-    fraction : int
+    fraction : int, default=8
         Fractional bits for fixed-point multiply downshift.
-    bitstream_length : int
+    bitstream_length : int, default=256
         SC-NIR bitstream length recorded in the generated top module.
-    scnir_stream_count : int
+    scnir_stream_count : int, default=0
         Number of semantic streams recorded in the SC-NIR document.
-    scnir_source_module_count : int
+    scnir_source_module_count : int, default=0
         Number of materialised stochastic source modules.
-    scnir_hierarchy : Sequence[SCNIRHierarchyInstance]
+    scnir_hierarchy : Sequence[SCNIRHierarchyInstance], default=()
         Typed hierarchy boundaries instantiated by the network top.
-    scnir_semantic_hierarchy_stream_ids : frozenset[str]
+    scnir_semantic_hierarchy_stream_ids : frozenset[str], default=frozenset()
         Hierarchy stream identifiers that provide semantic connection weights.
-    population_module_keys : Sequence[str] | None
+    population_module_keys : Sequence[str] | None, default=None
         Optional pre-planned module keys aligned with ``qgraph.populations``.
-    module_defaults : Mapping[str, Mapping[str, int]] | None
+    module_defaults : Mapping[str, Mapping[str, int]] | None, default=None
         Optional pre-resolved quantised parameter defaults keyed by module key.
 
     Returns

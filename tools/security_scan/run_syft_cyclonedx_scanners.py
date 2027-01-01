@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Syft CycloneDX scanner runner
@@ -213,12 +213,12 @@ def run_syft_cyclonedx_scanner(
         Repository root that Syft scans.
     output_dir : Path
         Packet root; the SBOM and the summary are written under its ``security/`` child.
-    run_command : callable, optional
+    run_command : RunCommand, default=subprocess.run
         Process runner used to start Syft.
 
     Returns
     -------
-    dict of str to Any
+    dict[str, Any]
         The summary written to ``security/syft_cyclonedx_summary.json``.
     """
     security_dir = output_dir / "security"
@@ -275,9 +275,9 @@ def main(
 
     Parameters
     ----------
-    argv : list of str, optional
+    argv : list[str] | None, default=None
         Command-line arguments; the process arguments by default.
-    runner : callable, optional
+    runner : Callable[..., dict[str, Any]], default=run_syft_cyclonedx_scanner
         Scanner that produces the summary.
 
     Returns

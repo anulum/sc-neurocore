@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Registry adapter classes for importer modules
@@ -35,12 +35,12 @@ class NeuroMLImporter:
 
         Parameters
         ----------
-        path : str or Path
+        path : str | Path
             Local ``.nml`` or ``.xml`` file containing NeuroML 2 cell elements.
 
         Returns
         -------
-        list of ImportedCell
+        list[ImportedCell]
             Parsed cell definitions ready for SC-NeuroCore neuron creation.
         """
         from sc_neurocore.adapters.neuroml import import_neuroml
@@ -78,9 +78,9 @@ class SONATAImporter:
 
         Parameters
         ----------
-        nodes_path : str or Path
+        nodes_path : str | Path
             Path to a SONATA ``nodes.h5`` file.
-        edges_path : str or Path, optional
+        edges_path : str | Path | None, default=None
             Optional path to a SONATA ``edges.h5`` file.
 
         Returns
@@ -106,7 +106,7 @@ class SpikeInterfaceImporter:
 
         Parameters
         ----------
-        spike_times : dict[int, np.ndarray]
+        spike_times : dict[int, np.ndarray[Any, Any]]
             Mapping from unit identifier to spike times in milliseconds.
         duration_ms : float
             Recording duration in milliseconds.
@@ -115,7 +115,7 @@ class SpikeInterfaceImporter:
 
         Returns
         -------
-        np.ndarray
+        np.ndarray[Any, Any]
             Binary matrix shaped ``(n_units, n_bins)`` with dtype ``uint8``.
         """
         from sc_neurocore.adapters.spikeinterface import spike_trains_to_bitstreams
@@ -132,7 +132,7 @@ class SpikeInterfaceImporter:
 
         Parameters
         ----------
-        spike_times : dict[int, np.ndarray]
+        spike_times : dict[int, np.ndarray[Any, Any]]
             Mapping from unit identifier to spike times in milliseconds.
         duration_ms : float
             Recording duration in milliseconds.
@@ -141,7 +141,7 @@ class SpikeInterfaceImporter:
 
         Returns
         -------
-        np.ndarray
+        np.ndarray[Any, Any]
             Floating-point array shaped ``(n_timesteps, n_units)``.
         """
         from sc_neurocore.adapters.spikeinterface import spike_trains_to_population_input
@@ -158,7 +158,7 @@ class SpikeInterfaceImporter:
 
         Parameters
         ----------
-        spike_times : dict[int, np.ndarray]
+        spike_times : dict[int, np.ndarray[Any, Any]]
             Mapping from unit identifier to spike times in milliseconds.
         duration_ms : float
             Recording duration in milliseconds.
@@ -167,7 +167,7 @@ class SpikeInterfaceImporter:
 
         Returns
         -------
-        np.ndarray
+        np.ndarray[Any, Any]
             Probability vector shaped ``(n_units,)`` and bounded in ``[0, 1]``.
         """
         from sc_neurocore.adapters.spikeinterface import firing_rates_to_sc_probs

@@ -1,16 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — CollectiveFields -- chemical, emotional, and symbolic
 
-from __future__ import annotations
-from typing import Any
-
-"""
-CollectiveFields -- chemical, emotional, and symbolic field layers.
+"""Chemical, emotional and symbolic field layers of a swarm.
 
 Chemical field uses 2-D Laplacian diffusion with a manual 3x3 kernel
 (no scipy dependency).  Emotional fields are per-agent 8-D vectors
@@ -18,6 +14,8 @@ synchronised via mean-field coupling.  Symbolic fields carry a 2-channel
 grid for abstract signalling.
 """
 
+from __future__ import annotations
+from typing import Any
 
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -57,11 +55,13 @@ def _apply_laplacian(field: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
 
     Parameters
     ----------
-    field : ndarray, shape (H, W)
+    field : np.ndarray[Any, Any]
+        Shape (H, W).
 
     Returns
     -------
-    lap : ndarray, shape (H, W)
+    lap : np.ndarray[Any, Any]
+        Shape (H, W).
     """
     H, W = field.shape
     lap = np.zeros_like(field)
@@ -91,11 +91,11 @@ class CollectiveFields:
     ----------
     cfg : FieldConfig
         Field configuration.
-    env_width : float
+    env_width : float, default=100.0
         Physical width of the environment (for coordinate mapping).
-    env_height : float
+    env_height : float, default=100.0
         Physical height of the environment.
-    n_agents : int
+    n_agents : int, default=20
         Number of agents (for emotional field sizing).
     """
 

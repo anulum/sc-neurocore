@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Brain-Computer Interface signal encoder
 
-"""Encode continuous neural signals (EEG, LFP, intracortical) into
-spike trains and stochastic bitstreams for SC processing.
+"""Encode neural signals as spike trains and stochastic bitstreams.
+
+The signals are continuous recordings such as EEG, LFP and intracortical ones.
 
 Uses framework-native encoding (seeded RNG for reproducibility, Sobol
 quasi-random for low-discrepancy encoding). Supports windowed encoding
@@ -55,15 +56,17 @@ class BCIEncoder:
 
         Parameters
         ----------
-        signal : ndarray of shape (n_channels,) or (n_channels, n_samples)
+        signal : np.ndarray[Any, Any]
+            Shape (n_channels,) or (n_channels, n_samples).
             Continuous neural signal. Multi-sample input is averaged
             per channel to get firing probabilities.
-        T : int
+        T : int, default=20
             Number of output timesteps per window.
 
         Returns
         -------
-        ndarray of shape (T, n_channels), int8 binary
+        np.ndarray[Any, Any]
+            Shape (T, n_channels), int8 binary.
         """
         if signal.ndim > 1:
             probs = signal.mean(axis=1)
@@ -78,12 +81,14 @@ class BCIEncoder:
 
         Parameters
         ----------
-        signal : ndarray of shape (n_channels, total_samples)
+        signal : np.ndarray[Any, Any]
+            Shape (n_channels, total_samples).
             Full recording. Split into windows of window_ms duration.
 
         Returns
         -------
-        ndarray of shape (total_T, n_channels), int8 binary
+        np.ndarray[Any, Any]
+            Shape (total_T, n_channels), int8 binary.
         """
         samples_per_window = max(1, int(self.sampling_rate * self.window_ms / 1000))
         n_windows = signal.shape[1] // samples_per_window

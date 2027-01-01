@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Exact npm advisory exceptions for development-only packages without a released fix
@@ -126,7 +126,7 @@ def released_fixes(document: bytes, vulnerable_range: str) -> list[str]:
 
     Returns
     -------
-    list of str
+    list[str]
         Final releases outside the range; prereleases are not installable fixes.
 
     Raises
@@ -158,7 +158,7 @@ def load_npm_exceptions(raw: bytes, today: date) -> tuple[dict[str, str], ...]:
 
     Returns
     -------
-    tuple of dict
+    tuple[dict[str, str], ...]
         Validated records keyed by lock, package, version and advisory.
 
     Raises
@@ -262,7 +262,7 @@ def _record_evidence(
 
     Returns
     -------
-    tuple of bool and dict
+    tuple[bool, dict[str, Any]]
         Whether every installation is the recorded development-only version while the
         registry lists no fix, and the installations and released fixes found.
     """
@@ -302,16 +302,16 @@ def npm_lock_decision(
         Audited lock path within the checkout.
     lock_raw : bytes
         The lock bytes the audit validated and submitted.
-    payload : dict
+    payload : dict[str, Any]
         npm audit report already validated by ``npm_report_passed``.
-    read : callable, optional
+    read : ReadUrl, default=read_url
         Reader of the npm registry document, bounded by a byte limit.
-    today : date, optional
+    today : date | None, default=None
         UTC date for the review window; the current one by default.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         Accepted and blocked advisories, unused records and the blocking result.
 
     Raises
@@ -399,9 +399,9 @@ def npm_audit_passed(
         JSON report returned by npm audit.
     directory : Path
         Packet directory that receives the exception decision when findings exist.
-    read : callable, optional
+    read : ReadUrl, default=read_url
         Reader of the npm registry document, bounded by a byte limit.
-    today : date, optional
+    today : date | None, default=None
         UTC date for the review window; the current one by default.
 
     Returns
@@ -472,16 +472,16 @@ def osv_npm_decision(
     ----------
     repo_root : Path
         Checkout containing the reviewed exception table and the scanned locks.
-    report : dict
+    report : dict[str, Any]
         OSV-Scanner JSON report whose ``results`` list was validated by the runner.
-    read : callable, optional
+    read : ReadUrl, default=read_url
         Reader of the npm registry document, bounded by a byte limit.
-    today : date, optional
+    today : date | None, default=None
         UTC date for the review window; the current one by default.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         Accepted and blocked vulnerabilities and the blocking result. Every finding
         outside an npm lock record, or whose record does not hold, is blocked, and so
         is every result, package or vulnerability entry the decision cannot read.

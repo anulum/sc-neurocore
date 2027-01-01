@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Relative-interpreter wheel installation destination
@@ -38,7 +38,7 @@ class RelocatableWheelDestination(SchemeDictionaryDestination):
 
     Attributes
     ----------
-    shared_payloads : mapping of pathlib.Path to SharedWheelPayload
+    shared_payloads : Mapping[Path, SharedWheelPayload], default=field(default_factory=dict)
         Original identical library ownership derived from the complete selected
         closure. Sharing is confined to files created by this destination instance;
         it never grants permission to overwrite an existing file.
@@ -58,14 +58,15 @@ class RelocatableWheelDestination(SchemeDictionaryDestination):
         ----------
         scheme, path : str
             Standard installation scheme and original relative member path.
-        stream : binary stream
+        stream : BinaryIO
+            Binary stream.
             Original payload, or the declared transformed script bytes.
         is_executable : bool
             Original executable declaration.
 
         Returns
         -------
-        installer.records.RecordEntry
+        RecordEntry
             Actual bytes for this owner's normal installed RECORD. An identical
             shared file remains on the inode created by this destination.
 
@@ -137,12 +138,12 @@ class RelocatableWheelDestination(SchemeDictionaryDestination):
         ----------
         name, module, attr : str
             Original wheel entry-point name, module and callable attribute.
-        section : str
+        section : Literal["console", "gui"]
             Wheel entry-point kind, either console or GUI.
 
         Returns
         -------
-        installer.records.RecordEntry
+        RecordEntry
             Actual generated launcher path, hash and length for final RECORD.
 
         Raises
@@ -168,18 +169,19 @@ class RelocatableWheelDestination(SchemeDictionaryDestination):
 
         Parameters
         ----------
-        scheme : str
+        scheme : Scheme
             Standard wheel installation scheme.
-        path : str or pathlib.Path
+        path : str | os.PathLike[str]
             Wheel destination relative to that scheme.
-        stream : binary stream
+        stream : BinaryIO
+            Binary stream.
             Original wheel member bytes.
         is_executable : bool
             Original executable declaration, retained for ordinary payloads.
 
         Returns
         -------
-        installer.records.RecordEntry
+        RecordEntry
             Actual installed bytes for the standard installer's RECORD writer.
 
         Raises

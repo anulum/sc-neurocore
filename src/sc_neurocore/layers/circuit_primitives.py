@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Neural circuit primitives (lateral inhibition, WTA)
@@ -61,12 +61,12 @@ class LateralInhibition:
 
         Parameters
         ----------
-        rates : np.ndarray
+        rates : np.ndarray[Any, Any]
             Input firing rates or probabilities with shape ``(n_neurons,)``.
 
         Returns
         -------
-        np.ndarray
+        np.ndarray[Any, Any]
             Inhibited firing rates with shape ``(n_neurons,)``, clipped to
             ``[0, inf)``.
         """
@@ -94,12 +94,12 @@ class WinnerTakeAll:
 
         Parameters
         ----------
-        rates : np.ndarray
+        rates : np.ndarray[Any, Any]
             Input firing rates with shape ``(n_neurons,)``.
 
         Returns
         -------
-        np.ndarray
+        np.ndarray[Any, Any]
             Output with shape ``(n_neurons,)``; only the top-k values survive
             and the rest are zero.
         """

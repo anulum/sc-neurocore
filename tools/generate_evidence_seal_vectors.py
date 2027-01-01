@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Random-double corpus for the cross-runtime evidence seal
@@ -63,14 +63,14 @@ def random_doubles(*, seed: int = CORPUS_SEED, count: int = CORPUS_SIZE) -> list
 
     Parameters
     ----------
-    seed : int, optional
+    seed : int, default=CORPUS_SEED
         Seed of the draw, so the corpus is reproducible.
-    count : int, optional
+    count : int, default=CORPUS_SIZE
         How many finite doubles to return.
 
     Returns
     -------
-    list of float
+    list[float]
         Finite doubles across the whole exponent range, including subnormals
         and negative zero, which a draw over magnitudes would rarely reach.
     """

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — The documentation ratchet's baseline compiler is installed before it runs
@@ -58,12 +58,12 @@ def revision_pin(root: Path, revision: str, manifest: str = MANIFEST) -> Toolcha
         Repository root.
     revision : str
         Commit whose pin is read.
-    manifest : str, default MANIFEST
+    manifest : str, default=MANIFEST
         Repository-relative ``Cargo.toml`` of the measured crate.
 
     Returns
     -------
-    ToolchainPin or None
+    ToolchainPin | None
         The revision's nearest pin; ``None`` when it pins none.
     """
     names = set(
@@ -94,7 +94,7 @@ def install_command(channel: str) -> list[str]:
 
     Returns
     -------
-    list of str
+    list[str]
         A minimal-profile install that leaves rustup itself and the default alone.
     """
     return ["rustup", "toolchain", "install", channel, "--profile", "minimal", "--no-self-update"]
@@ -110,11 +110,11 @@ def main(
 
     Parameters
     ----------
-    argv : sequence of str or None
+    argv : Sequence[str] | None, default=None
         Command-line arguments; ``None`` reads ``sys.argv``.
-    environment : mapping of str to str or None
+    environment : Mapping[str, str] | None, default=None
         Environment that selects the baseline; ``None`` uses ``os.environ``.
-    run : callable or None
+    run : Callable[[list[str]], int] | None, default=None
         Runs a command and returns its exit status; ``None`` runs it as a process.
 
     Returns

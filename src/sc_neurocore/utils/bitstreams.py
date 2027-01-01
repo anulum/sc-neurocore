@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Bitstream encoders and sliding-window probability estimation
@@ -65,12 +65,12 @@ def generate_bernoulli_bitstream(
         Probability of 1 (unipolar encoding, ``0 <= p <= 1``).
     length : int
         Number of bits in the stream.
-    rng : RNG, optional
+    rng : Optional[RNG], default=None
         RNG instance. If None, a fresh RNG is created.
 
     Returns
     -------
-    numpy.ndarray
+    np.ndarray[Any, Any]
         Array of shape ``(length,)`` with ``dtype=uint8`` and values in ``{0, 1}``.
 
     Raises
@@ -105,12 +105,12 @@ def generate_sobol_bitstream(
         Target probability in ``[0, 1]``.
     length : int
         Length of the bitstream.
-    seed : int, optional
+    seed : Optional[int], default=None
         Seed for the Sobol engine.
 
     Returns
     -------
-    numpy.ndarray
+    np.ndarray[Any, Any]
         Array of shape ``(length,)`` with ``dtype=uint8`` and values in ``{0, 1}``.
 
     Raises
@@ -139,7 +139,7 @@ def bitstream_to_probability(bitstream: np.ndarray[Any, Any]) -> float:
 
     Parameters
     ----------
-    bitstream : numpy.ndarray
+    bitstream : np.ndarray[Any, Any]
         Non-empty finite binary stream.
 
     Returns
@@ -172,12 +172,12 @@ def generate_bipolar_bitstream(
         Bipolar value in ``[-1, 1]``.
     length : int
         Number of bits in the stream.
-    rng : RNG, optional
+    rng : Optional[RNG], default=None
         RNG instance.
 
     Returns
     -------
-    numpy.ndarray
+    np.ndarray[Any, Any]
         Array of shape ``(length,)`` with ``dtype=uint8``.
 
     Raises
@@ -198,7 +198,7 @@ def bipolar_to_value(bitstream: np.ndarray[Any, Any]) -> float:
 
     Parameters
     ----------
-    bitstream : numpy.ndarray
+    bitstream : np.ndarray[Any, Any]
         Non-empty finite binary stream.
 
     Returns
@@ -364,7 +364,7 @@ def adaptive_length(
         Maximum acceptable absolute error (strictly positive).
     confidence : float, default=0.95
         Confidence level in ``(0, 1)``, used by ``"hoeffding"`` and ``"chebyshev"``.
-    method : str, default='hoeffding'
+    method : str, default="hoeffding"
         Bound type: ``"hoeffding"``, ``"chebyshev"``, or ``"variance"``.
     min_length : int, default=64
         Minimum returned length.
@@ -444,15 +444,15 @@ def sc_divide(
 
     Parameters
     ----------
-    numerator : numpy.ndarray
+    numerator : np.ndarray[Any, Any]
         Bitstream (``uint8``, ``{0, 1}``) of length ``L``.
-    denominator : numpy.ndarray
+    denominator : np.ndarray[Any, Any]
         Bitstream (``uint8``, ``{0, 1}``) of length ``L``, generated from the same
         random sequence as ``numerator`` with higher or equal density.
 
     Returns
     -------
-    numpy.ndarray
+    np.ndarray[Any, Any]
         Quotient bitstream of length ``L``.
 
     Raises
@@ -545,7 +545,7 @@ class BitstreamEncoder:
 
         Returns
         -------
-        numpy.ndarray
+        np.ndarray[Any, Any]
             Binary ``uint8`` bitstream of shape ``(length,)``.
 
         Raises
@@ -575,7 +575,7 @@ class BitstreamEncoder:
 
         Parameters
         ----------
-        bitstream : numpy.ndarray
+        bitstream : np.ndarray[Any, Any]
             Non-empty finite binary stream.
 
         Returns
@@ -632,7 +632,7 @@ class BitstreamAverager:
 
         Parameters
         ----------
-        bit : int or SupportsInt
+        bit : SupportsInt
             A zero or one sample, including NumPy integer scalars.
 
         Raises

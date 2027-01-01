@@ -218,12 +218,12 @@ def build_architecture_map(
     ----------
     repo : Path
         Repository root.
-    config : CapabilityManifestConfig, optional
+    config : CapabilityManifestConfig | None, default=None
         Loaded configuration; defaults are loaded when omitted.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         The ``architecture_map`` block.
 
     Raises
@@ -441,11 +441,11 @@ def bind_document_counts(text: str, counts: dict[str, int], *, source: str) -> s
 
     Parameters
     ----------
-    text:
+    text : str
         A documentation page.
-    counts:
+    counts : dict[str, int]
         The manifest's ``counts``.
-    source:
+    source : str
         The page's repository path, named when a binding is refused.
 
     Raises
@@ -468,7 +468,7 @@ def stale_document_counts(repo: Path, manifest: dict[str, Any]) -> list[tuple[Pa
 
     Returns
     -------
-    list of tuple
+    list[tuple[Path, str]]
         The page and its text with current counts, for every page that changes.
     """
     stale: list[tuple[Path, str]] = []
@@ -817,7 +817,7 @@ def main(argv: Iterable[str] | None = None) -> int:
 
     Parameters
     ----------
-    argv : iterable of str, optional
+    argv : Iterable[str] | None, default=None
         CLI arguments; the process arguments are used when omitted.
 
     Returns

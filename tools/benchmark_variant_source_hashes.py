@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — benchmark variant source digests
@@ -40,7 +40,7 @@ def variant_revision(variant: Mapping[str, Any]) -> str | None:
 
     Parameters
     ----------
-    variant : Mapping
+    variant : Mapping[str, Any]
         One entry of a record's ``variants``.
     """
     for field in ("git_head", "source_ref"):
@@ -66,17 +66,17 @@ def variant_source_hash_failures(
         The benchmark record.
     repo_root : Path
         The repository root.
-    record_commit : str or None
+    record_commit : str | None
         The commit that wrote the record, where a dirty variant is checked; ``None`` under the ``worktree`` policy,
         where a dirty variant is compared with the files on disk.
-    git_bytes : callable
+    git_bytes : Callable[..., bytes | None]
         Runs ``git -C repo_root <args>`` and returns its output, or ``None`` when it fails.
-    safe_path : callable
+    safe_path : Callable[[str], bool]
         Whether a source path is a plain path inside the repository.
 
     Returns
     -------
-    list of tuple of (str, str)
+    list[tuple[str, str]]
         Each failure's reason and its place in the record, in order.
     """
     variants = payload.get("variants") if isinstance(payload, dict) else None
@@ -120,9 +120,9 @@ def _resolve(
     ----------
     repo_root : Path
         The repository root.
-    name : str or None
+    name : str | None
         A revision name, full or abbreviated.
-    git_bytes : callable
+    git_bytes : Callable[..., bytes | None]
         The Git runner.
     """
     if name is None:
@@ -142,11 +142,11 @@ def _source_bytes(
     ----------
     repo_root : Path
         The repository root.
-    revision : str or None
+    revision : str | None
         The commit to read, or ``None`` for the working files.
     path : str
         The source path, relative to the root.
-    git_bytes : callable
+    git_bytes : Callable[..., bytes | None]
         The Git runner.
     """
     if revision is not None:

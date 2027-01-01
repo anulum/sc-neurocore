@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Exact bounded integer word identities
@@ -36,9 +36,9 @@ class ExactWordPolynomials:
 
         Parameters
         ----------
-        maximum_terms : int, optional
+        maximum_terms : int, default=100000
             Maximum terms in one expression, between one and 100000.
-        observer : callable or None, optional
+        observer : Callable[[str, int], None] | None, default=None
             Receive each completed operation's name and result cardinality.
             It may refuse an exhausted enclosing deadline; it never receives
             mutable expressions or changes their mathematical interpretation.
@@ -317,7 +317,7 @@ class WordProofWork:
 
         Parameters
         ----------
-        retained : mapping of str to object
+        retained : Mapping[str, object]
             Original producer or reader operation counts and measured elapsed time.
 
         Returns

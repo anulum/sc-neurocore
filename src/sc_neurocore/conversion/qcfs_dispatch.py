@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Public torch-free QCFS evaluation with runtime selection
@@ -48,14 +48,15 @@ def select_qcfs_native(backend: QCFSBackend) -> QCFSNativeAPI | None:
 
     Parameters
     ----------
-    backend : {'auto', 'numpy', 'rust', 'go', 'mojo', 'julia'}
+    backend : QCFSBackend
+        One of "auto", "numpy", "rust", "go", "mojo", "julia".
         Auto takes the first configured provider of ``QCFS_AUTO_ORDER`` (Mojo,
         Rust, Go, Julia) and otherwise NumPy. An explicit native backend
         requires its configuration; explicit NumPy never reads any.
 
     Returns
     -------
-    QCFSNativeAPI or None
+    QCFSNativeAPI | None
         Loaded provider, or None for NumPy.
 
     Raises
@@ -99,18 +100,19 @@ def qcfs_forward(
 
     Parameters
     ----------
-    x : array_like
+    x : npt.ArrayLike
         Real activations of any shape.
-    steps : int
+    steps : int, default=8
         Simulation steps, ``1 <= steps <= 2**32 - 1``.
-    theta : float
+    theta : float, default=1.0
         Finite positive firing threshold.
-    backend : {'auto', 'numpy', 'rust', 'go', 'mojo', 'julia'}
+    backend : QCFSBackend, default="auto"
+        One of "auto", "numpy", "rust", "go", "mojo", "julia".
         Runtime selection; see ``select_qcfs_native``.
 
     Returns
     -------
-    numpy.ndarray
+    FloatArray
         float64 ``floor(clip(x * T / theta + 0.5, 0, T)) * theta / T`` with the
         shape of ``x``; infinities saturate and NaN stays NaN.
 
@@ -149,16 +151,17 @@ def qcfs_backward(
     ----------
     x, upstream : array_like
         Real activations and upstream gradients of one shape.
-    steps : int
+    steps : int, default=8
         Simulation steps, ``1 <= steps <= 2**32 - 1``.
-    theta : float
+    theta : float, default=1.0
         Finite positive firing threshold.
-    backend : {'auto', 'numpy', 'rust', 'go', 'mojo', 'julia'}
+    backend : QCFSBackend, default="auto"
+        One of "auto", "numpy", "rust", "go", "mojo", "julia".
         Runtime selection; see ``select_qcfs_native``.
 
     Returns
     -------
-    tuple of numpy.ndarray
+    tuple[FloatArray, FloatArray]
         Input derivative and each element's threshold derivative, as
         ``QCFSActivation`` autograd yields for a one-element batch; summing the
         second array gives a shared threshold's gradient up to summation order.

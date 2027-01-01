@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Stochastic-computing synapse using bitstreams
@@ -83,12 +83,12 @@ class BitstreamSynapse:
 
         Parameters
         ----------
-        pre_bits : np.ndarray
+        pre_bits : np.ndarray[Any, Any]
             Bitstream of shape (length,) with values {0,1}.
 
         Returns
         -------
-        np.ndarray
+        np.ndarray[Any, Any]
             Post-synaptic bitstream of shape (length,).
         """
         if not isinstance(pre_bits, np.ndarray):

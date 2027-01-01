@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Network topology analysis
@@ -56,11 +56,12 @@ class TopologyAnalyzer:
 
     Parameters
     ----------
-    adjacency : ndarray of shape (N, N)
+    adjacency : np.ndarray[Any, Any]
+        Shape (N, N).
         Binary adjacency matrix or weight matrix (nonzero = edge).
-    directed : bool
+    directed : bool, default=False
         If True, treat as directed graph.
-    n_path_samples : int
+    n_path_samples : int, default=100
         Maximum number of source nodes used by ``_avg_path_length``.
         For ``N <= n_path_samples`` the result is the true all-pairs
         average; for larger graphs it is a sample mean over the first
@@ -133,7 +134,7 @@ class TopologyAnalyzer:
 
         Parameters
         ----------
-        communities : list[int] or None
+        communities : list[int] | None, default=None
             Optional per-node community label. Length must equal
             ``self.N``. If None, connected components are used.
 

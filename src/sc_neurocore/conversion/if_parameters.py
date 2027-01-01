@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Dense IF parameter snapshots and coupled shape validation
@@ -38,14 +38,14 @@ def real_array(values: npt.ArrayLike, name: str) -> FloatArray:
 
     Parameters
     ----------
-    values : array_like
+    values : npt.ArrayLike
         Boolean, integer or floating input data.
     name : str
         Parameter name included in refusal messages.
 
     Returns
     -------
-    ndarray
+    FloatArray
         Finite, owned float64 values in C order.
 
     Raises
@@ -80,21 +80,22 @@ def parameter_snapshot(
 
     Parameters
     ----------
-    weights : sequence of array_like
+    weights : Sequence[npt.ArrayLike]
         Output-by-input weight matrices, connected in sequence.
-    biases : sequence of array_like or None
+    biases : Sequence[npt.ArrayLike | None]
         Per-step output currents, one per layer; None denotes absent bias.
-    thresholds : sequence of float
+    thresholds : Sequence[float]
         Positive finite IF thresholds, one per layer.
     initial_membrane_fraction : float
         Finite default membrane offset in threshold units.
-    output_mode : {'spikes', 'linear'}
+    output_mode : OutputMode
+        One of "spikes", "linear".
         Final IF spike count or integrated linear readout.
 
-    max_working_bytes : int
+    max_working_bytes : int, default=DEFAULT_WORKING_BYTES
         Numeric buffer budget checked before owned coefficient copies.
 
-    layer_membrane_fractions : sequence of float, optional
+    layer_membrane_fractions : Sequence[float] | None, default=None
         Per-layer preloads; None repeats the global membrane fraction.
 
     Returns

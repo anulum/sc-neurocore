@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SCPN L6 Planetary-Biospheric Adapter (JAX Implementation)
@@ -69,10 +69,10 @@ class L6_PlanetaryAdapter(BaseStochasticAdapter):
 
         Parameters
         ----------
-        params:
+        params : Optional[L6_HolonomicParameters], default=None
             Optional Gaia-field configuration. Defaults keep the historical
             100-region, 1024-bitstream contract.
-        seed:
+        seed : int, default=46
             Random seed forwarded to the JAX or NumPy compatibility RNG.
 
         Raises
@@ -96,7 +96,7 @@ class L6_PlanetaryAdapter(BaseStochasticAdapter):
 
         Parameters
         ----------
-        domain_state:
+        domain_state : Any
             Reserved adapter payload for interface compatibility. Layer 6 uses
             its internal regional coherence state for encoding.
 
@@ -126,26 +126,26 @@ class L6_PlanetaryAdapter(BaseStochasticAdapter):
 
         Parameters
         ----------
-        phi:
+        phi : jnp.ndarray
             Current planetary field potential.
-        sync_inputs:
+        sync_inputs : jnp.ndarray
             Bounded regional synchronisation drive.
-        alpha:
+        alpha : float
             Gaia coupling strength.
-        freq:
+        freq : float
             Schumann resonance frequency.
-        q_factor:
+        q_factor : float
             Resonance quality factor controlling coherent gain.
-        p_percolation:
+        p_percolation : float
             Critical percolation threshold.
-        t:
+        t : float
             Simulation time after the current step increment.
-        dt:
+        dt : float
             Positive finite simulation timestep.
 
         Returns
         -------
-        tuple[jnp.ndarray, jnp.ndarray]
+        Tuple[jnp.ndarray, jnp.ndarray]
             Updated field potential and regional coherence vectors.
         """
         bounded_sync = jnp.clip(sync_inputs, 0.0, 1.0)
@@ -217,9 +217,9 @@ class L6_PlanetaryAdapter(BaseStochasticAdapter):
 
         Parameters
         ----------
-        dt:
+        dt : float
             Positive finite simulation timestep.
-        inputs:
+        inputs : Optional[jnp.ndarray], default=None
             Optional ``(N, bitstream_length)`` upstream organismal output. If
             ``N`` differs from ``n_regions``, the mean regional drive is
             broadcast across all configured regions.
@@ -258,12 +258,12 @@ class L6_PlanetaryAdapter(BaseStochasticAdapter):
 
         Parameters
         ----------
-        bitstreams:
+        bitstreams : jnp.ndarray
             Regional stochastic bitstream matrix.
 
         Returns
         -------
-        dict[str, float]
+        Dict[str, float]
             Telemetry dictionary containing ``global_coherence_index``.
         """
         return {"global_coherence_index": float(jnp.mean(bitstreams.astype(jnp.float32)))}
@@ -273,7 +273,7 @@ class L6_PlanetaryAdapter(BaseStochasticAdapter):
 
         Returns
         -------
-        dict[str, float]
+        Dict[str, float]
             Current Gaia potential, percolation index, and Schumann phase.
         """
         return {

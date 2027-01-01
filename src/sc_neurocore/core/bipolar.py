@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Bipolar stochastic computing primitives
@@ -110,14 +110,18 @@ def bipolar_mac(
 
     Parameters
     ----------
-    inputs : (N,) float array, values in [-1, 1]
-    weights : (M, N) float array, values in [-1, 1]
-    L : int, bitstream length
-    seed : int
+    inputs : np.ndarray[Any, Any]
+        Shape (N,), values in [-1, 1].
+    weights : np.ndarray[Any, Any]
+        Shape (M, N), values in [-1, 1].
+    L : int
+        Length of the bitstreams.
+    seed : int, default=42
 
     Returns
     -------
-    (M,) float array, dot product results (sum of N bipolar products)
+    FloatArray
+        Shape (M,), the dot products, each a sum of N bipolar products.
     """
     _validate_bitstream_length(L)
     inputs = _as_float_array(inputs, "inputs")
@@ -167,15 +171,21 @@ def bipolar_sc_layer(
 
     Parameters
     ----------
-    inputs : (N,) float, normalised to [-1, 1]
-    weights : (M, N) float, normalised to [-1, 1]
-    bias : (M,) float or None
-    L : bitstream length
-    activation : "relu", "none", or "tanh"
+    inputs : np.ndarray[Any, Any]
+        Shape (N,), normalised to [-1, 1].
+    weights : np.ndarray[Any, Any]
+        Shape (M, N), normalised to [-1, 1].
+    bias : np.ndarray[Any, Any] | None
+        Shape (M,) or None.
+    L : int
+        Length of the bitstreams.
+    activation : str, default="relu"
+        One of "relu", "none", "tanh".
 
     Returns
     -------
-    (M,) float, layer output in [-1, 1]
+    FloatArray
+        Shape (M,), the output of the layer in [-1, 1].
     """
     if activation not in {"relu", "none", "tanh"}:
         raise ValueError("activation must be 'relu', 'none', or 'tanh'")

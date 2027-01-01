@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Function synthesis cases and measured resource records
@@ -86,7 +86,7 @@ def synthesis_cases() -> tuple[SynthesisCase, ...]:
 
     Returns
     -------
-    tuple of SynthesisCase
+    tuple[SynthesisCase, ...]
         Both lowerings for every canonical function at all six report formats.
         Membership does not establish that a measurement or proof has run.
 
@@ -161,7 +161,7 @@ class SynthesisResources:
 
         Returns
         -------
-        dict of str to object
+        dict[str, object]
             Mapped cell counts and remaining Yosys memory bits. Logical source
             table bits are recorded separately by the caller.
 
@@ -195,7 +195,7 @@ def read_synthesis_resources(path: Path) -> SynthesisResources:
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         Statistics for a mapped function_unit top module.
 
     Returns

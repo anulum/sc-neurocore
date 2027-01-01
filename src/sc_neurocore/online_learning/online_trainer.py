@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Online LIF layer and generic online trainer
@@ -80,7 +80,8 @@ class OnlineLIFLayer:
 
         Parameters
         ----------
-        signal : ndarray of shape (n_neurons,)
+        signal : np.ndarray[Any, Any]
+            Shape (n_neurons,).
             Per-neuron learning signal (e.g., error backprojected from output).
         """
         dW = np.outer(signal, np.ones(self.n_inputs)) * self._trace
@@ -133,12 +134,15 @@ class OnlineTrainer:
 
         Parameters
         ----------
-        x : ndarray of shape (n_input,)
-        target : ndarray of shape (n_output,), optional
+        x : np.ndarray[Any, Any]
+            Shape (n_input,).
+        target : np.ndarray[Any, Any] | None, default=None
+            Shape (n_output,).
 
         Returns
         -------
-        dict with 'output' (final layer spikes) and optionally 'loss'
+        dict[str, Any]
+            ``output``, the spikes of the last layer, and ``loss`` when a target is given.
         """
         h = x
         for layer in self.layers:

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Rust security scanner runner
@@ -127,12 +127,12 @@ def run_rust_scanners(
         Checkout containing the committed Rust graph and licence policy.
     output_dir : Path
         Packet root receiving both scanner reports and their summary.
-    run_command : callable
+    run_command : RunCommand, default=subprocess.run
         Process executor; the default runs the installed Cargo subcommands.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         Actual exit statuses, report paths and combined pass status.
 
     Raises
@@ -204,9 +204,9 @@ def main(
 
     Parameters
     ----------
-    argv : list of str or None, optional
+    argv : list[str] | None, default=None
         Command arguments; None reads the process arguments.
-    runner : callable
+    runner : Callable[..., dict[str, Any]], default=run_rust_scanners
         Scanner entry point receiving the parsed repository and packet paths.
 
     Returns

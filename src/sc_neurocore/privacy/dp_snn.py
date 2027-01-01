@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Differential privacy for spiking neural networks
@@ -83,11 +83,11 @@ class SpikeLevelDP:
 
     Parameters
     ----------
-    epsilon : float
+    epsilon : float, default=1.0
         Sets the noise: a smaller value changes more entries.
-    mechanism : str
+    mechanism : str, default="randomized_response"
         ``"randomized_response"`` or ``"subsampling"``.
-    seed : int or None
+    seed : int | None, default=42
         Seed of the noise. Whoever knows it can draw the same noise and take it away, so a fixed seed
         is for tests and simulations only. ``None`` takes the seed from the operating system.
     """
@@ -117,12 +117,14 @@ class SpikeLevelDP:
 
         Parameters
         ----------
-        spikes : ndarray of shape (T, N) or (N,)
+        spikes : np.ndarray[Any, Any]
+            Shape (T, N) or (N,).
             Binary spike tensor.
 
         Returns
         -------
-        ndarray, same shape
+        np.ndarray[Any, Any]
+            Same shape.
             Spikes with noise.
 
         Raises
@@ -156,7 +158,7 @@ class MembershipAudit:
 
     Parameters
     ----------
-    run_fn : callable
+    run_fn : Callable[..., Any]
         Model function: takes spikes (T, N) → output (N_out,).
     """
 
@@ -172,14 +174,15 @@ class MembershipAudit:
 
         Parameters
         ----------
-        member_samples : list of ndarray
+        member_samples : list[np.ndarray[Any, Any]]
             Samples known to be in the training set.
-        non_member_samples : list of ndarray
+        non_member_samples : list[np.ndarray[Any, Any]]
             Samples known to NOT be in the training set.
 
         Returns
         -------
-        dict with:
+        dict[str, Any]
+            With the keys:
             - accuracy: share of samples the attack puts in the right group (0.5 = guessing)
             - member_confidence: mean output magnitude for members
             - non_member_confidence: mean output magnitude for non-members

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Stimulated stochastic graph and switching trace
@@ -36,7 +36,7 @@ def icarus_tools() -> tuple[str, str]:
 
     Returns
     -------
-    tuple of str
+    tuple[str, str]
         The ``iverilog`` and ``vvp`` executables.
 
     Raises
@@ -62,15 +62,15 @@ def run_icarus(
 
     Parameters
     ----------
-    tools : tuple of str
+    tools : tuple[str, str]
         ``iverilog`` and ``vvp``, as :func:`icarus_tools` returns them.
-    sources : sequence of Path
+    sources : Sequence[Path]
         Design and testbench files, in compile order.
-    tops : sequence of str
+    tops : Sequence[str]
         Top-level modules to elaborate.
     program : Path
         Program that ``iverilog`` writes and ``vvp`` runs.
-    plusargs : sequence of str
+    plusargs : Sequence[str]
         Arguments passed to the running program.
     timeout_seconds : float
         Wall-clock limit of each of the two commands.
@@ -118,9 +118,9 @@ def capture_stochastic_trace(
         Independent reference for that graph.
     verilog : str
         SystemVerilog under test.
-    rows : tuple of Cycle
+    rows : tuple[Cycle, ...]
         Packed stimuli on consecutive edges, including the reset prefix.
-    activity_path : Path
+    activity_path : Path | None
         Optional file receiving captured switching values on successful simulation.
     timeout_seconds : float
         Wall-clock limit for each invocation of Icarus.

@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Stochastic Computing Attention Block
+
+"""Attention over values in [0, 1], computed with bitstreams or with floats."""
 
 from __future__ import annotations
 from dataclasses import dataclass
@@ -48,6 +50,7 @@ class StochasticAttention:
     sc_mode: SCMode = "unipolar"
 
     def __post_init__(self) -> None:
+        """Refuse a size, temperature or mode that the block cannot compute with."""
         if self.dim_k <= 0:
             raise ValueError("dim_k must be positive")
         if self.temperature <= 0.0 or not np.isfinite(self.temperature):
@@ -105,13 +108,17 @@ class StochasticAttention:
 
         Parameters
         ----------
-        Q : (N, dim_k)
-        K : (M, dim_k)
-        V : (M, dim_v)
+        Q : np.ndarray[Any, Any]
+            Shape (N, dim_k).
+        K : np.ndarray[Any, Any]
+            Shape (M, dim_k).
+        V : np.ndarray[Any, Any]
+            Shape (M, dim_v).
 
         Returns
         -------
-        (N, dim_v)
+        NDArray[np.float64]
+            Shape (N, dim_v).
         """
         Q, K, V = self._ensure_2d(Q, K, V)
         scores = np.dot(Q, K.T)
@@ -132,13 +139,17 @@ class StochasticAttention:
 
         Parameters
         ----------
-        Q : (N, dim_k)
-        K : (M, dim_k)
-        V : (M, dim_v)
+        Q : np.ndarray[Any, Any]
+            Shape (N, dim_k).
+        K : np.ndarray[Any, Any]
+            Shape (M, dim_k).
+        V : np.ndarray[Any, Any]
+            Shape (M, dim_v).
 
         Returns
         -------
-        (N, dim_v)
+        NDArray[np.float64]
+            Shape (N, dim_v).
         """
         Q, K, V = self._ensure_2d(Q, K, V)
         scores = np.dot(Q, K.T) / self.temperature
@@ -165,15 +176,21 @@ class StochasticAttention:
 
         Parameters
         ----------
-        Q : (N, dim_k) — query probabilities in [0, 1]
-        K : (M, dim_k) — key probabilities in [0, 1]
-        V : (M, dim_v) — value probabilities in [0, 1]
-        length : int — bitstream length
-        use_sobol : bool — use Sobol sequences for variance reduction
+        Q : np.ndarray[Any, Any]
+            Shape (N, dim_k), query probabilities in [0, 1].
+        K : np.ndarray[Any, Any]
+            Shape (M, dim_k), key probabilities in [0, 1].
+        V : np.ndarray[Any, Any]
+            Shape (M, dim_v), value probabilities in [0, 1].
+        length : int, default=1024
+            Length of the bitstreams.
+        use_sobol : bool, default=False
+            Use Sobol sequences for a smaller variance.
 
         Returns
         -------
-        (N, dim_v) — attention output probabilities
+        NDArray[np.float64]
+            Attention output probabilities.
         """
         Q, K, V = self._ensure_2d(Q, K, V)
         self._validate_unipolar_bitstream_inputs(Q, K, V, length)

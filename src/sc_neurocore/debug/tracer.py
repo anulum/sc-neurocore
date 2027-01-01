@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Execution trace recorder for spike-level debugging
@@ -31,15 +31,19 @@ class ExecutionTrace:
         Total neurons across all populations.
     n_steps : int
         Number of simulation timesteps.
-    spikes : ndarray of shape (n_steps, n_neurons)
+    spikes : np.ndarray[Any, Any]
+        Shape (n_steps, n_neurons).
         Binary spike matrix.
-    voltages : ndarray of shape (n_steps, n_neurons)
+    voltages : np.ndarray[Any, Any]
+        Shape (n_steps, n_neurons).
         Membrane voltages.
-    currents : ndarray of shape (n_steps, n_neurons)
+    currents : np.ndarray[Any, Any]
+        Shape (n_steps, n_neurons).
         Input currents.
-    population_labels : list of str
+    population_labels : list[str], default=field(default_factory=list)
         Population names.
-    population_ranges : list of (start, end)
+    population_ranges : list[tuple[int, int]], default=field(default_factory=list)
+        First and last neuron of each population.
         Neuron index ranges per population.
     """
 

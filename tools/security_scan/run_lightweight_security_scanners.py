@@ -154,7 +154,7 @@ def run_lightweight_scanners(
         Repository root to inspect.
     output_dir : Path
         Packet directory receiving ``security/*.json`` artefacts.
-    run_command : RunCommand, optional
+    run_command : RunCommand, default=subprocess.run
         Subprocess runner callback, defaulting to :func:`subprocess.run`.
 
     Returns
@@ -281,9 +281,9 @@ def main(
 
     Parameters
     ----------
-    argv : list[str] | None, optional
+    argv : list[str] | None, default=None
         Explicit CLI argument vector, or ``None`` to read ``sys.argv``.
-    runner : Callable[..., dict[str, Any]], optional
+    runner : Callable[..., dict[str, Any]], default=run_lightweight_scanners
         Scanner execution callable, defaulting to :func:`run_lightweight_scanners`.
 
     Returns

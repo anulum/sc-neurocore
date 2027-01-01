@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio federation evidence bundles
@@ -205,17 +205,17 @@ def sc_inference_evidence(
 
     Parameters
     ----------
-    result
+    result : ScInferenceResult
         The path-free inference result.
-    operator
+    operator : str
         Opaque identity of the operator/tenant.
-    studio_version
+    studio_version : str
         Version of the SC-NeuroCore studio that produced the result.
     started, ended
         ISO-8601 start/end timestamps (passed in; no hidden clock).
-    host
+    host : str | None, default=None
         Optional host descriptor the run executed on.
-    freshness
+    freshness : Freshness | None, default=None
         Source re-check status supplied by the producer. A bit-identical result
         requires ``VERIFIED_AT_SOURCE``; parity alone never establishes freshness.
 
@@ -286,17 +286,17 @@ def fpga_deployment_evidence(
 
     Parameters
     ----------
-    result
+    result : FpgaDeploymentResult
         The path-free synthesis/deployment result.
-    operator
+    operator : str
         Opaque identity of the operator/tenant.
-    studio_version
+    studio_version : str
         Version of the SC-NeuroCore studio that produced the result.
     started, ended
         ISO-8601 start/end timestamps (passed in; no hidden clock).
-    host
+    host : str | None, default=None
         Optional host descriptor the synthesis ran on.
-    freshness
+    freshness : Freshness | None, default=None
         Source re-check status supplied by the producer. Bit-exact co-simulation
         requires ``VERIFIED_AT_SOURCE``; a retained report alone is not a re-check.
 

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Unified Energy Reporter
@@ -57,11 +57,11 @@ class UnifiedEnergyReporter:
 
     Parameters
     ----------
-    region : GridRegion, optional
+    region : GridRegion, default=GridRegion.GLOBAL
         Grid region used by the carbon model; defaults to the global profile.
-    ambient_temp_c : float, optional
+    ambient_temp_c : float, default=25.0
         Ambient temperature in degrees Celsius, defaulting to 25.
-    asic_power_mw : float, optional
+    asic_power_mw : float, default=0.0
         ASIC power contribution in milliwatts, added to every analysis.
 
     The public analysis time argument is in seconds. The example accounts for
@@ -86,11 +86,11 @@ class UnifiedEnergyReporter:
 
         Parameters
         ----------
-        region : GridRegion, optional
+        region : GridRegion, default=GridRegion.GLOBAL
             Grid region for the carbon model, defaulting to the global profile.
-        ambient_temp_c : float, optional
+        ambient_temp_c : float, default=25.0
             Ambient temperature in degrees Celsius, defaulting to 25.
-        asic_power_mw : float, optional
+        asic_power_mw : float, default=0.0
             ASIC power contribution in milliwatts, defaulting to zero.
         """
         self.carbon_model = CarbonModel(region=region)
@@ -108,12 +108,12 @@ class UnifiedEnergyReporter:
 
         Parameters
         ----------
-        layer_configs : list of dict, optional
+        layer_configs : List[Dict[str, Any]] | None, default=None
             Layer records whose optional ``power_mw`` values are added to the
             base power. Omitted or empty records contribute no layer power.
-        total_power_mw : float, optional
+        total_power_mw : float, default=0.0
             Base power in milliwatts, before layer and ASIC contributions.
-        inference_time_s : float, optional
+        inference_time_s : float, default=0.001
             Elapsed time in seconds for carbon accounting; defaults to 0.001.
             An hour is represented by 3600 seconds.
 

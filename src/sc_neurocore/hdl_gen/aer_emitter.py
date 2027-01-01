@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Research AER wrapper and dense-layer HDL emission helpers
@@ -92,7 +92,7 @@ def dense_weight_matrix(params: Mapping[str, object]) -> list[list[object]] | No
 
     Returns
     -------
-    list[list[object]] or None
+    list[list[object]] | None
         One row per neuron when ``weights`` is a list or tuple of lists or tuples; ``None`` when
         ``weights`` is absent or 1-D, which bind ``sc_dense_layer_core``.
 
@@ -551,9 +551,9 @@ class AEREmitter:
 
         Parameters
         ----------
-        module_name : str
+        module_name : str, default="sc_network_async_aer"
             Sanitised Verilog module identifier.
-        bus_width : int
+        bus_width : int, default=8
             Default top-level input bus width in bits.
         """
         self.module_name = sanitize_ident(module_name, context="module name")
@@ -569,7 +569,7 @@ class AEREmitter:
             Layer kind (must be ``"Dense"``).
         name : str
             Layer instance prefix.
-        params : dict[str, object]
+        params : dict[str, Any]
             Layer parameter mapping.
         """
         self.layers.append(

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Consistency of formal replay records
@@ -103,9 +103,9 @@ def write_graph_replay(out_dir: Path, record: dict[str, Any], inputs: Mapping[st
     ----------
     out_dir : Path
         Packet directory where a new replay directory will be created.
-    record : dict
+    record : dict[str, Any]
         Proof record updated with the invocation and the retained digests.
-    inputs : Mapping of str to bytes
+    inputs : Mapping[str, bytes]
         The four generated input files of the passing SymbiYosys job.
 
     Raises

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Complete adjacent primitive-mapping stages
@@ -36,13 +36,13 @@ def prove_mapping_stages(
     ----------
     post, intermediate, physical : pathlib.Path
         Actual post-DSP, generic pre-LUT and unchanged physical checkpoints.
-    input_widths : mapping of str to int
+    input_widths : Mapping[str, int]
         Every independent original argument and its complete width.
     output_width : int
         Complete original result width.
     tools : SynthesisToolchain
         Existing inspected native profile with the caller's inherited deadline.
-    directory : pathlib.Path
+    directory : Path
         Existing composition directory; both component directories must be new.
     timeout : float
         Native command allowance, clamped by each component to ninety seconds.
@@ -99,18 +99,18 @@ def read_mapping_stages(
     post, intermediate, physical : Netlist
         Actual complete checkpoints; the identical intermediate object binds
         the result of the first proof to the source of the second.
-    input_widths : mapping of str to int
+    input_widths : Mapping[str, int]
         Every independent original argument and its complete width.
     output_width : int
         Complete original result width.
     tools : SynthesisToolchain
         Inspected existing executables and qualified technology-library hashes.
-    directory : pathlib.Path
+    directory : Path
         Completed composition artifacts; this reader never writes or reruns tools.
 
     Returns
     -------
-    dict of str to object
+    dict[str, object]
         Both complete primitive domains and their qualified native engines.
 
     Raises

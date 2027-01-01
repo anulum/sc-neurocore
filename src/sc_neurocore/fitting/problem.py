@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — A parameter-fitting problem: model, domains and a split cohort
@@ -81,11 +81,11 @@ class ParameterDomain:
 
     Attributes
     ----------
-    name:
+    name : str
         A parameter of the model's schema.
     low, high:
         Finite bounds, ``low < high``.
-    scale:
+    scale : Scale, default="linear"
         ``log`` searches the logarithm (bounds must be positive), for a
         parameter whose plausible values span decades.
     """
@@ -288,7 +288,7 @@ def simulate(
 
     Returns
     -------
-    numpy.ndarray or None
+    NDArray[np.float64] | None
         The observable after each step, or ``None`` when the state stopped
         being finite: a failed trial.
     """

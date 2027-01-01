@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Historical packet replay for installed codec wheels
@@ -48,13 +48,13 @@ def output_fingerprints(output: Output) -> list[str | None]:
 
     Parameters
     ----------
-    output : tuple of ndarray or None
+    output : Output
         Decoder fields in public acquisition order. A missing field is
         represented by None and stays distinct from an empty array.
 
     Returns
     -------
-    list of str or None
+    list[str | None]
         The SHA-256 fingerprint for each present field.
     """
     fingerprints: list[str | None] = []

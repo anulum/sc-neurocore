@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Weight and delay quantization for compression
@@ -31,16 +31,16 @@ def quantize_weights(
 
     Parameters
     ----------
-    weights : list of ndarray
+    weights : list[np.ndarray[Any, Any]]
         Float weight matrices.
-    bits : int
+    bits : int, default=8
         Target bit width (default 8). Range: [2, 16].
-    symmetric : bool
+    symmetric : bool, default=True
         Symmetric quantization around zero (default True).
 
     Returns
     -------
-    list of ndarray
+    list[np.ndarray[Any, Any]]
         Quantized weights (still float dtype but with discrete values).
     """
     bits = max(2, min(bits, 16))
@@ -73,17 +73,17 @@ def quantize_delays(
 
     Parameters
     ----------
-    delays : ndarray
+    delays : np.ndarray[Any, Any]
         Continuous delay values.
-    resolution : int
+    resolution : int, default=1
         Delay step size (default 1). Resolution=2 means delays are
         rounded to {0, 2, 4, 6, ...}, halving the buffer depth.
-    max_delay : int, optional
+    max_delay : int | None, default=None
         Clamp delays to this maximum.
 
     Returns
     -------
-    ndarray of int
+    np.ndarray[Any, Any]
         Quantized integer delays; a negative delay becomes 0.
 
     Raises

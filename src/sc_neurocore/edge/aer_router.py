@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — High-level Python binding targeting AER Interconnect Router
@@ -33,12 +33,12 @@ class AERRoutingDaemon:
 
     Parameters
     ----------
-    port : int, optional
+    port : int, default=9000
         UDP listen port passed to the router process.
-    router_dir : pathlib.Path, optional
+    router_dir : Path | None, default=None
         Directory holding the router's ``main.go`` and its ``aer_router``
         binary; the router shipped with the package when omitted.
-    routes : Mapping[int, str], optional
+    routes : Mapping[int, str] | None, default=None
         Destination neuron IDs mapped to UDP host and port addresses.
     """
 
@@ -60,7 +60,7 @@ class AERRoutingDaemon:
 
         Parameters
         ----------
-        build : bool, optional
+        build : bool, default=True
             Run ``go build`` in the router directory before starting.
 
         Raises

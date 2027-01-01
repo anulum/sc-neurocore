@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — HIL Debugger Server Daemon
@@ -99,16 +99,16 @@ def build_hil_build_env(
 
     Parameters
     ----------
-    source_env : mapping of str to str, optional
+    source_env : Mapping[str, str] | None, default=None
         Source environment to select from. Defaults to ``os.environ``.
-    platform : str, optional
+    platform : str | None, default=None
         Platform identifier (for example ``"linux"`` or ``"win32"``). Names
         match case-insensitively on ``"win32"``, as Windows environment names
         do, and exactly elsewhere. Defaults to ``sys.platform``.
 
     Returns
     -------
-    dict of str to str
+    dict[str, str]
         The allowlisted subset of ``source_env``, with names as given there.
     """
     source = os.environ if source_env is None else source_env
@@ -141,28 +141,28 @@ def build_hil_server_env(
     ----------
     port : int
         TCP port written to ``HIL_PORT`` (must be in ``1..65535``).
-    host : str, optional
+    host : str | None, default=None
         Bind host override for ``HIL_HOST``. When omitted, a non-empty
         ``HIL_HOST`` in ``source_env`` is forwarded; an empty string suppresses
         it so the binary binds its loopback default.
-    token : str, optional
+    token : str | None, default=None
         Bearer token override for ``HIL_TOKEN``. When omitted, a non-empty
         ``HIL_TOKEN`` in ``source_env`` is forwarded; an empty string
         suppresses it.
-    allowed_origins : sequence of str or str, optional
+    allowed_origins : Sequence[str] | str | None, default=None
         Browser origin allowlist for ``HIL_ALLOWED_ORIGINS``. Sequences are
         trimmed and comma-joined; when omitted, a non-empty
         ``HIL_ALLOWED_ORIGINS`` in ``source_env`` is forwarded.
-    source_env : mapping of str to str, optional
+    source_env : Mapping[str, str] | None, default=None
         Source environment used for optional ``HIL_*`` variables and Windows
         ``SYSTEMROOT``. Defaults to ``os.environ``.
-    platform : str, optional
+    platform : str | None, default=None
         Platform identifier (for example ``"linux"`` or ``"win32"``). Defaults
         to ``sys.platform``.
 
     Returns
     -------
-    dict of str to str
+    dict[str, str]
         Minimal child environment containing ``HIL_PORT`` and any explicitly
         selected ``HIL_*`` (and Windows ``SYSTEMROOT``) variables.
 
@@ -219,10 +219,10 @@ def resolve_ready_probe_host(
 
     Parameters
     ----------
-    host : str, optional
+    host : str | None, default=None
         Explicit bind host configured on :class:`HILServerDaemon`. When
         ``None``, ``HIL_HOST`` from ``source_env`` is consulted.
-    source_env : mapping of str to str, optional
+    source_env : Mapping[str, str] | None, default=None
         Environment mapping consulted when ``host`` is ``None``. Defaults to
         ``os.environ``.
 
@@ -306,19 +306,19 @@ class HILServerDaemon:
 
     Attributes
     ----------
-    port : int
+    port : int, default=8081
         TCP port on which the HIL debugger listens (default ``8081``).
-    host : str or None
+    host : str | None, default=None
         Optional bind host override forwarded as ``HIL_HOST``. When ``None``,
         the binary binds ``127.0.0.1`` unless ``HIL_HOST`` is set in the
         environment.
-    token : str or None
+    token : str | None, default=field(default=None, repr=False)
         Optional bearer token forwarded as ``HIL_TOKEN`` (omitted from
         ``repr``). Required by the Go binary whenever the bind host is not a
         loopback address.
-    allowed_origins : tuple of str or str or None
+    allowed_origins : tuple[str, ...] | str | None, default=None
         Optional extra browser origins forwarded as ``HIL_ALLOWED_ORIGINS``.
-    ready_timeout : float
+    ready_timeout : float, default=field(default=30.0, kw_only=True)
         Seconds that the started server has to answer ``GET /health`` (default ``30``).
     """
 

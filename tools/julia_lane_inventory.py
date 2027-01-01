@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Julia lane inventory
@@ -229,12 +229,12 @@ def parse_with_julia(root: Path, paths: Sequence[str]) -> tuple[str, dict[str, b
     ----------
     root : Path
         The repository root; the paths are relative to it.
-    paths : sequence of str
+    paths : Sequence[str]
         Repository-relative ``.jl`` paths.
 
     Returns
     -------
-    tuple
+    tuple[str, dict[str, bool]]
         The Julia version and, for each path, whether it parses.
 
     Raises
@@ -282,7 +282,7 @@ def declarations(root: Path) -> tuple[tuple[str, ...], tuple[str, ...]]:
 
     Returns
     -------
-    tuple
+    tuple[tuple[str, ...], tuple[str, ...]]
         The entrypoints and the globs, relative to ``accel/julia``; both empty without the declaration module.
     """
     path = root / DECLARATIONS
@@ -706,7 +706,7 @@ def loader_modules(root: Path) -> dict[str, _Module]:
 
     Returns
     -------
-    dict
+    dict[str, _Module]
         Each repository-relative path and its parsed module.
 
     Raises
@@ -731,12 +731,12 @@ def references(root: Path, julia_sources: set[str]) -> list[Reference]:
     ----------
     root : Path
         The repository root.
-    julia_sources : set of str
+    julia_sources : set[str]
         The tracked ``.jl`` files, repository-relative.
 
     Returns
     -------
-    list of Reference
+    list[Reference]
         One record per ``.jl`` literal outside the declarations, sorted by module and line.
     """
     root = root.resolve()
@@ -799,7 +799,7 @@ def package_modules(root: Path) -> set[str]:
 
     Returns
     -------
-    set of str
+    set[str]
         Repository-relative paths.
     """
     return {
@@ -825,9 +825,9 @@ def transcription(text: str, modules: set[str], read: Callable[[str], set[str]])
     ----------
     text : str
         The whole transcript.
-    modules : set of str
+    modules : set[str]
         :func:`package_modules` of the repository.
-    read : callable
+    read : Callable[[str], set[str]]
         Returns the stripped lines of a repository-relative module.
 
     Returns
@@ -915,7 +915,7 @@ def build(root: Path, verdicts: Mapping[str, bool], julia_version: str) -> Inven
     ----------
     root : Path
         The repository root.
-    verdicts : mapping
+    verdicts : Mapping[str, bool]
         Whether each tracked ``.jl`` file parses, by repository-relative path.
     julia_version : str
         The Julia version that produced the verdicts.
@@ -1022,7 +1022,7 @@ def carried_verdicts(root: Path, record: Inventory) -> tuple[dict[str, bool], li
 
     Returns
     -------
-    tuple
+    tuple[dict[str, bool], list[str]]
         The carried verdicts, and the tracked files that are new or changed since the record.
     """
     committed = {source["path"]: source for source in record["sources"]}
@@ -1059,9 +1059,9 @@ def main(argv: Sequence[str] | None = None, parser: Parser = parse_with_julia) -
 
     Parameters
     ----------
-    argv : sequence of str, optional
+    argv : Sequence[str] | None, default=None
         Command-line arguments; ``sys.argv[1:]`` when omitted.
-    parser : callable, optional
+    parser : Parser, default=parse_with_julia
         The Julia parser; tests replace it.
 
     Returns

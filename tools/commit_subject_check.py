@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Commit subjects take the Conventional Commits form the project uses
@@ -69,7 +69,7 @@ def subject_error(subject: str) -> str | None:
 
     Returns
     -------
-    str or None
+    str | None
         A one-line reason, or None for a well-formed subject.
     """
     if SUBJECT.match(subject):
@@ -103,12 +103,12 @@ def check_message_file(path: Path) -> list[str]:
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         The message file Git passes to the hook.
 
     Returns
     -------
-    list of str
+    list[str]
         One finding per problem; empty when the subject is well formed.
     """
     subject = message_subject(path.read_text(encoding="utf-8"))
@@ -128,7 +128,7 @@ def _git(*arguments: str) -> str | None:
 
     Returns
     -------
-    str or None
+    str | None
         Standard output, or None on a non-zero exit.
     """
     result = subprocess.run(["git", *arguments], capture_output=True, text=True, check=False)
@@ -148,7 +148,7 @@ def range_commits(base: str, head: str) -> list[tuple[str, int, str]]:
 
     Returns
     -------
-    list of tuple of (str, int, str)
+    list[tuple[str, int, str]]
         Each commit's identifier, parent count and subject. Without a readable
         base only ``head`` itself is returned, so a new branch or a forced push
         still has its tip checked.
@@ -181,7 +181,7 @@ def check_range(base: str, head: str) -> list[str]:
 
     Returns
     -------
-    list of str
+    list[str]
         One finding per malformed subject; empty when every subject is well formed.
     """
     findings = []
@@ -199,7 +199,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     Parameters
     ----------
-    argv : sequence of str, optional
+    argv : Sequence[str] | None, default=None
         Command-line arguments; ``sys.argv[1:]`` when omitted.
 
     Returns

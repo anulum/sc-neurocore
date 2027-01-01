@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Learned Step Size Quantization (LSQ)
@@ -79,21 +79,21 @@ class LSQQuantizer(nn.Module):
 
     Parameters
     ----------
-    n_bits : int
+    n_bits : int, default=8
         Quantiser bit width from 2 to 24. The signed grid is
         ``[-2**(n_bits-1), 2**(n_bits-1) - 1]``.
-    per_channel : bool
+    per_channel : bool, default=False
         Learn one step per channel along ``ch_axis`` instead of a single
         scalar step.
-    ch_axis : int
+    ch_axis : int, default=0
         Channel axis used when ``per_channel`` is set; a negative one counts
         from the end.
-    num_channels : int, optional
+    num_channels : int | None, default=None
         Channel count; required when ``per_channel`` is set.
 
     Attributes
     ----------
-    step : torch.nn.Parameter
+    step : nn.Parameter
         The learned step size(s), set from the first input.
     qmin, qmax : int
         The smallest and the largest code of the grid.
@@ -197,7 +197,7 @@ class LSQQuantizer(nn.Module):
 
         Returns
         -------
-        tuple of (torch.Tensor, torch.Tensor)
+        tuple[torch.Tensor, torch.Tensor]
             Integer codes clamped to the grid, and the per-tensor or
             per-channel effective positive step size(s), clamped to the same
             minimum of ``1e-8`` used by the forward quantiser.
@@ -225,11 +225,11 @@ class LSQLinear(nn.Module):
     ----------
     in_features, out_features : int
         Layer dimensions.
-    n_bits : int
+    n_bits : int, default=8
         Weight quantiser bit width from 2 to 24.
-    per_channel : bool
+    per_channel : bool, default=True
         Learn one step per output neuron (default) or a single scalar step.
-    bias : bool
+    bias : bool, default=True
         Whether to include a full-precision bias.
     """
 
@@ -273,7 +273,7 @@ class LSQLinear(nn.Module):
 
         Returns
         -------
-        dict
+        dict[str, Any]
             ``weight_int`` (int32 codes), ``step`` (per-tensor or per-channel),
             ``n_bits``, ``per_channel``, and optionally ``bias``, a copy of the trained one.
 

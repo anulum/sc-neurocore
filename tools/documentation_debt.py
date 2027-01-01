@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Per-language documentation debt, measured reproducibly
@@ -75,19 +75,19 @@ class Measurement:
         The language measured.
     tool : str
         The tool that produced the figure, or the tool that would.
-    tool_version : str or None
+    tool_version : str | None
         Exactly what ran; ``None`` when nothing did.
-    argv : list of str
+    argv : list[str]
         The command, so the figure can be re-taken verbatim.
-    undocumented : int or None
+    undocumented : int | None
         Declarations carrying no documentation, or ``None`` when not measured.
-    files : int or None
+    files : int | None
         Files carrying at least one of them, or ``None`` when not measured.
-    scopes : list of str
+    scopes : list[str], default=field(default_factory=list)
         The paths the figure covers.
-    not_measured_reason : str
+    not_measured_reason : str, default=""
         Empty when measured; otherwise why no figure exists.
-    provenance : dict of str to object
+    provenance : dict[str, object], default=field(default_factory=dict)
         Native source evidence when the language producer qualifies its inputs.
     """
 
@@ -153,7 +153,7 @@ def read_ruff_concise(output: str) -> tuple[int, int]:
 
     Returns
     -------
-    tuple of (int, int)
+    tuple[int, int]
         How many declarations carry no docstring, and in how many files.
     """
     lines = [line for line in output.splitlines() if _is_missing_doc_line(line)]
@@ -178,12 +178,12 @@ def read_eslint_report(report: Sequence[dict[str, Any]]) -> tuple[int, int]:
 
     Parameters
     ----------
-    report : sequence of dict
+    report : Sequence[dict[str, Any]]
         ESLint's JSON report, already parsed.
 
     Returns
     -------
-    tuple of (int, int)
+    tuple[int, int]
         How many declarations carry no docblock, and in how many files.
     """
     undocumented = 0
@@ -213,7 +213,7 @@ def read_rustc_stderr(stderr: str) -> tuple[int, int]:
 
     Returns
     -------
-    tuple of (int, int)
+    tuple[int, int]
         How many items carry no documentation, and in how many files.
     """
     undocumented = 0
@@ -241,11 +241,11 @@ class _Attempt:
         Language whose declared source cohort was submitted.
     tool : str
         Native measurement tool required for that cohort.
-    argv : list of str
+    argv : list[str]
         Command arguments for the attempted or refused invocation.
-    scopes : list of str
+    scopes : list[str]
         Declared source roots or manifest paths.
-    tool_version : str or None
+    tool_version : str | None
         Successful version-probe output, or None when it was unavailable.
     """
 

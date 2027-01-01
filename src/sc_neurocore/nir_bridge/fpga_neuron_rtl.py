@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# © Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — NIR/ONNX → FPGA network compiler
@@ -338,7 +338,7 @@ def plan_population_modules(
         Fixed-point word width.
     fraction : int
         Fixed-point fractional width.
-    already_quantised : bool
+    already_quantised : bool, default=False
         ``True`` when ``pops`` already hold Q-encoded integer parameter arrays.
 
     Returns
@@ -524,14 +524,15 @@ def build_neuron_module(
         Canonical neuron type (``"lif"``, ``"if"``, etc.).
     pop : NeuronSpec
         Representative population (for parameter defaults).
-    data_width : int
+    data_width : int, default=16
         Fixed-point data width.
-    fraction : int
+    fraction : int, default=8
         Fractional bits.
-    random_precision : {"standard", "exact"}
+    random_precision : str, default="standard"
+        One of "standard", "exact".
         Lowering of ``randn()``: the standard unit or the exact 60-bit mode of
         :mod:`sc_neurocore.compiler.exact_normal`.
-    module_key : str | None
+    module_key : str | None, default=None
         Optional deterministic key from :func:`plan_population_modules`; defaults
         to ``neuron_type`` when a single signature is emitted.
 

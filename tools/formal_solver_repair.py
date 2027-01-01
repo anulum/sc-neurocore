@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Exact Chialvo solver-crash repair admission
@@ -45,11 +45,11 @@ def validate_solver_repair(
         Resolved checkout containing the original error and new proof receipts.
     job : Path
         Current canonical Chialvo SBY configuration.
-    entry : dict of str to object
+    entry : dict[str, object]
         Indexed repair contract, configuration and original error bindings.
-    receipt : dict of str to object
+    receipt : dict[str, object]
         New native PASS receipt, checked by the external evidence validator.
-    review : dict of str to object
+    review : dict[str, object]
         Independent review of the new proof and its exact repair lineage.
 
     Raises

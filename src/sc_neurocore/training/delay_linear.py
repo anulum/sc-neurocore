@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — DelayLinear: trainable per-synapse delays
@@ -52,13 +52,13 @@ class DelayLinear(nn.Module):
         Number of input neurons.
     out_features : int
         Number of output neurons.
-    max_delay : int
+    max_delay : int, default=16
         Maximum delay in timesteps; a delay may lie anywhere in ``[0, max_delay]``.
-    bias : bool
+    bias : bool, default=False
         Include bias term (default False for SNN).
-    learn_delay : bool
+    learn_delay : bool, default=True
         Make delays trainable (default True).
-    init_delay : float
+    init_delay : float, default=1.0
         Initial delay value for all synapses (default 1.0).
 
     Raises
@@ -137,12 +137,14 @@ class DelayLinear(nn.Module):
 
         Parameters
         ----------
-        x : Tensor of shape (batch, in_features) or (in_features,)
+        x : torch.Tensor
+            Shape (batch, in_features) or (in_features,).
             Input spikes (binary or continuous).
 
         Returns
         -------
-        Tensor of shape (batch, out_features) or (out_features,)
+        torch.Tensor
+            Shape (batch, out_features) or (out_features,).
             Weighted, delayed input current of each sample.
 
         Raises
@@ -196,7 +198,7 @@ class DelayLinear(nn.Module):
 
         Returns
         -------
-        numpy.ndarray
+        np.ndarray[tuple[int], np.dtype[np.float64]]
             One delay for each synapse in the order of a dense projection: first the
             synapses of input 0 to every output, then those of input 1.
         """

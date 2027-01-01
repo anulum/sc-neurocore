@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Quantisation observers (per-tensor and per-channel)
@@ -131,15 +131,15 @@ class MinMaxObserver(nn.Module):
 
     Parameters
     ----------
-    n_bits : int
+    n_bits : int, default=8
         Quantiser bit width the derived scale targets, from 2 to 24.
-    symmetric : bool
+    symmetric : bool, default=True
         Use a symmetric (zero-centred) mapping — the default for weights.
-    unsigned : bool
+    unsigned : bool, default=False
         Target an unsigned integer grid (e.g. non-negative activations). Together with
         ``symmetric`` the grid starts at zero, and a negative value in the range is
         refused.
-    eps : float
+    eps : float, default=1e-08
         Smallest width of a range; it keeps the scale of a tensor of zeros above zero.
 
     Attributes
@@ -202,7 +202,7 @@ class MinMaxObserver(nn.Module):
 
         Returns
         -------
-        tuple of (torch.Tensor, torch.Tensor)
+        tuple[torch.Tensor, torch.Tensor]
             Scalar scale and zero point.
 
         Raises
@@ -255,16 +255,16 @@ class PerChannelMinMaxObserver(nn.Module):
 
     Parameters
     ----------
-    n_bits : int
+    n_bits : int, default=8
         Quantiser bit width the derived scales target, from 2 to 24.
-    ch_axis : int
+    ch_axis : int, default=0
         Axis whose length is the channel count; a negative one counts from the end.
-    symmetric : bool
+    symmetric : bool, default=True
         Use a symmetric (zero-centred) mapping — the default for weights.
-    unsigned : bool
+    unsigned : bool, default=False
         Target an unsigned integer grid. Together with ``symmetric`` the grid starts at
         zero, and a negative value in the range is refused.
-    eps : float
+    eps : float, default=1e-08
         Smallest width of a range; it keeps the scale of a channel of zeros above zero.
 
     Attributes
@@ -352,7 +352,7 @@ class PerChannelMinMaxObserver(nn.Module):
 
         Returns
         -------
-        tuple of (torch.Tensor, torch.Tensor)
+        tuple[torch.Tensor, torch.Tensor]
             1-D scale and zero-point tensors, one entry per channel.
 
         Raises

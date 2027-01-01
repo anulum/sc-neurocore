@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Fit parameters, validate on held-out data, state what is identifiable
@@ -233,9 +233,9 @@ def fit_parameters(
 
     Parameters
     ----------
-    problem:
+    problem : FitProblem
         The model, domains and split cohort.
-    progress:
+    progress : Callable[[dict[str, Any]], None] | None, default=None
         Optional generation-event sink; it may raise to cancel a background job.
     generations, population:
         Differential-evolution size: at most ``generations`` generations of
@@ -243,7 +243,7 @@ def fit_parameters(
 
     Returns
     -------
-    dict
+    dict[str, Any]
         The problem as given, the fitted values, training and hold-out error per
         recording, the optimiser history and trial counts, the identifiability
         diagnosis, the uncertainty, provenance, and the digest binding them.
@@ -369,7 +369,7 @@ def replay_fit(result: Mapping[str, Any]) -> dict[str, Any]:
 
     Returns
     -------
-    dict
+    dict[str, Any]
         ``reproduced`` is true when the new result's digest equals the exported
         one; both digests and the new result are included.
     """

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Complete named AIG equivalence
@@ -57,7 +57,7 @@ def check_aiger_header(path: Path, interface: AigerInterface) -> None:
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         Actual binary AIGER export from the retained native synthesis command.
     interface : AigerInterface
         Complete independent inputs and compared outputs.
@@ -96,14 +96,14 @@ def read_aiger_port_order(
 
     Parameters
     ----------
-    log : pathlib.Path
+    log : Path
         Actual ABC print_io output, not a synthesized expected response.
     interface : AigerInterface
         Complete expected input and output names.
 
     Returns
     -------
-    tuple of (tuple of str, tuple of str)
+    tuple[tuple[str, ...], tuple[str, ...]]
         Exact input and output index-to-name correspondence after full validation.
 
     Raises
@@ -141,7 +141,7 @@ def check_aiger_names(log: Path, interface: AigerInterface) -> None:
 
     Parameters
     ----------
-    log : pathlib.Path
+    log : Path
         Actual retained native ABC input, output and latch listing.
     interface : AigerInterface
         Every expected independent input and compared output bit name.
@@ -160,7 +160,7 @@ def check_equivalent_verdict(log: Path) -> None:
 
     Parameters
     ----------
-    log : pathlib.Path
+    log : Path
         Actual retained native ABC CEC output.
 
     Raises
@@ -203,7 +203,7 @@ def prove_aiger_equivalence(
         Every independent input and compared output bit.
     tools : SynthesisToolchain
         Inspected existing native executables and installed libraries.
-    directory : pathlib.Path
+    directory : Path
         Existing private directory containing both exports and no proof logs.
     timeout : float
         Finite per-command native ceiling, at most ninety seconds.

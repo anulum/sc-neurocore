@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Cosimulation of sc_shd_event_p against the integer reference
@@ -65,13 +65,13 @@ class EventSampleResult:
 
     Attributes
     ----------
-    rtl : list of int or None
+    rtl : list[int] | None
         Twenty signed 32-bit class accumulators emitted by ``sc_shd_event_p``, or ``None``
         when the sample length was refused.
-    reference : list of int or None
+    reference : list[int] | None
         Twenty reference accumulators computed by ``tools.shd_int_reference.run``, or
         ``None`` when the sample length was refused.
-    counters : dict of str to int or None
+    counters : dict[str, int] | None
         Sixteen simulation counters emitted after ``|`` by ``tb_sc_shd_event_p``, or
         ``None`` when the sample length was refused.
     refused : bool
@@ -141,7 +141,7 @@ def write_stimulus(samples: Sequence[SampleInput], path: Path) -> int:
 
     Parameters
     ----------
-    samples : sequence of (ndarray or int)
+    samples : Sequence[SampleInput]
         Accepted ``(T, 140)`` integer count matrices in ``0..15``, or bare integer lengths
         representing refused ``t_orig`` requests with no frame payload.
     path : Path
@@ -191,20 +191,20 @@ def parameters(
     ----------
     net : ref.IntNetwork
         Validated integer SHD network supplying fraction bits, thresholds and widths.
-    lanes : int, default 8
+    lanes : int, default=8
         Parallel LIF lanes ``P`` dividing 128 hidden neurons.
-    cap1 : int, default 62
+    cap1 : int, default=62
         Layer-1 time-wheel bucket capacity ``CAP1``.
-    cap2 : int, default 39
+    cap2 : int, default=39
         Layer-2 time-wheel bucket capacity ``CAP2``.
-    wshape : int, default 6
+    wshape : int, default=6
         1P SRAM macro shape index ``WSHAPE`` in ``0..19`` for ``q1``, ``q2`` and ``q3``.
-    qshape : int, default 12
+    qshape : int, default=12
         1P SRAM macro shape index ``QSHAPE`` in ``0..19`` for ``w1`` and ``w2``.
 
     Returns
     -------
-    dict of str to int
+    dict[str, int]
         Parameter assignments passed to Icarus Verilog or Verilator.
 
     Raises
@@ -362,30 +362,31 @@ def simulate(
     ----------
     net : ref.IntNetwork
         Validated integer SHD network loaded through the idle ``load_*`` port.
-    samples : sequence of (ndarray or int)
+    samples : Sequence[SampleInput]
         Accepted ``(T, 140)`` count matrices or bare integer refused lengths.
     timeout_seconds : float
         Positive deadline in seconds applied separately to compilation and simulation.
-    target : {"generic", "xilinx_7series"}, default "generic"
+    target : str, default="generic"
+        One of "generic", "xilinx_7series".
         Target filelist under ``hdl/shd_event/`` compiled into the simulation.
-    lanes : int, default 8
+    lanes : int, default=8
         Parallel LIF lanes ``P``.
-    cap1 : int, default 62
+    cap1 : int, default=62
         Layer-1 time-wheel bucket capacity ``CAP1``.
-    cap2 : int, default 39
+    cap2 : int, default=39
         Layer-2 time-wheel bucket capacity ``CAP2``.
-    wshape : int, default 6
+    wshape : int, default=6
         Weight-table macro shape index ``WSHAPE``.
-    qshape : int, default 12
+    qshape : int, default=12
         Wheel-memory macro shape index ``QSHAPE``.
-    verilator : bool, default False
+    verilator : bool, default=False
         Use Verilator ``--binary --timing`` instead of Icarus Verilog when ``True``.
-    work : Path, optional
+    work : Path | None, default=None
         Explicit working directory; a temporary directory is created when omitted.
 
     Returns
     -------
-    list of EventSampleResult
+    list[EventSampleResult]
         One result per entry of ``samples``.
 
     Raises
@@ -454,7 +455,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     Parameters
     ----------
-    argv : sequence of str, optional
+    argv : Sequence[str] | None, default=None
         Command-line arguments; ``sys.argv[1:]`` is used when omitted.
 
     Returns

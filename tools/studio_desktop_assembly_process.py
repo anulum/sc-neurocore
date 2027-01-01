@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Bounded desktop assembly command custody
@@ -30,20 +30,20 @@ def run_assembly_command(
 
     Parameters
     ----------
-    argv : sequence of str
+    argv : Sequence[str]
         Exact executable and arguments, without a shell.
     timeout_seconds : float
         Finite positive execution deadline. Cleanup uses the existing Studio
         process custodian's separately defined termination and kill grace periods.
-    receipts : pathlib.Path
+    receipts : Path
         New directory for original command, stdout, stderr and terminal receipt.
-    environment : mapping of str to str or None
+    environment : Mapping[str, str] | None, default=None
         Complete child environment, or None to inherit the caller's environment.
         Values are passed directly to the child and never copied into receipts.
 
     Returns
     -------
-    subprocess.CompletedProcess
+    subprocess.CompletedProcess[bytes]
         Actual collected exit status and original byte streams after group cleanup.
 
     Raises

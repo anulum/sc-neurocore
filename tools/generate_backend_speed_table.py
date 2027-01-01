@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Packaged measured backend order generator
@@ -97,12 +97,12 @@ def speed_order(backends: Mapping[str, object]) -> list[str]:
 
     Parameters
     ----------
-    backends : mapping
+    backends : Mapping[str, object]
         The record's ``backends`` map; each value is the lane's result.
 
     Returns
     -------
-    list of str
+    list[str]
         The names of the lanes marked ``available`` and ``used`` with a numeric median, in ascending median order;
         ties keep the record's order.
     """
@@ -123,7 +123,7 @@ def isa_level(meta: Mapping[str, object]) -> str:
 
     Parameters
     ----------
-    meta : mapping
+    meta : Mapping[str, object]
         The record's ``meta`` block.
 
     Returns
@@ -271,7 +271,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     Parameters
     ----------
-    argv : sequence of str, optional
+    argv : Sequence[str] | None, default=None
         Command-line arguments; ``sys.argv[1:]`` when omitted.
 
     Returns

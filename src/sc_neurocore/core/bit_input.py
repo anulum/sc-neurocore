@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Validated conversion of caller input to one byte per bit
@@ -44,18 +44,18 @@ def as_bit_array(
 
     Parameters
     ----------
-    bits : array-like
+    bits : Any
         Candidate bits in any boolean, integer or real container.
     name : str
         Name of the caller's argument, used in every refusal.
-    one_dimensional : bool, default False
+    one_dimensional : bool, default=False
         Require exactly one dimension. When false, any shape is admitted.
-    allow_empty : bool, default False
+    allow_empty : bool, default=False
         Admit an array without elements.
 
     Returns
     -------
-    numpy.ndarray of uint8
+    UInt8Array
         A new array of the same shape holding 0 and 1. The input is never
         written to and never returned itself.
 

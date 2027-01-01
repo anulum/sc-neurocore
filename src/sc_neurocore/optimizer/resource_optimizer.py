@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — FPGA resource fitting
@@ -249,29 +249,29 @@ def fit_to_target(
 
     Parameters
     ----------
-    layer_sizes : list of tuple of int
+    layer_sizes : list[tuple[int, int]]
         Input and neuron counts used by the shape-based estimator. For a
         compiled fit the factory determines the actual graph.
-    weights : list of ndarray
+    weights : WeightArrays
         Layer weight values. The result owns copies of the selected weights.
-    target : str
+    target : str, default="ice40"
         Legacy estimator target such as "ice40" (HX8K), "ecp5", "artix7"
         or "zynq", or "ice40:UP5K" with a graph factory.
-    max_iterations : int
+    max_iterations : int, default=10
         Maximum candidate attempts for a compiled fit. Zero measures only
         the original graph.
-    min_bitstream_length : int
+    min_bitstream_length : int, default=32
         Retained for compatibility with existing callers.
-    initial_bitstream_length : int
+    initial_bitstream_length : int, default=256
         The unchanged bitstream length for materialising all graphs.
-    graph_factory : callable or None
+    graph_factory : Callable[[WeightArrays, int], ScGraph] | None, default=None
         Deterministic builder taking layer weight values and bitstream length
         and returning a verified SC IR graph for the same model topology.
         The factory determines constant vs. runtime weights and physical word
         geometry. Numeric quantisation alone does not narrow an RTL port.
-    clock_mhz : int
+    clock_mhz : int, default=12
         Required clock frequency in MHz for the compiled fit.
-    timeout_seconds : float or None
+    timeout_seconds : float | None, default=None
         Positive per-tool timeout for synthesis and routing, required with a
         graph factory.
 

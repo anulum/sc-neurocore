@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Committed dependency audit inventory
@@ -53,7 +53,7 @@ def inventory_locks(repo_root: Path) -> tuple[LockInput, ...]:
 
     Returns
     -------
-    tuple of LockInput
+    tuple[LockInput, ...]
         Sorted locks, including Go checksum inputs and every Python profile.
 
     Raises
@@ -108,7 +108,7 @@ def julia_queries(raw: bytes) -> tuple[dict[str, Any], ...]:
 
     Returns
     -------
-    tuple of dict
+    tuple[dict[str, Any], ...]
         OSV package/version queries, retaining Julia build suffixes.
 
     Raises
@@ -153,12 +153,12 @@ def go_queries(
         Exit status of the real ``go mod edit -json`` manifest parser.
     payload : object
         JSON printed by that parser for one committed module manifest.
-    checksum : str or None
+    checksum : str | None
         Complete committed go.sum beside the manifest, when one exists.
 
     Returns
     -------
-    tuple of dict
+    tuple[dict[str, Any], ...]
         Sorted OSV package/version queries, including checksum-only versions.
         Call analysis is neither needed nor allowed to prune advisory findings.
 
@@ -234,7 +234,7 @@ def cargo_audit_configuration(repo_root: Path, cargo_home: Path) -> dict[str, st
 
     Returns
     -------
-    dict of str
+    dict[str, str]
         Effective configuration path and content digest, or an empty mapping
         when the scanner uses its defaults. No configuration is rewritten.
 
@@ -276,7 +276,7 @@ def require_cargo_audit_configuration(
         Scanner working directory, whose .cargo/audit.toml takes precedence.
     cargo_home : Path
         Effective Cargo home, used only when project audit settings are absent.
-    expected : dict of str
+    expected : dict[str, str]
         Binding returned by :func:`cargo_audit_configuration` before the scanner ran.
 
     Raises

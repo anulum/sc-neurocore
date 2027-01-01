@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Julia owned replay configuration admission
@@ -35,7 +35,7 @@ def _fingerprint() -> Fingerprint | None:
 
     Returns
     -------
-    tuple or None
+    Fingerprint | None
         The environment values and JuliaCall ``-X`` options the admission reads and the device,
         inode, size and modification time of the executable and both project
         files; None when any file cannot be examined.
@@ -62,12 +62,12 @@ def julia_configuration(user: str = "Julia IF replay") -> tuple[str, str]:
 
     Parameters
     ----------
-    user : str
+    user : str, default="Julia IF replay"
         Runtime user named in every refusal, such as ``"Julia QCFS"``.
 
     Returns
     -------
-    tuple of str
+    tuple[str, str]
         Resolved installed executable and locked project paths.
 
     Raises

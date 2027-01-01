@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Community Model Zoo & Plugin System
@@ -175,17 +175,17 @@ class NeuronPlugin(ABC):
 
         Parameters
         ----------
-        current_trace:
+        current_trace : np.ndarray[Any, Any]
             One-dimensional numeric current samples. Values must be finite.
-        dt:
+        dt : float, default=0.001
             Positive integration timestep in seconds.
-        params:
+        params : Optional[Dict[str, float]], default=None
             Optional finite real-valued parameter mapping. Defaults to the
             plugin's canonical parameters.
 
         Returns
         -------
-        tuple[numpy.ndarray, list[int]]
+        Tuple[np.ndarray[Any, Any], List[int]]
             Membrane-voltage trace and spike indices.
 
         Raises

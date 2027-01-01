@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Out-of-context Zynq evidence for compiler graphs
@@ -236,12 +236,12 @@ def route_result(target: str, clock_mhz: int, estimate: Mapping[str, Any]) -> di
         Zynq target name, a key of ``ZYNQ_TARGETS``.
     clock_mhz : int
         Requested clock.
-    estimate : mapping
+    estimate : Mapping[str, Any]
         The emitter's resource estimate for the target and clock.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         Undetermined result with empty ``checks`` and a ``synthesis`` record naming Vivado.
     """
     return {
@@ -271,13 +271,13 @@ def record_vivado_run(
 
     Parameters
     ----------
-    result : dict
+    result : dict[str, Any]
         Route result with its ``checks`` list and ``synthesis`` record; completed in place.
     directory : Path
         Packet directory that receives the exact inputs and every report the run wrote.
-    inputs : mapping of str to bytes
+    inputs : Mapping[str, bytes]
         ``target.sv`` and ``route.tcl`` exactly as Vivado received them.
-    run : tuple or None
+    run : tuple[str | None, Mapping[str, bytes]] | None
         The runner's failure diagnosis and report bytes, or None when Vivado is not installed.
     part : str
         Device part the run was asked for; the design report must name the same part.
@@ -285,12 +285,12 @@ def record_vivado_run(
         Resource-label prefix of the device family (``Slice`` or ``CLB``).
     clock_mhz : int
         Requested clock, which the internal setup path must agree with.
-    replay_top : str or None
+    replay_top : str | None, default=None
         Module given to Vivado when retaining the invocation for packet replay.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         ``result``: unavailable without Vivado, failed synthesis, or synthesis with the route
         checks, each refusal recorded as an undetermined check.
     """
@@ -347,12 +347,12 @@ def route_record_fields(report: Mapping[str, Any]) -> dict[str, Any]:
 
     Parameters
     ----------
-    report : Mapping
+    report : Mapping[str, Any]
         Route result completed by ``record_vivado_run``.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         Vivado's ``synthesis`` record, and when Vivado ran, the route script's packet path and
         digest.
     """

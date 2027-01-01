@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Torch activation calibration and model custody
@@ -28,12 +28,12 @@ def calibrate_activation_thresholds(
         retained on success and failure.
     calibration_data : torch.Tensor
         Nonempty finite input tensor passed through the actual source network.
-    percentile : float
+    percentile : float, default=99.9
         Activation percentile in the closed interval ``[0, 100]``.
 
     Returns
     -------
-    list of float
+    list[float]
         Per-invocation activation scales, floored at ``1e-6`` for silent ReLUs.
 
     Raises

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Measured function resources and numerical error reports
@@ -146,10 +146,10 @@ def build_function_synthesis_report(
     ----------
     cache : FunctionSynthesisCache
         Source-bound store using the actual inspected mapping and proof tools.
-    cases : sequence of SynthesisCase or None, optional
+    cases : Sequence[SynthesisCase] | None, default=None
         None selects the full comparison matrix. An explicit selection is always
         a diagnostic; it cannot establish completion of the official matrix.
-    measure_missing : bool, optional
+    measure_missing : bool, default=False
         Execute missing mappings when True. The default only reads retained
         successes and creates no native attempt for a missing measurement.
     synthesis_timeout, proof_timeout, lock_timeout : float, optional
@@ -157,7 +157,7 @@ def build_function_synthesis_report(
 
     Returns
     -------
-    dict of str to object
+    dict[str, object]
         All requested dispositions, actual resources and artifact hashes,
         historical measurement times and separately assessed numerical errors.
         Missing, rejected and timed-out measurements have no hardware values.

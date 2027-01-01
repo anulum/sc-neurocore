@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Bitstream-level dot product via SC synapses
+
+"""Dot product of input bitstreams with the weights of stochastic synapses."""
 
 from __future__ import annotations
 from typing import Any
@@ -39,11 +41,17 @@ class BitstreamDotProduct:
     >>> post_matrix, y_scalar = dp.apply(pre)
     >>> post_matrix.shape
     (3, 256)
+
+    Attributes
+    ----------
+    synapses : List[BitstreamSynapse]
+        One synapse for each input, all with the same bitstream length.
     """
 
     synapses: List[BitstreamSynapse]
 
     def __post_init__(self) -> None:
+        """Refuse an empty list and synapses of different lengths."""
         if not isinstance(self.synapses, list) or len(self.synapses) == 0:
             raise ValueError("synapses must be a non-empty list")
         if not all(isinstance(synapse, BitstreamSynapse) for synapse in self.synapses):
@@ -54,6 +62,7 @@ class BitstreamDotProduct:
 
     @property
     def n_inputs(self) -> int:
+        """Return the number of inputs, one for each synapse."""
         return len(self.synapses)
 
     def apply(
@@ -62,24 +71,29 @@ class BitstreamDotProduct:
         y_min: float = 0.0,
         y_max: float = 1.0,
     ) -> Tuple[np.ndarray[Any, Any], float]:
-        """
-        Apply all synapses to the pre-synaptic bitstreams and compute
-        a scalar 'dot-product-like' value.
+        """Apply every synapse to its input and add up what their streams say.
 
         Parameters
         ----------
-        pre_matrix : np.ndarray
+        pre_matrix : np.ndarray[Any, Any]
             Shape (n_inputs, length), entries {0,1}.
-        y_min, y_max : float
-            Range in which the final scalar output is interpreted
-            (e.g., current range for the neuron).
+        y_min : float, default=0.0
+            Output when every stream is silent.
+        y_max : float, default=1.0
+            Output when the probabilities of the streams add up to 1. A larger sum is cut there.
 
         Returns
         -------
-        post_matrix : np.ndarray
+        post_matrix : np.ndarray[Any, Any]
             Post-synaptic bitstreams of shape (n_inputs, length).
         y_scalar : float
-            Scalar result representing sum_i P(post_i=1) mapped into [y_min, y_max].
+            The sum of the probabilities, at most 1, mapped into [y_min, y_max].
+
+        Raises
+        ------
+        ValueError
+            If the range is empty or not finite, or if ``pre_matrix`` is not a matrix of 0 and 1
+            with one row for each synapse and one column for each bit.
         """
         if not math.isfinite(y_min) or not math.isfinite(y_max) or y_min >= y_max:
             raise ValueError("y_min and y_max must be finite with y_min < y_max")

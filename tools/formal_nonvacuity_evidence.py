@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Independently attested assertion-enable evidence
@@ -183,20 +183,20 @@ def validate_nonvacuity(
         Checkout containing the indexed evidence and current formal sources.
     inputs : FormalJobInputs
         Native source closure already resolved for the primary receipt.
-    entry : dict of str to object
+    entry : dict[str, object]
         Index entry with separate nonvacuity and nonvacuity_review paths and hashes.
-    receipt : dict of str to object
+    receipt : dict[str, object]
         Validated immutable primary receipt.
     receipt_sha256 : str
         Digest of the unchanged primary receipt bytes.
-    task_names : sequence of str
+    task_names : Sequence[str]
         Every declared native primary task, with default for an unnamed task.
-    policy : EvidencePolicy, optional
+    policy : EvidencePolicy, default=ML350_AUDIT_POLICY
         Separate audit resource contract; production uses ML350 8 GiB/1800 s.
 
     Returns
     -------
-    dict of str to object
+    dict[str, object]
         Audit location, qualified status and its actual separate measurements.
 
     Raises

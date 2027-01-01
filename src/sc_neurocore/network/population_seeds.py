@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Distinct, reproducible seeds for the neurons of one population
@@ -61,17 +61,17 @@ def derive_population_seeds(
         two populations built with the same base seed and count are identical.
     count : int
         How many neurons need a seed.
-    domain : tuple of int, default UNIVERSAL_SEED_DOMAIN
+    domain : SeedDomain, default=UNIVERSAL_SEED_DOMAIN
         The inclusive ``(low, high)`` seeds the model accepts (its
         ``SEED_DOMAIN``); every derived seed lies in it.
-    aliases : mapping of int to int, optional
+    aliases : Mapping[int, int] | None, default=None
         Request seeds the model runs as another seed (its ``SEED_ALIASES``),
         such as LFSR16's ``{0: 0xACE1}``. Two seeds that start the same state
         are never both handed out.
 
     Returns
     -------
-    list of int
+    list[int]
         ``count`` seeds in ``domain``, in neuron order, whose starting states
         are pairwise distinct. The seeds of the first ``k`` neurons do not
         depend on ``count``.

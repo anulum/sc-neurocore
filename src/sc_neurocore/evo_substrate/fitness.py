@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Evolutionary fitness contracts and evaluation
@@ -63,9 +63,9 @@ class FitnessEvaluator:
 
         Parameters
         ----------
-        genome
+        genome : Genome
             Genome whose topology determines energy and latency proxies.
-        metrics
+        metrics : Dict[str, float]
             Simulation metrics; the optional accuracy key is in [0, 1].
         """
         result = FitnessResult(genome_id=genome.genome_id)

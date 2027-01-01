@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Reproducible NumPy random stream wrapper
@@ -86,7 +86,7 @@ class RNG:
 
         Parameters
         ----------
-        seed:
+        seed : int | None, default=None
             Optional non-negative seed. ``None`` delegates entropy selection to
             NumPy. Boolean values are rejected because they silently alias the
             integer seeds ``0`` and ``1``.
@@ -108,16 +108,16 @@ class RNG:
 
         Parameters
         ----------
-        mean:
+        mean : float, default=0.0
             Finite distribution mean.
-        std:
+        std : float, default=1.0
             Finite, strictly positive standard deviation.
-        size:
+        size : OptionalDrawSize, default=None
             Optional output shape. ``None`` returns a Python ``float``.
 
         Returns
         -------
-        float | numpy.ndarray
+        float | FloatArray
             A scalar float for scalar draws, otherwise a ``float64`` array.
 
         Raises
@@ -142,16 +142,16 @@ class RNG:
 
         Parameters
         ----------
-        low:
+        low : float, default=0.0
             Finite inclusive lower bound.
-        high:
+        high : float, default=1.0
             Finite exclusive upper bound. It must be greater than ``low``.
-        size:
+        size : OptionalDrawSize, default=None
             Optional output shape. ``None`` returns a Python ``float``.
 
         Returns
         -------
-        float | numpy.ndarray
+        float | FloatArray
             A scalar float for scalar draws, otherwise a ``float64`` array.
 
         Raises
@@ -170,14 +170,14 @@ class RNG:
 
         Parameters
         ----------
-        p:
+        p : float
             Finite probability in the closed interval ``[0, 1]``.
-        size:
+        size : OptionalDrawSize, default=None
             Optional output shape. ``None`` returns a Python ``bool``.
 
         Returns
         -------
-        bool | numpy.ndarray
+        bool | BoolArray
             A scalar boolean for scalar draws, otherwise a ``bool`` array.
 
         Raises
@@ -196,12 +196,12 @@ class RNG:
 
         Parameters
         ----------
-        size:
+        size : OptionalDrawSize, default=None
             Optional output shape. ``None`` returns a Python ``float``.
 
         Returns
         -------
-        float | numpy.ndarray
+        float | FloatArray
             A scalar float for scalar draws, otherwise a ``float64`` array.
         """
         samples = self._rng.random(size)
@@ -214,7 +214,7 @@ class RNG:
 
         Parameters
         ----------
-        x:
+        x : npt.NDArray[np.generic]
             Mutable NumPy array whose first axis is permuted in place.
         """
         self._rng.shuffle(x)

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Retained native resource-exhaustion accounting
@@ -24,14 +24,14 @@ def validate_resource_measurement(
 
     Parameters
     ----------
-    receipt : dict of str to object
+    receipt : dict[str, object]
         Actual receipt with retained systemd exit and cgroup accounting.
     policy : EvidencePolicy
         Explicitly indexed and reviewed host, cap and primary runtime limit.
 
     Returns
     -------
-    tuple of str, float and int
+    tuple[str, float, int]
         Actual TIMEOUT or MEMORY outcome, monotonic wall and cgroup peak.
         These are incomplete results, never successful proofs.
 

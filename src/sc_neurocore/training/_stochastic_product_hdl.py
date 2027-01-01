@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Verilog of the trained stochastic product
@@ -42,12 +42,12 @@ class StochasticProductCircuit:
 
     Attributes
     ----------
-    modules : dict of str to str
+    modules : dict[str, str]
         Source text of every module by its name: the top module, the weight ROM and the
         two stream sources.
-    sources : tuple of SCNIRHDLSourceManifestEntry
+    sources : tuple[SCNIRHDLSourceManifestEntry, ...]
         What each stream source was generated from, the input first.
-    weight_words : tuple of tuple of int
+    weight_words : tuple[tuple[int, ...], ...]
         Trained weights as signed Q1.15 integers, one row per output.
     """
 
@@ -68,7 +68,7 @@ def build_stochastic_product_circuit(
     ----------
     document : SCNIRDocument
         SC-NIR document that holds the input stream and then the weight stream.
-    weights : sequence of sequence of float
+    weights : Sequence[Sequence[float]]
         Trained weights, one row per output.
     module_name : str
         Name of the top module.

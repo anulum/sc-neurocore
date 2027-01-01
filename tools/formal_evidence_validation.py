@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — External formal receipt consistency checks
@@ -60,7 +60,7 @@ def object_fields(value: object) -> dict[str, object]:
 
     Returns
     -------
-    dict of str to object
+    dict[str, object]
         Checked object fields.
 
     Raises
@@ -83,7 +83,7 @@ def read_object(path: Path) -> dict[str, object]:
 
     Returns
     -------
-    dict of str to object
+    dict[str, object]
         Decoded object.
     """
     return object_fields(json.loads(path.read_text(encoding="utf-8")))
@@ -190,7 +190,7 @@ def source_pins(provenance: str) -> dict[str, str]:
 
     Returns
     -------
-    dict of str to str
+    dict[str, str]
         Yosys and SymbiYosys source commits.
 
     Raises
@@ -216,7 +216,7 @@ def validate_measurement(
 
     Parameters
     ----------
-    receipt : dict of str to object
+    receipt : dict[str, object]
         Actual native receipt.
     policy : EvidencePolicy
         Required machine and resource contract.
@@ -225,7 +225,7 @@ def validate_measurement(
 
     Returns
     -------
-    tuple of float and int
+    tuple[float, int]
         Actual wall seconds and true cgroup peak bytes.
 
     Raises

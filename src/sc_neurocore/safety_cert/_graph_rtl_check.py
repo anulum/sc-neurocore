@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Graph RTL qualification for evidence packets
@@ -47,18 +47,18 @@ def check_graph_rtl(
         SystemVerilog under test.
     reference : Reference
         Independent reference prepared from the graph's ordinary compiler output.
-    proof_limit : str or None
+    proof_limit : str | None
         Why bounded equivalence cannot run, or None when it can.
     cycles : int
         Cycles of the co-simulation stimulus.
-    equivalence_depth : int or None
+    equivalence_depth : int | None
         Requested bounded proof frames, or None for the depth that observes every output.
     formal_timeout_s : float
         Wall-clock limit of the graph proof, capped by the compiler's proof deadline.
 
     Returns
     -------
-    tuple of GraphCosimulation, dict and dict
+    tuple[GraphCosimulation, dict[str, Any], dict[str, bytes]]
         The agreeing co-simulation, its proof record and any retained proof inputs.
 
     Raises

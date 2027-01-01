@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — release version surface audit
@@ -97,7 +97,7 @@ def _names_in(target: ast.expr | None) -> list[str]:
 
     Parameters
     ----------
-    target : ast.expr or None
+    target : ast.expr | None
         An assignment, loop or ``with`` target.
 
     Returns
@@ -334,7 +334,7 @@ def source_surfaces(root: Path = ROOT) -> list[VersionSurface]:
 
     Parameters
     ----------
-    root : Path
+    root : Path, default=ROOT
         The checkout.
 
     Returns
@@ -399,9 +399,9 @@ def audit_versions(*, include_installed: bool = True, root: Path = ROOT) -> list
 
     Parameters
     ----------
-    include_installed : bool
+    include_installed : bool, default=True
         Whether the installed distributions are held to it too.
-    root : Path
+    root : Path, default=ROOT
         The checkout.
 
     Returns
@@ -455,7 +455,7 @@ def main(argv: list[str] | None = None) -> int:
 
     Parameters
     ----------
-    argv : list[str] or None
+    argv : list[str] | None, default=None
         Command-line arguments; the process's own when None.
 
     Returns

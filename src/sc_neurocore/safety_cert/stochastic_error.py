@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Stochastic product error budget
@@ -101,7 +101,7 @@ def seed_mean_interval(
 
     Parameters
     ----------
-    observations : sequence of float
+    observations : Sequence[float]
         One workload statistic per independent seed-tuple draw. Cycles
         within a bitstream are never treated as independent observations.
     low, high : float
@@ -111,7 +111,7 @@ def seed_mean_interval(
 
     Returns
     -------
-    dict
+    dict[str, float]
         Sample mean and interval clipped to the known range.
 
     Raises

@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - Stochastic-computing correlation regularizers
+# SC-NeuroCore — Stochastic-computing correlation regularizers
 
 """Correlation regularizers for stochastic-computing bitstream training."""
 
@@ -68,7 +68,7 @@ def correlation_matrix(streams: torch.Tensor, *, eps: float = 1e-8) -> torch.Ten
     ----------
     streams : torch.Tensor
         At least two finite streams of at least two cycles, one in each row.
-    eps : float, default 1e-8
+    eps : float, default=1e-08
         Largest norm of the centred stream that still counts as constant.
 
     Returns
@@ -102,9 +102,9 @@ def pairwise_correlation_penalty(
         At least two finite streams of at least two cycles, one in each row.
     threshold : float
         Magnitude from 0 to 1 up to which a correlation costs nothing.
-    weight : float, default 1.0
+    weight : float, default=1.0
         Finite factor of the penalty, not negative.
-    eps : float, default 1e-8
+    eps : float, default=1e-08
         Largest norm of the centred stream that still counts as constant.
 
     Returns
@@ -142,7 +142,7 @@ def correlation_penalty(
         Finite correlations of any shape, at least one.
     target : float
         Wanted correlation from -1 to 1.
-    weight : float, default 1.0
+    weight : float, default=1.0
         Finite factor of the penalty, not negative.
 
     Returns

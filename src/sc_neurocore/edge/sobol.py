@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Sobol low-discrepancy sequence (ported from tinysc_riscv/sobol.rs)
@@ -46,7 +46,7 @@ def sobol_direction_numbers(dimension: int = 1) -> tuple[int, ...]:
 
     Parameters
     ----------
-    dimension : int, default 1
+    dimension : int, default=1
         Coordinate from 1 to 16, inclusive. Booleans are refused.
 
     Returns
@@ -79,9 +79,9 @@ class SobolGenerator:
 
     Parameters
     ----------
-    seed : int, default 0
+    seed : int, default=0
         Initial digital shift, retaining the existing unsigned 16-bit contract.
-    dimension : int, default 1
+    dimension : int, default=1
         Joe-Kuo coordinate from 1 to 16, inclusive. The default preserves the
         existing first-advance convention and 32-bit sample counter.
     """

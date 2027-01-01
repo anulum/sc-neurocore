@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Converted network from a trusted dense checkpoint
@@ -40,9 +40,9 @@ class CheckpointNetwork:
     ----------
     snn : ConvertedSNN
         The converted network.
-    source : {'state_dict', 'studio_qcfs_conversion'}
+    source : Literal["state_dict", "studio_qcfs_conversion"]
         Which checkpoint form was read.
-    layer_sizes : list of tuple of int
+    layer_sizes : list[tuple[int, int]]
         ``(inputs, outputs)`` of every dense layer, in forward order.
     calibration : str
         What set the ReLU thresholds: ``samples``, ``unit`` scales or
@@ -64,14 +64,15 @@ def build_qcfs_classifier(
     ----------
     n_inputs, n_outputs : int
         Flattened input width and class count.
-    hidden : tuple of int
+    hidden : tuple[int, ...]
         Hidden widths in order; empty for a direct input-to-output layer.
     steps : int
         QCFS step budget of every activation.
 
     Returns
     -------
-    torch.nn.Sequential
+    Any
+        ``torch.nn.Sequential``.
         ``Flatten`` then alternating ``Linear`` and QCFS layers, ending in ``Linear``.
     """
     import torch.nn as nn
@@ -241,10 +242,10 @@ def network_from_checkpoint(
         What ``torch.load(..., weights_only=True)`` returned.
     steps : int
         Timestep budget for a plain state dict; a Studio checkpoint uses its own.
-    calibration : ndarray, optional
+    calibration : npt.NDArray[np.float64] | None, default=None
         ``(samples, inputs)`` source-format samples for ReLU threshold calibration
         of a plain state dict.
-    max_dense_params : int
+    max_dense_params : int, default=20000000
         Largest accepted number of dense weights.
 
     Returns

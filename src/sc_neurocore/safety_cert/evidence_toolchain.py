@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — External toolchain runs behind an evidence packet
@@ -80,7 +80,7 @@ class FormalTarget:
     origin : str
         Why the packet runs it: named by the guarantee summary, or instantiated
         inside a co-simulated-only module.
-    summary : Mapping[str, Any] or None
+    summary : Mapping[str, Any] | None, default=None
         The guarantee summary entry, when the summary names the module.
     """
 
@@ -105,7 +105,7 @@ def checkout_root(module_file: Path) -> Path | None:
 
     Returns
     -------
-    Path or None
+    Path | None
         The directory three levels above the package directory (``src/sc_neurocore``
         sits below it) when it holds ``hdl/formal`` and ``src/sc_neurocore``; ``None``
         for an installed package.
@@ -196,20 +196,20 @@ def run_formal_job(
 
     Parameters
     ----------
-    repository : Path or None
+    repository : Path | None
         Source checkout holding ``hdl/formal``, or ``None`` when not run from one.
     target : FormalTarget
         The module and its job.
     out_dir : Path
         Packet directory that receives the inputs and log.
-    timeout_s : float, default 1800.0
+    timeout_s : float, default=1800.0
         Wall-clock limit of the ``sby`` run.
-    scratch_parent : Path or None, optional
+    scratch_parent : Path | None, default=None
         Directory for the scratch copy; the system temporary directory when omitted.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         The record: ``status`` ``run`` with the verdict, the log path and its SHA-256,
         or ``unavailable`` with the reason; mode, depth, engine, assumptions and the
         SHA-256 of every declared source when resolved, plus the replay root,
@@ -352,7 +352,7 @@ def synthesize(
 
     Returns
     -------
-    dict
+    dict[str, Any]
         The record: ``completed``, ``failed`` or ``unavailable`` with the reason, and
         the report path and its SHA-256 when a report exists.
     """
@@ -453,14 +453,14 @@ def place_and_route(
         Packet directory that receives the reports.
     target : str, default="ice40"
         FPGA routing target selector.
-    clock_mhz : int, default 12
+    clock_mhz : int, default=12
         Clock the timing is judged at; must be positive.
     timeout_seconds : float
         Limit for each Yosys and nextpnr run, set for the executing host.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         The record: ``run`` with the overall ``verdict``, the verdict of every check
         and the paths and SHA-256 of both reports, or ``unavailable`` with the reason.
         In a ``run`` record, ``router_completed`` reports whether a route completed,
@@ -519,7 +519,7 @@ def tool_versions() -> dict[str, Any]:
 
     Returns
     -------
-    dict
+    dict[str, Any]
         ``tools`` (availability and first version line of each of :data:`TOOLS`),
         ``python``, ``sc_neurocore`` and ``sc_neurocore_engine``.
 
@@ -557,12 +557,12 @@ def source_identity(repository: Path | None) -> dict[str, Any]:
 
     Parameters
     ----------
-    repository : Path or None
+    repository : Path | None
         Directory the package runs from, or ``None`` when it is installed.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         ``package_version`` and ``checkout``; with a checkout, ``commit`` and ``dirty``
         (uncommitted or untracked files), otherwise the ``reason``.
     """

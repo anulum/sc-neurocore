@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Unified quasi-random RTL emitter (Sobol + Halton)
@@ -97,11 +97,11 @@ class QuasiRandomEmitter:
 
     Parameters
     ----------
-    method : str
+    method : Literal["sobol", "halton"], default="sobol"
         ``"sobol"`` or ``"halton"``.
-    module_name : str, optional
+    module_name : str | None, default=None
         Override the default module name.
-    seed : int, optional
+    seed : int, default=0
         Seed for Sobol (ignored for Halton).
     """
 

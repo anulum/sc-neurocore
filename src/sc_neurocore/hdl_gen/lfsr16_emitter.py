@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Standalone LFSR-16 RTL emitter with software-parity semantics
@@ -24,11 +24,11 @@ class Lfsr16Emitter:
 
     Parameters
     ----------
-    module_name : str, default "sc_lfsr16_source"
+    module_name : str, default="sc_lfsr16_source"
         Verilog module identifier.
-    seed : int, default 0xACE1
+    seed : int, default=44257
         Initial state, masked to sixteen bits; zero becomes 0xACE1.
-    tap_mask : int, default 0xB400
+    tap_mask : int, default=46080
         Polynomial coefficients: bit ``degree - 1`` selects ``x**degree``;
         the constant term is one. The degree-sixteen bit is required.
         A coefficient at degree ``d`` selects state bit ``16 - d`` in the
