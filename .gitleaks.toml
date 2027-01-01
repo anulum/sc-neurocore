@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Gitleaks configuration: the default rules and reviewed false positives
@@ -93,3 +93,13 @@ condition = "AND"
 paths = ['''^tests/test_studio_workspace_review_submission\.py$''']
 regexTarget = "secret"
 regexes = ['''^4c1f3f0e-6f0a-4e0c-9d4b-0d5a2f9a7b11$''']
+
+# The token that a Studio test gives its own account. Its characters are those that a
+# WebSocket subprotocol may carry. It opens nothing outside that test.
+[[allowlists]]
+description = "Token of a test account in a Studio sign-in test"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^tests/test_studio_security_csp_and_ws_auth\.py$''']
+regexTarget = "secret"
+regexes = ['''^tok_ABC-123\.xyz$''']

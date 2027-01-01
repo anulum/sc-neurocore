@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — tests of the Gitleaks scanner lane
@@ -262,7 +262,7 @@ def test_gitleaks_configuration_keeps_every_default_rule_and_narrow_allowlists()
     assert "allowlist" not in config
     assert "rules" not in config
     allowlists = config["allowlists"]
-    assert len(allowlists) == 7
+    assert len(allowlists) == 8
     for allowlist in allowlists:
         assert set(allowlist) == {
             "description",
@@ -289,6 +289,7 @@ def test_gitleaks_allowlists_cover_the_reviewed_values_and_no_planted_key() -> N
     vip = "engine/src/neurons/interneurons/vip_neuron.rs"
     browser_test = "studio/frontend/e2e/outdated-results-live.spec.ts"
     submission_test = "tests/test_studio_workspace_review_submission.py"
+    sign_in_test = "tests/test_studio_security_csp_and_ws_auth.py"
     reviewed = [
         (RULE, lapicque_bench, _hex64("a reviewed content digest")),
         (RULE, "benchmarks/results/local_python_2026-06-17_lapicque_exact_flow.json", _hex64("b")),
@@ -301,12 +302,14 @@ def test_gitleaks_allowlists_cover_the_reviewed_values_and_no_planted_key() -> N
         (RULE, "tools/emit_catalogue_formal.py", "sc_lapicque_1907"),
         (RULE, browser_test, "Izhikevich2007Neuron"),
         (RULE, submission_test, "4c1f3f0e-6f0a-4e0c-9d4b-0d5a2f9a7b11"),
+        (RULE, sign_in_test, "tok_ABC-123.xyz"),
     ]
     planted = [
         (RULE, lapicque_bench, _base62("planted in an allowlisted JSON file")),
         (RULE, vip, _base62("planted in the allowlisted Rust file")),
         (RULE, browser_test, _base62("planted in the allowlisted browser test")),
         (RULE, submission_test, "4c1f3f0e-6f0a-4e0c-9d4b-0d5a2f9a7b12"),
+        (RULE, sign_in_test, _base62("planted in the allowlisted sign-in test")),
         (RULE, "tools/planted_settings.py", _hex64("a digest-shaped key in an unnamed file")),
         (RULE, "tests/fixtures/studio_replay_v9.json", _hex64("a pack nobody reviewed")),
         *((RULE, f"tests/fixtures/{name}.json", _base62(name)) for name in REPLAY_PACKS),
