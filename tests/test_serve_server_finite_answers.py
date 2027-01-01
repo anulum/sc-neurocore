@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Answers of the inference server that JSON can hold
@@ -64,6 +64,8 @@ def _step(port: int, values: list[float]) -> tuple[int, object]:
     return response.status, answer
 
 
+# NumPy says that the weight of ten billion overflows. The server looks at the result itself.
+@pytest.mark.filterwarnings("ignore:overflow encountered in matmul:RuntimeWarning")
 def test_a_step_without_a_finite_result_is_answered_as_a_fault(port: int) -> None:
     """An overflow is reported, and the next step with a finite result is answered as before."""
     fault = {"error": "The network step gave a value that is not a finite number."}
