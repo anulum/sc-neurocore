@@ -7,10 +7,11 @@
 // SC-NeuroCore — Live accessibility checks for the Studio workbench views and dialogues
 
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { compareAccessibilityFindings, parseAccessibilityBaseline } from "./accessibilityBaseline";
 import { scanAccessibility, type AccessibilityScan } from "./accessibilityScan";
-import type { SimulateResponse } from "../src/api/types";
+import type { CompileResponse, ModelCompileRequest, ModelCosimReport, SimulateResponse } from "../src/api/types";
 import { VIEW_PANEL_ID, viewTabGroups, viewTabId } from "../src/viewTabs";
 import { hostTime } from "../src/hostTime";
 
@@ -183,7 +184,51 @@ test("the onboarding, keyboard help, hardware catalogue and text prompt are scan
   await checkFindings(scans, dialogs.map((name) => `dialog:${name}`), info);
 });
 
-test("a named catalogue row keeps its contract and activates from either line", async ({ page }) => {
+/**
+ * Collect browser errors and warnings throughout a keyboard journey.
+ *
+ * @param page - Workbench page, before the initial navigation.
+ * @returns The issues seen up to the point of the final assertion.
+ */
+function browserIssues(page: Page): string[] {
+  const issues: string[] = [];
+  page.on("pageerror", error => issues.push(error.message));
+  page.on("console", message => {
+    if (message.type() === "error" || message.type() === "warning") issues.push(message.text());
+  });
+  return issues;
+}
+
+/**
+ * Read a control as Chromium exposes it to assistive software.
+ *
+ * @param page - Live Studio page containing the control.
+ * @param info - Receives the browser's actual name, description and state.
+ * @param role - Accessibility tree role.
+ * @param name - Name a listener should hear without unrelated text.
+ * @returns The unique exposed node for this control.
+ */
+async function exposedControl(page: Page, info: TestInfo, role: string, name: string) {
+  const browser = await page.context().newCDPSession(page);
+  try {
+    const { nodes } = await browser.send("Accessibility.getFullAXTree");
+    const matches = nodes.filter((node) =>
+      !node.ignored && node.role?.value === role && node.name?.value === name);
+    await info.attach(name, {
+      body: JSON.stringify(matches.map(({ role, name, description, properties }) => ({
+        role, name, description, properties,
+      }))),
+      contentType: "application/json",
+    });
+    expect(matches).toHaveLength(1);
+    return matches[0];
+  } finally {
+    await browser.detach();
+  }
+}
+
+test("a named catalogue row keeps its contract and activates from either line", async ({ page }, info) => {
+  const issues = browserIssues(page);
   await page.addInitScript(() => { localStorage.setItem("sc-studio-onboarding-dismissed", "true"); });
   await page.goto("./");
   await expect(page.getByRole("img", { name: /^Trace of / })).toBeVisible();
@@ -203,11 +248,136 @@ test("a named catalogue row keeps its contract and activates from either line", 
 
   await search.fill("AdExNeuron");
   const adex = page.getByRole("button", { name: "AdEx", exact: true });
+  const detail = await page.getByTestId("model-contract-AdExNeuron").innerText();
+  expect(detail).toMatch(/^validation .+ · integrator .+ · terminal /);
+  const row = await exposedControl(page, info, "button", "AdEx");
+  expect(row?.description?.value).toBe(detail);
+  const trace = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/models/simulate"
+      && response.request().postData()?.includes("AdExNeuron") === true);
   const keyboardSelection = page.waitForResponse((response) =>
     new URL(response.url()).pathname === "/api/models/AdExNeuron" && response.ok());
   await adex.press("Enter");
   await keyboardSelection;
   await expect(adex).toHaveAttribute("aria-current", "true");
+  const simulation = await trace;
+  expect(simulation.ok(), await simulation.text()).toBe(true);
+  await expect(page.getByRole("img", { name: /^Trace of v, w over / })).toBeVisible();
+  expect(issues).toEqual([]);
+});
+
+/**
+ * Wait for the selected model or equations to be ready, then compile from the keyboard.
+ *
+ * @param page - Live workbench with a completed simulation.
+ * @param path - Compiler route for the active source.
+ * @returns The response to this key press.
+ */
+async function compileFromKeyboard(page: Page, path: "/api/compile" | "/api/models/compile") {
+  const generate = page.getByRole("button", { name: "Generate RTL", exact: true });
+  await expect(generate).toBeEnabled();
+  const [response] = await Promise.all([
+    page.waitForResponse((reply) =>
+      new URL(reply.url()).pathname === path && reply.request().method() === "POST"),
+    generate.press("Enter"),
+  ]);
+  expect(response.ok(), await response.text()).toBe(true);
+  return response;
+}
+
+test("equation RTL has a named read-only editor and no model co-simulation group", async ({ page }, info) => {
+  const issues = browserIssues(page);
+  await page.goto("./");
+  await expect(page.getByRole("dialog", { name: "Welcome to SC-NeuroCore Studio" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("img", { name: /^Trace of / })).toBeVisible();
+  await page.getByRole("button", { name: "ODE", exact: true }).press("Enter");
+  const equation = "dv/dt = (-v + 1) / 10";
+  await page.getByRole("textbox", { name: "Equations", exact: true }).press("Control+a");
+  const run = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/simulate" && response.request().postData()?.includes(equation) === true);
+  await page.keyboard.insertText(equation);
+  const simulation = await run;
+  expect(simulation.ok(), await simulation.text()).toBe(true);
+  await expect(page.getByRole("img", { name: /^Trace of v over / })).toBeVisible();
+  await page.getByRole("tab", { name: "RTL", exact: true }).press("Enter");
+  await expect(page.getByText(/Generate RTL.*Emit SystemVerilog.*from the equations/)).toBeVisible();
+  const response = await compileFromKeyboard(page, "/api/compile");
+  expect(response.request().postDataJSON()).toMatchObject({ equations: [equation] });
+  const result = await response.json() as CompileResponse;
+  expect(result.verilog).toContain("endmodule");
+  const panel = page.getByRole("tabpanel", { name: "RTL", exact: true });
+  await expect(panel.locator(".monaco-editor")).toBeInViewport();
+  const output = panel.getByRole("textbox", { name: "Generated RTL", exact: true });
+  await output.focus();
+  await expect(output).toBeFocused();
+  const editor = await exposedControl(page, info, "textbox", "Generated RTL");
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(page.url()).origin });
+  await page.evaluate(() => navigator.clipboard.writeText("Before copying the generated circuit"));
+  await page.keyboard.press("Control+Home");
+  await page.keyboard.press("x");
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Control+c");
+  // A clipboard transfer may use CRLF even when the generated source uses LF.
+  await expect.poll(async () => {
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    return copied.replaceAll("\r\n", "\n");
+  }).toBe(result.verilog);
+  for (const state of ["focused", "readonly"]) {
+    expect(editor?.properties).toContainEqual(expect.objectContaining({
+      name: state, value: expect.objectContaining({ value: true }),
+    }));
+  }
+  await expect(page.getByRole("group", { name: "Selected model RTL co-simulation" })).toHaveCount(0);
+  expect(issues).toEqual([]);
+});
+
+test("the named RTL group runs the selected model against its reference", async ({ page }, info) => {
+  const issues = browserIssues(page);
+  await page.goto("./");
+  await expect(page.getByRole("dialog", { name: "Welcome to SC-NeuroCore Studio" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("img", { name: /^Trace of / })).toBeVisible();
+  await page.getByPlaceholder("Search models...").fill("PerfectIntegratorNeuron");
+  const row = page.getByRole("button", { name: "PerfectIntegrator", exact: true });
+  const [simulation] = await Promise.all([
+    page.waitForResponse((response) =>
+      new URL(response.url()).pathname === "/api/models/simulate"
+        && response.request().postData()?.includes("PerfectIntegratorNeuron") === true),
+    row.press("Enter"),
+  ]);
+  expect(simulation.ok(), await simulation.text()).toBe(true);
+  expect(simulation.request().postDataJSON()).toMatchObject({ model_name: "PerfectIntegratorNeuron" });
+  await expect(row).toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("img", { name: /^Trace of v over / })).toBeVisible();
+  const compiled = await compileFromKeyboard(page, "/api/models/compile");
+  const request = compiled.request().postDataJSON() as ModelCompileRequest;
+  expect(request.model_name).toBe("PerfectIntegratorNeuron");
+  const circuit = await compiled.json() as CompileResponse;
+  const digest = createHash("sha256").update(circuit.verilog, "utf8").digest("hex");
+  expect(circuit.compile_traceability.output.rtl_sha256).toBe(digest);
+  await expect(page.getByRole("tab", { name: "RTL", exact: true, selected: true })).toBeVisible();
+  const group = page.getByRole("group", { name: "Selected model RTL co-simulation", exact: true });
+  const action = group.getByRole("button", { name: "Run selected model RTL co-simulation", exact: true });
+  await expect(action).toBeEnabled();
+  await exposedControl(page, info, "group", "Selected model RTL co-simulation");
+  const [reply] = await Promise.all([
+    page.waitForResponse((response) =>
+      new URL(response.url()).pathname === "/api/models/cosim" && response.request().method() === "POST"),
+    action.press("Enter"),
+  ]);
+  expect(reply.ok(), await reply.text()).toBe(true);
+  const report = await reply.json() as ModelCosimReport;
+  expect(reply.request().postDataJSON()).toMatchObject({ ...request, n_steps: 128 });
+  expect(report.rtl.source_sha256).toBe(digest);
+  expect(report.rtl.trace_sha256).toMatch(/^[0-9a-f]{64}$/);
+  expect(report.first_mismatch).toBeNull();
+  expect(report.sample_count).toBe(128);
+  expect(report.bit_exact).toBe(true);
+  expect(report.rtl.trace_sha256).toBe(report.reference.trace_sha256);
+  await expect(group.getByTestId("cosim-verdict")).toHaveText("RTL = bit-true C kernel");
+  await expect(group).toContainText("compiled RTL match");
+  expect(issues).toEqual([]);
 });
 
 test("the named ODE template selector runs the selected template", async ({ page }) => {

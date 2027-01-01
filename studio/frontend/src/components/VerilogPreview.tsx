@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Commercial license available
-// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+// © Code 2020–2027 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — The generated RTL and its co-simulation
@@ -124,10 +124,12 @@ export default function VerilogPreview() {
         defaultLanguage="systemverilog"
         value={verilogSrc}
         options={{
-          // Named for what it shows; Monaco's default is "Editor content". Monaco
-          // marks its text area readonly, so the name need not say so.
+          // The native EditContext advertises editable content even when typing
+          // is blocked. Use Monaco's read-only textarea for assistive software.
           ariaLabel: "Generated RTL",
           readOnly: true,
+          editContext: false,
+          domReadOnly: true,
           minimap: { enabled: false },
           fontSize: 12,
           fontFamily: "var(--font-mono)",

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Commercial license available
-// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+// © Code 2020–2027 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Studio RTL preview model-mode tests
@@ -11,37 +11,75 @@
 import { loader } from "@monaco-editor/react";
 import type { Window } from "happy-dom";
 import type * as Monaco from "monaco-editor";
+import { execFile } from "node:child_process";
+import { delimiter, join, resolve } from "node:path";
+import { promisify } from "node:util";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { compileModelVerilog, cosimModelVerilog } from "../api/compilerApi";
 import { fetchModelDetail } from "../api/modelsApi";
+import type { ModelCompileRequest, ModelCosimReport } from "../api/types";
 import { startCandidateTestServer } from "../candidateTestServer";
 import { hostTime } from "../hostTime";
 import { useStudioStore } from "../stores/studio";
 import VerilogPreview from "./VerilogPreview";
 
 let monaco: typeof Monaco;
-/** The overview ruler as Monaco sets it by itself. */
-let lanes = 0;
+/** Subscription for editors in this layout-free DOM. */
+let options: Monaco.IDisposable;
 
 beforeAll(async () => {
-  // Monaco asks the browser's clipboard for leave when it is loaded, which this DOM does not have.
-  Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
   monaco = await import("monaco-editor");
-  // The overview ruler is drawn on a canvas, and this DOM has none.
-  lanes = monaco.editor.EditorOptions.overviewRulerLanes.defaultValue;
-  monaco.editor.EditorOptions.overviewRulerLanes.defaultValue = 0;
+  // This DOM has neither canvas rendering nor measured font widths. Exercise
+  // Monaco's standard line renderer here and the normal viewer in Chromium.
+  options = monaco.editor.onDidCreateEditor((editor) => {
+    editor.updateOptions({ overviewRulerLanes: 0, disableMonospaceOptimizations: true });
+  });
   // The page loads the installed editor from its own address; here it comes from the same package.
   loader.config({ monaco });
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 });
 
 afterAll(() => {
-  monaco.editor.EditorOptions.overviewRulerLanes.defaultValue = lanes;
-  Reflect.deleteProperty(navigator, "clipboard");
+  options.dispose();
 });
+
+/**
+ * Run the generated C kernel against RTL with a different reset potential.
+ * The HTTP route always generates both sides from the same configuration.
+ *
+ * @param model - Catalogue model compiled for the preview.
+ * @returns A disagreement on the requested trace and one confined to stress.
+ */
+async function compareReset(model: ModelCompileRequest): Promise<[ModelCosimReport, ModelCosimReport]> {
+  const repo = resolve(import.meta.dirname, "../../../..");
+  const python = process.env.SC_NEUROCORE_STUDIO_CANDIDATE_PYTHON ?? "python";
+  const { stdout, stderr } = await promisify(execFile)(python, ["-W", "error", "-c", `
+import json, sys
+from sc_neurocore.studio.model_compile_configuration import resolve_model_compile_configuration
+from sc_neurocore.studio.model_cosim import run_equation_cosim
+
+inputs = json.loads(sys.argv[1])
+model = resolve_model_compile_configuration(inputs)
+circuit = resolve_model_compile_configuration(dict(inputs, params={"v_reset": -64.5}))
+reports = []
+for current, steps in [(100.0, 128), (10.0, 16)]:
+    result = run_equation_cosim(
+        model.neuron.to_equation_neuron(), circuit.to_verilog,
+        q_format=model.q_format, module_name=model.module_name,
+        configuration=model.to_public_dict(), current=current, n_steps=steps,
+    )
+    reports.append(result.report)
+print(json.dumps(reports, allow_nan=False))
+`, JSON.stringify(model)], {
+    cwd: repo, encoding: "utf8", timeout: hostTime(240_000),
+    env: { ...process.env, PYTHONPATH: [join(repo, "src"), join(repo, "bridge"), repo].join(delimiter) },
+  });
+  expect(stderr).toBe("");
+  return JSON.parse(stdout) as [ModelCosimReport, ModelCosimReport];
+}
 
 describe("VerilogPreview", () => {
   it("invites compilation of the selected catalogue model", () => {
@@ -87,6 +125,7 @@ describe("VerilogPreview", () => {
       const compiled = await compileModelVerilog(model);
       const parity = await cosimModelVerilog({ ...model, current: 10, n_steps: 128 });
       const other = await cosimModelVerilog({ ...model, current: 1, n_steps: 128 });
+      const [requested, stressOnly] = await compareReset(model);
       await act(async () => {
         useStudioStore.setState({
           sourceMode: "model", modelDetail: detail, modelIntegrator: "map",
@@ -108,6 +147,7 @@ describe("VerilogPreview", () => {
       expect(viewer?.getValue()).toBe(compiled.verilog);
       const named = container.querySelector(".monaco-editor [role=textbox], .monaco-editor textarea");
       expect(named?.getAttribute("aria-label")).toBe("Generated RTL");
+      expect(named).toHaveProperty("readOnly", true);
       act(() => { viewer?.trigger("keyboard", "type", { text: "x" }); });
       expect(viewer?.getValue()).toBe(compiled.verilog);
       await act(async () => { useStudioStore.setState({ cosimResult: parity }); });
@@ -124,13 +164,22 @@ describe("VerilogPreview", () => {
       });
       expect(container.textContent).toContain("Inconsistent co-simulation evidence");
       expect(container.textContent).not.toContain("RTL = bit-true C kernel");
-      await act(async () => {
-        useStudioStore.setState({ cosimResult: { ...parity, bit_exact: false,
-          first_mismatch: { cycle: 3, signals: ["v_out"], reference: { v_out: 1 }, rtl: { v_out: 2 } },
-        } });
+      expect(requested.first_mismatch).toEqual({
+        cycle: 21, signals: ["v_out"],
+        reference: { spike_out: 1, v_out: -65 * 256, theta_out: -45 * 256 },
+        rtl: { spike_out: 1, v_out: -64.5 * 256, theta_out: -45 * 256 },
       });
-      expect(container.textContent).toContain("step 3: v_out");
-      expect(container.textContent).toContain("RTL ≠ bit-true C kernel");
+      await act(async () => { useStudioStore.setState({ cosimResult: requested }); });
+      expect(controls?.textContent).toContain("step 21: v_out");
+      expect(controls?.textContent).toContain("RTL ≠ bit-true C kernel");
+      expect(controls?.textContent).toContain("compiled RTL mismatch");
+
+      expect(stressOnly.first_mismatch).toBeNull();
+      expect(stressOnly.stress?.first_mismatch).toMatchObject({ cycle: 17, signals: ["v_out"] });
+      await act(async () => { useStudioStore.setState({ cosimResult: stressOnly }); });
+      expect(controls?.textContent).toContain("stress step 17: v_out");
+      expect(controls?.textContent).not.toContain("step 21:");
+      expect(controls?.textContent).toContain("RTL ≠ bit-true C kernel");
     } finally {
       await act(async () => { root.unmount(); });
       container.remove();
