@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SC scope analysis edge tests
@@ -20,13 +20,14 @@ from tests.test_debug.sc_scope_edges_support import _sample
 
 
 def test_live_analyzer_creates_window_for_unknown_layer() -> None:
-    """Ingesting a sample for an unregistered layer creates its analysis window."""
-    analyzer = LiveAnalyzer(num_layers=1)
+    """Ingesting samples of an unregistered layer creates a window of the given length."""
+    analyzer = LiveAnalyzer(num_layers=1, window_size=3)
 
-    analyzer.ingest(_sample(layer_id=5))
+    for _ in range(5):
+        analyzer.ingest(_sample(layer_id=5))
 
-    assert 5 in analyzer.windows
-    assert analyzer.total_samples == 1
+    assert analyzer.layer_stats(5)["sample_count"] == 3
+    assert analyzer.total_samples == 5
 
 
 def test_layer_error_budget_reports_defaults_when_empty() -> None:

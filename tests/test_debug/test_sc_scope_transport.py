@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestTransport from former test_sc_scope.py
@@ -64,3 +64,14 @@ class TestTransport:
         assert r1 is not None
         assert r2 is not None
         assert not np.array_equal(r1, r2)
+
+    def test_every_bit_follows_the_density_of_its_layer(self) -> None:
+        """The layers have 0.3, 0.5 and 0.9 on the average of a whole wave, in every bit."""
+        tb = TransportBackend(TransportConfig(TransportType.SIMULATED))
+        for layer, expected in ((0, 0.3), (2, 0.5), (6, 0.875)):
+            tb.connect()
+            reads = [tb.read_bitstream(64, layer) for _ in range(126)]
+            words = np.concatenate([read for read in reads if read is not None])
+            ones = np.unpackbits(words.view(np.uint8)).reshape(-1, 32).mean(axis=0)
+            np.testing.assert_allclose(ones, expected, atol=0.03)
+            tb.disconnect()

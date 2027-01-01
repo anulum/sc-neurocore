@@ -69,7 +69,7 @@ which is to implement the input or to refuse it. None may be deleted silently, b
 | `chiplet/hierarchical_boundary.py` | `BoundarySyncConfig.decorrelation_buffer_bits`, `sync_interval_timesteps` | Open |
 | `energy_accounting/` | `HardwareCostModel.memory_write_pj` | Repaired |
 | `energy_accounting/` | `DutyCycleConfig.bitstream_length_scale`, `pruning_fraction` | Open |
-| `debug/sc_scope.py` | `TransportConfig.baud_rate`, `dma_base_addr`, `dma_length`, `timeout_ms` | Open |
+| `debug/sc_scope.py` | `TransportConfig.baud_rate`, `dma_base_addr`, `dma_length`, `timeout_ms`; the triggers for correlation and error budget | Repaired: a hardware source does not connect without the class of a deployment, for which the fields are; both triggers fire |
 | `control/` | `AdaptiveLoopConfig.enable_logging`; `RuntimeConfig.ecc_overhead_bits` | Repaired |
 | `analog_bridge/` | `AnalogSubstrateProfile.tau_mem_range`, `tau_syn_range` | Open |
 | `spintronic/` | `SpintronicDeviceConfig.retention_years`; `SkyrmionHallCorrector.dmi_strength`; the weights of the generated circuit | Repaired: they set `retention_failure`, the size of the skyrmion and the sums of the rows |

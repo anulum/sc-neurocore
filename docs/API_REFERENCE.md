@@ -29676,15 +29676,15 @@ Pluggable transport adapter for bitstream acquisition.
 
 Production backends (JTAG, UART, PYNQ DMA) require hardware;
 the ``SIMULATED`` backend generates synthetic data for testing
-and development. This class implements only the simulated one: for
-the other types it reports a connection and reads ``None``.
+and development. This class implements only the simulated one and does
+not connect for the other types; a deployment derives its own class.
 
 Attributes
 ----------
 config : TransportConfig
     The backend's configuration.
 is_connected : bool, default=False
-    Whether :meth:`connect` has been called since the last disconnect.
+    Whether :meth:`connect` has succeeded since the last disconnect.
 bytes_received : int, default=0
     Bytes produced by simulated reads.
 
@@ -29768,8 +29768,8 @@ Attributes
 num_layers : int
     The number given at construction.
 windows : Dict&#91;int, AnalysisWindow&#93;
-    One window per layer seen; a layer first seen in a sample gets a
-    window of 64 samples, not ``window_size``.
+    One window of ``window_size`` samples per layer, also for a layer
+    first seen in a sample.
 total_samples : int
     Samples ingested.
 
@@ -29811,9 +29811,11 @@ history : List&#91;float&#93;, default=field(default_factory=list)
 ### Class `TriggerType`
 The condition a trigger tests.
 
-:meth:`TriggerEngine.evaluate` tests ``DENSITY_ABOVE``, ``DENSITY_BELOW``
-and ``SPIKE_DETECTED`` (any one bit); ``SCC_ABOVE`` and
-``ERROR_BUDGET_VIOLATION`` are accepted and never fire.
+``DENSITY_ABOVE`` and ``DENSITY_BELOW`` compare the density with the
+threshold, ``SPIKE_DETECTED`` wants any one bit, ``SCC_ABOVE`` compares the
+correlation with the newest sample of another layer, and
+``ERROR_BUDGET_VIOLATION`` wants an error above the tolerance of the
+layer's budget.
 
 
 ### Class `TriggerCondition`
@@ -29824,11 +29826,13 @@ Attributes
 trigger_type : TriggerType
     What is tested.
 threshold : float, default=0.5
-    The density limit of the density triggers.
+    The limit of the density or of the correlation.
 layer_id : int, default=0
     Only samples of this layer are tested.
 enabled : bool, default=True
     Whether the trigger is tested.
+other_layer_id : Optional&#91;int&#93;, default=None
+    The layer with which ``SCC_ABOVE`` compares.
 
 
 ### Class `TriggerEvent`
@@ -29843,9 +29847,9 @@ timestamp_ns : int
 layer_id : int
     The sample's layer.
 measured_value : float
-    The sample's density.
+    The sample's density, its correlation or its error.
 threshold : float
-    The trigger's threshold.
+    The trigger's threshold, or the tolerance of the error budget.
 sample : BitstreamSample
     The sample itself.
 
@@ -29864,8 +29868,8 @@ max_events : int
 
 - **__init__**()
 - **add_trigger**(condition)
-  - Append a trigger condition.
-- **evaluate**(sample)
+  - Append a trigger condition; a correlation needs another layer.
+- **evaluate**(sample, budget)
   - Check all triggers against a sample. Returns fired events.
 - **event_count**()
   - Number of kept events.

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SC scope session edge tests
@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+import pytest
 
 from sc_neurocore.debug.sc_scope import (
     LiveAnalyzer,
@@ -21,17 +22,23 @@ from sc_neurocore.debug.sc_scope import (
     TransportBackend,
     TransportConfig,
     TransportType,
+    TriggerCondition,
+    TriggerType,
 )
 from tests.test_debug.sc_scope_edges_support import _session
 
 
-def test_hardware_transport_connects_and_reads_none() -> None:
-    """A non-simulated transport connects optimistically but yields no bitstream data."""
-    backend = TransportBackend(TransportConfig(TransportType.JTAG))
+@pytest.mark.parametrize("kind", [TransportType.JTAG, TransportType.UART, TransportType.PYNQ_DMA])
+def test_a_hardware_source_needs_the_class_of_a_deployment(kind: TransportType) -> None:
+    """Without one nothing is connected, no data come and a session does not start."""
+    backend = TransportBackend(TransportConfig(kind))
 
-    assert backend.connect() is True
-    assert backend.is_connected is True
+    assert backend.connect() is False
+    assert backend.is_connected is False
     assert backend.read_bitstream(8) is None
+    session = ScopeSession(transport=backend, analyzer=LiveAnalyzer())
+    assert session.start() is False
+    assert session.status()["running"] is False
 
 
 def test_disconnected_transport_reads_none() -> None:
@@ -91,3 +98,23 @@ def test_session_status_reports_zero_elapsed_before_start() -> None:
 
     assert status["running"] is False
     assert status["elapsed_s"] == 0
+
+
+def test_a_session_reports_a_violated_error_budget() -> None:
+    """A sample outside the tolerance of its layer fires, one without a budget does not."""
+    session: ScopeSession = _session()
+    for layer in (0, 1):
+        session.triggers.add_trigger(
+            TriggerCondition(TriggerType.ERROR_BUDGET_VIOLATION, layer_id=layer)
+        )
+    session.add_error_budget(0, expected_density=0.9, tol=0.1)
+    session.start()
+    samples = session.capture_sweep(num_layers=2, num_words=64)
+    session.add_error_budget(0, expected_density=0.3, tol=0.3)
+    session.capture_one(layer_id=0, num_words=64)
+
+    (event,) = session.triggers.events
+    assert event.trigger_type == TriggerType.ERROR_BUDGET_VIOLATION
+    assert event.layer_id == 0
+    assert event.measured_value == pytest.approx(0.9 - samples[0].density)
+    assert event.threshold == 0.1

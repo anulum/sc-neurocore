@@ -223,10 +223,12 @@ need.
 ### 2.5 Pluggable transports, simulated loopback
 
 :class:`TransportBackend` names JTAG / UART / PYNQ DMA / simulated
-sources; only the simulated one reads data in this module, and a hardware
-source needs a deployment-specific backend. The simulated source draws
-uniform 32-bit words and sets only each word's top bit by a density that
-varies by layer and time, so its bit density stays near 0.5; it lets the
+sources; only the simulated one reads data in this module. For the others
+``connect`` returns ``False`` and a session does not start: a hardware source
+needs a class of the deployment, which gets port, speed, memory region and time
+limit from :class:`TransportConfig`. In the simulated source every bit is one with
+a probability that varies by layer and time, 0.3 in the first layer and 0.1 more
+in each further one, give or take 0.1; it lets the
 scope stack run entirely offline for CI. A hardware backend feeds the same
 :class:`LiveAnalyzer` and :class:`TriggerEngine` classes — there are no
 "sim-only" code branches in the analysis layer.
@@ -335,14 +337,15 @@ without Go, and reported a server ready when the port belonged to another one.
 - Full spike-diff summary (total mismatches, per-neuron mismatches,
   first-divergence record).
 - Four transport types: ``SIMULATED`` (deterministic for CI) reads data;
-  ``UART``, ``JTAG`` and ``PYNQ_DMA`` stand for deployment-specific
-  backends.
+  ``UART``, ``JTAG`` and ``PYNQ_DMA`` need a class of the deployment and do
+  not connect without one.
 - Timestamped samples with density, popcount, Shannon effective bits.
 - Fixed-length analysis windows (64 samples by default) with mean + std
   density, mean effective bits, sample rate.
 - Five trigger types: ``DENSITY_ABOVE``, ``DENSITY_BELOW`` and
-  ``SPIKE_DETECTED`` are evaluated; ``SCC_ABOVE`` and
-  ``ERROR_BUDGET_VIOLATION`` are accepted and never fire.
+  ``SPIKE_DETECTED`` look at one sample, ``SCC_ABOVE`` compares it with the
+  newest sample of ``other_layer_id``, and ``ERROR_BUDGET_VIOLATION`` with the
+  error budget of its layer.
 - Per-layer error budget with pass-rate metric.
 - Adaptive bitstream length with hysteresis + Hamming(7,4) ECC.
 - Go WebSocket daemon with `/health` readiness probe.
@@ -382,13 +385,13 @@ print(f"mismatch_rate={summary['mismatch_rate']:.4e}")
 print(f"per_neuron worst: neuron {summary['per_neuron_mismatches'].argmax()}")
 ```
 
-Sample output on a 1000×32 trace with one injected spike flip:
+It prints:
 
 ```text
-first divergence at t=500 n=7
-voltage_diff=0.0000
-mismatch_rate=3.1250e-05
-per_neuron worst: neuron 7
+first divergence at t=3 n=0
+voltage_diff=0.9732
+mismatch_rate=2.8000e-01
+per_neuron worst: neuron 0
 ```
 
 ### 5.2 Live: scope session with triggers
@@ -407,7 +410,7 @@ from sc_neurocore.debug.sc_scope import (
 transport = TransportBackend(TransportConfig(transport_type=TransportType.SIMULATED))
 scope = ScopeSession(transport=transport, analyzer=LiveAnalyzer(num_layers=4, window_size=512))
 scope.triggers.add_trigger(
-    TriggerCondition(TriggerType.DENSITY_ABOVE, threshold=0.52, layer_id=2)
+    TriggerCondition(TriggerType.DENSITY_ABOVE, threshold=0.62, layer_id=2)
 )
 scope.start()
 for _ in range(250):
@@ -513,7 +516,7 @@ binary:
 | Symbol                       | Purpose                                                           |
 | ---------------------------- | ----------------------------------------------------------------- |
 | :class:`TriggerType`         | `DENSITY_ABOVE`, `DENSITY_BELOW`, `SPIKE_DETECTED`, `SCC_ABOVE`, `ERROR_BUDGET_VIOLATION` |
-| :class:`TriggerCondition`    | `(type, threshold, layer_id, enabled)`                            |
+| :class:`TriggerCondition`    | `(type, threshold, layer_id, enabled, other_layer_id)`            |
 | :class:`TriggerEvent`        | `(type, timestamp_ns, layer_id, measured_value, threshold, sample)` |
 | :class:`TriggerEngine`       | `add_trigger`, `evaluate`                                         |
 | :class:`ScopeSession`        | glues transport + analyser + triggers together                    |

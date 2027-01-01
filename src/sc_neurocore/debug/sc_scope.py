@@ -14,8 +14,8 @@ error budgets against expected densities and capture triggers.
 
 Samples come from a transport backend. Only the simulated backend
 produces data; the JTAG, UART and PYNQ DMA types are configuration
-values whose backends report a connection and read nothing, so reading
-from hardware needs a deployment-specific backend.
+values that connect to nothing here, so reading from hardware needs a
+deployment-specific backend.
 
 - **TransportBackend**: Pluggable adapters for JTAG, UART, PYNQ DMA, or
   simulated (loopback) bitstream sources.
@@ -23,7 +23,8 @@ from hardware needs a deployment-specific backend.
 - **LiveAnalyzer**: Windowed computation of density, popcount and the
   entropy measure per layer.
 - **LayerErrorBudget**: Per-layer precision tracking against golden model.
-- **TriggerEngine**: Conditional capture triggers on density.
+- **TriggerEngine**: Conditional capture triggers on density, correlation
+  and error budget.
 - **ScopeSession**: Manages streaming, analysis, and trigger evaluation.
 - **ScopeRenderer**: Text-mode (CLI) rendering of live scope data.
 
@@ -110,15 +111,15 @@ class TransportBackend:
 
     Production backends (JTAG, UART, PYNQ DMA) require hardware;
     the ``SIMULATED`` backend generates synthetic data for testing
-    and development. This class implements only the simulated one: for
-    the other types it reports a connection and reads ``None``.
+    and development. This class implements only the simulated one and does
+    not connect for the other types; a deployment derives its own class.
 
     Attributes
     ----------
     config : TransportConfig
         The backend's configuration.
     is_connected : bool, default=False
-        Whether :meth:`connect` has been called since the last disconnect.
+        Whether :meth:`connect` has succeeded since the last disconnect.
     bytes_received : int, default=0
         Bytes produced by simulated reads.
     """
@@ -132,16 +133,14 @@ class TransportBackend:
     def connect(self) -> bool:
         """Establish connection to the target.
 
-        The simulated backend seeds its generator with 42; the other types
-        open nothing. Always returns ``True``.
+        The simulated backend seeds its generator with 42 and returns
+        ``True``. The other types need the class of a deployment; here they
+        stay without a connection and the result is ``False``.
         """
         if self.config.transport_type == TransportType.SIMULATED:
             self._sim_rng = np.random.default_rng(42)
             self.is_connected = True
-            return True
-        # Real backends would initialise JTAG/UART/DMA here
-        self.is_connected = True
-        return True
+        return self.is_connected
 
     def disconnect(self) -> None:
         """Mark the backend disconnected and reset the simulation's state."""
@@ -154,21 +153,13 @@ class TransportBackend:
 
         Returns u32-packed words, or None on timeout/error.
 
-        Without a connection, and for every type but ``SIMULATED``, the
-        result is ``None``. A simulated read draws uniform 32-bit words and
-        sets or clears only their top bit by a density of 0.3 + 0.1 ×
-        ``layer_id`` with a slow sinusoidal change, clipped to [0.05, 0.95];
-        the other 31 bits stay uniform, so the stream's bit density is close
-        to 0.5 for every layer.
+        Without a connection the result is ``None``. In a simulated read
+        every bit is one with a probability of 0.3 + 0.1 × ``layer_id``
+        with a slow sinusoidal change of 0.1, clipped to [0.05, 0.95].
         """
         if not self.is_connected:
             return None
-
-        if self.config.transport_type == TransportType.SIMULATED:
-            return self._sim_read(num_words, layer_id)
-
-        # Hardware transports are registered by deployment-specific backends.
-        return None
+        return self._sim_read(num_words, layer_id)
 
     def _sim_read(self, num_words: int, layer_id: int) -> np.ndarray[Any, Any]:
         """Generate simulated bitstream data."""
@@ -180,11 +171,9 @@ class TransportBackend:
         time_mod = 0.1 * np.sin(self._sim_step * 0.05)
         density = np.clip(base_density + time_mod, 0.05, 0.95)
 
-        threshold = int(density * 0xFFFF_FFFF)
-        words = self._sim_rng.integers(0, 0xFFFF_FFFF, size=num_words, dtype=np.uint32)
-        result = np.where(words < threshold, words | 0x8000_0000, words & 0x7FFF_FFFF)
+        bits = self._sim_rng.random((num_words, 32)) < density
         self.bytes_received += num_words * 4
-        return result.astype(np.uint32)
+        return np.packbits(bits, axis=1).view(np.uint32).ravel()
 
 
 # ── Bitstream Sample ─────────────────────────────────────────────────
@@ -397,8 +386,8 @@ class LiveAnalyzer:
     num_layers : int
         The number given at construction.
     windows : Dict[int, AnalysisWindow]
-        One window per layer seen; a layer first seen in a sample gets a
-        window of 64 samples, not ``window_size``.
+        One window of ``window_size`` samples per layer, also for a layer
+        first seen in a sample.
     total_samples : int
         Samples ingested.
     """
@@ -409,6 +398,7 @@ class LiveAnalyzer:
 
     def __init__(self, num_layers: int = 1, window_size: int = 64):
         self.num_layers = num_layers
+        self._window_size = window_size
         self.windows = {i: AnalysisWindow(window_size=window_size) for i in range(num_layers)}
         self.total_samples = 0
 
@@ -416,7 +406,7 @@ class LiveAnalyzer:
         """Process one incoming sample."""
         layer = sample.layer_id
         if layer not in self.windows:
-            self.windows[layer] = AnalysisWindow()
+            self.windows[layer] = AnalysisWindow(window_size=self._window_size)
         self.windows[layer].push(sample)
         self.total_samples += 1
 
@@ -525,9 +515,11 @@ class LayerErrorBudget:
 class TriggerType(Enum):
     """The condition a trigger tests.
 
-    :meth:`TriggerEngine.evaluate` tests ``DENSITY_ABOVE``, ``DENSITY_BELOW``
-    and ``SPIKE_DETECTED`` (any one bit); ``SCC_ABOVE`` and
-    ``ERROR_BUDGET_VIOLATION`` are accepted and never fire.
+    ``DENSITY_ABOVE`` and ``DENSITY_BELOW`` compare the density with the
+    threshold, ``SPIKE_DETECTED`` wants any one bit, ``SCC_ABOVE`` compares the
+    correlation with the newest sample of another layer, and
+    ``ERROR_BUDGET_VIOLATION`` wants an error above the tolerance of the
+    layer's budget.
     """
 
     DENSITY_ABOVE = "density_above"
@@ -546,17 +538,20 @@ class TriggerCondition:
     trigger_type : TriggerType
         What is tested.
     threshold : float, default=0.5
-        The density limit of the density triggers.
+        The limit of the density or of the correlation.
     layer_id : int, default=0
         Only samples of this layer are tested.
     enabled : bool, default=True
         Whether the trigger is tested.
+    other_layer_id : Optional[int], default=None
+        The layer with which ``SCC_ABOVE`` compares.
     """
 
     trigger_type: TriggerType
     threshold: float = 0.5
     layer_id: int = 0
     enabled: bool = True
+    other_layer_id: Optional[int] = None
 
 
 @dataclass
@@ -572,9 +567,9 @@ class TriggerEvent:
     layer_id : int
         The sample's layer.
     measured_value : float
-        The sample's density.
+        The sample's density, its correlation or its error.
     threshold : float
-        The trigger's threshold.
+        The trigger's threshold, or the tolerance of the error budget.
     sample : BitstreamSample
         The sample itself.
     """
@@ -608,54 +603,81 @@ class TriggerEngine:
         self.conditions = []
         self.events = []
         self.max_events = 1000
+        self._newest: Dict[int, np.ndarray[Any, Any]] = {}
 
     def add_trigger(self, condition: TriggerCondition) -> None:
-        """Append a trigger condition."""
+        """Append a trigger condition; a correlation needs another layer."""
+        if condition.trigger_type == TriggerType.SCC_ABOVE and condition.other_layer_id in (
+            None,
+            condition.layer_id,
+        ):
+            raise ValueError("SCC_ABOVE needs other_layer_id, a layer other than layer_id")
         self.conditions.append(condition)
 
-    def evaluate(self, sample: BitstreamSample) -> List[TriggerEvent]:
+    def _measure(
+        self,
+        condition: TriggerCondition,
+        sample: BitstreamSample,
+        budget: Optional[LayerErrorBudget],
+    ) -> Optional[tuple[float, float, bool]]:
+        """Return value, limit and answer of a trigger, or ``None`` without something to compare."""
+        kind = condition.trigger_type
+        if kind == TriggerType.ERROR_BUDGET_VIOLATION:
+            if budget is None:
+                return None
+            error = abs(sample.density - budget.expected_density)
+            return error, budget.tolerance, error > budget.tolerance
+        if kind == TriggerType.SCC_ABOVE:
+            partner = condition.other_layer_id
+            other = None if partner is None else self._newest.get(partner)
+            if other is None or len(other) != len(sample.words):
+                return None
+            correlation = compute_scc(sample.words, other)
+            return correlation, condition.threshold, correlation > condition.threshold
+        density = sample.density
+        answers = {
+            TriggerType.DENSITY_ABOVE: density > condition.threshold,
+            TriggerType.DENSITY_BELOW: density < condition.threshold,
+            TriggerType.SPIKE_DETECTED: density > 0.0,
+        }
+        return density, condition.threshold, answers[kind]
+
+    def evaluate(
+        self, sample: BitstreamSample, budget: Optional[LayerErrorBudget] = None
+    ) -> List[TriggerEvent]:
         """Check all triggers against a sample. Returns fired events.
 
-        Each enabled trigger of the sample's layer is tested once: density
-        above or below the threshold, or any one bit for a spike. The work
-        grows with the number of triggers and of the sample's words.
+        Each enabled trigger of the sample's layer is tested once. The work
+        grows with the number of triggers and of the sample's words. A
+        correlation is tested when the other layer has given a sample of the
+        same length before.
 
         Parameters
         ----------
         sample : BitstreamSample
             The sample.
+        budget : Optional[LayerErrorBudget], default=None
+            The error budget of the sample's layer; without one
+            ``ERROR_BUDGET_VIOLATION`` does not fire.
 
         Returns
         -------
         List[TriggerEvent]
             The events of this sample, in trigger order.
         """
+        self._newest[sample.layer_id] = sample.words
         fired = []
         for cond in self.conditions:
-            if not cond.enabled:
+            if not cond.enabled or cond.layer_id != sample.layer_id:
                 continue
-            if cond.layer_id != sample.layer_id:
-                continue
-
-            triggered = False
-            measured = 0.0
-            if cond.trigger_type == TriggerType.DENSITY_ABOVE:
-                measured = sample.density
-                triggered = measured > cond.threshold
-            elif cond.trigger_type == TriggerType.DENSITY_BELOW:
-                measured = sample.density
-                triggered = measured < cond.threshold
-            elif cond.trigger_type == TriggerType.SPIKE_DETECTED:
-                measured = sample.density
-                triggered = measured > 0.0
-
-            if triggered:
+            answer = self._measure(cond, sample, budget)
+            if answer is not None and answer[2]:
                 event = TriggerEvent(
                     cond.trigger_type,
                     sample.timestamp_ns,
                     sample.layer_id,
-                    measured,
-                    cond.threshold,
+                    answer[0],
+                    answer[1],
                     sample,
                 )
                 fired.append(event)
@@ -783,7 +805,7 @@ class ScopeSession:
             self.error_budgets[layer_id].check(sample.density)
 
         # Evaluate triggers
-        self.triggers.evaluate(sample)
+        self.triggers.evaluate(sample, self.error_budgets.get(layer_id))
         return sample
 
     def capture_sweep(self, num_layers: int, num_words: int = 8) -> List[BitstreamSample]:
