@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestVariabilityModel from former test_spintronic_mapper.py
@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 from sc_neurocore.spintronic.spintronic_mapper import (
     SpintronicDeviceConfig,
     SpintronicTech,
@@ -52,3 +53,11 @@ class TestVariabilityModel:
         base = SpintronicDeviceConfig.from_tech(SpintronicTech.SOT_MRAM)
         varied = var.apply(base, rng)
         assert abs(varied.width_nm - base.width_nm) < 1e-6
+
+    def test_resistance_follows_the_area(self) -> None:
+        """The product of resistance and area stays the one of the nominal device."""
+        base = SpintronicDeviceConfig.from_tech(SpintronicTech.SOT_MRAM)
+        varied = VariabilityModel().apply(base, np.random.default_rng(3))
+        product = base.parallel_resistance_ohm * base.area_nm2
+        assert varied.parallel_resistance_ohm != base.parallel_resistance_ohm
+        assert varied.parallel_resistance_ohm * varied.area_nm2 == pytest.approx(product)

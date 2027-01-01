@@ -71,7 +71,9 @@ which is to implement the input or to refuse it. None may be deleted silently, b
 | `energy_accounting/` | `DutyCycleConfig.bitstream_length_scale`, `pruning_fraction` | Open |
 | `debug/sc_scope.py` | `TransportConfig.baud_rate`, `dma_base_addr`, `dma_length`, `timeout_ms` | Open |
 | `control/` | `AdaptiveLoopConfig.enable_logging`; `RuntimeConfig.ecc_overhead_bits` | Repaired |
-| `analog_bridge/`, `spintronic/` | `AnalogSubstrateProfile.tau_mem_range`, `tau_syn_range`; `SpintronicDeviceConfig.retention_years` | Open |
+| `analog_bridge/` | `AnalogSubstrateProfile.tau_mem_range`, `tau_syn_range` | Open |
+| `spintronic/` | `SpintronicDeviceConfig.retention_years`; `SkyrmionHallCorrector.dmi_strength`; the weights of the generated circuit | Repaired: they set `retention_failure`, the size of the skyrmion and the sums of the rows |
+| `optics/photonic_layer.py` | `PhotonicBitstreamLayer.laser_power` | Repaired: it sets the intensity |
 | `evo_substrate/`, `continual/` | `SafetyBounds.max_replications_per_gen`; `Organism.lifespan_steps`; `PlasticityConfig.homeostatic_target` | Open |
 | `distillation/` | `SelfDistiller.T_student` | Repaired |
 | `audio/ssgf_engine.py` | `SSGFConfig.K_base`, `K_alpha` | Repaired |

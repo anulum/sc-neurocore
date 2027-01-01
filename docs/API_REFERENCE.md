@@ -63614,6 +63614,8 @@ ValueError
   - Thermal stability factor Δ = Ku × V / (kB × T).
 - **read_disturb_probability**()
   - Probability of read disturb (accidental flip during read).
+- **retention_failure**()
+  - Probability that the cell loses its state within ``retention_years``.
 - **endurance_cycles**()
   - Write endurance of the technology from a fixed table.
 
@@ -63622,8 +63624,8 @@ Process variability for spintronic devices.
 
 Each parameter is scaled by ``1 + N(0, sigma / 100)``: width and length,
 and the material's anisotropy, DMI strength, damping and saturation
-magnetisation. Thickness, resistances and switching current and time are
-not varied.
+magnetisation. The resistance follows the area, which it divides. Thickness
+and switching current and time are not varied.
 
 Attributes
 ----------
@@ -63657,8 +63659,8 @@ device : SpintronicDeviceConfig
 state : int, default=0
     Magnetic state: 0 for parallel (P), 1 for anti-parallel (AP).
 weight_q88 : int, default=256
-    The stored weight in Q8.8 fixed point (256 is 1.0). It is kept as a
-    number beside the binary state and read back unchanged.
+    The programmed weight in Q8.8 fixed point (256 is 1.0). It is kept as a
+    number beside the binary state.
 
 - **resistance_ohm**()
   - Cell resistance in ohms: R_P in state 0, R_P × (1 + TMR) in state 1.
@@ -63726,11 +63728,11 @@ total_energy_fj : float
 total_switching_time_ns : float
     The nominal device's switching time × bitstream length.
 bit_error_rate : float
-    The nominal device's error rate × cells: an expected number of
-    failing devices, which can exceed 1.
-mc_yield : float, default=1.0
+    Probability that at least one cell errs in a write of all cells, from the
+    nominal device's error rate.
+mc_yield : Optional&#91;float&#93;, default=None
     Yield of a Monte-Carlo analysis; :meth:`SpintronicMapper.map_network`
-    leaves it at 1.0.
+    makes none and leaves ``None``.
 
 
 ### Class `SpintronicMapper`
@@ -63896,13 +63898,15 @@ Attributes
 ----------
 cycles_written : int, default=0
     Write cycles so far.
+endurance_limit : int, default=10**12
+    Write cycles for which the device is rated.
 
 - **tmr_degradation**(initial_tmr, endurance_limit)
   - TMR degrades linearly as cycling approaches endurance limit.
 - **stability_degradation**(initial_delta, endurance_limit)
   - Thermal stability degrades with oxide breakdown.
 - **is_worn_out**()
-  - Whether the TMR of a 1.5-TMR device rated for 10**12 cycles fell below 0.5.
+  - Whether the device has reached the write cycles for which it is rated.
 - **write**(n)
   - Count ``n`` more write cycles.
 
@@ -64054,7 +64058,7 @@ Program a cell with write-verify loop.
 
 Each attempt writes the target afresh and sets the cell's state by the
 0.5 threshold; with a generator it then adds Gaussian noise of standard
-deviation 2, truncated to an integer, and clamps the weight to &#91;0, 511&#93;.
+deviation 2, rounded to an integer, and clamps the weight to 16 bits.
 The loop stops at the first attempt within 4 of the target. Without a
 generator the first attempt always succeeds.
 
@@ -64063,7 +64067,7 @@ Parameters
 cell : SpintronicCell
     The cell to program; changed in place.
 target_q88 : int
-    The Q8.8 weight to write.
+    The Q8.8 weight to write, from -32768 to 32767.
 max_attempts : int, default=5
     Largest number of attempts.
 rng : Optional&#91;np.random.Generator&#93;, default=None
@@ -64074,6 +64078,11 @@ Returns
 WriteVerifyResult
     The target, the written weight, the attempts used and whether the
     last attempt succeeded.
+
+Raises
+------
+ValueError
+    If the target does not fit 16 bits or there is no attempt.
 
 ---
 

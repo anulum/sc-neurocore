@@ -14,6 +14,13 @@ from sc_neurocore.spintronic import (
 )
 ```
 
+`SpintronicMapper.monte_carlo_yield` counts the arrays whose cells read their weights
+within a tolerance. A cell conducts in proportion to its area, so variations of its
+size change the weight that it reads. `SpintronicVerilogGenerator.generate` returns a
+SystemVerilog module that multiplies bitstreams by the programmed weights and adds the
+products of each row. `MuMax3ScriptGenerator` writes scripts for the MuMax3 program,
+which is not part of the package; no test runs them.
+
 The package facade exports the documented mapper surface, including
 `SpintronicMapper`, device/material models, MuMax3 script/output helpers,
 racetrack and skyrmion utilities, multi-level-cell and write-verify helpers,

@@ -319,6 +319,12 @@ class SpintronicDeviceConfig:
         return float(np.exp(-delta)) if delta < 100 else 0.0
 
     @property
+    def retention_failure(self) -> float:
+        """Probability that the cell loses its state within ``retention_years``."""
+        seconds = self.retention_years * 365.25 * 24 * 3600
+        return retention_failure_probability(self.thermal_stability, seconds)
+
+    @property
     def endurance_cycles(self) -> int:
         """Write endurance of the technology from a fixed table.
 
@@ -344,8 +350,8 @@ class VariabilityModel:
 
     Each parameter is scaled by ``1 + N(0, sigma / 100)``: width and length,
     and the material's anisotropy, DMI strength, damping and saturation
-    magnetisation. Thickness, resistances and switching current and time are
-    not varied.
+    magnetisation. The resistance follows the area, which it divides. Thickness
+    and switching current and time are not varied.
 
     Attributes
     ----------
@@ -402,6 +408,8 @@ class VariabilityModel:
         d.material.saturation_magnetisation_a_m *= 1 + rng.normal(0, self.ms_sigma_pct / 100)
         d.width_nm = max(10.0, d.width_nm)
         d.length_nm = max(10.0, d.length_nm)
+        # The resistance times the area is a property of the tunnel barrier.
+        d.parallel_resistance_ohm *= device.area_nm2 / d.area_nm2
         d.material.damping_alpha = max(0.001, d.material.damping_alpha)
         return d
 
@@ -424,8 +432,8 @@ class SpintronicCell:
     state : int, default=0
         Magnetic state: 0 for parallel (P), 1 for anti-parallel (AP).
     weight_q88 : int, default=256
-        The stored weight in Q8.8 fixed point (256 is 1.0). It is kept as a
-        number beside the binary state and read back unchanged.
+        The programmed weight in Q8.8 fixed point (256 is 1.0). It is kept as a
+        number beside the binary state.
     """
 
     row: int
@@ -518,8 +526,8 @@ class SpintronicArray:
 
         Each cell stores its weight as given and switches to the
         anti-parallel state when the weight is above 128 (0.5 in Q8.8),
-        otherwise to the parallel state. The device's variability does not
-        change the stored weight.
+        otherwise to the parallel state. The device's variability shows when
+        the weight is read.
 
         Parameters
         ----------
@@ -536,17 +544,20 @@ class SpintronicArray:
     def read_weights(self) -> np.ndarray[Any, Any]:
         """Read weights back from the array.
 
+        A cell conducts in proportion to its area, so it gives its weight times the
+        resistance of the nominal device over its own.
+
         Returns
         -------
         np.ndarray[Any, Any]
-            The stored weights as an int32 array of shape (rows, cols): the
-            programmed values themselves, not values derived from the cells'
-            resistances.
+            Q8.8 weights, one for each cell, rounded to integers.
         """
+        nominal = SpintronicDeviceConfig.from_tech(self.tech).parallel_resistance_ohm
         w = np.zeros((self.rows, self.cols), dtype=np.int32)
         for r in range(self.rows):
             for c in range(self.cols):
-                w[r, c] = self.cells[r][c].weight_q88
+                cell = self.cells[r][c]
+                w[r, c] = round(cell.weight_q88 * nominal / cell.device.parallel_resistance_ohm)
         return w
 
     def power_breakdown(self, bitstream_length: int = 256) -> Dict[str, float]:
@@ -561,22 +572,19 @@ class SpintronicArray:
         -------
         Dict[str, float]
             ``switching_fj``: every cell's switching energy once per bit.
-            ``leakage_fj``: 0.1 / R × 10**6 fJ per cell and bit with R the
-            cell's resistance in ohms; a 100 mV read bias held for 1 ns, as
-            the code's comment says, would give 0.01 / R × 10**6 fJ.
+            ``leakage_fj``: the energy V² / R × t of a read bias of 100 mV that
+            every cell holds for 1 ns per bit.
             ``total_fj``: the sum of the two.
         """
         switch_energy = (
             sum(c.device.switching_energy_fj for row in self.cells for c in row) * bitstream_length
         )
+        volts, seconds = 0.1, 1e-9
         leakage_fj = (
-            sum(
-                1.0 / c.resistance_ohm * 0.1  # 100 mV read bias, 1 ns
-                for row in self.cells
-                for c in row
-            )
+            sum(volts**2 / c.resistance_ohm for row in self.cells for c in row)
+            * seconds
             * bitstream_length
-            * 1e6
+            * 1e15
         )
         return {
             "switching_fj": switch_energy,
@@ -607,11 +615,11 @@ class MappingResult:
     total_switching_time_ns : float
         The nominal device's switching time × bitstream length.
     bit_error_rate : float
-        The nominal device's error rate × cells: an expected number of
-        failing devices, which can exceed 1.
-    mc_yield : float, default=1.0
+        Probability that at least one cell errs in a write of all cells, from the
+        nominal device's error rate.
+    mc_yield : Optional[float], default=None
         Yield of a Monte-Carlo analysis; :meth:`SpintronicMapper.map_network`
-        leaves it at 1.0.
+        makes none and leaves ``None``.
     """
 
     array_rows: int
@@ -621,7 +629,7 @@ class MappingResult:
     total_energy_fj: float
     total_switching_time_ns: float
     bit_error_rate: float
-    mc_yield: float = 1.0
+    mc_yield: Optional[float] = None
 
 
 class SpintronicMapper:
@@ -700,7 +708,7 @@ class SpintronicMapper:
         base = SpintronicDeviceConfig.from_tech(self.tech)
         total_e = base.switching_energy_fj * rows * cols * bitstream_length
         total_t = base.switching_time_ns * bitstream_length
-        ber = base.error_rate * rows * cols
+        ber = -math.expm1(rows * cols * math.log1p(-base.error_rate))
 
         return array, MappingResult(
             rows,
@@ -722,9 +730,8 @@ class SpintronicMapper:
 
         Each trial builds an array of varied devices, programs the weights
         and reads them back; a trial passes when no read weight differs from
-        its target by more than ``tolerance_q88``. Because a cell reads back
-        exactly the weight it stored, every trial passes for weights that fit
-        the int32 read-back, whatever the variability.
+        its target by more than ``tolerance_q88``. Cells of another size than the
+        nominal one read another weight, large weights with a larger error.
 
         Parameters
         ----------
@@ -738,7 +745,7 @@ class SpintronicMapper:
         Returns
         -------
         float
-            The fraction of passing trials, 1.0 for such weights.
+            The fraction of passing trials.
 
         Notes
         -----
@@ -1435,7 +1442,7 @@ def write_verify(
 
     Each attempt writes the target afresh and sets the cell's state by the
     0.5 threshold; with a generator it then adds Gaussian noise of standard
-    deviation 2, truncated to an integer, and clamps the weight to [0, 511].
+    deviation 2, rounded to an integer, and clamps the weight to 16 bits.
     The loop stops at the first attempt within 4 of the target. Without a
     generator the first attempt always succeeds.
 
@@ -1444,7 +1451,7 @@ def write_verify(
     cell : SpintronicCell
         The cell to program; changed in place.
     target_q88 : int
-        The Q8.8 weight to write.
+        The Q8.8 weight to write, from -32768 to 32767.
     max_attempts : int, default=5
         Largest number of attempts.
     rng : Optional[np.random.Generator], default=None
@@ -1455,13 +1462,22 @@ def write_verify(
     WriteVerifyResult
         The target, the written weight, the attempts used and whether the
         last attempt succeeded.
+
+    Raises
+    ------
+    ValueError
+        If the target does not fit 16 bits or there is no attempt.
     """
+    if not -(1 << 15) <= target_q88 < 1 << 15:
+        raise ValueError(f"target_q88 must fit 16 bits, got {target_q88}")
+    if max_attempts < 1:
+        raise ValueError(f"max_attempts must be positive, got {max_attempts}")
     for attempt in range(1, max_attempts + 1):
         cell.weight_q88 = target_q88
         cell.state = 1 if target_q88 > 128 else 0
         if rng is not None:
-            noise = int(rng.normal(0, 2))
-            cell.weight_q88 = max(0, min(511, cell.weight_q88 + noise))
+            noise = round(rng.normal(0, 2))
+            cell.weight_q88 = max(-(1 << 15), min((1 << 15) - 1, target_q88 + noise))
         if abs(cell.weight_q88 - target_q88) <= 4:
             return WriteVerifyResult(target_q88, cell.weight_q88, attempt, True)
     return WriteVerifyResult(target_q88, cell.weight_q88, max_attempts, False)
@@ -1480,9 +1496,12 @@ class AgingModel:
     ----------
     cycles_written : int, default=0
         Write cycles so far.
+    endurance_limit : int, default=10**12
+        Write cycles for which the device is rated.
     """
 
     cycles_written: int = 0
+    endurance_limit: int = 10**12
 
     def tmr_degradation(self, initial_tmr: float, endurance_limit: int) -> float:
         """TMR degrades linearly as cycling approaches endurance limit.
@@ -1529,12 +1548,8 @@ class AgingModel:
 
     @property
     def is_worn_out(self) -> bool:
-        """Whether the TMR of a 1.5-TMR device rated for 10**12 cycles fell below 0.5.
-
-        The TMR loss stops at 30 %, so the TMR never falls below 1.05 and this
-        is always ``False``.
-        """
-        return self.cycles_written > 0 and self.tmr_degradation(1.5, 10**12) < 0.5
+        """Whether the device has reached the write cycles for which it is rated."""
+        return self.cycles_written >= self.endurance_limit
 
     def write(self, n: int = 1) -> None:
         """Count ``n`` more write cycles.

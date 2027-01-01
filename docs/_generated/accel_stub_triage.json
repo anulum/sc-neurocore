@@ -9553,7 +9553,7 @@
           "pure numeric calls with multiplicative operators",
           "multiplicative operators"
         ],
-        "operators": 101,
+        "operators": 107,
         "basis": "a"
       },
       "stubs": [
@@ -9561,7 +9561,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/spintronic_mapper.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "177/239",
+          "verbatim_line_share": "170/239",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -9570,7 +9570,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/spintronic/spintronic_mapper.jl",
           "rule": "header",
-          "verbatim_line_share": "227/420",
+          "verbatim_line_share": "220/420",
           "loaders": [],
           "named_by": [],
           "declared": null

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestAgingModel from former test_spintronic_mapper.py
@@ -52,3 +52,11 @@ class TestAgingModel:
         """The worn-out flag is a boolean; its value is not checked."""
         am = AgingModel(cycles_written=10)
         assert isinstance(am.is_worn_out, bool)
+
+    def test_a_device_wears_out_at_its_rating(self) -> None:
+        """The flag rises with the last rated cycle."""
+        am = AgingModel(endurance_limit=100)
+        am.write(99)
+        assert not am.is_worn_out
+        am.write()
+        assert am.is_worn_out
