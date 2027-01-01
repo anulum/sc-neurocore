@@ -41,26 +41,24 @@ class ShufflingDecorrelator(Decorrelator):
         self._rng = RNG(self.seed)
 
     def process(self, bitstream: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
-        """Return the stream with the bits of each window in a random order."""
-        # Reshape into windows
-        length = len(bitstream)
-        pad = (self.window_size - (length % self.window_size)) % self.window_size
+        """Return the stream with the bits of each window in a random order.
 
-        if pad > 0:
-            padded = np.append(bitstream, np.zeros(pad, dtype=np.uint8))
-        else:
-            padded = bitstream.copy()
+        A last window that is shorter than the others is shuffled by itself.
 
-        num_windows = len(padded) // self.window_size
-        reshaped = padded.reshape((num_windows, self.window_size))
+        Parameters
+        ----------
+        bitstream : np.ndarray[Any, Any]
+            The bits.
 
-        # Shuffle each row
-        # Note: Ideally we want independent shuffles per row.
-        # fast way:
-        for i in range(num_windows):
-            self._rng.shuffle(reshaped[i])
-
-        return reshaped.flatten()[:length]
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            A new stream of the same length, type and number of ones.
+        """
+        shuffled = np.array(bitstream)
+        for start in range(0, len(shuffled), self.window_size):
+            self._rng.shuffle(shuffled[start : start + self.window_size])
+        return shuffled
 
 
 @dataclass

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestShufflingDecorrelator from former test_utils_extended.py
@@ -36,12 +36,24 @@ class TestShufflingDecorrelator:
         result = dec.process(bs)
         assert result.mean() == pytest.approx(bs.mean(), abs=1e-12)
 
-    def test_output_length_preserved_non_divisible(self) -> None:
-        """Length not divisible by window_size should still return correct length."""
-        bs = np.ones(100, dtype=np.uint8)
-        dec = ShufflingDecorrelator(window_size=16, seed=1)
-        result = dec.process(bs)
-        assert len(result) == 100
+    @pytest.mark.parametrize("length", [0, 5, 100])
+    def test_a_short_last_window_keeps_its_ones(self, length: int) -> None:
+        """A length that the window does not divide loses no bit."""
+        bs = np.ones(length, dtype=np.uint8)
+        result = ShufflingDecorrelator(window_size=16, seed=1).process(bs)
+        np.testing.assert_array_equal(result, bs)
+        assert result.dtype == bs.dtype
+
+    def test_bits_stay_in_their_window(self) -> None:
+        """Every window, the short last one too, keeps its own number of ones."""
+        bs = (np.random.default_rng(3).random(37) < 0.4).astype(np.uint8)
+        before = bs.copy()
+        result = ShufflingDecorrelator(window_size=8, seed=5).process(bs)
+        starts = np.arange(0, 37, 8)
+        np.testing.assert_array_equal(
+            np.add.reduceat(result, starts), np.add.reduceat(before, starts)
+        )
+        np.testing.assert_array_equal(bs, before)
 
     def test_changes_bit_positions(self) -> None:
         """Shuffled output should differ from input in at least some positions."""

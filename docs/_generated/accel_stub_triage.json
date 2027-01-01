@@ -10864,7 +10864,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/decorrelators.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "10/17",
+          "verbatim_line_share": "1/17",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -10873,7 +10873,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/utils/decorrelators.jl",
           "rule": "header",
-          "verbatim_line_share": "3/30",
+          "verbatim_line_share": "1/30",
           "loaders": [],
           "named_by": [],
           "declared": null
