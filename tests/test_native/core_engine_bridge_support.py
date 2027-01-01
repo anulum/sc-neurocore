@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Bridge modules beside a chosen build of the core engine
@@ -36,9 +36,9 @@ WORD_TOO_MANY = """
 #include <dlfcn.h>
 #include <stddef.h>
 #include <stdint.h>
-typedef void (*encoder)(void *, uint16_t, size_t, uint64_t **, size_t *);
-void lfsr_encode(void *handle, uint16_t threshold, size_t length, uint64_t **out, size_t *words) {
-    ((encoder)dlsym(RTLD_NEXT, "lfsr_encode"))(handle, threshold, length + 64, out, words);
+typedef uint32_t (*encoder)(void *, uint16_t, size_t, uint64_t **, size_t *);
+uint32_t lfsr_encode(void *handle, uint16_t threshold, size_t length, uint64_t **out, size_t *words) {
+    return ((encoder)dlsym(RTLD_NEXT, "lfsr_encode"))(handle, threshold, length + 64, out, words);
 }
 """
 
@@ -46,10 +46,25 @@ void lfsr_encode(void *handle, uint16_t threshold, size_t length, uint64_t **out
 NO_WORDS = """
 #include <stddef.h>
 #include <stdint.h>
-void lfsr_encode(void *handle, uint16_t threshold, size_t length, uint64_t **out, size_t *words) {
+uint32_t lfsr_encode(void *handle, uint16_t threshold, size_t length, uint64_t **out, size_t *words) {
     (void)handle; (void)threshold;
     *out = NULL;
     *words = (length + 63) / 64;
+    return 0;
+}
+"""
+
+#: A quotient that is announced and not there.
+NO_QUOTIENT = """
+#include <stddef.h>
+#include <stdint.h>
+uint32_t sc_cordiv_packed(
+    const uint64_t *x, const uint64_t *y, size_t words, size_t length, uint64_t **out, size_t *count
+) {
+    (void)x; (void)y; (void)words; (void)length;
+    *out = NULL;
+    *count = 0;
+    return 0;
 }
 """
 

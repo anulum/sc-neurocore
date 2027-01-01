@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Python contracts for the compiled evolution library
@@ -149,10 +149,10 @@ class NativeEvolution(unittest.TestCase):
         distance.restype = ctypes.c_double
         cross = library.crossover_uniform_ffi
         cross.argtypes = [doubles, doubles, flags, doubles, size]
-        cross.restype = None
+        cross.restype = ctypes.c_uint32
         mutate = library.point_mutation_ffi
         mutate.argtypes = [doubles, flags, doubles, size]
-        mutate.restype = None
+        mutate.restype = ctypes.c_uint32
 
         left, right = np.array([-2.0, 4.0]), np.array([1.5, 0.25])
         mask = np.array([1, 0], dtype=np.uint8)
@@ -161,14 +161,17 @@ class NativeEvolution(unittest.TestCase):
         bits, dest = mask.ctypes.data_as(flags), child.ctypes.data_as(doubles)
         self.assertEqual(distance(a, b, left.size), core.py_genomic_distance(left, right))
         self.assertEqual(distance(None, None, 0), 0.0)
-        cross(a, b, bits, dest, 0)
+        self.assertEqual(cross(a, b, bits, dest, 0), 0)
         np.testing.assert_array_equal(child, [0.0, 0.0])
-        cross(a, b, bits, dest, child.size)
+        self.assertEqual(cross(None, b, bits, dest, child.size), 1)
+        np.testing.assert_array_equal(child, [0.0, 0.0])
+        self.assertEqual(cross(a, b, bits, dest, child.size), 0)
         np.testing.assert_array_equal(child, core.py_crossover_uniform(left, right, mask))
         expected = core.py_point_mutation(child, mask, right)
-        mutate(dest, bits, b, 0)
+        self.assertEqual(mutate(dest, bits, b, 0), 0)
+        self.assertEqual(mutate(dest, None, b, child.size), 1)
         np.testing.assert_array_equal(child, [-2.0, 0.25])
-        mutate(dest, bits, b, child.size)
+        self.assertEqual(mutate(dest, bits, b, child.size), 0)
         np.testing.assert_array_equal(child, expected)
         np.testing.assert_array_equal(left, [-2.0, 4.0])
         np.testing.assert_array_equal(right, [1.5, 0.25])

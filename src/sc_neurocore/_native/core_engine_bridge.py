@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Python ctypes bridge for core_engine Rust C-FFI
@@ -27,6 +27,8 @@ from sc_neurocore._packed_words import as_packed_words
 
 _U32_MASK = 0xFFFF_FFFF
 _U64_MASK = 0xFFFF_FFFF_FFFF_FFFF
+#: What a function without a value answers when the system refused the memory for its result.
+_STATUS_UNAVAILABLE = 3
 _LIB_PATH = _pl.Path(__file__).parent / "libcore_engine.so"
 _HAS_CORE_ENGINE = False
 _lib: _ct.CDLL | None = None
@@ -42,8 +44,20 @@ def _get_lib() -> _ct.CDLL:
     return _lib
 
 
+def _expect_done(name: str, status: int | None) -> None:
+    """Raise unless the engine did the work of ``name``; an older engine answers ``None``."""
+    if not status:
+        return
+    if status == _STATUS_UNAVAILABLE:
+        raise MemoryError(f"no memory for the result of {name}")
+    raise ValueError(f"libcore_engine refused the arguments of {name}")
+
+
 def _bind_library(lib: _ct.CDLL) -> _ct.CDLL:
     """Configure exact C-ABI argtypes and restypes on a loaded ``libcore_engine``."""
+    # An engine without a version of its interface answers nothing where the newer one has a status.
+    status = _ct.c_uint32 if hasattr(lib, "core_engine_abi_version") else None
+
     # --- scalar ops ---
     lib.sc_multiply.argtypes = [_ct.c_uint32, _ct.c_uint32]
     lib.sc_multiply.restype = _ct.c_uint32
@@ -67,7 +81,7 @@ def _bind_library(lib: _ct.CDLL) -> _ct.CDLL:
         _ct.POINTER(_ct.c_uint64),
         _ct.c_size_t,
     ]
-    lib.sc_and_packed.restype = None
+    lib.sc_and_packed.restype = status
 
     lib.sc_mux_packed.argtypes = [
         _ct.POINTER(_ct.c_uint64),
@@ -76,7 +90,7 @@ def _bind_library(lib: _ct.CDLL) -> _ct.CDLL:
         _ct.POINTER(_ct.c_uint64),
         _ct.c_size_t,
     ]
-    lib.sc_mux_packed.restype = None
+    lib.sc_mux_packed.restype = status
 
     lib.sc_popcount_packed.argtypes = [_ct.POINTER(_ct.c_uint64), _ct.c_size_t]
     lib.sc_popcount_packed.restype = _ct.c_uint64
@@ -97,7 +111,7 @@ def _bind_library(lib: _ct.CDLL) -> _ct.CDLL:
         _ct.POINTER(_ct.POINTER(_ct.c_uint64)),
         _ct.POINTER(_ct.c_size_t),
     ]
-    lib.sc_cordiv_packed.restype = None
+    lib.sc_cordiv_packed.restype = status
 
     # --- LFSR ---
     lib.lfsr_create.argtypes = [_ct.c_uint16]
@@ -113,13 +127,13 @@ def _bind_library(lib: _ct.CDLL) -> _ct.CDLL:
         _ct.POINTER(_ct.POINTER(_ct.c_uint64)),
         _ct.POINTER(_ct.c_size_t),
     ]
-    lib.lfsr_encode.restype = None
+    lib.lfsr_encode.restype = status
 
     lib.lfsr_destroy.argtypes = [_ct.c_void_p]
-    lib.lfsr_destroy.restype = None
+    lib.lfsr_destroy.restype = status
 
     lib.bitstream_free.argtypes = [_ct.POINTER(_ct.c_uint64), _ct.c_size_t]
-    lib.bitstream_free.restype = None
+    lib.bitstream_free.restype = status
     return lib
 
 
@@ -312,13 +326,14 @@ def lfsr_encode_packed(*, seed: int, threshold: int, bit_length: int) -> Any:
     out_ptr = _ct.POINTER(_ct.c_uint64)()
     out_words = _ct.c_size_t(0)
     try:
-        lib.lfsr_encode(
+        status = lib.lfsr_encode(
             handle,
             _ct.c_uint16(threshold),
             _ct.c_size_t(bit_length),
             _ct.byref(out_ptr),
             _ct.byref(out_words),
         )
+        _expect_done("lfsr_encode", status)
         word_count = int(out_words.value)
         if word_count != (bit_length + 63) // 64:
             raise RuntimeError("lfsr_encode returned an unexpected word count")
@@ -354,7 +369,7 @@ def _native_cordiv_packed_np(x: Any, y: Any, *, bit_length: int) -> Any:
     ptr_x = x.ctypes.data_as(_ct.POINTER(_ct.c_uint64))
     ptr_y = y.ctypes.data_as(_ct.POINTER(_ct.c_uint64))
     try:
-        lib.sc_cordiv_packed(
+        status = lib.sc_cordiv_packed(
             ptr_x,
             ptr_y,
             _ct.c_size_t(x.size),
@@ -362,6 +377,7 @@ def _native_cordiv_packed_np(x: Any, y: Any, *, bit_length: int) -> Any:
             _ct.byref(out_ptr),
             _ct.byref(out_words),
         )
+        _expect_done("sc_cordiv_packed", status)
         word_count = int(out_words.value)
         if not out_ptr or word_count != expected_words:
             raise RuntimeError("sc_cordiv_packed returned an invalid native bitstream result")

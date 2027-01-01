@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Commercial license available
-// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+// © Code 2020–2027 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Neuro-Symbolic HDC/VSA Engine
@@ -434,6 +434,12 @@ impl SymbolEncoder {
 // C-FFI Surface
 // ---------------------------------------------------------------------------
 
+/// The call did its work. An empty array and a null pointer to release count as done too.
+pub const STATUS_DONE: u32 = 0;
+
+/// An argument was refused, and nothing was written.
+pub const STATUS_REFUSED: u32 = 1;
+
 /// Create a random hypervector. Caller must free with `hv_destroy`.
 #[no_mangle]
 pub extern "C" fn hv_create_random(seed: u64) -> *mut Hypervector {
@@ -465,37 +471,38 @@ pub unsafe extern "C" fn hv_bind(a: *const Hypervector, b: *const Hypervector) -
 /// # Safety
 /// `ptr` must be a valid `Hypervector`.
 #[no_mangle]
-pub unsafe extern "C" fn hv_permute(ptr: *mut Hypervector, shift: usize) {
+pub unsafe extern "C" fn hv_permute(ptr: *mut Hypervector, shift: usize) -> u32 {
     if ptr.is_null() || !ptr.is_aligned() {
-        return;
+        return STATUS_REFUSED;
     }
     // SAFETY: `ptr` is non-null, aligned to `Hypervector`, and exclusively owned per contract.
     let hv = unsafe { &mut *ptr };
     hv.permute(shift);
+    STATUS_DONE
 }
 
-/// Hamming distance between two hypervectors.
+/// Hamming distance between two hypervectors, or no number for a refused pointer.
 ///
 /// # Safety
 /// Both pointers must be valid.
 #[no_mangle]
 pub unsafe extern "C" fn hv_hamming(a: *const Hypervector, b: *const Hypervector) -> f64 {
     if a.is_null() || b.is_null() || !a.is_aligned() || !b.is_aligned() {
-        return 1.0;
+        return f64::NAN;
     }
     // SAFETY: `a` and `b` are non-null, aligned to `Hypervector`, and live per caller contract.
     let (a, b) = unsafe { (&*a, &*b) };
     a.hamming_distance(b)
 }
 
-/// Cosine-like similarity between two hypervectors.
+/// Cosine-like similarity between two hypervectors, or no number for a refused pointer.
 ///
 /// # Safety
 /// Both pointers must be valid.
 #[no_mangle]
 pub unsafe extern "C" fn hv_similarity(a: *const Hypervector, b: *const Hypervector) -> f64 {
     if a.is_null() || b.is_null() || !a.is_aligned() || !b.is_aligned() {
-        return 0.0;
+        return f64::NAN;
     }
     // SAFETY: `a` and `b` are non-null, aligned to `Hypervector`, and live per caller contract.
     let (a, b) = unsafe { (&*a, &*b) };
@@ -507,11 +514,15 @@ pub unsafe extern "C" fn hv_similarity(a: *const Hypervector, b: *const Hypervec
 /// # Safety
 /// `ptr` must have been returned by `hv_create_*` or `hv_bind`.
 #[no_mangle]
-pub unsafe extern "C" fn hv_destroy(ptr: *mut Hypervector) {
-    if !ptr.is_null() && ptr.is_aligned() {
+pub unsafe extern "C" fn hv_destroy(ptr: *mut Hypervector) -> u32 {
+    if !ptr.is_null() {
+        if !ptr.is_aligned() {
+            return STATUS_REFUSED;
+        }
         // SAFETY: `ptr` is non-null, aligned, and was allocated by `hv_create_*` or `hv_bind`.
         let _ = unsafe { Box::from_raw(ptr) };
     }
+    STATUS_DONE
 }
 
 // ---------------------------------------------------------------------------
@@ -839,10 +850,10 @@ mod tests {
         unsafe {
             let result = hv_bind(std::ptr::null(), std::ptr::null());
             assert!(result.is_null());
-            assert_eq!(hv_hamming(std::ptr::null(), std::ptr::null()), 1.0);
-            assert_eq!(hv_similarity(std::ptr::null(), std::ptr::null()), 0.0);
-            hv_permute(std::ptr::null_mut(), 5); // should not crash
-            hv_destroy(std::ptr::null_mut()); // should not crash
+            assert!(hv_hamming(std::ptr::null(), std::ptr::null()).is_nan());
+            assert!(hv_similarity(std::ptr::null(), std::ptr::null()).is_nan());
+            assert_eq!(hv_permute(std::ptr::null_mut(), 5), STATUS_REFUSED);
+            assert_eq!(hv_destroy(std::ptr::null_mut()), STATUS_DONE);
         }
     }
 
@@ -891,13 +902,14 @@ mod tests {
         unsafe {
             assert!(hv_bind(unaligned, valid).is_null());
             assert!(hv_bind(valid, unaligned).is_null());
-            hv_permute(unaligned, 3);
-            assert_eq!(hv_hamming(unaligned, valid), 1.0);
-            assert_eq!(hv_hamming(valid, unaligned), 1.0);
-            assert_eq!(hv_similarity(unaligned, valid), 0.0);
-            assert_eq!(hv_similarity(valid, unaligned), 0.0);
-            hv_destroy(unaligned);
-            hv_destroy(valid);
+            assert_eq!(hv_permute(unaligned, 3), STATUS_REFUSED);
+            assert!(hv_hamming(unaligned, valid).is_nan());
+            assert!(hv_hamming(valid, unaligned).is_nan());
+            assert!(hv_similarity(unaligned, valid).is_nan());
+            assert!(hv_similarity(valid, unaligned).is_nan());
+            assert_eq!(hv_destroy(unaligned), STATUS_REFUSED);
+            assert_eq!(hv_permute(valid, 3), STATUS_DONE);
+            assert_eq!(hv_destroy(valid), STATUS_DONE);
         }
         assert_eq!(raw.0, [0x55u8; 64]);
     }

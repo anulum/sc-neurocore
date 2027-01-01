@@ -15,11 +15,11 @@
 "src/sc_neurocore/accel/rust/safety/nmnist_native" = [70, 106]
 "src/sc_neurocore/accel/rust/safety/qcfs_native" = [80, 140]
 "src/sc_neurocore/accel/rust/safety/shd_native:indexed" = [207, 244]
-"crates/core_engine" = [845, 863]
-"crates/neuro_symbolic" = [469, 505]
+"crates/core_engine" = [939, 957]
+"crates/neuro_symbolic" = [475, 511]
 # Cargo instruments the test binary. Python loads a separately instrumented library.
-"crates/evo_substrate_core" = [960, 1040]
-"crates/evo_substrate_core:python" = [821, 890]
+"crates/evo_substrate_core" = [966, 1046]
+"crates/evo_substrate_core:python" = [827, 896]
 "crates/spike_stats_core" = [758, 950]
 # Keep separate profiles for C symbols compiled under different test configurations.
 "crates/stochastic_doctor_core:lib" = [739, 870]

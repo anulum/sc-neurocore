@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Commercial license available
-// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+// © Code 2020–2027 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Evolutionary Substrate Core (Rust FFI)
@@ -108,6 +108,12 @@ pub fn population_diversity(population: &[f64], n: usize, d: usize) -> f64 {
 // C-FFI exports
 // ---------------------------------------------------------------------------
 
+/// The call did its work. Genomes without a gene count as done too.
+pub const STATUS_DONE: u32 = 0;
+
+/// An argument was refused, and nothing was written.
+pub const STATUS_REFUSED: u32 = 1;
+
 /// Maximum `f64` element count accepted across C-FFI without exceeding `isize::MAX` bytes.
 const MAX_FFI_F64_ELEMENTS: usize = (isize::MAX as usize) / std::mem::size_of::<f64>();
 
@@ -143,16 +149,18 @@ pub unsafe extern "C" fn genomic_distance_ffi(
 /// # Safety
 /// When `len > 0`, all pointers must be non-null, properly aligned, non-overlapping
 /// with `out_ptr`, and valid for `len` elements of their respective types. Null,
-/// unaligned, zero-length, or oversized calls return without writing.
+/// unaligned or oversized arguments are refused without writing.
 pub unsafe extern "C" fn crossover_uniform_ffi(
     a_ptr: *const f64,
     b_ptr: *const f64,
     mask_ptr: *const u8,
     out_ptr: *mut f64,
     len: usize,
-) {
-    if len == 0
-        || len > MAX_FFI_F64_ELEMENTS
+) -> u32 {
+    if len == 0 {
+        return STATUS_DONE;
+    }
+    if len > MAX_FFI_F64_ELEMENTS
         || a_ptr.is_null()
         || b_ptr.is_null()
         || mask_ptr.is_null()
@@ -161,7 +169,7 @@ pub unsafe extern "C" fn crossover_uniform_ffi(
         || !b_ptr.is_aligned()
         || !out_ptr.is_aligned()
     {
-        return;
+        return STATUS_REFUSED;
     }
     // SAFETY: `a_ptr` is non-null, aligned to `f64`, and valid for `len` readable elements.
     let a = unsafe { std::slice::from_raw_parts(a_ptr, len) };
@@ -172,29 +180,32 @@ pub unsafe extern "C" fn crossover_uniform_ffi(
     // SAFETY: `out_ptr` is non-null, aligned to `f64`, non-overlapping, and writable for `len` elements.
     let out = unsafe { std::slice::from_raw_parts_mut(out_ptr, len) };
     crossover_uniform(a, b, mask, out);
+    STATUS_DONE
 }
 
 #[no_mangle]
 /// # Safety
 /// When `len > 0`, `gene_ptr` must be non-null, aligned to `f64`, non-overlapping
 /// with inputs, and writable for `len` elements; `mask_ptr` and `noise_ptr` must
-/// be non-null, aligned, and readable for `len` elements. Null, unaligned,
-/// zero-length, or oversized calls return without writing.
+/// be non-null, aligned, and readable for `len` elements. Null, unaligned or
+/// oversized arguments are refused without writing.
 pub unsafe extern "C" fn point_mutation_ffi(
     gene_ptr: *mut f64,
     mask_ptr: *const u8,
     noise_ptr: *const f64,
     len: usize,
-) {
-    if len == 0
-        || len > MAX_FFI_F64_ELEMENTS
+) -> u32 {
+    if len == 0 {
+        return STATUS_DONE;
+    }
+    if len > MAX_FFI_F64_ELEMENTS
         || gene_ptr.is_null()
         || mask_ptr.is_null()
         || noise_ptr.is_null()
         || !gene_ptr.is_aligned()
         || !noise_ptr.is_aligned()
     {
-        return;
+        return STATUS_REFUSED;
     }
     // SAFETY: `gene_ptr` is non-null, aligned to `f64`, non-overlapping, and writable for `len` elements.
     let gene = unsafe { std::slice::from_raw_parts_mut(gene_ptr, len) };
@@ -203,6 +214,7 @@ pub unsafe extern "C" fn point_mutation_ffi(
     // SAFETY: `noise_ptr` is non-null, aligned to `f64`, and valid for `len` readable elements.
     let noise = unsafe { std::slice::from_raw_parts(noise_ptr, len) };
     point_mutation(gene, mask, noise);
+    STATUS_DONE
 }
 
 // ---------------------------------------------------------------------------

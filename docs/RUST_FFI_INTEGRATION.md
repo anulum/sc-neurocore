@@ -174,7 +174,7 @@ state. The legacy length-less symbol remains ABI-compatible but is not used by
 the maintained Python restore path. WGPU weights are restored through the
 length-aware `set_wgpu_weights` ABI rather than a warn-and-ignore placeholder.
 
-A function of this library without a value of its own answers with a status:
+A function of `autonomous_learning` without a value of its own answers with a status:
 
 | Status | Meaning | Python | Go |
 |---|---|---|---|
@@ -202,6 +202,17 @@ then checks the root extension export, so either supported wheel layout works.
 If neither callable is present, the Python implementation remains importable
 and explicit Rust selection fails closed. Other optional engine integrations
 retain their own documented submodule requirements.
+
+The C functions of `core_engine`, `neuro_symbolic` and `evo_substrate_core`
+answer with the same numbers: 0 for done, 1 for a refused argument, and
+`core_engine` also 3 when the system refuses the memory for a result. An empty
+array is done without a look at its pointers. `hv_hamming` and `hv_similarity`
+return no number for a refused pointer, because 1 and 0 are distances that two
+vectors can have. These functions catch no panic: they work on slices of checked
+length, and none of their inputs leads to one. The Python bridge raises a
+`ValueError` for status 1 and a `MemoryError` for status 3; it takes an older
+`libcore_engine.so`, which has no `core_engine_abi_version()`, and reads no
+status from it.
 
 The core-engine C-FFI bridge follows the same fail-closed boundary.  Python
 fallbacks remain importable when `libcore_engine.so` is absent or raises during

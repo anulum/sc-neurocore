@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Commercial license available
-// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+// © Code 2020–2027 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Bitstream Type & Encoding
@@ -56,6 +56,15 @@ impl Bitstream {
             data: vec![0u64; length.div_ceil(64)],
             length,
         }
+    }
+
+    /// Create an all-zeros bitstream, or return `None` if the memory for it is refused.
+    pub fn try_zeros(length: usize) -> Option<Self> {
+        let words = length.div_ceil(64);
+        let mut data = Vec::new();
+        data.try_reserve_exact(words).ok()?;
+        data.resize(words, 0);
+        Some(Self { data, length })
     }
 
     /// Create an all-ones bitstream of given length.
@@ -258,14 +267,18 @@ impl Lfsr16 {
     /// Compares LFSR output against `threshold` for `length` steps.
     /// Semantics match `engine::BitstreamEncoder::step`.
     pub fn encode(&mut self, threshold: u16, length: usize) -> Bitstream {
-        let words = length.div_ceil(64);
-        let mut data = vec![0u64; words];
-        for i in 0..length {
+        let mut stream = Bitstream::zeros(length);
+        self.encode_into(threshold, &mut stream);
+        stream
+    }
+
+    /// Encode as [`Lfsr16::encode`] does into a stream of zeros, for its whole length.
+    pub fn encode_into(&mut self, threshold: u16, stream: &mut Bitstream) {
+        for i in 0..stream.length {
             let bit = if self.reg < threshold { 1u64 } else { 0u64 };
-            data[i / 64] |= bit << (i % 64);
+            stream.data[i / 64] |= bit << (i % 64);
             self.step();
         }
-        Bitstream { data, length }
     }
 }
 
@@ -282,6 +295,12 @@ impl Lfsr16 {
 pub fn cordiv(x: &Bitstream, y: &Bitstream) -> Bitstream {
     assert_eq!(x.length, y.length, "bitstream length mismatch");
     let mut result = Bitstream::zeros(x.length);
+    cordiv_into(x, y, &mut result);
+    result
+}
+
+/// Divide as [`cordiv`] does into a stream of zeros that is as long as both inputs.
+pub fn cordiv_into(x: &Bitstream, y: &Bitstream, result: &mut Bitstream) {
     let mut prev_out: u8 = 0;
 
     for i in 0..x.length {
@@ -301,7 +320,6 @@ pub fn cordiv(x: &Bitstream, y: &Bitstream) -> Bitstream {
             result.data[i / 64] |= 1u64 << (i % 64);
         }
     }
-    result
 }
 
 #[cfg(test)]

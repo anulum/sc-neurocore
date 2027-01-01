@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Refusals of the core-engine bridge
@@ -15,12 +15,14 @@ from types import ModuleType
 
 import pytest
 from core_engine_bridge_support import (
+    NO_QUOTIENT,
     NO_WORDS,
     NULL_HANDLE,
     WORD_TOO_MANY,
     bridge_beside,
     faulty_engine,
 )
+from learning_bridge_support import library_without
 
 from sc_neurocore._native import core_engine_bridge
 
@@ -69,3 +71,30 @@ def test_a_wrong_answer_of_the_engine_is_refused(
     assert bridge.is_available() is True
     with pytest.raises(RuntimeError, match=refusal):
         bridge.lfsr_encode_packed(**request)
+
+
+def test_a_quotient_that_is_not_there_is_refused(
+    tmp_path: Path, compiled_core_engine_path: Path
+) -> None:
+    """The engine says that it divided and hands over no words."""
+    library = faulty_engine(tmp_path, compiled_core_engine_path, NO_QUOTIENT)
+    bridge = bridge_beside(tmp_path / "beside_a_faulty_engine", library)
+    with pytest.raises(RuntimeError, match="invalid native bitstream result"):
+        bridge.sc_cordiv_packed([1], [1])
+
+
+def test_a_stream_longer_than_the_memory_is_refused(native_bridge: ModuleType) -> None:
+    """The system refuses 512 TiB, and the interpreter goes on with the next stream."""
+    with pytest.raises(MemoryError, match="no memory for the result of lfsr_encode"):
+        native_bridge.lfsr_encode_packed(seed=1, threshold=1, bit_length=1 << 52)
+    assert native_bridge.lfsr_encode_packed(seed=1, threshold=1, bit_length=65).size == 2
+
+
+def test_an_engine_that_answers_no_status_is_taken(
+    tmp_path: Path, compiled_core_engine_path: Path
+) -> None:
+    """An older engine has no version of its interface, and its results count as before."""
+    older = library_without(compiled_core_engine_path, tmp_path, "core_engine_abi_version")
+    bridge = bridge_beside(tmp_path / "beside_an_older_engine", older)
+    assert bridge.is_available() is True
+    assert bridge.sc_cordiv_packed([0xB4], [0xD2], bit_length=8) == [0xBC]

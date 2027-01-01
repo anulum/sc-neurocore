@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Commercial license available
-// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+// © Code 2020–2027 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — TinySC RISC-V Runtime
@@ -20,6 +20,12 @@
 //! - [`network`]: Fixed-capacity NetworkRunner (stack-only, no heap)
 //! - [`ecc`]: Hamming(7,4) ECC (bit-compatible with ScDoctor)
 //! - [`deploy`]: Board configuration + linker script generator
+//!
+//! ## Failures
+//!
+//! The C function [`tinysc_process_step`] catches no panic and answers with no status. Without the
+//! standard library there is nothing to catch one with, and the release profile ends the program at
+//! a panic. A refused pointer or length gives an empty spike mask.
 //!
 //! ## Feature flags
 //!

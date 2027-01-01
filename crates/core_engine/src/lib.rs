@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Commercial license available
-// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+// © Code 2020–2027 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Core Engine FFI Surface
@@ -12,6 +12,9 @@
 //! C-FFI surface exposing stochastic computing arithmetic to Python and Go
 //! consumers. All operations work on packed `u64` bitstream slices, matching
 //! the `engine::BitStreamTensor` memory layout.
+//!
+//! An exported function without a value answers with a status ([`STATUS_DONE`] and the others). Nothing
+//! here can panic for arguments that pass the checks; memory that the system refuses is a status too.
 
 pub mod bitstream;
 #[cfg(any(test, kani))]
@@ -24,6 +27,33 @@ use bitstream::{Bitstream, Lfsr16};
 /// Maximum slice length in `u64` words that can safely form a Rust slice without
 /// exceeding `isize::MAX` bytes.
 const MAX_FFI_WORDS: usize = (isize::MAX as usize) / std::mem::size_of::<u64>();
+
+/// The call did its work. An empty array and a null pointer to release count as done too.
+pub const STATUS_DONE: u32 = 0;
+
+/// An argument was refused, and nothing was written besides the empty result of a call that
+/// allocates one.
+pub const STATUS_REFUSED: u32 = 1;
+
+/// The system refused the memory for the result.
+pub const STATUS_UNAVAILABLE: u32 = 3;
+
+/// Return the version of the C interface.
+///
+/// Since version 2 a function without a value answers with one of the status codes. A library without
+/// this function speaks version 1, whose functions answered nothing.
+#[no_mangle]
+pub extern "C" fn core_engine_abi_version() -> u32 {
+    2
+}
+
+/// Copy words into a vector of their own, or return `None` if the memory is refused.
+fn copied(words: &[u64]) -> Option<Vec<u64>> {
+    let mut copy = Vec::new();
+    copy.try_reserve_exact(words.len()).ok()?;
+    copy.extend_from_slice(words);
+    Some(copy)
+}
 
 /// Convert an owned `Vec<u64>` into a raw `(ptr, word_count)` pair releasable
 /// via [`bitstream_free`], returning `(null, 0)` for empty buffers.
@@ -80,7 +110,7 @@ pub extern "C" fn sc_saturating_sub(a: u32, b: u32) -> u32 {
 ///
 /// # Safety
 /// When `word_count > 0`, pointers must be non-null, properly aligned, and valid
-/// for `word_count` elements. Null pointers or `word_count == 0` return without
+/// for `word_count` elements. A null or misaligned pointer is refused without
 /// writing. `out_ptr` may alias `a_ptr` or `b_ptr`.
 #[no_mangle]
 pub unsafe extern "C" fn sc_and_packed(
@@ -88,9 +118,11 @@ pub unsafe extern "C" fn sc_and_packed(
     b_ptr: *const u64,
     out_ptr: *mut u64,
     word_count: usize,
-) {
-    if word_count == 0
-        || word_count > MAX_FFI_WORDS
+) -> u32 {
+    if word_count == 0 {
+        return STATUS_DONE;
+    }
+    if word_count > MAX_FFI_WORDS
         || a_ptr.is_null()
         || b_ptr.is_null()
         || out_ptr.is_null()
@@ -98,7 +130,7 @@ pub unsafe extern "C" fn sc_and_packed(
         || !b_ptr.is_aligned()
         || !out_ptr.is_aligned()
     {
-        return;
+        return STATUS_REFUSED;
     }
     for i in 0..word_count {
         // SAFETY: All three pointers are non-null, aligned to `u64`, and valid for
@@ -110,13 +142,14 @@ pub unsafe extern "C" fn sc_and_packed(
             *out_ptr.add(i) = av & bv;
         }
     }
+    STATUS_DONE
 }
 
 /// Bitwise MUX of two packed u64 arrays using a select bitstream.
 ///
 /// # Safety
 /// When `word_count > 0`, all pointers must be non-null, properly aligned, and
-/// valid for `word_count` elements. Null pointers or `word_count == 0` return
+/// valid for `word_count` elements. A null or misaligned pointer is refused
 /// without writing. `out_ptr` may alias any input pointer.
 #[no_mangle]
 pub unsafe extern "C" fn sc_mux_packed(
@@ -125,9 +158,11 @@ pub unsafe extern "C" fn sc_mux_packed(
     sel_ptr: *const u64,
     out_ptr: *mut u64,
     word_count: usize,
-) {
-    if word_count == 0
-        || word_count > MAX_FFI_WORDS
+) -> u32 {
+    if word_count == 0 {
+        return STATUS_DONE;
+    }
+    if word_count > MAX_FFI_WORDS
         || a_ptr.is_null()
         || b_ptr.is_null()
         || sel_ptr.is_null()
@@ -137,7 +172,7 @@ pub unsafe extern "C" fn sc_mux_packed(
         || !sel_ptr.is_aligned()
         || !out_ptr.is_aligned()
     {
-        return;
+        return STATUS_REFUSED;
     }
     for i in 0..word_count {
         // SAFETY: All four pointers are non-null, aligned to `u64`, and valid for
@@ -150,6 +185,7 @@ pub unsafe extern "C" fn sc_mux_packed(
             *out_ptr.add(i) = (av & sv) | (bv & !sv);
         }
     }
+    STATUS_DONE
 }
 
 /// Population count over a packed u64 array.
@@ -172,7 +208,7 @@ pub unsafe extern "C" fn sc_popcount_packed(data_ptr: *const u64, word_count: us
 /// Compute SCC between two packed bitstream arrays.
 ///
 /// Returns `0.0` when `bit_length == 0`, and `NaN` if a required pointer is
-/// null or `bit_length > word_count * 64`. Trailing bits beyond `bit_length`
+/// null, `bit_length > word_count * 64`, or the memory for a copy is refused. Trailing bits beyond `bit_length`
 /// are masked before computing SCC.
 ///
 /// # Safety
@@ -199,13 +235,13 @@ pub unsafe extern "C" fn sc_scc_packed(
     }
     // SAFETY: `a_ptr` is non-null, aligned to `u64`, and valid for `word_count`
     // readable elements with byte size <= `isize::MAX` per the FFI contract.
-    let a_data = unsafe { slice::from_raw_parts(a_ptr, word_count) }.to_vec();
+    let a_data = copied(unsafe { slice::from_raw_parts(a_ptr, word_count) });
     // SAFETY: `b_ptr` is non-null, aligned to `u64`, and valid for `word_count`
     // readable elements with byte size <= `isize::MAX` per the FFI contract.
-    let b_data = unsafe { slice::from_raw_parts(b_ptr, word_count) }.to_vec();
+    let b_data = copied(unsafe { slice::from_raw_parts(b_ptr, word_count) });
     let (Some(a), Some(b)) = (
-        Bitstream::try_from_words(a_data, bit_length),
-        Bitstream::try_from_words(b_data, bit_length),
+        a_data.and_then(|data| Bitstream::try_from_words(data, bit_length)),
+        b_data.and_then(|data| Bitstream::try_from_words(data, bit_length)),
     ) else {
         return f64::NAN;
     };
@@ -243,7 +279,7 @@ pub unsafe extern "C" fn lfsr_step(ptr: *mut Lfsr16) -> u16 {
 
 /// Encode a bitstream. Allocates a new array; caller must free with `bitstream_free`.
 /// Returns the packed u64 data via `out_ptr` and word count via `out_words`.
-/// Writes `(null, 0)` on null handle, zero length, or invalid word count.
+/// Writes `(null, 0)` for a zero length, a refused handle or length, and refused memory.
 ///
 /// # Safety
 /// `lfsr_ptr` must be valid if non-null. `out_ptr` and `out_words` must be
@@ -255,10 +291,10 @@ pub unsafe extern "C" fn lfsr_encode(
     length: usize,
     out_ptr: *mut *mut u64,
     out_words: *mut usize,
-) {
+) -> u32 {
     if out_ptr.is_null() || out_words.is_null() || !out_ptr.is_aligned() || !out_words.is_aligned()
     {
-        return;
+        return STATUS_REFUSED;
     }
     // SAFETY: `out_ptr` and `out_words` are non-null, properly aligned, and writable
     // per the `lfsr_encode` FFI safety contract.
@@ -266,36 +302,43 @@ pub unsafe extern "C" fn lfsr_encode(
         *out_ptr = std::ptr::null_mut();
         *out_words = 0;
     }
-    if lfsr_ptr.is_null()
-        || !lfsr_ptr.is_aligned()
-        || length == 0
-        || length.div_ceil(64) > MAX_FFI_WORDS
-    {
-        return;
+    if lfsr_ptr.is_null() || !lfsr_ptr.is_aligned() || length.div_ceil(64) > MAX_FFI_WORDS {
+        return STATUS_REFUSED;
     }
+    if length == 0 {
+        return STATUS_DONE;
+    }
+    let Some(mut stream) = Bitstream::try_zeros(length) else {
+        return STATUS_UNAVAILABLE;
+    };
     // SAFETY: `lfsr_ptr` is non-null, aligned to `Lfsr16`, and live per caller contract.
     let lfsr = unsafe { &mut *lfsr_ptr };
-    let bs = lfsr.encode(threshold, length);
-    let (ptr, words) = boxed_slice_into_raw_parts(bs.data);
+    lfsr.encode_into(threshold, &mut stream);
+    let (ptr, words) = boxed_slice_into_raw_parts(stream.data);
     // SAFETY: `out_ptr` and `out_words` remain valid aligned writable output slots.
     unsafe {
         *out_ptr = ptr;
         *out_words = words;
     }
+    STATUS_DONE
 }
 
 /// Free a bitstream data array returned by `lfsr_encode` or `sc_cordiv_packed`.
 ///
 /// # Safety
 /// `ptr` and `word_count` must match a previous allocation from this library,
-/// or `ptr` may be null / `word_count == 0` (no-op).
+/// or `ptr` may be null, which releases nothing. A pointer with `word_count == 0` is refused.
 #[no_mangle]
-pub unsafe extern "C" fn bitstream_free(ptr: *mut u64, word_count: usize) {
-    if !ptr.is_null() && ptr.is_aligned() && word_count > 0 && word_count <= MAX_FFI_WORDS {
+pub unsafe extern "C" fn bitstream_free(ptr: *mut u64, word_count: usize) -> u32 {
+    if !ptr.is_null() {
+        if !ptr.is_aligned() || word_count == 0 || word_count > MAX_FFI_WORDS {
+            return STATUS_REFUSED;
+        }
         // SAFETY: `ptr` is non-null, aligned to `u64`, and was allocated with `word_count`
         // elements by `boxed_slice_into_raw_parts` in this library per caller contract.
         let _ = unsafe { Box::from_raw(std::ptr::slice_from_raw_parts_mut(ptr, word_count)) };
     }
+    STATUS_DONE
 }
 
 /// Destroy an LFSR instance.
@@ -303,12 +346,16 @@ pub unsafe extern "C" fn bitstream_free(ptr: *mut u64, word_count: usize) {
 /// # Safety
 /// `ptr` must have been returned by `lfsr_create`.
 #[no_mangle]
-pub unsafe extern "C" fn lfsr_destroy(ptr: *mut Lfsr16) {
-    if !ptr.is_null() && ptr.is_aligned() {
+pub unsafe extern "C" fn lfsr_destroy(ptr: *mut Lfsr16) -> u32 {
+    if !ptr.is_null() {
+        if !ptr.is_aligned() {
+            return STATUS_REFUSED;
+        }
         // SAFETY: `ptr` is non-null, aligned to `Lfsr16`, and was allocated by
         // `lfsr_create` in this library and not yet destroyed per caller contract.
         let _ = unsafe { Box::from_raw(ptr) };
     }
+    STATUS_DONE
 }
 
 // ---------------------------------------------------------------------------
@@ -317,7 +364,7 @@ pub unsafe extern "C" fn lfsr_destroy(ptr: *mut Lfsr16) {
 
 /// Perform CORDIV stochastic division on packed bitstreams.
 /// Allocates result; caller frees with `bitstream_free`.
-/// Writes `(null, 0)` on null input/output, empty length, or
+/// Writes `(null, 0)` for an empty length, a refused input, refused memory, or
 /// `bit_length > word_count * 64`.
 ///
 /// # Safety
@@ -331,18 +378,20 @@ pub unsafe extern "C" fn sc_cordiv_packed(
     bit_length: usize,
     out_ptr: *mut *mut u64,
     out_words: *mut usize,
-) {
+) -> u32 {
     if out_ptr.is_null() || out_words.is_null() || !out_ptr.is_aligned() || !out_words.is_aligned()
     {
-        return;
+        return STATUS_REFUSED;
     }
     // SAFETY: `out_ptr` and `out_words` are non-null, aligned, and writable per contract.
     unsafe {
         *out_ptr = std::ptr::null_mut();
         *out_words = 0;
     }
+    if bit_length == 0 {
+        return STATUS_DONE;
+    }
     if word_count == 0
-        || bit_length == 0
         || word_count > MAX_FFI_WORDS
         || x_ptr.is_null()
         || y_ptr.is_null()
@@ -350,25 +399,27 @@ pub unsafe extern "C" fn sc_cordiv_packed(
         || !y_ptr.is_aligned()
         || bit_length > word_count.saturating_mul(64)
     {
-        return;
+        return STATUS_REFUSED;
     }
     // SAFETY: `x_ptr` is non-null, aligned to `u64`, and valid for `word_count` elements.
-    let x_data = unsafe { slice::from_raw_parts(x_ptr, word_count) }.to_vec();
+    let x_data = copied(unsafe { slice::from_raw_parts(x_ptr, word_count) });
     // SAFETY: `y_ptr` is non-null, aligned to `u64`, and valid for `word_count` elements.
-    let y_data = unsafe { slice::from_raw_parts(y_ptr, word_count) }.to_vec();
-    let (Some(x), Some(y)) = (
-        Bitstream::try_from_words(x_data, bit_length),
-        Bitstream::try_from_words(y_data, bit_length),
+    let y_data = copied(unsafe { slice::from_raw_parts(y_ptr, word_count) });
+    let (Some(x), Some(y), Some(mut result)) = (
+        x_data.and_then(|data| Bitstream::try_from_words(data, bit_length)),
+        y_data.and_then(|data| Bitstream::try_from_words(data, bit_length)),
+        Bitstream::try_zeros(bit_length),
     ) else {
-        return;
+        return STATUS_UNAVAILABLE;
     };
-    let result = bitstream::cordiv(&x, &y);
+    bitstream::cordiv_into(&x, &y, &mut result);
     let (ptr, words) = boxed_slice_into_raw_parts(result.data);
     // SAFETY: `out_ptr` and `out_words` remain valid aligned writable output slots.
     unsafe {
         *out_ptr = ptr;
         *out_words = words;
     }
+    STATUS_DONE
 }
 
 #[cfg(test)]
@@ -675,6 +726,75 @@ mod tests {
             assert!(out_ptr.is_null());
             assert_eq!(out_words, 0);
             assert_eq!(raw_out.0, [0x55u8; 64]);
+        }
+    }
+
+    #[test]
+    fn every_function_without_a_value_says_what_it_did() {
+        assert_eq!(core_engine_abi_version(), 2);
+        let (words, null) = ([u64::MAX], std::ptr::null::<u64>());
+        let word = words.as_ptr();
+        let mut out = [0u64];
+        let (mut stream, mut count) = (std::ptr::null_mut::<u64>(), 0usize);
+        // SAFETY: arrays hold one word, output slots are live, and null pointers are refused.
+        unsafe {
+            let target = out.as_mut_ptr();
+            assert_eq!(sc_and_packed(word, word, target, 1), STATUS_DONE);
+            assert_eq!(sc_and_packed(null, word, target, 1), STATUS_REFUSED);
+            assert_eq!(sc_and_packed(null, null, target, 0), STATUS_DONE);
+            assert_eq!(sc_mux_packed(word, word, word, target, 1), STATUS_DONE);
+            assert_eq!(sc_mux_packed(word, word, null, target, 1), STATUS_REFUSED);
+            assert_eq!(sc_mux_packed(null, null, null, target, 0), STATUS_DONE);
+
+            let none = std::ptr::null_mut::<Lfsr16>();
+            let lfsr = lfsr_create(0xACE1);
+            assert_eq!(
+                lfsr_encode(none, 1, 64, &mut stream, &mut count),
+                STATUS_REFUSED
+            );
+            assert_eq!(
+                lfsr_encode(lfsr, 1, 64, std::ptr::null_mut(), &mut count),
+                STATUS_REFUSED
+            );
+            assert_eq!(
+                lfsr_encode(lfsr, 1, 0, &mut stream, &mut count),
+                STATUS_DONE
+            );
+            assert!(stream.is_null() && count == 0);
+            assert_eq!(
+                lfsr_encode(lfsr, 1, 65, &mut stream, &mut count),
+                STATUS_DONE
+            );
+            assert_eq!(count, 2);
+            assert_eq!(bitstream_free(stream, 0), STATUS_REFUSED);
+            assert_eq!(bitstream_free(stream, count), STATUS_DONE);
+            assert_eq!(lfsr_destroy(lfsr), STATUS_DONE);
+            assert_eq!(lfsr_destroy(none), STATUS_DONE);
+
+            let divide = |x, bits, stream: &mut _, count: &mut _| {
+                sc_cordiv_packed(x, word, 1, bits, stream, count)
+            };
+            assert_eq!(divide(null, 8, &mut stream, &mut count), STATUS_REFUSED);
+            assert_eq!(divide(word, 0, &mut stream, &mut count), STATUS_DONE);
+            assert_eq!(divide(word, 8, &mut stream, &mut count), STATUS_DONE);
+            assert_eq!(
+                (*stream, bitstream_free(stream, count)),
+                (0xFF, STATUS_DONE)
+            );
+        }
+    }
+
+    #[test]
+    fn a_stream_longer_than_the_memory_is_answered_and_leaves_the_register() {
+        let (mut stream, mut count) = (std::ptr::dangling_mut::<u64>(), 9usize);
+        // SAFETY: the handle is live until it is destroyed, and both output slots are live.
+        unsafe {
+            let lfsr = lfsr_create(0xACE1);
+            let status = lfsr_encode(lfsr, 1, usize::MAX, &mut stream, &mut count);
+            assert_eq!(status, STATUS_UNAVAILABLE);
+            assert!(stream.is_null() && count == 0);
+            assert_eq!((*lfsr).reg, 0xACE1);
+            assert_eq!(lfsr_destroy(lfsr), STATUS_DONE);
         }
     }
 }

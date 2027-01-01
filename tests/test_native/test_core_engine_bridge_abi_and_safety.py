@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Core-engine C-ABI parity and safety regression tests
@@ -190,7 +190,7 @@ def test_real_compiled_core_engine_cdylib_abi_parity_and_ffi_safety(
     # Out-of-bounds bit_length in sc_cordiv_packed leaves out_ptr null and out_words 0.
     out_ptr = ct.POINTER(ct.c_uint64)()
     out_words = ct.c_size_t(99)
-    bound.sc_cordiv_packed(
+    refused = bound.sc_cordiv_packed(
         one_word,
         one_word,
         ct.c_size_t(1),
@@ -198,18 +198,22 @@ def test_real_compiled_core_engine_cdylib_abi_parity_and_ffi_safety(
         ct.byref(out_ptr),
         ct.byref(out_words),
     )
+    assert refused == 1
     assert not out_ptr
     assert out_words.value == 0
 
-    # Null output pointers and zero counts do not crash or trigger UB.
-    bound.sc_and_packed(None, None, None, ct.c_size_t(0))
-    bound.sc_mux_packed(None, None, None, None, ct.c_size_t(0))
+    # Empty arrays are done without a look at the pointers, and null pointers to words are refused.
+    assert bound.sc_and_packed(None, None, None, ct.c_size_t(0)) == 0
+    assert bound.sc_mux_packed(None, None, None, None, ct.c_size_t(0)) == 0
+    assert bound.sc_and_packed(None, None, None, ct.c_size_t(1)) == 1
+    assert bound.sc_mux_packed(None, None, None, None, ct.c_size_t(1)) == 1
     assert bound.sc_popcount_packed(None, ct.c_size_t(0)) == 0
-    bound.bitstream_free(None, ct.c_size_t(0))
+    assert bound.bitstream_free(None, ct.c_size_t(0)) == 0
+    assert bound.bitstream_free(one_word, ct.c_size_t(0)) == 1
 
-    # Native CORDIV helper rejects invalid native (null, 0) return cleanly.
+    # A length beyond the words is refused by the engine and named by the bridge.
     ceb._HAS_CORE_ENGINE = True
-    with pytest.raises(RuntimeError, match="invalid native bitstream result"):
+    with pytest.raises(ValueError, match="refused the arguments of sc_cordiv_packed"):
         ceb._native_cordiv_packed_np(
             np.array([0xB4], dtype=np.uint64),
             np.array([0xD2], dtype=np.uint64),
