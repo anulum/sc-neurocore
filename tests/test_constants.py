@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — constants ledger regression tests
@@ -169,6 +169,8 @@ EXPECTED_IMPORT_MAP: Final[dict[str, tuple[str, ...]]] = {
     "src/sc_neurocore/synapses/r_stdp.py": (
         "RSTDP_ANTI_HEBBIAN_SCALE",
         "RSTDP_TRACE_DECAY",
+        "STDP_LTD_RATIO",
+        "STDP_WINDOW_SIZE",
     ),
     "src/sc_neurocore/synapses/sc_synapse.py": (
         "SYNAPSE_DEFAULT_LENGTH",

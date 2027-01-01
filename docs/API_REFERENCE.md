@@ -85984,6 +85984,10 @@ Reward-modulated STDP synapse (Izhikevich, Cerebral Cortex 17(10), 2007).
 Eligibility trace accumulates Hebbian coincidences; weight update
 fires only when a global reward signal arrives.
 
+The rule compares the two bits of one step, so ``window_size`` and ``ltd_ratio`` of the base
+class have no meaning here, and another value than their default is refused.
+``anti_hebbian_scale`` sets the size of a depression.
+
 Attributes
 ----------
 eligibility_trace : float, default=0.0

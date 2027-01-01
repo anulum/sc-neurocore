@@ -12,7 +12,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 import math
 from .stochastic_stdp import StochasticSTDPSynapse
-from ..constants import RSTDP_TRACE_DECAY, RSTDP_ANTI_HEBBIAN_SCALE
+from ..constants import (
+    RSTDP_ANTI_HEBBIAN_SCALE,
+    RSTDP_TRACE_DECAY,
+    STDP_LTD_RATIO,
+    STDP_WINDOW_SIZE,
+)
 
 
 @dataclass
@@ -22,6 +27,10 @@ class RewardModulatedSTDPSynapse(StochasticSTDPSynapse):
 
     Eligibility trace accumulates Hebbian coincidences; weight update
     fires only when a global reward signal arrives.
+
+    The rule compares the two bits of one step, so ``window_size`` and ``ltd_ratio`` of the base
+    class have no meaning here, and another value than their default is refused.
+    ``anti_hebbian_scale`` sets the size of a depression.
 
     Attributes
     ----------
@@ -49,6 +58,11 @@ class RewardModulatedSTDPSynapse(StochasticSTDPSynapse):
     def __post_init__(self) -> None:
         """Validate the trace, its decay and the anti-Hebbian scale after the base synapse checks."""
         super().__post_init__()
+        if (self.window_size, self.ltd_ratio) != (STDP_WINDOW_SIZE, STDP_LTD_RATIO):
+            raise ValueError(
+                "window_size and ltd_ratio have no effect on the reward rule; "
+                "anti_hebbian_scale sets the size of a depression"
+            )
         if not math.isfinite(self.eligibility_trace):
             raise ValueError("eligibility_trace must be finite")
         if not math.isfinite(self.trace_decay) or not 0.0 <= self.trace_decay <= 1.0:

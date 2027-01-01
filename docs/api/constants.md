@@ -161,7 +161,7 @@ imports with this table:
 | `src/sc_neurocore/neurons/homeostatic_lif.py` | `HOMEOSTATIC_ADAPTATION_RATE`, `HOMEOSTATIC_TARGET_RATE`, `HOMEOSTATIC_THRESHOLD_CEILING_MULT`, `HOMEOSTATIC_THRESHOLD_FLOOR`, `HOMEOSTATIC_TRACE_DECAY` |
 | `src/sc_neurocore/neurons/sc_izhikevich.py` | `IZH_A`, `IZH_B`, `IZH_C`, `IZH_D`, `IZH_SPIKE_THRESHOLD`, `LIF_DT` |
 | `src/sc_neurocore/neurons/stochastic_lif.py` | `LIF_DT`, `LIF_NOISE_STD`, `LIF_REFRACTORY_PERIOD`, `LIF_RESISTANCE`, `LIF_TAU_MEM`, `LIF_V_RESET`, `LIF_V_REST`, `LIF_V_THRESHOLD` |
-| `src/sc_neurocore/synapses/r_stdp.py` | `RSTDP_ANTI_HEBBIAN_SCALE`, `RSTDP_TRACE_DECAY` |
+| `src/sc_neurocore/synapses/r_stdp.py` | `RSTDP_ANTI_HEBBIAN_SCALE`, `RSTDP_TRACE_DECAY`, `STDP_LTD_RATIO`, `STDP_WINDOW_SIZE` |
 | `src/sc_neurocore/synapses/sc_synapse.py` | `SYNAPSE_DEFAULT_LENGTH`, `SYNAPSE_DEFAULT_WEIGHT` |
 | `src/sc_neurocore/synapses/stochastic_stdp.py` | `STDP_LEARNING_RATE`, `STDP_LTD_RATIO`, `STDP_WINDOW_SIZE` |
 

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestRewardModulatedSTDPSynapse from former test_synapses_stdp.py
@@ -64,6 +64,12 @@ class TestRewardModulatedSTDPSynapse:
         kwargs[field] = value
         with pytest.raises(ValueError, match=field):
             RewardModulatedSTDPSynapse(**kwargs)
+
+    @pytest.mark.parametrize("option", [{"window_size": 20}, {"ltd_ratio": 1.2}])
+    def test_options_of_the_pair_rule_are_refused(self, option: dict[str, Any]) -> None:
+        """The reward rule reads neither of them; a changed value changed nothing."""
+        with pytest.raises(ValueError, match="anti_hebbian_scale sets the size of a depression"):
+            RewardModulatedSTDPSynapse(w_min=0.0, w_max=1.0, **option)
 
     @pytest.mark.parametrize(
         ("pre_bit", "post_bit"),
