@@ -492,7 +492,7 @@ selection.
 | :class:`SafetyBounds`           | limits on neurons, layers, bitstream length and connectivity         |
 | :class:`ResourceBudget`         | limits on neurons, estimated area and a given power                  |
 | :class:`TileAllocation`         | which FPGA tile a genome occupies                                    |
-| :class:`TileDeploymentTracker`  | live map of tile occupancy; handles replication + extinction         |
+| :class:`TileDeploymentTracker`  | live map of tile occupancy; one tile for each organism               |
 | :class:`HWFitnessReport`        | post-silicon metrics feedback                                        |
 | :class:`HWFitnessCollector`     | aggregates :class:`HWFitnessReport` into a fitness proxy             |
 

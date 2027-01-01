@@ -32008,7 +32008,7 @@ Tracks which organisms are deployed on which FPGA tiles.
 
 - **__init__**(num_tiles)
 - **deploy**(organism, tile_id)
-  - Assign an organism to a tile and return the recorded allocation.
+  - Assign an organism to a tile.
 - **evict**(tile_id)
   - Mark a tile as free without mutating the former organism.
 - **free_tiles**()

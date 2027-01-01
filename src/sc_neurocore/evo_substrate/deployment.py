@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Evolutionary FPGA tile deployment tracking
@@ -35,7 +35,30 @@ class TileDeploymentTracker:
         self.allocations: Dict[int, Optional[TileAllocation]] = {i: None for i in range(num_tiles)}
 
     def deploy(self, organism: Organism, tile_id: int) -> TileAllocation:
-        """Assign an organism to a tile and return the recorded allocation."""
+        """Assign an organism to a tile.
+
+        An organism works on one tile, so the tile it had before becomes free.
+
+        Parameters
+        ----------
+        organism : Organism
+            The organism; its ``tile_id`` is set.
+        tile_id : int
+            The tile. An organism that was there is replaced.
+
+        Returns
+        -------
+        TileAllocation
+            The recorded allocation.
+
+        Notes
+        -----
+        A tile that the board does not have raises ``ValueError``.
+        """
+        self._require_tile(tile_id)
+        former = None if organism.tile_id is None else self.allocations.get(organism.tile_id)
+        if former is not None and former.organism_id == organism.genome.genome_id:
+            self.allocations[former.tile_id] = None
         alloc = TileAllocation(
             organism_id=organism.genome.genome_id,
             tile_id=tile_id,
@@ -48,7 +71,13 @@ class TileDeploymentTracker:
 
     def evict(self, tile_id: int) -> None:
         """Mark a tile as free without mutating the former organism."""
+        self._require_tile(tile_id)
         self.allocations[tile_id] = None
+
+    def _require_tile(self, tile_id: int) -> None:
+        """Refuse a tile that the board does not have."""
+        if tile_id not in self.allocations:
+            raise ValueError(f"tile {tile_id} is not one of the {self.num_tiles} tiles")
 
     @property
     def free_tiles(self) -> List[int]:
