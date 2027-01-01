@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — preflight gates over the commits a push would add
@@ -15,14 +15,15 @@ checks the same range before the push leaves the machine.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 import subprocess
 import sys
 
 import pytest
 
+from tests.changed_tool import REPOSITORY, changed_tool_file
 from tools.docstring_policy_git import BASELINE_VARIABLE
-import tools.preflight
 from tools.preflight import (
     DEFAULT_PUSH_TARGET,
     HOOK_CONFIGURATION_PATHS,
@@ -30,7 +31,6 @@ from tools.preflight import (
     push_base,
     range_gates,
     run_gate,
-    main,
     selected_gates,
 )
 from tools.host_limits import time_limit
@@ -232,19 +232,28 @@ def test_an_unknown_base_makes_the_preflight_fail(
     assert run_gate(*gates[-1]) is False
 
 
-def test_the_preflight_refuses_a_push_whose_range_it_cannot_check(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """The whole command runs its gates, then fails on the unknown range and names it."""
+def test_the_preflight_refuses_a_push_whose_range_it_cannot_check(tmp_path: Path) -> None:
+    """The whole command runs its gates, then fails on the unknown range and names it.
+
+    The command is a copy with one gate that passes, started as a program in a repository that
+    was never pushed.
+    """
     lone = tmp_path / "lone"
     lone.mkdir()
     _git(lone, "init", "--quiet", "--initial-branch=main")
     _commit(lone, "only.txt")
-    monkeypatch.chdir(lone)
-    monkeypatch.setattr(tools.preflight, "GATES", [("interpreter", [sys.executable, "-c", "pass"])])
-    monkeypatch.setattr(sys, "argv", ["preflight.py", "--no-tests"])
-    assert main() == 1
-    output = capsys.readouterr().out
-    assert "PASS: interpreter" in output
-    assert "PREFLIGHT: 1 passed, 1 failed" in output
-    assert "FAILED: push-range" in output
+    passing = 'GATES = [("interpreter", [sys.executable, "-c", "pass"])]\n'
+    program = changed_tool_file(tmp_path, "preflight", passing)
+    completed = subprocess.run(
+        [sys.executable, str(program), "--no-tests"],
+        cwd=lone,
+        env={**os.environ, "PYTHONPATH": str(REPOSITORY)},
+        capture_output=True,
+        text=True,
+        timeout=time_limit(600),
+        check=False,
+    )
+    assert completed.returncode == 1, completed.stdout + completed.stderr
+    assert "PASS: interpreter" in completed.stdout
+    assert "PREFLIGHT: 1 passed, 1 failed" in completed.stdout
+    assert "FAILED: push-range" in completed.stdout

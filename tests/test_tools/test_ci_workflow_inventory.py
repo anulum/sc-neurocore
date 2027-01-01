@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — tests for the CI job reader
@@ -11,10 +11,11 @@
 from __future__ import annotations
 
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
-from tools import ci_workflow_inventory as inventory
+from tests.changed_tool import changed_tool
 from tools.ci_workflow_inventory import (
     CI_WORKFLOWS,
     STEP_SCRIPT,
@@ -57,11 +58,14 @@ def test_the_live_ci_declares_the_jobs_the_contract_tests_read() -> None:
     assert set(ci_workflow_envs()) == set(ci_workflow_files())
 
 
-def test_jobs_are_read_from_the_workflow_that_declares_them(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def _reader(root: Path, *workflows: str) -> ModuleType:
+    """Return a copy of the reader whose CI is made of the given workflows."""
+    return changed_tool(root, "ci_workflow_inventory", f"CI_WORKFLOWS = {workflows!r}\n")
+
+
+def test_jobs_are_read_from_the_workflow_that_declares_them(tmp_path: Path) -> None:
     """With two CI workflows, each job, text and env comes from its own file."""
-    monkeypatch.setattr(inventory, "CI_WORKFLOWS", ("a.yml", "b.yml"))
+    two = _reader(tmp_path, "a.yml", "b.yml")
     root = _root(
         tmp_path,
         {
@@ -69,14 +73,16 @@ def test_jobs_are_read_from_the_workflow_that_declares_them(
             "b.yml": "jobs:\n  second:\n    steps: [{run: two}]\n  third:\n    steps: []\n",
         },
     )
-    assert list(ci_jobs(root)) == ["first", "second", "third"]
-    assert ci_job("second", root)["steps"] == [{"run": "two"}]
-    assert "second:" in ci_job_text("second", root) and "first:" not in ci_job_text("second", root)
-    assert ci_job_workflow_env("first", root) == {"X": "1"}
-    assert ci_job_workflow_env("third", root) == {}
-    assert ci_workflow_envs(root) == {root / "a.yml": {"X": "1"}, root / "b.yml": {}}
-    assert ci_workflow_files(root) == (root / "a.yml", root / "b.yml")
-    joined = ci_jobs_text("second", "third", "first", root=root)
+    assert list(two.ci_jobs(root)) == ["first", "second", "third"]
+    assert two.ci_job("second", root)["steps"] == [{"run": "two"}]
+    assert "second:" in two.ci_job_text("second", root) and "first:" not in two.ci_job_text(
+        "second", root
+    )
+    assert two.ci_job_workflow_env("first", root) == {"X": "1"}
+    assert two.ci_job_workflow_env("third", root) == {}
+    assert two.ci_workflow_envs(root) == {root / "a.yml": {"X": "1"}, root / "b.yml": {}}
+    assert two.ci_workflow_files(root) == (root / "a.yml", root / "b.yml")
+    joined = two.ci_jobs_text("second", "third", "first", root=root)
     assert joined.count("second:") == 1 and joined.index("first:") < joined.index("second:")
 
 
@@ -96,21 +102,18 @@ def test_jobs_are_read_from_the_workflow_that_declares_them(
     ],
 )
 def test_malformed_or_ambiguous_workflows_are_refused(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, workflows: dict[str, str], message: str
+    tmp_path: Path, workflows: dict[str, str], message: str
 ) -> None:
     """A missing jobs mapping, a non-mapping env or job, or a duplicated id is refused."""
-    monkeypatch.setattr(inventory, "CI_WORKFLOWS", ("a.yml", "b.yml"))
+    two = _reader(tmp_path, "a.yml", "b.yml")
     root = _root(tmp_path, workflows)
-    with pytest.raises(CiInventoryError, match=message):
-        ci_jobs(root)
+    with pytest.raises(two.CiInventoryError, match=message):
+        two.ci_jobs(root)
 
 
-def test_an_unknown_job_is_refused_by_every_reader(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_an_unknown_job_is_refused_by_every_reader(tmp_path: Path) -> None:
     """No reader returns a default for a job that no CI workflow declares."""
-    monkeypatch.setattr(inventory, "CI_WORKFLOWS", ("a.yml",))
-    root = _root(tmp_path, {"a.yml": "jobs:\n  first: {}\n"})
+    root = _root(tmp_path, {CI_WORKFLOWS[0]: "jobs:\n  first: {}\n"})
     for reader in (ci_job, ci_job_text, ci_job_workflow_env):
         with pytest.raises(CiInventoryError, match="no CI workflow declares job 'absent'"):
             reader("absent", root)

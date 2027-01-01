@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — tests for the accelerated-lane stub triage
@@ -13,10 +13,12 @@ from __future__ import annotations
 import json
 import subprocess
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 
 import pytest
 
+from tests.changed_tool import changed_tool
 from tools import accel_stub_triage
 from tools.accel_stub_triage import (
     DEFAULT_OUTPUT,
@@ -122,38 +124,33 @@ def test_the_record_holds_together() -> None:
     assert flags == sorted(used, reverse=True)
 
 
-def test_a_reading_of_a_module_the_rule_decides_is_refused(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def _with_reading(root: Path, module: str, verdict: str) -> ModuleType:
+    """Return a copy of the tool that holds one reading more."""
+    reading = {"class": verdict, "reason": "a reading made by a test", "reader": "test"}
+    return changed_tool(root, "accel_stub_triage", f"READINGS[{module!r}] = {reading!r}\n")
+
+
+def test_a_reading_of_a_module_the_rule_decides_is_refused(tmp_path: Path) -> None:
     """A reading cannot override the rule silently."""
     record = json.loads((REPO_ROOT / DEFAULT_OUTPUT).read_text(encoding="utf-8"))
     decided = next(o["module"] for o in record["originals"] if o["class"] == "compute")
-    monkeypatch.setitem(
-        accel_stub_triage.READINGS,
-        decided,
-        {"class": "application", "reason": "a test", "reader": "test"},
-    )
     with pytest.raises(ValueError, match="overrides the rule"):
-        build(REPO_ROOT)
+        _with_reading(tmp_path, decided, "application").build(REPO_ROOT)
 
 
-def test_a_reading_of_a_module_no_stub_copies_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_reading_of_a_module_no_stub_copies_is_refused(tmp_path: Path) -> None:
     """A reading must name an original a stub copies."""
-    monkeypatch.setitem(
-        accel_stub_triage.READINGS,
-        "src/sc_neurocore/not_copied_by_any_stub.py",
-        {"class": "compute", "reason": "a test", "reader": "test"},
-    )
+    tool = _with_reading(tmp_path, "src/sc_neurocore/not_copied_by_any_stub.py", "compute")
     with pytest.raises(ValueError, match="no stub copies"):
-        build(REPO_ROOT)
+        tool.build(REPO_ROOT)
 
 
-def test_an_unresolved_ambiguous_stub_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_an_unresolved_ambiguous_stub_is_refused(tmp_path: Path) -> None:
     """An ambiguous stub without a valid recorded resolution stops the triage."""
     stub = next(iter(accel_stub_triage.AMBIGUOUS_STUBS))
-    monkeypatch.delitem(accel_stub_triage.AMBIGUOUS_STUBS, stub)
+    tool = changed_tool(tmp_path, "accel_stub_triage", f"del AMBIGUOUS_STUBS[{stub!r}]\n")
     with pytest.raises(ValueError, match="no valid recorded resolution"):
-        build(REPO_ROOT)
+        tool.build(REPO_ROOT)
 
 
 def test_the_command_writes_checks_and_summarises(
@@ -280,9 +277,7 @@ def test_a_stub_is_named_only_at_a_path_boundary() -> None:
     ]
 
 
-def test_an_unclear_original_stays_out_of_the_deletion_list(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_an_unclear_original_stays_out_of_the_deletion_list(tmp_path: Path) -> None:
     """Without a reading, a module the rule leaves unclear stays unclear and none of its stubs is deleted.
 
     Only a reading that classes it as an application puts its stubs, and nothing else, on the list.
@@ -291,12 +286,7 @@ def test_an_unclear_original_stays_out_of_the_deletion_list(
     unclear = next(o for o in triage["originals"] if o["class"] == "unclear")
     assert unclear["decided_by"] == "rule"
     assert unclear["module"] not in {entry["module"] for entry in triage["deletion_list"]}
-    monkeypatch.setitem(
-        accel_stub_triage.READINGS,
-        unclear["module"],
-        {"class": "application", "reason": "a reading made by this test", "reader": "test"},
-    )
-    read = build(REPO_ROOT)
+    read = _with_reading(tmp_path, unclear["module"], "application").build(REPO_ROOT)
     original = next(o for o in read["originals"] if o["module"] == unclear["module"])
     assert (original["class"], original["decided_by"]) == ("application", "reading")
     assert {entry["path"] for entry in read["deletion_list"]} == {
