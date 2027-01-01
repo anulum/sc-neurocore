@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestResourceBudget from former test_safety.py
@@ -48,3 +48,10 @@ class TestResourceBudget:
 
         assert not ok
         assert any(violation.startswith("area=") for violation in violations)
+
+    def test_exceeds_power_budget(self) -> None:
+        """A known power is held against the budget, also one that is no number."""
+        budget = ResourceBudget(max_power_mw=5.0)
+        assert budget.check(Genome(), power_mw=5.0) == (True, [])
+        assert budget.check(Genome(), power_mw=5.5) == (False, ["power=5.5>5.0"])
+        assert budget.check(Genome(), power_mw=float("nan"))[0] is False

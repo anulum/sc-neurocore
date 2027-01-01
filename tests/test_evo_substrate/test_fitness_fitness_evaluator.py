@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestFitnessEvaluator from former test_fitness.py
@@ -10,9 +10,12 @@
 
 from __future__ import annotations
 
+import pytest
+
 from sc_neurocore.evo_substrate.fitness import (
     FitnessEvaluator,
     FitnessResult,
+    FitnessType,
 )
 from sc_neurocore.evo_substrate.genome import (
     Genome,
@@ -51,3 +54,23 @@ class TestFitnessEvaluator:
         r = FitnessResult("test", accuracy=1.0, energy_score=0.0, latency_score=0.0)
         c = r.compute_composite(w_acc=1.0, w_energy=0.0, w_latency=0.0)
         assert c == 1.0
+
+    @pytest.mark.parametrize(
+        ("objective", "weights"),
+        [
+            (FitnessType.ACCURACY, (1.0, 0.0, 0.0)),
+            (FitnessType.ENERGY, (0.0, 1.0, 0.0)),
+            (FitnessType.LATENCY, (0.0, 0.0, 1.0)),
+            (FitnessType.COMPOSITE, (0.5, 0.3, 0.2)),
+        ],
+    )
+    def test_selection_follows_the_chosen_objective(
+        self, objective: FitnessType, weights: tuple[float, float, float]
+    ) -> None:
+        """The composite holds the score that the evaluator was made for."""
+        result = FitnessEvaluator(objective).evaluate(Genome(), {"accuracy": 0.9})
+        scores = (result.accuracy, result.energy_score, result.latency_score)
+        assert len(set(scores)) == 3
+        assert result.composite == pytest.approx(
+            sum(w * s for w, s in zip(weights, scores, strict=True))
+        )

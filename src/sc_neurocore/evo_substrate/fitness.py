@@ -61,8 +61,23 @@ class FitnessResult:
         return self.composite
 
 
+#: Weights of accuracy, energy and latency for each objective.
+_WEIGHTS = {
+    FitnessType.ACCURACY: (1.0, 0.0, 0.0),
+    FitnessType.ENERGY: (0.0, 1.0, 0.0),
+    FitnessType.LATENCY: (0.0, 0.0, 1.0),
+    FitnessType.COMPOSITE: (0.5, 0.3, 0.2),
+}
+
+
 class FitnessEvaluator:
-    """Evaluates organism fitness from simulation metrics."""
+    """Evaluates organism fitness from simulation metrics.
+
+    Parameters
+    ----------
+    fitness_type : FitnessType, default=FitnessType.COMPOSITE
+        Objective that selection follows: one score alone, or all three weighted.
+    """
 
     def __init__(self, fitness_type: FitnessType = FitnessType.COMPOSITE) -> None:
         self.fitness_type = fitness_type
@@ -93,7 +108,7 @@ class FitnessEvaluator:
         # Latency: fewer layers = faster
         result.latency_score = max(0.0, 1.0 - genome.topology.num_layers / 10.0)
 
-        result.compute_composite()
+        result.compute_composite(*_WEIGHTS[self.fitness_type])
         return result
 
 
@@ -110,8 +125,8 @@ class HWFitnessReport:
 
     @property
     def hw_composite(self) -> float:
-        """Return the weighted accuracy, clock, and timing-closure score."""
-        time_score = min(1.0, 100.0 / max(1.0, self.fmax_mhz)) if self.fmax_mhz > 0 else 0.0
+        """Weighted accuracy, clock, and timing-closure score; a clock that was not measured scores 0."""
+        time_score = min(1.0, 100.0 / max(1.0, self.fmax_mhz))
         return (
             0.5 * self.fpga_accuracy
             + 0.3 * (1.0 - time_score)

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestReplicationEngine from former test_replication.py
@@ -419,3 +419,30 @@ class TestReplicationEngine:
 
         assert result["children"] == 0
         assert re.safety_guard.rejected > 0
+
+    @pytest.mark.parametrize(("industrial", "births"), [(True, 2), (False, 5)])
+    def test_births_of_a_generation_are_limited_in_industrial_mode(
+        self, industrial: bool, births: int
+    ) -> None:
+        """Five survivors have two offspring when the bounds allow two."""
+        engine = ReplicationEngine(max_population=20, elitism=4, industrial_mode=industrial)
+        engine.safety_guard = FormalSafetyGuard(SafetyBounds(max_replications_per_gen=2))
+        for neurons in range(16, 26):
+            genome = Genome()
+            genome.topology.num_neurons = neurons
+            engine.seed(genome)
+        result = engine.evolve_generation(self._metrics_fn)
+        assert result["killed"] == 5
+        assert result["children"] == engine.total_replications == births
+
+    def test_lifespan_counts_the_evaluations_of_an_organism(self) -> None:
+        """Every organism is evaluated in the generations after its birth."""
+        engine = ReplicationEngine(max_population=4, industrial_mode=False)
+        engine.seed(Genome())
+        for _ in range(3):
+            engine.evolve_generation(self._metrics_fn)
+        ages = {
+            organism.birth_generation: organism.lifespan_steps for organism in engine.population
+        }
+        assert len(ages) > 1
+        assert all(steps == 3 - birth for birth, steps in ages.items())

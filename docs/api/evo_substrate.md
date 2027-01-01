@@ -157,7 +157,8 @@ F = w_{\text{acc}} \cdot A
    \;+\; w_{\text{lat}} \cdot L,
 $$
 
-with default weights $(0.5,\,0.3,\,0.2)$, where $A$ is the metrics-fn
+with default weights $(0.5,\,0.3,\,0.2)$; `FitnessEvaluator(FitnessType.ENERGY)`
+follows $E$ alone, and the other two single objectives likewise. Here $A$ is the metrics-fn
 accuracy score and $E$, $L$ are hardware-cost proxies derived from the
 topology gene:
 
@@ -195,14 +196,17 @@ C(g) = H\!\left(\frac{|\mathbf{g}|}{\lVert\mathbf{g}\rVert_1}\right)
   +\log_2\!\left(1 + N_{\text{neurons}}N_{\text{layers}}c\right).
 $$
 
-:class:`BloatPenalizer` subtracts a parsimony term from the composite score:
+:class:`BloatPenalizer` lowers the composite score of a genome whose bloat
+$b(g)$, its parameters divided by those of a network with 16 neurons
+(:func:`compute_bloat`), lies above a threshold:
 
 $$
-F_{\text{penalised}} = F - \lambda \cdot
-  \max\!\left(0,\; \mathrm{complexity}(g) - \mathrm{complexity}_{\text{baseline}}\right),
+F_{\text{penalised}} = F \cdot
+  \max\!\left(0.1,\; 1 - \lambda \cdot (b(g) - b_{\max})\right)
+\quad\text{for } b(g) > b_{\max},
 $$
 
-defaulting to $\lambda = 0.01$.
+defaulting to $\lambda = 0.1$ and $b_{\max} = 2$.
 
 ### 1.10 Fitness sharing (niche preservation)
 
@@ -212,10 +216,11 @@ yielding:
 $$
 F_{\text{shared}}(o_i) =
   \frac{F(o_i)}
-       {\sum_j \max\!\bigl(0,\;1 - d(g_i, g_j)/\sigma_{\text{share}}\bigr)}.
+       {\bigl|\{\,j : d(g_i, g_j) < \sigma_{\text{share}}\,\}\bigr|}.
 $$
 
-This is the Goldberg & Richardson (1987) fitness-sharing operator; it
+This is fitness sharing after Goldberg & Richardson (1987) with a count of the
+neighbours in place of their sum that falls with the distance; it
 prevents a single dominant lineage from erasing weaker but diverse niches.
 
 ### 1.11 CPPN developmental encoding
@@ -271,6 +276,7 @@ a limit does not evict surviving parents.
 | Layers | 1 to `max_layers` | 1 to 16 |
 | Bitstream length | `min_bitstream` to `max_bitstream` | 32 to 4,096 |
 | Connectivity | At most `max_connectivity` | 1.0 |
+| Offspring of one generation, in industrial mode | At most `max_replications_per_gen` | 64 |
 
 Topology conversion caps large positive counts at the largest signed
 32-bit integer before the guard compares them with the configured bounds.
@@ -454,12 +460,12 @@ reaches the population limit. Only accepted offspring count as births.
 | ------------------------------ | -------------------------------------------------------------------- |
 | :class:`FitnessType`           | `ACCURACY`, `ENERGY`, `LATENCY`, `COMPOSITE`                         |
 | :class:`FitnessResult`         | `(accuracy, energy_score, latency_score, composite)`                 |
-| :class:`FitnessEvaluator`      | scorer over population; accepts `metrics_fn`                         |
+| :class:`FitnessEvaluator`      | scores a genome; `fitness_type` chooses what selection follows       |
 | :class:`TournamentSelector`    | $k$-way tournament with optional elitism                             |
 | :class:`AgeRegulator`          | ages out organisms past `max_age`                                    |
 | :class:`ParetoFront`           | non-dominated front                                                  |
 | :func:`dominates`              | Pareto relation $\succ$                                              |
-| :func:`shared_fitness`         | Goldberg–Richardson niching                                          |
+| :func:`shared_fitness`         | fitness divided by the neighbours in a niche                         |
 
 `TournamentSelector.select()` fails closed on empty populations before RNG
 sampling, and `select_n()` propagates the same validation boundary for batched
@@ -484,7 +490,7 @@ selection.
 | ------------------------------- | -------------------------------------------------------------------- |
 | :class:`FormalSafetyGuard`      | checks offspring topology and counts rejections                      |
 | :class:`SafetyBounds`           | limits on neurons, layers, bitstream length and connectivity         |
-| :class:`ResourceBudget`         | tracks `(power_mw, area_um2, latency_ns)`                            |
+| :class:`ResourceBudget`         | limits on neurons, estimated area and a given power                  |
 | :class:`TileAllocation`         | which FPGA tile a genome occupies                                    |
 | :class:`TileDeploymentTracker`  | live map of tile occupancy; handles replication + extinction         |
 | :class:`HWFitnessReport`        | post-silicon metrics feedback                                        |

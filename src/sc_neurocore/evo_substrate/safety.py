@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Evolutionary runtime and deployment safety contracts
@@ -79,6 +79,25 @@ class SafetyBounds:
 
     Enforces hard limits on genome parameters that could cause
     resource exhaustion or unsafe behaviour on FPGA tiles.
+
+    Attributes
+    ----------
+    max_neurons : int, default=1024
+        Most neurons.
+    min_neurons : int, default=4
+        Fewest neurons.
+    max_layers : int, default=16
+        Most layers.
+    max_bitstream : int, default=4096
+        Longest bitstream.
+    min_bitstream : int, default=32
+        Shortest bitstream.
+    max_connectivity : float, default=1.0
+        Largest share of connected pairs.
+    max_tau_deep : float, default=100000.0
+        Longest time constant of the deep store.
+    max_replications_per_gen : int, default=64
+        Most offspring that one generation of a ``ReplicationEngine`` in industrial mode adds.
     """
 
     max_neurons: int = 1024
@@ -146,20 +165,46 @@ def _size_checks(genome: Genome, bounds: SafetyBounds) -> tuple[bool, bool, bool
 
 @dataclass
 class ResourceBudget:
-    """Per-organism resource constraints."""
+    """Per-organism resource constraints.
+
+    Attributes
+    ----------
+    max_area_um2 : float, default=1e6
+        Largest estimated area in square micrometres.
+    max_power_mw : float, default=100.0
+        Largest power in milliwatts, for a genome whose power is known.
+    max_neurons : int, default=1024
+        Most neurons.
+    """
 
     max_area_um2: float = 1e6
     max_power_mw: float = 100.0
     max_neurons: int = 1024
 
-    def check(self, genome: Genome) -> Tuple[bool, List[str]]:
-        """Return budget compliance and human-readable resource violations."""
+    def check(self, genome: Genome, power_mw: Optional[float] = None) -> Tuple[bool, List[str]]:
+        """Compare a genome with the budget.
+
+        Parameters
+        ----------
+        genome : Genome
+            The candidate; its area is estimated from neurons and bitstream length.
+        power_mw : Optional[float], default=None
+            Measured or estimated power in milliwatts. A genome tells nothing about its
+            power, so the limit is checked only when a figure is given.
+
+        Returns
+        -------
+        Tuple[bool, List[str]]
+            Whether the genome keeps the budget, and each violation in words.
+        """
         violations = []
         if genome.topology.num_neurons > self.max_neurons:
             violations.append(f"neurons={genome.topology.num_neurons}>{self.max_neurons}")
         est_area = genome.topology.num_neurons * genome.topology.bitstream_length * 0.1
         if est_area > self.max_area_um2:
             violations.append(f"area={est_area:.0f}>{self.max_area_um2:.0f}")
+        if power_mw is not None and not power_mw <= self.max_power_mw:
+            violations.append(f"power={power_mw}>{self.max_power_mw}")
         return (len(violations) == 0, violations)
 
 

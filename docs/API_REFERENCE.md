@@ -32137,6 +32137,11 @@ Fitness evaluation result.
 ### Class `FitnessEvaluator`
 Evaluates organism fitness from simulation metrics.
 
+Parameters
+----------
+fitness_type : FitnessType, default=FitnessType.COMPOSITE
+    Objective that selection follows: one score alone, or all three weighted.
+
 - **__init__**(fitness_type)
 - **evaluate**(genome, metrics)
   - Evaluate one genome from simulation metrics and hardware proxies.
@@ -32145,7 +32150,7 @@ Evaluates organism fitness from simulation metrics.
 Fitness feedback from actual FPGA execution.
 
 - **hw_composite**()
-  - Return the weighted accuracy, clock, and timing-closure score.
+  - Weighted accuracy, clock, and timing-closure score; a clock that was not measured scores 0.
 
 ### Class `HWFitnessCollector`
 Collects HW fitness from deployed organisms.
@@ -32234,6 +32239,23 @@ Tracks ancestry graph for all organisms.
 ### Class `Organism`
 One evolving SC organism.
 
+Attributes
+----------
+genome : Genome
+    Its parameters.
+fitness : Optional&#91;FitnessResult&#93;, default=None
+    Its latest evaluation.
+alive : bool, default=True
+    Whether it takes part in selection.
+tile_id : Optional&#91;int&#93;, default=None
+    FPGA tile that it is deployed on.
+birth_generation : int, default=0
+    Generation in which it was born.
+lifespan_steps : int, default=0
+    Evaluations that it has lived through.
+runtime_fault_checks : List&#91;RuntimeFaultCheck&#93;, default=field(default_factory=list)
+    Decisions of the runtime fault checks, the oldest first.
+
 
 ---
 
@@ -32288,6 +32310,25 @@ Constrains the mutation space to prevent runaway replication.
 Enforces hard limits on genome parameters that could cause
 resource exhaustion or unsafe behaviour on FPGA tiles.
 
+Attributes
+----------
+max_neurons : int, default=1024
+    Most neurons.
+min_neurons : int, default=4
+    Fewest neurons.
+max_layers : int, default=16
+    Most layers.
+max_bitstream : int, default=4096
+    Longest bitstream.
+min_bitstream : int, default=32
+    Shortest bitstream.
+max_connectivity : float, default=1.0
+    Largest share of connected pairs.
+max_tau_deep : float, default=100000.0
+    Longest time constant of the deep store.
+max_replications_per_gen : int, default=64
+    Most offspring that one generation of a ``ReplicationEngine`` in industrial mode adds.
+
 - **clamp**(genome)
   - Clamp mutable genome fields to configured deployment bounds.
 - **is_within_bounds**(genome)
@@ -32296,8 +32337,17 @@ resource exhaustion or unsafe behaviour on FPGA tiles.
 ### Class `ResourceBudget`
 Per-organism resource constraints.
 
-- **check**(genome)
-  - Return budget compliance and human-readable resource violations.
+Attributes
+----------
+max_area_um2 : float, default=1e6
+    Largest estimated area in square micrometres.
+max_power_mw : float, default=100.0
+    Largest power in milliwatts, for a genome whose power is known.
+max_neurons : int, default=1024
+    Most neurons.
+
+- **check**(genome, power_mw)
+  - Compare a genome with the budget.
 
 ### Class `SafetyCheckResult`
 Admission decision for a candidate genome before deployment.
