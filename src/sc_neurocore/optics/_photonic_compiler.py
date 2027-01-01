@@ -150,7 +150,6 @@ class PhotonicCompiler:
         phases = self.converter.to_phase_array(normalised)
         power = self.converter.optical_power_profile(normalised)
         amplitudes = self.converter.to_amplitude_array(normalised)
-        mzi_count = int(np.sum(np.abs(np.diff(phases)) > 0.01))
 
         netlist_lines = [
             "# SC-NeuroCore Photonic Compilation",
@@ -183,7 +182,7 @@ class PhotonicCompiler:
 
         return CompilationResult(
             target=self.target.name,
-            num_modulators=max(1, mzi_count),
+            num_modulators=int(normalised.size),
             optical_power_mean_mw=float(np.mean(power)),
             phase_coverage_rad=float(np.max(phases) - np.min(phases)),
             netlist="\n".join(netlist_lines),

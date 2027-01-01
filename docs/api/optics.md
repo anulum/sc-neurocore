@@ -397,14 +397,14 @@ the repo):
 
 ```text
 Target         : SiPh-Generic
-Modulators     : 1
+Modulators     : 200
 Power mean_mW  : 0.2786
 Phase coverage : 0.00 rad
 FDTD energy    : 5.9875e+01
 worst iso_dB   : 10.52
 crosstalk_safe : False
 FDTD2D energy  : 4.8416e+02
-GDSII written  : demo.gds (1 MZI × 80.0 um pitch)
+GDSII written  : demo.gds (200 MZI × 80.0 um pitch)
 ```
 
 ``crosstalk_safe = False`` is *correct*: at a 180 nm gap and 15 um
@@ -851,6 +851,8 @@ the Python timings and field simulation. It omits the comparison ratios.
 
 - **1D absorbing boundary is not a PML.** See §1.4; the 2D solver, which
   *does* have Berenger PML, returns less.
+- **``CompilationResult.to_gdsii`` draws one Mach-Zehnder cell for each
+  modulator**, also for a target whose netlist has rings.
 - **``CompilationResult.to_gdsii`` requires gdsfactory.** On minimal
   installs the function raises ``ImportError`` with a clear pointer to
   ``pip install sc-neurocore[optics]``. The optional-extra CI job installs and

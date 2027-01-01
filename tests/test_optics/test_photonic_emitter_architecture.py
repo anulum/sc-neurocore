@@ -143,11 +143,11 @@ def test_valid_outputs_remain_byte_exact_after_responsibility_split() -> None:
     for target, expected_digest in (
         (
             PhotonicTarget.lightmatter(),
-            "c1562fd358685618e1df84ccb1ec75d822b356f3d134e1f853247fb3cdc47cfa",
+            "2a6579ea6c98dc6dd1ad7857cd37a4db1fc5b9a1069cb65560acb21657236d1f",
         ),
         (
             PhotonicTarget.silicon_photonics(),
-            "22b65aaf3cf5b491e4caa83de8a86680f698b0eee40cbedda946a32c1da063b9",
+            "800df560af6c9b7a6efa89170165e60086f0267876651ba68aa6a711f902a6cd",
         ),
     ):
         result = PhotonicCompiler(target).compile_bitstream(bits)

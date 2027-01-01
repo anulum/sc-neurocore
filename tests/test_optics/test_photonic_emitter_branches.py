@@ -82,8 +82,8 @@ def test_photonic_compiler_microring_netlist_and_fdtd() -> None:
         np.array([1, 0, 1], dtype=np.uint8), run_fdtd=True, fdtd_steps=5
     )
     assert isinstance(result, CompilationResult)
-    assert "MICRORING ring_0" in result.netlist
-    assert result.num_modulators >= 1
+    assert result.netlist.count("ADD MICRORING ring_") == 3
+    assert result.num_modulators == 3
     assert result.fdtd_energy > 0.0
 
 
