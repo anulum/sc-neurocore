@@ -6197,6 +6197,22 @@ Address-Event Representation spike event.
 ### Class `AnalogBridge`
 Quantize stochastic weights and thresholds for analog substrates.
 
+Parameters
+----------
+g_range : Tuple&#91;float, float&#93; | None, default=None
+    Smallest and largest conductance in nanosiemens; ``(0, 100)`` without it.
+v_range : Tuple&#91;float, float&#93; | None, default=None
+    Smallest and largest voltage in millivolts; ``(-80, -40)`` without it.
+dac_res : int, default=10
+    Bits of the converter.
+profile : AnalogSubstrateProfile | None, default=None
+    Chip whose ranges and converter replace the three values above.
+
+Raises
+------
+ValueError
+    If a range is not finite or does not rise, or the converter has no bit.
+
 - **__init__**(g_range, v_range, dac_res, profile)
 - **emit_analog_config**(nodes)
   - Emit DAC configuration dictionaries for SC weights and LIF nodes.
@@ -6221,7 +6237,7 @@ On-chip characterization loop for analog substrate alignment.
 - **max_quantization_error**()
   - Return worst-case quantization error across the conductance range.
 - **effective_resolution_bits**()
-  - Compute effective number of bits (ENOB) given quantization errors.
+  - Return the bits of a uniform converter with the largest error of the sweep.
 
 ---
 

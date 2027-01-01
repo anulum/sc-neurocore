@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestCalibrationRoutine from former test_analog_bridge_extended.py
@@ -14,9 +14,6 @@ import unittest
 from sc_neurocore.analog_bridge import (
     AnalogBridge,
     CalibrationRoutine,
-)
-from unittest.mock import (
-    patch,
 )
 
 
@@ -44,12 +41,14 @@ class TestCalibrationRoutine(unittest.TestCase):
         err = self.cal.max_quantization_error()
         self.assertGreater(err, 0)
 
-    def test_enob_less_than_nominal(self) -> None:
-        """Low-resolution ENOB remains positive and near nominal resolution."""
-        # 4-bit DAC with 16 levels → ENOB should be ≤ 4 for non-ideal sweep grid
-        enob = self.cal.effective_resolution_bits()
-        self.assertLessEqual(enob, self.bridge.dac_res + 1)
-        self.assertGreater(enob, 0)
+    def test_effective_bits_are_the_bits_of_the_converter(self) -> None:
+        """An ideal converter has the bits it has, whatever the sweep meets."""
+        for bits in (1, 4, 6, 10):
+            for num_steps in (1, 10, 64, 1000):
+                with self.subTest(bits=bits, num_steps=num_steps):
+                    bridge = AnalogBridge(g_range=(0, 100), dac_res=bits)
+                    found = CalibrationRoutine(bridge, num_steps).effective_resolution_bits()
+                    self.assertAlmostEqual(found, bits, places=9)
 
     def test_high_res_low_error(self) -> None:
         """A higher-resolution DAC reduces maximum quantization error."""
@@ -59,31 +58,8 @@ class TestCalibrationRoutine(unittest.TestCase):
         err_lores = self.cal.max_quantization_error()
         self.assertLess(err_hires, err_lores)
 
-    def test_enob_zero_error_falls_back_to_nominal(self) -> None:
-        """Perfect quantisation (max_err == 0) avoids log2(inf) via the fallback.
-
-        Reachable when every sweep target lands exactly on a DAC level —
-        here forced via a patched ``max_quantization_error`` because FP
-        round-off usually keeps the real error strictly positive.
-        """
-        with patch.object(CalibrationRoutine, "max_quantization_error", return_value=0.0):
-            enob = self.cal.effective_resolution_bits()
-        self.assertEqual(enob, float(self.bridge.dac_res))
-
-    def test_enob_zero_range_falls_back_to_nominal(self) -> None:
-        """Zero-width conductance range (``g_max == g_min``) short-circuits ENOB.
-
-        ``_quantize`` would raise ``ZeroDivisionError`` if invoked, so the
-        sweep is bypassed by patching ``max_quantization_error`` to a
-        positive stub while the bridge itself is constructed degenerately.
-        """
-        bridge = AnalogBridge.__new__(AnalogBridge)
-        bridge.g_min = 10.0
-        bridge.g_max = 10.0
-        bridge.v_min = -80.0
-        bridge.v_max = -40.0
-        bridge.dac_res = 8
-        cal = CalibrationRoutine(bridge)
-        with patch.object(CalibrationRoutine, "max_quantization_error", return_value=1e-3):
-            enob = cal.effective_resolution_bits()
-        self.assertEqual(enob, float(bridge.dac_res))
+    def test_a_sweep_on_the_steps_has_no_error(self) -> None:
+        """A sweep that meets every step exactly leaves the bits of the converter."""
+        cal = CalibrationRoutine(AnalogBridge(g_range=(0, 15), dac_res=4), num_steps=15)
+        self.assertEqual(cal.max_quantization_error(), 0.0)
+        self.assertEqual(cal.effective_resolution_bits(), 4.0)

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestSubstrateProfiles from former test_analog_bridge_extended.py
@@ -61,3 +61,16 @@ class TestSubstrateProfiles(unittest.TestCase):
         """Legacy range construction preserves explicit DAC resolution."""
         bridge = AnalogBridge(g_range=(0, 100), v_range=(-80, -40), dac_res=10)
         self.assertEqual(bridge.dac_levels, 1024)
+
+    def test_ranges_and_converters_that_give_no_steps_are_refused(self) -> None:
+        """A range must rise and be finite, and a converter needs a bit."""
+        for g_range, v_range in (
+            ((10.0, 10.0), (-80.0, -40.0)),
+            ((0.0, 100.0), (-40.0, -80.0)),
+            ((0.0, float("inf")), (-80.0, -40.0)),
+            ((float("nan"), 1.0), (-80.0, -40.0)),
+        ):
+            with self.assertRaisesRegex(ValueError, "must be finite and rise"):
+                AnalogBridge(g_range=g_range, v_range=v_range)
+        with self.assertRaisesRegex(ValueError, "at least one bit"):
+            AnalogBridge(dac_res=0)

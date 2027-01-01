@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestEventDrivenInterface from former test_analog_bridge_extended.py
@@ -67,3 +67,21 @@ class TestEventDrivenInterface(unittest.TestCase):
     def test_rate_code_empty(self) -> None:
         """Empty event lists report zero firing rate."""
         self.assertEqual(self.iface.rate_code([], window_us=100.0), 0.0)
+
+    def test_bits_come_back_at_their_own_steps(self) -> None:
+        """A period that floating point cannot hold moves no event and drops no step."""
+        bits = np.ones(1000, dtype=np.uint8)
+        for period in (0.1, 0.3, 0.7, 1.0 / 49.0):
+            with self.subTest(period=period):
+                iface = EventDrivenInterface(clock_period_us=period)
+                events = iface.bitstream_to_events(0, bits)
+                current = iface.events_to_current(events, period * 1000, tau_syn=period * 1e-3)
+                np.testing.assert_array_equal(current, np.ones(1000))
+        iface = EventDrivenInterface(clock_period_us=0.1)
+        self.assertEqual(len(iface.events_to_current([], duration_us=0.3)), 3)
+
+    def test_events_outside_the_trace_add_nothing(self) -> None:
+        """Events before the start and after the end are left out."""
+        events = [AEREvent(0, -0.5), AEREvent(0, 4.0), AEREvent(0, 9.0)]
+        current = self.iface.events_to_current(events, duration_us=4.0)
+        np.testing.assert_array_equal(current, np.zeros(4))

@@ -160,7 +160,8 @@ bridge = AnalogBridge(g_range=(0.0, 100.0),
                       dac_res=10)
 ```
 
-When a `profile` is given, `g_range` and `v_range` are ignored and
+A range that does not rise or is not finite is refused, and so is a converter
+without a bit. When a `profile` is given, `g_range` and `v_range` are ignored and
 the profile fields win. The legacy mode exists so tests and ad-hoc
 scripts can instantiate bridges without constructing a full profile —
 every call site that targets a real chip should go through the
@@ -300,7 +301,7 @@ linearly so overlapping events produce super-position. The output is
 a 1-D NumPy array; the length is `duration_us / clock_period_us`
 rounded to at least 1.
 
-Events whose timestamp falls outside `[0, duration_us]` are silently
+Events before 0 or after the last step are silently
 dropped — the method is not an input validator. Upstream code is
 expected to have clipped the event list to the simulation window
 already.
@@ -366,44 +367,21 @@ enob = cal.effective_resolution_bits()
 Computes
 
 $$
-\mathrm{ENOB} = \log_2\!\left(\frac{g_\text{max} - g_\text{min}}{\text{max}\ \text{err}}\right).
+\mathrm{ENOB} = \log_2\!\left(\frac{g_\text{max} - g_\text{min}}{2\,\text{max err}} + 1\right).
 $$
 
-This is the noise-free resolution the DAC delivers — the ratio of
-full-scale range to the worst single-point error expressed in bits.
-It depends on whether the sweep grid aligns to DAC code boundaries:
-on the BrainScaleS-3 6-bit profile, the default `num_steps=10` sweep
-produces `max_err = 0.5 nS` and thus `ENOB = log2(63 / 0.5) ≈ 6.98`,
-not the nominal 6. A sweep aligned to the DAC grid (`num_steps=63`)
-yields `max_err = 0.0`, triggering the fallback branch in §6.3
-which returns the nominal `6.0`.
+A uniform converter with $L$ levels errs by half a step at most, which is
+$(g_\text{max} - g_\text{min}) / (2 (L - 1))$, so the formula gives back $\log_2 L$:
+the 6-bit profile of BrainScaleS-3 with its largest error of 0.5 nS over 63 nS has
+6.0 effective bits. The bridge is a model of an ideal converter and therefore always
+reports its nominal bits; the figure says something new only when a measured converter
+replaces the model.
 
-The "ENOB ≥ nominal" outcome happens because the sweep uses a
-coarse probe grid; the metric measures DAC code distance from the
-probe targets, not quantisation of a continuous-time analog signal.
-Under a sine-wave input (the classical industry-standard ENOB
-definition) the figure would be bounded above by `dac_res`. The
-`effective_resolution_bits` method here is the grid-probe variant,
-useful for DAC verification rather than true SNR characterisation.
+A coarse sweep can miss the largest error, and a sweep on the steps of the converter
+(`num_steps=63` here) has none. The result is never above `dac_res`.
 
-The function guards two degenerate cases:
-
-1. `max_err == 0` — reachable when every sweep target lands exactly on
-   a DAC code (e.g. `num_steps == 2**dac_res`, floating-point round-off
-   absorbs exactly). Returning `log2(range / 0) = inf` would poison
-   downstream reports, so the fallback returns the nominal
-   `dac_res`.
-2. `full_range == 0` — reachable only via a degenerate bridge with
-   `g_max == g_min`. Normal construction rejects this (the
-   `_quantize` kernel would have raised `ZeroDivisionError` on
-   first call), but a bypass-construction via `AnalogBridge.__new__`
-   can produce such a bridge; the fallback preserves the
-   `float(dac_res)` contract.
-
-Both fallbacks are covered by patch-based tests in
-`tests/test_analog_bridge/test_analog_bridge_extended*.py`
-(`test_enob_zero_error_falls_back_to_nominal`,
-`test_enob_zero_range_falls_back_to_nominal`).
+Until version 4.3.0 the method divided the range by the error itself, without the factor of
+two, and reported one bit too many: 6.98 for the example above.
 
 ## 7. End-to-end example
 
@@ -447,11 +425,8 @@ config = bridge.emit_analog_config(nodes)
 # 3. Validate DAC quality on the sweep grid
 cal = CalibrationRoutine(bridge, num_steps=64)
 # num_steps=64 on a 6-bit (64-level) DAC gives max_err = 0.5 nS,
-# ENOB = log2(63 / 0.5) ≈ 6.977 — above the nominal 6 bits because
-# the probe grid happens to straddle code boundaries rather than
-# fall on them. A grid-aligned sweep (num_steps=63) would hit ENOB
-# = 6.0 exactly via the fallback branch.
-assert cal.effective_resolution_bits() >= profile.dac_resolution
+# which is half a step: ENOB = log2(63 / (2 * 0.5) + 1) = 6.
+assert round(cal.effective_resolution_bits(), 6) == profile.dac_resolution
 
 # 4. At run time, convert an SC output bitstream to an AER event train
 bs = np.random.choice([0, 1], size=1024, p=[0.7, 0.3]).astype(np.uint8)
@@ -491,27 +466,9 @@ call at the AER boundary between the chip and the host.
 
 ## 9. Test surface
 
-The tests of the package are in `tests/test_analog_bridge/`:
-
-| File | Class | Scope | # tests |
-|---|---|---|---|
-| `test_analog_bridge_quantization.py` | `TestQuantization` | `_quantize` min/max/midpoint, 0 / 1 saturation | 5 |
-| `test_analog_bridge_emit_analog_config.py` | `TestEmitAnalogConfig` | `SC_WEIGHT` + `LIF_MEMBRANE` paths, mixed node list | 6 |
-| `test_analog_bridge_extended_substrate_profiles.py` | `TestSubstrateProfiles` | package facade exports, BrainScaleS-3, DynapSE-2, profile constructor, legacy constructor | 5 |
-| `test_analog_bridge_extended_event_driven_interface.py` | `TestEventDrivenInterface` | bitstream-to-events, zero bitstream, current shape / positivity / decay, rate code (incl. empty) | 7 |
-| `test_analog_bridge_extended_calibration_routine.py` | `TestCalibrationRoutine` | sweep length, sweep endpoints, max error positive, ENOB ≤ nominal, high-res vs low-res, ENOB zero-error fallback, ENOB zero-range fallback | 7 |
-
-Statement coverage is **100 %** (101/101 statements in
-`analog_bridge.py` + 3/3 in `__init__.py`), verified via
-`pytest --cov=sc_neurocore.analog_bridge`. The 2026-06-27 facade ratchet also
-passed Ruff, Ruff docstring checks, strict mypy, `30 passed` analog bridge tests,
-and the scoped public docstring policy with both `analog_bridge.py` and
-`analog_bridge/__init__.py` enforced. No `pragma: no cover`
-directives exist in the module. The ENOB fallback branches are
-covered via `unittest.mock.patch` because they are physically
-reachable but not triggered by the standard sweep-and-measure
-suite; see `test_enob_zero_error_falls_back_to_nominal` for the
-pattern.
+The tests of the package are in `tests/test_analog_bridge/`. They cover the converter and its
+saturation, the configuration of synapses and neurons, both chip profiles and the refused
+ranges, the way from bits to events and to a current, and the calibration sweep.
 
 ## 10. Limits and known gaps
 

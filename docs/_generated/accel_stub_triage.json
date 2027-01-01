@@ -744,9 +744,10 @@
         "app": [],
         "numeric": [
           "numpy calls",
+          "pure numeric calls with multiplicative operators",
           "multiplicative operators"
         ],
-        "operators": 19,
+        "operators": 18,
         "basis": "a"
       },
       "stubs": [
@@ -754,7 +755,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/analog_bridge.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "48/69",
+          "verbatim_line_share": "46/69",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Stochastic-to-Analog Bridge
@@ -14,10 +14,13 @@ for BrainScaleS-3 and DynapSE, and on-chip calibration routines.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Any, Dict, List, Tuple
 
 import numpy as np
+
+from sc_neurocore.utils.steps import steps_within
 
 
 @dataclass
@@ -75,7 +78,24 @@ class AEREvent:
 
 
 class AnalogBridge:
-    """Quantize stochastic weights and thresholds for analog substrates."""
+    """Quantize stochastic weights and thresholds for analog substrates.
+
+    Parameters
+    ----------
+    g_range : Tuple[float, float] | None, default=None
+        Smallest and largest conductance in nanosiemens; ``(0, 100)`` without it.
+    v_range : Tuple[float, float] | None, default=None
+        Smallest and largest voltage in millivolts; ``(-80, -40)`` without it.
+    dac_res : int, default=10
+        Bits of the converter.
+    profile : AnalogSubstrateProfile | None, default=None
+        Chip whose ranges and converter replace the three values above.
+
+    Raises
+    ------
+    ValueError
+        If a range is not finite or does not rise, or the converter has no bit.
+    """
 
     def __init__(
         self,
@@ -94,6 +114,11 @@ class AnalogBridge:
             self.v_min, self.v_max = v_range or (-80.0, -40.0)
             self.dac_res = dac_res
             self.profile = None
+        for name, low, high in (("g", self.g_min, self.g_max), ("v", self.v_min, self.v_max)):
+            if not (math.isfinite(high - low) and low < high):
+                raise ValueError(f"the {name} range must be finite and rise, got {low} to {high}")
+        if self.dac_res < 1:
+            raise ValueError(f"the converter needs at least one bit, got {self.dac_res}")
         self.dac_levels = 2**self.dac_res
 
     def _quantize(self, val: float, v_min: float, v_max: float) -> Tuple[int, float]:
@@ -150,16 +175,33 @@ class EventDrivenInterface:
     ) -> np.ndarray[Any, Any]:
         """Convert AER events to time-discretized synaptic current trace.
 
-        Applies an exponential decay kernel per event.
+        Each event adds a kernel that decays exponentially from the step it lies in.
+
+        Parameters
+        ----------
+        events : List[AEREvent]
+            The events; those before 0 or after the last step add nothing.
+        duration_us : float
+            Length of the trace in microseconds; it has one step at least.
+        tau_syn : float, default=5.0
+            Time constant of the decay in microseconds.
+        weight : float, default=1.0
+            Current of one event.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            The current at each whole clock period.
         """
-        n_steps = max(1, int(duration_us / self.clock_period_us))
+        n_steps = max(1, steps_within(duration_us, self.clock_period_us))
         current = np.zeros(n_steps)
         for ev in events:
-            idx = int(ev.timestamp_us / self.clock_period_us)
-            if 0 <= idx < n_steps:
-                for t in range(idx, n_steps):
-                    dt = (t - idx) * self.clock_period_us
-                    current[t] += weight * ev.polarity * np.exp(-dt / tau_syn)
+            if ev.timestamp_us < 0:
+                continue
+            idx = steps_within(ev.timestamp_us, self.clock_period_us)
+            for t in range(idx, n_steps):
+                dt = (t - idx) * self.clock_period_us
+                current[t] += weight * ev.polarity * np.exp(-dt / tau_syn)
         return current
 
     def rate_code(self, events: List[AEREvent], window_us: float) -> float:
@@ -192,9 +234,14 @@ class CalibrationRoutine:
         return max(abs(target - actual) for _, target, actual in sweep)
 
     def effective_resolution_bits(self) -> float:
-        """Compute effective number of bits (ENOB) given quantization errors."""
+        """Return the bits of a uniform converter with the largest error of the sweep.
+
+        Such a converter errs by half a step at most. A coarse sweep can miss the
+        largest error, so the result is never above the bits that the bridge has.
+        """
         max_err = self.max_quantization_error()
-        full_range = self.bridge.g_max - self.bridge.g_min
-        if max_err == 0 or full_range == 0:
-            return float(self.bridge.dac_res)
-        return float(np.log2(full_range / max_err))
+        levels = float(self.bridge.dac_levels)
+        if max_err > 0.0:
+            full_range = self.bridge.g_max - self.bridge.g_min
+            levels = min(levels, full_range / (2.0 * max_err) + 1.0)
+        return math.log2(levels)
