@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestSensorFusionLayer from former test_sensor_fusion.py
@@ -10,14 +10,21 @@
 
 from __future__ import annotations
 
+import os
+import subprocess
+import sys
+
 import numpy as np
 from sc_neurocore.fusion.sensor_fusion import (
+    EventStream,
     SensorFusionLayer,
     SensorModality,
 )
 from sensor_fusion_support import (
     _make_stream,
 )
+
+from tools.host_limits import time_limit
 
 
 class TestSensorFusionLayer:
@@ -95,3 +102,40 @@ class TestSensorFusionLayer:
         fused, metrics = layer.fuse([s1, s2], use_attention=False)
         assert fused.shape == (8, 64)
         assert metrics.fused_popcount >= 0
+
+    def test_silence_stays_silent_and_one_sensor_keeps_its_ones(self) -> None:
+        """What comes out was seen by a sensor."""
+        layer = SensorFusionLayer(num_channels=8, bitstream_length=256)
+        none = np.zeros(0)
+        silent = EventStream(SensorModality.DVS, none, none, none)
+        seen = _make_stream(SensorModality.TACTILE, 60, seed=1)
+        bits = seen.to_bitstream(256, 8)
+        fused, metrics = layer.fuse([silent, silent], use_attention=False)
+        assert metrics.fused_popcount == fused.sum() == 0
+        fused, _ = layer.fuse([silent, seen], use_attention=False)
+        np.testing.assert_array_equal(fused.sum(axis=1), bits.sum(axis=1))
+        assert layer.fuse([silent, seen])[1].fused_popcount == 0
+
+    def test_weighted_fusion_is_the_same_in_every_process(self) -> None:
+        """The draw of a weight depends on the modality, not on the hash seed of Python."""
+        script = (
+            "import numpy as np\n"
+            "from sc_neurocore.fusion.sensor_fusion import *\n"
+            "t = np.arange(200.0)\n"
+            "s = EventStream(SensorModality.DVS, t, np.arange(200), np.ones(200))\n"
+            "layer = SensorFusionLayer(8, 256)\n"
+            "layer.set_weight(SensorModality.DVS, 0.5)\n"
+            "print(np.packbits(layer.fuse([s])[0]).tobytes().hex())\n"
+        )
+        answers = {
+            subprocess.run(
+                [sys.executable, "-c", script],
+                env={**os.environ, "PYTHONHASHSEED": seed},
+                capture_output=True,
+                text=True,
+                check=True,
+                timeout=time_limit(60),
+            ).stdout
+            for seed in ("1", "2")
+        }
+        assert len(answers) == 1

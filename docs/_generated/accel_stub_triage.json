@@ -4157,9 +4157,10 @@
         "app": [],
         "numeric": [
           "numpy calls",
+          "scipy calls",
           "multiplicative operators"
         ],
-        "operators": 36,
+        "operators": 40,
         "basis": "a"
       },
       "stubs": [
@@ -4167,7 +4168,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/sensor_fusion.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "137/287",
+          "verbatim_line_share": "114/287",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -4176,7 +4177,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/fusion/sensor_fusion.jl",
           "rule": "header",
-          "verbatim_line_share": "129/406",
+          "verbatim_line_share": "138/406",
           "loaders": [],
           "named_by": [],
           "declared": null

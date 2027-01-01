@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestFusionEnergyEstimator from former test_sensor_fusion.py
@@ -9,6 +9,8 @@
 """Focused suite: TestFusionEnergyEstimator from former test_sensor_fusion.py."""
 
 from __future__ import annotations
+
+import pytest
 
 from sc_neurocore.fusion.sensor_fusion import (
     FusionEnergyEstimator,
@@ -55,3 +57,9 @@ class TestFusionEnergyEstimator:
         est = FusionEnergyEstimator()
         result = est.estimate(2, 8, 64)
         assert abs(result.total_mw - result.total_uw / 1000.0) < 1e-10
+
+    def test_energy_and_voltage(self) -> None:
+        """The energy is the power times the run, and grows with the square of the voltage."""
+        low, high = (FusionEnergyEstimator(vdd_v=v).estimate(4, 64, 256) for v in (0.6, 1.2))
+        assert high.total_fj == pytest.approx(4.0 * low.total_fj)
+        assert low.total_fj * 1e-9 == pytest.approx(low.total_uw * 2.56e-6 * 1.0)

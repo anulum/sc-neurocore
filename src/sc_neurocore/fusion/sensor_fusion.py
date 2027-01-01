@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — In-Sensor Multi-Modal Event Fusion
@@ -17,11 +17,13 @@ decorrelation.  All operations use stochastic computing arithmetic
 from __future__ import annotations
 
 import time
+import zlib
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Dict, List, Tuple
 
 import numpy as np
+import scipy.stats.qmc as qmc
 
 from sc_neurocore.core.sc_correlation import estimate_scc
 
@@ -60,7 +62,7 @@ class EventStream:
 
     @property
     def event_rate(self) -> float:
-        """Return the mean event rate in events per microsecond."""
+        """Return the mean event rate in events per second."""
         dur = self.duration_us
         return self.num_events / (dur * 1e-6) if dur > 0 else 0.0
 
@@ -81,11 +83,16 @@ class EventStream:
 
 
 class BitstreamDecorrelator:
-    """On-the-fly decorrelation for heterogeneous bitstreams.
+    """Breaks the correlation between bitstreams and keeps what each of them says.
 
-    Uses per-stream LFSR-based scrambling to break inter-stream
-    correlations introduced by shared clock domains or spatial
-    proximity.
+    The value of a stream is its share of ones. Every stream gets its own order of the bits,
+    the same for all its channels, so the ones of each channel stay and meet the ones of
+    another stream by chance: the AND of two streams has the product of their shares.
+
+    Parameters
+    ----------
+    seed : int, default=44257
+        Seed of the orders.
     """
 
     def __init__(self, seed: int = 0xACE1):
@@ -96,38 +103,41 @@ class BitstreamDecorrelator:
         streams: List[np.ndarray[Any, Any]],
         method: str = "lfsr",
     ) -> List[np.ndarray[Any, Any]]:
-        """Decorrelate a list of bitstream matrices.
+        """Give each stream an order of its own.
 
-        Each matrix is (channels × length).
+        Parameters
+        ----------
+        streams : List[np.ndarray[Any, Any]]
+            Bitstreams with time as the last axis. They may differ in shape.
+        method : str, default="lfsr"
+            ``"lfsr"`` takes pseudo-random orders, ``"sobol"`` the order of one Sobol dimension
+            for each stream, which spreads the ones more evenly.
+
+        Returns
+        -------
+        List[np.ndarray[Any, Any]]
+            The reordered streams as bytes, each channel with as many ones as before.
         """
-        result = []
-        for i, stream in enumerate(streams):
-            seed = (self._base_seed + i * 7919) & 0xFFFF
-            if seed == 0:
-                seed = 1
-            mask = self._generate_mask(stream.shape, seed, method)
-            decorrelated = np.bitwise_xor(stream, mask).astype(np.uint8)
-            result.append(decorrelated)
-        return result
+        orders = self._orders([stream.shape[-1] for stream in streams], method)
+        return [
+            stream[..., order].astype(np.uint8)
+            for stream, order in zip(streams, orders, strict=True)
+        ]
 
-    def _generate_mask(
-        self, shape: Tuple[int, ...], seed: int, method: str
-    ) -> np.ndarray[Any, Any]:
-        if method == "sobol":
-            return self._sobol_mask(shape, seed)
-        return self._lfsr_mask(shape, seed)
-
-    def _lfsr_mask(self, shape: Tuple[int, ...], seed: int) -> np.ndarray[Any, Any]:
-        rng = np.random.default_rng(seed)
-        return rng.integers(0, 2, size=shape, dtype=np.uint8)
-
-    def _sobol_mask(self, shape: Tuple[int, ...], seed: int) -> np.ndarray[Any, Any]:
-        total = 1
-        for s in shape:
-            total *= s
-        rng = np.random.default_rng(seed + 1000)
-        flat = (rng.random(total) > 0.5).astype(np.uint8)
-        return flat.reshape(shape)
+    def _orders(self, lengths: List[int], method: str) -> List[np.ndarray[Any, Any]]:
+        """Return one order of the bits for each stream."""
+        seed = self._base_seed & 0xFFFFFFFF
+        if method == "lfsr":
+            return [np.random.default_rng([seed, i]).permutation(n) for i, n in enumerate(lengths)]
+        if method != "sobol":
+            raise ValueError(f"method must be 'lfsr' or 'sobol', got {method!r}")
+        if not lengths:
+            return []
+        # SciPy still accepts seed, though its signatures name only rng.
+        seeded: Dict[str, Any] = {"seed": seed}
+        exponent = max(max(lengths) - 1, 0).bit_length()
+        points = qmc.Sobol(d=len(lengths), **seeded).random_base2(exponent)
+        return [np.argsort(points[:n, i], kind="stable") for i, n in enumerate(lengths)]
 
     def measure_scc(self, a: np.ndarray[Any, Any], b: np.ndarray[Any, Any]) -> float:
         """Compute the stochastic cross-correlation between two bitstreams.
@@ -257,7 +267,8 @@ class SensorFusionLayer:
             w = self._modality_weights.get(s.modality, 1.0)
             if w < 1.0:
                 mask = (
-                    np.random.default_rng(hash(s.modality.value) & 0xFFFF).random(bs.shape) < w
+                    np.random.default_rng(zlib.crc32(s.modality.value.encode())).random(bs.shape)
+                    < w
                 ).astype(np.uint8)
                 bs = bs & mask
             bitstreams.append(bs)
@@ -309,13 +320,25 @@ class HDCBinding:
 
     def __init__(self, dim: int = 1024, seed: int = 42):
         self.dim = dim
-        self.rng = np.random.default_rng(seed)
+        self.seed = seed
         self._codebooks: Dict[str, np.ndarray[Any, Any]] = {}
 
     def get_hypervector(self, key: str) -> np.ndarray[Any, Any]:
-        """Get or create a random hypervector for a key."""
+        """Return the random hypervector of a key.
+
+        Parameters
+        ----------
+        key : str
+            Any name.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            Zeros and ones that depend on the seed and the key alone.
+        """
         if key not in self._codebooks:
-            self._codebooks[key] = self.rng.integers(0, 2, self.dim, dtype=np.uint8)
+            rng = np.random.default_rng([self.seed & 0xFFFFFFFF, zlib.crc32(key.encode())])
+            self._codebooks[key] = rng.integers(0, 2, self.dim, dtype=np.uint8)
         return self._codebooks[key]
 
     def bind(self, a: np.ndarray[Any, Any], b: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
@@ -339,13 +362,35 @@ class HDCBinding:
         return float(matches / len(a))
 
     def encode_stream(self, stream: EventStream, num_channels: int = 64) -> np.ndarray[Any, Any]:
-        """Encode an event stream as a single hypervector."""
-        modality_hv = self.get_hypervector(stream.modality.value)
-        bs = stream.to_bitstream(min(self.dim, 256), num_channels)
-        stream_hv = np.zeros(self.dim, dtype=np.uint8)
-        flat = bs.flatten()
-        stream_hv[: len(flat)] = flat[: self.dim]
-        return self.bind(modality_hv, stream_hv)
+        """Encode an event stream as a single hypervector.
+
+        An event is the hypervector of its channel, rotated by its place in time. The majority
+        of all events, bound to the modality, is the code of the stream, so streams with many
+        events in common have similar codes.
+
+        Parameters
+        ----------
+        stream : EventStream
+            The events.
+        num_channels : int, default=64
+            Channels of the sensor.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            Zeros and ones. A stream without events gives the vector of its modality.
+        """
+        bits = stream.to_bitstream(min(self.dim, 256), num_channels)
+        votes = np.zeros(self.dim, dtype=np.int64)
+        for channel in np.flatnonzero(bits.any(axis=1)):
+            code = self.get_hypervector(f"channel {channel}")
+            for place in np.flatnonzero(bits[channel]):
+                votes += np.roll(code, place)
+        events = int(bits.sum())
+        if events and events % 2 == 0:  # an extra vote, so that no majority ends in a tie
+            votes += self.get_hypervector("tie")
+        majority = (votes > events / 2).astype(np.uint8)
+        return self.bind(self.get_hypervector(stream.modality.value), majority)
 
 
 # ── Per-Modality Sensor Adapters ────────────────────────────────────
@@ -493,14 +538,28 @@ class TemporalAligner:
     """Aligns heterogeneous event streams to a common time window."""
 
     def __init__(self, window_us: float = 1000.0):
+        if not window_us > 0.0:
+            raise ValueError(f"window_us must be positive, got {window_us}")
         self.window_us = window_us
 
     def align(self, streams: List[EventStream]) -> List[EventStream]:
-        """Slice all streams to their overlapping time window."""
-        if not streams:
-            return []
-        t_min = max(float(s.timestamps[0]) for s in streams if s.num_events > 0)
-        t_max = min(float(s.timestamps[-1]) for s in streams if s.num_events > 0)
+        """Cut all streams to the time that they have in common.
+
+        Parameters
+        ----------
+        streams : List[EventStream]
+            Streams with rising timestamps of one clock. An empty one has no say.
+
+        Returns
+        -------
+        List[EventStream]
+            The cut streams, or the given ones when they have no time in common.
+        """
+        active = [s for s in streams if s.num_events > 0]
+        if not active:
+            return streams
+        t_min = max(float(s.timestamps[0]) for s in active)
+        t_max = min(float(s.timestamps[-1]) for s in active)
         if t_min >= t_max:
             return streams
 
@@ -519,30 +578,100 @@ class TemporalAligner:
         return aligned
 
     def slice_windows(self, stream: EventStream) -> List[EventStream]:
-        """Slice a stream into fixed-width time windows."""
+        """Slice a stream into fixed-width time windows.
+
+        Parameters
+        ----------
+        stream : EventStream
+            Events with rising timestamps.
+
+        Returns
+        -------
+        List[EventStream]
+            One stream for each window that holds events, counted from the first event. Every
+            event is in exactly one of them.
+        """
         if stream.num_events < 2:
             return [stream]
-        t0 = float(stream.timestamps[0])
-        t_end = float(stream.timestamps[-1])
-        windows = []
-        while t0 < t_end:
-            t1 = t0 + self.window_us
-            mask = (stream.timestamps >= t0) & (stream.timestamps < t1)
-            if np.any(mask):
-                windows.append(
-                    EventStream(
-                        modality=stream.modality,
-                        timestamps=stream.timestamps[mask],
-                        addresses=stream.addresses[mask],
-                        polarities=stream.polarities[mask],
-                        metadata=stream.metadata,
-                    )
-                )
-            t0 = t1
-        return windows if windows else [stream]
+        place = np.floor((stream.timestamps - stream.timestamps[0]) / self.window_us)
+        return [
+            EventStream(
+                modality=stream.modality,
+                timestamps=stream.timestamps[mask],
+                addresses=stream.addresses[mask],
+                polarities=stream.polarities[mask],
+                metadata=stream.metadata,
+            )
+            for mask in (place == window for window in np.unique(place))
+        ]
 
 
 # ── Fusion Verilog Emitter ──────────────────────────────────────────
+
+
+_FUSION_MODULE = """\
+// SC-NeuroCore — Auto-Generated Multi-Modal Fusion
+// Streams: {streams}, Bitstream: {width}b
+// The answer to a word follows two clock cycles after it. The word of stream 0 stands in the
+// lowest bits of aer_data_in.
+
+module {name} #(
+    parameter STREAMS      = {streams},
+    parameter BITSTREAM_W  = {width}
+)(
+    input  logic clk,
+    input  logic rst_n,
+    input  logic [STREAMS-1:0]     aer_valid_in,
+    input  logic [STREAMS*BITSTREAM_W-1:0] aer_data_in,
+    output logic                   aer_valid_out,
+    output logic [BITSTREAM_W-1:0] fused_data_out
+);
+
+    // LFSR decorrelation: every stream is rotated by an amount of its own, which keeps
+    // its ones and breaks their match with the ones of another stream.
+    logic [15:0] lfsr [0:STREAMS-1];
+    logic [BITSTREAM_W-1:0] decorr [0:STREAMS-1];
+    logic [STREAMS-1:0] valid_q;
+    logic [BITSTREAM_W-1:0] fused;
+
+    integer i;
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            for (i = 0; i < STREAMS; i = i + 1) begin
+                lfsr[i] <= 16'hACE1 + i[15:0];
+                decorr[i] <= '0;
+            end
+            valid_q <= '0;
+        end else begin
+            for (i = 0; i < STREAMS; i = i + 1) begin
+                lfsr[i] <= {{lfsr[i][14:0], lfsr[i][15] ^ lfsr[i][13] ^ lfsr[i][12] ^ lfsr[i][10]}};
+                decorr[i] <= aer_valid_in[i]
+                    ? BITSTREAM_W'({{2{{aer_data_in[i*BITSTREAM_W +: BITSTREAM_W]}}}} >> (lfsr[i] % BITSTREAM_W))
+                    : '0;
+            end
+            valid_q <= aer_valid_in;
+        end
+    end
+
+    // {comment}
+    integer k;
+    always_comb begin
+        fused = decorr[0];
+        for (k = 1; k < STREAMS; k = k + 1) fused = fused {operator} decorr[k];
+    end
+
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            aer_valid_out <= 1'b0;
+            fused_data_out <= '0;
+        end else begin
+            aer_valid_out <= {operator}valid_q;
+            fused_data_out <= fused;
+        end
+    end
+
+endmodule
+"""
 
 
 class FusionVerilogEmitter:
@@ -555,78 +684,46 @@ class FusionVerilogEmitter:
         bitstream_width: int = 16,
         use_attention: bool = True,
     ) -> str:
-        """Emit configurable multi-modal fusion SystemVerilog as a string."""
-        lines = [
-            "// SC-NeuroCore — Auto-Generated Multi-Modal Fusion",
-            f"// Streams: {num_streams}, Bitstream: {bitstream_width}b",
-            "",
-            f"module {module_name} #(",
-            f"    parameter STREAMS      = {num_streams},",
-            f"    parameter BITSTREAM_W  = {bitstream_width}",
-            ")(",
-            "    input  logic clk,",
-            "    input  logic rst_n,",
-            "    input  logic [STREAMS-1:0]     aer_valid_in,",
-            "    input  logic [BITSTREAM_W-1:0] aer_data_in [0:STREAMS-1],",
-            "    output logic                   aer_valid_out,",
-            "    output logic [BITSTREAM_W-1:0] fused_data_out",
-            ");",
-            "",
-            "    // Per-stream LFSR decorrelation",
-            "    logic [15:0] lfsr [0:STREAMS-1];",
-            "    logic [BITSTREAM_W-1:0] decorr [0:STREAMS-1];",
-            "",
-            "    integer i;",
-            "    always_ff @(posedge clk or negedge rst_n) begin",
-            "        if (!rst_n) begin",
-            "            for (i = 0; i < STREAMS; i++) lfsr[i] <= 16'hACE1 + i[15:0];",
-            "            aer_valid_out <= 1'b0;",
-            "            fused_data_out <= '0;",
-            "        end else begin",
-            "            // LFSR update",
-            "            for (i = 0; i < STREAMS; i++)",
-            "                lfsr[i] <= {lfsr[i][14:0], lfsr[i][15] ^ lfsr[i][13] ^ lfsr[i][12] ^ lfsr[i][10]};",
-            "",
-            "            // Decorrelate",
-            "            for (i = 0; i < STREAMS; i++)",
-            "                decorr[i] <= aer_data_in[i] ^ lfsr[i][BITSTREAM_W-1:0];",
-            "",
-        ]
+        """Emit configurable multi-modal fusion SystemVerilog as a string.
 
-        if use_attention:
-            lines.extend(
-                [
-                    "            // Cross-modal attention (SC-AND coincidence)",
-                    "            if (&aer_valid_in) begin",
-                    "                aer_valid_out <= 1'b1;",
-                    "                fused_data_out <= decorr[0];",
-                    "                for (i = 1; i < STREAMS; i++)",
-                    "                    fused_data_out <= fused_data_out & decorr[i];",
-                    "            end else begin",
-                    "                aer_valid_out <= 1'b0;",
-                    "            end",
-                ]
-            )
-        else:
-            lines.extend(
-                [
-                    "            // Simple OR fusion",
-                    "            aer_valid_out <= |aer_valid_in;",
-                    "            fused_data_out <= decorr[0];",
-                    "            for (i = 1; i < STREAMS; i++)",
-                    "                fused_data_out <= fused_data_out | decorr[i];",
-                ]
-            )
+        Parameters
+        ----------
+        module_name : str, default="sc_multimodal_fusion"
+            Name of the module.
+        num_streams : int, default=4
+            Number of sensors, at least one.
+        bitstream_width : int, default=16
+            Bits of one word, at least two.
+        use_attention : bool, default=True
+            Whether a word needs every sensor and is the AND of all words, the product of their
+            shares of ones. Otherwise it is the OR of the words that are valid.
 
-        lines.extend(
-            [
-                "        end",
-                "    end",
-                "",
-                "endmodule",
-            ]
+        Returns
+        -------
+        str
+            The module. Its answer to a word follows two clock cycles after it.
+
+        Raises
+        ------
+        ValueError
+            If there is no stream or a word is shorter than two bits.
+        """
+        if num_streams < 1 or bitstream_width < 2:
+            raise ValueError(
+                "num_streams must be at least 1 and bitstream_width at least 2, "
+                f"got {num_streams} and {bitstream_width}"
+            )
+        return _FUSION_MODULE.format(
+            name=module_name,
+            streams=num_streams,
+            width=bitstream_width,
+            operator="&" if use_attention else "|",
+            comment=(
+                "Cross-modal attention (SC-AND coincidence)"
+                if use_attention
+                else "Simple OR fusion"
+            ),
         )
-        return "\n".join(lines)
 
 
 # ── Energy Estimator ────────────────────────────────────────────────
@@ -634,12 +731,27 @@ class FusionVerilogEmitter:
 
 @dataclass
 class FusionEnergyEstimate:
-    """Sub-mW energy estimate for fusion pipeline."""
+    """Energy and power estimate of the fusion of one bitstream.
+
+    Attributes
+    ----------
+    decorrelation_uw : float, default=0.0
+        Power of the shift registers in microwatts.
+    attention_uw : float, default=0.0
+        Power of the attention in microwatts.
+    routing_uw : float, default=0.0
+        Power of the event routing in microwatts.
+    total_uw : float, default=0.0
+        Sum of the three.
+    total_fj : float, default=0.0
+        Energy of one inference in femtojoules.
+    """
 
     decorrelation_uw: float = 0.0
     attention_uw: float = 0.0
     routing_uw: float = 0.0
     total_uw: float = 0.0
+    total_fj: float = 0.0
 
     @property
     def total_mw(self) -> float:
@@ -648,13 +760,24 @@ class FusionEnergyEstimate:
 
 
 class FusionEnergyEstimator:
-    """Estimates per-inference energy for SC fusion on FPGA."""
+    """Estimates per-inference energy for SC fusion on FPGA.
+
+    The energy of a switch is a rough figure of 0.5 fJ at 7 nm, in proportion to the node and to
+    the square of the supply voltage.
+
+    Parameters
+    ----------
+    tech_node_nm : int, default=28
+        Feature size of the process in nanometres.
+    vdd_v : float, default=0.9
+        Supply voltage; the figure above holds for 0.9 V.
+    """
 
     def __init__(self, tech_node_nm: int = 28, vdd_v: float = 0.9):
         self.tech_node_nm = tech_node_nm
         self.vdd_v = vdd_v
-        # Energy per LUT switch (fJ) — scales with tech node
-        self._efj_per_lut = 0.5 * (tech_node_nm / 7.0)
+        # Energy per LUT switch (fJ) — scales with tech node and squared voltage
+        self._efj_per_lut = 0.5 * (tech_node_nm / 7.0) * (vdd_v / 0.9) ** 2
 
     def estimate(
         self,
@@ -703,4 +826,5 @@ class FusionEnergyEstimator:
             attention_uw=attn_uw,
             routing_uw=routing_uw,
             total_uw=total_uw,
+            total_fj=total_fj,
         )

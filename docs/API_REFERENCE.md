@@ -36218,20 +36218,25 @@ Timestamped event stream from a single sensor modality.
 - **duration_us**()
   - Return the stream duration in microseconds.
 - **event_rate**()
-  - Return the mean event rate in events per microsecond.
+  - Return the mean event rate in events per second.
 - **to_bitstream**(length, num_channels)
   - Convert event stream to SC bitstream matrix (channels × length).
 
 ### Class `BitstreamDecorrelator`
-On-the-fly decorrelation for heterogeneous bitstreams.
+Breaks the correlation between bitstreams and keeps what each of them says.
 
-Uses per-stream LFSR-based scrambling to break inter-stream
-correlations introduced by shared clock domains or spatial
-proximity.
+The value of a stream is its share of ones. Every stream gets its own order of the bits,
+the same for all its channels, so the ones of each channel stay and meet the ones of
+another stream by chance: the AND of two streams has the product of their shares.
+
+Parameters
+----------
+seed : int, default=44257
+    Seed of the orders.
 
 - **__init__**(seed)
 - **decorrelate**(streams, method)
-  - Decorrelate a list of bitstream matrices.
+  - Give each stream an order of its own.
 - **measure_scc**(a, b)
   - Compute the stochastic cross-correlation between two bitstreams.
 
@@ -36268,7 +36273,7 @@ Bundling: majority vote (superposition).
 
 - **__init__**(dim, seed)
 - **get_hypervector**(key)
-  - Get or create a random hypervector for a key.
+  - Return the random hypervector of a key.
 - **bind**(a, b)
   - XOR binding: associate two representations.
 - **bundle**(vectors)
@@ -36310,7 +36315,7 @@ Aligns heterogeneous event streams to a common time window.
 
 - **__init__**(window_us)
 - **align**(streams)
-  - Slice all streams to their overlapping time window.
+  - Cut all streams to the time that they have in common.
 - **slice_windows**(stream)
   - Slice a stream into fixed-width time windows.
 
@@ -36321,13 +36326,36 @@ Generates SystemVerilog for configurable multi-modal fusion.
   - Emit configurable multi-modal fusion SystemVerilog as a string.
 
 ### Class `FusionEnergyEstimate`
-Sub-mW energy estimate for fusion pipeline.
+Energy and power estimate of the fusion of one bitstream.
+
+Attributes
+----------
+decorrelation_uw : float, default=0.0
+    Power of the shift registers in microwatts.
+attention_uw : float, default=0.0
+    Power of the attention in microwatts.
+routing_uw : float, default=0.0
+    Power of the event routing in microwatts.
+total_uw : float, default=0.0
+    Sum of the three.
+total_fj : float, default=0.0
+    Energy of one inference in femtojoules.
 
 - **total_mw**()
   - Return the total estimated power in milliwatts.
 
 ### Class `FusionEnergyEstimator`
 Estimates per-inference energy for SC fusion on FPGA.
+
+The energy of a switch is a rough figure of 0.5 fJ at 7 nm, in proportion to the node and to
+the square of the supply voltage.
+
+Parameters
+----------
+tech_node_nm : int, default=28
+    Feature size of the process in nanometres.
+vdd_v : float, default=0.9
+    Supply voltage; the figure above holds for 0.9 V.
 
 - **__init__**(tech_node_nm, vdd_v)
 - **estimate**(num_streams, num_channels, bitstream_length, use_attention, clock_mhz)

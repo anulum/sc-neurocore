@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestHDCBinding from former test_sensor_fusion.py
@@ -10,8 +10,11 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 from sc_neurocore.fusion.sensor_fusion import (
+    EventStream,
     HDCBinding,
     SensorModality,
 )
@@ -91,3 +94,37 @@ class TestHDCBinding:
         hv1 = hdc.encode_stream(s1)
         hv2 = hdc.encode_stream(s2)
         assert not np.array_equal(hv1, hv2)
+
+    def test_codes_follow_the_events_of_every_channel(self) -> None:
+        """Streams with many events in common are similar, others are not."""
+        hdc = HDCBinding(dim=4096)
+        times = np.arange(40.0)
+
+        def code(channels: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
+            return hdc.encode_stream(
+                EventStream(SensorModality.DVS, times, channels, np.ones(40)), num_channels=64
+            )
+
+        base = np.arange(40) + 20
+        changed = base.copy()
+        changed[:8] = 3
+        same = hdc.similarity(code(base), code(base))
+        near = hdc.similarity(code(base), code(changed))
+        far = hdc.similarity(code(base), code(np.full(40, 3)))
+        assert same == 1.0
+        assert 0.7 < near < 0.95
+        assert 0.45 < far < 0.55
+
+    def test_a_code_does_not_depend_on_what_was_asked_before(self) -> None:
+        """Two encoders with one seed agree on every name, and another seed gives another code."""
+        first, second = HDCBinding(seed=7), HDCBinding(seed=7)
+        first.get_hypervector("other")
+        np.testing.assert_array_equal(first.get_hypervector("a"), second.get_hypervector("a"))
+        assert first.similarity(first.get_hypervector("a"), HDCBinding().get_hypervector("a")) < 0.6
+
+    def test_a_stream_without_events_has_the_code_of_its_modality(self) -> None:
+        """Nothing seen leaves only the name of the sensor."""
+        hdc = HDCBinding()
+        none = np.zeros(0)
+        code = hdc.encode_stream(EventStream(SensorModality.TACTILE, none, none, none))
+        np.testing.assert_array_equal(code, hdc.get_hypervector("tactile"))

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestTemporalAligner from former test_sensor_fusion.py
@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 from sc_neurocore.fusion.sensor_fusion import (
     EventStream,
     SensorModality,
@@ -92,3 +93,28 @@ class TestTemporalAligner:
         )
         windows = aligner.slice_windows(s)
         assert windows == [s]
+
+    def test_every_event_is_in_exactly_one_window(self) -> None:
+        """The last event counts also when it opens a window, and gaps give no window."""
+        times = np.array([0.0, 100.0, 200.0, 900.0, 1000.0])
+        stream = EventStream(SensorModality.DVS, times, np.arange(5), np.ones(5))
+        windows = TemporalAligner(window_us=200.0).slice_windows(stream)
+        assert [w.timestamps.tolist() for w in windows] == [
+            [0.0, 100.0],
+            [200.0],
+            [900.0],
+            [1000.0],
+        ]
+        assert [w.addresses.tolist() for w in windows] == [[0, 1], [2], [3], [4]]
+
+    def test_streams_without_events_are_aligned_as_they_are(self) -> None:
+        """There is no common time without an event."""
+        none = np.zeros(0)
+        silent = EventStream(SensorModality.DVS, none, none, none)
+        assert TemporalAligner().align([silent]) == [silent]
+
+    @pytest.mark.parametrize("width", [0.0, -1.0, float("nan")])
+    def test_a_window_without_width_is_refused(self, width: float) -> None:
+        """Windows of no width would never reach the end."""
+        with pytest.raises(ValueError, match="window_us must be positive"):
+            TemporalAligner(window_us=width)
