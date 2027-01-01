@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — The equation program benchmark measures what it says and its receipt is bound
@@ -80,25 +80,16 @@ def test_a_real_run_times_every_case_and_checks_values_first(tmp_path: Path) -> 
     assert 0 < low <= high
 
 
-def test_a_disagreeing_reference_and_a_non_positive_count_stop_the_run(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Nothing is timed when a reference differs from its program, in value or in type.
-
-    Parameters
-    ----------
-    monkeypatch : pytest.MonkeyPatch
-        Replaces one benchmark case for the duration of the test.
-    """
+def test_a_disagreeing_reference_and_a_non_positive_count_stop_the_run() -> None:
+    """Nothing is timed when a reference differs from its program, in value or in type."""
     benchmark = _benchmark()
     with pytest.raises(ValueError, match="must be positive"):
         benchmark.build_payload(0, 10, 2)
-    monkeypatch.setitem(benchmark.EXPRESSIONS, "threshold", ("v >= v_th", lambda e: 1))
-    with pytest.raises(ValueError, match="disagree for threshold"):
-        benchmark.measure_expression("threshold", 10, 1)
-    monkeypatch.setitem(benchmark.EXPRESSIONS, "threshold", ("v + 1", lambda e: e["v"] + 2))
-    with pytest.raises(ValueError, match="disagree for threshold"):
-        benchmark.measure_expression("threshold", 10, 1)
+    benchmark.EXPRESSIONS["a number for a truth"] = ("v >= v_th", lambda e: 1)
+    benchmark.EXPRESSIONS["another sum"] = ("v + 1", lambda e: e["v"] + 2)
+    for name in ("a number for a truth", "another sum"):
+        with pytest.raises(ValueError, match=f"disagree for {name}"):
+            benchmark.measure_expression(name, 10, 1)
 
 
 def test_the_committed_receipt_is_bound_to_its_sources() -> None:

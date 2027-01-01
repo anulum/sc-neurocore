@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — fixed launcher-started worker entry
@@ -41,6 +41,7 @@ from sc_neurocore.studio.platform.storage_worker_grant import (
     ExpectedWorker,
     WorkerGrantEndpoint,
 )
+from tests.studio_linked_installation import REPOSITORY, run_in_installation
 from tests.studio_storage_launcher_support import UNIX_SOCKET_PATH_LIMIT, short_root
 from tools.host_limits import time_limit
 
@@ -139,28 +140,23 @@ def test_the_spool_grant_endpoint_fits_a_unix_socket_path(spool: Spool) -> None:
     assert len(spool.root.name) == len(SPOOL_BASE_NAME) - 1
 
 
-def test_no_folder_short_enough_for_the_grant_endpoint_is_named(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """Under folders too long for the grant endpoint, the run is told the length that fits.
-
-    Parameters
-    ----------
-    monkeypatch : pytest.MonkeyPatch
-        Points TMPDIR and ``XDG_RUNTIME_DIR`` at a long folder.
-    tmp_path : Path
-        Holds the long folder.
-    """
+def test_no_folder_short_enough_for_the_grant_endpoint_is_named(tmp_path: Path) -> None:
+    """Under folders too long for the grant endpoint, the run is told the length that fits."""
     long_folder = tmp_path / ("x" * 90)
     long_folder.mkdir()
-    monkeypatch.setattr(tempfile, "tempdir", str(long_folder))
-    monkeypatch.setenv("XDG_RUNTIME_DIR", str(long_folder))
+    script = """
+import json
+from tests.test_studio_storage_worker_bootstrap import _spool_folder
+try:
+    print(json.dumps({"folder": str(_spool_folder())}))
+except AssertionError as refusal:
+    print(json.dumps({"refusal": str(refusal)}))
+"""
+    folders = {name: str(long_folder) for name in ("TMPDIR", "XDG_RUNTIME_DIR")}
+    answer = run_in_installation(REPOSITORY / "src", script, environment=folders)
     room = UNIX_SOCKET_PATH_LIMIT - 1 - len(SPOOL_BASE_NAME) - len(GRANT_SUFFIX)
-    with pytest.raises(
-        AssertionError,
-        match=f"no temporary folder of at most {room} bytes for the bootstrap's grant endpoint",
-    ):
-        _spool_folder()
+    told = f"no temporary folder of at most {room} bytes for the bootstrap's grant endpoint"
+    assert told in answer["refusal"]
 
 
 def _read(spool: Spool, *, job_id: str = _JOB, generation: str = _GENERATION) -> None:

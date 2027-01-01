@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Focused free-test suite (input_validation) from former test_cli_formal.py
@@ -17,9 +17,7 @@ from pathlib import (
 from tests.cli_test_support import (
     run_cli,
 )
-from unittest import (
-    mock,
-)
+from tests.studio_linked_installation import changed_installation, run_in_installation
 
 
 def test_formal_verify_network_rejects_missing_action(capsys: pytest.CaptureFixture[str]) -> None:
@@ -279,19 +277,32 @@ def test_formal_verify_network_rejects_invalid_trace_document(
     assert "Formal replay invalid" in capsys.readouterr().out
 
 
-def test_formal_verify_network_reports_schema_validation_failure(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    """A malformed generated report is rejected before it is persisted."""
-    import sc_neurocore.formal as formal
+def test_formal_verify_network_reports_schema_validation_failure(tmp_path: Path) -> None:
+    """A report that names an output the network does not have is rejected, and none is written."""
+    fault = """
+import dataclasses
 
-    monkeypatch.setattr(
-        formal,
-        "validate_formal_network_report",
-        mock.Mock(side_effect=ValueError("invalid generated report")),
-    )
+_described = dataclasses.asdict
 
-    assert run_cli("formal", "verify-network", "--output", str(tmp_path / "formal")) == 1
-    assert "invalid generated report" in capsys.readouterr().out
+
+def _with_a_wrong_output(value):
+    fields = _described(value)
+    return {**fields, "output_index": 99} if "output_index" in fields else fields
+
+
+dataclasses.asdict = _with_a_wrong_output
+"""
+    source = changed_installation(tmp_path / "changed", "cli/commands/formal.py", fault)
+    script = """
+import contextlib, io, json, sys
+from sc_neurocore.cli import main
+printed = io.StringIO()
+with contextlib.redirect_stdout(printed):
+    status = main(["formal", "verify-network", "--output", sys.argv[1]])
+print(json.dumps({"status": status, "printed": printed.getvalue()}))
+"""
+    output = tmp_path / "formal"
+    answer = run_in_installation(source, script, str(output))
+    assert answer["status"] == 1
+    assert "Formal report invalid: rate_bound.output_index must exist" in answer["printed"]
+    assert not list(output.rglob("*report*.json"))
