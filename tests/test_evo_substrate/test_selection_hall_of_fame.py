@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestHallOfFame from former test_selection.py
@@ -52,3 +52,22 @@ class TestHallOfFame:
         hof = HallOfFame()
         assert hof.update(Organism(genome=Genome())) is False
         assert hof.size == 0
+
+    def test_a_survivor_stands_in_the_hall_once(self) -> None:
+        """A genome keeps its best fitness and leaves room for others."""
+        hof = HallOfFame(max_size=2)
+        genome, other = Genome(), Genome()
+        other.topology.num_neurons = 9
+        for fitness, entered in ((0.5, True), (0.4, False), (0.5, False), (0.7, True)):
+            organism = Organism(genome, fitness=FitnessResult("g", composite=fitness))
+            assert hof.update(organism) is entered
+        assert hof.update(Organism(other, fitness=FitnessResult("o", composite=0.1)))
+        assert [fitness for fitness, _ in hof.entries] == [0.7, 0.1]
+
+    def test_a_candidate_below_a_full_hall_does_not_enter(self) -> None:
+        """The answer says whether the candidate was kept."""
+        hof = HallOfFame(max_size=1)
+        other = Genome()
+        other.topology.num_neurons = 9
+        assert hof.update(Organism(Genome(), fitness=FitnessResult("g", composite=0.7)))
+        assert hof.update(Organism(other, fitness=FitnessResult("o", composite=0.1))) is False

@@ -32321,7 +32321,7 @@ Maintains the top-N organisms across all generations.
 
 - **__init__**(max_size)
 - **update**(organism)
-  - Insert a fitted organism and retain the highest-ranked entries.
+  - Enter a fitted organism when it is among the best.
 - **best_fitness**()
   - Return the highest retained composite fitness, or zero when empty.
 - **size**()
@@ -32341,7 +32341,7 @@ Maintains a non-dominated Pareto front.
 
 - **__init__**()
 - **update**(organism)
-  - Insert an organism when no retained member dominates its fitness.
+  - Enter an organism that no other member of the front dominates.
 - **size**()
   - Return the number of non-dominated organisms.
 

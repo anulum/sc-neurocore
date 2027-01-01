@@ -21,6 +21,11 @@ from sc_neurocore.evo_substrate.genome import Genome
 from sc_neurocore.evo_substrate.organism import Organism
 
 
+def _same_genome(a: Genome, b: Genome) -> bool:
+    """Tell whether two genomes hold the same values, whatever their recorded ids."""
+    return a.to_vector().tobytes() == b.to_vector().tobytes()
+
+
 class HallOfFame:
     """Maintains the top-N organisms across all generations."""
 
@@ -29,15 +34,33 @@ class HallOfFame:
         self.entries: List[Tuple[float, Genome]] = []  # (fitness, genome)
 
     def update(self, organism: Organism) -> bool:
-        """Insert a fitted organism and retain the highest-ranked entries."""
+        """Enter a fitted organism when it is among the best.
+
+        A genome stands in the hall once, with the best fitness it ever had.
+
+        Parameters
+        ----------
+        organism : Organism
+            The candidate.
+
+        Returns
+        -------
+        bool
+            Whether the candidate entered the hall or raised the fitness of its genome.
+        """
         if organism.fitness is None:
             return False
         fit = organism.fitness.composite
-        self.entries.append((fit, copy.deepcopy(organism.genome)))
-        self.entries.sort(key=lambda x: x[0], reverse=True)
-        if len(self.entries) > self.max_size:
-            self.entries = self.entries[: self.max_size]
-        return True
+        for place, (known_fit, genome) in enumerate(self.entries):
+            if _same_genome(genome, organism.genome):
+                if fit <= known_fit:
+                    return False
+                del self.entries[place]
+                break
+        entry = (fit, copy.deepcopy(organism.genome))
+        ranked = sorted([*self.entries, entry], key=lambda x: x[0], reverse=True)
+        self.entries = ranked[: self.max_size]
+        return any(kept is entry for kept in self.entries)
 
     @property
     def best_fitness(self) -> float:
@@ -124,17 +147,29 @@ class ParetoFront:
         self.front: List[Organism] = []
 
     def update(self, organism: Organism) -> bool:
-        """Insert an organism when no retained member dominates its fitness."""
+        """Enter an organism that no other member of the front dominates.
+
+        A genome stands in the front once, with its latest evaluation. When that is
+        dominated now, the genome leaves the front.
+
+        Parameters
+        ----------
+        organism : Organism
+            The candidate.
+
+        Returns
+        -------
+        bool
+            Whether the organism stands in the front.
+        """
         if organism.fitness is None:
             return False
-        dominated_by = [
-            o for o in self.front if o.fitness and dominates(o.fitness, organism.fitness)
-        ]
-        if dominated_by:
+        fitness = organism.fitness
+        rivals = [o for o in self.front if not _same_genome(o.genome, organism.genome)]
+        if any(o.fitness and dominates(o.fitness, fitness) for o in rivals):
+            self.front = rivals
             return False
-        self.front = [
-            o for o in self.front if not (o.fitness and dominates(organism.fitness, o.fitness))
-        ]
+        self.front = [o for o in rivals if not (o.fitness and dominates(fitness, o.fitness))]
         self.front.append(organism)
         return True
 

@@ -1,8 +1,8 @@
 <!--
 SPDX-License-Identifier: AGPL-3.0-or-later
 Commercial license available
-© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-© Code 2020–2026 Miroslav Šotek. All rights reserved.
+© Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+© Code 2020–2027 Miroslav Šotek. All rights reserved.
 ORCID: 0009-0009-3560-0851
 Contact: www.anulum.li | protoscience@anulum.li
 SC-NeuroCore — Evolutionary substrate and runner contracts
@@ -182,7 +182,8 @@ $$
 $$
 
 :class:`ParetoFront` maintains the set of non-dominated organisms across
-generations, exposed through :func:`dominates`.
+generations, exposed through :func:`dominates`. A genome stands in it once, with
+its latest evaluation.
 
 ### 1.9 Bloat-aware fitness penalty
 
@@ -288,7 +289,8 @@ The generation report counts each removal once in `killed`. The graveyard
 contains the removed organisms. A child rejected by the safety check
 never enters the population. A generation with no survivors has no births.
 The hall of fame records earlier performance but does not reseed the
-population automatically.
+population automatically. Each genome stands in it once, with the best fitness it
+had. (The native runners still enter a survivor again in every generation.)
 
 The engine selects parents from the survivors present at the start of
 reproduction. Newborns first become eligible in the next generation.
