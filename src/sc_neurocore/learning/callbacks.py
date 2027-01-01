@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Training callbacks for logging metrics to TensorBoard or W&B
@@ -20,6 +20,7 @@ Usage::
 
 from __future__ import annotations
 
+import csv
 from typing import Any
 
 
@@ -94,11 +95,15 @@ class CSVCallback(TrainingCallback):
         self._rows.append({"step": step, **metrics})
 
     def close(self) -> None:
-        """Write all buffered metric rows to the CSV file."""
+        """Write all buffered metric rows to the CSV file.
+
+        The file has a column for every metric that any row holds, in the order of
+        their first appearance; a row without a metric leaves its cell empty.
+        """
         if not self._rows:
             return
-        keys = list(self._rows[0].keys())
-        with open(self._path, "w", newline="") as f:
-            f.write(",".join(keys) + "\n")
-            for row in self._rows:
-                f.write(",".join(str(row[k]) for k in keys) + "\n")
+        columns = list(dict.fromkeys(key for row in self._rows for key in row))
+        with open(self._path, "w", encoding="utf-8", newline="") as f:
+            writer = csv.DictWriter(f, columns, lineterminator="\n")
+            writer.writeheader()
+            writer.writerows(self._rows)

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7422
+expected_file_count = 7423
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -1503,6 +1503,10 @@ rationale = "State the word formats and the traces that the parity cases compare
 [[file]]
 path = "tests/test_cosim_wang_buzsaki.py"
 rationale = "Compares the Wang-Buzsaki circuit with its schema and its hand-written model."
+
+[[file]]
+path = "tests/test_csv_callback_columns.py"
+rationale = "New test file: every metric of a training log has its column."
 
 [[file]]
 path = "tests/test_debug/test_hil_server_lifecycle.py"

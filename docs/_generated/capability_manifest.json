@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6183
+    "test_files": 6184
   },
   "documentation": {
     "public_pages": [
@@ -4900,6 +4900,7 @@
       "tests/test_coverage_exclusion_contract.py",
       "tests/test_coverage_gate_contract.py",
       "tests/test_cross_correlation_overlap_and_monitor_window.py",
+      "tests/test_csv_callback_columns.py",
       "tests/test_dashboard/test_text_dashboard.py",
       "tests/test_dashboard.py",
       "tests/test_datasets_check_root.py",
