@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7439
+expected_file_count = 7440
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -1511,6 +1511,10 @@ rationale = "New test file: every metric of a training log has its column."
 [[file]]
 path = "tests/test_debug/test_hil_server_lifecycle.py"
 rationale = "Build, start, refusal and end of the real HIL debugger service in real installations."
+
+[[file]]
+path = "tests/test_deprecation.py"
+rationale = "Tests of the deprecation mark"
 
 [[file]]
 path = "tests/test_docs_listings.py"

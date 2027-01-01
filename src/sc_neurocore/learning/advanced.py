@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Advanced plasticity: BPTT, eligibility traces, reward learning, meta-learning, STP
@@ -647,7 +647,7 @@ class HomeostaticPlasticity:
             projection.data *= scale
         return scale
 
-    @deprecated(since="4.4.0", removal="5.0.0", alternative="HomeostaticPlasticity.attach")
+    @deprecated(since="5.0.0", removal="6.0.0", alternative="HomeostaticPlasticity.attach")
     def update(self, population: Any) -> None:
         """Scale the projections that a population names in ``_projections``, as in 4.3.0.
 
